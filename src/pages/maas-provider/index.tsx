@@ -22,7 +22,8 @@ import {
   updateProvider
 } from './apis';
 import AddMaasProvider from './components/add-provider-modal';
-import { FormData, MaasProviderItem as ListItem } from './config/types';
+import { MaasProviderItem as ListItem } from './config/types';
+import { ProviderSubmitPayload } from './forms/serialize-api-tokens';
 import useCreateProvider from './hooks/use-create-provider';
 import useProviderColumns from './hooks/use-provider-columns';
 import useRegisterRoute from './hooks/use-register-route';
@@ -62,7 +63,7 @@ const MaasProvider: React.FC = () => {
     );
   };
 
-  const handleModalOk = async (data: FormData) => {
+  const handleModalOk = async (data: ProviderSubmitPayload) => {
     const params = {
       ...data
     };

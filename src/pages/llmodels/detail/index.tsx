@@ -1,5 +1,5 @@
 import { HeaderLeft, PageBreadcrumb } from '@gpustack/core-ui';
-import { useIntl, useSearchParams } from '@umijs/max';
+import { useAccess, useIntl, useSearchParams } from '@umijs/max';
 import { App, Button, Flex, Result, Tabs } from 'antd';
 import {
   useCallback,
@@ -32,6 +32,7 @@ import {
 import InstancesTab from './instances-tab';
 import MonitoringTab, { type MonitoringTabHandle } from './monitoring-tab';
 import OverviewTab from './overview-tab';
+import RequestTracesTab from './request-traces-tab';
 
 type ModelLabel = { id: number; name: string };
 
@@ -57,6 +58,7 @@ const DetailPage = ({
   onPrepareFailed: (id: number) => void;
 }) => {
   const intl = useIntl();
+  const { canSeeAdmin } = useAccess();
   const data = useMonitoringData(id, tenant, { initialTab: tab, preparing });
   const setTab = (next: DetailTab) => {
     if (switching) return;
@@ -131,6 +133,16 @@ const DetailPage = ({
       label: t('monitoring'),
       children: <MonitoringTab ref={monitorRef} />
     },
+    ...(canSeeAdmin
+      ? [
+          {
+            key: 'request-traces',
+            label: intl.formatMessage({ id: 'requestTracing.title' }),
+            destroyOnHidden: true,
+            children: <RequestTracesTab modelId={id} tenant={tenant} />
+          }
+        ]
+      : []),
     { key: 'instances', label: t('instances'), children: <InstancesTab /> },
     { key: 'gpu', label: t('gpuResources'), children: <GPUResourcesTab /> },
     {

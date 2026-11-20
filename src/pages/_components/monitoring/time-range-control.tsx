@@ -34,6 +34,7 @@ export interface TimeRangeControlProps {
   ) => void;
   capabilities?: { data: MonitoringCapabilities | null; stale: boolean };
   historyNote?: string;
+  showRetention?: boolean;
   variant?: 'select' | 'presets';
 }
 const TimeRangeControl = ({
@@ -41,6 +42,7 @@ const TimeRangeControl = ({
   changeScope,
   capabilities,
   historyNote,
+  showRetention = true,
   variant = 'select'
 }: TimeRangeControlProps) => {
   const intl = useIntl();
@@ -258,13 +260,18 @@ const TimeRangeControl = ({
             </Typography.Text>
           )}
           <Typography.Text type="secondary">
-            {t('queryRangeLimit', durationValues)} · {retention}
-            {limits.retention_size_based && ` · ${t('retentionSizeBased')}`}
+            {t('queryRangeLimit', durationValues)}
+            {showRetention && ` · ${retention}`}
+            {showRetention &&
+              limits.retention_size_based &&
+              ` · ${t('retentionSizeBased')}`}
             {capabilities?.stale && ` · ${t('rangeCapabilityStale')}`}
           </Typography.Text>
-          <Typography.Text type="secondary">
-            {t('retentionNotGuarantee')}
-          </Typography.Text>
+          {showRetention && (
+            <Typography.Text type="secondary">
+              {t('retentionNotGuarantee')}
+            </Typography.Text>
+          )}
           <Typography.Text type="secondary">
             {t('fixedRangeRefresh')}
           </Typography.Text>

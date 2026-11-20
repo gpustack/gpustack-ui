@@ -1,0 +1,103 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { tenantKey } from '../hooks/use-monitoring-data';
+import { ScopedResource } from '../services/scoped-resource';
+import { traceRecordKey } from './presentation';
+import {
+  getTraceCapabilities,
+  getTraceDetail,
+  getTraceRecords,
+  type TraceCapabilities,
+  type TraceDetail,
+  type TraceFilters,
+  type TracePage,
+  type TraceRecord
+} from './requests';
+
+export const defaultTraceWindow = '24h';
+export const defaultFilters: TraceFilters = {
+  range: { window: defaultTraceWindow }
+};
+
+type RowsQuery = { filters: TraceFilters; cursor?: string };
+
+function useSnapshot<T>(store: ScopedResource<T>) {
+  return useSyncExternalStore(store.subscribe, () => store.snapshot);
+}
+
+export function useTraceData(modelId: number, tenant: string) {
+  const [stores] = useState(() => ({
+    capabilities: new ScopedResource<TraceCapabilities>(),
+    rows: new ScopedResource<TracePage>(),
+    detail: new ScopedResource<TraceDetail>()
+  }));
+  const capabilities = useSnapshot(stores.capabilities);
+  const rows = useSnapshot(stores.rows);
+  const detail = useSnapshot(stores.detail);
+  const scope = JSON.stringify([tenant, modelId]);
+  const activeScope = useRef<string | null>(null);
+  const pendingRefresh = useRef<RowsQuery | null>(null);
+  const isCurrent = () =>
+    activeScope.current === scope && tenantKey() === tenant;
+
+  const loadRows = (filters: TraceFilters, cursor?: string) => {
+    if (!isCurrent()) return;
+    if (pendingRefresh.current) {
+      // Run the latest search against the capabilities returned by this refresh.
+      pendingRefresh.current.filters = filters;
+      pendingRefresh.current.cursor = cursor;
+      return;
+    }
+    return stores.rows.load(
+      JSON.stringify([tenant, modelId, filters, cursor]),
+      (signal) => getTraceRecords(modelId, filters, signal, cursor),
+      isCurrent
+    );
+  };
+  const refresh = async (filters: TraceFilters) => {
+    if (!isCurrent()) return;
+    const pending: RowsQuery = { filters };
+    pendingRefresh.current = pending;
+    await stores.capabilities.load(
+      scope,
+      (signal) => getTraceCapabilities(modelId, signal),
+      isCurrent
+    );
+    if (pendingRefresh.current !== pending || !isCurrent()) return;
+    pendingRefresh.current = null;
+    const { data, error } = stores.capabilities.snapshot;
+    if (!error && data?.tracing_enabled && data.trace_query_configured) {
+      await loadRows(pending.filters, pending.cursor);
+    } else {
+      stores.rows.reset();
+      stores.detail.reset();
+    }
+  };
+  useEffect(() => {
+    activeScope.current = scope;
+    void refresh(defaultFilters);
+    return () => {
+      activeScope.current = null;
+      pendingRefresh.current = null;
+      Object.values(stores).forEach((store) => store.reset());
+    };
+  }, [scope]);
+
+  const loadDetail = (row: TraceRecord) => {
+    if (!isCurrent()) return;
+    return stores.detail.load(
+      JSON.stringify([tenant, modelId, traceRecordKey(row)]),
+      (signal) => getTraceDetail(modelId, row, signal),
+      isCurrent
+    );
+  };
+
+  return {
+    capabilities,
+    rows,
+    detail,
+    refresh,
+    loadRows,
+    loadDetail,
+    closeDetail: stores.detail.reset
+  };
+}

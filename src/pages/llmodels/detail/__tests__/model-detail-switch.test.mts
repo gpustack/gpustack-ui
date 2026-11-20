@@ -18,6 +18,7 @@ const reportError = mock.fn();
 const message = { error: reportError };
 let selectedId = 7;
 let tenant = 'org-a';
+let canSeeAdmin = false;
 let finishMetrics: (() => void) | undefined;
 const options = [
   { id: 7, value: 7, label: 'Model A' },
@@ -38,11 +39,13 @@ beforeEach(() => {
   requests.clear();
   selectedId = 7;
   tenant = 'org-a';
+  canSeeAdmin = false;
   finishMetrics = undefined;
 });
 
 mock.module('@umijs/max', {
   namedExports: {
+    useAccess: () => ({ canSeeAdmin }),
     useIntl: () => ({ formatMessage: ({ id }: any) => id }),
     useSearchParams: () => {
       const [, setRevision] = useState(0);
@@ -200,18 +203,23 @@ mock.module(new URL('../monitoring-tab/index.tsx', import.meta.url).href, {
 mock.module(new URL('../overview-tab/index.tsx', import.meta.url).href, {
   defaultExport: () => createElement('div', {}, 'overview contents')
 });
+mock.module(new URL('../request-traces-tab/index.tsx', import.meta.url).href, {
+  defaultExport: ({ modelId, tenant }: { modelId: number; tenant: string }) =>
+    createElement('div', {}, `traces for ${tenant}/${modelId}`)
+});
 
 const { default: ModelDetail } = await import('../index');
+const { tenantKey } = await import('../hooks/use-monitoring-data');
 const { createRoot } = await import('react-dom/client');
 const switcher = () => document.querySelector('select')!;
 const selectedName = () => switcher().selectedOptions[0].textContent;
 const heading = () => document.querySelector('h1')?.textContent;
 const activeTab = () =>
   document.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
-const tabButton = (tab: string) =>
+const tabButton = (label: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
-    (button) => button.textContent === `modelMonitoring.${tab}`
-  )!;
+    (button) => button.textContent === label
+  );
 const pending = () => document.querySelector('[aria-busy="true"]');
 const status = () =>
   document.querySelector('[data-status]')?.getAttribute('data-status');
@@ -235,10 +243,11 @@ test('model switching keeps the current detail visible until the latest target i
     assert.equal(selectedName(), 'API model A');
     assert.equal(heading(), 'API model A');
     assert.equal(activeTab(), 'modelMonitoring.performance');
+    assert.equal(tabButton('requestTracing.title'), undefined);
     const tabs = document.querySelector('[role="tablist"]');
     assert.equal(tabs?.getAttribute('data-type'), 'card');
     assert.equal(tabs?.getAttribute('data-size'), 'middle');
-    await act(async () => tabButton('monitoring').click());
+    await act(async () => tabButton('modelMonitoring.monitoring')!.click());
     assert.equal(activeTab(), 'modelMonitoring.monitoring');
     await select(8);
     assert.equal(switcher(), element);
@@ -299,6 +308,32 @@ test('model switching keeps the current detail visible until the latest target i
   }
 });
 
+test('the request tracing tab follows the selected deployment for administrators', async () => {
+  canSeeAdmin = true;
+  const root = createRoot(document.getElementById('root')!);
+  const panel = () => document.querySelector('[role="tabpanel"]')?.textContent;
+  try {
+    await act(async () => root.render(createElement(ModelDetail)));
+    await act(async () =>
+      requests.get(7)!.resolve({ id: 7, name: 'API model A' })
+    );
+    const traces = tabButton('requestTracing.title');
+    assert.ok(traces);
+    await act(async () => traces.click());
+    assert.equal(panel(), `traces for ${tenantKey()}/7`);
+
+    await select(8);
+    assert.equal(panel(), `traces for ${tenantKey()}/7`);
+    await act(async () =>
+      requests.get(8)!.resolve({ id: 8, name: 'API model B' })
+    );
+    assert.equal(activeTab(), 'requestTracing.title');
+    assert.equal(panel(), `traces for ${tenantKey()}/8`);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 test('a failed model switch keeps the current detail, URL and tab and lets the user retry', async () => {
   const root = createRoot(document.getElementById('root')!);
   try {
@@ -306,7 +341,7 @@ test('a failed model switch keeps the current detail, URL and tab and lets the u
     await act(async () =>
       requests.get(7)!.resolve({ id: 7, name: 'API model A' })
     );
-    await act(async () => tabButton('monitoring').click());
+    await act(async () => tabButton('modelMonitoring.monitoring')!.click());
 
     const failures = [
       { response: { status: 403 } },

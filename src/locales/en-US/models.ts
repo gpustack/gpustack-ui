@@ -510,6 +510,8 @@ export default {
   'models.form.lora.rule.duplicate': 'LoRA name cannot be duplicated',
   // Model catalog source configuration
   'models.catalog.source.title': 'Catalog Source',
+  'models.catalog.source.empty.hint':
+    'Your own URL replaces the official catalog entirely, unless the document sets include_platform_entries: true, which adds it to the official content instead.',
   'models.catalog.source.official':
     'Follows the catalog GPUStack publishes, on top of the one packaged with this release.',
 

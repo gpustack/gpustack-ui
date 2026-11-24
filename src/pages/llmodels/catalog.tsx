@@ -121,7 +121,8 @@ const Catalog: React.FC = () => {
     if (dataSource.loadend) {
       const getCatalogSource = async () => {
         try {
-          const id = dataSource.dataList?.[0]?.id;
+          // A model only upstream has no catalog id.
+          const id = dataSource.dataList?.find((item) => item.id)?.id;
           if (id) {
             const res: any = await queryCatalogItemSpec({
               id,

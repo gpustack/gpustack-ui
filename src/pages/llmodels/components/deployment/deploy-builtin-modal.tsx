@@ -1,25 +1,30 @@
 import { PageActionType } from '@/config/types';
-import {
-  ColumnWrapper,
-  createAxiosToken,
-  GSDrawer,
-  ModalFooter
-} from '@gpustack/core-ui';
+import { ClusterStatusValueMap } from '@/pages/cluster-management/config';
+import { ColumnWrapper, GSDrawer, ModalFooter } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, message } from 'antd';
 import _ from 'lodash';
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { queryCatalogItemSpec } from '../../apis';
+import { queryRecipe } from '../../apis/recipes';
 import {
   DeployFormKeyMap,
   mergeBackendParameters,
   sourceOptions
 } from '../../config';
-import { CatalogFormContext } from '../../config/form-context';
 import {
-  BackendOption,
-  CatalogSpec,
+  CatalogFormContext,
+  CatalogRecipeConfig
+} from '../../config/form-context';
+import {
+  RecipeDetail,
+  RecipeFit,
+  RecipeRenderResult,
+  RecipeVariant,
+  renderNotices
+} from '../../config/recipes';
+import {
+  CatalogItem,
   FormData,
   ListItem,
   SourceType
@@ -30,20 +35,15 @@ import { useCheckCompatibility } from '../../hooks';
 import useFormInitialValues from '../../hooks/use-form-initial-values';
 import { generateGPUIds } from '../../utils';
 import CompatibilityAlert from '../compatible-alert';
+import { enterRecipeGroup, leaveRecipeGroup } from '../recipe/apply-roles';
+import { pickDefault as pickRecipeDefault } from '../recipe/pick-default';
+import RecipePicker, {
+  RecipeApplied,
+  RecipeSelection,
+  variantLabel
+} from '../recipe/recipe-picker';
 import { getCatalogFormValues } from './catalog-form-values';
 import { resolveRuntimeChoice } from './runtime-choice';
-
-const ModesMap: Record<string, string> = {
-  latency: 'models.form.mode.latency',
-  standard: 'models.form.mode.baseline',
-  throughput: 'models.form.mode.throughput'
-};
-
-const ModesTipsMap: Record<string, string> = {
-  latency: 'models.form.mode.latency.tips',
-  standard: 'models.form.mode.baseline.tips',
-  throughput: 'models.form.mode.throughput.tips'
-};
 
 // Stable empty defaults: inline `[]` literals would be a new reference on every
 // render, invalidating the context value and the form's `fields` prop.
@@ -58,18 +58,9 @@ type AddModalProps = {
   data?: ListItem;
   source: SourceType;
   width?: string | number;
-  current?: any;
+  current?: CatalogItem;
   onOk: (values: FormData) => void | Promise<void>;
   onCancel: () => void;
-};
-
-type CatalogSpecRequest = {
-  clusterId: number;
-  axiosToken: ReturnType<typeof createAxiosToken>;
-  gpuOptionsController: AbortController;
-  ready: boolean;
-  noCompatibleGPUs: boolean;
-  backendOptions: BackendOption[];
 };
 
 const FormWrapper = styled.div`
@@ -79,6 +70,12 @@ const FormWrapper = styled.div`
   max-width: 100%;
 `;
 
+/**
+ * Deploys a catalog card through its recipe. The drawer preselects the first
+ * configuration that deploys on the cluster (catalog specs ahead of upstream
+ * ones at the same fit) and fills the form from it, model source included;
+ * the user can pick another configuration in the recipe picker.
+ */
 const AddModal: React.FC<AddModalProps> = (props) => {
   const {
     title,
@@ -103,27 +100,30 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   const intl = useIntl();
   const form = useRef<any>({});
   const [isGGUF, setIsGGUF] = useState<boolean>(false);
-  const [sourceList, setSourceList] = useState<any[]>([]);
-  const [modeList, setModeList] = useState<
-    Global.BaseOption<string, { isBuiltIn: boolean; tips: string }>[]
-  >([]);
-  const sourceGroupMap = useRef<any>({});
-  const specRequestRef = useRef<CatalogSpecRequest | null>(null);
-  const specListRef = useRef<CatalogSpec[]>([]);
+  const [sourceList, setSourceList] = useState<Global.BaseOption<string>[]>([]);
+  const [recipeConfig, setRecipeConfig] = useState<CatalogRecipeConfig>({
+    loading: false
+  });
+  const [picker, setPicker] = useState<{
+    open: boolean;
+    clusterId?: number;
+  }>({ open: false });
+  const recipeRef = useRef<RecipeDetail>();
+  const selectionRef = useRef<RecipeSelection>();
+  // Only the newest pick may land: a slower one would configure a cluster the
+  // user has already left.
+  const pickRef = useRef(0);
+  // Opening the drawer sets the cluster twice (here and in the form); one
+  // pick per cluster is enough.
+  const pickingClusterRef = useRef<number>();
+  const noCompatibleGPUsRef = useRef<boolean>(false);
+  const backendOptionsCache = useRef<any>([]);
   const [loading, setLoading] = useState<boolean>(false);
-  const [specLoading, setSpecLoading] = useState(false);
   const submitloadingRef = useRef<boolean>(false);
-
-  const isSpecReady = () => {
-    const request = specRequestRef.current;
-    return (
-      !!request?.ready &&
-      request.clusterId === form.current?.getFieldValue?.('cluster_id')
-    );
-  };
+  const recipeId = current?.recipe_id || undefined;
 
   const handleSumit = () => {
-    if (submitloadingRef.current || !isSpecReady()) {
+    if (submitloadingRef.current) {
       return;
     }
     submitloadingRef.current = true;
@@ -131,10 +131,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleSubmitAnyway = async () => {
-    if (!isSpecReady()) {
-      return;
-    }
-    if (specRequestRef.current?.noCompatibleGPUs) {
+    if (noCompatibleGPUsRef.current) {
       message.error(intl.formatMessage({ id: 'models.catalog.nogpus.tips' }));
       return;
     }
@@ -154,49 +151,9 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     });
   };
 
-  const getModelSpec = (mode: string) => {
-    const defaultSpec = _.find(
-      specListRef.current,
-      (item: CatalogSpec) => item.mode === mode
-    );
-    return {
-      ..._.omit(defaultSpec, ['name']),
-      categories: _.get(current, 'categories.0', null)
-    };
-  };
-
-  const applyCatalogSpec = (data: Partial<CatalogSpec>) => {
-    const runtimeChoice = resolveRuntimeChoice(data);
-    const defaultBackendParams = specRequestRef.current?.backendOptions.find(
-      (item) => item.value === data.backend
-    )?.default_backend_param;
-    form.current?.applyCatalogSpec({
-      ..._.omit(data, ['name', ...Object.keys(runtimeChoice)]),
-      backend_parameters: mergeBackendParameters(
-        defaultBackendParams,
-        data.backend_parameters ?? []
-      ),
-      categories: _.get(current, 'categories.0', null)
-    });
-    form.current?.applyRuntimeChoice(runtimeChoice);
-  };
-
-  const warnIfNoCompatibleGPUs = () => {
-    if (!specRequestRef.current?.noCompatibleGPUs) {
-      return false;
-    }
-    cancelEvaluate();
-    clearCacheFormValues();
-    setWarningStatus({
-      show: true,
-      type: 'warning',
-      message: intl.formatMessage({ id: 'models.catalog.nogpus.tips' })
-    });
-    return true;
-  };
-
   const handleCheckCompatibility = async (formData: FormData) => {
-    if (warnIfNoCompatibleGPUs()) {
+    // no compatible gpus, do nothing
+    if (noCompatibleGPUsRef.current) {
       return;
     }
     handleDoEvalute(formData);
@@ -208,31 +165,24 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     handleCheckCompatibility(allValues);
   };
 
-  const handleSourceChange = (source: string) => {
-    if (!isSpecReady()) return;
-    const defaultSpec = _.get(sourceGroupMap.current, `${source}.0`, {});
-    // set form value
-    applyCatalogSpec(defaultSpec);
-    handleCheckFormData();
-  };
-
   const onValuesChange = async (changedValues: any, allValues: any) => {
-    if (!isSpecReady() || specRequestRef.current?.noCompatibleGPUs) {
+    const data = getCatalogFormValues(form.current, allValues);
+
+    // no compatible gpus, do nothing
+    if (noCompatibleGPUsRef.current) {
       return;
     }
     handleOnValuesChange?.({
       changedValues,
-      allValues: getCatalogFormValues(form.current, allValues),
+      allValues: data,
       source: props.source
     });
   };
 
   const handleBackendChange = (backend: string) => {
-    if (!isSpecReady()) return;
     const defaultBackendParameters =
-      specRequestRef.current?.backendOptions.find(
-        (item) => item.value === backend
-      )?.default_backend_param;
+      backendOptionsCache.current?.find((item: any) => item.value === backend)
+        ?.default_backend_param || [];
 
     form.current?.setFieldsValue({
       backend_parameters: mergeBackendParameters(
@@ -244,124 +194,180 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     handleCheckFormData();
   };
 
-  const cancelSpecRequest = () => {
-    const request = specRequestRef.current;
-    specRequestRef.current = null;
-    request?.axiosToken.cancel();
-    request?.gpuOptionsController.abort();
-    setSpecLoading(false);
+  const initClusterId = (): number | undefined => {
+    // When a platform admin has targeted an org via the create-scope picker,
+    // seed the cluster from that org's own clusters so the initial selection
+    // matches the (org-filtered) dropdown the form renders.
+    const scopeOrgId = form.current?.getFieldValue?.('organization_id');
+    const scopedList =
+      scopeOrgId == null
+        ? clusterList
+        : clusterList?.filter((item) => item.owner_principal_id === scopeOrgId);
+
+    const defaultCluster = scopedList?.find((item) => item.is_default);
+    if (defaultCluster) {
+      return defaultCluster.value;
+    }
+    return (
+      scopedList?.find((item) => item.state === ClusterStatusValueMap.Ready)
+        ?.value || scopedList?.[0]?.value
+    );
   };
 
-  const handleOnClusterChange = async (clusterId: number) => {
-    if (!open || current?.id == null) return;
+  /** Fill the form from a rendered configuration, its checkpoint included. */
+  const applyRendered = async (
+    rendered: RecipeRenderResult,
+    clusterId: number,
+    variant: RecipeVariant,
+    fit?: RecipeFit
+  ) => {
+    if (form.current) {
+      await leaveRecipeGroup(form.current, rendered.fields || {});
+    }
+    // The roles are the group's, set up apart from the model-level fields.
+    const { image_name, run_command, ...fields } = _.omit(
+      rendered.fields || {},
+      ['roles', 'disaggregation']
+    );
+    const defaultBackendParams =
+      backendOptionsCache.current?.find(
+        (item: any) => item.value === rendered.backend
+      )?.default_backend_param || [];
 
-    cancelSpecRequest();
-    cancelEvaluate();
-    clearCacheFormValues();
-    setWarningStatus({ show: false, title: '', message: [] });
-    const request: CatalogSpecRequest = {
-      clusterId,
-      axiosToken: createAxiosToken(),
-      gpuOptionsController: new AbortController(),
-      ready: false,
-      noCompatibleGPUs: false,
-      backendOptions: []
-    };
-    const isCurrent = () =>
-      specRequestRef.current === request &&
-      form.current?.getFieldValue?.('cluster_id') === clusterId;
-    specRequestRef.current = request;
-    setSpecLoading(true);
-    form.current
-      ?.getGPUOptionList?.({
-        clusterId,
-        signal: request.gpuOptionsController.signal
+    form.current?.applyCatalogSpec({
+      ...rendered.model_source,
+      ...fields,
+      backend: rendered.backend,
+      backend_parameters: mergeBackendParameters(
+        defaultBackendParams,
+        rendered.backend_parameters
+      ),
+      env: rendered.env,
+      ...(rendered.distributed_inference_across_workers != null
+        ? {
+            distributed_inference_across_workers:
+              rendered.distributed_inference_across_workers
+          }
+        : {}),
+      categories:
+        rendered.categories?.[0] || _.get(current, 'categories.0', null),
+      cluster_id: clusterId,
+      meta: { recipe: rendered.recipe }
+    });
+    form.current?.applyRuntimeChoice(
+      resolveRuntimeChoice({
+        image_name,
+        run_command,
+        backend_version: rendered.backend_version
       })
-      ?.catch(() => {});
+    );
+    if (form.current) {
+      await enterRecipeGroup(form.current, rendered.fields || {});
+    }
+    setSourceList(
+      sourceOptions.filter(
+        (item: any) => item.value === rendered.model_source.source
+      )
+    );
+    setIsGGUF(rendered.backend === backendOptionsMap.llamaBox);
+    setRecipeConfig({
+      label: configLabel(variant),
+      fit,
+      notices: renderNotices(rendered).map(({ id, values }) =>
+        intl.formatMessage({ id }, values)
+      ),
+      loading: false
+    });
+    handleCheckFormData();
+  };
+
+  /**
+   * Evaluate the recipe on the cluster and apply its first configuration that
+   * deploys, on the best-ranked backend. With none deployable nothing is
+   * applied: the field says so, and the picker still shows why each does not.
+   */
+  const pickDefault = async (clusterId: number) => {
+    if (pickingClusterRef.current === clusterId) {
+      return;
+    }
+    pickingClusterRef.current = clusterId;
+    const pickId = ++pickRef.current;
+    if (!recipeId) {
+      noCompatibleGPUsRef.current = true;
+      setRecipeConfig({ loading: false });
+      return;
+    }
+    setRecipeConfig((state) => ({ ...state, loading: true }));
     try {
-      const [{ items }, backendOptions] = await Promise.all([
-        queryCatalogItemSpec(
-          { id: current.id, cluster_id: clusterId },
-          { cancelToken: request.axiosToken.token }
-        ),
-        form.current.getBackendOptions({ cluster_id: clusterId }, isCurrent)
-      ]);
-      if (!isCurrent() || backendOptions == null) return;
-
-      request.backendOptions = backendOptions;
-      request.noCompatibleGPUs = !items.length;
-      const groupList = _.groupBy(items, 'source');
-
-      const modes = items.map((item) => {
-        return item.mode;
+      const detail = recipeRef.current || (await queryRecipe(recipeId));
+      recipeRef.current = detail;
+      const { picked, unfit } = await pickRecipeDefault(recipeId, detail, {
+        clusterId
       });
-
-      const modeDataList = [...new Set(modes)].map((key: string) => {
-        return {
-          label: _.get(ModesMap, key, key || ''),
-          isBuiltIn: ModesMap[key] ? true : false,
-          value: key,
-          tips: _.get(ModesTipsMap, key, '')
-        };
-      });
-
-      sourceGroupMap.current = groupList;
-
-      specListRef.current = items;
-
-      const sources = _.filter(sourceOptions, (item: any) => {
-        return groupList[item.value];
-      });
-
-      const list = _.sortBy(items, 'size');
-
-      const defaultSpec: Partial<CatalogSpec> =
-        _.find(
-          list,
-          (item: CatalogSpec) => item.mode === modeDataList[0]?.value
-        ) || {};
-
-      setModeList(modeDataList);
-      setSourceList(sources);
-      applyCatalogSpec({ ...defaultSpec, cluster_id: clusterId });
-
-      if (defaultSpec.backend === backendOptionsMap.llamaBox) {
-        setIsGGUF(true);
-      } else {
-        setIsGGUF(false);
+      if (pickId !== pickRef.current) {
+        return;
       }
-      const name = _.toLower(current.name).replace(/\s/g, '-') || '';
-      form.current.setFieldValue('name', name);
-      const allValues = generateSubmitData(form.current.getFieldsValue(true));
-      request.ready = true;
-      handleCheckCompatibility(allValues);
-    } catch (error) {
-      // The request remains unready if either lookup fails.
+      if (!picked) {
+        noCompatibleGPUsRef.current = true;
+        setRecipeConfig({ loading: false, unfit });
+        if (!unfit) {
+          setWarningStatus({
+            show: true,
+            type: 'warning',
+            message: intl.formatMessage({ id: 'models.catalog.nogpus.tips' })
+          });
+        }
+        return;
+      }
+      noCompatibleGPUsRef.current = false;
+      selectionRef.current = picked.selection;
+      await applyRendered(
+        picked.rendered,
+        clusterId,
+        picked.variant,
+        picked.fit
+      );
+    } catch {
+      if (pickId === pickRef.current) {
+        setRecipeConfig({ loading: false });
+      }
     } finally {
-      if (specRequestRef.current === request) {
-        setSpecLoading(false);
+      if (pickId === pickRef.current) {
+        pickingClusterRef.current = undefined;
       }
     }
   };
 
-  const handleOnModeChange = (val: string) => {
-    if (!isSpecReady()) return;
-    const data = getModelSpec(val);
+  const configLabel = (variant: RecipeVariant) =>
+    `${variant.backend} · ${variantLabel(variant, intl)}`;
 
-    applyCatalogSpec(data);
-    handleCheckFormData();
+  const handleRecipeApply = ({
+    rendered,
+    clusterId,
+    fit,
+    selection
+  }: RecipeApplied) => {
+    const variant = recipeRef.current?.variants.find(
+      (v) => v.name === selection.variant
+    );
+    setPicker({ open: false });
+    if (!variant || !clusterId) {
+      return;
+    }
+    // A configuration picked by hand outranks a pick still on its way.
+    pickRef.current += 1;
+    pickingClusterRef.current = undefined;
+    selectionRef.current = selection;
+    noCompatibleGPUsRef.current = false;
+    applyRendered(rendered, clusterId, variant, fit);
+  };
+
+  const handleOnClusterChange = async (clusterId: number) => {
+    await pickDefault(clusterId);
   };
 
   const handleOk = async (values: FormData) => {
     const data = getCatalogFormValues(form.current, values);
-    if (
-      !isSpecReady() ||
-      data.cluster_id !== specRequestRef.current?.clusterId ||
-      warnIfNoCompatibleGPUs()
-    ) {
-      submitloadingRef.current = false;
-      return;
-    }
     setLoading(true);
     try {
       await onOk(data);
@@ -372,8 +378,32 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleCancel = () => {
-    cancelSpecRequest();
     onCancel?.();
+    pickRef.current += 1;
+  };
+
+  const init = async () => {
+    const clusterId = initClusterId();
+    // No cluster available for the current scope (zero clusters, or none
+    // owned by the picked org). Leave the form's cluster field empty and
+    // skip downstream fetches — the user resolves it by picking an org
+    // that owns clusters, which triggers the scope-change re-pick in the
+    // basic form.
+    if (!clusterId) return;
+
+    form.current?.setFieldValue(
+      'name',
+      _.toLower(current?.name).replace(/\s/g, '-') || ''
+    );
+    // The GPU options don't depend on the backend options, so start that
+    // request before awaiting instead of queueing it behind two round trips.
+    form.current?.getGPUOptionList?.({
+      clusterId: clusterId
+    });
+    backendOptionsCache.current = await form.current?.getBackendOptions?.({
+      cluster_id: clusterId
+    });
+    pickDefault(clusterId);
   };
 
   const showExtraButton =
@@ -385,15 +415,18 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   }, []);
 
   useEffect(() => {
-    // BasicForm normally seeds the cluster. A retained selection can already
-    // be present when the drawer opens or its catalog entry changes.
-    const clusterId = form.current?.getFieldValue?.('cluster_id');
-    if (open && clusterId != null && !specRequestRef.current) {
-      handleOnClusterChange(clusterId);
+    if (open) {
+      recipeRef.current = undefined;
+      selectionRef.current = undefined;
+      setTimeout(() => {
+        init();
+      }, 100);
     }
     return () => {
-      cancelSpecRequest();
+      pickRef.current += 1;
+      pickingClusterRef.current = undefined;
       cancelEvaluate();
+      setRecipeConfig({ loading: false });
       setWarningStatus({
         show: false,
         title: '',
@@ -422,8 +455,12 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         value={{
           sizeOptions: EMPTY_SIZE_OPTIONS,
           quantizationOptions: EMPTY_QUANTIZATION_OPTIONS,
-          modeList: modeList,
-          onModeChange: handleOnModeChange
+          recipeConfig: recipeConfig,
+          onRecipeConfigChange: () =>
+            setPicker({
+              open: true,
+              clusterId: form.current?.getFieldValue?.('cluster_id')
+            })
         }}
       >
         <FormWrapper>
@@ -449,17 +486,11 @@ const AddModal: React.FC<AddModalProps> = (props) => {
                 <ModalFooter
                   onCancel={handleCancel}
                   onOk={handleSumit}
-                  loading={loading || specLoading}
-                  okBtnProps={{ disabled: !isSpecReady() }}
+                  loading={loading}
                   showOkBtn={!showExtraButton}
                   extra={
                     showExtraButton && (
-                      <Button
-                        type="primary"
-                        loading={specLoading}
-                        disabled={!isSpecReady()}
-                        onClick={handleSubmitAnyway}
-                      >
+                      <Button type="primary" onClick={handleSubmitAnyway}>
                         {intl.formatMessage({
                           id: 'models.form.submit.anyway'
                         })}
@@ -485,12 +516,11 @@ const AddModal: React.FC<AddModalProps> = (props) => {
                 ref={form}
                 isGGUF={isGGUF}
                 formKey={DeployFormKeyMap.CATALOG}
-                sourceDisable={false}
+                sourceDisable={true}
                 sourceList={sourceList}
                 clusterList={clusterList}
                 onClusterChange={handleOnClusterChange}
                 onBackendChange={handleBackendChange}
-                onSourceChange={handleSourceChange}
                 onValuesChange={onValuesChange}
                 clearCacheFormValues={clearCacheFormValues}
               ></DataForm>
@@ -498,6 +528,16 @@ const AddModal: React.FC<AddModalProps> = (props) => {
           </ColumnWrapper>
         </FormWrapper>
       </CatalogFormContext.Provider>
+      {picker.open && recipeId && (
+        <RecipePicker
+          open={picker.open}
+          recipeId={recipeId}
+          clusterId={picker.clusterId}
+          current={selectionRef.current}
+          onCancel={() => setPicker({ open: false })}
+          onApply={handleRecipeApply}
+        />
+      )}
     </GSDrawer>
   );
 };

@@ -518,6 +518,8 @@ export default {
   'models.form.lora.rule.duplicate': 'LoRA 名は重複できません',
   // Model catalog source configuration
   'models.catalog.source.title': 'カタログのソース',
+  'models.catalog.source.empty.hint':
+    '独自の URL は公式モデルカタログを完全に置き換えます。ドキュメントに include_platform_entries: true を指定すると、公式の内容に追加されます。',
   'models.catalog.source.official':
     'このリリースに同梱されたカタログに加え、GPUStack が公開するカタログを使用します。',
 

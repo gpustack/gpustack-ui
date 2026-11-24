@@ -1,5 +1,6 @@
 import { PageActionType } from '@/config/types';
 import React from 'react';
+import { RecipeFit } from './recipes';
 import { BackendOption, ClusterOption, DeployFormKey, FormData } from './types';
 
 type EmptyObject = Record<never, never>;
@@ -39,13 +40,27 @@ interface FormContextProps {
   setImageModePicked: React.Dispatch<React.SetStateAction<boolean>>;
   onValuesChange?: (changedValues: any, allValues: any) => void;
   onBackendChange: (backend: string, option: any) => void;
+  // Turns prefill/decode disaggregation on or off as the form's own switch
+  // does; false when the switch has not rendered to act.
+  setPDEnabled?: (next: boolean) => Promise<boolean>;
+}
+
+/** The recipe configuration a catalog deployment is set up with. */
+export interface CatalogRecipeConfig {
+  label?: string;
+  fit?: RecipeFit;
+  // What the configuration needs that the cluster does not give it.
+  notices?: string[];
+  // The model has recipes, none of which deploys on the cluster.
+  unfit?: boolean;
+  loading: boolean;
 }
 
 interface CatalogFormContextProps {
   sizeOptions: Global.BaseOption<number>[];
   quantizationOptions: Global.BaseOption<string>[];
-  modeList: Global.BaseOption<string, { isBuiltIn: boolean; tips: string }>[];
-  onModeChange: (val: string) => void;
+  recipeConfig?: CatalogRecipeConfig;
+  onRecipeConfigChange?: () => void;
   onSizeChange?: (val: number) => void;
   onQuantizationChange?: (val: string) => void;
 }

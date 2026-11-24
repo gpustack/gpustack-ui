@@ -1,0 +1,737 @@
+/**
+ * Deployment recipes: per-model launch configurations. A recipe is one model;
+ * each variant is one configuration for one checkpoint, either a catalog spec
+ * (its hardware declared as GPU filters) or one imported from vLLM recipes or
+ * the SGLang cookbook (rendered upstream for one card, card count and
+ * strategy). A catalog model's recipe carries both.
+ */
+
+/**
+ * How a variant fits the selected cluster, judged on its hardware alone:
+ * - matched: deployable, and the cluster meets the hardware it declares;
+ * - compatible: deployable, on hardware it does not declare;
+ * - incompatible: not deployable on this cluster.
+ */
+export type RecipeFit = 'matched' | 'compatible' | 'incompatible';
+
+export type RecipeVerification =
+  | 'upstream-verified'
+  | 'upstream-supported'
+  | 'upstream-provided'
+  | 'gpustack-verified'
+  | 'custom-provided';
+
+export interface RecipeHardware {
+  id: string;
+  label: string;
+  vendor: string;
+  vendor_variant?: string | null;
+  gpu_names: string[];
+  // Cards one replica takes on each of the workers it spans.
+  gpu_count: number;
+  // Workers one replica spans; more than one deploys it across workers.
+  worker_count?: number;
+  memory_gb?: number | null;
+}
+
+export interface RecipeGPUFilters {
+  vendor?: string[];
+  compute_capability?: string | null;
+  vendor_variant?: string[];
+}
+
+export interface RecipeFeatureMode {
+  name: string;
+  label: string;
+  description: string;
+  args: string[];
+  env: Record<string, string>;
+}
+
+export interface RecipeFeature {
+  name: string;
+  backend: string;
+  description: string;
+  default: boolean;
+  args: string[];
+  env: Record<string, string>;
+  modes: RecipeFeatureMode[];
+  default_mode?: string | null;
+  requires_hf_access: boolean;
+}
+
+export interface RecipeOrigin {
+  source: string;
+  url?: string | null;
+  ref?: string | null;
+  hardware?: string | null;
+  strategy?: string | null;
+  variant?: string | null;
+}
+
+// One side of a disaggregated variant: what it runs beside the variant's own
+// parameters and env, which both sides run.
+export interface RecipeRole {
+  name: string;
+  gpu_count: number;
+  worker_count?: number;
+  backend_parameters: string[];
+  env: Record<string, string>;
+}
+
+export interface RecipeDisaggregation {
+  // The GPUStack PD mode, e.g. vllm-nixl.
+  mode: string;
+  roles: RecipeRole[];
+}
+
+export interface RecipeVariant {
+  name: string;
+  backend: string;
+  backend_version?: string | null;
+  repo_id: string;
+  source: string;
+  quantization?: string | null;
+  quantization_key?: string | null;
+  label: string;
+  description: string;
+  // The memory the checkpoint needs, upstream's estimate.
+  vram_gb?: number | null;
+  mode?: string | null;
+  strategy?: string | null;
+  strategy_label?: string | null;
+  hardware?: RecipeHardware | null;
+  gpu_filters?: RecipeGPUFilters | null;
+  backend_parameters: string[];
+  env: Record<string, string>;
+  // Prefill and decode apart, each with its own parameters beside these.
+  disaggregation?: RecipeDisaggregation | null;
+  deployment: Record<string, any>;
+  features: string[];
+  default_features: string[];
+  default_modes: Record<string, string>;
+  requires_hf_access: boolean;
+  verification: RecipeVerification;
+  origin: RecipeOrigin;
+}
+
+export interface RecipeNote {
+  title: string;
+  body: string;
+  hardware: string[];
+  backend?: string | null;
+}
+
+export interface RecipeUpstream {
+  source: string;
+  url: string;
+}
+
+export interface RecipeSummary {
+  id: string;
+  name: string;
+  title: string;
+  provider: string;
+  description: string;
+  categories: string[];
+  backends: string[];
+  vendors: string[];
+  quantizations: string[];
+  upstream: RecipeUpstream[];
+  variant_count: number;
+  model_created_at?: string | null;
+}
+
+export interface RecipeDetail extends RecipeSummary {
+  first_synced_at?: string | null;
+  models: {
+    repo_id: string;
+    fingerprint?: string | null;
+    quantization_key?: string | null;
+  }[];
+  features: RecipeFeature[];
+  notes: RecipeNote[];
+  // Strategy id -> what it does.
+  strategies: Record<string, string>;
+  variants: RecipeVariant[];
+}
+
+export interface RecipeMatch {
+  recipe: RecipeSummary;
+  matched_by: 'repo_id' | 'fingerprint';
+  variants: string[];
+}
+
+export interface RecipeIdentifyResult {
+  matches: RecipeMatch[];
+  quantization_key?: string | null;
+}
+
+export interface RecipeVariantFit {
+  name: string;
+  fit: RecipeFit;
+  backend_version?: string | null;
+  // Why it does not fit, when the cluster has no card of its vendors.
+  missing_vendors?: string[];
+  // Why it does not fit, when no backend version on the cluster satisfies it.
+  missing_version?: string | null;
+  // Why it does not fit, when upstream sizes it beyond the largest workers,
+  // as many as it spans.
+  required_vram_gb?: number | null;
+  available_vram_gb?: number | null;
+  // Why it does not fit, when it spans more workers than have its cards.
+  required_workers?: number | null;
+  available_workers?: number | null;
+  // Why it does not fit, when deploying from ModelScope: the repositories it
+  // downloads that ModelScope has no copy of.
+  missing_modelscope?: string[];
+  messages: string[];
+}
+
+export interface RecipeBackendFit {
+  backend: string;
+  fit: RecipeFit;
+  variant_count: number;
+}
+
+export interface RecipeEvaluateResult {
+  backends: RecipeBackendFit[];
+  variants: RecipeVariantFit[];
+}
+
+export interface RecipeFeatureChoice {
+  enabled: boolean;
+  mode?: string | null;
+}
+
+export interface RecipeReference {
+  name: string;
+  variant: string;
+  origin: RecipeOrigin;
+}
+
+export interface RecipeRenderResult {
+  // The variant's own checkpoint: what a catalog deployment takes. A form
+  // that already names a model keeps its own.
+  model_source: RecipeModelSource;
+  quantization?: string | null;
+  backend: string;
+  backend_version?: string | null;
+  backend_parameters: string[];
+  env: Record<string, string>;
+  categories: string[];
+  // null leaves it to the backend's default.
+  distributed_inference_across_workers?: boolean | null;
+  // Further deployment fields a catalog spec sets, e.g. image_name.
+  fields: Record<string, any>;
+  recipe: RecipeReference;
+  // The vendors the variant is limited to, when the cluster has none of
+  // their cards.
+  missing_vendors?: string[];
+  // The version specifier ("" for any) no backend version on the cluster
+  // satisfies; the backend version is then left unset.
+  missing_version?: string | null;
+  // The workers it spans, and how many have its cards, when too few do.
+  required_workers?: number | null;
+  available_workers?: number | null;
+  // A chosen feature downloads another model from Hugging Face at startup.
+  requires_hf_access: boolean;
+}
+
+/** The model a recipe is looked up for: the deployment form's own source. */
+export interface RecipeModelSource {
+  source: string;
+  huggingface_repo_id?: string | null;
+  huggingface_filename?: string | null;
+  model_scope_model_id?: string | null;
+  model_scope_file_path?: string | null;
+  local_path?: string | null;
+}
+
+export const RecipeFitRank: Record<RecipeFit, number> = {
+  matched: 0,
+  compatible: 1,
+  incompatible: 2
+};
+
+export const RecipeSourceLabels: Record<string, string> = {
+  'vllm-recipes': 'vLLM Recipes',
+  'sgl-cookbook': 'SGLang Cookbook'
+};
+
+export const RecipeVendorLabels: Record<string, string> = {
+  nvidia: 'NVIDIA',
+  amd: 'AMD',
+  ascend: 'Ascend',
+  thead: 'PPU'
+};
+
+// NVIDIA compute capabilities by the architecture that introduced them.
+const ARCHITECTURES: [number, string][] = [
+  [7.0, 'Volta'],
+  [7.5, 'Turing'],
+  [8.0, 'Ampere'],
+  [8.9, 'Ada'],
+  [9.0, 'Hopper'],
+  [10.0, 'Blackwell']
+];
+
+const architectureOf = (capability: number) =>
+  [...ARCHITECTURES].reverse().find(([cc]) => capability >= cc)?.[1];
+
+/**
+ * A compute capability specifier as the architectures it admits:
+ * ">=9.0,<11.0" is "Hopper ~ Blackwell", ">=8.9" is "Ada+".
+ */
+export const capabilityLabel = (specifier?: string | null) => {
+  if (!specifier) {
+    return null;
+  }
+  let low: number | undefined;
+  let high: number | undefined;
+  specifier.split(',').forEach((part) => {
+    const match = part.trim().match(/^(>=|>|<=|<|==)\s*([\d.]+)$/);
+    if (!match) {
+      return;
+    }
+    const value = Number(match[2]);
+    if (match[1].startsWith('>')) low = value;
+    if (match[1] === '<') high = value - 0.01;
+    if (match[1] === '<=') high = value;
+    if (match[1] === '==') low = high = value;
+  });
+  const from = low === undefined ? undefined : architectureOf(low);
+  const to = high === undefined ? undefined : architectureOf(high);
+  if (from && to) {
+    return from === to ? from : `${from} ~ ${to}`;
+  }
+  if (from) {
+    return `${from}+`;
+  }
+  return to ? `≤ ${to}` : `CC ${specifier}`;
+};
+
+/**
+ * The vendor a variant's hardware belongs to: its card's, or the one its GPU
+ * filters name; '' when it names none or several.
+ */
+export const variantVendor = (variant: RecipeVariant) => {
+  if (variant.hardware) {
+    return variant.hardware.vendor;
+  }
+  const vendors = variant.gpu_filters?.vendor || [];
+  return vendors.length === 1 ? vendors[0] : '';
+};
+
+/** A catalog spec's GPU filters, without the vendor its group shows. */
+export const filterLabel = (variant: RecipeVariant) => {
+  const filters = variant.gpu_filters;
+  return (
+    [
+      ...(variantVendor(variant) ? [] : filters?.vendor || []).map(
+        (v) => RecipeVendorLabels[v] || v
+      ),
+      ...(filters?.vendor_variant || []).map((v) => v.toUpperCase()),
+      capabilityLabel(filters?.compute_capability)
+    ]
+      .filter(Boolean)
+      .join(' ') || null
+  );
+};
+
+/**
+ * What a rendered configuration needs that the cluster does not give it, as
+ * locale ids with their values; the deployment form says so.
+ */
+export const renderNotices = (
+  rendered: Pick<
+    RecipeRenderResult,
+    | 'backend'
+    | 'missing_vendors'
+    | 'missing_version'
+    | 'required_workers'
+    | 'available_workers'
+  > &
+    Pick<
+      RecipeVariantFit,
+      'required_vram_gb' | 'available_vram_gb' | 'missing_modelscope'
+    >,
+  // The workers the configuration spans, which its memory is counted over.
+  workers = 1
+) => {
+  if (rendered.missing_vendors?.length) {
+    return [
+      {
+        id: 'models.recipe.needsVendor',
+        values: {
+          vendor: rendered.missing_vendors
+            .map((v) => RecipeVendorLabels[v] || v)
+            .join(' / ')
+        }
+      }
+    ];
+  }
+  if (rendered.missing_modelscope?.length) {
+    return [
+      {
+        id: 'models.recipe.needsModelScope',
+        values: { repos: rendered.missing_modelscope.join(', ') }
+      }
+    ];
+  }
+  if (rendered.required_workers) {
+    return [
+      {
+        id: 'models.recipe.needsWorkers',
+        values: {
+          required: rendered.required_workers,
+          available: rendered.available_workers ?? 0
+        }
+      }
+    ];
+  }
+  if (rendered.required_vram_gb) {
+    return [
+      {
+        id:
+          workers > 1
+            ? 'models.recipe.needsMemoryWorkers'
+            : 'models.recipe.needsMemory',
+        values: {
+          required: rendered.required_vram_gb,
+          available: rendered.available_vram_gb ?? 0,
+          workers
+        }
+      }
+    ];
+  }
+  if (rendered.missing_version != null) {
+    return [
+      {
+        id: rendered.missing_version
+          ? 'models.recipe.needsVersion'
+          : 'models.recipe.needsAnyVersion',
+        values: {
+          backend: rendered.backend,
+          version: rendered.missing_version
+        }
+      }
+    ];
+  }
+  return [];
+};
+
+/**
+ * Why a deployable variant is not a match: no worker has the hardware it
+ * declares, so it deploys on what the cluster has instead.
+ */
+export const fitNotices = (variant: RecipeVariant, fit?: RecipeFit) => {
+  if (fit !== 'compatible') {
+    return [];
+  }
+  const vendor = variantVendor(variant);
+  const hardware = variant.hardware
+    ? `${variant.hardware.label} × ${variant.hardware.gpu_count}`
+    : [RecipeVendorLabels[vendor] || vendor, filterLabel(variant)]
+        .filter(Boolean)
+        .join(' ');
+  const workers = variant.hardware?.worker_count || 1;
+  if (!hardware) {
+    return [];
+  }
+  return workers > 1
+    ? [
+        {
+          id: 'models.recipe.offHardwareWorkers',
+          values: { hardware, workers }
+        }
+      ]
+    : [{ id: 'models.recipe.offHardware', values: { hardware } }];
+};
+
+/** What a variant was written for, in the order a label shows it. */
+export const variantFacts = (variant: RecipeVariant) => {
+  const filters = variant.gpu_filters;
+  const vendor = variantVendor(variant);
+  return {
+    quantization: variant.quantization?.toUpperCase() || null,
+    // A catalog spec's mode (standard, throughput, latency).
+    mode: variant.hardware ? null : variant.mode || null,
+    hardware: variant.hardware
+      ? {
+          label: variant.hardware.label,
+          count: variant.hardware.gpu_count,
+          workers: variant.hardware.worker_count || 1
+        }
+      : null,
+    filters: filters
+      ? [vendor && RecipeVendorLabels[vendor], filterLabel(variant)]
+          .filter(Boolean)
+          .join(' ') || null
+      : null,
+    strategy: variant.strategy_label || null
+  };
+};
+
+/**
+ * The feature switches a variant starts with: on for the features its upstream
+ * command carried, in the mode it carried them in.
+ */
+export const defaultFeatureChoices = (
+  variant: RecipeVariant | undefined,
+  features: RecipeFeature[]
+): Record<string, RecipeFeatureChoice> => {
+  if (!variant) {
+    return {};
+  }
+  return Object.fromEntries(
+    features
+      .filter((f) => f.backend === variant.backend)
+      .filter((f) => variant.features.includes(f.name))
+      .map((f) => [
+        f.name,
+        {
+          enabled: variant.default_features.includes(f.name),
+          mode: variant.default_modes[f.name] || f.default_mode || null
+        }
+      ])
+  );
+};
+
+/** The picker's rows: one option per row picks exactly one configuration. */
+export type RecipeDimension = 'hardware' | 'checkpoint' | 'strategy';
+
+export type RecipeSelectionKeys = Partial<Record<RecipeDimension, string>>;
+
+export interface RecipeOption {
+  key: string;
+  // The best fit the option's configurations reach on the cluster.
+  fit?: RecipeFit;
+  // A configuration that has it, to label it by.
+  variant: RecipeVariant;
+}
+
+const DIMENSIONS: RecipeDimension[] = ['hardware', 'checkpoint', 'strategy'];
+
+/**
+ * Where a variant sits in each row. A catalog spec has no card or strategy of
+ * its own: its GPU filters stand for the card, its mode for the strategy.
+ */
+export const variantKeys = (
+  variant: RecipeVariant
+): Record<RecipeDimension, string> => ({
+  hardware: variant.hardware
+    ? variant.hardware.id
+    : `catalog:${variantFacts(variant).filters || ''}`,
+  checkpoint: variant.repo_id,
+  strategy: variant.hardware
+    ? variant.strategy || variant.name
+    : `mode:${variant.mode || ''}`
+});
+
+const fitRank = (fit?: RecipeFit) => (fit ? RecipeFitRank[fit] : 3);
+
+const matches = (
+  keys: Record<RecipeDimension, string>,
+  selection: RecipeSelectionKeys,
+  dimensions: RecipeDimension[]
+) => dimensions.every((d) => keys[d] === selection[d]);
+
+/**
+ * The options of each row for a selection: those some variant has together
+ * with the options chosen in the rows above it. Variants come in evaluation
+ * order (best fit first), which options keep by their first variant; options
+ * only catalog specs have come after those upstream recipes write for named
+ * hardware.
+ */
+export const recipeRows = (
+  variants: RecipeVariant[],
+  fits: Record<string, RecipeFit>,
+  selection: RecipeSelectionKeys
+): Record<RecipeDimension, RecipeOption[]> => {
+  const rows = {} as Record<RecipeDimension, RecipeOption[]>;
+  DIMENSIONS.forEach((dimension, index) => {
+    const above = DIMENSIONS.slice(0, index);
+    const options = new Map<string, RecipeOption>();
+    variants
+      .filter((variant) => matches(variantKeys(variant), selection, above))
+      .forEach((variant) => {
+        const key = variantKeys(variant)[dimension];
+        const fit = fits[variant.name];
+        const option = options.get(key);
+        if (!option) {
+          options.set(key, { key, fit, variant });
+        } else if (fitRank(fit) < fitRank(option.fit)) {
+          option.fit = fit;
+        }
+      });
+    const upstream = (option: RecipeOption) =>
+      variants.some(
+        (v) =>
+          v.hardware &&
+          variantKeys(v)[dimension] === option.key &&
+          matches(variantKeys(v), selection, above)
+      );
+    const all = [...options.values()];
+    rows[dimension] = [
+      ...all.filter(upstream),
+      ...all.filter((o) => !upstream(o))
+    ];
+  });
+  return rows;
+};
+
+/**
+ * Complete a selection to one variant: each row keeps its option while some
+ * variant still has it with the rows above, and otherwise takes the best one
+ * left.
+ */
+export const resolveSelection = (
+  variants: RecipeVariant[],
+  selection: RecipeSelectionKeys
+): { keys: RecipeSelectionKeys; variant?: RecipeVariant } => {
+  let candidates = variants;
+  const keys: RecipeSelectionKeys = {};
+  DIMENSIONS.forEach((dimension) => {
+    const wanted = candidates.filter(
+      (v) => variantKeys(v)[dimension] === selection[dimension]
+    );
+    const chosen = wanted.length ? wanted : candidates;
+    keys[dimension] = chosen[0] ? variantKeys(chosen[0])[dimension] : undefined;
+    candidates = chosen.filter(
+      (v) => variantKeys(v)[dimension] === keys[dimension]
+    );
+  });
+  return { keys, variant: candidates[0] };
+};
+
+/**
+ * The parameters and env a variant deploys with under the chosen features,
+ * as the server renders them; for the picker's preview.
+ */
+export const previewVariant = (
+  variant: RecipeVariant,
+  features: RecipeFeature[],
+  choices: Record<string, RecipeFeatureChoice>
+) => {
+  const args = [...variant.backend_parameters];
+  const env = { ...variant.env };
+  features
+    .filter((f) => f.backend === variant.backend)
+    .filter((f) => variant.features.includes(f.name))
+    .forEach((feature) => {
+      const choice = choices[feature.name];
+      if (!choice?.enabled) {
+        return;
+      }
+      const mode = feature.modes.find(
+        (m) => m.name === (choice.mode || feature.default_mode)
+      );
+      [...feature.args, ...(mode?.args || [])].forEach((arg) => {
+        if (!args.includes(arg)) {
+          args.push(arg);
+        }
+      });
+      Object.assign(env, feature.env, mode?.env || {});
+    });
+  return { args, env };
+};
+
+/** vLLM's performance tuning flags, offered under Advanced. */
+export const RecipeAdvancedOptions: Record<
+  string,
+  { flag: string; value: string; tips: string }[]
+> = {
+  vLLM: [
+    {
+      flag: '--max-num-batched-tokens',
+      value: '8192',
+      tips: 'models.recipe.advanced.batchedTokens'
+    },
+    {
+      flag: '--max-num-seqs',
+      value: '256',
+      tips: 'models.recipe.advanced.numSeqs'
+    },
+    {
+      flag: '--gpu-memory-utilization',
+      value: '0.95',
+      tips: 'models.recipe.advanced.memoryUtilization'
+    },
+    {
+      flag: '--max-model-len',
+      value: 'auto',
+      tips: 'models.recipe.advanced.modelLen'
+    }
+  ]
+};
+
+/**
+ * A rendered configuration with the chosen Advanced flags set, on the model
+ * and on each prefill/decode role: a role's parameters replace the model's.
+ */
+export const applyAdvanced = (
+  rendered: RecipeRenderResult,
+  chosen: string[]
+): RecipeRenderResult => {
+  const tune = (params: string[]) =>
+    withAdvanced(params, rendered.backend, chosen);
+  const roles = rendered.fields?.roles as
+    | { name: string; backend_parameters?: string[] }[]
+    | undefined;
+  return {
+    ...rendered,
+    backend_parameters: tune(rendered.backend_parameters),
+    fields: roles?.length
+      ? {
+          ...rendered.fields,
+          roles: roles.map((role) =>
+            role.backend_parameters
+              ? { ...role, backend_parameters: tune(role.backend_parameters) }
+              : role
+          )
+        }
+      : rendered.fields
+  };
+};
+
+/**
+ * What each role of a disaggregated variant runs, written out whole as the
+ * render writes it: the variant's parameters and env with the chosen
+ * features, the role's own beside them, then the Advanced flags.
+ */
+export const rolePreviews = (
+  variant: RecipeVariant,
+  preview: { args: string[]; env: Record<string, string> },
+  chosen: string[]
+) =>
+  (variant.disaggregation?.roles || []).map((role) => ({
+    name: role.name,
+    env: { ...preview.env, ...role.env },
+    args: withAdvanced(
+      [
+        ...preview.args,
+        ...role.backend_parameters.filter((p) => !preview.args.includes(p))
+      ],
+      variant.backend,
+      chosen
+    )
+  }));
+
+/** Parameters with the chosen Advanced flags set, replacing their own value. */
+export const withAdvanced = (
+  params: string[],
+  backend: string,
+  chosen: string[]
+) => {
+  const options = (RecipeAdvancedOptions[backend] || []).filter((o) =>
+    chosen.includes(o.flag)
+  );
+  const flags = options.map((o) => o.flag);
+  return [
+    ...params.filter(
+      (param) => !flags.some((f) => param === f || param.startsWith(`${f}=`))
+    ),
+    ...options.map((o) => `${o.flag}=${o.value}`)
+  ];
+};

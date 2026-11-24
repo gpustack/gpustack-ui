@@ -512,6 +512,8 @@ export default {
   'models.form.lora.rule.duplicate': 'LoRA adı yinelenemez',
   // Model catalog source configuration
   'models.catalog.source.title': 'Katalog Kaynağı',
+  'models.catalog.source.empty.hint':
+    'Kendi URL’niz resmi kataloğun tamamen yerini alır; belge include_platform_entries: true içeriyorsa resmi içeriğe eklenir.',
   'models.catalog.source.official':
     "Bu sürümle paketlenenin yanı sıra GPUStack'in yayınladığı kataloğu izler.",
 

@@ -483,6 +483,8 @@ export default {
   'models.form.lora.rule.duplicate': 'LoRA name 不能重复',
   // Model catalog source configuration
   'models.catalog.source.title': '模型库来源',
+  'models.catalog.source.empty.hint':
+    '你自己的 URL 会完整替换官方模型库；文档中写上 include_platform_entries: true 时，改为叠加在官方内容之上。',
   'models.catalog.source.official':
     '在随本版本打包的内置模型库之上，跟随 GPUStack 发布的官方模型库。',
 

@@ -518,6 +518,8 @@ export default {
   'models.form.lora.rule.duplicate': 'Имя LoRA должно быть уникальным',
   // Model catalog source configuration
   'models.catalog.source.title': 'Источник каталога',
+  'models.catalog.source.empty.hint':
+    'Ваш URL полностью заменяет официальный каталог; если в документе указано include_platform_entries: true, он добавляется к официальному содержимому.',
   'models.catalog.source.official':
     'Использует каталог, публикуемый GPUStack, в дополнение к каталогу из этого выпуска.',
 

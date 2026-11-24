@@ -1,0 +1,507 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  RecipeFeature,
+  RecipeFit,
+  RecipeRenderResult,
+  RecipeVariant,
+  applyAdvanced,
+  capabilityLabel,
+  defaultFeatureChoices,
+  fitNotices,
+  previewVariant,
+  recipeRows,
+  renderNotices,
+  resolveSelection,
+  rolePreviews,
+  variantFacts,
+  withAdvanced
+} from '../recipes';
+
+const feature = (
+  name: string,
+  overrides: Partial<RecipeFeature> = {}
+): RecipeFeature => ({
+  name,
+  backend: 'vLLM',
+  description: '',
+  default: true,
+  args: [],
+  env: {},
+  modes: [],
+  default_mode: null,
+  requires_hf_access: false,
+  ...overrides
+});
+
+const variant = (overrides: Partial<RecipeVariant> = {}) =>
+  ({
+    name: 'vllm:default:h200:single_node_tp',
+    backend: 'vLLM',
+    features: ['tool_calling', 'spec_decoding'],
+    default_features: ['tool_calling'],
+    default_modes: {},
+    ...overrides
+  }) as RecipeVariant;
+
+test('a variant starts with the features its upstream command carried', () => {
+  const choices = defaultFeatureChoices(variant(), [
+    feature('tool_calling'),
+    feature('spec_decoding', { default: false })
+  ]);
+
+  assert.deepEqual(choices, {
+    tool_calling: { enabled: true, mode: null },
+    spec_decoding: { enabled: false, mode: null }
+  });
+});
+
+test('a moded feature starts in the mode upstream ran it in', () => {
+  const spec = feature('spec_decoding', {
+    default_mode: 'mtp',
+    modes: [
+      { name: 'mtp', label: 'MTP', description: '', args: [], env: {} },
+      { name: 'eagle3', label: 'EAGLE3', description: '', args: [], env: {} }
+    ]
+  });
+
+  assert.equal(
+    defaultFeatureChoices(
+      variant({
+        default_features: ['spec_decoding'],
+        default_modes: { spec_decoding: 'eagle3' }
+      }),
+      [spec]
+    ).spec_decoding.mode,
+    'eagle3'
+  );
+  assert.equal(
+    defaultFeatureChoices(variant(), [spec]).spec_decoding.mode,
+    'mtp'
+  );
+});
+
+test("another backend's features and ones the variant lacks are not offered", () => {
+  const choices = defaultFeatureChoices(variant(), [
+    feature('tool_calling', { backend: 'SGLang' }),
+    feature('text_only')
+  ]);
+
+  assert.deepEqual(choices, {});
+});
+
+test('an upstream variant is described by its card, count and strategy', () => {
+  const facts = variantFacts(
+    variant({
+      quantization: 'fp8',
+      mode: 'default',
+      hardware: {
+        id: 'h200',
+        label: 'H200',
+        vendor: 'nvidia',
+        gpu_names: ['H200*'],
+        gpu_count: 8
+      },
+      strategy_label: 'Single-Node TP'
+    })
+  );
+
+  assert.deepEqual(facts, {
+    quantization: 'FP8',
+    mode: null,
+    hardware: { label: 'H200', count: 8, workers: 1 },
+    filters: null,
+    strategy: 'Single-Node TP'
+  });
+  assert.deepEqual(
+    variantFacts(
+      variant({
+        hardware: {
+          id: 'h200',
+          label: 'H200',
+          vendor: 'nvidia',
+          gpu_names: ['H200*'],
+          gpu_count: 8,
+          worker_count: 2
+        }
+      })
+    ).hardware,
+    { label: 'H200', count: 8, workers: 2 }
+  );
+});
+
+test('a catalog variant is described by its mode and GPU filters', () => {
+  const facts = variantFacts(
+    variant({
+      quantization: 'BF16',
+      mode: 'throughput',
+      hardware: null,
+      gpu_filters: { vendor: ['nvidia'], compute_capability: '>=9.0' }
+    })
+  );
+
+  assert.deepEqual(facts, {
+    quantization: 'BF16',
+    mode: 'throughput',
+    hardware: null,
+    filters: 'NVIDIA Hopper+',
+    strategy: null
+  });
+  assert.equal(variantFacts(variant({ mode: 'standard' })).filters, null);
+});
+
+const H200 = {
+  id: 'h200',
+  label: 'H200',
+  vendor: 'nvidia',
+  gpu_names: ['H200*'],
+  gpu_count: 8
+};
+const B200 = { ...H200, id: 'b200', label: 'B200', gpu_names: ['B200*'] };
+
+const upstream = (
+  hardware: typeof H200,
+  repo: string,
+  strategy: string
+): RecipeVariant =>
+  variant({
+    name: `vllm:${repo}:${hardware.id}:${strategy}`,
+    repo_id: repo,
+    hardware,
+    strategy,
+    features: [],
+    default_features: []
+  });
+
+// In evaluation order: best fit first.
+const VARIANTS = [
+  upstream(H200, 'org/m', 'tp'),
+  upstream(H200, 'org/m', 'dep'),
+  upstream(B200, 'org/m-fp4', 'tp'),
+  upstream(B200, 'org/m', 'tp')
+];
+const FITS: Record<string, RecipeFit> = {
+  [VARIANTS[0].name]: 'matched',
+  [VARIANTS[1].name]: 'incompatible',
+  [VARIANTS[2].name]: 'compatible',
+  [VARIANTS[3].name]: 'compatible'
+};
+
+test('a row offers only what the rows above it leave a configuration for', () => {
+  const rows = recipeRows(VARIANTS, FITS, {
+    hardware: 'h200',
+    checkpoint: 'org/m'
+  });
+
+  assert.deepEqual(
+    rows.hardware.map((o) => [o.key, o.fit]),
+    [
+      ['h200', 'matched'],
+      ['b200', 'compatible']
+    ]
+  );
+  // FP4 was written for B200 only.
+  assert.deepEqual(
+    rows.checkpoint.map((o) => o.key),
+    ['org/m']
+  );
+  assert.deepEqual(
+    rows.strategy.map((o) => [o.key, o.fit]),
+    [
+      ['tp', 'matched'],
+      ['dep', 'incompatible']
+    ]
+  );
+});
+
+test('options only catalog specs have come after the upstream ones', () => {
+  const spec = variant({
+    name: 'catalog',
+    repo_id: 'org/m',
+    hardware: null,
+    mode: 'standard',
+    gpu_filters: { vendor: ['nvidia'], compute_capability: '>=9.0' },
+    features: [],
+    default_features: []
+  });
+  // The spec fits best, so evaluation order puts it first.
+  const rows = recipeRows(
+    [spec, ...VARIANTS],
+    { ...FITS, catalog: 'matched' },
+    {
+      hardware: 'h200'
+    }
+  );
+
+  assert.deepEqual(
+    rows.hardware.map((o) => o.variant.name),
+    [VARIANTS[0].name, VARIANTS[2].name, 'catalog']
+  );
+});
+
+test('a selection keeps each choice the rows above still allow', () => {
+  // Moving to B200 keeps TP, which B200 also has for the same checkpoint.
+  assert.equal(
+    resolveSelection(VARIANTS, {
+      hardware: 'b200',
+      checkpoint: 'org/m',
+      strategy: 'tp'
+    }).variant,
+    VARIANTS[3]
+  );
+  // DEP was written for H200 only, so B200 takes its best strategy instead.
+  const { keys, variant: chosen } = resolveSelection(VARIANTS, {
+    hardware: 'b200',
+    checkpoint: 'org/m',
+    strategy: 'dep'
+  });
+  assert.equal(keys.strategy, 'tp');
+  assert.equal(chosen, VARIANTS[3]);
+});
+
+test('the preview adds the enabled features in their mode', () => {
+  const draft = feature('spec_decoding', {
+    args: ['--a'],
+    env: { A: '1' },
+    default_mode: 'mtp',
+    modes: [
+      { name: 'mtp', label: '', description: '', args: ['--m'], env: {} },
+      { name: 'e3', label: '', description: '', args: ['--e'], env: {} }
+    ]
+  });
+  const preview = previewVariant(
+    variant({ backend_parameters: ['--tp=8'], env: { B: '2' } }),
+    [draft, feature('tool_calling', { args: ['--t'] })],
+    {
+      spec_decoding: { enabled: true, mode: 'e3' },
+      tool_calling: { enabled: false }
+    }
+  );
+
+  assert.deepEqual(preview, {
+    args: ['--tp=8', '--a', '--e'],
+    env: { B: '2', A: '1' }
+  });
+});
+
+test('an advanced flag replaces the value the configuration had', () => {
+  assert.deepEqual(
+    withAdvanced(['--max-num-seqs=64', '--tp=8'], 'vLLM', ['--max-num-seqs']),
+    ['--tp=8', '--max-num-seqs=256']
+  );
+  assert.deepEqual(withAdvanced(['--tp=8'], 'SGLang', ['--max-num-seqs']), [
+    '--tp=8'
+  ]);
+});
+
+test('a compute capability range reads as the architectures it admits', () => {
+  assert.equal(capabilityLabel('>=9.0,<11.0'), 'Hopper ~ Blackwell');
+  assert.equal(capabilityLabel('>=9.0,<10.0'), 'Hopper');
+  assert.equal(capabilityLabel('>=8.9'), 'Ada+');
+  assert.equal(capabilityLabel('<9.0'), '≤ Ada');
+  assert.equal(capabilityLabel(null), null);
+});
+
+test('a rendered configuration says what the cluster does not give it', () => {
+  assert.deepEqual(
+    renderNotices({ backend: 'vLLM', missing_version: '>=0.34.0' }),
+    [
+      {
+        id: 'models.recipe.needsVersion',
+        values: { backend: 'vLLM', version: '>=0.34.0' }
+      }
+    ]
+  );
+  assert.deepEqual(renderNotices({ backend: 'vLLM' }), []);
+  assert.deepEqual(
+    renderNotices({
+      backend: 'vLLM',
+      required_vram_gb: 1786,
+      available_vram_gb: 1128
+    }),
+    [
+      {
+        id: 'models.recipe.needsMemory',
+        values: { required: 1786, available: 1128, workers: 1 }
+      }
+    ]
+  );
+  // A configuration spanning workers is sized against as many of them.
+  assert.deepEqual(
+    renderNotices(
+      { backend: 'vLLM', required_vram_gb: 4096, available_vram_gb: 2257 },
+      2
+    ),
+    [
+      {
+        id: 'models.recipe.needsMemoryWorkers',
+        values: { required: 4096, available: 2257, workers: 2 }
+      }
+    ]
+  );
+  assert.deepEqual(
+    renderNotices({
+      backend: 'vLLM',
+      required_workers: 2,
+      available_workers: 1
+    }),
+    [
+      {
+        id: 'models.recipe.needsWorkers',
+        values: { required: 2, available: 1, gpus: undefined }
+      }
+    ]
+  );
+  // Written for a card count, it says how many it takes on each worker.
+  assert.deepEqual(
+    renderNotices({
+      backend: 'vLLM',
+      required_workers: 1,
+      available_workers: 0,
+      gpus_per_worker: 8
+    }),
+    [
+      {
+        id: 'models.recipe.needsGpusOnWorker',
+        values: { required: 1, available: 0, gpus: 8 }
+      }
+    ]
+  );
+  assert.deepEqual(
+    renderNotices({
+      backend: 'vLLM',
+      required_workers: 2,
+      available_workers: 1,
+      gpus_per_worker: 8
+    })[0].id,
+    'models.recipe.needsGpusOnWorkers'
+  );
+  assert.deepEqual(
+    renderNotices({ backend: 'SGLang', missing_modelscope: ['org/Draft'] }),
+    [{ id: 'models.recipe.needsModelScope', values: { repos: 'org/Draft' } }]
+  );
+  // Lacking the vendor's cards, the version they would run is beside the point.
+  assert.deepEqual(
+    renderNotices({
+      backend: 'vLLM',
+      missing_vendors: ['amd'],
+      missing_version: '>=0.33.0'
+    }),
+    [{ id: 'models.recipe.needsVendor', values: { vendor: 'AMD' } }]
+  );
+});
+
+test('a deployable variant off its declared hardware says what it was written for', () => {
+  const gb200 = variant({
+    hardware: {
+      id: 'gb200',
+      label: 'GB200',
+      vendor: 'nvidia',
+      gpu_count: 1
+    } as RecipeVariant['hardware']
+  });
+  assert.deepEqual(fitNotices(gb200, 'compatible'), [
+    { id: 'models.recipe.offHardware', values: { hardware: 'GB200 × 1' } }
+  ]);
+  assert.deepEqual(
+    fitNotices(
+      variant({
+        hardware: {
+          id: 'h200',
+          label: 'H200',
+          vendor: 'nvidia',
+          gpu_count: 8,
+          worker_count: 2
+        } as RecipeVariant['hardware']
+      }),
+      'compatible'
+    ),
+    [
+      {
+        id: 'models.recipe.offHardwareWorkers',
+        values: { hardware: 'H200 × 8', workers: 2 }
+      }
+    ]
+  );
+  assert.deepEqual(fitNotices(gb200, 'matched'), []);
+  assert.deepEqual(fitNotices(gb200, 'incompatible'), []);
+  assert.deepEqual(
+    fitNotices(
+      variant({
+        hardware: null,
+        gpu_filters: { vendor: ['nvidia'], compute_capability: '>=9.0,<10.0' }
+      } as Partial<RecipeVariant>),
+      'compatible'
+    ),
+    [{ id: 'models.recipe.offHardware', values: { hardware: 'NVIDIA Hopper' } }]
+  );
+});
+
+test('advanced flags reach each role of a disaggregated configuration', () => {
+  const rendered = {
+    backend: 'vLLM',
+    backend_parameters: ['--tp=8'],
+    fields: {
+      roles: [
+        { name: 'prefill', backend_parameters: ['--tp=8', '--max-num-seqs=8'] },
+        { name: 'router', replicas: 1 }
+      ]
+    }
+  } as unknown as RecipeRenderResult;
+
+  const tuned = applyAdvanced(rendered, ['--max-num-seqs']);
+
+  assert.deepEqual(tuned.backend_parameters, ['--tp=8', '--max-num-seqs=256']);
+  assert.deepEqual(tuned.fields.roles[0].backend_parameters, [
+    '--tp=8',
+    '--max-num-seqs=256'
+  ]);
+  // The router runs no engine parameters to tune.
+  assert.deepEqual(tuned.fields.roles[1], { name: 'router', replicas: 1 });
+});
+
+test('each role of a disaggregated variant is previewed whole', () => {
+  const pd = variant({
+    disaggregation: {
+      mode: 'vllm-nixl',
+      roles: [
+        {
+          name: 'prefill',
+          gpu_count: 8,
+          backend_parameters: ['--max-num-batched-tokens=16384'],
+          env: {}
+        },
+        {
+          name: 'decode',
+          gpu_count: 8,
+          backend_parameters: ['--max-num-seqs=64'],
+          env: { NCCL_NVLS_ENABLE: '1' }
+        }
+      ]
+    }
+  });
+
+  const roles = rolePreviews(
+    pd,
+    { args: ['--dp=8', '--tool-call-parser=new'], env: { A: '1' } },
+    ['--max-num-seqs']
+  );
+
+  assert.deepEqual(roles[0], {
+    name: 'prefill',
+    env: { A: '1' },
+    args: [
+      '--dp=8',
+      '--tool-call-parser=new',
+      '--max-num-batched-tokens=16384',
+      '--max-num-seqs=256'
+    ]
+  });
+  // The Advanced flag replaces the role's own value.
+  assert.deepEqual(roles[1].args, [
+    '--dp=8',
+    '--tool-call-parser=new',
+    '--max-num-seqs=256'
+  ]);
+  assert.deepEqual(roles[1].env, { A: '1', NCCL_NVLS_ENABLE: '1' });
+});

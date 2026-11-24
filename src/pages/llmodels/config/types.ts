@@ -834,7 +834,7 @@ export interface GPUListItem {
 
 export interface CatalogItem {
   name: string;
-  id: number;
+  id: number | null;
   description: string;
   experimental?: boolean | null;
   deployment_notes?: string;
@@ -850,6 +850,9 @@ export interface CatalogItem {
   // Which source materialized this entry.
   source_name?: string;
   source_type?: string;
+  // The deployment recipe the card deploys through. A model only upstream
+  // recipes cover has no id.
+  recipe_id?: string | null;
 }
 
 export interface CatalogSpec {

@@ -15,6 +15,7 @@ const catalogSourceScope: SourceScopeConfig = {
       kind: 'catalog',
       allowFile: true,
       officialDescriptionKey: 'models.catalog.source.official',
+      emptyHintKey: 'models.catalog.source.empty.hint',
       contentTemplate: catalogSourceTemplate
     }
   ]

@@ -17,10 +17,15 @@ import {
   CatalogRecipeConfig
 } from '../../config/form-context';
 import {
+  GENERIC_RECIPE_ID,
   RecipeDetail,
   RecipeFit,
+  RecipeModelSource,
+  RecipeOptionItem,
   RecipeRenderResult,
   RecipeVariant,
+  RecipeVariantFit,
+  optionKey,
   renderNotices
 } from '../../config/recipes';
 import {
@@ -36,11 +41,14 @@ import useFormInitialValues from '../../hooks/use-form-initial-values';
 import { generateGPUIds } from '../../utils';
 import CompatibilityAlert from '../compatible-alert';
 import { enterRecipeGroup, leaveRecipeGroup } from '../recipe/apply-roles';
-import { pickDefault as pickRecipeDefault } from '../recipe/pick-default';
+import {
+  loadGenericOptions,
+  pickDefault as pickRecipeDefault,
+  renderOption
+} from '../recipe/pick-default';
 import RecipePicker, {
   RecipeApplied,
-  RecipeSelection,
-  variantLabel
+  RecipeSelection
 } from '../recipe/recipe-picker';
 import { getCatalogFormValues } from './catalog-form-values';
 import { resolveRuntimeChoice } from './runtime-choice';
@@ -59,6 +67,8 @@ type AddModalProps = {
   source: SourceType;
   width?: string | number;
   current?: CatalogItem;
+  // A configuration of its recipe to start from instead of the best one.
+  preferredVariant?: string;
   onOk: (values: FormData) => void | Promise<void>;
   onCancel: () => void;
 };
@@ -107,9 +117,16 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   const [picker, setPicker] = useState<{
     open: boolean;
     clusterId?: number;
+    // The checkpoint the form deploys now, for a configuration for any model.
+    modelSource?: RecipeModelSource;
   }>({ open: false });
   const recipeRef = useRef<RecipeDetail>();
+  const genericRef = useRef<RecipeDetail>();
   const selectionRef = useRef<RecipeSelection>();
+  // The configurations the field offers on the cluster.
+  const optionsRef = useRef<RecipeOptionItem[]>([]);
+  // The configuration the drawer was opened with, until another is picked.
+  const preferredRef = useRef<string>();
   // Only the newest pick may land: a slower one would configure a cluster the
   // user has already left.
   const pickRef = useRef(0);
@@ -219,7 +236,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     rendered: RecipeRenderResult,
     clusterId: number,
     variant: RecipeVariant,
-    fit?: RecipeFit
+    fit?: RecipeFit,
+    adjusted = false
   ) => {
     if (form.current) {
       await leaveRecipeGroup(form.current, rendered.fields || {});
@@ -271,7 +289,12 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     );
     setIsGGUF(rendered.backend === backendOptionsMap.llamaBox);
     setRecipeConfig({
-      label: configLabel(variant),
+      options: optionsRef.current,
+      value: optionKey(
+        selectionRef.current?.generic ? GENERIC_RECIPE_ID : recipeId || '',
+        variant.name
+      ),
+      adjusted,
       fit,
       notices: renderNotices(rendered).map(({ id, values }) =>
         intl.formatMessage({ id }, values)
@@ -301,15 +324,18 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     try {
       const detail = recipeRef.current || (await queryRecipe(recipeId));
       recipeRef.current = detail;
-      const { picked, unfit } = await pickRecipeDefault(recipeId, detail, {
-        clusterId
-      });
+      const { picked, unfit, options } = await pickRecipeDefault(
+        recipeId,
+        detail,
+        { clusterId, preferred: preferredRef.current }
+      );
       if (pickId !== pickRef.current) {
         return;
       }
+      optionsRef.current = options;
       if (!picked) {
         noCompatibleGPUsRef.current = true;
-        setRecipeConfig({ loading: false, unfit });
+        setRecipeConfig({ loading: false, unfit, options });
         if (!unfit) {
           setWarningStatus({
             show: true,
@@ -327,6 +353,17 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         picked.variant,
         picked.fit
       );
+      // The configurations for any model deploy the checkpoint applied.
+      const generic = await loadGenericOptions(
+        clusterId,
+        picked.rendered.model_source as RecipeModelSource
+      );
+      if (pickId !== pickRef.current || !generic.options.length) {
+        return;
+      }
+      genericRef.current = generic.detail;
+      optionsRef.current = [...options, ...generic.options];
+      setRecipeConfig((state) => ({ ...state, options: optionsRef.current }));
     } catch {
       if (pickId === pickRef.current) {
         setRecipeConfig({ loading: false });
@@ -338,28 +375,84 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     }
   };
 
-  const configLabel = (variant: RecipeVariant) =>
-    `${variant.backend} · ${variantLabel(variant, intl)}`;
+  // The checkpoint the form deploys now, for a configuration for any model.
+  const formModelSource = () =>
+    _.pick(form.current?.getFieldsValue?.(true) || {}, [
+      'source',
+      'huggingface_repo_id',
+      'huggingface_filename',
+      'model_scope_model_id',
+      'model_scope_file_path',
+      'local_path'
+    ]) as RecipeModelSource;
+
+  const handleRecipeSelect = async (item: RecipeOptionItem) => {
+    const detail = item.generic ? genericRef.current : recipeRef.current;
+    const clusterId = form.current?.getFieldValue?.('cluster_id');
+    if (!detail || !clusterId) {
+      return;
+    }
+    const pickId = ++pickRef.current;
+    preferredRef.current = undefined;
+    setRecipeConfig((state) => ({ ...state, loading: true }));
+    try {
+      const picked = await renderOption(item, detail, {
+        clusterId,
+        source: item.generic ? formModelSource() : undefined
+      });
+      if (pickId !== pickRef.current) {
+        return;
+      }
+      selectionRef.current = picked.selection;
+      noCompatibleGPUsRef.current = false;
+      await applyRendered(picked.rendered, clusterId, item.variant, picked.fit);
+    } catch {
+      if (pickId === pickRef.current) {
+        setRecipeConfig((state) => ({ ...state, loading: false }));
+      }
+    }
+  };
 
   const handleRecipeApply = ({
+    recipeId: appliedRecipeId,
     rendered,
     clusterId,
     fit,
-    selection
+    selection,
+    variant,
+    adjusted
   }: RecipeApplied) => {
-    const variant = recipeRef.current?.variants.find(
-      (v) => v.name === selection.variant
-    );
     setPicker({ open: false });
     if (!variant || !clusterId) {
       return;
     }
-    // A configuration picked by hand outranks a pick still on its way.
+    // A configuration picked by hand outranks a pick still on its way; the
+    // one the drawer was opened with no longer holds on a cluster change.
     pickRef.current += 1;
+    preferredRef.current = undefined;
     pickingClusterRef.current = undefined;
     selectionRef.current = selection;
     noCompatibleGPUsRef.current = false;
-    applyRendered(rendered, clusterId, variant, fit);
+    const value = optionKey(appliedRecipeId, variant.name);
+    if (
+      !optionsRef.current.some(
+        (o) => optionKey(o.recipeId, o.variant.name) === value
+      )
+    ) {
+      optionsRef.current = [
+        ...optionsRef.current,
+        {
+          recipeId: appliedRecipeId,
+          variant,
+          fit: {
+            name: variant.name,
+            fit: fit || 'incompatible'
+          } as RecipeVariantFit,
+          generic: selection.generic
+        }
+      ];
+    }
+    applyRendered(rendered, clusterId, variant, fit, adjusted);
   };
 
   const handleOnClusterChange = async (clusterId: number) => {
@@ -417,7 +510,10 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   useEffect(() => {
     if (open) {
       recipeRef.current = undefined;
+      genericRef.current = undefined;
       selectionRef.current = undefined;
+      optionsRef.current = [];
+      preferredRef.current = props.preferredVariant;
       setTimeout(() => {
         init();
       }, 100);
@@ -456,11 +552,14 @@ const AddModal: React.FC<AddModalProps> = (props) => {
           sizeOptions: EMPTY_SIZE_OPTIONS,
           quantizationOptions: EMPTY_QUANTIZATION_OPTIONS,
           recipeConfig: recipeConfig,
-          onRecipeConfigChange: () =>
+          onRecipeSelect: handleRecipeSelect,
+          onRecipeConfigChange: () => {
             setPicker({
               open: true,
-              clusterId: form.current?.getFieldValue?.('cluster_id')
-            })
+              clusterId: form.current?.getFieldValue?.('cluster_id'),
+              modelSource: formModelSource()
+            });
+          }
         }}
       >
         <FormWrapper>
@@ -533,6 +632,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
           open={picker.open}
           recipeId={recipeId}
           clusterId={picker.clusterId}
+          modelSource={picker.modelSource}
           current={selectionRef.current}
           onCancel={() => setPicker({ open: false })}
           onApply={handleRecipeApply}

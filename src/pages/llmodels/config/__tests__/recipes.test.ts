@@ -14,7 +14,9 @@ import {
   renderNotices,
   resolveSelection,
   rolePreviews,
+  titleNamesBackend,
   variantFacts,
+  variantTitle,
   withAdvanced
 } from '../recipes';
 
@@ -480,4 +482,113 @@ test('each role of a disaggregated variant is previewed whole', () => {
     '--max-num-seqs=256'
   ]);
   assert.deepEqual(roles[1].env, { A: '1', NCCL_NVLS_ENABLE: '1' });
+});
+
+// Messages as their ids' last part, so a title shows which were looked up.
+const format = (
+  { id }: { id: string },
+  values?: Record<string, any>
+): string =>
+  id === 'models.recipe.title.nodes'
+    ? `×${values?.count} nodes`
+    : id.split('.').pop() || id;
+
+test.describe('a configuration is titled in the viewer language', () => {
+  const cases: [string, Partial<RecipeVariant>, string][] = [
+    [
+      'checkpoint, hardware, mode and strategy',
+      {
+        repo_id: 'deepseek-ai/DeepSeek-R1',
+        hardware: H200,
+        mode: 'throughput',
+        strategy_short: 'DEP',
+        origin: { source: 'vllm-recipes' }
+      },
+      'DeepSeek-R1 · H200×8 · vLLM · throughput · DEP'
+    ],
+    [
+      'the nodes a multi-node one spans',
+      {
+        repo_id: 'deepseek-ai/DeepSeek-R1',
+        hardware: { ...H200, worker_count: 2 },
+        mode: 'throughput',
+        strategy_short: 'TP+PP',
+        origin: { source: 'vllm-recipes' }
+      },
+      'DeepSeek-R1 · H200×8×2 nodes · vLLM · throughput · TP+PP'
+    ],
+    [
+      'the publisher, when another checkpoint goes by its name',
+      {
+        repo_id: 'RedHatAI/Kimi-K2.6-NVFP4',
+        hardware: H200,
+        mode: 'balanced',
+        strategy_short: 'TEP',
+        title_publisher: 'RedHatAI',
+        origin: { source: 'vllm-recipes' }
+      },
+      'Kimi-K2.6-NVFP4 (RedHatAI) · H200×8 · vLLM · balanced · TEP'
+    ],
+    [
+      'what else tells it apart from one named alike',
+      {
+        repo_id: 'Eco-Tech/MiniMax-M3-w8a8',
+        hardware: H200,
+        mode: 'latency',
+        strategy_short: 'TP',
+        title_qualifier: 'W8A8 1M (Ascend A3)',
+        origin: { source: 'vllm-recipes' }
+      },
+      'MiniMax-M3-w8a8 · H200×8 · vLLM · latency · TP · W8A8 1M (Ascend A3)'
+    ],
+    [
+      "a catalog spec's GPU filters",
+      {
+        repo_id: 'Qwen/Qwen3-8B',
+        gpu_filters: { vendor: ['nvidia'], compute_capability: '>=9.0' },
+        mode: 'standard',
+        origin: { source: 'gpustack-catalog' }
+      },
+      'Qwen3-8B · NVIDIA Hopper+ · vLLM · baseline'
+    ],
+    [
+      'the display name one of your own is given',
+      {
+        repo_id: 'org/Model',
+        hardware: H200,
+        mode: 'latency',
+        label: 'Long context',
+        origin: { source: 'custom' }
+      },
+      'Long context'
+    ],
+    [
+      'its key and backend, when nothing else names it',
+      { repo_id: '', label: '', origin: { source: 'custom' } },
+      'vllm:default:h200:single_node_tp · vLLM'
+    ]
+  ];
+  for (const [name, overrides, expected] of cases) {
+    test(name, () => {
+      assert.equal(variantTitle(variant(overrides), format), expected);
+    });
+  }
+});
+
+test('a name says its backend unless it is a display name', () => {
+  const upstream = variant({
+    repo_id: 'org/Model',
+    mode: 'latency',
+    origin: { source: 'vllm-recipes' }
+  });
+  const named = variant({
+    repo_id: 'org/Model',
+    label: 'Mine',
+    origin: { source: 'custom' }
+  });
+  const bare = variant({ repo_id: '', origin: { source: 'custom' } });
+
+  assert.equal(titleNamesBackend(upstream), true);
+  assert.equal(titleNamesBackend(named), false);
+  assert.equal(titleNamesBackend(bare), true);
 });

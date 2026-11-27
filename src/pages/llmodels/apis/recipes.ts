@@ -1,18 +1,79 @@
 import { request } from '@umijs/max';
 import {
+  CustomRecipeDocument,
+  CustomRecipeRecord,
   RecipeDetail,
   RecipeEvaluateResult,
   RecipeFeatureChoice,
   RecipeIdentifyResult,
   RecipeModelSource,
-  RecipeRenderResult
+  RecipeRenderResult,
+  RecipeSourceFilter,
+  RecipeSummary,
+  RecipeVariantRow
 } from '../config/recipes';
 
 export const RECIPES_API = '/recipes';
+export const CUSTOM_RECIPES_API = '/custom-recipes';
 
-export async function queryRecipe(id: string) {
-  return request<RecipeDetail>(`${RECIPES_API}/${encodeURIComponent(id)}`, {
+export async function queryRecipeList(params?: { search?: string }) {
+  return request<{ items: RecipeSummary[] }>(RECIPES_API, {
+    method: 'GET',
+    params
+  });
+}
+
+export async function queryRecipeVariants(params: {
+  page: number;
+  perPage?: number;
+  search?: string;
+  source?: RecipeSourceFilter;
+  backend?: string;
+  vendor?: string;
+  verified?: boolean;
+}) {
+  return request<Global.PageResponse<RecipeVariantRow>>(
+    `${RECIPES_API}/variants`,
+    { method: 'GET', params }
+  );
+}
+
+export async function queryCustomRecipes() {
+  return request<{ items: CustomRecipeRecord[] }>(CUSTOM_RECIPES_API, {
     method: 'GET'
+  });
+}
+
+export async function createCustomRecipe(data: CustomRecipeDocument) {
+  return request<CustomRecipeRecord>(CUSTOM_RECIPES_API, {
+    method: 'POST',
+    data
+  });
+}
+
+export async function updateCustomRecipe(
+  id: number,
+  data: CustomRecipeDocument
+) {
+  return request<CustomRecipeRecord>(`${CUSTOM_RECIPES_API}/${id}`, {
+    method: 'PUT',
+    data
+  });
+}
+
+export async function deleteCustomRecipe(id: number) {
+  return request(`${CUSTOM_RECIPES_API}/${id}`, {
+    method: 'DELETE'
+  });
+}
+
+export async function queryRecipe(
+  id: string,
+  options?: { skipErrorHandler?: boolean }
+) {
+  return request<RecipeDetail>(`${RECIPES_API}/${encodeURIComponent(id)}`, {
+    method: 'GET',
+    ...options
   });
 }
 

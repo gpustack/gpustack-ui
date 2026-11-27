@@ -1,6 +1,6 @@
 import { PageActionType } from '@/config/types';
 import React from 'react';
-import { RecipeFit } from './recipes';
+import { RecipeFit, RecipeOptionItem } from './recipes';
 import { BackendOption, ClusterOption, DeployFormKey, FormData } from './types';
 
 type EmptyObject = Record<never, never>;
@@ -47,7 +47,11 @@ interface FormContextProps {
 
 /** The recipe configuration a catalog deployment is set up with. */
 export interface CatalogRecipeConfig {
-  label?: string;
+  // The configurations offered, and the one applied by ``optionKey``.
+  options?: RecipeOptionItem[];
+  value?: string;
+  // The one applied was changed in the builder from how it is written.
+  adjusted?: boolean;
   fit?: RecipeFit;
   // What the configuration needs that the cluster does not give it.
   notices?: string[];
@@ -60,6 +64,8 @@ interface CatalogFormContextProps {
   sizeOptions: Global.BaseOption<number>[];
   quantizationOptions: Global.BaseOption<string>[];
   recipeConfig?: CatalogRecipeConfig;
+  onRecipeSelect?: (item: RecipeOptionItem) => void;
+  // Opens the recipe builder.
   onRecipeConfigChange?: () => void;
   onSizeChange?: (val: number) => void;
   onQuantizationChange?: (val: string) => void;

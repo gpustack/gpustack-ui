@@ -70,8 +70,11 @@ import useModelRevisions from './deployment/revisions/hooks/use-model-revisions'
 import RevisionHistoryDrawer from './deployment/revisions/revision-history-drawer';
 import UpdateModelModal from './deployment/update-modal';
 import Instances from './instance/instances';
+import useSaveAsRecipe from './recipe-management/use-save-as-recipe';
 import ViewLogsModal from './view-logs-modal';
 interface ModelsProps {
+  // Whether deployments can be saved as deployment recipes: an admin's.
+  canSaveRecipe?: boolean;
   handleSearch: (params?: any) => void;
   handleNameChange: (e: any) => void;
   handleShowSizeChange?: (page: number, size: number) => void;
@@ -124,6 +127,7 @@ const getFormattedData = (record: any, extraData = {}) => ({
 });
 
 const Models: React.FC<ModelsProps> = ({
+  canSaveRecipe,
   handleNameChange,
   handleSearch,
   handlePageChange,
@@ -525,6 +529,8 @@ const Models: React.FC<ModelsProps> = ({
     saveScrollHeight();
   };
 
+  const saveAsRecipe = useSaveAsRecipe();
+
   const handleSelect = useMemoizedFn(async (val: any, row: ListItem) => {
     if (row.deleted_at) return;
     try {
@@ -537,6 +543,9 @@ const Models: React.FC<ModelsProps> = ({
       }
       if (val === 'copy') {
         await handleEdit(row, PageAction.COPY);
+      }
+      if (val === 'saveRecipe') {
+        await saveAsRecipe.open(row);
       }
       if (val === 'delete') {
         handleDelete(row);
@@ -726,9 +735,17 @@ const Models: React.FC<ModelsProps> = ({
       clusterList,
       sortOrder,
       targetList: targetList,
-      onUpdateRoles: handleUpdateRoles
+      onUpdateRoles: handleUpdateRoles,
+      canSaveRecipe
     };
-  }, [handleSelect, clusterList, sortOrder, targetList, handleUpdateRoles]);
+  }, [
+    handleSelect,
+    clusterList,
+    sortOrder,
+    targetList,
+    handleUpdateRoles,
+    canSaveRecipe
+  ]);
 
   const columns = useModelsColumns(options);
 
@@ -936,6 +953,7 @@ const Models: React.FC<ModelsProps> = ({
         onCancel={handleLogModalCancel}
       ></ViewLogsModal>
       <DeleteModal ref={modalRef}></DeleteModal>
+      {saveAsRecipe.drawer}
     </div>
   );
 };

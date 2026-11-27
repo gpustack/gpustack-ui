@@ -12,21 +12,29 @@ import {
   useBodyScroll
 } from '@gpustack/core-ui';
 import { useIntl, useNavigate } from '@umijs/max';
-import { Button, Space, message } from 'antd';
+import { Button, Segmented, Space, message } from 'antd';
 import { useAtom } from 'jotai';
 import _ from 'lodash';
 import React, { useCallback, useEffect, useState } from 'react';
-import PageBox from '../_components/page-box';
+import PageBox, { HeaderLeft } from '../_components/page-box';
 import { useSourceConfigVisible } from '../_components/source-config';
 import { createModel, queryCatalogItemSpec, queryCatalogList } from './apis';
 import CatalogList from './components/catalog/catalog-list';
 import CatalogSourceEntry from './components/catalog/catalog-source-entry';
 import DelopyBuiltInModal from './components/deployment/deploy-builtin-modal';
+import RecipesView from './components/recipe-management/recipes-view';
 import { categoryOptions, modelSourceMap } from './config';
 import { CatalogItem as CatalogItemType, FormData } from './config/types';
 
+const ViewMap = {
+  Models: 'models',
+  Recipes: 'recipes'
+};
+
 const Catalog: React.FC = () => {
   const intl = useIntl();
+  // The cards to browse and deploy, or the recipes behind them to manage.
+  const [view, setView] = useState(ViewMap.Models);
   // Gated here rather than inside the entry: a `Space` item that renders
   // nothing still takes its gap.
   const showSourceEntry = useSourceConfigVisible();
@@ -136,8 +144,89 @@ const Catalog: React.FC = () => {
     }
   }, [dataSource.loadend]);
 
+  const title = (
+    <div className="flex items-center">
+      <span className="flex-center">
+        {intl.formatMessage({ id: 'menu.models.catalog' })}
+      </span>
+      <Segmented
+        shape="round"
+        style={{
+          backgroundColor: 'var(--ant-color-fill-secondary)',
+          fontSize: 13
+        }}
+        size="middle"
+        className="m-l-24 font-400"
+        options={[
+          {
+            label: intl.formatMessage({ id: 'models.catalog.view.models' }),
+            value: ViewMap.Models,
+            icon: <IconFont type="icon-layers" />
+          },
+          {
+            label: intl.formatMessage({ id: 'models.catalog.view.recipes' }),
+            value: ViewMap.Recipes,
+            icon: <IconFont type="icon-models" />
+          }
+        ]}
+        value={view}
+        onChange={setView}
+      />
+    </div>
+  );
+
+  // A configuration from the recipes view: deployed from the catalog card of
+  // its recipe, starting from that configuration.
+  const handleDeployRecipe = async (
+    recipe: { id: string; title: string },
+    variant: string
+  ) => {
+    const res = await queryCatalogList({
+      page: 1,
+      search: recipe.title,
+      perPage: 100
+    });
+    const item = (res.items || []).find((i) => i.recipe_id === recipe.id);
+    if (!item) {
+      message.error(intl.formatMessage({ id: 'models.recipe.manage.noCard' }));
+      return;
+    }
+    setOpenDeployModal({
+      show: true,
+      source: sourceRef.current,
+      current: item,
+      variant,
+      width: 600
+    });
+  };
+
+  const deployModal = (
+    <DelopyBuiltInModal
+      open={openDeployModal.show}
+      action={PageAction.CREATE}
+      title={intl.formatMessage({ id: 'models.button.deploy' })}
+      source={openDeployModal.source}
+      width={openDeployModal.width}
+      current={openDeployModal.current}
+      preferredVariant={openDeployModal.variant}
+      onCancel={handleDeployModalCancel}
+      onOk={handleCreateModel}
+    ></DelopyBuiltInModal>
+  );
+
+  if (view === ViewMap.Recipes) {
+    return (
+      <PageBox>
+        <HeaderLeft>{title}</HeaderLeft>
+        <RecipesView onDeploy={handleDeployRecipe} />
+        {deployModal}
+      </PageBox>
+    );
+  }
+
   return (
     <PageBox>
+      <HeaderLeft>{title}</HeaderLeft>
       <FilterBar
         showSelect={true}
         selectHolder={intl.formatMessage({ id: 'models.filter.category' })}
@@ -195,16 +284,7 @@ const Catalog: React.FC = () => {
           subTitle={intl.formatMessage({ id: 'noresult.catalog.subTitle' })}
         ></NoResult>
       </InfiniteScrollerProvider>
-      <DelopyBuiltInModal
-        open={openDeployModal.show}
-        action={PageAction.CREATE}
-        title={intl.formatMessage({ id: 'models.button.deploy' })}
-        source={openDeployModal.source}
-        width={openDeployModal.width}
-        current={openDeployModal.current}
-        onCancel={handleDeployModalCancel}
-        onOk={handleCreateModel}
-      ></DelopyBuiltInModal>
+      {deployModal}
     </PageBox>
   );
 };

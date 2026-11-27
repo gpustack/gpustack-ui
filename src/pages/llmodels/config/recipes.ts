@@ -100,6 +100,17 @@ export interface RecipeVariant {
   mode?: string | null;
   strategy?: string | null;
   strategy_label?: string | null;
+  // The strategy as a name shows it, e.g. "DEP".
+  strategy_short?: string | null;
+  // The name it is shown by, in English; ``variantTitle`` writes the same
+  // parts in the viewer's language.
+  title?: string;
+  // The checkpoint's publisher, shown after its name, when another of the
+  // recipe's configurations is otherwise named alike.
+  title_publisher?: string | null;
+  // What else tells it apart from another of its recipe's configurations
+  // the parts alone would name alike: the title's last part.
+  title_qualifier?: string | null;
   hardware?: RecipeHardware | null;
   gpu_filters?: RecipeGPUFilters | null;
   backend_parameters: string[];
@@ -131,6 +142,7 @@ export interface RecipeSummary {
   id: string;
   name: string;
   title: string;
+  icon?: string | null;
   provider: string;
   description: string;
   categories: string[];
@@ -138,11 +150,15 @@ export interface RecipeSummary {
   vendors: string[];
   quantizations: string[];
   upstream: RecipeUpstream[];
+  // Where its configurations come from, as their origin.source.
+  sources?: string[];
   variant_count: number;
   model_created_at?: string | null;
 }
 
 export interface RecipeDetail extends RecipeSummary {
+  // Configurations for any model, naming no checkpoint.
+  generic?: boolean;
   first_synced_at?: string | null;
   models: {
     repo_id: string;
@@ -262,6 +278,47 @@ export const RecipeSourceLabels: Record<string, string> = {
   'vllm-recipes': 'vLLM Recipes',
   'sgl-cookbook': 'SGLang Cookbook'
 };
+
+// The recipe of configurations for any model, as it is addressed and named.
+export const GENERIC_RECIPE_ID = 'any-model';
+export const GENERIC_RECIPE_NAME = '*';
+
+// origin.source of a configuration managed in the UI, and of a catalog's own.
+export const CUSTOM_RECIPE_SOURCE = 'custom';
+export const CATALOG_RECIPE_SOURCE = 'gpustack-catalog';
+export const CUSTOM_CATALOG_RECIPE_SOURCE = 'custom-catalog';
+
+/** One configuration, with the recipe it belongs to, as listed flat. */
+export interface RecipeVariantRow {
+  recipe_id: string;
+  recipe_name: string;
+  recipe_title: string;
+  icon?: string | null;
+  // A configuration for any model.
+  generic: boolean;
+  variant: RecipeVariant;
+}
+
+export type RecipeSourceFilter = 'platform' | 'custom' | 'generic';
+
+/** A recipe managed in the UI: one model and the configurations added. */
+export interface CustomRecipeRecord {
+  id: number;
+  name: string;
+  // The Org it belongs to; null for the platform's, which every Org sees.
+  owner_principal_id?: number | null;
+  recipe: CustomRecipeDocument;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CustomRecipeDocument {
+  name: string;
+  title: string;
+  models?: RecipeDetail['models'];
+  variants: Partial<RecipeVariant>[];
+  [key: string]: any;
+}
 
 export const RecipeVendorLabels: Record<string, string> = {
   nvidia: 'NVIDIA',
@@ -485,6 +542,93 @@ export const variantFacts = (variant: RecipeVariant) => {
     strategy: variant.strategy_label || null
   };
 };
+
+/** A configuration the recipe field offers, judged against the cluster. */
+export interface RecipeOptionItem {
+  recipeId: string;
+  variant: RecipeVariant;
+  fit: RecipeVariantFit;
+  // A configuration for any model rather than one of the model's own.
+  generic?: boolean;
+}
+
+/** What tells options apart: a variant's name is unique in its recipe. */
+export const optionKey = (recipeId: string, variant: string) =>
+  `${recipeId}::${variant}`;
+
+// What a configuration is tuned for, by its ``mode``.
+export const RecipeModeLabels: Record<string, string> = {
+  latency: 'models.recipe.orientation.latency',
+  balanced: 'models.recipe.orientation.balanced',
+  throughput: 'models.recipe.orientation.throughput',
+  production: 'models.recipe.orientation.production',
+  standard: 'models.form.mode.baseline'
+};
+
+type FormatMessage = (
+  descriptor: { id: string },
+  values?: Record<string, any>
+) => string;
+
+// The display name a configuration of one's own is given.
+const ownName = (variant: RecipeVariant) =>
+  variant.origin?.source === CUSTOM_RECIPE_SOURCE
+    ? variant.label?.trim() || undefined
+    : undefined;
+
+/**
+ * The parts a configuration is named by, in the viewer's language; none for
+ * one of your own with a display name. One known by its backend alone, as a
+ * configuration for any model may be, is named by its key before it.
+ */
+const titleParts = (variant: RecipeVariant, format: FormatMessage) => {
+  if (ownName(variant)) {
+    return [];
+  }
+  const { hardware } = variant;
+  const shape = hardware
+    ? `${hardware.label}×${hardware.gpu_count}${
+        (hardware.worker_count || 1) > 1
+          ? format(
+              { id: 'models.recipe.title.nodes' },
+              { count: hardware.worker_count }
+            )
+          : ''
+      }`
+    : variantFacts(variant).filters;
+  const mode =
+    variant.mode && RecipeModeLabels[variant.mode]
+      ? format({ id: RecipeModeLabels[variant.mode] })
+      : variant.mode;
+  const checkpoint = variant.repo_id.replace(/\/+$/, '').split('/').pop();
+  const known = [
+    checkpoint && variant.title_publisher
+      ? `${checkpoint} (${variant.title_publisher})`
+      : checkpoint,
+    shape
+  ].filter(Boolean);
+  const tail = [mode, variant.strategy_short].filter(Boolean);
+  const head = known.length || tail.length ? known : [variant.name];
+  return [...head, variant.backend, ...tail, variant.title_qualifier].filter(
+    Boolean
+  );
+};
+
+/**
+ * The name a configuration is shown by, as the server titles it but in the
+ * viewer's language: its checkpoint, the hardware it was written for, its
+ * backend, what it is tuned for and its strategy, e.g. "DeepSeek-R1 · H200×8
+ * · vLLM · 吞吐优先 · DEP"; or the display name a configuration of one's own
+ * is given.
+ */
+export const variantTitle = (variant: RecipeVariant, format: FormatMessage) =>
+  ownName(variant) ||
+  titleParts(variant, format).join(' · ') ||
+  variant.title ||
+  variant.name;
+
+/** Whether a configuration's name says its backend, or it goes beside it. */
+export const titleNamesBackend = (variant: RecipeVariant) => !ownName(variant);
 
 /**
  * The feature switches a variant starts with: on for the features its upstream

@@ -12,6 +12,7 @@ import {
   Empty,
   Flex,
   Modal,
+  Segmented,
   Select,
   Spin,
   Tag,
@@ -25,6 +26,7 @@ import { queryCatalogList } from '../../apis';
 import { evaluateRecipe, queryRecipe, renderRecipe } from '../../apis/recipes';
 import { RoleLabelMap } from '../../config';
 import {
+  GENERIC_RECIPE_ID,
   RecipeAdvancedOptions,
   RecipeBackendFit,
   RecipeDetail,
@@ -33,6 +35,7 @@ import {
   RecipeFeatureChoice,
   RecipeFit,
   RecipeMatch,
+  RecipeModeLabels,
   RecipeModelSource,
   RecipeOption,
   RecipeRenderResult,
@@ -52,6 +55,7 @@ import {
   rolePreviews,
   variantFacts,
   variantKeys,
+  variantTitle,
   variantVendor,
   withAdvanced
 } from '../../config/recipes';
@@ -151,6 +155,10 @@ const useStyles = createStyles(({ css, token }) => ({
     border-radius: ${token.borderRadiusLG}px;
     background: ${token.colorFillAlter};
   `,
+  summaryTitle: css`
+    display: block;
+    margin-bottom: 8px;
+  `,
   // Tall enough for nine configurations in ten to show whole.
   preview: css`
     margin: 8px 0 0;
@@ -178,15 +186,20 @@ export interface RecipeSelection {
   variant: string;
   choices: Record<string, RecipeFeatureChoice>;
   advanced?: string[];
+  // A configuration for any model rather than one of the model's own.
+  generic?: boolean;
 }
 
 export interface RecipeApplied {
+  recipeId: string;
   rendered: RecipeRenderResult;
   source?: RecipeModelSource;
   clusterId?: number;
-  label: string;
   fit?: RecipeFit;
   selection: RecipeSelection;
+  variant: RecipeVariant;
+  // Its features or tuning were changed from how it is written.
+  adjusted: boolean;
 }
 
 type RecipePickerProps = {
@@ -202,34 +215,16 @@ type RecipePickerProps = {
    * deploys its own checkpoint.
    */
   recipeId?: string;
+  /**
+   * The model the deployment names now, from the catalog: what a
+   * configuration for any model deploys there.
+   */
+  modelSource?: RecipeModelSource;
   current?: RecipeSelection;
-};
-
-const ModeLabels: Record<string, string> = {
-  latency: 'models.form.mode.latency',
-  standard: 'models.form.mode.baseline',
-  throughput: 'models.form.mode.throughput'
 };
 
 // Hardware groups, in display order; '' holds what names no single vendor.
 const VENDOR_ORDER = ['nvidia', 'amd', 'ascend', 'thead', ''];
-
-/**
- * A variant's name where the deployment form shows it. The hardware is left
- * out: the form deploys on the cluster's own cards, which the picker matches
- * against what the variant was written for.
- */
-export const variantLabel = (
-  variant: RecipeVariant,
-  intl: ReturnType<typeof useIntl>
-) => {
-  const facts = variantFacts(variant);
-  const mode =
-    facts.mode && ModeLabels[facts.mode]
-      ? intl.formatMessage({ id: ModeLabels[facts.mode] })
-      : facts.mode;
-  return [facts.quantization, mode, facts.strategy].filter(Boolean).join(' · ');
-};
 
 // A checkpoint by the name upstream gives it (e.g. "FP8 Dynamic (RedHat)"),
 // else by its precision; a label that is only the upstream key is no name.
@@ -279,6 +274,12 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     evaluating: false,
     applying: false
   });
+  // The model's own recipes, or the configurations for any model.
+  const [generic, setGeneric] = useState(false);
+  // The model's recipe to go back to from the configurations for any model.
+  const modelRecipeRef = useRef<string>();
+  // The model's name, which the catalog titles the picker with.
+  const [modelTitle, setModelTitle] = useState<string>();
   const [searchOptions, setSearchOptions] = useState<
     { label: string; value: string }[]
   >([]);
@@ -290,12 +291,17 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   const { backends, backend, fits } = evaluation;
   const { loading, evaluating, applying } = status;
 
-  // The catalog deploys each variant's own checkpoint, so no model is sent.
-  const source = fromCatalog ? undefined : props.source;
+  // The catalog deploys each variant's own checkpoint, so no model is sent;
+  // a configuration for any model deploys the deployment's, wherever it is.
+  const source = generic
+    ? props.source || props.modelSource
+    : fromCatalog
+      ? undefined
+      : props.source;
   // A matched recipe offers the variants written for the form's model; the
-  // catalog and a recipe searched by hand, all.
+  // catalog, a recipe searched by hand and those for any model, all.
   const variantNamesOf = (next: Scope) =>
-    fromCatalog
+    fromCatalog || generic
       ? undefined
       : matches.find((m) => m.recipe.id === next.recipeId)?.variants;
 
@@ -366,7 +372,11 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     chosen?: Pick<Evaluation, 'backend' | 'backends'>,
     current?: RecipeSelection
   ) => {
-    if (!next.recipeId || !next.detail || (!fromCatalog && !source)) {
+    if (
+      !next.recipeId ||
+      !next.detail ||
+      ((!fromCatalog || generic) && !source)
+    ) {
       setEvaluation(EMPTY_EVALUATION);
       return;
     }
@@ -425,6 +435,9 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     try {
       const next: Scope = { recipeId: id, detail: await queryRecipe(id) };
       setScope(next);
+      if (id !== GENERIC_RECIPE_ID) {
+        setModelTitle(next.detail?.title);
+      }
       await evaluate(next, undefined, current);
     } finally {
       setStatus((state) => ({ ...state, loading: false }));
@@ -437,6 +450,12 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     }
     setAdvanced(props.current?.advanced || []);
     setShowAdvanced(!!props.current?.advanced?.length);
+    setGeneric(!!props.current?.generic);
+    modelRecipeRef.current = props.recipeId || matches[0]?.recipe.id;
+    if (props.current?.generic) {
+      openRecipe(GENERIC_RECIPE_ID, props.current);
+      return;
+    }
     if (props.recipeId) {
       openRecipe(props.recipeId, props.current);
       return;
@@ -453,7 +472,20 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   }, [open]);
 
   const handleRecipeChange = (id: string) => {
+    modelRecipeRef.current = id;
     openRecipe(id);
+  };
+
+  const handleKindChange = (next: boolean) => {
+    setGeneric(next);
+    if (next) {
+      openRecipe(GENERIC_RECIPE_ID);
+    } else if (modelRecipeRef.current) {
+      openRecipe(modelRecipeRef.current);
+    } else {
+      setScope({});
+      setEvaluation(EMPTY_EVALUATION);
+    }
   };
 
   const handleBackendChange = (value: string) => {
@@ -506,7 +538,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   );
 
   const handleApply = async () => {
-    if (!recipeId || !selected || (!fromCatalog && !source)) {
+    if (!recipeId || !selected || ((!fromCatalog || generic) && !source)) {
       return;
     }
     setStatus((state) => ({ ...state, applying: true }));
@@ -518,17 +550,25 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         features: choices
       });
       onApply({
+        recipeId,
         rendered: applyAdvanced(rendered, advanced),
         source,
         clusterId,
-        label: `${detail?.title} · ${selected.backend} · ${variantLabel(selected, intl)}`,
         fit: selectedFit?.fit,
         selection: {
           backend: selected.backend,
           variant: selected.name,
           choices,
-          advanced
-        }
+          advanced,
+          generic
+        },
+        variant: selected,
+        adjusted:
+          advanced.length > 0 ||
+          !_.isEqual(
+            choices,
+            defaultFeatureChoices(selected, detail?.features || [])
+          )
       });
     } finally {
       setStatus((state) => ({ ...state, applying: false }));
@@ -649,7 +689,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     if (variant.hardware) {
       return variant.strategy_label || variant.strategy || variant.name;
     }
-    const mode = ModeLabels[variant.mode || ''];
+    const mode = RecipeModeLabels[variant.mode || ''];
     return mode
       ? intl.formatMessage({ id: mode })
       : variant.mode || variant.name;
@@ -800,6 +840,9 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
           : selectedFit.messages;
     return (
       <div className={styles.summary}>
+        <Typography.Text strong className={styles.summaryTitle}>
+          {variantTitle(selected, intl.formatMessage)}
+        </Typography.Text>
         <Flex justify="space-between" align="center" gap={8} wrap>
           <Flex align="center" gap={12} wrap>
             <RecipeFitBadge fit={selectedFit?.fit} />
@@ -865,18 +908,35 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       open={open}
       width={960}
       destroyOnHidden
-      title={
-        fromCatalog
-          ? detail?.title
-          : intl.formatMessage({ id: 'models.recipe.title' })
-      }
+      title={[
+        intl.formatMessage({ id: 'models.recipe.builder' }),
+        fromCatalog && modelTitle
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       onCancel={onCancel}
       onOk={handleApply}
       okText={intl.formatMessage({ id: 'models.recipe.apply' })}
       okButtonProps={{ disabled: !selected, loading: applying }}
     >
       <div className={styles.header}>
-        {!fromCatalog && (
+        <Segmented
+          size="small"
+          style={{ marginBottom: 8 }}
+          value={generic ? 'generic' : 'model'}
+          onChange={(value) => handleKindChange(value === 'generic')}
+          options={[
+            {
+              label: intl.formatMessage({ id: 'models.recipe.kind.model' }),
+              value: 'model'
+            },
+            {
+              label: intl.formatMessage({ id: 'models.recipe.generic' }),
+              value: 'generic'
+            }
+          ]}
+        />
+        {!fromCatalog && !generic && (
           <Select
             showSearch
             style={{ width: '100%', marginBottom: 6 }}
@@ -888,7 +948,13 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
             onChange={handleRecipeChange}
           />
         )}
-        {detail && <div className={styles.muted}>{detail.description}</div>}
+        {generic ? (
+          <div className={styles.muted}>
+            {intl.formatMessage({ id: 'models.recipe.generic.tips' })}
+          </div>
+        ) : (
+          detail && <div className={styles.muted}>{detail.description}</div>
+        )}
       </div>
       <Spin spinning={loading || evaluating}>
         {detail && !loading && !evaluating && variants.length === 0 && (

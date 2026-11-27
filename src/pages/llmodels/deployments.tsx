@@ -9,6 +9,7 @@ import {
   useUpdateChunkedList,
   useWatchList
 } from '@gpustack/core-ui';
+import { useAccess } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import _ from 'lodash';
 import qs from 'query-string';
@@ -31,6 +32,7 @@ import { ListItem } from './config/types';
 import { shouldRefreshPDListStatus } from './utils/deployment-lifecycle';
 
 const Models = forwardRef((props, ref) => {
+  const canSaveRecipe = !!useAccess().canSeeOrgAdmin;
   const { deploymentResourcesStatus, refreshDeploymentResources } =
     useDeploymentsContext();
   const { pagination, setPagination } = usePaginationStatus(
@@ -520,6 +522,7 @@ const Models = forwardRef((props, ref) => {
       }}
     >
       <TableList
+        canSaveRecipe={canSaveRecipe}
         dataSource={dataSource.dataList}
         onStatusChange={handleOnStatusChange}
         handleNameChange={handleNameChange}

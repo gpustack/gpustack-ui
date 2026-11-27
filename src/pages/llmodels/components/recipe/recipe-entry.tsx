@@ -6,20 +6,21 @@ import { identifyRecipes, queryRecipe } from '../../apis/recipes';
 import { DeployFormKeyMap, modelSourceMap } from '../../config';
 import { useFormContext } from '../../config/form-context';
 import {
+  GENERIC_RECIPE_ID,
+  RecipeDetail,
   RecipeFit,
   RecipeMatch,
   RecipeModelSource,
+  RecipeOptionItem,
   RecipeRenderResult,
+  RecipeVariantFit,
+  optionKey,
   renderNotices
 } from '../../config/recipes';
 import { enterRecipeGroup, leaveRecipeGroup } from './apply-roles';
-import { pickDefault } from './pick-default';
+import { loadGenericOptions, pickDefault, renderOption } from './pick-default';
 import RecipeField from './recipe-field';
-import RecipePicker, {
-  RecipeApplied,
-  RecipeSelection,
-  variantLabel
-} from './recipe-picker';
+import RecipePicker, { RecipeApplied, RecipeSelection } from './recipe-picker';
 
 // Holds an object value for the form; an <input> would stringify it.
 const HiddenValue: React.FC<{ value?: unknown }> = () => null;
@@ -28,18 +29,23 @@ type EntryState = {
   loading: boolean;
   // The recipe has variants for the model, none of which deploys here.
   unfit?: boolean;
-  label?: string;
+  options: RecipeOptionItem[];
+  // The option applied, by ``optionKey``.
+  value?: string;
+  adjusted?: boolean;
   fit?: RecipeFit;
   notices?: string[];
   selection?: RecipeSelection;
 };
 
+const LOADING: EntryState = { loading: true, options: [] };
+
 /**
- * The recipe configuration a deployment of the form's model uses, shown as
- * the catalog drawer shows its own. The model is identified by its source;
- * the first of its recipe's variants that deploys on the cluster is applied,
- * replacing the backend, its version, parameters and env in the form, never
- * the model source. Opening the field picks another.
+ * The recipe configuration a deployment of the form's model uses, chosen in
+ * a dropdown as the catalog drawer chooses its own. The model is identified by
+ * its source; the first of its recipe's variants that deploys on the cluster
+ * is applied, replacing the backend, its version, parameters and env in the
+ * form, never the model source. The recipe builder picks one option by option.
  *
  * The catalog drawer picks its configuration itself (the model source comes
  * with it), so there this only holds the recipe reference.
@@ -64,8 +70,10 @@ const RecipeEntry: React.FC = () => {
   const clusterId = Form.useWatch('cluster_id', form);
 
   const [matches, setMatches] = useState<RecipeMatch[]>([]);
-  const [state, setState] = useState<EntryState>({ loading: true });
+  const [state, setState] = useState<EntryState>(LOADING);
   const [open, setOpen] = useState(false);
+  // The recipes the options come from, to render one chosen.
+  const detailsRef = useRef<Record<string, RecipeDetail>>({});
 
   const modelSource: RecipeModelSource | null = useMemo(() => {
     if (source === modelSourceMap.huggingface_value && huggingfaceRepoId) {
@@ -84,6 +92,9 @@ const RecipeEntry: React.FC = () => {
   // reference wrong; the first one seen may have arrived with it, from the
   // recipe list.
   const sourceKeyRef = useRef<string>();
+  // Only the newest choice may land: a slower render would apply one the
+  // user has already replaced.
+  const applyRef = useRef(0);
   const fromCatalog = formKey === DeployFormKeyMap.CATALOG;
 
   const applyRendered = async (rendered: RecipeRenderResult) => {
@@ -146,8 +157,10 @@ const RecipeEntry: React.FC = () => {
       form.setFieldValue(['meta', 'recipe'], undefined);
     }
     sourceKeyRef.current = sourceKey;
+    applyRef.current += 1;
+    detailsRef.current = {};
     setMatches([]);
-    setState({ loading: true });
+    setState(LOADING);
     if (!modelSource || isGGUF) {
       return;
     }
@@ -163,27 +176,40 @@ const RecipeEntry: React.FC = () => {
         }
         setMatches(found);
         const match = found[0];
-        if (!match || !clusterId) {
-          setState({ loading: false });
+        if (!clusterId) {
+          setState({ loading: false, options: [] });
           return;
         }
-        const detail = await queryRecipe(match.recipe.id);
-        const { picked, unfit } = await pickDefault(match.recipe.id, detail, {
-          clusterId,
-          source: modelSource,
-          variants: match.variants
-        });
+        const [own, generic] = await Promise.all([
+          match
+            ? queryRecipe(match.recipe.id).then((detail) => {
+                detailsRef.current[match.recipe.id] = detail;
+                return pickDefault(match.recipe.id, detail, {
+                  clusterId,
+                  source: modelSource,
+                  variants: match.variants
+                });
+              })
+            : undefined,
+          loadGenericOptions(clusterId, modelSource)
+        ]);
         if (cancelled) {
           return;
         }
-        if (!picked) {
-          setState({ loading: false, unfit });
+        if (generic.detail) {
+          detailsRef.current[GENERIC_RECIPE_ID] = generic.detail;
+        }
+        const options = [...(own?.options || []), ...generic.options];
+        const picked = own?.picked;
+        if (!match || !picked) {
+          setState({ loading: false, unfit: own?.unfit, options });
           return;
         }
         await applyRendered(picked.rendered);
         setState({
           loading: false,
-          label: `${match.recipe.title} · ${picked.variant.backend} · ${variantLabel(picked.variant, intl)}`,
+          options,
+          value: optionKey(match.recipe.id, picked.variant.name),
           fit: picked.fit,
           notices: noticesOf(picked.rendered),
           selection: picked.selection
@@ -191,7 +217,7 @@ const RecipeEntry: React.FC = () => {
       } catch {
         // No recipe is the same as no answer here: the form works without one.
         if (!cancelled) {
-          setState({ loading: false });
+          setState({ loading: false, options: [] });
         }
       }
     }, 500);
@@ -201,21 +227,74 @@ const RecipeEntry: React.FC = () => {
     };
   }, [modelSource, clusterId, isGGUF, fromCatalog]);
 
+  const handleSelect = async (item: RecipeOptionItem) => {
+    const detail =
+      detailsRef.current[item.recipeId] || (await queryRecipe(item.recipeId));
+    const applyId = ++applyRef.current;
+    setState((current) => ({ ...current, loading: true }));
+    try {
+      const picked = await renderOption(item, detail, {
+        clusterId,
+        source: modelSource || undefined
+      });
+      if (applyId !== applyRef.current) {
+        return;
+      }
+      await applyRendered(picked.rendered);
+      setState((current) => ({
+        ...current,
+        loading: false,
+        value: optionKey(item.recipeId, item.variant.name),
+        adjusted: false,
+        fit: picked.fit,
+        notices: noticesOf(picked.rendered),
+        selection: picked.selection
+      }));
+    } catch {
+      if (applyId === applyRef.current) {
+        setState((current) => ({ ...current, loading: false }));
+      }
+    }
+  };
+
   const handleApply = async ({
+    recipeId,
     rendered,
-    label,
     fit,
-    selection
+    selection,
+    variant,
+    adjusted
   }: RecipeApplied) => {
     setOpen(false);
+    applyRef.current += 1;
     await applyRendered(rendered);
-    setState({
+    const value = optionKey(recipeId, variant.name);
+    setState((current) => ({
+      ...current,
       loading: false,
-      label,
+      // A recipe the builder found by name joins those offered.
+      options: current.options.some(
+        (o) => optionKey(o.recipeId, o.variant.name) === value
+      )
+        ? current.options
+        : [
+            ...current.options,
+            {
+              recipeId,
+              variant,
+              fit: {
+                name: variant.name,
+                fit: fit || 'incompatible'
+              } as RecipeVariantFit,
+              generic: selection.generic
+            }
+          ],
+      value,
+      adjusted,
       fit,
       notices: noticesOf(rendered),
       selection
-    });
+    }));
   };
 
   // Registered whatever else renders: only registered fields are submitted.
@@ -229,25 +308,29 @@ const RecipeEntry: React.FC = () => {
     return reference;
   }
 
-  const text =
-    state.label ||
-    intl.formatMessage({
-      id: state.loading
+  const text = intl.formatMessage({
+    id:
+      state.loading && !state.options.length
         ? 'models.recipe.identifying'
         : state.unfit
           ? 'models.recipe.none.fit'
-          : 'models.recipe.none'
-    });
+          : matches.length
+            ? 'models.recipe.select.placeholder'
+            : 'models.recipe.none'
+  });
   return (
     <>
       {reference}
       <RecipeField
+        options={state.options}
+        value={state.value}
         text={text}
+        adjusted={state.adjusted}
         fit={state.fit}
         loading={state.loading}
-        // Without a match the picker searches the recipes.
-        openable
-        onOpen={() => setOpen(true)}
+        onSelect={handleSelect}
+        // Without a match the builder searches the recipes.
+        onOpenBuilder={() => setOpen(true)}
         notices={state.notices}
       />
       <RecipePicker

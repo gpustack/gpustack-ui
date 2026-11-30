@@ -1,5 +1,4 @@
 import { PageActionType } from '@/config/types';
-import { ClusterStatusValueMap } from '@/pages/cluster-management/config';
 import { ColumnWrapper, GSDrawer, ModalFooter } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, message } from 'antd';
@@ -29,6 +28,7 @@ import {
   renderNotices
 } from '../../config/recipes';
 import {
+  BackendOption,
   CatalogItem,
   FormData,
   ListItem,
@@ -71,6 +71,17 @@ type AddModalProps = {
   preferredVariant?: string;
   onOk: (values: FormData) => void | Promise<void>;
   onCancel: () => void;
+};
+
+// One cluster's preparation: its GPUs and backend options, then the
+// configuration picked for it. Only the newest lands, and the form submits
+// only once it is ready.
+type ClusterRequest = {
+  clusterId: number;
+  gpuOptionsController: AbortController;
+  ready: boolean;
+  noCompatibleGPUs: boolean;
+  backendOptions: BackendOption[];
 };
 
 const FormWrapper = styled.div`
@@ -128,19 +139,33 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   // The configuration the drawer was opened with, until another is picked.
   const preferredRef = useRef<string>();
   // Only the newest pick may land: a slower one would configure a cluster the
-  // user has already left.
+  // user has already left, or a configuration since picked by hand.
   const pickRef = useRef(0);
-  // Opening the drawer sets the cluster twice (here and in the form); one
-  // pick per cluster is enough.
-  const pickingClusterRef = useRef<number>();
-  const noCompatibleGPUsRef = useRef<boolean>(false);
-  const backendOptionsCache = useRef<any>([]);
+  const clusterRequestRef = useRef<ClusterRequest | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [clusterLoading, setClusterLoading] = useState(false);
   const submitloadingRef = useRef<boolean>(false);
   const recipeId = current?.recipe_id || undefined;
 
+  // The cluster the form names is prepared: a configuration is applied or
+  // there is none to apply.
+  const isClusterReady = () => {
+    const request = clusterRequestRef.current;
+    return (
+      !!request?.ready &&
+      request.clusterId === form.current?.getFieldValue?.('cluster_id')
+    );
+  };
+
+  const noCompatibleGPUs = () => !!clusterRequestRef.current?.noCompatibleGPUs;
+
+  const backendDefaults = (backend?: string) =>
+    clusterRequestRef.current?.backendOptions.find(
+      (item) => item.value === backend
+    )?.default_backend_param || [];
+
   const handleSumit = () => {
-    if (submitloadingRef.current) {
+    if (submitloadingRef.current || !isClusterReady()) {
       return;
     }
     submitloadingRef.current = true;
@@ -148,7 +173,10 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleSubmitAnyway = async () => {
-    if (noCompatibleGPUsRef.current) {
+    if (!isClusterReady()) {
+      return;
+    }
+    if (noCompatibleGPUs()) {
       message.error(intl.formatMessage({ id: 'models.catalog.nogpus.tips' }));
       return;
     }
@@ -169,8 +197,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleCheckCompatibility = async (formData: FormData) => {
-    // no compatible gpus, do nothing
-    if (noCompatibleGPUsRef.current) {
+    if (noCompatibleGPUs()) {
       return;
     }
     handleDoEvalute(formData);
@@ -183,23 +210,19 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const onValuesChange = async (changedValues: any, allValues: any) => {
-    const data = getCatalogFormValues(form.current, allValues);
-
-    // no compatible gpus, do nothing
-    if (noCompatibleGPUsRef.current) {
+    if (!isClusterReady() || noCompatibleGPUs()) {
       return;
     }
     handleOnValuesChange?.({
       changedValues,
-      allValues: data,
+      allValues: getCatalogFormValues(form.current, allValues),
       source: props.source
     });
   };
 
   const handleBackendChange = (backend: string) => {
-    const defaultBackendParameters =
-      backendOptionsCache.current?.find((item: any) => item.value === backend)
-        ?.default_backend_param || [];
+    if (!isClusterReady()) return;
+    const defaultBackendParameters = backendDefaults(backend);
 
     form.current?.setFieldsValue({
       backend_parameters: mergeBackendParameters(
@@ -209,26 +232,6 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     });
 
     handleCheckFormData();
-  };
-
-  const initClusterId = (): number | undefined => {
-    // When a platform admin has targeted an org via the create-scope picker,
-    // seed the cluster from that org's own clusters so the initial selection
-    // matches the (org-filtered) dropdown the form renders.
-    const scopeOrgId = form.current?.getFieldValue?.('organization_id');
-    const scopedList =
-      scopeOrgId == null
-        ? clusterList
-        : clusterList?.filter((item) => item.owner_principal_id === scopeOrgId);
-
-    const defaultCluster = scopedList?.find((item) => item.is_default);
-    if (defaultCluster) {
-      return defaultCluster.value;
-    }
-    return (
-      scopedList?.find((item) => item.state === ClusterStatusValueMap.Ready)
-        ?.value || scopedList?.[0]?.value
-    );
   };
 
   /** Fill the form from a rendered configuration, its checkpoint included. */
@@ -247,10 +250,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       rendered.fields || {},
       ['roles', 'disaggregation']
     );
-    const defaultBackendParams =
-      backendOptionsCache.current?.find(
-        (item: any) => item.value === rendered.backend
-      )?.default_backend_param || [];
+    const defaultBackendParams = backendDefaults(rendered.backend);
 
     form.current?.applyCatalogSpec({
       ...rendered.model_source,
@@ -269,8 +269,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         : {}),
       categories:
         rendered.categories?.[0] || _.get(current, 'categories.0', null),
-      cluster_id: clusterId,
-      meta: { recipe: rendered.recipe }
+      cluster_id: clusterId
     });
     form.current?.applyRuntimeChoice(
       resolveRuntimeChoice({
@@ -309,14 +308,16 @@ const AddModal: React.FC<AddModalProps> = (props) => {
    * deploys, on the best-ranked backend. With none deployable nothing is
    * applied: the field says so, and the picker still shows why each does not.
    */
-  const pickDefault = async (clusterId: number) => {
-    if (pickingClusterRef.current === clusterId) {
-      return;
-    }
-    pickingClusterRef.current = clusterId;
+  const pickDefault = async (
+    request: ClusterRequest,
+    isCurrent: () => boolean
+  ) => {
+    const { clusterId } = request;
     const pickId = ++pickRef.current;
+    const landing = () => isCurrent() && pickId === pickRef.current;
     if (!recipeId) {
-      noCompatibleGPUsRef.current = true;
+      request.noCompatibleGPUs = true;
+      request.ready = true;
       setRecipeConfig({ loading: false });
       return;
     }
@@ -329,12 +330,13 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         detail,
         { clusterId, preferred: preferredRef.current }
       );
-      if (pickId !== pickRef.current) {
+      if (!landing()) {
         return;
       }
       optionsRef.current = options;
       if (!picked) {
-        noCompatibleGPUsRef.current = true;
+        request.noCompatibleGPUs = true;
+        request.ready = true;
         setRecipeConfig({ loading: false, unfit, options });
         if (!unfit) {
           setWarningStatus({
@@ -345,8 +347,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         }
         return;
       }
-      noCompatibleGPUsRef.current = false;
       selectionRef.current = picked.selection;
+      request.ready = true;
       await applyRendered(
         picked.rendered,
         clusterId,
@@ -358,19 +360,16 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         clusterId,
         picked.rendered.model_source as RecipeModelSource
       );
-      if (pickId !== pickRef.current || !generic.options.length) {
+      if (!landing() || !generic.options.length) {
         return;
       }
       genericRef.current = generic.detail;
       optionsRef.current = [...options, ...generic.options];
       setRecipeConfig((state) => ({ ...state, options: optionsRef.current }));
     } catch {
-      if (pickId === pickRef.current) {
+      // The cluster stays unready: nothing was applied to submit.
+      if (landing()) {
         setRecipeConfig({ loading: false });
-      }
-    } finally {
-      if (pickId === pickRef.current) {
-        pickingClusterRef.current = undefined;
       }
     }
   };
@@ -404,7 +403,9 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         return;
       }
       selectionRef.current = picked.selection;
-      noCompatibleGPUsRef.current = false;
+      if (clusterRequestRef.current) {
+        clusterRequestRef.current.noCompatibleGPUs = false;
+      }
       await applyRendered(picked.rendered, clusterId, item.variant, picked.fit);
     } catch {
       if (pickId === pickRef.current) {
@@ -430,9 +431,10 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     // one the drawer was opened with no longer holds on a cluster change.
     pickRef.current += 1;
     preferredRef.current = undefined;
-    pickingClusterRef.current = undefined;
     selectionRef.current = selection;
-    noCompatibleGPUsRef.current = false;
+    if (clusterRequestRef.current) {
+      clusterRequestRef.current.noCompatibleGPUs = false;
+    }
     const value = optionKey(appliedRecipeId, variant.name);
     if (
       !optionsRef.current.some(
@@ -455,12 +457,90 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     applyRendered(rendered, clusterId, variant, fit, adjusted);
   };
 
+  const warnIfNoCompatibleGPUs = () => {
+    if (!noCompatibleGPUs()) {
+      return false;
+    }
+    cancelEvaluate();
+    clearCacheFormValues();
+    setWarningStatus({
+      show: true,
+      type: 'warning',
+      message: intl.formatMessage({ id: 'models.catalog.nogpus.tips' })
+    });
+    return true;
+  };
+
+  const cancelClusterRequest = () => {
+    const request = clusterRequestRef.current;
+    clusterRequestRef.current = null;
+    request?.gpuOptionsController.abort();
+    // A pick on its way lands nowhere.
+    pickRef.current += 1;
+    setClusterLoading(false);
+  };
+
+  /**
+   * Prepare a cluster: its GPUs, its backend options, whose default
+   * parameters what is applied merges, then the recipe's configuration for
+   * it. Changing the cluster again, or closing, discards what is on its way.
+   */
   const handleOnClusterChange = async (clusterId: number) => {
-    await pickDefault(clusterId);
+    if (!open || !current) return;
+
+    cancelClusterRequest();
+    cancelEvaluate();
+    clearCacheFormValues();
+    setWarningStatus({ show: false, title: '', message: [] });
+    const request: ClusterRequest = {
+      clusterId,
+      gpuOptionsController: new AbortController(),
+      ready: false,
+      noCompatibleGPUs: false,
+      backendOptions: []
+    };
+    const isCurrent = () =>
+      clusterRequestRef.current === request &&
+      form.current?.getFieldValue?.('cluster_id') === clusterId;
+    clusterRequestRef.current = request;
+    setClusterLoading(true);
+    form.current
+      ?.getGPUOptionList?.({
+        clusterId,
+        signal: request.gpuOptionsController.signal
+      })
+      ?.catch(() => {});
+    try {
+      const backendOptions = await form.current?.getBackendOptions?.(
+        { cluster_id: clusterId },
+        isCurrent
+      );
+      if (!isCurrent() || backendOptions == null) return;
+      request.backendOptions = backendOptions;
+      form.current?.setFieldValue(
+        'name',
+        _.toLower(current.name).replace(/\s/g, '-') || ''
+      );
+      await pickDefault(request, isCurrent);
+    } catch {
+      // The cluster stays unready if either lookup fails.
+    } finally {
+      if (clusterRequestRef.current === request) {
+        setClusterLoading(false);
+      }
+    }
   };
 
   const handleOk = async (values: FormData) => {
     const data = getCatalogFormValues(form.current, values);
+    if (
+      !isClusterReady() ||
+      data.cluster_id !== clusterRequestRef.current?.clusterId ||
+      warnIfNoCompatibleGPUs()
+    ) {
+      submitloadingRef.current = false;
+      return;
+    }
     setLoading(true);
     try {
       await onOk(data);
@@ -471,32 +551,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleCancel = () => {
+    cancelClusterRequest();
     onCancel?.();
-    pickRef.current += 1;
-  };
-
-  const init = async () => {
-    const clusterId = initClusterId();
-    // No cluster available for the current scope (zero clusters, or none
-    // owned by the picked org). Leave the form's cluster field empty and
-    // skip downstream fetches — the user resolves it by picking an org
-    // that owns clusters, which triggers the scope-change re-pick in the
-    // basic form.
-    if (!clusterId) return;
-
-    form.current?.setFieldValue(
-      'name',
-      _.toLower(current?.name).replace(/\s/g, '-') || ''
-    );
-    // The GPU options don't depend on the backend options, so start that
-    // request before awaiting instead of queueing it behind two round trips.
-    form.current?.getGPUOptionList?.({
-      clusterId: clusterId
-    });
-    backendOptionsCache.current = await form.current?.getBackendOptions?.({
-      cluster_id: clusterId
-    });
-    pickDefault(clusterId);
   };
 
   const showExtraButton =
@@ -514,13 +570,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       selectionRef.current = undefined;
       optionsRef.current = [];
       preferredRef.current = props.preferredVariant;
-      setTimeout(() => {
-        init();
-      }, 100);
+      // The form seeds the cluster as it mounts; one it kept from before the
+      // drawer last closed is prepared here.
+      const clusterId = form.current?.getFieldValue?.('cluster_id');
+      if (clusterId != null && !clusterRequestRef.current) {
+        handleOnClusterChange(clusterId);
+      }
     }
     return () => {
-      pickRef.current += 1;
-      pickingClusterRef.current = undefined;
+      cancelClusterRequest();
       cancelEvaluate();
       setRecipeConfig({ loading: false });
       setWarningStatus({
@@ -585,11 +643,17 @@ const AddModal: React.FC<AddModalProps> = (props) => {
                 <ModalFooter
                   onCancel={handleCancel}
                   onOk={handleSumit}
-                  loading={loading}
+                  loading={loading || clusterLoading}
+                  okBtnProps={{ disabled: !isClusterReady() }}
                   showOkBtn={!showExtraButton}
                   extra={
                     showExtraButton && (
-                      <Button type="primary" onClick={handleSubmitAnyway}>
+                      <Button
+                        type="primary"
+                        loading={clusterLoading}
+                        disabled={!isClusterReady()}
+                        onClick={handleSubmitAnyway}
+                      >
                         {intl.formatMessage({
                           id: 'models.form.submit.anyway'
                         })}

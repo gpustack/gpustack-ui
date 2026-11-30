@@ -63,16 +63,19 @@ mock.module(
 );
 for (const file of [
   'backend',
-  'catalog',
   'custom-backend',
   'local-path-source',
-  'mode-field',
-  'online-source'
+  'online-source',
+  'recipe-config-field'
 ]) {
   mock.module(new URL(`../${file}.tsx`, import.meta.url).href, {
     defaultExport: empty
   });
 }
+mock.module(
+  new URL('../../components/recipe/recipe-entry.tsx', import.meta.url).href,
+  { defaultExport: empty }
+);
 
 const dom = new JSDOM('<div id="root"></div>');
 Object.defineProperties(globalThis, {

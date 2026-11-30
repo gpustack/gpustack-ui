@@ -71,11 +71,18 @@ export default {
   'models.catalog.view.recipes': 'Рецепты развертывания',
   'models.recipe.manage.model': 'Модель',
   'models.recipe.manage.repo': 'Репозиторий',
-  'models.recipe.manage.configuration': 'Конфигурация',
-  'models.recipe.manage.configName': 'Имя конфигурации',
+  'models.recipe.manage.modelName': 'Название модели',
+  'models.recipe.manage.modelNameTips':
+    'Введите название существующей модели, чтобы добавить конфигурацию к ней, или новое название для новой модели. Новая модель показывается только в рецептах развертывания; чтобы она появилась в каталоге моделей, добавьте её через источник каталога. Модель, у которой уже есть этот вариант, подставляется сама; модели того же устройства, например исходная для дообучения, предлагаются.',
+  'models.recipe.manage.alike': 'Того же устройства',
+  'models.recipe.manage.localPathTips':
+    'Каталог модели на сервере или воркере. При сохранении config.json читается отсюда, а не из хаба, чтобы опознать модель; так в кластере без доступа в интернет развертывания из локального пути распознаются как эта модель.',
   'models.recipe.manage.nameTaken':
     'В рецепте уже есть конфигурация с таким именем',
-  'models.recipe.manage.label': 'Отображаемое имя',
+  'models.recipe.manage.displayName': 'Отображаемое имя',
+  'models.recipe.manage.nameTips':
+    'Начало — выбранные ниже вариант модели, оборудование и бэкенд; имя после него отличает эту конфигурацию.',
+  'models.recipe.manage.namePlaceholder': 'Имя, например long-context',
   'models.recipe.manage.version': 'Требование к версии',
   'models.recipe.manage.version.any': 'Любая версия',
   'models.recipe.manage.version.atLeast': 'Не ниже',
@@ -89,7 +96,7 @@ export default {
   'models.recipe.manage.pdMode': 'Транспорт',
   'models.recipe.manage.pdTips':
     'Параметры и переменные окружения выше используются в обеих ролях; параметры каждой роли ниже добавляются к ним. KV-коннектор, порты и роутер настраивает GPUStack.',
-  'models.recipe.manage.new': 'Новый рецепт',
+  'models.recipe.manage.new': 'Добавить рецепт',
   'models.recipe.manage.add': 'Добавить конфигурацию в {name}',
   'models.recipe.manage.copy': 'Клонировать конфигурацию',
   'models.recipe.manage.edit': 'Изменить конфигурацию',
@@ -106,19 +113,17 @@ export default {
   'models.recipe.manage.source.custom-catalog': 'Пользовательский каталог',
   'models.recipe.manage.noCard':
     'Модели этого рецепта нет в каталоге, поэтому развернуть её отсюда нельзя.',
-  'models.recipe.manage.saveFromDeployment':
-    'Сохранить как рецепт развертывания',
+  'models.recipe.manage.ownRouterLeftOut':
+    'Собственный маршрутизатор развертывания (бэкенд, образ или команда запуска) не сохраняется: рецепт лишь добавляет параметры и переменные окружения к маршрутизатору, который GPUStack запускает для режима PD.',
+  'models.recipe.manage.saveFromDeployment': 'Сохранить как рецепт',
   'models.recipe.generic': 'Общие рецепты',
-  'models.recipe.kind.model': 'Рецепты этой модели',
   'models.recipe.generic.tips':
     'Конфигурации для любой модели: задают бэкенд, версию и параметры, а модель остаётся той, что выбрана при развертывании.',
   'models.recipe.manage.search': 'Поиск модели или рецепта',
   'models.recipe.manage.verified': 'Проверено',
   'models.recipe.manage.verifiedOnly': 'Только проверенные',
   'models.recipe.manage.anyModel': 'Любая модель',
-  'models.recipe.manage.scope.model': 'Эта модель',
-  'models.recipe.manage.scope.anyTips':
-    'Такие параметры, как парсеры вызова инструментов и рассуждений, степень параллелизма и длина контекста, обычно относятся к конкретной модели. Оставьте только то, что подходит любой модели.',
+  'models.recipe.manage.scope.model': 'Конкретная модель',
   'models.recipe.manage.any': 'Любая',
   'models.recipe.manage.recipe': 'Рецепт',
   'models.recipe.title.nodes':
@@ -130,6 +135,5 @@ export default {
     'Показать рецепты для другого оборудования ({count})',
   'models.recipe.group.hideOthers': 'Скрыть рецепты для другого оборудования',
   'models.recipe.adjusted': '{title} (изменён)',
-  'models.recipe.select.placeholder': 'Выберите рецепт',
-  'models.recipe.manage.copyLabel': '{title} (копия)'
+  'models.recipe.select.placeholder': 'Выберите рецепт'
 };

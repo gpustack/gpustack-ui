@@ -22,9 +22,6 @@ import { loadGenericOptions, pickDefault, renderOption } from './pick-default';
 import RecipeField from './recipe-field';
 import RecipePicker, { RecipeApplied, RecipeSelection } from './recipe-picker';
 
-// Holds an object value for the form; an <input> would stringify it.
-const HiddenValue: React.FC<{ value?: unknown }> = () => null;
-
 type EntryState = {
   loading: boolean;
   // The recipe has variants for the model, none of which deploys here.
@@ -88,10 +85,6 @@ const RecipeEntry: React.FC = () => {
     return null;
   }, [source, huggingfaceRepoId, modelScopeModelId, localPath]);
 
-  // The model the applied recipe was written for. Another model makes the
-  // reference wrong; the first one seen may have arrived with it, from the
-  // recipe list.
-  const sourceKeyRef = useRef<string>();
   // Only the newest choice may land: a slower render would apply one the
   // user has already replaced.
   const applyRef = useRef(0);
@@ -134,7 +127,6 @@ const RecipeEntry: React.FC = () => {
     });
     // Replaced, not merged: setFieldsValue deep-merges maps.
     form.setFieldValue('env', rendered.env);
-    form.setFieldValue(['meta', 'recipe'], rendered.recipe);
     setImageModePicked?.(!!image_name);
     await enterRecipeGroup(group, rendered.fields || {});
     onValuesChange?.({}, form.getFieldsValue());
@@ -149,14 +141,6 @@ const RecipeEntry: React.FC = () => {
     if (fromCatalog) {
       return;
     }
-    const sourceKey = JSON.stringify(modelSource);
-    if (
-      sourceKeyRef.current !== undefined &&
-      sourceKeyRef.current !== sourceKey
-    ) {
-      form.setFieldValue(['meta', 'recipe'], undefined);
-    }
-    sourceKeyRef.current = sourceKey;
     applyRef.current += 1;
     detailsRef.current = {};
     setMatches([]);
@@ -297,15 +281,8 @@ const RecipeEntry: React.FC = () => {
     }));
   };
 
-  // Registered whatever else renders: only registered fields are submitted.
-  const reference = (
-    <Form.Item name={['meta', 'recipe']} hidden noStyle>
-      <HiddenValue />
-    </Form.Item>
-  );
-
   if (fromCatalog || !modelSource || isGGUF) {
-    return reference;
+    return null;
   }
 
   const text = intl.formatMessage({
@@ -320,7 +297,6 @@ const RecipeEntry: React.FC = () => {
   });
   return (
     <>
-      {reference}
       <RecipeField
         options={state.options}
         value={state.value}

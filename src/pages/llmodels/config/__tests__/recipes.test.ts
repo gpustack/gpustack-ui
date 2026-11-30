@@ -14,7 +14,8 @@ import {
   renderNotices,
   resolveSelection,
   rolePreviews,
-  titleNamesBackend,
+  titleHead,
+  titleTail,
   variantFacts,
   variantTitle,
   withAdvanced
@@ -454,6 +455,11 @@ test('each role of a disaggregated variant is previewed whole', () => {
           gpu_count: 8,
           backend_parameters: ['--max-num-seqs=64'],
           env: { NCCL_NVLS_ENABLE: '1' }
+        },
+        {
+          name: 'router',
+          backend_parameters: ['--policy cache_aware'],
+          env: { RUST_LOG: 'info' }
         }
       ]
     }
@@ -482,6 +488,12 @@ test('each role of a disaggregated variant is previewed whole', () => {
     '--max-num-seqs=256'
   ]);
   assert.deepEqual(roles[1].env, { A: '1', NCCL_NVLS_ENABLE: '1' });
+  // The router is a proxy: its own alone, none of the model's.
+  assert.deepEqual(roles[2], {
+    name: 'router',
+    env: { RUST_LOG: 'info' },
+    args: ['--policy cache_aware']
+  });
 });
 
 // Messages as their ids' last part, so a title shows which were looked up.
@@ -552,20 +564,29 @@ test.describe('a configuration is titled in the viewer language', () => {
       'Qwen3-8B · NVIDIA Hopper+ · vLLM · baseline'
     ],
     [
-      'the display name one of your own is given',
+      'any hardware, where it names none',
       {
+        repo_id: 'Qwen/Qwen3-8B',
+        mode: 'standard',
+        origin: { source: 'gpustack-catalog' }
+      },
+      'Qwen3-8B · anyHardware · vLLM · baseline'
+    ],
+    [
+      'the name one of your own is given, in place of its tuning',
+      {
+        name: 'Long context',
         repo_id: 'org/Model',
         hardware: H200,
         mode: 'latency',
-        label: 'Long context',
         origin: { source: 'custom' }
       },
-      'Long context'
+      'Model · H200×8 · vLLM · Long context'
     ],
     [
-      'its key and backend, when nothing else names it',
-      { repo_id: '', label: '', origin: { source: 'custom' } },
-      'vllm:default:h200:single_node_tp · vLLM'
+      'any model, for one of your own that names none',
+      { name: 'qwen-tuned', repo_id: '', origin: { source: 'custom' } },
+      'anyModel · anyHardware · vLLM · qwen-tuned'
     ]
   ];
   for (const [name, overrides, expected] of cases) {
@@ -575,20 +596,14 @@ test.describe('a configuration is titled in the viewer language', () => {
   }
 });
 
-test('a name says its backend unless it is a display name', () => {
-  const upstream = variant({
-    repo_id: 'org/Model',
+test('a name of your own is the tail after what the form chooses', () => {
+  const mine = variant({
+    name: 'qwen-tuned',
+    repo_id: 'Qwen/Qwen3-8B',
+    hardware: H200,
     mode: 'latency',
-    origin: { source: 'vllm-recipes' }
-  });
-  const named = variant({
-    repo_id: 'org/Model',
-    label: 'Mine',
     origin: { source: 'custom' }
   });
-  const bare = variant({ repo_id: '', origin: { source: 'custom' } });
-
-  assert.equal(titleNamesBackend(upstream), true);
-  assert.equal(titleNamesBackend(named), false);
-  assert.equal(titleNamesBackend(bare), true);
+  assert.deepEqual(titleHead(mine, format), ['Qwen3-8B', 'H200×8', 'vLLM']);
+  assert.deepEqual(titleTail(mine, format), ['qwen-tuned']);
 });

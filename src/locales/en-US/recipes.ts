@@ -71,11 +71,18 @@ export default {
   'models.catalog.view.recipes': 'Deployment Recipes',
   'models.recipe.manage.model': 'Model',
   'models.recipe.manage.repo': 'Repository',
-  'models.recipe.manage.configuration': 'Configuration',
-  'models.recipe.manage.configName': 'Configuration name',
+  'models.recipe.manage.modelName': 'Model Name',
+  'models.recipe.manage.modelNameTips':
+    "Enter an existing model's name to add the configuration to it, or a new name for a new model. A new model is listed in Deployment Recipes only; to show it in the Model Catalog, add it through a Catalog Source. The model that already has this variant is filled in; models built the same way, such as the one a fine-tune was trained from, are suggested.",
+  'models.recipe.manage.alike': 'Built alike',
+  'models.recipe.manage.localPathTips':
+    "The model's directory on the server or a worker. Its config.json is read from there instead of the hub to identify the model, so a cluster without internet access recognizes deployments from a local path as this model.",
   'models.recipe.manage.nameTaken':
     'The recipe already has a configuration with this name',
-  'models.recipe.manage.label': 'Display name',
+  'models.recipe.manage.displayName': 'Display name',
+  'models.recipe.manage.nameTips':
+    'Starts with the model variant, hardware and backend chosen below; the name you add tells it apart.',
+  'models.recipe.manage.namePlaceholder': 'Name, e.g. long-context',
   'models.recipe.manage.version': 'Version requirement',
   'models.recipe.manage.version.any': 'Any version',
   'models.recipe.manage.version.atLeast': 'At least',
@@ -89,7 +96,7 @@ export default {
   'models.recipe.manage.pdMode': 'Transport',
   'models.recipe.manage.pdTips':
     "The parameters and environment variables above run in both roles; each role's below are added to them. GPUStack sets up the KV connector, ports and router.",
-  'models.recipe.manage.new': 'New Recipe',
+  'models.recipe.manage.new': 'Add Recipe',
   'models.recipe.manage.add': 'Add a configuration to {name}',
   'models.recipe.manage.copy': 'Clone configuration',
   'models.recipe.manage.edit': 'Edit configuration',
@@ -106,18 +113,17 @@ export default {
   'models.recipe.manage.source.custom-catalog': 'Custom Catalog',
   'models.recipe.manage.noCard':
     "This recipe's model is not in the catalog, so it cannot be deployed from here.",
-  'models.recipe.manage.saveFromDeployment': 'Save as deployment recipe',
+  'models.recipe.manage.ownRouterLeftOut':
+    'The router this deployment brings, its backend, image or command, is not kept: a configuration adds its parameters and environment variables to the router GPUStack runs for the PD mode.',
+  'models.recipe.manage.saveFromDeployment': 'Save as Recipe',
   'models.recipe.generic': 'Any model',
-  'models.recipe.kind.model': "This model's recipes",
   'models.recipe.generic.tips':
     'Configurations written for any model: they set the backend, version and parameters, and keep the model the deployment names.',
   'models.recipe.manage.search': 'Search model or recipe',
   'models.recipe.manage.verified': 'Verified',
   'models.recipe.manage.verifiedOnly': 'Verified only',
   'models.recipe.manage.anyModel': 'Any model',
-  'models.recipe.manage.scope.model': 'This model',
-  'models.recipe.manage.scope.anyTips':
-    'Parameters such as tool-call or reasoning parsers, parallel sizes and context length usually belong to one model. Keep only what applies to any model.',
+  'models.recipe.manage.scope.model': 'Specific model',
   'models.recipe.manage.any': 'Any',
   'models.recipe.manage.recipe': 'Recipe',
   'models.recipe.title.nodes': '×{count} nodes',
@@ -127,6 +133,5 @@ export default {
   'models.recipe.group.showOthers': 'Show recipes for other hardware ({count})',
   'models.recipe.group.hideOthers': 'Hide recipes for other hardware',
   'models.recipe.adjusted': '{title} (adjusted)',
-  'models.recipe.select.placeholder': 'Select a recipe',
-  'models.recipe.manage.copyLabel': '{title} (copy)'
+  'models.recipe.select.placeholder': 'Select a recipe'
 };

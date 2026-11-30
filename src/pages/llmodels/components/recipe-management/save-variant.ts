@@ -1,6 +1,7 @@
 import {
   createCustomRecipe,
   queryCustomRecipes,
+  queryRecipe,
   updateCustomRecipe
 } from '../../apis/recipes';
 import {
@@ -10,7 +11,9 @@ import {
   RecipeVariant
 } from '../../config/recipes';
 import {
+  NEW_MODEL,
   VariantFormValues,
+  checkpointTitle,
   customRecipeName,
   formToVariant,
   withVariant
@@ -18,8 +21,9 @@ import {
 
 /**
  * Store a configuration from the recipe drawer: in place of the one it edits,
- * or added to the custom recipe of the model ``recipe`` is (of any model, for
- * one written for any), which is created when there is none yet.
+ * or added to the custom recipe of the model ``recipe`` is, or of the one
+ * chosen in the drawer (of any model, for one written for any), which is
+ * created when there is none yet.
  */
 export const saveCustomVariant = async (options: {
   values: VariantFormValues;
@@ -28,11 +32,20 @@ export const saveCustomVariant = async (options: {
   base?: Partial<RecipeVariant>;
   editing?: { record: CustomRecipeRecord; name: string };
 }) => {
-  const { values, recipe, base, editing } = options;
+  const { values, base, editing } = options;
+  // The model chosen for a configuration added to none.
+  const recipe =
+    options.recipe ||
+    (values.scope === 'model' &&
+    values.recipe_id &&
+    values.recipe_id !== NEW_MODEL
+      ? await queryRecipe(values.recipe_id)
+      : undefined);
   const features = (recipe?.features || [])
     .filter((f) => f.backend === values.backend)
     .map((f) => f.name);
   const variant = formToVariant(values, features, base);
+  const generic = values.scope === 'any';
   if (editing) {
     await updateCustomRecipe(
       editing.record.id,
@@ -40,7 +53,6 @@ export const saveCustomVariant = async (options: {
     );
     return;
   }
-  const generic = values.scope === 'any';
   const name = generic
     ? GENERIC_RECIPE_NAME
     : customRecipeName(recipe, variant.repo_id || '');
@@ -55,7 +67,12 @@ export const saveCustomVariant = async (options: {
   }
   await createCustomRecipe({
     name,
-    title: generic ? 'Any model' : recipe?.title || values.title || name,
+    title: generic
+      ? 'Any model'
+      : recipe?.title ||
+        values.model_title?.trim() ||
+        checkpointTitle(variant.repo_id || '') ||
+        name,
     variants: [variant]
   });
 };

@@ -4,7 +4,7 @@ import DocLink from '@/pages/_components/doc-link';
 import { modelCategoriesMap } from '@/pages/llmodels/config';
 import { CheckboxField, Input as CInput, useAppUtils } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Form } from 'antd';
+import { Col, Form, Row } from 'antd';
 import { useContext } from 'react';
 import { genericReferLink } from '../config';
 import FormContext from '../config/form-context';
@@ -26,42 +26,52 @@ const Basic = () => {
     currentData.categories.includes(modelCategoriesMap.decision);
   return (
     <>
-      <Form.Item
-        name="name"
-        data-field="name"
-        rules={[
-          {
-            required: true,
-            message: getRuleMessage('input', 'common.table.name')
-          }
-        ]}
-      >
-        <CInput.Input
-          required
-          label={intl.formatMessage({ id: 'common.table.name' })}
-        />
-      </Form.Item>
+      {/* The two short selectors share a row in the wide drawer; below md
+          the columns stack and this is the former single-column layout. */}
+      <Row gutter={16}>
+        <Col xs={24} md={12}>
+          <Form.Item
+            name="name"
+            data-field="name"
+            rules={[
+              {
+                required: true,
+                message: getRuleMessage('input', 'common.table.name')
+              }
+            ]}
+          >
+            <CInput.Input
+              required
+              label={intl.formatMessage({ id: 'common.table.name' })}
+            />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={12}>
+          <Form.Item
+            name="categories"
+            normalize={(value) => (value ? [value] : [])}
+            getValueProps={(value) => ({
+              value: Array.isArray(value) ? value[0] || null : value
+            })}
+            rules={[
+              {
+                required: false,
+                message: getRuleMessage('select', 'models.form.categories')
+              }
+            ]}
+          >
+            <CategorySelect
+              allowNull
+              emptyOption="other"
+              disabled={isDecisionRegister}
+              label={intl.formatMessage({ id: 'models.form.categories' })}
+            ></CategorySelect>
+          </Form.Item>
+        </Col>
+      </Row>
+      {/* A plugin-injected field keeps its own full row: its height is not
+          known here, so it must not share a column with a core field. */}
       <PluginExtraFields name="CreateOrgScopeField" context={{ action }} />
-      <Form.Item
-        name="categories"
-        normalize={(value) => (value ? [value] : [])}
-        getValueProps={(value) => ({
-          value: Array.isArray(value) ? value[0] || null : value
-        })}
-        rules={[
-          {
-            required: false,
-            message: getRuleMessage('select', 'models.form.categories')
-          }
-        ]}
-      >
-        <CategorySelect
-          allowNull
-          emptyOption="other"
-          disabled={isDecisionRegister}
-          label={intl.formatMessage({ id: 'models.form.categories' })}
-        ></CategorySelect>
-      </Form.Item>
       <Form.Item name="description" style={{ marginBottom: 8 }}>
         <CInput.TextArea
           scaleSize={true}

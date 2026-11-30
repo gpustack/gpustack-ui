@@ -1,0 +1,725 @@
+import {
+  DeleteOutlined,
+  EditOutlined,
+  PlusOutlined,
+  QuestionCircleOutlined,
+  ThunderboltOutlined
+} from '@ant-design/icons';
+import { ScrollerModal } from '@gpustack/core-ui';
+import { useIntl } from '@umijs/max';
+import {
+  Button,
+  Flex,
+  Form,
+  Input,
+  Table,
+  Tag,
+  Tooltip,
+  Typography
+} from 'antd';
+import { createStyles } from 'antd-style';
+import type { ColumnsType } from 'antd/es/table';
+import _ from 'lodash';
+import { useEffect, useState } from 'react';
+import {
+  LB_DEFAULT_GROUP_NAME,
+  LB_GROUP_CONTEXT_TYPE,
+  LB_HEADER_MATCH_OPTIONS
+} from '../../config';
+import type {
+  FormData,
+  LbGroupFormItem,
+  LbGroupHeaderFormItem
+} from '../../config/types';
+import {
+  emptyGroupRow,
+  groupsByModel,
+  nextGroupName,
+  validateGroup,
+  validateGroups
+} from '../../utils/lb-groups';
+import TargetGroupItem from './target-group-item';
+
+export const GROUPS_PATH: ['plugins', 'lb', 'groups'] = [
+  'plugins',
+  'lb',
+  'groups'
+];
+
+// Register the row list without forwarding it to a DOM input.
+const FieldRegistrar = ({ children }: { children?: React.ReactNode }) => (
+  <>{children}</>
+);
+
+const useStyles = createStyles(({ css }) => ({
+  // The entry points sit at the table's top-right, so the eye reads the list
+  // first and the ways to grow it second.
+  toolbar: css`
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ant-margin-xs);
+    margin-bottom: var(--ant-margin-sm);
+  `,
+  // Two inline actions would butt against each other with antd's link
+  // padding; trim it to the gap.
+  link: css`
+    padding-inline: 6px;
+  `,
+  name: css`
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  `,
+  cell: css`
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+
+    > *:first-child {
+      flex: 1;
+      min-width: 0;
+    }
+  `,
+  // A `key: value` label chip, as the worker table's labels read: a quiet
+  // bordered chip of plain text, not a colored tag.
+  label: css`
+    display: inline-block;
+    max-width: 100%;
+    padding-inline: 6px;
+    line-height: 20px;
+    font-size: var(--ant-font-size-sm);
+    color: var(--ant-color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 1px solid var(--ant-color-border);
+    border-radius: var(--ant-border-radius-sm);
+    background-color: var(--ant-color-bg-container);
+  `,
+  value: css`
+    font-family: var(--ant-font-family-code);
+    font-size: var(--ant-font-size-sm);
+    white-space: nowrap;
+  `,
+  cellAction: css`
+    color: var(--ant-color-text-quaternary);
+
+    &:hover {
+      color: var(--ant-color-primary);
+    }
+  `
+}));
+
+const tagStyle = { marginInlineEnd: 0, lineHeight: '20px' } as const;
+
+// Group tags take the list page's rounded tag shape, not antd's square.
+const pillTag = { ...tagStyle, borderRadius: 12 } as const;
+
+const mutedStyle = {
+  fontSize: 'var(--ant-font-size-sm)',
+  color: 'var(--ant-color-text-tertiary)'
+} as const;
+
+const valueStyle = {
+  fontSize: 'var(--ant-font-size-sm)',
+  fontFamily: 'var(--ant-font-family-code)',
+  color: 'var(--ant-color-text)'
+} as const;
+
+interface GroupRow {
+  group: LbGroupFormItem;
+  index: number;
+  // Display labels of the targets that list this group's name.
+  members: string[];
+}
+
+// An absent condition is a dash rather than an empty cell, so the rows stay
+// comparable at a glance.
+const Dash = () => (
+  <span style={{ ...valueStyle, color: 'var(--ant-color-text-tertiary)' }}>
+    —
+  </span>
+);
+
+// A resolved model name and the targets (by form index) that serve it.
+export interface TargetsByModelEntry {
+  model: string;
+  indexes: number[];
+}
+
+// Exported for the collapse header's summary (forms/index.tsx), which
+// lists the groups in order next to the section title.
+export const GroupsSummary = () => {
+  const intl = useIntl();
+  const form = Form.useFormInstance<FormData>();
+  const groups: LbGroupFormItem[] = Form.useWatch(GROUPS_PATH, form) || [];
+  return (
+    <Flex component="span" align="center" gap={6}>
+      {groups.length === 0 ? (
+        <span style={mutedStyle}>
+          {intl.formatMessage({ id: 'routes.lb.groups.none' })}
+        </span>
+      ) : (
+        groups.map((group, index) => (
+          <Tag
+            key={index}
+            bordered={false}
+            color="blue"
+            style={{ borderRadius: 12, marginInlineEnd: 0, fontWeight: 400 }}
+          >
+            {group?.name?.trim() ||
+              intl.formatMessage({ id: 'routes.lb.groups.unnamed' })}
+          </Tag>
+        ))
+      )}
+    </Flex>
+  );
+};
+
+const TargetGroupsSection = ({
+  getTargetsByModel,
+  seedDefault = false
+}: {
+  // A new route starts with the `default` catch-all group, and its first
+  // targets joined to it, so the route routes from the first save on.
+  seedDefault?: boolean;
+  // Targets grouped by their resolved model name (targets.tsx); "By model
+  // name" builds one group per entry and joins those targets to it, and
+  // the cards name their members by it.
+  getTargetsByModel?: () => TargetsByModelEntry[];
+}) => {
+  const intl = useIntl();
+  const { styles } = useStyles();
+  const form = Form.useFormInstance<FormData>();
+  // Input values must update synchronously; useWatch notifies in a later task.
+  const [groups, setGroups] = useState<LbGroupFormItem[]>(
+    () => form.getFieldValue(GROUPS_PATH) || []
+  );
+  // The open editor: the row being edited (null = adding) and its draft.
+  // Nothing reaches the store until Save.
+  const [editor, setEditor] = useState<{
+    index: number | null;
+    draft: LbGroupFormItem;
+  } | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
+  const targets: FormData['targets'] = Form.useWatch('targets', form) || [];
+  // The store is filled after mount when a route is opened for edit (and
+  // by the seeding effect above), so the local copy follows it: an edition
+  // would otherwise start with an empty list while the header summary --
+  // which watches the store -- already names the groups.
+  const storedGroups: LbGroupFormItem[] = Form.useWatch(GROUPS_PATH, form);
+  useEffect(() => {
+    if (storedGroups && !_.isEqual(storedGroups, groups)) {
+      setGroups(storedGroups);
+    }
+  }, [storedGroups]);
+  // The form always owns the group list, so the list must exist in the store
+  // even for a route that never had one: otherwise the submit diff has
+  // nothing to compare the stored definitions against.
+  useEffect(() => {
+    if (form.getFieldValue(GROUPS_PATH) != null) {
+      return;
+    }
+    if (!seedDefault) {
+      form.setFieldValue(GROUPS_PATH, []);
+      return;
+    }
+    const rows = [{ ...emptyGroupRow(), name: LB_DEFAULT_GROUP_NAME }];
+    setGroups(rows);
+    form.setFieldValue(GROUPS_PATH, rows);
+    // Targets seeded before this effect (the create form opens with one
+    // row) join the catch-all, the same as a target added after it.
+    const current: FormData['targets'] = form.getFieldValue('targets') || [];
+    form.setFieldValue(
+      'targets',
+      current.map((target) =>
+        target?.groups?.length
+          ? target
+          : { ...target, groups: [LB_DEFAULT_GROUP_NAME] }
+      )
+    );
+  }, [form, seedDefault]);
+
+  const updateGroups = (rows: LbGroupFormItem[]) => {
+    setGroups(rows);
+    form.setFieldValue(GROUPS_PATH, rows);
+    // setFieldValue does not trigger validation; re-run it while an error is
+    // showing so a fixed row clears its message.
+    if (form.getFieldError(GROUPS_PATH).length) {
+      form.validateFields([GROUPS_PATH]).catch(() => {});
+    }
+  };
+
+  // Rewrite target memberships in the form store. Removals send an explicit
+  // empty list where the list becomes empty -- an omitted `groups` means
+  // "leave untouched" on the server -- and leave unrelated targets alone so
+  // their rows register no phantom change.
+  const patchMemberships = (rewrite: (names: string[]) => string[]) => {
+    form.setFieldValue(
+      'targets',
+      targets.map((target) => {
+        if (!target?.groups?.length) {
+          return target;
+        }
+        const current = target.groups;
+        const next = rewrite(current);
+        return next.length === current.length &&
+          next.every((name, i) => name === current[i])
+          ? target
+          : { ...target, groups: next };
+      })
+    );
+  };
+
+  // New groups land first, next to the add entry -- and so ahead of the
+  // `default` catch-all, which must stay last under first-match.
+  const insertGroups = (rows: LbGroupFormItem[]) =>
+    updateGroups([...rows, ...groups]);
+
+  // One group per model the targets resolve to, named after the model, with
+  // every target serving it joined -- a shortcut over adding a group and
+  // renaming it. No condition is written; the user fills those in. Targets
+  // whose model is not resolved yet (no deployment / provider picked) get
+  // no group.
+  const addGroupsByModel = () => {
+    const entries = getTargetsByModel?.() || [];
+    const created = groupsByModel(
+      entries.map((entry) => entry.model),
+      groups.map((group) => group.name.trim())
+    );
+    if (!created.length) {
+      return;
+    }
+    const joins: string[][] = targets.map(() => []);
+    entries.forEach((entry, i) => {
+      entry.indexes.forEach((index) => {
+        if (joins[index] && !joins[index].includes(created[i].group.name)) {
+          joins[index].push(created[i].group.name);
+        }
+      });
+    });
+    form.setFieldValue(
+      'targets',
+      targets.map((target, index) =>
+        joins[index].length
+          ? { ...target, groups: [...(target?.groups || []), ...joins[index]] }
+          : target
+      )
+    );
+    insertGroups(created.map((entry) => entry.group));
+  };
+
+  const removeGroup = (index: number) => {
+    const name = groups[index]?.name?.trim();
+    updateGroups(groups.filter((_group, i) => i !== index));
+    if (name) {
+      patchMemberships((names) => names.filter((n) => n !== name));
+    }
+  };
+
+  const updateGroup = (index: number, next: LbGroupFormItem) =>
+    updateGroups(groups.map((group, i) => (i === index ? next : group)));
+
+  // Saving an edit writes the whole row; a changed name follows the targets
+  // that list the old one, so the membership survives instead of turning
+  // into a dangling reference.
+  const saveEdit = (index: number, next: LbGroupFormItem) => {
+    const previous = groups[index]?.name?.trim();
+    updateGroup(index, next);
+    const name = next.name.trim();
+    if (previous && previous !== name) {
+      patchMemberships((names) =>
+        names.map((n) => (n === previous ? name : n))
+      );
+    }
+  };
+
+  const openAdd = () => {
+    // A new group starts as an empty Custom group named the first free
+    // `group-N` until the user renames it in the editor.
+    setEditorError(null);
+    setEditor({
+      index: null,
+      draft: { ...emptyGroupRow(), name: nextGroupName(groups) }
+    });
+  };
+
+  const openEdit = (index: number) => {
+    setEditorError(null);
+    setEditor({ index, draft: structuredClone(groups[index]) });
+  };
+
+  // The modal's Save is the gate for the edited row, checked against the
+  // other rows' names; the list rule (validateGroups, registered hidden)
+  // stays the drawer's own gate for everything already in the list.
+  const saveEditor = () => {
+    if (!editor) {
+      return;
+    }
+    const others = new Set(
+      groups
+        .filter((_group, i) => i !== editor.index)
+        .map((group) => group.name.trim())
+    );
+    const messageId = validateGroup(editor.draft, others);
+    if (messageId) {
+      setEditorError(intl.formatMessage({ id: messageId }));
+      return;
+    }
+    if (editor.index == null) {
+      insertGroups([editor.draft]);
+    } else {
+      saveEdit(editor.index, editor.draft);
+    }
+    setEditor(null);
+  };
+
+  const addLabel = intl.formatMessage({ id: 'routes.lb.groups.add' });
+  const editTitle = intl.formatMessage({ id: 'routes.lb.groups.editTitle' });
+  const removeTitle = intl.formatMessage({ id: 'routes.lb.groups.remove' });
+
+  const headerLabel = intl.formatMessage({ id: 'routes.lb.groups.header' });
+  const lengthLabel = intl.formatMessage({ id: 'routes.lb.groups.length' });
+  const bytesLabel = intl.formatMessage({
+    id: 'routes.lb.groups.lengthUnit.bytes'
+  });
+  const tokensLabel = intl.formatMessage({
+    id: 'routes.lb.groups.lengthUnit.tokens'
+  });
+  const imageLabel = intl.formatMessage({ id: 'routes.lb.groups.imageShort' });
+  const membersLabel = intl.formatMessage({ id: 'routes.lb.groups.members' });
+  const unnamedLabel = intl.formatMessage({ id: 'routes.lb.groups.unnamed' });
+  const matchLabel = (type: string) =>
+    intl.formatMessage({
+      id: LB_HEADER_MATCH_OPTIONS.find((option) => option.value === type)
+        ?.label as string
+    });
+
+  // Members of each group by target display label: the resolved model name
+  // where there is one, the row number otherwise.
+  const membersOf = (name: string) => {
+    const byIndex = new Map<number, string>();
+    (getTargetsByModel?.() || []).forEach((entry) =>
+      entry.indexes.forEach((index) => byIndex.set(index, entry.model))
+    );
+    return targets
+      .map((target, index) =>
+        target?.groups?.includes(name)
+          ? (byIndex.get(index) ?? `#${index + 1}`)
+          : null
+      )
+      .filter((label): label is string => label != null);
+  };
+
+  // A group's conditions as compact tags: `header=value` (a trailing * for
+  // a prefix match), the context bound range, the image flag printed as a
+  // boolean, and a stored model condition (no editor).
+  // Header conditions as plain `name: value` labels in the worker table's
+  // label style (a trailing * for a prefix match; the tooltip names the
+  // match type).
+  const headerLabels = (group: LbGroupFormItem): React.ReactNode => {
+    const labels: React.ReactNode[] = [];
+    (group.headers || []).forEach((header: LbGroupHeaderFormItem, i) => {
+      if (!header?.name?.trim()) {
+        return;
+      }
+      labels.push(
+        <Tooltip
+          key={`h${i}`}
+          title={`${headerLabel} · ${matchLabel(header.type)}`}
+        >
+          <span className={styles.label}>
+            {header.name}: {header.value || '…'}
+            {header.type === 'prefix' ? '*' : ''}
+          </span>
+        </Tooltip>
+      );
+    });
+    return labels.length ? (
+      <Flex align="center" gap={6} wrap>
+        {labels}
+      </Flex>
+    ) : (
+      <Dash />
+    );
+  };
+
+  // The context bound as plain text naming its unit, e.g. `Bytes: >100`,
+  // `Tokens: 100 ~ 1000`, `Tokens <=100`; the column title is unit-agnostic.
+  const lengthText = (group: LbGroupFormItem): React.ReactNode => {
+    const context = group.context;
+    if (!context || (context.min == null && context.max == null)) {
+      return <Dash />;
+    }
+    const unit =
+      context.type === LB_GROUP_CONTEXT_TYPE.tokens ? tokensLabel : bytesLabel;
+    const bound =
+      context.min != null && context.max != null
+        ? `${context.min} ~ ${context.max}`
+        : context.min != null
+          ? `> ${context.min}`
+          : `<= ${context.max}`;
+    return (
+      <span className={styles.value}>
+        {unit}: {bound}
+      </span>
+    );
+  };
+
+  const columns: ColumnsType<GroupRow> = [
+    {
+      title: intl.formatMessage({ id: 'routes.lb.groups.name' }),
+      key: 'name',
+      width: 160,
+      render: (_, row) => {
+        const isDefault = row.group.name.trim() === LB_DEFAULT_GROUP_NAME;
+        const tipsId = isDefault ? 'routes.lb.groups.default.tips' : undefined;
+        return (
+          <span className={styles.name}>
+            <Tooltip title={row.group.name.trim() || unnamedLabel}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {row.group.name.trim() || unnamedLabel}
+              </span>
+            </Tooltip>
+            {tipsId && (
+              <Tooltip title={intl.formatMessage({ id: tipsId })}>
+                <QuestionCircleOutlined
+                  style={{
+                    flex: 'none',
+                    fontSize: 12,
+                    color: 'var(--ant-color-text-tertiary)',
+                    cursor: 'help'
+                  }}
+                />
+              </Tooltip>
+            )}
+          </span>
+        );
+      }
+    },
+    {
+      title: headerLabel,
+      key: 'headers',
+      render: (_, row) => (
+        <div className={styles.cell}>{headerLabels(row.group)}</div>
+      )
+    },
+    {
+      title: lengthLabel,
+      key: 'context',
+      width: 180,
+      render: (_, row) => (
+        <div className={styles.cell}>{lengthText(row.group)}</div>
+      )
+    },
+    {
+      title: imageLabel,
+      key: 'image',
+      width: 100,
+      render: (_, row) =>
+        row.group.hasImage == null ? (
+          <Dash />
+        ) : (
+          // The image flag is a boolean answer, so it reads as a status
+          // pill (green for yes, red for no), not as a stretched block.
+          <Tag
+            bordered={false}
+            color={row.group.hasImage ? 'success' : 'error'}
+            style={pillTag}
+          >
+            {intl.formatMessage({
+              id: row.group.hasImage
+                ? 'routes.lb.groups.image.yes'
+                : 'routes.lb.groups.image.no'
+            })}
+          </Tag>
+        )
+    },
+    {
+      title: membersLabel,
+      key: 'members',
+      width: 300,
+      render: (_, row) => (
+        <div className={styles.cell}>
+          {row.members.length === 0 ? (
+            <span style={mutedStyle}>
+              {intl.formatMessage({ id: 'routes.lb.groups.noMembers' })}
+            </span>
+          ) : (
+            <Flex align="center" gap={4} wrap>
+              {row.members.map((member, i) => (
+                <Tag key={i} bordered={false} style={pillTag}>
+                  {member}
+                </Tag>
+              ))}
+            </Flex>
+          )}
+        </div>
+      )
+    },
+    {
+      title: '',
+      key: 'actions',
+      width: 72,
+      render: (_, row) => {
+        // The catch-all has no conditions to edit; only its membership
+        // is, from the targets.
+        const readOnly = row.group.name.trim() === LB_DEFAULT_GROUP_NAME;
+        // Right-aligned, so the delete icon sits on one line down the
+        // column whether or not the row has an edit icon before it.
+        return (
+          <Flex align="center" justify="flex-end" gap={4}>
+            {!readOnly && (
+              <Button
+                type="text"
+                size="small"
+                className={styles.cellAction}
+                aria-label={`${editTitle} ${row.group.name}`}
+                title={editTitle}
+                icon={<EditOutlined />}
+                onClick={() => openEdit(row.index)}
+              />
+            )}
+            <Button
+              type="text"
+              size="small"
+              className={styles.cellAction}
+              aria-label={`${removeTitle} ${row.group.name}`}
+              title={removeTitle}
+              icon={<DeleteOutlined />}
+              onClick={() => removeGroup(row.index)}
+            />
+          </Flex>
+        );
+      }
+    }
+  ];
+
+  const rows: GroupRow[] = groups.map((group, index) => ({
+    group,
+    index,
+    members: membersOf(group.name.trim())
+  }));
+
+  return (
+    <div data-field="lb_groups">
+      <Form.Item
+        name={GROUPS_PATH}
+        hidden
+        noStyle
+        rules={[
+          {
+            validator(rule, value) {
+              const messageId = validateGroups(value);
+              return messageId
+                ? Promise.reject(intl.formatMessage({ id: messageId }))
+                : Promise.resolve();
+            }
+          }
+        ]}
+      >
+        <FieldRegistrar />
+      </Form.Item>
+      {/* The entry points, top-right of the list: a blank group, or the
+          by-model shortcut (one group per resolved target model, each
+          joined by the targets serving it). */}
+      <div className={styles.toolbar}>
+        <Button
+          type="link"
+          size="small"
+          className={styles.link}
+          onClick={openAdd}
+          data-field="lb_groups_add"
+        >
+          <PlusOutlined />
+          {addLabel}
+        </Button>
+        {/* A real link button: greyed-out text reads as disabled. */}
+        <Button
+          type="link"
+          size="small"
+          className={styles.link}
+          icon={<ThunderboltOutlined />}
+          onClick={addGroupsByModel}
+        >
+          {intl.formatMessage({ id: 'routes.lb.groups.byModel' })}
+        </Button>
+      </div>
+      <Table<GroupRow>
+        size="small"
+        pagination={false}
+        rowKey={(row) => String(row.index)}
+        dataSource={rows}
+        columns={columns}
+        onRow={(row) =>
+          ({
+            'data-field': `lb_group_${row.index}`
+          }) as React.HTMLAttributes<HTMLElement>
+        }
+      />
+      <ScrollerModal
+        title={
+          editor?.index == null
+            ? intl.formatMessage({ id: 'routes.lb.groups.addTitle' })
+            : editTitle
+        }
+        open={editor != null}
+        width={640}
+        onCancel={() => setEditor(null)}
+        footer={
+          <Flex justify="end" gap={8}>
+            <Button onClick={() => setEditor(null)}>
+              {intl.formatMessage({ id: 'common.button.cancel' })}
+            </Button>
+            <Button type="primary" onClick={saveEditor}>
+              {intl.formatMessage({ id: 'common.button.save' })}
+            </Button>
+          </Flex>
+        }
+      >
+        {editor && (
+          <Flex vertical gap={16}>
+            <div>
+              <Typography.Text>
+                {intl.formatMessage({ id: 'routes.lb.groups.name' })}
+              </Typography.Text>
+              <Input
+                autoFocus
+                value={editor.draft.name}
+                placeholder={intl.formatMessage({
+                  id: 'routes.lb.groups.namePlaceholder'
+                })}
+                onChange={(e) =>
+                  setEditor({
+                    ...editor,
+                    draft: { ...editor.draft, name: e.target.value }
+                  })
+                }
+                onPressEnter={saveEditor}
+              />
+            </div>
+            <TargetGroupItem
+              item={editor.draft}
+              onChange={(next) => setEditor({ ...editor, draft: next })}
+            />
+            {editorError && (
+              <Typography.Paragraph type="danger" style={{ marginBottom: 0 }}>
+                {editorError}
+              </Typography.Paragraph>
+            )}
+          </Flex>
+        )}
+      </ScrollerModal>
+    </div>
+  );
+};
+
+export default TargetGroupsSection;

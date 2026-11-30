@@ -20,6 +20,16 @@ mock.module('@gpustack/core-ui', {
       return createElement(StubField, { className: 'stub-cascader' });
     },
     AutoTooltip: ({ children }: any) => createElement('span', null, children),
+    LabelInfo: ({ label, description }: any) =>
+      createElement(
+        'span',
+        { className: 'stub-label-info' },
+        label,
+        description
+      ),
+    // The card's edit modal: render its children inline so the editor fields
+    // register exactly as they do when the modal is open.
+    ScrollerModal: ({ children }: any) => createElement('div', null, children),
     Input: { Input: () => createElement(StubField, null) },
     Textarea: () => createElement(StubField, null),
     IconFont: () => createElement('i', null),
@@ -63,6 +73,12 @@ mock.module(new URL('../../../config/index.ts', import.meta.url).href, {
       'session-affinity': { titleId: 't', tipsId: 'p' },
       'least-load': { titleId: 't', tipsId: 'p' },
       'decision-service': { titleId: 't', tipsId: 'p' }
+    },
+    LB_POLICY_SECTION_META: {
+      'session-affinity': { titleId: 't', tipsId: 'p' },
+      'least-load': { titleId: 't', tipsId: 'p' },
+      'decision-service': { titleId: 't', tipsId: 'p' },
+      'lb-groups': { titleId: 't', tipsId: 'p' }
     },
     POLICY_WEIGHT_CONFIG: {
       decision: { min: 1, max: 20, step: 1, defaultValue: 10 },
@@ -200,11 +216,31 @@ test('the enabled source cascader renders inside its own layout Form.Item', asyn
       'no manual decision-model input is rendered'
     );
 
-    // The surfaced providerId error stays inside the source cascader's item
-    // so it hugs the control while the item margin separates the next field.
-    const paragraph = dom.window.document.querySelector('.ant-typography');
-    assert.ok(paragraph, 'error paragraph rendered');
-    assert.equal(paragraph.closest('.ant-form-item'), item);
+    // The surfaced providerId error lives in the card body, outside the
+    // source cascader's item: the editor sits in a modal that may be closed,
+    // while the error must stay visible next to the summary. Compared as
+    // booleans -- assert.equal on DOM nodes makes Node diff whole DOM graphs
+    // on failure, which exhausts the heap under jsdom.
+    await act(async () => {
+      form.setFieldValue(
+        ['plugins', 'decision-service', 'decisionModel'],
+        undefined
+      );
+    });
+    await act(async () => {
+      await form
+        .validateFields([['plugins', 'decision-service', 'providerId']])
+        .catch(() => {});
+    });
+    const errorText = 'routes.lb.systemone.provider.required';
+    const errorNodes = [
+      ...dom.window.document.querySelectorAll('.ant-typography')
+    ].filter((node) => node.textContent?.includes(errorText));
+    assert.ok(errorNodes.length > 0, 'provider error rendered');
+    assert.ok(
+      errorNodes.every((node) => !node.closest('.ant-form-item')),
+      'provider error renders outside the cascader item'
+    );
   } finally {
     await unmount();
   }
@@ -285,6 +321,67 @@ test('a picked child decomposes into providerId XOR modelId plus the alias', asy
     assert.equal(pluginValue('modelId'), undefined);
     assert.equal(pluginValue('providerId'), undefined);
     assert.equal(pluginValue('decisionModel'), undefined);
+  } finally {
+    await unmount();
+  }
+});
+
+test('the card modal enforces its rules while enabling a disabled plugin, the drawer does not', async () => {
+  // A disabled plugin with no source: the drawer's whole-form Save must
+  // pass (lenient), but the card modal's Save is the gate for enabling, so
+  // once the switch opens the editor the same fields must reject.
+  const DisabledHarness = () => {
+    const [instance] = Form.useForm();
+    useEffect(() => {
+      form = instance;
+    }, [instance]);
+    return createElement(
+      Form,
+      {
+        form: instance,
+        initialValues: { plugins: { 'decision-service': {} } }
+      },
+      createElement(DecisionServiceFields, {
+        getTargetModelNames: () => ['model-a']
+      })
+    );
+  };
+  const providerPath = ['plugins', 'decision-service', 'providerId'];
+  const unmount = await render(createElement(DisabledHarness));
+  try {
+    let lenientPass = true;
+    await act(async () => {
+      await form.validateFields([providerPath]).catch(() => {
+        lenientPass = false;
+      });
+    });
+    assert.ok(lenientPass, 'disabled plugin: drawer rule is lenient');
+
+    const card = dom.window.document.querySelector('.ant-switch');
+    assert.ok(card, 'the card switch is rendered');
+    await act(async () => {
+      (card as HTMLElement).click();
+    });
+    assert.equal(
+      !!form.getFieldValue(['plugins', 'decision-service', 'enabled']),
+      false,
+      'confirm mode: the switch alone does not enable the plugin'
+    );
+
+    let rejected = false;
+    await act(async () => {
+      await form.validateFields([providerPath]).catch(() => {
+        rejected = true;
+      });
+    });
+    assert.ok(
+      rejected,
+      'editor open: the modal Save rule rejects a missing source'
+    );
+    assert.match(
+      form.getFieldError(providerPath).join(' '),
+      /routes\.lb\.systemone\.provider\.required/
+    );
   } finally {
     await unmount();
   }

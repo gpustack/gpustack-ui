@@ -2,18 +2,24 @@ import { PageAction } from '@/config';
 import { modelCategoriesMap } from '@/pages/llmodels/config';
 import ProviderLogo from '@/pages/maas-provider/components/provider-logo';
 import { isDecisionServiceType } from '@/pages/maas-provider/config/providers';
-import { MinusOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  CloseOutlined,
+  EditOutlined,
+  ExclamationCircleFilled,
+  MinusOutlined,
+  PlusOutlined,
+  QuestionCircleOutlined
+} from '@ant-design/icons';
 import {
   AutoTooltip,
-  CollapseContainer,
-  IconFont,
   InputNumber,
   Cascader as SealCascader,
   useAppUtils
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Divider, Flex, Form, Tooltip } from 'antd';
+import { Button, Flex, Form, Table, Tag, Tooltip } from 'antd';
 import { createStyles } from 'antd-style';
+import type { ColumnsType } from 'antd/es/table';
 import _ from 'lodash';
 import {
   forwardRef,
@@ -24,9 +30,16 @@ import {
   useState
 } from 'react';
 import styled from 'styled-components';
-import { LB_FORM_MODE } from '../config';
+import type { TargetsByModelEntry } from '../components/lb-policy/target-groups-section';
+import ReselectionBudgetField from '../components/reselection-budget-field';
+import TargetGroupMembership from '../components/target-group-membership';
+import { LB_DEFAULT_GROUP_NAME, LB_FORM_MODE } from '../config';
 import { useFormContext } from '../config/form-context';
-import { FormData } from '../config/types';
+import {
+  FormData,
+  LbGroupFormItem,
+  RouteTargetFormItem
+} from '../config/types';
 import useTargetSourceModels from '../hooks/use-target-source-models';
 const OptionWrapper = styled.span`
   display: flex;
@@ -42,35 +55,170 @@ const OptionWrapper = styled.span`
 // matching the kv-cache form's L2 storage backend entry title (createStyles,
 // per the no-new-styled-components rule; OptionWrapper above is legacy).
 const useStyles = createStyles(({ css }) => ({
-  // Typography for the section heading's title span. The row layout itself
-  // is an antd Flex at the usage site (no hand-written display:flex per the
-  // layout convention). `advancedToggle` styles a Button's own chrome and
-  // stays here.
+  // Typography for the section's action row. The row layout itself is an
+  // antd Flex at the usage site (no hand-written display:flex per the layout
+  // convention).
   sectionTitle: css`
     font-size: 14px;
     font-weight: 500;
   `,
-  // CollapseContainer clips its body even after expanding. Let expanded cards
-  // show the cascader popup outside their body; collapsed cards stay clipped.
-  targetCard: css`
-    &.isOpen > .ant-card-body > div {
-      overflow: visible !important;
+  // A cell's pencil / clear: a quiet tertiary mark that only gains ink when
+  // pointed at, so the row reads as data first.
+  cellAction: css`
+    color: var(--ant-color-text-quaternary);
+    font-size: 12px;
+
+    &:hover {
+      color: var(--ant-color-primary);
     }
   `,
-  // Keep the optional-field trigger aligned with the fields' text.
-  advancedToggle: css`
-    height: var(--ant-control-height-sm);
-    margin-inline-start: calc(0px - var(--ant-padding-xs));
-    padding-inline: var(--ant-padding-xs);
-    font-size: var(--ant-font-size-sm);
-    color: var(--ant-color-text-secondary);
+  // An editing cell: the editor fills it and the clear icon sits inside the
+  // editor's right edge, over room made for it in the input itself.
+  editorWrap: css`
+    position: relative;
+    flex: 1;
+    min-width: 0;
 
-    &&:focus-visible {
-      outline: 2px solid var(--ant-color-primary);
-      outline-offset: 2px;
+    > *:first-child {
+      width: 100%;
     }
+  `,
+  // Room for the clear icon, only where there is one.
+  hasClear: css`
+    .ant-input-number-input,
+    .ant-select-selection-search-input {
+      padding-right: 22px;
+    }
+  `,
+  // The Fallback cell of a candidate: "Set" appears when the row is
+  // pointed at, since a standing link in every row would outweigh the one
+  // tag that matters. The row hover is tracked in state (set from the
+  // table's onRow) so the link shows wherever the pointer enters the row,
+  // not only over the cell; focus within keeps it visible for keyboards.
+  fallbackCell: css`
+    // A link in full (primary color) whenever shown, disabled or not: the
+    // disabled state is carried by the tooltip and the no-click, not by a
+    // grey that would read as "hidden" next to the invisible state. Two
+    // classes deep, so it outranks the button's own .cellAction grey and
+    // antd's link color; no :global here, which antd-style drops from a
+    // selector list.
+    .set-link {
+      opacity: 0;
+      transition: opacity 0.15s;
+      color: var(--ant-color-primary);
+    }
+
+    &:focus-within .set-link {
+      opacity: 1;
+    }
+  `,
+  // The section's header row: the title on the left, the add entry on the
+  // right, so the list is read first and the way to grow it second.
+  header: css`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--ant-margin-sm);
+  `,
+  value: css`
+    font-family: var(--ant-font-family-code);
   `
 }));
+
+// A value cell that is a table cell first and an input on demand: the value
+// with a pencil beside it; the pencil swaps in the editor with a clear (x)
+// next to it. The cell goes back to showing the value when focus leaves it
+// -- the blur check keeps it open while focus moves inside (the cascader's
+// popup is mounted in the cell), and the clear button is pressed with
+// mouse-down so the click never blurs the cell first.
+const EditableCell = ({
+  editing,
+  editLabel,
+  clearLabel,
+  onStart,
+  onStop,
+  display,
+  editor,
+  onClear
+}: {
+  editing: boolean;
+  editLabel: string;
+  clearLabel: string;
+  onStart: () => void;
+  onStop: () => void;
+  display: React.ReactNode;
+  editor: React.ReactNode;
+  // Omitted for a field that can only be replaced, never emptied (the
+  // model picker): no clear icon, and no room kept for one.
+  onClear?: () => void;
+}) => {
+  const { styles } = useStyles();
+  return (
+    <Flex
+      align="center"
+      gap={4}
+      style={{ minWidth: 0 }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          onStop();
+        }
+      }}
+    >
+      {editing ? (
+        <div
+          className={`${styles.editorWrap} ${onClear ? styles.hasClear : ''}`}
+        >
+          {editor}
+          {/* Inside the input's right edge, where a clear icon is
+              expected; mouse-down is suppressed so the click never blurs
+              the cell first. */}
+          {onClear && (
+            <Button
+              type="text"
+              size="small"
+              className={styles.cellAction}
+              style={{
+                position: 'absolute',
+                right: 4,
+                top: '50%',
+                transform: 'translateY(-50%)'
+              }}
+              aria-label={clearLabel}
+              title={clearLabel}
+              icon={<CloseOutlined />}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onClear}
+            />
+          )}
+        </div>
+      ) : (
+        <>
+          <div style={{ flex: 1, minWidth: 0 }}>{display}</div>
+          {/* Quiet icons: a 12px tertiary mark, so the values stay what
+              the table is about and the affordance gains ink on hover. */}
+          <Button
+            type="text"
+            size="small"
+            className={styles.cellAction}
+            aria-label={editLabel}
+            title={editLabel}
+            icon={<EditOutlined />}
+            onClick={onStart}
+          />
+        </>
+      )}
+    </Flex>
+  );
+};
+
+// The empty value of a cell: the plain hyphen the routes list table uses.
+const Dash = () => (
+  <span style={{ color: 'var(--ant-color-text-secondary)' }}>-</span>
+);
+
+// Group tags take the list page's rounded tag shape (the "(LLM)" tag of
+// the routes table) rather than antd's square default.
+const pillTag = { borderRadius: 12, marginInlineEnd: 0 } as const;
 
 // Form.Item clones its child with value/onChange; a plain DOM node would
 // surface them as unknown-attribute warnings, so render through this
@@ -78,6 +226,10 @@ const useStyles = createStyles(({ css }) => ({
 const ListContainer = ({ children }: { children?: React.ReactNode }) => (
   <>{children}</>
 );
+
+// Registers a field without forwarding value/onChange anywhere: the store
+// holds the value, the registration only makes it visible to useWatch.
+const FieldRegistrar = () => null;
 
 const TargetsForm = forwardRef((props, ref) => {
   const { onFallbackChange, action } = useFormContext();
@@ -113,8 +265,27 @@ const TargetsForm = forwardRef((props, ref) => {
   // weighted — the create-flow default — instead of flashing the weight
   // inputs / Segmented state off and back on each time the drawer opens.
   const isSmartMode = lbPolicyMode === LB_FORM_MODE.policy;
-  const fallbackCacheRef = useRef<{ value: any[] }>({ value: [] });
-  const [fallbackValues, setFallbackValues] = useState<{ value: any[] }>({
+  // Defined group names (plugins.lb.groups) are the only membership options
+  // a target can pick, so the form cannot produce a dangling reference. A
+  // stored name whose definition is gone stays listed so it can be removed.
+  const definedGroups = Form.useWatch(['plugins', 'lb', 'groups'], form) as
+    | LbGroupFormItem[]
+    | undefined;
+  const groupOptions = (target?: RouteTargetFormItem): string[] =>
+    _.uniq([
+      ...(definedGroups || []).map((group) => group?.name?.trim()),
+      ...(target?.groups || [])
+    ]).filter(Boolean);
+  const fallbackCacheRef = useRef<{ value: any[]; id?: number }>({
+    value: []
+  });
+  // The fallback's source as the picker sees it, plus the stored row's id
+  // when it has one: several targets may share a model, and the id is what
+  // tells them apart.
+  const [fallbackValues, setFallbackValues] = useState<{
+    value: any[];
+    id?: number;
+  }>({
     value: []
   });
   const [dataList, setDataList] = useState<
@@ -123,27 +294,6 @@ const TargetsForm = forwardRef((props, ref) => {
       value: any[];
     }[]
   >([]);
-  // Which target cards are expanded / show their advanced fields
-  // (index-based, like the kv-cache form's L2 collapse keys).
-  const [collapseKeys, setCollapseKeys] = useState<Set<number>>(new Set());
-  const [advancedKeys, setAdvancedKeys] = useState<Set<number>>(new Set());
-
-  const toggleKey = (
-    setter: React.Dispatch<React.SetStateAction<Set<number>>>,
-    index: number,
-    on: boolean
-  ) => {
-    setter((prev) => {
-      const next = new Set(prev);
-      if (on) {
-        next.add(index);
-      } else {
-        next.delete(index);
-      }
-      return next;
-    });
-  };
-
   const handleLbModeChange = (mode: string) => {
     const shouldValidate =
       validTriggered || form.getFieldError('targets').length > 0;
@@ -169,9 +319,33 @@ const TargetsForm = forwardRef((props, ref) => {
     }
   };
 
+  // A target's model name as the LB plugins see it: a LoRA's overridden
+  // name, a provider model's name (also stored in overridden_model_name), or
+  // the deployment's model name looked up from the cascader source.
+  // sourceModels is fetched at mount, so the lookup is available by the time
+  // the user reaches the LB section. Empty until a deployment / provider is
+  // picked.
+  const targetList = (): FormData['targets'] =>
+    form.getFieldValue('targets') || [];
+  const resolveTargetModel = (target?: RouteTargetFormItem): string => {
+    if (target?.overridden_model_name) {
+      return target.overridden_model_name;
+    }
+    if (target?.model_id != null) {
+      const deployments = selectableSourceModels.find(
+        (group) => group.value === 'deployments'
+      );
+      const option = deployments?.children?.find(
+        (child) => child.value === target.model_id
+      );
+      return (option?.label as string) || '';
+    }
+    return '';
+  };
+
   useImperativeHandle(ref, () => ({
     handleLbModeChange,
-    initFallbackValues: (values: { value: any[] }) => {
+    initFallbackValues: (values: { value: any[]; id?: number }) => {
       setFallbackValues(values);
       fallbackCacheRef.current = values;
     },
@@ -185,15 +359,6 @@ const TargetsForm = forwardRef((props, ref) => {
       // the caller fills the form before handing over the list, so a target
       // that already carries advanced values opens with them visible —
       // otherwise editing a route would silently hide what it is set to
-      const seeded = new Set<number>();
-      (form.getFieldValue('targets') || []).forEach(
-        (target: any, index: number) => {
-          if (target?.max_running_requests != null) {
-            seeded.add(index);
-          }
-        }
-      );
-      setAdvancedKeys(seeded);
     },
     // Model names of the currently selected (non-fallback) targets, for the
     // systemone plugin's criteria skeleton: a LoRA's overridden name, a
@@ -201,28 +366,20 @@ const TargetsForm = forwardRef((props, ref) => {
     // deployment's model name looked up from the cascader source. sourceModels
     // is fetched at mount, so the lookup is available by the time the user
     // reaches the LB section.
-    getTargetModelNames: (): string[] => {
-      const deployments = selectableSourceModels.find(
-        (group) => group.value === 'deployments'
-      );
-      const targetList: FormData['targets'] =
-        form.getFieldValue('targets') || [];
-      return _.uniq(
-        targetList
-          .map((target) => {
-            if (target?.overridden_model_name) {
-              return target.overridden_model_name as string;
-            }
-            if (target?.model_id != null) {
-              const option = deployments?.children?.find(
-                (child) => child.value === target.model_id
-              );
-              return option?.label as string;
-            }
-            return '';
-          })
-          .filter(Boolean)
-      );
+    getTargetModelNames: (): string[] =>
+      _.uniq(targetList().map(resolveTargetModel).filter(Boolean)),
+    // The same resolution, kept per target: "By model name" groups need to
+    // know which targets serve each model. Targets without a resolved model
+    // are left out.
+    getTargetsByModel: (): TargetsByModelEntry[] => {
+      const byModel = new Map<string, number[]>();
+      targetList().forEach((target, index) => {
+        const model = resolveTargetModel(target);
+        if (model) {
+          byModel.set(model, [...(byModel.get(model) || []), index]);
+        }
+      });
+      return [...byModel].map(([model, indexes]) => ({ model, indexes }));
     }
   }));
 
@@ -230,12 +387,24 @@ const TargetsForm = forwardRef((props, ref) => {
     const selectedOption =
       options?.find?.((opt) => opt.value === value[1]) || {};
     const targetList = [...targets];
+    // Repointing a row replaces its source only: weight, max inflight and
+    // group membership are properties of the target, not of the model it
+    // serves, and survive the change. Both ids come from the pick (the one
+    // it does not carry is undefined), so a deployment pick cannot leave a
+    // stale provider id behind.
+    const source = selectedOption?.data ?? {};
     targetList[index] = {
-      weight: targetList[index]?.weight,
-      ...selectedOption?.data
+      ...targetList[index],
+      ..._.omit(source, ['parentId']),
+      model_id: source.model_id,
+      provider_id: source.provider_id
     };
-
     form.setFieldValue('targets', [...targetList]);
+    // A row that is (or is about to be) the fallback carries the pointer
+    // with it: the fallback codes must land on what the row now points at.
+    if (isFallback(index) && value?.length) {
+      pointFallbackAt(targetList[index], value);
+    }
 
     const newDataList = [...dataList];
     newDataList[index] = {
@@ -247,26 +416,27 @@ const TargetsForm = forwardRef((props, ref) => {
   };
 
   const handleOnAdd = () => {
-    const newDataList = [
-      ...dataList,
-      {
-        weight: 100,
-        value: []
-      }
-    ];
+    // A target added while the `default` catch-all exists joins it, or it
+    // would never be picked: every request matches `default` once some
+    // target lists it, narrowing the pool to its members. Read from the
+    // store, not the watched value: on create the seeded first row and the
+    // group seeding land in the same tick, and the watch lags by a render.
+    const joinsDefault = (
+      (form.getFieldValue(['plugins', 'lb', 'groups']) ||
+        []) as LbGroupFormItem[]
+    ).some((group) => group?.name?.trim() === LB_DEFAULT_GROUP_NAME);
+    const newTarget = {
+      weight: 100,
+      value: [],
+      ...(joinsDefault && { groups: [LB_DEFAULT_GROUP_NAME] })
+    };
+    const newDataList = [...dataList, { weight: 100, value: [] }];
     setDataList(newDataList);
-    const newTargets = [
-      ...targets,
-      {
-        weight: 100,
-        value: []
-      }
-    ];
+    const newTargets = [...targets, newTarget];
 
     form.setFieldValue('targets', newTargets);
     // the new entry opens for immediate editing; cards already expanded stay
     // expanded (a wholesale new Set would collapse them)
-    setCollapseKeys((prev) => new Set([...prev, dataList.length]));
   };
 
   const handleOnDelete = (index: number, item: any) => {
@@ -277,38 +447,10 @@ const TargetsForm = forwardRef((props, ref) => {
     targetList.splice(index, 1);
     form.setFieldValue('targets', [...targetList]);
     // keep open/advanced cards attached to the entries they belong to
-    const shiftKeys = (keys: Set<number>) => {
-      const next = new Set<number>();
-      keys.forEach((key) => {
-        if (key < index) {
-          next.add(key);
-        } else if (key > index) {
-          next.add(key - 1);
-        }
-      });
-      return next;
-    };
-    setCollapseKeys(shiftKeys);
-    setAdvancedKeys(shiftKeys);
   };
 
   // Collapsed-card title: the selected provider / model labels resolved
   // from the cascader options tree.
-  const resolveEntryTitle = (value: any[]) => {
-    if (!value || value.length === 0) {
-      return intl.formatMessage({ id: 'providers.form.target.placeholder' });
-    }
-    const parent = selectableSourceModels.find(
-      (model: any) => model.value === value[0]
-    );
-    const child = parent?.children?.find(
-      (item: any) => item.value === value[1]
-    );
-    return child?.label
-      ? `${parent?.label ? `${parent.label} / ` : ''}${child.label}`
-      : intl.formatMessage({ id: 'providers.form.target.placeholder' });
-  };
-
   const handleFallbackChange = (value: any[], options?: any[]) => {
     if (!value || value.length === 0) {
       form.setFieldValue('fallback_target', null);
@@ -352,9 +494,63 @@ const TargetsForm = forwardRef((props, ref) => {
     setDataList(newDataList);
   };
 
+  // The fallback is a role on a target row, not a row of its own: the row
+  // stays where it is, and `fallback_target` -- what formatTargets merges
+  // the fallback codes into -- points at its source. One pointer, so the
+  // role is exclusive by construction: setting it on a row unsets it on
+  // any other. The row is found by the stored id when there is one, since
+  // several targets may serve the same model; a pointer without an id
+  // (a row added in this form, or a stored fallback loaded from a route
+  // whose rows carry no id) falls back to the first row with that source.
+  const fallbackIndex = (() => {
+    if (!fallbackValues.value?.length) {
+      return -1;
+    }
+    if (fallbackValues.id != null) {
+      const byId = targets.findIndex(
+        (target) => target?.id === fallbackValues.id
+      );
+      if (byId !== -1) {
+        return byId;
+      }
+    }
+    return dataList.findIndex((row) =>
+      _.isEqual(row.value, fallbackValues.value)
+    );
+  })();
+  const isFallback = (index?: number) =>
+    index != null && index === fallbackIndex;
+
+  // Weight and max inflight are left out of the pointer: they stay on the
+  // row, where formatTargets reads them when it merges the codes in.
+  const pointFallbackAt = (target: RouteTargetFormItem, value: any[]) => {
+    form.setFieldValue(
+      'fallback_target',
+      _.omit(target, [
+        'weight',
+        'max_running_requests',
+        'fallback_status_codes'
+      ])
+    );
+    setFallbackValues({ value, id: target?.id });
+  };
+
+  // Only a row with a source can take the role (the server requires one);
+  // the Set link is disabled otherwise.
+  const setAsFallback = (index: number) => {
+    const value = dataList[index]?.value || [];
+    if (!value.length) {
+      return;
+    }
+    pointFallbackAt(targets[index], value);
+  };
+
+  // The tag's (x): the row stays a target, only the role goes.
+  const unsetFallback = () => handleFallbackChange([]);
+
   const handleAdvancedChange = (
     index: number,
-    patch: { max_running_requests?: number | null }
+    patch: { max_running_requests?: number | null; groups?: string[] }
   ) => {
     const targetList = [...targets];
     if (targetList[index]) {
@@ -467,6 +663,345 @@ const TargetsForm = forwardRef((props, ref) => {
     }
   }, [action]);
 
+  // Membership is offered once any target can name a group (a definition
+  // exists, or a stored membership is still listed so it can be removed);
+  // otherwise the column would be a row of empty pickers.
+  // ...and the column stays up while any group is defined, even if no row
+  // lists one yet (every row's picker offers the defined names).
+  const showGroups =
+    (definedGroups || []).length > 0 ||
+    targets.some((target) => (target?.groups || []).length > 0);
+  type TargetRow = (typeof dataList)[number];
+
+  // ---- editable cells -------------------------------------------------------
+  // Which cell is in its input state, keyed `<column>-<row>`; every other
+  // cell shows its value with a pencil beside it, so the table reads as a
+  // table first and a form on demand. A cell leaves the input state on blur
+  // (the cascader: once its dropdown closes and focus leaves the cell).
+  const [editingCell, setEditingCell] = useState<string | null>(null);
+  // The row under the pointer, for the Fallback cell's hover-only "Set".
+  const [hoveredRow, setHoveredRow] = useState<number | null>(null);
+  const cellKey = (column: string, index: number) => `${column}-${index}`;
+  const isEditing = (column: string, index: number) =>
+    editingCell === cellKey(column, index);
+  const stopEditing = () => setEditingCell(null);
+
+  const editLabel = intl.formatMessage({ id: 'common.button.edit' });
+  const clearLabel = intl.formatMessage({ id: 'common.button.clear' });
+  const addLabel = intl.formatMessage({ id: 'routes.form.target.add' });
+  const dash = <Dash />;
+
+  // The shown form of a picked source: its logo, then "provider / model",
+  // resolved from the cascader options (the same labels the dropdown shows).
+  const modelDisplay = (value: any[]) => {
+    if (!value || value.length === 0) {
+      // The cell keeps its empty look; the requirement is a flag on it and
+      // the one message under the table, not text that reshapes the cell.
+      return validTriggered ? (
+        <Flex align="center" gap={4}>
+          {dash}
+          <Tooltip
+            title={getRuleMessage('input', 'providers.form.target.placeholder')}
+          >
+            <ExclamationCircleFilled
+              style={{ color: 'var(--ant-color-error)', fontSize: 14 }}
+            />
+          </Tooltip>
+        </Flex>
+      ) : (
+        dash
+      );
+    }
+    const parent = selectableSourceModels.find(
+      (model) => model.value === value[0]
+    );
+    const child = parent?.children?.find((option) => option.value === value[1]);
+    const providerLabel = (parent as any)?.locale
+      ? intl.formatMessage({ id: (parent as any).label as string })
+      : parent?.label;
+    const modelLabel = child?.data?.label ?? child?.label;
+    return (
+      <Flex align="center" gap={8} style={{ minWidth: 0 }}>
+        {renderPrefix(value)}
+        <AutoTooltip
+          ghost
+          maxWidth={300}
+          title={`${providerLabel} / ${modelLabel}`}
+        >
+          <span>
+            {providerLabel} / {modelLabel}
+          </span>
+        </AutoTooltip>
+      </Flex>
+    );
+  };
+
+  const cascaderProps = (
+    value: any[],
+    onChange: (value: any[], options: any[]) => void
+  ): any => ({
+    showSearch: true,
+    expandTrigger: 'hover' as const,
+    multiple: false,
+    alwaysFocus: true,
+    classNames: {
+      popup: { root: 'cascader-popup-wrapper gpu-selector' }
+    },
+    styles: {
+      popup: {
+        listItem: {
+          padding: '5px 10px',
+          width: '100%',
+          maxWidth: 'none',
+          boxSizing: 'border-box'
+        }
+      }
+    },
+    maxTagCount: 1,
+    placeholder: intl.formatMessage({
+      id: 'providers.form.target.placeholder'
+    }),
+    value,
+    prefix: renderPrefix(value),
+    options: filterOptions(value),
+    onChange,
+    showCheckedStrategy: 'SHOW_CHILD' as const,
+    displayRender,
+    optionNode: optionRender,
+    getPopupContainer: (triggerNode: HTMLElement) => triggerNode.parentElement!
+  });
+
+  const columns: ColumnsType<TargetRow> = [
+    {
+      title: intl.formatMessage({ id: 'routes.form.target.model' }),
+      key: 'model',
+      width: '40%',
+      render: (_, item, index) => (
+        <EditableCell
+          editing={isEditing('model', index)}
+          editLabel={editLabel}
+          clearLabel={clearLabel}
+          onStart={() => setEditingCell(cellKey('model', index))}
+          onStop={stopEditing}
+          display={modelDisplay(item.value)}
+          editor={
+            <SealCascader
+              {...cascaderProps(item.value, (value, options) => {
+                handleTargetsChange(value, index, options);
+                if (value?.length) {
+                  stopEditing();
+                }
+              })}
+            />
+          }
+        />
+      )
+    },
+    {
+      // Wide enough for the tag with its (x), so Set / unset never
+      // re-flows the table.
+      title: intl.formatMessage({ id: 'routes.form.target.fallback' }),
+      key: 'fallback',
+      width: 120,
+      render: (_, item, index) =>
+        isFallback(index) ? (
+          <Tag
+            color="warning"
+            bordered={false}
+            closable
+            style={pillTag}
+            onClose={(e) => {
+              e.preventDefault();
+              unsetFallback();
+            }}
+          >
+            {intl.formatMessage({ id: 'routes.form.target.fallbackShort' })}
+          </Tag>
+        ) : (
+          <span className={styles.fallbackCell}>
+            <Tooltip
+              title={intl.formatMessage({
+                id: item?.value?.length
+                  ? 'routes.form.target.setFallback.tips'
+                  : 'routes.form.target.setFallback.pending'
+              })}
+            >
+              <Button
+                type="link"
+                size="small"
+                className={`set-link ${styles.cellAction}`}
+                style={{
+                  padding: 0,
+                  height: 'auto',
+                  opacity: hoveredRow === index ? 1 : undefined
+                }}
+                disabled={!item?.value?.length}
+                onClick={() => setAsFallback(index)}
+              >
+                [{intl.formatMessage({ id: 'routes.form.target.setFallback' })}]
+              </Button>
+            </Tooltip>
+          </span>
+        )
+    },
+    // Weight only exists in weighted mode -- round-robin and policy hand every
+    // target to the gateway's picker with weight 0, so the field has nothing to
+    // say there. The value survives in the form; switching back keeps positive
+    // weights and defaults zero or empty weights to 100.
+    ...(isSmartMode
+      ? []
+      : [
+          {
+            title: (
+              <Tooltip
+                title={intl.formatMessage({ id: 'routes.form.weight.tips' })}
+              >
+                <span>
+                  {intl.formatMessage({ id: 'routes.form.target.weight' })}
+                </span>
+              </Tooltip>
+            ),
+            key: 'weight',
+            width: 130,
+            render: (_: unknown, item: TargetRow, index: number) => (
+              <EditableCell
+                editing={isEditing('weight', index)}
+                editLabel={editLabel}
+                clearLabel={clearLabel}
+                onStart={() => setEditingCell(cellKey('weight', index))}
+                onStop={stopEditing}
+                display={
+                  item.weight != null && item.weight !== 0 ? (
+                    <span className={styles.value}>{item.weight}</span>
+                  ) : (
+                    dash
+                  )
+                }
+                editor={
+                  <InputNumber
+                    autoFocus
+                    min={0}
+                    controls={false}
+                    status={
+                      (item.weight ?? 0) <= 0 && validTriggered
+                        ? 'error'
+                        : 'success'
+                    }
+                    style={{ width: '100%' }}
+                    value={item.weight}
+                    onChange={(value) => handleOnWeightChange(value, index)}
+                  />
+                }
+                onClear={() => handleOnWeightChange(null, index)}
+              />
+            )
+          } as ColumnsType<TargetRow>[number]
+        ]),
+    {
+      // This optional field does not share target selection or weight errors
+      // from the enclosing Form.Item.
+      title: (
+        <Tooltip
+          title={intl.formatMessage({
+            id: 'routes.form.target.maxRunningRequests.tips'
+          })}
+        >
+          <span>
+            {intl.formatMessage({
+              id: 'routes.form.target.maxRunningRequests'
+            })}
+            <QuestionCircleOutlined
+              style={{
+                marginLeft: 4,
+                fontSize: 12,
+                color: 'var(--ant-color-text-tertiary)'
+              }}
+            />
+          </span>
+        </Tooltip>
+      ),
+      key: 'maxRunningRequests',
+      width: 150,
+      render: (_, _item, index) => (
+        <EditableCell
+          editing={isEditing('maxInflight', index)}
+          editLabel={editLabel}
+          clearLabel={clearLabel}
+          onStart={() => setEditingCell(cellKey('maxInflight', index))}
+          onStop={stopEditing}
+          display={
+            targets[index]?.max_running_requests != null ? (
+              <span className={styles.value}>
+                {targets[index]?.max_running_requests}
+              </span>
+            ) : (
+              dash
+            )
+          }
+          editor={
+            <Form.Item noStyle validateStatus="">
+              <InputNumber
+                autoFocus
+                min={1}
+                precision={0}
+                controls={false}
+                style={{ width: '100%' }}
+                value={targets[index]?.max_running_requests ?? null}
+                onChange={(value: any) =>
+                  handleAdvancedChange(index, {
+                    max_running_requests: (value as number) ?? null
+                  })
+                }
+              />
+            </Form.Item>
+          }
+          onClear={() =>
+            handleAdvancedChange(index, { max_running_requests: null })
+          }
+        />
+      )
+    },
+    ...(showGroups
+      ? [
+          {
+            title: intl.formatMessage({ id: 'routes.form.target.inGroups' }),
+            key: 'groups',
+            width: 260,
+            render: (_: unknown, _item: TargetRow, index: number) => (
+              <TargetGroupMembership
+                value={targets[index]?.groups ?? []}
+                options={groupOptions(targets[index])}
+                onChange={(groups: string[]) =>
+                  handleAdvancedChange(index, { groups })
+                }
+              />
+            )
+          } as ColumnsType<TargetRow>[number]
+        ]
+      : []),
+    {
+      title: '',
+      key: 'actions',
+      width: 48,
+      render: (_, item, index) => (
+        <Button
+          size="small"
+          shape="circle"
+          aria-label={intl.formatMessage({ id: 'routes.form.target.remove' })}
+          onClick={() => {
+            // Deleting the fallback row takes the role with it.
+            if (isFallback(index)) {
+              unsetFallback();
+            }
+            handleOnDelete(index, item);
+          }}
+        >
+          <MinusOutlined />
+        </Button>
+      )
+    }
+  ];
+
   return (
     <>
       <Form.Item
@@ -509,277 +1044,36 @@ const TargetsForm = forwardRef((props, ref) => {
         ]}
       >
         <ListContainer>
-          {/* Heading row: layout via antd Flex, typography via sectionTitle. */}
-          <Flex
-            justify="space-between"
-            align="center"
-            style={{
-              minHeight: 40,
-              marginBottom: 8,
-              paddingInline: 5
-            }}
-          >
+          <div className={styles.header}>
             <span className={styles.sectionTitle}>
               {intl.formatMessage({ id: 'routes.form.target.title' })}
             </span>
-            <Button type="link" onClick={handleOnAdd}>
+            <Button type="link" onClick={handleOnAdd} data-field="targets_add">
               <PlusOutlined />
-              {intl.formatMessage({ id: 'routes.form.target.add' })}
+              {addLabel}
             </Button>
-          </Flex>
-
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
-            {dataList.map((item, index) => (
-              <div
-                key={index}
-                style={{
-                  borderRadius: 'var(--ant-border-radius-lg)'
-                }}
-              >
-                <CollapseContainer
-                  className={styles.targetCard}
-                  collapsible={true}
-                  showExpandIcon={true}
-                  open={collapseKeys.has(index)}
-                  onToggle={(open: boolean) =>
-                    toggleKey(setCollapseKeys, index, open)
-                  }
-                  styles={{
-                    body: collapseKeys.has(index)
-                      ? {
-                          paddingBlock: 16,
-                          paddingInline: 16,
-                          marginTop: 1,
-                          backgroundColor: 'var(--ant-color-bg-elevated)'
-                        }
-                      : { backgroundColor: 'var(--ant-color-bg-elevated)' },
-                    content: { paddingTop: 0 },
-                    header: { backgroundColor: 'unset' }
-                  }}
-                  title={
-                    <Flex
-                      align="center"
-                      gap={4}
-                      style={{ color: 'var(--ant-color-text)' }}
-                    >
-                      <span>{resolveEntryTitle(item.value)}</span>
-                      {!isSmartMode && (
-                        <span
-                          style={{
-                            fontSize: 12,
-                            color: 'var(--ant-color-text-tertiary)'
-                          }}
-                        >
-                          ·
-                          {intl.formatMessage({
-                            id: 'routes.form.target.weight'
-                          })}
-                          : {item.weight ?? 0}
-                        </span>
-                      )}
-                    </Flex>
-                  }
-                  right={
-                    <span
-                      className="flex-center gap-8"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {/* No reorder arrows: the finisher consumes targets as
-                          an unordered candidate set — manual order carries no
-                          routing meaning, so the affordance is absent. */}
-                      <Button
-                        size="small"
-                        shape="circle"
-                        aria-label={intl.formatMessage({
-                          id: 'routes.form.target.remove'
-                        })}
-                        onClick={() => handleOnDelete(index, item)}
-                      >
-                        <MinusOutlined />
-                      </Button>
-                    </span>
-                  }
-                >
-                  {/* model selection + weight on one row */}
-                  <div className="flex-center" style={{ gap: 10 }}>
-                    <SealCascader
-                      required
-                      showSearch
-                      status={
-                        (!item.value || item.value.length === 0) &&
-                        validTriggered
-                          ? 'error'
-                          : 'success'
-                      }
-                      expandTrigger="hover"
-                      multiple={false}
-                      alwaysFocus={true}
-                      onChange={(value, options) =>
-                        handleTargetsChange(value, index, options)
-                      }
-                      classNames={{
-                        popup: {
-                          root: 'cascader-popup-wrapper gpu-selector'
-                        }
-                      }}
-                      styles={{
-                        popup: {
-                          listItem: {
-                            padding: '5px 10px',
-                            width: '100%',
-                            maxWidth: 'none',
-                            boxSizing: 'border-box'
-                          }
-                        }
-                      }}
-                      maxTagCount={1}
-                      placeholder={intl.formatMessage({
-                        id: 'providers.form.target.placeholder'
-                      })}
-                      value={item.value}
-                      prefix={renderPrefix(item.value)}
-                      options={filterOptions(item.value)}
-                      showCheckedStrategy="SHOW_CHILD"
-                      displayRender={displayRender}
-                      optionNode={optionRender}
-                      getPopupContainer={(triggerNode) =>
-                        triggerNode.parentElement!
-                      }
-                    ></SealCascader>
-                    {/* Weight only exists in weighted mode — round-robin and
-                        policy hand every target to the gateway's picker with
-                        weight 0, so the field has nothing to say there. The
-                        value survives in the form; switching back keeps positive
-                        weights and defaults zero or empty weights to 100. */}
-                    {!isSmartMode && (
-                      <Tooltip
-                        title={intl.formatMessage({
-                          id: 'routes.form.weight.tips'
-                        })}
-                      >
-                        <div style={{ flex: 'none' }}>
-                          <InputNumber
-                            label={intl.formatMessage({
-                              id: 'routes.form.target.weight'
-                            })}
-                            min={0}
-                            controls={false}
-                            status={
-                              (item.weight ?? 0) <= 0 && validTriggered
-                                ? 'error'
-                                : 'success'
-                            }
-                            value={item.weight}
-                            onChange={(value) =>
-                              handleOnWeightChange(value, index)
-                            }
-                          ></InputNumber>
-                        </div>
-                      </Tooltip>
-                    )}
-                  </div>
-                  {/* one-shot: reveals the advanced fields and steps aside */}
-                  {!advancedKeys.has(index) && (
-                    <Divider style={{ marginBottom: 0 }}>
-                      <Button
-                        type="text"
-                        size="small"
-                        aria-expanded={false}
-                        className={styles.advancedToggle}
-                        onClick={() => toggleKey(setAdvancedKeys, index, true)}
-                      >
-                        <Flex
-                          component="span"
-                          align="center"
-                          gap="var(--ant-padding-xxs)"
-                        >
-                          {intl.formatMessage({
-                            id: 'routes.form.target.advanced'
-                          })}
-                          <IconFont type="icon-down" style={{ fontSize: 12 }} />
-                        </Flex>
-                      </Button>
-                    </Divider>
-                  )}
-                  {advancedKeys.has(index) && (
-                    <div style={{ marginTop: 12 }}>
-                      {/* This optional field does not share target selection or
-                          weight errors from the enclosing Form.Item. */}
-                      <Form.Item noStyle validateStatus="">
-                        <InputNumber
-                          label={intl.formatMessage({
-                            id: 'routes.form.target.maxRunningRequests'
-                          })}
-                          min={1}
-                          precision={0}
-                          controls={false}
-                          style={{ width: '100%' }}
-                          value={targets[index]?.max_running_requests ?? null}
-                          onChange={(value: any) =>
-                            handleAdvancedChange(index, {
-                              max_running_requests: (value as number) ?? null
-                            })
-                          }
-                        />
-                      </Form.Item>
-                    </div>
-                  )}
-                </CollapseContainer>
-              </div>
-            ))}
           </div>
+          {/* The fallback slot's field is registered here, permanently: the
+              groups column and the group cards watch it, and useWatch only
+              sees registered fields. The model editor above is driven by
+              fallbackValues, so it needs no Form.Item of its own. */}
+          <Form.Item name="fallback_target" hidden noStyle>
+            <FieldRegistrar />
+          </Form.Item>
+          <Table<TargetRow>
+            size="small"
+            pagination={false}
+            tableLayout="fixed"
+            rowKey={(_, index) => String(index)}
+            dataSource={dataList}
+            columns={columns}
+            onRow={(_, index) => ({
+              onMouseEnter: () => setHoveredRow(index ?? null),
+              onMouseLeave: () => setHoveredRow(null)
+            })}
+          ></Table>
+          <ReselectionBudgetField />
         </ListContainer>
-      </Form.Item>
-      <Form.Item name="fallback_target">
-        <div>
-          <SealCascader
-            showSearch
-            expandTrigger="hover"
-            multiple={false}
-            alwaysFocus={true}
-            classNames={{
-              popup: {
-                root: 'cascader-popup-wrapper gpu-selector'
-              }
-            }}
-            styles={{
-              // Match the floating-label content offset in core-ui's wrapper.
-              prefix: {
-                paddingBlockStart:
-                  'calc(var(--ant-padding-sm) + var(--ant-padding-xs))'
-              },
-              popup: {
-                listItem: {
-                  padding: '5px 10px',
-                  width: '100%',
-                  maxWidth: 'none',
-                  boxSizing: 'border-box'
-                }
-              }
-            }}
-            label={intl.formatMessage({
-              id: 'routes.form.target.fallback'
-            })}
-            placeholder={intl.formatMessage({
-              id: 'providers.form.target.placeholder'
-            })}
-            maxTagCount={1}
-            value={fallbackValues.value}
-            prefix={renderPrefix(fallbackValues.value)}
-            options={filterOptions(fallbackValues.value)}
-            onChange={(value, options) => handleFallbackChange(value, options)}
-            showCheckedStrategy="SHOW_CHILD"
-            displayRender={displayRender}
-            optionNode={optionRender}
-            getPopupContainer={(triggerNode) => triggerNode.parentElement!}
-          ></SealCascader>
-        </div>
       </Form.Item>
     </>
   );

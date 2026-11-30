@@ -1,0 +1,184 @@
+import { JSDOM } from 'jsdom';
+import assert from 'node:assert/strict';
+import { after, mock, test } from 'node:test';
+import { act, createElement, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+
+// Framework hooks and core-ui stay stubbed; the contract under test is the
+// seam's behaviour against the form store: when it reveals, what it seeds,
+// and the bounds each input carries. antd's Form and Button are real so the
+// click and the store updates go through the same paths as in the app.
+const inputProps: any[] = [];
+const StubInput = (props: any) => {
+  inputProps.push(props);
+  return createElement('span', { className: 'stub-input' }, props.label);
+};
+mock.module('@gpustack/core-ui', {
+  namedExports: {
+    InputNumber: StubInput,
+    IconFont: () => createElement('i', null)
+  }
+});
+mock.module('@umijs/max', {
+  namedExports: {
+    useIntl: () => ({ formatMessage: ({ id }: any) => id })
+  }
+});
+mock.module(new URL('../../config/index.ts', import.meta.url).href, {
+  namedExports: {
+    LB_RESELECTIONS: {
+      min: 0,
+      max: 100,
+      defaultValue: 2,
+      fallbackDefaultValue: 0
+    }
+  }
+});
+
+const dom = new JSDOM('<!doctype html><div id="root"></div>', {
+  url: 'http://localhost/'
+});
+// nwsapi (jsdom's selector engine) crashes compiling one of the class
+// selectors antd's lazily injected validation styles carry — a jsdom bug,
+// not a component bug. It surfaces through getComputedStyle's sheet
+// iteration, so wrap that: on the failing selector, fall back to an inert
+// style object.
+const rawGetComputedStyle = dom.window.getComputedStyle.bind(dom.window);
+dom.window.getComputedStyle = (elt: any, pseudoElt?: any) => {
+  try {
+    return rawGetComputedStyle(elt, pseudoElt);
+  } catch {
+    return { getPropertyValue: () => '' } as unknown as CSSStyleDeclaration;
+  }
+};
+Object.defineProperties(globalThis, {
+  window: { configurable: true, value: dom.window },
+  document: { configurable: true, value: dom.window.document },
+  navigator: { configurable: true, value: dom.window.navigator },
+  // antd-style probes prefers-color-scheme at import time through the bare
+  // global matchMedia — jsdom ships none, so stub it before any import.
+  matchMedia: {
+    configurable: true,
+    value: (media: string) => ({
+      matches: false,
+      media,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false
+    })
+  },
+  HTMLElement: { configurable: true, value: dom.window.HTMLElement },
+  SVGElement: { configurable: true, value: dom.window.SVGElement },
+  ShadowRoot: { configurable: true, value: dom.window.ShadowRoot },
+  Element: { configurable: true, value: dom.window.Element },
+  Node: { configurable: true, value: dom.window.Node },
+  MutationObserver: { configurable: true, value: dom.window.MutationObserver },
+  getComputedStyle: { configurable: true, value: dom.window.getComputedStyle },
+  IS_REACT_ACT_ENVIRONMENT: { configurable: true, value: true }
+});
+dom.window.matchMedia = (media: string) => ({
+  matches: false,
+  media,
+  onchange: null,
+  addListener() {},
+  removeListener() {},
+  addEventListener() {},
+  removeEventListener() {},
+  dispatchEvent: () => false
+});
+// antd observes its trigger for overflow; jsdom ships no ResizeObserver.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+Object.defineProperty(globalThis, 'ResizeObserver', {
+  configurable: true,
+  value: ResizeObserverStub
+});
+Object.defineProperty(dom.window, 'ResizeObserver', {
+  configurable: true,
+  value: ResizeObserverStub
+});
+after(() => dom.window.close());
+
+const { Form } = await import('antd');
+const { default: ReselectionBudgetField } =
+  await import('../reselection-budget-field.tsx');
+
+let form: any;
+const Harness = ({ lb }: { lb: Record<string, any> }) => {
+  const [instance] = Form.useForm();
+  useEffect(() => {
+    form = instance;
+  }, [instance]);
+  return createElement(
+    Form,
+    { form: instance, initialValues: { plugins: { lb } } },
+    createElement(ReselectionBudgetField)
+  );
+};
+
+const render = async (lb: Record<string, any>) => {
+  inputProps.length = 0;
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  await act(async () => root.render(createElement(Harness, { lb })));
+  return async () => act(async () => root.unmount());
+};
+
+const toggle = () =>
+  dom.window.document.querySelector<HTMLButtonElement>('button[aria-expanded]');
+const inputs = () => [...dom.window.document.querySelectorAll('.stub-input')];
+
+test('a route without a budget stays collapsed until the seam is opened', async () => {
+  const unmount = await render({ enabled: true, max_reselections: 0 });
+  try {
+    // An unset or 0 budget is not a reason to reveal the seam.
+    assert.ok(toggle(), 'the Advanced toggle is rendered');
+    assert.equal(toggle()!.getAttribute('aria-expanded'), 'false');
+    assert.deepEqual(inputs(), []);
+
+    await act(async () => toggle()!.click());
+    assert.ok(toggle() === null, 'the toggle gives way to the fields');
+    // Both tiers are edited, in-group first; the unset fallback budget is
+    // seeded with its own default so the PUT compares equal to what is
+    // stored, while the stored in-group 0 is kept.
+    assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 0);
+    assert.equal(
+      form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
+      0
+    );
+    assert.deepEqual(
+      inputs().map((node) => node.textContent),
+      ['routes.lb.failoverRetries', 'routes.lb.fallbackFailoverRetries']
+    );
+    assert.ok(
+      inputProps.every(
+        (props) => props.min === 0 && props.max === 100 && props.precision === 0
+      ),
+      'every input is a whole number in 0..100'
+    );
+  } finally {
+    await unmount();
+  }
+});
+
+test('either tier above 0 reveals the seam on load', async () => {
+  const unmount = await render({ enabled: true, max_reselections: 4 });
+  try {
+    assert.ok(toggle() === null, 'no toggle: the fields are already shown');
+    assert.equal(inputs().length, 2);
+    // A stored value is shown as is, never re-seeded.
+    assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 4);
+    // The unset fallback tier is not seeded until the seam is opened.
+    assert.equal(
+      form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
+      undefined
+    );
+  } finally {
+    await unmount();
+  }
+});

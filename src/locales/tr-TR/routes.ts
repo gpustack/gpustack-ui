@@ -6,8 +6,7 @@ export default {
   'routes.table.setAsFallback': 'Yedek Olarak Ayarla',
   'routes.form.target.title': 'Yönlendirme Hedefleri',
   'routes.form.target.add': 'Yönlendirme Hedefi Ekle',
-  'routes.form.target.advanced': 'Gelişmiş',
-  'routes.form.target.fallback': 'Yedek Yönlendirme Hedefi',
+  'routes.form.target.fallback': 'Fallback',
   'routes.form.target.weight': 'Ağırlık',
   'routes.form.target.remove': 'Kaldır',
   'routes.form.target.model': 'Model',
@@ -28,6 +27,16 @@ export default {
     'Yedek yönlendirme hedefi değişiklikleri bir dakika sonra geçerli olur.',
   'routes.form.weight.tips': 'Hedef trafik ağırlığı.',
   'routes.lb.routeBy': 'Yönlendirme Şekli',
+  'routes.lb.enablePolicy': 'İlkeyi etkinleştir',
+  'routes.lb.enablePolicy.tips':
+    'Kapalı: trafik her hedefte ayarlanan ağırlıklara göre bölünür. Açık: hedefleri aşağıdaki ilke eklentileri seçer, hiçbiri etkin değilse sırayla seçilir.',
+  'routes.lb.showWeight': 'İlke ağırlığını göster',
+  'routes.lb.showWeight.tips':
+    'Açıldığında her ilke kartı ağırlığını gösterir. Ağırlık, yönlendirici hedefi seçerken ilkenin ne kadar güçlü hesaba katılacağını belirler: yüksek olan daha sık kazanır. Ayarlanmamışsa sunucu varsayılanı kullanılır.',
+  'routes.lb.routeBy.weight': 'Hedef Ağırlığı',
+  'routes.lb.routeBy.rr': 'Round Robin',
+  'routes.lb.routeBy.rr.tips':
+    'Etkin ilke yok: istekler hedefler arasında round robin dağıtılır',
   'routes.table.lbMode': 'Yönlendirme Şekli',
   'routes.lb.mode.weighted': 'Hedef Ağırlığı',
   'routes.lb.mode.policy': 'Politika',
@@ -50,6 +59,7 @@ export default {
   'routes.lb.sessionKeys.add': 'Oturum anahtarı ekle',
   'routes.lb.sessionKeys.required':
     'Oturum benzeşimi etkinleştirildiğinde en az bir anahtar gerekli',
+  'routes.lb.sessionKeys.empty': 'Henüz oturum anahtarı yok',
   'routes.lb.sessionKeys.keyRequired': 'Anahtar adı girin',
   'routes.lb.leastLoad': 'En Az Bekleyen İstek',
   'routes.lb.leastLoad.tips':
@@ -57,7 +67,15 @@ export default {
   'routes.lb.influence': 'Ağırlık',
   'routes.lb.weight.mixed':
     'Ağırlıklı modda her hedefin ağırlığı 0 dan büyük olmalıdır. Politika yönlendirme için LB modunu değiştirin.',
-  'routes.form.target.maxRunningRequests': 'Örnek Başına Maks. Bekleyen İstek',
+  'routes.form.target.maxRunningRequests': 'Max Inflight',
+  'routes.form.target.maxRunningRequests.tips':
+    'Bu hedefin bir örneğinin aynı anda işlediği en fazla istek; boş = sınırsız.',
+  'routes.form.target.setFallback': 'Ayarla',
+  'routes.form.target.setFallback.tips':
+    'Bu hedefi yedek yap: listenin en altına taşınır.',
+  'routes.form.target.advanced': 'Gelişmiş',
+  'routes.form.target.setFallback.pending':
+    'Önce bu hedef için bir model veya sağlayıcı seçin',
   'routes.lb.systemone': 'Karar Servisi Yönlendirmesi',
   'routes.lb.systemone.tips':
     'Hedefleri görev zorluğuna göre puanlar: her istek (kısaltılmış) model seçim sorusuyla birlikte Jev uyumlu bir karar servisine gönderilir ve yanıt ağırlıklı bir oya dönüşür. Karar hatası, zaman aşımı veya 2xx olmayan yanıt durumunda diğer eklentilere sessizce geri dönülür.',
@@ -66,6 +84,7 @@ export default {
     'Bir karar servisi seçin: harici bir TypeSafe sağlayıcısı veya yerel olarak dağıtılmış bir decision modeli (karar kategorisinde çalışan dağıtımlar).',
   'routes.lb.systemone.provider.group.local': 'Yerel dağıtımlar',
   'routes.lb.systemone.provider.required': 'Lütfen bir karar servisi seçin',
+  'routes.lb.systemone.provider.unset': 'Yapılandırılmadı',
   'routes.lb.systemone.instructions': 'Talimatlar',
   'routes.lb.systemone.instructions.tips':
     'Karar servisine gönderilen model seçim sorusu için ek yönlendirmedir.',
@@ -80,10 +99,89 @@ export default {
     'Yetenek açıklaması, örn. en güçlü akıl yürütme / ucuz ve hızlı',
   'routes.lb.systemone.criteria.required':
     'Akıllı yönlendirme etkinleştirildiğinde en az bir model kriteri gereklidir',
+  'routes.lb.systemone.criteria.empty': 'Henüz ölçüt yok',
   'routes.lb.systemone.criteria.nameRequired':
     'Her kriter için model adını girin',
   'routes.lb.systemone.criteria.valueRequired':
     'Her model kriteri için açıklamayı doldurun',
   'routes.lb.systemone.criteria.duplicate':
-    'Kriterlerdeki model adları benzersiz olmalıdır'
+    'Kriterlerdeki model adları benzersiz olmalıdır',
+  'routes.lb.groups.title': 'Hedef Grupları',
+  'routes.lb.groups.tips':
+    'İlke eklentileri uygulanmadan önce her istek için aday hedefleri daraltır. Tüm koşulları sağlayan ilk grup kazanır ve yalnızca adını listeleyen hedefler kalır. Etkinleştirildiğinde bir `default` grubu oluşturulur; en sonda tutulur ve başka hiçbir grupla eşleşmeyen istekleri yakalar.',
+  'routes.lb.groups.add': 'Grup ekle',
+  'routes.lb.groups.edit': 'Düzenle',
+  'routes.lb.groups.remove': 'Grubu kaldır',
+  'routes.lb.groups.unnamed': '(adsız)',
+  'routes.lb.groups.default.tips':
+    'default grubunun koşulu yoktur: başka hiçbir grupla eşleşmeyen tüm istekleri alır. Düzenlenemez, yalnızca kaldırılabilir; hangi hedeflerin ait olduğunu her hedefin "Hedef Grupları" alanında seçin.',
+  'routes.lb.groups.byModel': 'Model adına göre grupla',
+  'routes.lb.groups.length': 'Uzunluk',
+  'routes.lb.groups.context': 'Bağlam Uzunluğu',
+  'routes.lb.groups.context.tips':
+    'İsteğin boyutu bu sınırlar içinde olmalıdır; ölçü, istek gövdesinin bayt cinsinden uzunluğu veya tahmini prompt token sayısı olabilir (bayttan oranla değil, ağ geçidinin belirteç sayacıyla ölçtüğü değer). Ağ geçidinin ölçmediği istekler hiçbir zaman eşleşmez. Boş bırakılan sınır denetlenmez.',
+  'routes.lb.groups.context.add': 'Bağlam koşulu ekle',
+  'routes.lb.groups.context.remove': 'Bağlam koşulunu kaldır',
+  'routes.lb.groups.context.required':
+    'Bağlam koşulu için Min veya Maks değerlerinden en az birini girin ya da koşulu kaldırın',
+  'routes.lb.groups.context.type.bytes': 'Bayt',
+  'routes.lb.groups.context.type.tokens': 'Token (tahmini)',
+  'routes.lb.groups.nameRequired': 'Lütfen her grup için bir ad girin',
+  'routes.lb.groups.nameInvalid':
+    'Grup adları bir harfle başlamalı ve yalnızca küçük harf, rakam ve tire içermelidir (en fazla 63 karakter)',
+  'routes.lb.groups.duplicate': 'Grup adları benzersiz olmalıdır',
+  'routes.lb.groups.header': 'Başlık',
+  'routes.lb.groups.header.tips':
+    'İstek başlığı koşulları; tümünün sağlanması gerekir. Koşulu olmayan bir grup her istekle eşleşir.',
+  'routes.lb.groups.header.add': 'Başlık koşulu ekle',
+  'routes.lb.groups.header.remove': 'Başlık koşulunu kaldır',
+  'routes.lb.groups.header.namePlaceholder': 'Başlık adı, örn. x-tenant',
+  'routes.lb.groups.header.valuePlaceholder': 'Değer',
+  'routes.lb.groups.header.nameRequired':
+    'Lütfen her koşul için başlık adını girin',
+  'routes.lb.groups.header.valueRequired':
+    'Lütfen her başlık koşulu için değeri girin',
+  'routes.lb.groups.match.exact': 'Tam',
+  'routes.lb.groups.match.prefix': 'Önek',
+  'routes.lb.groups.contextMin': 'Min',
+  'routes.lb.groups.contextMax': 'Maks',
+  'routes.lb.groups.context.range':
+    'Minimum bağlam uzunluğu maksimumdan büyük olamaz',
+  'routes.lb.groups.tokens.range':
+    'Minimum token sayısı maksimumdan büyük olamaz',
+  'routes.lb.groups.image': 'Görüntü İçeriği',
+  'routes.lb.groups.image.tips':
+    'İstek görüntü parçaları içeriyor mu. “Görüntü yok” da bir koşuldur (yalnızca metin havuzu); kontrol etmemek için koşulu kaldırın.',
+  'routes.lb.groups.image.add': 'Görüntü koşulu ekle',
+  'routes.lb.groups.image.remove': 'Görüntü koşulunu kaldır',
+  'routes.lb.groups.image.yes': 'Görüntü içerir',
+  'routes.lb.groups.image.no': 'Görüntü yok',
+  'routes.lb.groups.imageShort': 'Görsel içerir',
+  'routes.lb.groups.image.yes': 'Evet',
+  'routes.lb.groups.image.no': 'Hayır',
+  'routes.lb.groups.lengthUnit.tokens': 'Token',
+  'routes.lb.groups.lengthUnit.bytes': 'Bytes',
+  'routes.lb.groups.match': 'Eşleşme',
+  'routes.lb.groups.members': 'Hedefler',
+  'routes.lb.groups.none': 'Grup yok',
+  'routes.lb.groups.noMembers': 'Hedef yok',
+  'routes.lb.groups.name': 'Ad',
+  'routes.lb.groups.namePlaceholder':
+    'Küçük harfler, rakamlar ve tireler, örn. premium',
+  'routes.lb.groups.editTitle': 'Grubu düzenle',
+  'routes.lb.groups.addTitle': 'Grup ekle',
+  'routes.lb.failoverRetries': 'Grup İçi Yedek Hedef Yeniden Seçimleri',
+  'routes.lb.failoverRetries.tips':
+    'Başarısız bir isteğin, aynı gruptaki başka bir hedefe taşınabileceği sayı. Varsayılan 2; 0, ilk denemeden sonra yanıtlar ve yedek hedefe geçer. Aynı hedef iki kez denenmez, bu nedenle sınır grubun boyutuyla da sınırlıdır.',
+  'routes.lb.fallbackFailoverRetries': 'Yedek Hedef Yeniden Seçimleri',
+  'routes.lb.fallbackFailoverRetries.tips':
+    'Yedek hedef için aynı sınır; istek ona ulaştıktan sonra ayrı sayılır, grup içinde harcanandan bağımsız olarak. 0 (varsayılan) yedek hedefi bir kez dener.',
+  'routes.form.target.inGroups': 'Gruplar',
+  'routes.form.target.inGroups.tips':
+    'Bu hedefin ait olduğu grupları seçmek için tıklayın',
+  'routes.form.target.inGroups.add': 'Gruba ekle',
+  'routes.form.target.inGroups.allJoined': 'Tüm gruplara katıldı',
+  'routes.form.target.inGroups.ungrouped':
+    'Hiçbir grupta değil: gruplar tanımlıyken hiç seçilmez',
+  'routes.form.target.fallbackShort': 'Fallback'
 };

@@ -87,10 +87,88 @@ export const LB_POLICY_PLUGINS = {
   }
 } as const;
 
+// Every section rendered with the policy-card chrome (title, help, switch):
+// the plugins above plus sections that are not a plugin of their own. The
+// lb-groups switch is a form-only flag (TargetGroupsSection), so no
+// ['plugins', key, 'enabled'] is ever written for it.
+export const LB_POLICY_SECTION_META = {
+  ...LB_POLICY_PLUGINS,
+  'lb-groups': {
+    titleId: 'routes.lb.groups.title',
+    tipsId: 'routes.lb.groups.tips'
+  }
+} as const;
+
 export const POLICY_WEIGHT_CONFIG = {
   influence: { min: 0.1, max: 2, step: 0.1, defaultValue: 1 },
   decision: { min: 1, max: 20, step: 1, defaultValue: 10 }
 } as const;
+
+// Target groups (plugins.lb.groups): a lowercase DNS label, as the server's
+// lb_group_name_pattern requires. The name is the selector a target lists.
+export const LB_GROUP_NAME_PATTERN = /^[a-z][a-z0-9-]{0,62}$/;
+
+// A header condition matches by exactly one of exact / prefix.
+export const LB_HEADER_MATCH_TYPE = {
+  exact: 'exact',
+  prefix: 'prefix'
+} as const;
+
+export const LB_HEADER_MATCH_OPTIONS = [
+  {
+    value: LB_HEADER_MATCH_TYPE.exact,
+    label: 'routes.lb.groups.match.exact',
+    locale: true
+  },
+  {
+    value: LB_HEADER_MATCH_TYPE.prefix,
+    label: 'routes.lb.groups.match.prefix',
+    locale: true
+  }
+];
+
+// A group's context condition measures the request in one of two units:
+// body length in bytes (context_length) or the estimated prompt token count
+// (context_tokens). The server refuses both on one group, so the unit is a
+// property of the single condition rather than a second condition.
+export const LB_GROUP_CONTEXT_TYPE = {
+  bytes: 'bytes',
+  tokens: 'tokens'
+} as const;
+
+export const LB_GROUP_CONTEXT_OPTIONS = [
+  {
+    value: LB_GROUP_CONTEXT_TYPE.bytes,
+    label: 'routes.lb.groups.context.type.bytes',
+    locale: true
+  },
+  {
+    value: LB_GROUP_CONTEXT_TYPE.tokens,
+    label: 'routes.lb.groups.context.type.tokens',
+    locale: true
+  }
+];
+
+// plugins.lb.max_reselections / fallback_max_reselections bounds, shared by
+// both tiers. 0 is the server default and means "no re-selection", so the
+// form seeds it explicitly rather than leaving the field unset.
+export const LB_RESELECTIONS = {
+  min: 0,
+  max: 100,
+  // In-group re-selections move a failed request to a sibling target,
+  // which is cheap; the fallback target is a different deployment, so it
+  // is tried once unless asked otherwise.
+  defaultValue: 2,
+  fallbackDefaultValue: 0
+} as const;
+
+// Target-group seeding. Enabling the section creates a `default` group: an
+// empty-condition catch-all that takes whatever no other group matched --
+// the implicit "full pool" behaviour, made explicit. Under first-match it
+// would shadow every group after it, so it is kept as the last tab. Groups
+// added afterwards take the first free `group-N` name.
+export const LB_DEFAULT_GROUP_NAME = 'default';
+export const LB_GROUP_AUTO_NAME = 'group-';
 
 // List rendering for the server-derived `lb_mode` (plain text — the column
 // shows no status color).

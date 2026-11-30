@@ -3,9 +3,11 @@ import { SESSION_KEY_SOURCE } from '../config';
 import {
   DecisionServicePluginConfig,
   RoutePlugins,
+  RoutePluginsPayload,
   SessionAffinityPluginConfig,
   SessionKeyItem
 } from '../config/types';
+import { buildLbPayload, clearLbGroups, toFormGroups } from './lb-groups';
 
 // sessionKeys form shape: { type: 'header' | 'bodyKey', key: string }.
 // Server shape: exactly one of { header } / { bodyKey } per entry.
@@ -64,6 +66,14 @@ export const toFormPlugins = (plugins?: RoutePlugins | null) => {
     return undefined;
   }
   const formPlugins: Record<string, any> = {};
+  // The detail section wraps the stored config in { mode, config }; the form
+  // edits the flat config shape a PUT sends, with group rows in place of the
+  // server's definitions.
+  if (plugins.lb) {
+    const config = _.cloneDeep(plugins.lb.config || {});
+    const groups = toFormGroups(config.groups);
+    formPlugins.lb = { ...config, groups };
+  }
   // No `weight ?? 1` backfill: an unset weight stays undefined so the
   // Advanced seam's open-seeding (value != null) keeps it collapsed, and
   // "not configured" keeps its meaning. The form seeds 1 explicitly the
@@ -125,12 +135,25 @@ const buildSessionAffinity = (
 
 // Build the PUT `plugins` object following the API's three-state contract:
 // absent = leave untouched, object = replace config, null = delete config.
-// The `lb` plugin has no form UI — its config is never touched here.
+// `lb` is the one section never deleted from here; it is written only to
+// carry group definitions or to strip them (see the lb branch below).
 export const buildPluginsPayload = (
   formPlugins: Record<string, any> | undefined,
   originalPlugins: RoutePlugins | undefined
-): RoutePlugins | undefined => {
-  const payload: RoutePlugins = {};
+): RoutePluginsPayload | undefined => {
+  const payload: RoutePluginsPayload = {};
+
+  // lb. The form owns the section in both Route By modes (groups narrow
+  // first; Weight or Policy picks among the survivors), so the definitions
+  // always ride along. A missing lb section means the store was never
+  // initialised; the stored definitions are then cleared so the route serves
+  // what the form shows. The section itself is never nulled.
+  const lbPayload = formPlugins?.lb
+    ? buildLbPayload(formPlugins.lb, originalPlugins?.lb?.config)
+    : clearLbGroups(originalPlugins?.lb?.config);
+  if (lbPayload) {
+    payload.lb = lbPayload;
+  }
 
   // session-affinity. Enabled but with no session keys yet (e.g. the user
   // toggled back to weighted mode mid-edit) is treated as not configured —

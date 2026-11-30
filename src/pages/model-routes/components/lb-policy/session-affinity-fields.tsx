@@ -1,16 +1,12 @@
-import {
-  Input as CoreInput,
-  Select as CoreSelect,
-  MetadataList
-} from '@gpustack/core-ui';
+import { CheckOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons';
+import { Input as CoreInput } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Flex, Form, Typography } from 'antd';
+import { Button, Dropdown, Flex, Form, Tag, Tooltip, Typography } from 'antd';
 import { useState } from 'react';
 import { DEFAULT_SESSION_KEYS, SESSION_KEY_SOURCE } from '../../config';
 import type { FormData } from '../../config/types';
 import type { SessionKeyFormItem } from '../../utils/lb-plugins';
 import PolicyPluginSection from './policy-plugin-section';
-import PolicyWeightField from './policy-weight-field';
 
 const SESSION_KEYS_PATH: ['plugins', 'session-affinity', 'sessionKeys'] = [
   'plugins',
@@ -18,164 +14,230 @@ const SESSION_KEYS_PATH: ['plugins', 'session-affinity', 'sessionKeys'] = [
   'sessionKeys'
 ];
 
-// Register object-array values without forwarding them to a DOM input.
 const FieldRegistrar = ({ children }: { children?: React.ReactNode }) => (
   <>{children}</>
 );
 
-const SessionKeysEditor = () => {
+// The ruled field, registered hidden: a bare setFieldValue writes the store
+// without ever mounting a Form.Item, so the rule needs a registration to
+// take part in validateFields.
+const SessionKeysRegistrar = () => {
   const intl = useIntl();
   const form = Form.useFormInstance<FormData>();
   const enabled = Form.useWatch(
     ['plugins', 'session-affinity', 'enabled'],
     form
   );
-  // Input values must update synchronously; useWatch notifies in a later task.
-  const [sessionKeys, setSessionKeys] = useState<SessionKeyFormItem[]>(
-    () => form.getFieldValue(SESSION_KEYS_PATH) || []
+  return (
+    <Form.Item
+      name={SESSION_KEYS_PATH}
+      hidden
+      noStyle
+      rules={[
+        {
+          validator(rule, value) {
+            if (!enabled) {
+              return Promise.resolve();
+            }
+            if (!value?.length) {
+              return Promise.reject(
+                intl.formatMessage({ id: 'routes.lb.sessionKeys.required' })
+              );
+            }
+            if (value.some((item: SessionKeyFormItem) => !item?.key?.trim())) {
+              return Promise.reject(
+                intl.formatMessage({
+                  id: 'routes.lb.sessionKeys.keyRequired'
+                })
+              );
+            }
+            return Promise.resolve();
+          }
+        }
+      ]}
+    >
+      <FieldRegistrar />
+    </Form.Item>
   );
+};
 
-  const updateKeys = (keys: SessionKeyFormItem[]) => {
-    setSessionKeys(keys);
-    form.setFieldValue(SESSION_KEYS_PATH, keys);
-    // setFieldValue does not trigger validation, so a submit error on this
-    // field would otherwise linger until the next submit even after the user
-    // fixed the keys. Re-run it while an error is showing.
+// The card body, edited in place (only while the plugin is enabled): the
+// configured keys as tags coloured by their source, plus an add row below
+// them, shown only while adding: `[key [Header▾]] [✓]` (the source is the
+// key input's unit block, a dropdown over its label -- the header-condition
+// shape), committed
+// by ✓ or Enter, dismissed by Esc. A tag's × removes it; its hover text
+// names the source. Changing a key's source is remove-and-add-again.
+// Every change writes the store at once, so validation is always looking at
+// what the user sees.
+const SessionKeysTags = () => {
+  const intl = useIntl();
+  const form = Form.useFormInstance<FormData>();
+  const keys: SessionKeyFormItem[] =
+    Form.useWatch(SESSION_KEYS_PATH, form) || [];
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  // Sticks across adds: keys added in a row usually share a source.
+  const [source, setSource] = useState<string>(SESSION_KEY_SOURCE.header);
+
+  const updateKeys = (next: SessionKeyFormItem[]) => {
+    form.setFieldValue(SESSION_KEYS_PATH, next);
     if (form.getFieldError(SESSION_KEYS_PATH).length) {
       form.validateFields([SESSION_KEYS_PATH]).catch(() => {});
     }
   };
 
-  const sourceOptions = [
-    {
-      value: SESSION_KEY_SOURCE.header,
-      label: intl.formatMessage({ id: 'routes.lb.sessionKeys.source.header' })
-    },
-    {
-      value: SESSION_KEY_SOURCE.bodyKey,
-      label: intl.formatMessage({ id: 'routes.lb.sessionKeys.source.bodyKey' })
+  const isBodyKey = (item: SessionKeyFormItem) =>
+    item?.type === SESSION_KEY_SOURCE.bodyKey;
+  const sourceLabel = (item: SessionKeyFormItem) =>
+    intl.formatMessage({
+      id: isBodyKey(item)
+        ? 'routes.lb.sessionKeys.source.bodyKey'
+        : 'routes.lb.sessionKeys.source.header'
+    });
+  const sourceId = (type: string) =>
+    type === SESSION_KEY_SOURCE.bodyKey
+      ? 'routes.lb.sessionKeys.source.bodyKey'
+      : 'routes.lb.sessionKeys.source.header';
+  const sourceMenu = {
+    items: [SESSION_KEY_SOURCE.header, SESSION_KEY_SOURCE.bodyKey].map(
+      (value) => ({
+        key: value,
+        label: intl.formatMessage({ id: sourceId(value) })
+      })
+    ),
+    onClick: ({ key }: { key: string }) => setSource(key)
+  };
+
+  const commitAdd = () => {
+    const key = draft.trim();
+    if (!key) {
+      return;
     }
-  ];
+    updateKeys([
+      ...keys,
+      {
+        type: source,
+        key
+      }
+    ]);
+    setDraft('');
+    setAdding(false);
+  };
+
+  const cancelAdd = () => {
+    setDraft('');
+    setAdding(false);
+  };
 
   return (
     <>
-      {/* Register the list field (rows are rendered by MetadataList, not
-          Form.List) so submit values and validation still see it. */}
-      <Form.Item
-        name={SESSION_KEYS_PATH}
-        hidden
-        noStyle
-        rules={[
-          {
-            validator(rule, value) {
-              if (!enabled) {
-                return Promise.resolve();
-              }
-              if (!value?.length) {
-                return Promise.reject(
-                  intl.formatMessage({ id: 'routes.lb.sessionKeys.required' })
-                );
-              }
-              // Match the submit gate (toServerSessionKeys filters empty
-              // keys): an all-blank chain must fail here too, or saving
-              // would silently delete the stored session-affinity config.
-              if (
-                value.some((item: SessionKeyFormItem) => !item?.key?.trim())
-              ) {
-                return Promise.reject(
-                  intl.formatMessage({
-                    id: 'routes.lb.sessionKeys.keyRequired'
-                  })
-                );
-              }
-              return Promise.resolve();
-            }
-          }
-        ]}
-      >
-        <FieldRegistrar />
-      </Form.Item>
-      <MetadataList
-        label={intl.formatMessage({ id: 'routes.lb.sessionKeys' })}
-        btnText={intl.formatMessage({ id: 'routes.lb.sessionKeys.add' })}
-        dataList={sessionKeys}
-        styles={{
-          // The wrapper is `width: 100%` + padding 14 + border 1 but not
-          // box-sizing: border-box (styled-components ships no reset), so its
-          // 100% resolves against the content box and overflows the plugin
-          // section by 30px. border-box folds the padding/border into the 100%.
-          // No bottom margin: the Advanced toggle below owns the gap (16px,
-          // symmetric between collapsed and revealed states).
-          wrapper: {
-            boxSizing: 'border-box'
-          }
-        }}
-        onAdd={() =>
-          updateKeys([
-            ...sessionKeys,
-            { type: SESSION_KEY_SOURCE.header, key: '' }
-          ])
-        }
-        onDelete={(index) =>
-          updateKeys(sessionKeys.filter((_k, i) => i !== index))
-        }
-      >
-        {(item: SessionKeyFormItem, index: number) => (
-          // minWidth: 0 on both levels lets the row actually shrink to the
-          // MetadataList slot — flex items otherwise refuse to go below
-          // their intrinsic (Input ≈ 20ch) width and overflow the drawer.
-          <Flex gap={10} align="center" style={{ flex: 1, minWidth: 0 }}>
-            <Flex style={{ width: 140, flex: 'none' }}>
-              <CoreSelect
-                options={sourceOptions}
-                style={{ width: '100%' }}
-                value={item?.type || SESSION_KEY_SOURCE.header}
-                onChange={(type) =>
-                  updateKeys(
-                    sessionKeys.map((k, i) =>
-                      i === index ? { ...k, type } : k
-                    )
-                  )
-                }
-              />
-            </Flex>
+      <Flex align="center" gap={4} wrap>
+        <Typography.Text
+          type="secondary"
+          style={{ fontSize: 'var(--ant-font-size-sm)' }}
+        >
+          {intl.formatMessage({ id: 'routes.lb.sessionKeys' })}:
+        </Typography.Text>
+        {keys.map((item: SessionKeyFormItem, index: number) => (
+          <Tooltip
+            key={index}
+            title={`${sourceLabel(item)}: ${item?.key?.trim() ?? ''}`}
+          >
+            <Tag
+              color={isBodyKey(item) ? 'purple' : 'blue'}
+              closable
+              style={{ marginInlineEnd: 0 }}
+              onClose={() => updateKeys(keys.filter((_k, i) => i !== index))}
+            >
+              {item?.key?.trim() ||
+                intl.formatMessage({ id: 'common.table.name' })}
+            </Tag>
+          </Tooltip>
+        ))}
+      </Flex>
+      <Flex align="center" gap={4} style={{ marginTop: 4 }} wrap>
+        {adding ? (
+          <>
             <CoreInput.Input
               trim={false}
-              value={item?.key ?? ''}
+              autoFocus
+              value={draft}
               placeholder={intl.formatMessage({
                 id: 'routes.lb.sessionKeys.keyPlaceholder'
               })}
-              style={{ flex: 1, minWidth: 0 }}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                updateKeys(
-                  sessionKeys.map((k, i) =>
-                    i === index ? { ...k, key: e.target.value } : k
-                  )
-                )
+              style={{ width: 260 }}
+              addAfter={
+                <Dropdown trigger={['click']} menu={sourceMenu}>
+                  <Flex
+                    component="span"
+                    align="center"
+                    gap={4}
+                    style={{ cursor: 'pointer', userSelect: 'none' }}
+                  >
+                    {intl.formatMessage({ id: sourceId(source) })}
+                    <DownOutlined style={{ fontSize: 10 }} />
+                  </Flex>
+                </Dropdown>
               }
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setDraft(e.target.value)
+              }
+              onPressEnter={commitAdd}
+              onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                if (e.key === 'Escape') {
+                  cancelAdd();
+                }
+              }}
             />
-          </Flex>
+            <Button
+              type="text"
+              size="small"
+              aria-label={intl.formatMessage({ id: 'common.button.confirm' })}
+              title={intl.formatMessage({ id: 'common.button.confirm' })}
+              icon={<CheckOutlined />}
+              disabled={!draft.trim()}
+              onClick={commitAdd}
+            />
+          </>
+        ) : (
+          <Tooltip title={intl.formatMessage({ id: 'common.button.add' })}>
+            <Tag
+              icon={<PlusOutlined />}
+              style={{
+                cursor: 'pointer',
+                marginInlineEnd: 0,
+                borderStyle: 'dashed',
+                background: 'transparent'
+              }}
+              onClick={() => setAdding(true)}
+            >
+              {intl.formatMessage({ id: 'common.button.add' })}
+            </Tag>
+          </Tooltip>
         )}
-      </MetadataList>
-      {/* The field itself is registered hidden (FieldRegistrar above), so its
-          validation errors have nowhere to render — surface them here or a
-          submit with all keys deleted is blocked silently. */}
-      <Form.Item noStyle shouldUpdate={() => true}>
-        {() => (
-          <Typography.Paragraph type="danger" style={{ marginBottom: 0 }}>
-            <Form.ErrorList errors={form.getFieldError(SESSION_KEYS_PATH)} />
-          </Typography.Paragraph>
-        )}
-      </Form.Item>
+      </Flex>
     </>
   );
 };
 
-const SessionAffinityFields = () => {
+const SessionAffinityFields = ({
+  showWeight = false
+}: {
+  showWeight?: boolean;
+}) => {
   const form = Form.useFormInstance<FormData>();
+  const enabled = !!Form.useWatch(
+    ['plugins', 'session-affinity', 'enabled'],
+    form
+  );
 
   const handleSwitchChange = (checked: boolean) => {
     if (!checked) {
+      // Keys belong to an enabled plugin: dropping them on disable keeps the
+      // payload free of a stale configuration and the card free of tags the
+      // user can no longer edit.
+      form.setFieldValue(SESSION_KEYS_PATH, []);
       return;
     }
     const keys = form.getFieldValue(SESSION_KEYS_PATH);
@@ -188,13 +250,15 @@ const SessionAffinityFields = () => {
   };
 
   return (
-    <PolicyPluginSection
-      plugin="session-affinity"
-      onSwitchChange={handleSwitchChange}
-    >
-      <SessionKeysEditor />
-      <PolicyWeightField plugin="session-affinity" />
-    </PolicyPluginSection>
+    <>
+      <SessionKeysRegistrar />
+      <PolicyPluginSection
+        plugin="session-affinity"
+        onSwitchChange={handleSwitchChange}
+        summary={enabled ? <SessionKeysTags /> : undefined}
+        showWeight={showWeight}
+      />
+    </>
   );
 };
 

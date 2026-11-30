@@ -6,8 +6,7 @@ export default {
   'routes.table.setAsFallback': 'Fallback',
   'routes.form.target.title': '路由目标',
   'routes.form.target.add': '添加路由目标',
-  'routes.form.target.advanced': '高级',
-  'routes.form.target.fallback': 'Fallback 路由目标',
+  'routes.form.target.fallback': '兜底',
   'routes.form.target.weight': '权重',
   'routes.form.target.remove': '移除',
   'routes.form.target.model': '模型',
@@ -27,6 +26,15 @@ export default {
   'routes.form.fallback.warning': 'Fallback 路由目标的更改将在一分钟后生效。',
   'routes.form.weight.tips': '目标流量权重。',
   'routes.lb.routeBy': '路由方式',
+  'routes.lb.enablePolicy': '启用策略',
+  'routes.lb.enablePolicy.tips':
+    '关闭：按各 target 上设置的权重分流。开启：由下方的策略插件挑选 target，未启用任何插件时轮询。',
+  'routes.lb.showWeight': '显示策略权重',
+  'routes.lb.showWeight.tips':
+    '开启后，每张策略卡片显示其权重。权重决定路由选择目标时该策略的分量：越高越容易被选中；未设置时使用服务端默认值。',
+  'routes.lb.routeBy.weight': '目标权重',
+  'routes.lb.routeBy.rr': 'Round Robin',
+  'routes.lb.routeBy.rr.tips': '未启用任何策略：请求在目标之间轮询分配',
   'routes.table.lbMode': '路由方式',
   'routes.lb.mode.weighted': '目标权重',
   'routes.lb.mode.policy': '策略',
@@ -48,6 +56,7 @@ export default {
   'routes.lb.sessionKeys.keyPlaceholder': '键名,如 session-id',
   'routes.lb.sessionKeys.add': '添加会话键',
   'routes.lb.sessionKeys.required': '启用会话粘性时至少配置一个会话键',
+  'routes.lb.sessionKeys.empty': '尚未添加 Session Key',
   'routes.lb.sessionKeys.keyRequired': '请输入键名',
   'routes.lb.leastLoad': '最小在途请求',
   'routes.lb.leastLoad.tips':
@@ -55,7 +64,14 @@ export default {
   'routes.lb.influence': '权重',
   'routes.lb.weight.mixed':
     '分流模式要求所有路由目标都设置大于 0 的权重;如需启用策略路由,请切换负载均衡模式。',
-  'routes.form.target.maxRunningRequests': '每实例最大在途请求数',
+  'routes.form.target.maxRunningRequests': 'Max Inflight',
+  'routes.form.target.maxRunningRequests.tips':
+    '该目标单个实例同时处理的最大请求数；留空表示不限制。',
+  'routes.form.target.setFallback': '设为',
+  'routes.form.target.setFallback.tips':
+    '将该目标设为兜底：它会移到列表最下方。',
+  'routes.form.target.advanced': '高级',
+  'routes.form.target.setFallback.pending': '请先为该目标选择模型或提供商',
   'routes.lb.systemone': '决策服务路由',
   'routes.lb.systemone.tips':
     '按任务难度选择模型:每个请求(截断后)连同模型选择问题发送给 Jev 兼容决策服务,决策结果折算为加权投票。决策失败、超时或服务返回非 2xx 时,静默回退到其余插件。',
@@ -64,6 +80,7 @@ export default {
     '选择决策服务:外部 TypeSafe Provider,或本地部署的 decision 模型(decision 类别中处于运行状态的部署)。',
   'routes.lb.systemone.provider.group.local': '本地部署',
   'routes.lb.systemone.provider.required': '请选择决策服务',
+  'routes.lb.systemone.provider.unset': '未配置',
   'routes.lb.systemone.instructions': '决策指令',
   'routes.lb.systemone.instructions.tips':
     '发送给决策服务的模型选择问题的补充指引。',
@@ -78,7 +95,80 @@ export default {
     '能力描述,如:最强推理 / 便宜快速',
   'routes.lb.systemone.criteria.required':
     '启用智能路由时至少配置一条模型评判标准',
+  'routes.lb.systemone.criteria.empty': '尚未添加 Criteria',
   'routes.lb.systemone.criteria.nameRequired': '请填写每条评判标准的模型名',
   'routes.lb.systemone.criteria.valueRequired': '请填写每条评判标准的能力描述',
-  'routes.lb.systemone.criteria.duplicate': '评判标准的模型名不能重复'
+  'routes.lb.systemone.criteria.duplicate': '评判标准的模型名不能重复',
+  'routes.lb.groups.title': '目标分组',
+  'routes.lb.groups.tips':
+    '在策略插件生效之前，按请求收窄候选目标。第一个所有条件都满足的分组胜出，只保留列出了该分组名的目标。启用时会先创建一个 `default` 分组，固定排在最后，兜底接收没有命中任何分组的请求。',
+  'routes.lb.groups.add': '添加分组',
+  'routes.lb.groups.edit': '编辑',
+  'routes.lb.groups.remove': '移除分组',
+  'routes.lb.groups.unnamed': '（未命名）',
+  'routes.lb.groups.default.tips':
+    'default 分组没有任何条件：接收所有未命中其它分组的请求。它不可编辑，只能移除；属于它的目标请在各目标的“目标分组”里勾选。',
+  'routes.lb.groups.byModel': '按模型名分组',
+  'routes.lb.groups.length': '长度',
+  'routes.lb.groups.context': '上下文长度',
+  'routes.lb.groups.context.tips':
+    '请求的大小需落在该范围内，可按请求体字节数或估算的 Prompt Token 数衡量——后者是网关用分词器实际统计的值，不是按字节折算；网关未测量的请求不会匹配。留空的一侧不限制。',
+  'routes.lb.groups.context.add': '添加上下文条件',
+  'routes.lb.groups.context.remove': '移除上下文条件',
+  'routes.lb.groups.context.required':
+    '请至少填写上下文条件的最小值或最大值，或移除该条件',
+  'routes.lb.groups.context.type.bytes': '字节',
+  'routes.lb.groups.context.type.tokens': 'Token（估算）',
+  'routes.lb.groups.nameRequired': '请填写每个分组的名称',
+  'routes.lb.groups.nameInvalid':
+    '分组名必须以字母开头，只能包含小写字母、数字和连字符（最多 63 个字符）',
+  'routes.lb.groups.duplicate': '分组名不能重复',
+  'routes.lb.groups.header': '请求头',
+  'routes.lb.groups.header.tips':
+    '请求头条件，所有条件都需满足。没有任何条件的分组匹配所有请求。',
+  'routes.lb.groups.header.add': '添加请求头条件',
+  'routes.lb.groups.header.remove': '移除 Header 条件',
+  'routes.lb.groups.header.namePlaceholder': '请求头名称，例如 x-tenant',
+  'routes.lb.groups.header.valuePlaceholder': '值',
+  'routes.lb.groups.header.nameRequired': '请填写每条条件的请求头名称',
+  'routes.lb.groups.header.valueRequired': '请填写每条请求头条件的值',
+  'routes.lb.groups.match.exact': '精确匹配',
+  'routes.lb.groups.match.prefix': '前缀匹配',
+  'routes.lb.groups.contextMin': '最小值',
+  'routes.lb.groups.contextMax': '最大值',
+  'routes.lb.groups.context.range': '最小上下文长度不能大于最大上下文长度',
+  'routes.lb.groups.tokens.range': '最小 Token 数不能大于最大 Token 数',
+  'routes.lb.groups.image': '图片内容',
+  'routes.lb.groups.image.tips':
+    '请求是否携带图片部分。“无图片”也是一个条件（纯文本池）；不检查则移除该条件。',
+  'routes.lb.groups.image.add': '添加图片条件',
+  'routes.lb.groups.image.remove': '移除图片条件',
+  'routes.lb.groups.image.yes': '含图片',
+  'routes.lb.groups.image.no': '无图片',
+  'routes.lb.groups.imageShort': '含图片',
+  'routes.lb.groups.image.yes': '是',
+  'routes.lb.groups.image.no': '否',
+  'routes.lb.groups.lengthUnit.tokens': 'Tokens',
+  'routes.lb.groups.lengthUnit.bytes': 'Bytes',
+  'routes.lb.groups.match': '匹配',
+  'routes.lb.groups.members': '目标',
+  'routes.lb.groups.none': '无分组',
+  'routes.lb.groups.noMembers': '无目标',
+  'routes.lb.groups.name': '名称',
+  'routes.lb.groups.namePlaceholder': '小写字母、数字和连字符，例如 premium',
+  'routes.lb.groups.editTitle': '编辑分组',
+  'routes.lb.groups.addTitle': '添加分组',
+  'routes.lb.failoverRetries': '组内故障转移目标重选次数',
+  'routes.lb.failoverRetries.tips':
+    '失败的请求在所在组内换用另一个目标的次数。默认 2；0 表示首次尝试后即作答并转入兜底目标。同一目标不会重试两次，因此该上限也受组内目标数限制。',
+  'routes.lb.fallbackFailoverRetries': '兜底故障转移目标重选次数',
+  'routes.lb.fallbackFailoverRetries.tips':
+    '兜底目标上的同一上限，请求到达后单独计算，与组内已用次数无关。0（默认）表示兜底目标只尝试一次。',
+  'routes.form.target.inGroups': '分组',
+  'routes.form.target.inGroups.tips': '点击选择该目标所属的分组',
+  'routes.form.target.inGroups.add': '加入分组',
+  'routes.form.target.inGroups.allJoined': '已加入全部分组',
+  'routes.form.target.inGroups.ungrouped':
+    '未加入任何分组：定义了分组后永远不会被选中',
+  'routes.form.target.fallbackShort': 'Fallback'
 };

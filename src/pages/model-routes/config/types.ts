@@ -7,6 +7,8 @@ export interface RouteTargetFormItem {
   fallback_status_codes?: string[];
   parentId?: string | number;
   max_running_requests?: number | null;
+  // Names of the route's LB groups this target belongs to.
+  groups?: string[];
 }
 
 // Server-derived lb_mode has three named states. Null means pure round-robin
@@ -41,6 +43,78 @@ export interface LbPluginConfig {
   reject?: LbRejectConfig;
   max_body_bytes?: number;
   redis?: LbRedisConfig;
+  // Per-tier re-selection budgets (whole numbers, 0..100). A re-selection
+  // moves a failing request to a DIFFERENT target of the tier; 0 (the
+  // server default) answers after the tier's first attempt. The fallback
+  // tier is counted independently of the main one. Absent keeps the
+  // server default.
+  max_reselections?: number | null;
+  fallback_max_reselections?: number | null;
+  groups?: LbGroupConfig[] | null;
+}
+
+// One header condition on a group: exactly one of exact / prefix.
+export interface LbGroupHeaderMatch {
+  name: string;
+  exact?: string;
+  prefix?: string;
+}
+
+export interface LbGroupContextLength {
+  min?: number | null;
+  max?: number | null;
+}
+
+// A group's conditions, AND-ed together. An empty match is a catch-all.
+export interface LbGroupMatch {
+  headers?: LbGroupHeaderMatch[];
+  context_length?: LbGroupContextLength;
+  // Bounds on the ESTIMATED prompt token count (measured by the gateway's
+  // proxy router). Mutually exclusive with context_length server-side.
+  context_tokens?: LbGroupContextLength | null;
+  // Whether the request carries image parts; false is a real condition
+  // ("no vision"), null / absent is "no condition".
+  has_image?: boolean | null;
+}
+
+// A named matcher in first-match order; targets join by listing its name.
+export interface LbGroupConfig {
+  name: string;
+  match?: LbGroupMatch;
+}
+
+// `plugins.lb` on the detail endpoint: the server-derived routing mode plus
+// the stored policy config. A PUT carries the config itself, without the
+// wrapper (RoutePluginsPayload).
+export interface LbPluginSection {
+  mode?: LbMode | null;
+  config?: LbPluginConfig;
+}
+
+// Form rows. A header condition is one row with a match type instead of the
+// server's exact-XOR-prefix pair; the context condition is one row with a
+// unit instead of the server's context_length-XOR-context_tokens pair; the
+// image flag is a flat field.
+export interface LbGroupHeaderFormItem {
+  type: string;
+  name: string;
+  value: string;
+}
+
+export interface LbGroupContextFormItem {
+  // bytes -> context_length, tokens -> context_tokens.
+  type: string;
+  min: number | null;
+  max: number | null;
+}
+
+export interface LbGroupFormItem {
+  name: string;
+  headers: LbGroupHeaderFormItem[];
+  // At most one size condition per group; null = no condition.
+  context: LbGroupContextFormItem | null;
+  // null = no condition; true / false are both conditions.
+  hasImage: boolean | null;
 }
 
 export interface SessionKeyItem {
@@ -87,11 +161,18 @@ export interface DecisionServicePluginConfig {
 // Route-level plugin namespace. A plugin key set to null means "delete the
 // plugin's config" on PUT; absent means "leave untouched".
 export interface RoutePlugins {
-  lb?: LbPluginConfig | null;
+  lb?: LbPluginSection | null;
   'session-affinity'?: SessionAffinityPluginConfig | null;
   'least-load'?: LeastLoadPluginConfig | null;
   'decision-service'?: DecisionServicePluginConfig | null;
 }
+
+// What the form submits under `plugins`: every key but `lb` follows
+// RoutePlugins; `lb` carries the policy config itself (no mode/config
+// wrapper) because the server replaces that section wholesale.
+export type RoutePluginsPayload = Omit<RoutePlugins, 'lb'> & {
+  lb?: LbPluginConfig | null;
+};
 
 export interface FormData {
   name: string;
@@ -101,7 +182,7 @@ export interface FormData {
   generic_proxy: boolean;
   fallback_target: RouteTargetFormItem | null;
   targets: RouteTargetFormItem[];
-  plugins?: RoutePlugins;
+  plugins?: RoutePluginsPayload;
   // Form-only field, stripped before submit.
   lb_policy_mode?: string;
 }

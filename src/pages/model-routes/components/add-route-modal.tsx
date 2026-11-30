@@ -10,6 +10,11 @@ import React, { useRef } from 'react';
 import { FormData, RouteItem as ListItem } from '../config/types';
 import ModelRouteForm from '../forms';
 
+// Wide enough for the policy section's two columns (scoring plugins beside
+// target groups) and the targets list's tooltips; 220px is the side nav, so
+// the drawer never covers it on a narrow screen.
+const ROUTE_DRAWER_WIDTH = 'min(1080px, calc(100vw - 220px))';
+
 type AddModalProps = {
   title: string;
   action: PageActionType;
@@ -56,7 +61,7 @@ const AddProvider: React.FC<AddModalProps> = ({
       open={open}
       onCancel={handleCancel}
       onSubmit={handleSubmit}
-      width={600}
+      width={ROUTE_DRAWER_WIDTH}
       footer={
         <div style={{ paddingInline: 24, paddingBottom: 8 }}>
           {isChanged && (

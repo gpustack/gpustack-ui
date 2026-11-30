@@ -9,17 +9,18 @@ import {
   Textarea
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Flex, Form, Tooltip, Typography } from 'antd';
+import { Button, Flex, Form, Tag, Tooltip, Typography } from 'antd';
 import { useState } from 'react';
 import type { FormData } from '../../config/types';
 import type { DecisionCascaderOption } from '../../hooks/use-decision-service-providers';
 import useDecisionServiceProviders from '../../hooks/use-decision-service-providers';
 import type { CriteriaFormItem } from '../../utils/lb-plugins';
 import PolicyPluginSection from './policy-plugin-section';
-import PolicyWeightField from './policy-weight-field';
 
 interface DecisionServiceFieldsProps {
   getTargetModelNames: () => string[];
+  // Pure UI: whether the card shows its weight row (see PolicyPluginSection).
+  showWeight?: boolean;
 }
 
 // Register object-array values without forwarding them to a DOM input.
@@ -114,15 +115,205 @@ const renderSourceOption = ({ data }: { data: DecisionCascaderOption }) => {
   );
 };
 
+// Ruled fields, registered next to the card rather than inside its edit
+// modal: an unmounted Form.Item takes no part in validateFields, so a plugin
+// enabled but never edited would submit unvalidated.
+const DecisionServiceRegistrar = ({ editing }: { editing: boolean }) => {
+  const intl = useIntl();
+  const form = Form.useFormInstance<FormData>();
+  const enabled = !!Form.useWatch(
+    ['plugins', 'decision-service', 'enabled'],
+    form
+  );
+  // Two save paths with deliberately different rules. The drawer's Save
+  // validates the whole form and must pass for a plugin the user left
+  // disabled: lenient. The card modal's Save (confirm mode) is the gate for
+  // enabling, so while the editor is open every rule is strict regardless
+  // of the stored `enabled` -- otherwise "turn on, pick nothing, Save" would
+  // sail through, because `enabled` is still false at that moment.
+  const strict = enabled || editing;
+  // Required while strict: the decision-service source,
+  // and the pick must be complete — one of providerId (external TypeSafe
+  // provider) or modelId (local decision deployment), mirroring the server's
+  // exactly-one rule, PLUS the derived engine alias. A persisted id without
+  // its alias would otherwise pass, omit decisionModel from the payload, and
+  // the route would save while silently skipping JEV routing
+  // (gpustack/gpustack#6353); a persisted BOTH-ids state would serialize
+  // both and 422 on resubmit. Either way the source error makes the user
+  // re-pick the child row, which writes all three values atomically.
+  // Registered on the hidden providerId field; its error is surfaced
+  // explicitly below the source cascader.
+  const requiredWhenEitherSelected = [
+    {
+      validator(_rule: any, value: any) {
+        if (!strict) {
+          return Promise.resolve();
+        }
+        const modelIdValue = form.getFieldValue(DECISION_MODEL_ID_PATH);
+        if (
+          // No source picked at all…
+          (value == null && modelIdValue == null) ||
+          // …or a persisted both-ids state the server's exactly-one rule
+          // rejects…
+          (value != null && modelIdValue != null) ||
+          // …or the pick is incomplete (an id without its derived alias).
+          !form.getFieldValue(DECISION_MODEL_FIELD_PATH)
+        ) {
+          return Promise.reject(
+            new Error(
+              intl.formatMessage({
+                id: 'routes.lb.systemone.provider.required'
+              })
+            )
+          );
+        }
+        return Promise.resolve();
+      }
+    }
+  ];
+
+  return (
+    <>
+      {/* The backing form fields stay registered (hidden) so validation
+          fires on submit: required = one of providerId / modelId, mirroring
+          the server's exactly-one rule. The composite cascader below is the
+          only editor for the pair. */}
+      <Form.Item
+        name={DECISION_PROVIDER_PATH}
+        hidden
+        noStyle
+        rules={requiredWhenEitherSelected}
+      >
+        <FieldRegistrar />
+      </Form.Item>
+      <Form.Item name={DECISION_MODEL_ID_PATH} hidden noStyle>
+        <FieldRegistrar />
+      </Form.Item>
+      {/* The engine alias is derived from the picked child row (see
+          handleSourceChange) — registered hidden so it stays in the form
+          store for buildPluginsPayload, never edited by hand. */}
+      <Form.Item name={DECISION_MODEL_FIELD_PATH} hidden noStyle>
+        <FieldRegistrar />
+      </Form.Item>
+      <Form.Item
+        name={DECISION_CRITERIA_PATH}
+        hidden
+        noStyle
+        rules={[
+          {
+            validator(rule, value) {
+              if (!strict) {
+                return Promise.resolve();
+              }
+              const rows: CriteriaFormItem[] = value || [];
+              if (rows.length === 0) {
+                return Promise.reject(
+                  intl.formatMessage({
+                    id: 'routes.lb.systemone.criteria.required'
+                  })
+                );
+              }
+              if (rows.some((item) => !item?.name?.trim())) {
+                return Promise.reject(
+                  intl.formatMessage({
+                    id: 'routes.lb.systemone.criteria.nameRequired'
+                  })
+                );
+              }
+              if (rows.some((item) => !item?.description?.trim())) {
+                return Promise.reject(
+                  intl.formatMessage({
+                    id: 'routes.lb.systemone.criteria.valueRequired'
+                  })
+                );
+              }
+              // toServerCriteria folds rows into a map keyed by name — a
+              // later duplicate would silently overwrite the earlier one.
+              const seen = new Set<string>();
+              for (const row of rows) {
+                const key = row.name.trim();
+                if (seen.has(key)) {
+                  return Promise.reject(
+                    intl.formatMessage({
+                      id: 'routes.lb.systemone.criteria.duplicate'
+                    })
+                  );
+                }
+                seen.add(key);
+              }
+              return Promise.resolve();
+            }
+          }
+        ]}
+      >
+        <FieldRegistrar />
+      </Form.Item>
+    </>
+  );
+};
+
+// The card body: which decision source is configured, and the criteria.
+const DecisionServiceSummary = () => {
+  const intl = useIntl();
+  const form = Form.useFormInstance<FormData>();
+  const providerId = Form.useWatch(DECISION_PROVIDER_PATH, form);
+  const modelId = Form.useWatch(DECISION_MODEL_ID_PATH, form);
+  const decisionModel = Form.useWatch(DECISION_MODEL_FIELD_PATH, form);
+  const criteria = Form.useWatch(DECISION_CRITERIA_PATH, form) || [];
+  const { sourceOptions } = useDecisionServiceProviders();
+  const group =
+    modelId != null
+      ? sourceOptions.find((item) => item.value === 'deployments')
+      : sourceOptions.find((item) => String(item.value) === String(providerId));
+  const child = group?.children?.find((item) =>
+    modelId != null ? item.value === modelId : item.value === decisionModel
+  );
+  const sourceText = group
+    ? `${group.label} / ${child?.label ?? ''}`
+    : decisionModel || '';
+  const secondary = { fontSize: 'var(--ant-font-size-sm)' };
+  return (
+    <>
+      <Flex align="center" gap={4} wrap>
+        <Typography.Text type="secondary" style={secondary}>
+          {intl.formatMessage({ id: 'routes.lb.systemone.provider' })}:
+        </Typography.Text>
+        {sourceText ? (
+          <Flex component="span" align="center" gap={6}>
+            <ProviderLogo provider={group?.providerType as string} />
+            <span>{sourceText}</span>
+          </Flex>
+        ) : (
+          <Typography.Text type="secondary" style={secondary}>
+            {intl.formatMessage({ id: 'routes.lb.systemone.provider.unset' })}
+          </Typography.Text>
+        )}
+      </Flex>
+      <Flex align="center" gap={4} wrap>
+        <Typography.Text type="secondary" style={secondary}>
+          {intl.formatMessage({ id: 'routes.lb.systemone.criteria' })}:
+        </Typography.Text>
+        {criteria.length === 0 && (
+          <Typography.Text type="secondary" style={secondary}>
+            {intl.formatMessage({ id: 'routes.lb.systemone.criteria.empty' })}
+          </Typography.Text>
+        )}
+        {criteria.map((item: CriteriaFormItem, index: number) => (
+          <Tag key={index} title={item?.description}>
+            {item?.name?.trim() ||
+              intl.formatMessage({ id: 'common.table.name' })}
+          </Tag>
+        ))}
+      </Flex>
+    </>
+  );
+};
+
 const DecisionServiceEditor = ({
   getTargetModelNames
 }: DecisionServiceFieldsProps) => {
   const intl = useIntl();
   const form = Form.useFormInstance<FormData>();
-  const enabled = Form.useWatch(
-    ['plugins', 'decision-service', 'enabled'],
-    form
-  );
   const providerId = Form.useWatch(DECISION_PROVIDER_PATH, form);
   const modelId = Form.useWatch(DECISION_MODEL_ID_PATH, form);
   const decisionModel = Form.useWatch(DECISION_MODEL_FIELD_PATH, form);
@@ -247,69 +438,8 @@ const DecisionServiceEditor = ({
     );
   };
 
-  // Required only while the plugin is enabled: the decision-service source,
-  // and the pick must be complete — one of providerId (external TypeSafe
-  // provider) or modelId (local decision deployment), mirroring the server's
-  // exactly-one rule, PLUS the derived engine alias. A persisted id without
-  // its alias would otherwise pass, omit decisionModel from the payload, and
-  // the route would save while silently skipping JEV routing
-  // (gpustack/gpustack#6353); a persisted BOTH-ids state would serialize
-  // both and 422 on resubmit. Either way the source error makes the user
-  // re-pick the child row, which writes all three values atomically.
-  // Registered on the hidden providerId field; its error is surfaced
-  // explicitly below the source cascader.
-  const requiredWhenEitherSelected = [
-    {
-      validator(_rule: any, value: any) {
-        if (!enabled) {
-          return Promise.resolve();
-        }
-        const modelIdValue = form.getFieldValue(DECISION_MODEL_ID_PATH);
-        if (
-          // No source picked at all…
-          (value == null && modelIdValue == null) ||
-          // …or a persisted both-ids state the server's exactly-one rule
-          // rejects…
-          (value != null && modelIdValue != null) ||
-          // …or the pick is incomplete (an id without its derived alias).
-          !form.getFieldValue(DECISION_MODEL_FIELD_PATH)
-        ) {
-          return Promise.reject(
-            new Error(
-              intl.formatMessage({
-                id: 'routes.lb.systemone.provider.required'
-              })
-            )
-          );
-        }
-        return Promise.resolve();
-      }
-    }
-  ];
-
   return (
     <>
-      {/* The backing form fields stay registered (hidden) so validation
-          fires on submit: required = one of providerId / modelId, mirroring
-          the server's exactly-one rule. The composite cascader below is the
-          only editor for the pair. */}
-      <Form.Item
-        name={DECISION_PROVIDER_PATH}
-        hidden
-        noStyle
-        rules={requiredWhenEitherSelected}
-      >
-        <FieldRegistrar />
-      </Form.Item>
-      <Form.Item name={DECISION_MODEL_ID_PATH} hidden noStyle>
-        <FieldRegistrar />
-      </Form.Item>
-      {/* The engine alias is derived from the picked child row (see
-          handleSourceChange) — registered hidden so it stays in the form
-          store for buildPluginsPayload, never edited by hand. */}
-      <Form.Item name={DECISION_MODEL_FIELD_PATH} hidden noStyle>
-        <FieldRegistrar />
-      </Form.Item>
       {/* Layout-only Form.Item (no name): the composite source cascader is
           controlled — its backing fields are the hidden registrar items
           above — but a bare Cascader gets neither antd's
@@ -361,20 +491,18 @@ const DecisionServiceEditor = ({
             }
           }}
         />
-        {/* The providerId field is registered hidden (FieldRegistrar above),
-            so its validation error has nowhere to render — surface it here or
-            a submit with no source selected is blocked silently. Kept inside
-            the layout Form.Item so the error hugs the select and the item's
-            own margin still separates the next field. */}
-        <Form.Item noStyle shouldUpdate={() => true}>
-          {() => (
-            <Typography.Paragraph type="danger" style={{ marginBottom: 0 }}>
-              <Form.ErrorList
-                errors={form.getFieldError(DECISION_PROVIDER_PATH)}
-              />
-            </Typography.Paragraph>
-          )}
-        </Form.Item>
+      </Form.Item>
+      {/* The hidden providerId field's error (DecisionServiceRegistrar keeps
+          the rules), surfaced in the editor only: a failed Save shows it
+          where it is fixed, and the card behind the modal stays a summary. */}
+      <Form.Item noStyle shouldUpdate={() => true}>
+        {() => (
+          <Typography.Paragraph type="danger" style={{ marginBottom: 0 }}>
+            <Form.ErrorList
+              errors={form.getFieldError(DECISION_PROVIDER_PATH)}
+            />
+          </Typography.Paragraph>
+        )}
       </Form.Item>
       {/* The backend schema treats instructions as optional — a valid
           section may contain only criteria, so no required rule here. */}
@@ -390,59 +518,6 @@ const DecisionServiceEditor = ({
             />
           }
         />
-      </Form.Item>
-      <Form.Item
-        name={DECISION_CRITERIA_PATH}
-        hidden
-        noStyle
-        rules={[
-          {
-            validator(rule, value) {
-              if (!enabled) {
-                return Promise.resolve();
-              }
-              const rows: CriteriaFormItem[] = value || [];
-              if (rows.length === 0) {
-                return Promise.reject(
-                  intl.formatMessage({
-                    id: 'routes.lb.systemone.criteria.required'
-                  })
-                );
-              }
-              if (rows.some((item) => !item?.name?.trim())) {
-                return Promise.reject(
-                  intl.formatMessage({
-                    id: 'routes.lb.systemone.criteria.nameRequired'
-                  })
-                );
-              }
-              if (rows.some((item) => !item?.description?.trim())) {
-                return Promise.reject(
-                  intl.formatMessage({
-                    id: 'routes.lb.systemone.criteria.valueRequired'
-                  })
-                );
-              }
-              // toServerCriteria folds rows into a map keyed by name — a
-              // later duplicate would silently overwrite the earlier one.
-              const seen = new Set<string>();
-              for (const row of rows) {
-                const key = row.name.trim();
-                if (seen.has(key)) {
-                  return Promise.reject(
-                    intl.formatMessage({
-                      id: 'routes.lb.systemone.criteria.duplicate'
-                    })
-                  );
-                }
-                seen.add(key);
-              }
-              return Promise.resolve();
-            }
-          }
-        ]}
-      >
-        <FieldRegistrar />
       </Form.Item>
       <MetadataList
         styles={{
@@ -536,9 +611,6 @@ const DecisionServiceEditor = ({
           </Flex>
         )}
       </MetadataList>
-      {/* The field itself is registered hidden (FieldRegistrar above), so its
-          validation errors have nowhere to render — surface them here or a
-          submit with all rows deleted is blocked silently. */}
       <Form.Item noStyle shouldUpdate={() => true}>
         {() => (
           <Typography.Paragraph type="danger" style={{ marginBottom: 0 }}>
@@ -548,20 +620,36 @@ const DecisionServiceEditor = ({
           </Typography.Paragraph>
         )}
       </Form.Item>
-      {/* Same Advanced seam and plain "Weight" label as the other plugin
-          cards: the rankWeight is rarely touched (default 10), and the slider
-          shows the (0, 20] scale unlike the influence sliders' (0, 2]. */}
-      <PolicyWeightField plugin="decision-service" />
     </>
   );
 };
 
 const DecisionServiceFields = ({
-  getTargetModelNames
-}: DecisionServiceFieldsProps) => (
-  <PolicyPluginSection plugin="decision-service">
-    <DecisionServiceEditor getTargetModelNames={getTargetModelNames} />
-  </PolicyPluginSection>
-);
+  getTargetModelNames,
+  showWeight = false
+}: DecisionServiceFieldsProps) => {
+  const [editing, setEditing] = useState(false);
+  // The card body is a summary of a live configuration: a disabled plugin
+  // has none to show, same as the other policy cards.
+  const form = Form.useFormInstance<FormData>();
+  const enabled = !!Form.useWatch(
+    ['plugins', 'decision-service', 'enabled'],
+    form
+  );
+  return (
+    <>
+      <DecisionServiceRegistrar editing={editing} />
+      <PolicyPluginSection
+        plugin="decision-service"
+        summary={enabled ? <DecisionServiceSummary /> : undefined}
+        confirmNames={[DECISION_PROVIDER_PATH, DECISION_CRITERIA_PATH]}
+        showWeight={showWeight}
+        onOpenChange={setEditing}
+      >
+        <DecisionServiceEditor getTargetModelNames={getTargetModelNames} />
+      </PolicyPluginSection>
+    </>
+  );
+};
 
 export default DecisionServiceFields;

@@ -10,10 +10,7 @@ import { useMemo } from 'react';
 import ProviderLogo from '../components/provider-logo';
 import ProviderModels from '../components/provider-models';
 import { rowActionList } from '../config';
-import {
-  isDecisionServiceType,
-  maasProviderLabelMap
-} from '../config/providers';
+import { maasProviderLabelMap } from '../config/providers';
 import { MaasProviderItem, ProviderModel } from '../config/types';
 const useProviderColumns = (
   handleSelect: (val: string, record: MaasProviderItem) => void,
@@ -26,13 +23,11 @@ const useProviderColumns = (
     const setActionList = (record: MaasProviderItem) => {
       return rowActionList.filter((action) => {
         if (action.key === 'registerRoute') {
-          // A decision service is not an inference backend — its cached
-          // "models" are decision engines; useRegisterRoute would seed a
-          // provider target the backend rejects as an inference target.
-          if (isDecisionServiceType(record.config?.type)) {
-            return false;
-          }
-          return record.models && record.models.length > 0;
+          // A decision service (TypeSafe / Jev) is routable too: its engines
+          // become the targets of a "decision" category route (the category
+          // is pinned by useRegisterRoute), so only the empty-models case
+          // hides the action.
+          return !!record.models && record.models.length > 0;
         }
         return true;
       });

@@ -1,6 +1,7 @@
 import PluginExtraFields from '@/components/plugin-extra-fields';
 import CategorySelect from '@/pages/_components/category-select';
 import DocLink from '@/pages/_components/doc-link';
+import { modelCategoriesMap } from '@/pages/llmodels/config';
 import { CheckboxField, Input as CInput, useAppUtils } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
@@ -13,7 +14,16 @@ const Basic = () => {
   const intl = useIntl();
   const form = Form.useFormInstance<FormData>();
   const { getRuleMessage } = useAppUtils();
-  const { action } = useContext(FormContext);
+  const { action, realAction, currentData } = useContext(FormContext);
+  // Registering from a decision-service provider (TypeSafe / Jev) seeds a
+  // route whose targets are decision engines: the only legitimate category
+  // is "decision" (useRegisterRoute pins it), so the select is locked —
+  // switching to an inference category would leave a target the targets list
+  // hides from the picker and the backend rejects.
+  const isDecisionRegister =
+    realAction === 'register' &&
+    Array.isArray(currentData?.categories) &&
+    currentData.categories.includes(modelCategoriesMap.decision);
   return (
     <>
       <Form.Item
@@ -48,6 +58,7 @@ const Basic = () => {
         <CategorySelect
           allowNull
           emptyOption="other"
+          disabled={isDecisionRegister}
           label={intl.formatMessage({ id: 'models.form.categories' })}
         ></CategorySelect>
       </Form.Item>

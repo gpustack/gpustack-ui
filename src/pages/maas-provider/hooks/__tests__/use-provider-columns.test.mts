@@ -18,13 +18,21 @@ mock.module('@/plugins/list-extra-columns', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    AutoTooltip: ({ children }: any) =>
-      createElement('span', null, children),
-    DropdownButtons: empty
+    AutoTooltip: ({ children }: any) => createElement('span', null, children),
+    DropdownButtons: ({ items }: any) =>
+      createElement(
+        'span',
+        {
+          'data-actions': (items || []).map((item: any) => item.key).join(',')
+        },
+        null
+      )
   }
 });
 mock.module('antd', {
-  namedExports: { Tag: ({ children }: any) => createElement('span', null, children) }
+  namedExports: {
+    Tag: ({ children }: any) => createElement('span', null, children)
+  }
 });
 mock.module('../../components/provider-logo.tsx', {
   defaultExport: empty
@@ -45,12 +53,30 @@ mock.module('../../config/index.ts', {
 });
 mock.module('../../config/providers.ts', {
   namedExports: {
-    isDecisionServiceType: () => false,
+    isDecisionServiceType: (type: unknown) => type === 'gpustack-lb-typesafe',
     maasProviderLabelMap: {}
   }
 });
 
-const { default: useProviderColumns } = await import('../use-provider-columns.tsx');
+const { default: useProviderColumns } =
+  await import('../use-provider-columns.tsx');
+
+const renderColumns = () => {
+  let columns: any[] = [];
+  const Harness = () => {
+    columns = useProviderColumns(() => {}) as any;
+    return null;
+  };
+  renderToStaticMarkup(createElement(Harness));
+  return columns;
+};
+
+const operationsActions = (columns: any[], record: any) => {
+  const operations = columns.find(
+    (column) => column.dataIndex === 'operations'
+  );
+  return renderToStaticMarkup(operations.render(undefined, record, 0));
+};
 
 // Regression fixture for gpustack/gpustack#6855: a provider created via REST
 // without an API key carries api_tokens: [] — the list must still render.
@@ -107,4 +133,32 @@ test('provider columns render a tokenless provider without crashing', () => {
     columns[0].render(tokenlessProvider.name, tokenlessProvider, 0)
   );
   assert.match(nameMarkup, /npu-bge-120-emb/);
+});
+
+// A decision service (TypeSafe / Jev) is routable now: its engines become the
+// targets of a "decision" category route, so the row offers "Add Route" like
+// any other provider with models.
+const decisionProvider: any = {
+  id: 3,
+  name: 'typesafe',
+  config: { type: 'gpustack-lb-typesafe' },
+  models: [{ name: 'jev-1.13.0', category: 'decision', accessible: null }],
+  api_tokens: [],
+  created_at: '2026-11-20T00:00:00Z'
+};
+
+test('a decision service with models offers the registerRoute action', () => {
+  const columns = renderColumns();
+  const actions = operationsActions(columns, decisionProvider);
+  assert.match(actions, /data-actions="[^"]*registerRoute/);
+});
+
+test('a decision service without models hides the registerRoute action', () => {
+  const columns = renderColumns();
+  const actions = operationsActions(columns, {
+    ...decisionProvider,
+    models: []
+  });
+  assert.doesNotMatch(actions, /registerRoute/);
+  assert.match(actions, /edit/);
 });

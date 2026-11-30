@@ -77,11 +77,18 @@ export default {
   'models.catalog.view.recipes': 'デプロイレシピ',
   'models.recipe.manage.model': 'モデル',
   'models.recipe.manage.repo': 'リポジトリ',
-  'models.recipe.manage.configuration': '構成',
-  'models.recipe.manage.configName': '構成名',
+  'models.recipe.manage.modelName': 'モデル名',
+  'models.recipe.manage.modelNameTips':
+    '既存のモデル名を入力すると構成はそのモデルに加わり、新しい名前を入力すると新しいモデルになります。新しいモデルはデプロイレシピにのみ表示されます。モデルカタログに表示するには、カタログのソースからそのモデルを追加してください。このバリアントをすでに含むモデルは自動で入力され、同じ構造のモデル（ファインチューニング元など）は候補として表示されます。',
+  'models.recipe.manage.alike': '同じ構造',
+  'models.recipe.manage.localPathTips':
+    'サーバーまたはワーカー上のモデルのディレクトリ。保存時にハブではなくここから config.json を読み取ってモデルを識別するため、オフライン環境でローカルパスからデプロイしたモデルもこのモデルとして認識されます。',
   'models.recipe.manage.nameTaken':
     'このレシピには同じ名前の構成がすでにあります',
-  'models.recipe.manage.label': '表示名',
+  'models.recipe.manage.displayName': '表示名',
+  'models.recipe.manage.nameTips':
+    '下で選んだモデルバリアント、ハードウェア、バックエンドから前半が作られ、後ろに入力する名前で区別します。',
+  'models.recipe.manage.namePlaceholder': '名前（例: long-context）',
   'models.recipe.manage.version': 'バージョン要件',
   'models.recipe.manage.version.any': '任意のバージョン',
   'models.recipe.manage.version.atLeast': '以上',
@@ -95,7 +102,7 @@ export default {
   'models.recipe.manage.pdMode': '転送方式',
   'models.recipe.manage.pdTips':
     '上記のパラメータと環境変数は両方のロールで使われ、下の各ロールのものはその後に追加されます。KV コネクタ、ポート、ルーターは GPUStack が設定します。',
-  'models.recipe.manage.new': '新しいレシピ',
+  'models.recipe.manage.new': 'レシピを追加',
   'models.recipe.manage.add': '{name} に構成を追加',
   'models.recipe.manage.copy': '構成を複製',
   'models.recipe.manage.edit': '構成を編集',
@@ -112,18 +119,17 @@ export default {
   'models.recipe.manage.source.custom-catalog': 'カスタムカタログ',
   'models.recipe.manage.noCard':
     'このレシピのモデルはカタログにないため、ここからはデプロイできません。',
-  'models.recipe.manage.saveFromDeployment': 'デプロイレシピとして保存',
+  'models.recipe.manage.ownRouterLeftOut':
+    'このデプロイが持ち込んだルーター（バックエンド、イメージ、起動コマンド）はレシピに保存されません。レシピは PD モード用に GPUStack が実行するルーターに、パラメータと環境変数を追加するだけです。',
+  'models.recipe.manage.saveFromDeployment': 'レシピとして保存',
   'models.recipe.generic': '汎用レシピ',
-  'models.recipe.kind.model': 'このモデルのレシピ',
   'models.recipe.generic.tips':
     '任意のモデル向けの構成です。バックエンド、バージョン、パラメータのみを設定し、モデルはデプロイ時の選択のままです。',
   'models.recipe.manage.search': 'モデルまたはレシピを検索',
   'models.recipe.manage.verified': '検証済み',
   'models.recipe.manage.verifiedOnly': '検証済みのみ',
   'models.recipe.manage.anyModel': '任意のモデル',
-  'models.recipe.manage.scope.model': 'このモデル',
-  'models.recipe.manage.scope.anyTips':
-    'ツール呼び出しや推論のパーサー、並列数、コンテキスト長などのパラメータは通常モデル固有です。任意のモデルに当てはまるものだけを残してください。',
+  'models.recipe.manage.scope.model': '特定のモデル',
   'models.recipe.manage.any': '任意',
   'models.recipe.manage.recipe': 'レシピ',
   'models.recipe.title.nodes': '×{count} ノード',
@@ -134,6 +140,5 @@ export default {
     'その他のハードウェア向けレシピを表示（{count}）',
   'models.recipe.group.hideOthers': 'その他のハードウェア向けレシピを隠す',
   'models.recipe.adjusted': '{title}（調整済み）',
-  'models.recipe.select.placeholder': 'レシピを選択',
-  'models.recipe.manage.copyLabel': '{title}（コピー）'
+  'models.recipe.select.placeholder': 'レシピを選択'
 };

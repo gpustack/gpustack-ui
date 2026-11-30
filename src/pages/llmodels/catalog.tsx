@@ -19,11 +19,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import PageBox, { HeaderLeft } from '../_components/page-box';
 import { useSourceConfigVisible } from '../_components/source-config';
 import { createModel, queryCatalogItemSpec, queryCatalogList } from './apis';
+import { queryRecipe } from './apis/recipes';
 import CatalogList from './components/catalog/catalog-list';
 import CatalogSourceEntry from './components/catalog/catalog-source-entry';
 import DelopyBuiltInModal from './components/deployment/deploy-builtin-modal';
 import RecipesView from './components/recipe-management/recipes-view';
 import { categoryOptions, modelSourceMap } from './config';
+import { recipeCard } from './config/recipes';
 import { CatalogItem as CatalogItemType, FormData } from './config/types';
 
 const ViewMap = {
@@ -166,7 +168,9 @@ const Catalog: React.FC = () => {
           {
             label: intl.formatMessage({ id: 'models.catalog.view.recipes' }),
             value: ViewMap.Recipes,
-            icon: <IconFont type="icon-models" />
+            // A written card, which no other page's icon is: icon-models is
+            // the deployments' model view.
+            icon: <IconFont type="icon-receipt_outlined" />
           }
         ]}
         value={view}
@@ -186,7 +190,13 @@ const Catalog: React.FC = () => {
       search: recipe.title,
       perPage: 100
     });
-    const item = (res.items || []).find((i) => i.recipe_id === recipe.id);
+    // A model whose configurations are an admin's alone has no card: it is
+    // deployed through its recipe as one only upstream is.
+    const item =
+      (res.items || []).find((i) => i.recipe_id === recipe.id) ||
+      (await queryRecipe(recipe.id)
+        .then((detail) => recipeCard(detail, recipe.id))
+        .catch(() => undefined));
     if (!item) {
       message.error(intl.formatMessage({ id: 'models.recipe.manage.noCard' }));
       return;

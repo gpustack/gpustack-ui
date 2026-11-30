@@ -5,7 +5,6 @@ import { usePluginListColumns } from '@/plugins/list-extra-columns';
 import {
   HistoryOutlined,
   QuestionCircleOutlined,
-  SaveOutlined,
   WarningOutlined
 } from '@ant-design/icons';
 import {
@@ -166,7 +165,8 @@ const ActionList: ActionItem[] = [
   {
     key: 'saveRecipe',
     label: 'models.recipe.manage.saveFromDeployment',
-    icon: <SaveOutlined />
+    // The icon of the recipes it joins, on the Model Catalog page.
+    icon: <IconFont type="icon-receipt_outlined" />
   },
   {
     key: 'export',

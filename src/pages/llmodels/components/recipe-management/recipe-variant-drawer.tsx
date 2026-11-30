@@ -1,5 +1,10 @@
 import {
+  BackendSourceLabelMap,
+  BackendSourceValueMap
+} from '@/pages/backends/config';
+import {
   Input as CInput,
+  CollapsePanel,
   FormDrawer,
   LabelSelector,
   ListInput,
@@ -8,15 +13,64 @@ import {
   useSubmitLock
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Checkbox, Divider, Form, Radio, Switch, Typography } from 'antd';
+import { Alert, Checkbox, Form, Radio, Switch, Typography } from 'antd';
+import { createStyles } from 'antd-style';
 import React, { useEffect, useMemo, useState } from 'react';
 import { queryBackendList, queryPDModes } from '../../apis';
 import { modelSourceMap } from '../../config';
-import { RecipeDetail, RecipeVendorLabels } from '../../config/recipes';
+import {
+  RecipeDetail,
+  RecipeVariant,
+  RecipeVendorLabels,
+  TITLE_SEPARATOR,
+  backendTitle,
+  titleHead
+} from '../../config/recipes';
 import { PDMode } from '../../config/types';
-import { VariantFormValues } from './custom-recipe';
+import { backendOptionsMap } from '../../constants/backend-parameters';
+import { NEW_MODEL, VariantFormValues, formToVariant } from './custom-recipe';
+import ModelField from './model-field';
+
+const useStyles = createStyles(({ css, token }) => ({
+  // A row of radios takes only its own height, not an input's, so it sits
+  // as far from the fields around it as they do from each other.
+  choice: css`
+    &&.ant-form-item .ant-form-item-control-input {
+      min-height: 0;
+    }
+  `,
+  // The parts of the name the form below chooses, in the color of text that
+  // cannot be edited; long ones are cut short, whole on hover.
+  head: css`
+    max-width: 380px;
+    overflow: hidden;
+    color: ${token.colorTextTertiary};
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  `,
+  pending: css`
+    color: ${token.colorTextQuaternary};
+  `
+}));
 
 const BUILT_IN_BACKENDS = ['vLLM', 'SGLang', 'MindIE', 'VoxBox'];
+
+interface BackendChoice {
+  name: string;
+  // Built in, from the community, or the admin's own.
+  source: string;
+}
+
+// The vendors named as the platform's other pages name them.
+const VENDOR_MESSAGES: Record<string, string> = {
+  ascend: 'vendor.ascend',
+  hygon: 'vendor.hygon',
+  mthreads: 'vendor.moorthreads',
+  iluvatar: 'vendor.iluvatar',
+  cambricon: 'vendor.cambricon',
+  metax: 'vendor.metax',
+  thead: 'vendor.thead'
+};
 
 const emptyRole = {
   gpu_count: 1,
@@ -26,8 +80,11 @@ const emptyRole = {
 };
 
 export const emptyVariantForm = (): VariantFormValues => ({
-  scope: 'model',
+  // A new one is for any model until a checkpoint is named.
+  scope: 'any',
   repo_id: '',
+  model_title: '',
+  recipe_id: NEW_MODEL,
   source: modelSourceMap.huggingface_value,
   name: '',
   backend: 'vLLM',
@@ -40,7 +97,8 @@ export const emptyVariantForm = (): VariantFormValues => ({
   default_features: [],
   pd_enabled: false,
   prefill: { ...emptyRole },
-  decode: { ...emptyRole }
+  decode: { ...emptyRole },
+  router: { backend_parameters: [], env: {} }
 });
 
 interface RecipeVariantDrawerProps {
@@ -51,6 +109,10 @@ interface RecipeVariantDrawerProps {
   initialValues?: VariantFormValues;
   // Names the configuration may not take: the recipe's others.
   takenNames: string[];
+  // The configuration it was started from, whose GPU filters its name shows.
+  base?: Partial<RecipeVariant>;
+  // What it cannot carry of where it was started from.
+  notice?: string;
   // Whether it can be made one for any model rather than for its model.
   scopeEditable?: boolean;
   onCancel: () => void;
@@ -68,15 +130,27 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   recipe,
   initialValues,
   takenNames,
+  base,
+  notice,
   scopeEditable = true,
   onCancel,
   onOk
 }) => {
   const intl = useIntl();
+  const { styles } = useStyles();
   const [form] = Form.useForm<VariantFormValues>();
   const { loading, guard, run, release } = useSubmitLock();
-  const [backends, setBackends] = useState<string[]>(BUILT_IN_BACKENDS);
+  const [backends, setBackends] = useState<BackendChoice[]>(
+    BUILT_IN_BACKENDS.map((name) => ({
+      name,
+      source: BackendSourceValueMap.BUILTIN
+    }))
+  );
   const [pdModes, setPDModes] = useState<PDMode[]>([]);
+  // The recipe chosen for a configuration added to none.
+  const [target, setTarget] = useState<RecipeDetail>();
+  // The sections unfolded: PD where the configuration has it.
+  const [panels, setPanels] = useState<string[]>([]);
 
   const backend = Form.useWatch('backend', form);
   const hardwareMode = Form.useWatch('hardware_mode', form);
@@ -84,6 +158,33 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   const versionRule = Form.useWatch('version_rule', form);
   const pdEnabled = Form.useWatch('pd_enabled', form);
   const anyModel = Form.useWatch('scope', form) === 'any';
+  // No hub: its path is what names the checkpoint.
+  const localOnly =
+    Form.useWatch('source', form) === modelSourceMap.local_path_value;
+  const values = Form.useWatch([], form) as VariantFormValues | undefined;
+
+  // What the name starts with, as the configuration would be saved; a field
+  // it waits on stands in for what it will say.
+  const head = useMemo(() => {
+    if (!values) {
+      return [];
+    }
+    const draft = { ...emptyVariantForm(), ...values };
+    const variant = formToVariant(draft, [], base) as RecipeVariant;
+    const waiting = [
+      !anyModel && !variant.repo_id && 'models.recipe.manage.model',
+      draft.hardware_mode === 'card' &&
+        !variant.hardware &&
+        'models.recipe.manage.gpuModel',
+      !variant.backend && 'models.form.backend'
+    ];
+    return titleHead(variant, intl.formatMessage).map((text, i) => ({
+      text: waiting[i]
+        ? intl.formatMessage({ id: waiting[i] as string })
+        : text,
+      pending: !!waiting[i]
+    }));
+  }, [values, anyModel, base, intl]);
 
   useEffect(() => {
     if (!open) {
@@ -91,19 +192,29 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     }
     form.resetFields();
     form.setFieldsValue(initialValues || emptyVariantForm());
+    setTarget(undefined);
+    setPanels(initialValues?.pd_enabled ? ['pd'] : []);
     queryBackendList()
-      .then((res) =>
-        setBackends(
-          Array.from(
-            new Set([
-              ...BUILT_IN_BACKENDS,
-              ...(res.items || [])
-                .filter((item) => item.enabled)
-                .map((item) => item.backend_name)
-            ])
+      .then((res) => {
+        const listed = (res.items || [])
+          // Custom's image and command are the deployment's own, which a
+          // recipe has no fields for.
+          .filter(
+            (item) =>
+              item.enabled && item.backend_name !== backendOptionsMap.custom
           )
-        )
-      )
+          .map((item) => ({
+            name: item.backend_name,
+            source: item.backend_source || BackendSourceValueMap.CUSTOM
+          }));
+        const names = new Set(listed.map((item) => item.name));
+        setBackends([
+          ...BUILT_IN_BACKENDS.filter((name) => !names.has(name)).map(
+            (name) => ({ name, source: BackendSourceValueMap.BUILTIN })
+          ),
+          ...listed
+        ]);
+      })
       .catch(() => {});
     queryPDModes()
       .then((res) => setPDModes(res.items || []))
@@ -127,15 +238,41 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     [pdModes, backend, vendor]
   );
 
+  // Named and grouped by where they come from, as the deployment form
+  // offers them.
+  const backendOptions = useMemo(() => {
+    const option = (item: BackendChoice) => ({
+      label: backendTitle(item.name),
+      value: item.name
+    });
+    const groups = new Map<string, BackendChoice[]>();
+    backends.forEach((item) =>
+      groups.set(item.source, [...(groups.get(item.source) || []), item])
+    );
+    if (groups.size < 2) {
+      return backends.map(option);
+    }
+    return Array.from(groups, ([source, items]) => {
+      const id =
+        BackendSourceLabelMap[
+          source === BackendSourceValueMap.CUSTOM
+            ? BackendSourceValueMap.USER_DEFINED
+            : source
+        ];
+      const label = id ? intl.formatMessage({ id }) : source;
+      return { label, title: label, options: items.map(option) };
+    });
+  }, [backends, intl]);
+
   const featureOptions = useMemo(
     () =>
-      (recipe?.features || [])
+      ((recipe || target)?.features || [])
         .filter((feature) => feature.backend === backend)
         .map((feature) => ({
           label: feature.description || feature.name,
           value: feature.name
         })),
-    [recipe, backend]
+    [recipe, target, backend]
   );
 
   const checkpointOptions = useMemo(
@@ -159,29 +296,40 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     await run(() => onOk(values));
   };
 
-  const renderRole = (name: 'prefill' | 'decode', labelId: string) => (
+  // The router takes no cards: GPUStack runs it for the PD mode, with what
+  // the configuration adds to it.
+  const renderRole = (
+    name: 'prefill' | 'decode' | 'router',
+    labelId: string
+  ) => (
     <div style={{ marginBottom: 16 }}>
       <Typography.Text strong>
         {intl.formatMessage({ id: labelId })}
       </Typography.Text>
-      <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
-        <Form.Item name={[name, 'gpu_count']} style={{ flex: 1 }}>
-          <CInput.Number
-            min={1}
-            style={{ width: '100%' }}
-            label={intl.formatMessage({ id: 'models.recipe.manage.gpuCount' })}
-          />
-        </Form.Item>
-        <Form.Item name={[name, 'worker_count']} style={{ flex: 1 }}>
-          <CInput.Number
-            min={1}
-            style={{ width: '100%' }}
-            label={intl.formatMessage({
-              id: 'models.recipe.manage.workerCount'
-            })}
-          />
-        </Form.Item>
-      </div>
+      {name === 'router' ? (
+        <div style={{ marginTop: 8 }} />
+      ) : (
+        <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
+          <Form.Item name={[name, 'gpu_count']} style={{ flex: 1 }}>
+            <CInput.Number
+              min={1}
+              style={{ width: '100%' }}
+              label={intl.formatMessage({
+                id: 'models.recipe.manage.gpuCount'
+              })}
+            />
+          </Form.Item>
+          <Form.Item name={[name, 'worker_count']} style={{ flex: 1 }}>
+            <CInput.Number
+              min={1}
+              style={{ width: '100%' }}
+              label={intl.formatMessage({
+                id: 'models.recipe.manage.workerCount'
+              })}
+            />
+          </Form.Item>
+        </div>
+      )}
       <Form.Item name={[name, 'backend_parameters']}>
         <ListInput
           trim={false}
@@ -225,24 +373,74 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
         preserve={false}
         scrollToFirstError
       >
-        <Divider titlePlacement="start">
-          {intl.formatMessage({ id: 'models.recipe.manage.model' })}
-        </Divider>
-        <Form.Item name="scope" hidden={!scopeEditable}>
+        {notice && (
+          <Alert
+            type="info"
+            showIcon
+            message={notice}
+            style={{ marginBottom: 16 }}
+          />
+        )}
+        <Form.Item
+          name="name"
+          rules={[
+            required('models.recipe.manage.displayName'),
+            {
+              validator: (_, value) =>
+                takenNames.includes((value || '').trim())
+                  ? Promise.reject(
+                      intl.formatMessage({
+                        id: 'models.recipe.manage.nameTaken'
+                      })
+                    )
+                  : Promise.resolve()
+            }
+          ]}
+        >
+          <CInput.Input
+            required
+            trim={false}
+            label={intl.formatMessage({
+              id: 'models.recipe.manage.displayName'
+            })}
+            description={intl.formatMessage({
+              id: 'models.recipe.manage.nameTips'
+            })}
+            placeholder={intl.formatMessage({
+              id: 'models.recipe.manage.namePlaceholder'
+            })}
+            prefix={
+              <span
+                className={styles.head}
+                title={head.map((part) => part.text).join(TITLE_SEPARATOR)}
+              >
+                {head.map((part, i) => (
+                  <span
+                    key={i}
+                    className={part.pending ? styles.pending : undefined}
+                  >
+                    {part.text}
+                    {TITLE_SEPARATOR}
+                  </span>
+                ))}
+              </span>
+            }
+          />
+        </Form.Item>
+        <Form.Item
+          name="scope"
+          hidden={!scopeEditable}
+          className={styles.choice}
+        >
           <Radio.Group>
-            <Radio value="model">
-              {intl.formatMessage({ id: 'models.recipe.manage.scope.model' })}
-            </Radio>
             <Radio value="any">
               {intl.formatMessage({ id: 'models.recipe.manage.anyModel' })}
             </Radio>
+            <Radio value="model">
+              {intl.formatMessage({ id: 'models.recipe.manage.scope.model' })}
+            </Radio>
           </Radio.Group>
         </Form.Item>
-        {anyModel && (
-          <Typography.Paragraph type="secondary">
-            {intl.formatMessage({ id: 'models.recipe.manage.scope.anyTips' })}
-          </Typography.Paragraph>
-        )}
         <Form.Item name="source" hidden={anyModel}>
           <SealSelect
             label={intl.formatMessage({ id: 'models.form.source' })}
@@ -254,14 +452,20 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
               {
                 label: 'ModelScope',
                 value: modelSourceMap.modelscope_value
+              },
+              {
+                label: intl.formatMessage({ id: 'models.form.localPath' }),
+                value: modelSourceMap.local_path_value
               }
             ]}
           />
         </Form.Item>
         <Form.Item
           name="repo_id"
-          hidden={anyModel}
-          rules={anyModel ? [] : [required('models.recipe.manage.repo')]}
+          hidden={anyModel || localOnly}
+          rules={
+            anyModel || localOnly ? [] : [required('models.recipe.manage.repo')]
+          }
         >
           {checkpointOptions.length ? (
             <SealSelect
@@ -280,95 +484,24 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
             />
           )}
         </Form.Item>
-        {!recipe && !anyModel && (
-          <Form.Item name="title" rules={[required('common.table.name')]}>
-            <CInput.Input
-              required
-              label={intl.formatMessage({ id: 'common.table.name' })}
-            />
-          </Form.Item>
-        )}
-
-        <Divider titlePlacement="start">
-          {intl.formatMessage({ id: 'models.recipe.manage.configuration' })}
-        </Divider>
         <Form.Item
-          name="name"
-          rules={[
-            required('models.recipe.manage.configName'),
-            {
-              validator: (_, value) =>
-                takenNames.includes((value || '').trim())
-                  ? Promise.reject(
-                      intl.formatMessage({
-                        id: 'models.recipe.manage.nameTaken'
-                      })
-                    )
-                  : Promise.resolve()
-            }
-          ]}
+          name="local_path"
+          hidden={anyModel || !localOnly}
+          rules={
+            !anyModel && localOnly ? [required('models.form.localPath')] : []
+          }
         >
           <CInput.Input
             required
-            label={intl.formatMessage({
-              id: 'models.recipe.manage.configName'
+            label={intl.formatMessage({ id: 'models.form.localPath' })}
+            description={intl.formatMessage({
+              id: 'models.recipe.manage.localPathTips'
             })}
+            placeholder="/data/models/Qwen3-8B"
           />
         </Form.Item>
-        <Form.Item name="label">
-          <CInput.Input
-            label={intl.formatMessage({ id: 'models.recipe.manage.label' })}
-          />
-        </Form.Item>
-        <Form.Item name="backend" rules={[required('models.form.backend')]}>
-          <SealSelect
-            required
-            label={intl.formatMessage({ id: 'models.form.backend' })}
-            options={backends.map((b) => ({ label: b, value: b }))}
-          />
-        </Form.Item>
-        <div style={{ display: 'flex', gap: 16 }}>
-          <Form.Item name="version_rule" style={{ flex: 1 }}>
-            <SealSelect
-              label={intl.formatMessage({ id: 'models.recipe.manage.version' })}
-              options={[
-                {
-                  label: intl.formatMessage({
-                    id: 'models.recipe.manage.version.any'
-                  }),
-                  value: 'any'
-                },
-                {
-                  label: intl.formatMessage({
-                    id: 'models.recipe.manage.version.atLeast'
-                  }),
-                  value: 'atLeast'
-                },
-                {
-                  label: intl.formatMessage({
-                    id: 'models.recipe.manage.version.exactly'
-                  }),
-                  value: 'exactly'
-                }
-              ]}
-            />
-          </Form.Item>
-          {versionRule && versionRule !== 'any' && (
-            <Form.Item
-              name="version"
-              style={{ flex: 1 }}
-              rules={[required('models.form.backendVersion')]}
-            >
-              <CInput.Input
-                required
-                label={intl.formatMessage({ id: 'models.form.backendVersion' })}
-                placeholder="0.33.0"
-              />
-            </Form.Item>
-          )}
-        </div>
-
-        <Form.Item name="hardware_mode">
+        {!recipe && !anyModel && <ModelField onChange={setTarget} />}
+        <Form.Item name="hardware_mode" className={styles.choice}>
           <Radio.Group>
             <Radio value="any">
               {intl.formatMessage({ id: 'models.recipe.anyHardware' })}
@@ -392,7 +525,12 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                     id: 'models.recipe.manage.vendor'
                   })}
                   options={Object.entries(RecipeVendorLabels).map(
-                    ([value, label]) => ({ label, value })
+                    ([value, label]) => ({
+                      label: VENDOR_MESSAGES[value]
+                        ? intl.formatMessage({ id: VENDOR_MESSAGES[value] })
+                        : label,
+                      value
+                    })
                   )}
                 />
               </Form.Item>
@@ -435,6 +573,53 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
           </>
         )}
 
+        <Form.Item name="backend" rules={[required('models.form.backend')]}>
+          <SealSelect
+            required
+            label={intl.formatMessage({ id: 'models.form.backend' })}
+            options={backendOptions}
+          />
+        </Form.Item>
+        <div style={{ display: 'flex', gap: 16 }}>
+          <Form.Item name="version_rule" style={{ flex: 1 }}>
+            <SealSelect
+              label={intl.formatMessage({ id: 'models.recipe.manage.version' })}
+              options={[
+                {
+                  label: intl.formatMessage({
+                    id: 'models.recipe.manage.version.any'
+                  }),
+                  value: 'any'
+                },
+                {
+                  label: intl.formatMessage({
+                    id: 'models.recipe.manage.version.atLeast'
+                  }),
+                  value: 'atLeast'
+                },
+                {
+                  label: intl.formatMessage({
+                    id: 'models.recipe.manage.version.exactly'
+                  }),
+                  value: 'exactly'
+                }
+              ]}
+            />
+          </Form.Item>
+          {versionRule && versionRule !== 'any' && (
+            <Form.Item
+              name="version"
+              style={{ flex: 1 }}
+              rules={[required('models.form.backendVersion')]}
+            >
+              <CInput.Input
+                required
+                label={intl.formatMessage({ id: 'models.form.backendVersion' })}
+                placeholder="0.33.0"
+              />
+            </Form.Item>
+          )}
+        </div>
         <Form.Item name="backend_parameters">
           <ListInput
             trim={false}
@@ -458,37 +643,55 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
           </Form.Item>
         )}
 
-        <Divider titlePlacement="start">
-          {intl.formatMessage({ id: 'models.form.tabs.pd' })}
-        </Divider>
-        <Form.Item
-          name="pd_enabled"
-          valuePropName="checked"
-          label={intl.formatMessage({ id: 'models.form.pd.enable' })}
-        >
-          <Switch size="small" />
-        </Form.Item>
-        {pdEnabled && (
-          <>
-            <Form.Item
-              name="pd_mode"
-              rules={[required('models.recipe.manage.pdMode')]}
-            >
-              <SealSelect
-                required
-                label={intl.formatMessage({
-                  id: 'models.recipe.manage.pdMode'
-                })}
-                options={modeOptions}
-              />
-            </Form.Item>
-            <Typography.Paragraph type="secondary">
-              {intl.formatMessage({ id: 'models.recipe.manage.pdTips' })}
-            </Typography.Paragraph>
-            {renderRole('prefill', 'models.form.roles.prefill')}
-            {renderRole('decode', 'models.form.roles.decode')}
-          </>
-        )}
+        {/* As the deployment form keeps its PD section: folded away until
+            wanted, its fields kept registered while it is. */}
+        <CollapsePanel
+          activeKey={panels}
+          accordion={false}
+          onChange={(keys) => setPanels(([] as string[]).concat(keys))}
+          items={[
+            {
+              key: 'pd',
+              label: intl.formatMessage({ id: 'models.form.tabs.pd' }),
+              forceRender: true,
+              children: (
+                <>
+                  <Form.Item
+                    name="pd_enabled"
+                    valuePropName="checked"
+                    label={intl.formatMessage({ id: 'models.form.pd.enable' })}
+                  >
+                    <Switch size="small" />
+                  </Form.Item>
+                  {pdEnabled && (
+                    <>
+                      <Form.Item
+                        name="pd_mode"
+                        rules={[required('models.recipe.manage.pdMode')]}
+                      >
+                        <SealSelect
+                          required
+                          label={intl.formatMessage({
+                            id: 'models.recipe.manage.pdMode'
+                          })}
+                          options={modeOptions}
+                        />
+                      </Form.Item>
+                      <Typography.Paragraph type="secondary">
+                        {intl.formatMessage({
+                          id: 'models.recipe.manage.pdTips'
+                        })}
+                      </Typography.Paragraph>
+                      {renderRole('prefill', 'models.form.roles.prefill')}
+                      {renderRole('decode', 'models.form.roles.decode')}
+                      {renderRole('router', 'models.form.roles.router')}
+                    </>
+                  )}
+                </>
+              )
+            }
+          ]}
+        />
       </Form>
     </FormDrawer>
   );

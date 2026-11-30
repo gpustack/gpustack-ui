@@ -77,11 +77,18 @@ export default {
   'models.catalog.view.recipes': 'Dağıtım Tarifleri',
   'models.recipe.manage.model': 'Model',
   'models.recipe.manage.repo': 'Depo',
-  'models.recipe.manage.configuration': 'Yapılandırma',
-  'models.recipe.manage.configName': 'Yapılandırma adı',
+  'models.recipe.manage.modelName': 'Model Adı',
+  'models.recipe.manage.modelNameTips':
+    'Yapılandırmayı eklemek için mevcut bir modelin adını, yeni bir model için yeni bir ad girin. Yeni model yalnızca Dağıtım Tariflerinde listelenir; Model Kataloğunda göstermek için onu bir Katalog Kaynağı üzerinden ekleyin. Bu varyantı zaten içeren model otomatik doldurulur; ince ayarın yapıldığı model gibi aynı yapıdaki modeller önerilir.',
+  'models.recipe.manage.alike': 'Aynı yapıda',
+  'models.recipe.manage.localPathTips':
+    'Modelin sunucu veya worker üzerindeki dizini. Kaydederken modeli tanımak için config.json hub yerine buradan okunur; böylece internet erişimi olmayan bir kümede yerel yoldan yapılan dağıtımlar bu model olarak tanınır.',
   'models.recipe.manage.nameTaken':
     'Tarifte bu adda bir yapılandırma zaten var',
-  'models.recipe.manage.label': 'Görünen ad',
+  'models.recipe.manage.displayName': 'Görünen ad',
+  'models.recipe.manage.nameTips':
+    'Baş kısım aşağıda seçilen model varyantı, donanım ve arka uçtan oluşur; sonuna yazdığınız ad onu ayırt eder.',
+  'models.recipe.manage.namePlaceholder': 'Ad, ör. long-context',
   'models.recipe.manage.version': 'Sürüm gereksinimi',
   'models.recipe.manage.version.any': 'Herhangi bir sürüm',
   'models.recipe.manage.version.atLeast': 'En az',
@@ -95,7 +102,7 @@ export default {
   'models.recipe.manage.pdMode': 'Aktarım',
   'models.recipe.manage.pdTips':
     'Yukarıdaki parametreler ve ortam değişkenleri iki rolde de kullanılır; aşağıdaki her rolün kendisininkiler bunlara eklenir. KV bağlayıcısını, portları ve router’ı GPUStack ayarlar.',
-  'models.recipe.manage.new': 'Yeni tarif',
+  'models.recipe.manage.new': 'Tarif Ekle',
   'models.recipe.manage.add': '{name} için yapılandırma ekle',
   'models.recipe.manage.copy': 'Yapılandırmayı klonla',
   'models.recipe.manage.edit': 'Yapılandırmayı düzenle',
@@ -112,18 +119,17 @@ export default {
   'models.recipe.manage.source.custom-catalog': 'Özel Katalog',
   'models.recipe.manage.noCard':
     'Bu tarifin modeli katalogda yok, bu yüzden buradan dağıtılamaz.',
-  'models.recipe.manage.saveFromDeployment': 'Dağıtım tarifi olarak kaydet',
+  'models.recipe.manage.ownRouterLeftOut':
+    "Bu dağıtımın getirdiği yönlendirici (arka uç, imaj veya başlatma komutu) tarife kaydedilmez: tarif, parametrelerini ve ortam değişkenlerini yalnızca GPUStack'in PD modu için çalıştırdığı yönlendiriciye ekler.",
+  'models.recipe.manage.saveFromDeployment': 'Tarif Olarak Kaydet',
   'models.recipe.generic': 'Genel tarifler',
-  'models.recipe.kind.model': 'Bu modelin tarifleri',
   'models.recipe.generic.tips':
     'Herhangi bir model için yazılmış yapılandırmalar: yalnızca arka ucu, sürümü ve parametreleri ayarlar, model dağıtımda seçilen olarak kalır.',
   'models.recipe.manage.search': 'Model veya tarif ara',
   'models.recipe.manage.verified': 'Doğrulandı',
   'models.recipe.manage.verifiedOnly': 'Yalnızca doğrulananlar',
   'models.recipe.manage.anyModel': 'Herhangi bir model',
-  'models.recipe.manage.scope.model': 'Bu model',
-  'models.recipe.manage.scope.anyTips':
-    'Araç çağırma ve akıl yürütme ayrıştırıcıları, paralellik boyutları ve bağlam uzunluğu gibi parametreler genellikle bir modele özgüdür. Yalnızca her model için geçerli olanları bırakın.',
+  'models.recipe.manage.scope.model': 'Belirli bir model',
   'models.recipe.manage.any': 'Herhangi',
   'models.recipe.manage.recipe': 'Tarif',
   'models.recipe.title.nodes': '×{count} düğüm',
@@ -134,6 +140,5 @@ export default {
     'Diğer donanımlar için tarifleri göster ({count})',
   'models.recipe.group.hideOthers': 'Diğer donanımlar için tarifleri gizle',
   'models.recipe.adjusted': '{title} (ayarlandı)',
-  'models.recipe.select.placeholder': 'Bir tarif seçin',
-  'models.recipe.manage.copyLabel': '{title} (kopya)'
+  'models.recipe.select.placeholder': 'Bir tarif seçin'
 };

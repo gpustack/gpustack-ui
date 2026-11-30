@@ -12,7 +12,6 @@ import {
   Empty,
   Flex,
   Modal,
-  Segmented,
   Select,
   Spin,
   Tag,
@@ -22,11 +21,16 @@ import {
 import { createStyles } from 'antd-style';
 import _ from 'lodash';
 import React, { useEffect, useRef, useState } from 'react';
-import { queryCatalogList } from '../../apis';
-import { evaluateRecipe, queryRecipe, renderRecipe } from '../../apis/recipes';
+import {
+  evaluateRecipe,
+  queryRecipe,
+  queryRecipeList,
+  renderRecipe
+} from '../../apis/recipes';
 import { RoleLabelMap } from '../../config';
 import {
   GENERIC_RECIPE_ID,
+  ROUTER_ROLE,
   RecipeAdvancedOptions,
   RecipeBackendFit,
   RecipeDetail,
@@ -59,7 +63,6 @@ import {
   variantVendor,
   withAdvanced
 } from '../../config/recipes';
-import { CatalogItem } from '../../config/types';
 import { RecipeFitBadge, RecipeVerificationTag } from './fit-badge';
 
 const useStyles = createStyles(({ css, token }) => ({
@@ -224,7 +227,7 @@ type RecipePickerProps = {
 };
 
 // Hardware groups, in display order; '' holds what names no single vendor.
-const VENDOR_ORDER = ['nvidia', 'amd', 'ascend', 'thead', ''];
+const VENDOR_ORDER = [...Object.keys(RecipeVendorLabels), ''];
 
 // A checkpoint by the name upstream gives it (e.g. "FP8 Dynamic (RedHat)"),
 // else by its precision; a label that is only the upstream key is no name.
@@ -237,10 +240,13 @@ const checkpointName = (variant: RecipeVariant) =>
   variant.repo_id.split('/').pop() ||
   variant.repo_id;
 
+// A local copy has no page to link to.
 const repoUrl = (variant: RecipeVariant) =>
-  variant.source === 'model_scope'
-    ? `https://modelscope.cn/models/${variant.repo_id}`
-    : `https://huggingface.co/${variant.repo_id}`;
+  variant.source === 'local_path'
+    ? undefined
+    : variant.source === 'model_scope'
+      ? `https://modelscope.cn/models/${variant.repo_id}`
+      : `https://huggingface.co/${variant.repo_id}`;
 
 type Scope = {
   recipeId?: string;
@@ -274,9 +280,8 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     evaluating: false,
     applying: false
   });
-  // The model's own recipes, or the configurations for any model.
-  const [generic, setGeneric] = useState(false);
-  // The model's recipe to go back to from the configurations for any model.
+  // The model's recipe, which the catalog's card names; the list offers it
+  // beside the configurations for any model.
   const modelRecipeRef = useRef<string>();
   // The model's name, which the catalog titles the picker with.
   const [modelTitle, setModelTitle] = useState<string>();
@@ -291,17 +296,23 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   const { backends, backend, fits } = evaluation;
   const { loading, evaluating, applying } = status;
 
+  // Whether a recipe is the configurations for any model; read off the one
+  // opened, as one being opened is not yet the one shown.
+  const isGeneric = (id?: string) => id === GENERIC_RECIPE_ID;
+  const generic = isGeneric(recipeId);
   // The catalog deploys each variant's own checkpoint, so no model is sent;
   // a configuration for any model deploys the deployment's, wherever it is.
-  const source = generic
-    ? props.source || props.modelSource
-    : fromCatalog
-      ? undefined
-      : props.source;
+  const sourceOf = (id?: string) =>
+    isGeneric(id)
+      ? props.source || props.modelSource
+      : fromCatalog
+        ? undefined
+        : props.source;
+  const source = sourceOf(recipeId);
   // A matched recipe offers the variants written for the form's model; the
   // catalog, a recipe searched by hand and those for any model, all.
   const variantNamesOf = (next: Scope) =>
-    fromCatalog || generic
+    fromCatalog || isGeneric(next.recipeId)
       ? undefined
       : matches.find((m) => m.recipe.id === next.recipeId)?.variants;
 
@@ -372,10 +383,11 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     chosen?: Pick<Evaluation, 'backend' | 'backends'>,
     current?: RecipeSelection
   ) => {
+    const nextSource = sourceOf(next.recipeId);
     if (
       !next.recipeId ||
       !next.detail ||
-      ((!fromCatalog || generic) && !source)
+      ((!fromCatalog || isGeneric(next.recipeId)) && !nextSource)
     ) {
       setEvaluation(EMPTY_EVALUATION);
       return;
@@ -383,7 +395,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     const requestId = ++requestRef.current;
     setStatus((state) => ({ ...state, evaluating: true }));
     const body = {
-      ...source,
+      ...nextSource,
       cluster_id: clusterId,
       variants: variantNamesOf(next)
     };
@@ -450,9 +462,18 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     }
     setAdvanced(props.current?.advanced || []);
     setShowAdvanced(!!props.current?.advanced?.length);
-    setGeneric(!!props.current?.generic);
     modelRecipeRef.current = props.recipeId || matches[0]?.recipe.id;
+    // Listed beside any model's, whichever is open.
+    setSearchOptions(
+      matches.map((m) => ({ label: m.recipe.title, value: m.recipe.id }))
+    );
     if (props.current?.generic) {
+      if (props.recipeId) {
+        // The card's model, named in the list without being opened.
+        queryRecipe(props.recipeId)
+          .then((recipe) => setModelTitle(recipe.title))
+          .catch(() => {});
+      }
       openRecipe(GENERIC_RECIPE_ID, props.current);
       return;
     }
@@ -460,9 +481,6 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       openRecipe(props.recipeId, props.current);
       return;
     }
-    setSearchOptions(
-      matches.map((m) => ({ label: m.recipe.title, value: m.recipe.id }))
-    );
     if (matches[0]) {
       openRecipe(matches[0].recipe.id);
     } else {
@@ -472,20 +490,10 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   }, [open]);
 
   const handleRecipeChange = (id: string) => {
-    modelRecipeRef.current = id;
-    openRecipe(id);
-  };
-
-  const handleKindChange = (next: boolean) => {
-    setGeneric(next);
-    if (next) {
-      openRecipe(GENERIC_RECIPE_ID);
-    } else if (modelRecipeRef.current) {
-      openRecipe(modelRecipeRef.current);
-    } else {
-      setScope({});
-      setEvaluation(EMPTY_EVALUATION);
+    if (!isGeneric(id)) {
+      modelRecipeRef.current = id;
     }
+    openRecipe(id);
   };
 
   const handleBackendChange = (value: string) => {
@@ -522,20 +530,36 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     );
   };
 
-  // Recipes are found where they are listed: in the catalog.
+  // Every model's recipe, those with no catalog card among them.
   const searchRef = useRef(
     _.debounce(async (search: string) => {
-      const result = await queryCatalogList({ search, page: 1, perPage: 20 });
+      const result = await queryRecipeList({ search });
       setSearchOptions(
-        (result.items || [])
-          .filter((item: CatalogItem) => item.recipe_id)
-          .map((item: CatalogItem) => ({
-            label: item.name,
-            value: item.recipe_id as string
-          }))
+        (result.items || []).map((item) => ({
+          label: item.title,
+          value: item.id
+        }))
       );
     }, 300)
   );
+
+  // The model's recipes, the card's alone from the catalog, then the
+  // configurations for any model, last whatever is searched for.
+  const anyModel = {
+    label: intl.formatMessage({ id: 'models.recipe.manage.anyModel' }),
+    value: GENERIC_RECIPE_ID
+  };
+  const recipeOptions = [
+    ...(fromCatalog
+      ? [
+          {
+            label: modelTitle || modelRecipeRef.current || '',
+            value: modelRecipeRef.current || ''
+          }
+        ].filter((option) => option.value)
+      : searchOptions.filter((option) => !isGeneric(option.value))),
+    anyModel
+  ];
 
   const handleApply = async () => {
     if (!recipeId || !selected || ((!fromCatalog || generic) && !source)) {
@@ -659,7 +683,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     // Two checkpoints of one precision are told apart by their publisher.
     const label = (o: RecipeOption, i: number) =>
       names.filter((n) => n === names[i]).length > 1
-        ? `${names[i]} (${o.variant.repo_id.split('/')[0]})`
+        ? `${names[i]} (${o.variant.source === 'local_path' ? o.variant.repo_id : o.variant.repo_id.split('/')[0]})`
         : names[i];
     return (
       <>
@@ -676,9 +700,13 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         {selected && (
           <span className={styles.muted}>
             {selected.description && `${selected.description} · `}
-            <a href={repoUrl(selected)} target="_blank" rel="noreferrer">
-              {selected.repo_id} <ExportOutlined />
-            </a>
+            {repoUrl(selected) ? (
+              <a href={repoUrl(selected)} target="_blank" rel="noreferrer">
+                {selected.repo_id} <ExportOutlined />
+              </a>
+            ) : (
+              selected.repo_id
+            )}
           </span>
         )}
       </>
@@ -796,22 +824,31 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       ([key, value]) => `${key}=${value}`
     );
     // A disaggregated variant is shown role by role, each written out whole
-    // as it is deployed, and the router GPUStack runs for the PD mode.
+    // as it is deployed, and the router GPUStack runs for the PD mode, with
+    // what the variant adds to it.
+    const roles = selected.disaggregation
+      ? rolePreviews(
+          selected,
+          { args: preview?.args || [], env: preview?.env || {} },
+          advanced
+        )
+      : [];
+    const roleLines = (role: (typeof roles)[number]) => [
+      ...Object.entries(role.env).map(([key, value]) => `${key}=${value}`),
+      ...role.args
+    ];
+    const router = roles.find((role) => role.name === ROUTER_ROLE);
     const lines = selected.disaggregation
       ? [
-          ...rolePreviews(
-            selected,
-            { args: preview?.args || [], env: preview?.env || {} },
-            advanced
-          ).flatMap((role) => [
-            `# ${intl.formatMessage({ id: RoleLabelMap[role.name] || role.name })}`,
-            ...Object.entries(role.env).map(
-              ([key, value]) => `${key}=${value}`
-            ),
-            ...role.args,
-            ''
-          ]),
-          `# ${intl.formatMessage({ id: RoleLabelMap.router })}: ${intl.formatMessage({ id: 'models.recipe.preview.router' })}`
+          ...roles
+            .filter((role) => role !== router)
+            .flatMap((role) => [
+              `# ${intl.formatMessage({ id: RoleLabelMap[role.name] || role.name })}`,
+              ...roleLines(role),
+              ''
+            ]),
+          `# ${intl.formatMessage({ id: RoleLabelMap.router })}: ${intl.formatMessage({ id: 'models.recipe.preview.router' })}`,
+          ...(router ? roleLines(router) : [])
         ]
       : [...env, ...params];
     const facts = variantFacts(selected);
@@ -920,34 +957,16 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       okButtonProps={{ disabled: !selected, loading: applying }}
     >
       <div className={styles.header}>
-        <Segmented
-          size="small"
-          style={{ marginBottom: 8 }}
-          value={generic ? 'generic' : 'model'}
-          onChange={(value) => handleKindChange(value === 'generic')}
-          options={[
-            {
-              label: intl.formatMessage({ id: 'models.recipe.kind.model' }),
-              value: 'model'
-            },
-            {
-              label: intl.formatMessage({ id: 'models.recipe.generic' }),
-              value: 'generic'
-            }
-          ]}
+        <Select
+          showSearch={!fromCatalog}
+          style={{ width: '100%', marginBottom: 6 }}
+          value={recipeId}
+          placeholder={intl.formatMessage({ id: 'models.recipe.search' })}
+          options={recipeOptions}
+          filterOption={false}
+          onSearch={fromCatalog ? undefined : searchRef.current}
+          onChange={handleRecipeChange}
         />
-        {!fromCatalog && !generic && (
-          <Select
-            showSearch
-            style={{ width: '100%', marginBottom: 6 }}
-            value={recipeId}
-            placeholder={intl.formatMessage({ id: 'models.recipe.search' })}
-            options={searchOptions}
-            filterOption={false}
-            onSearch={searchRef.current}
-            onChange={handleRecipeChange}
-          />
-        )}
         {generic ? (
           <div className={styles.muted}>
             {intl.formatMessage({ id: 'models.recipe.generic.tips' })}

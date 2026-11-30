@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RecipeVariant } from '../../../config/recipes';
 import {
+  bringsOwnRouter,
   copyName,
   customRecipeName,
   customVariantIndex,
@@ -110,10 +111,10 @@ test('a configuration for any hardware names none', () => {
   assert.equal(formToVariant(form, []).hardware, null);
 });
 
-test("a catalog model's custom recipe is named by the checkpoint", () => {
+test('a custom recipe is named by the recipe it joins', () => {
   const catalog = { name: 'Qwen3-8B' } as any;
   const upstream = { name: 'moonshotai/Kimi-K2.6' } as any;
-  assert.equal(customRecipeName(catalog, 'Qwen/Qwen3-8B'), 'Qwen/Qwen3-8B');
+  assert.equal(customRecipeName(catalog, 'Qwen/Qwen3-8B'), 'Qwen3-8B');
   assert.equal(
     customRecipeName(upstream, 'RedHatAI/Kimi-K2.6-FP8'),
     'moonshotai/Kimi-K2.6'
@@ -154,11 +155,12 @@ test('only configurations managed in the UI can be edited', () => {
 });
 
 test('a copy takes a name the recipe does not have', () => {
-  assert.equal(copyName('vllm:tp', ['vllm:tp']), 'vllm:tp-copy');
+  assert.equal(copyName('long-ctx', []), 'long-ctx-copy');
   assert.equal(
-    copyName('vllm:tp', ['vllm:tp', 'vllm:tp-copy']),
-    'vllm:tp-copy-2'
+    copyName('long-ctx', ['long-ctx-copy', 'long-ctx-copy-2']),
+    'long-ctx-copy-3'
   );
+  assert.equal(copyName('', []), 'copy');
 });
 
 test('what the drawer does not edit is kept from the configuration copied', () => {
@@ -206,6 +208,36 @@ test('a deployment is saved for the card and count it runs on', () => {
   assert.equal(form.pd_enabled, false);
 });
 
+test('a deployment from a local path is saved as a checkpoint at that path', () => {
+  const form = deploymentToForm(
+    {
+      source: 'local_path',
+      local_path: '/data/models/Qwen3-8B/',
+      name: 'qwen3-8b',
+      backend: 'vLLM'
+    },
+    {}
+  );
+  assert.equal(form.repo_id, '');
+  assert.equal(form.source, 'local_path');
+  assert.equal(form.local_path, '/data/models/Qwen3-8B');
+  assert.equal(form.name, 'qwen3-8b');
+});
+
+test('a checkpoint with no hub is named by its path', () => {
+  const local = variant({
+    repo_id: '/data/models/Qwen3-8B',
+    source: 'local_path'
+  });
+  const form = variantToForm(local);
+  assert.equal(form.repo_id, '');
+  assert.equal(form.local_path, '/data/models/Qwen3-8B');
+
+  const moved = formToVariant({ ...form, local_path: ' /data/Qwen3-8B/ ' }, []);
+  assert.equal(moved.repo_id, '/data/Qwen3-8B');
+  assert.equal(moved.source, 'local_path');
+});
+
 test("a disaggregated deployment keeps each role's own parameters apart", () => {
   const form = deploymentToForm(
     {
@@ -225,7 +257,11 @@ test("a disaggregated deployment keeps each role's own parameters apart", () => 
           backend_parameters: ['--dp=8', '--max-num-seqs=64'],
           env: { A: '1' }
         },
-        { name: 'router' }
+        {
+          name: 'router',
+          backend_parameters: ['--policy cache_aware'],
+          env: { RUST_LOG: 'info' }
+        }
       ]
     },
     {
@@ -246,6 +282,58 @@ test("a disaggregated deployment keeps each role's own parameters apart", () => 
   ]);
   assert.deepEqual(form.prefill.env, { P: '1' });
   assert.equal(form.decode.worker_count, 2);
+  // What it adds to the router is kept, and stored with the configuration.
+  assert.deepEqual(form.router, {
+    backend_parameters: ['--policy cache_aware'],
+    env: { RUST_LOG: 'info' }
+  });
+  const stored = formToVariant(form, []).disaggregation?.roles || [];
+  assert.deepEqual(
+    stored.map((r) => r.name),
+    ['prefill', 'decode', 'router']
+  );
+  assert.deepEqual(stored[2], {
+    name: 'router',
+    backend_parameters: ['--policy cache_aware'],
+    env: { RUST_LOG: 'info' }
+  });
+  // And read back from its roles.
+  assert.deepEqual(
+    variantToForm(
+      variant({ disaggregation: { mode: 'vllm-nixl', roles: stored } })
+    ).router,
+    form.router
+  );
+});
+
+test('a router a deployment brings is told apart from one it only tunes', () => {
+  const deployment = (router: Record<string, string>) => ({
+    source: 'huggingface',
+    name: 'big',
+    backend: 'vLLM',
+    roles: [{ name: 'router', backend_parameters: ['--x'], ...router }]
+  });
+  assert.equal(bringsOwnRouter(deployment({})), false);
+  assert.equal(
+    bringsOwnRouter(deployment({ image_name: 'my/router:1' })),
+    true
+  );
+  assert.equal(
+    bringsOwnRouter(deployment({ run_command: 'router --p 80' })),
+    true
+  );
+});
+
+test('a configuration adding nothing to the router stores none', () => {
+  const form = {
+    ...variantToForm(variant()),
+    pd_enabled: true,
+    pd_mode: 'vllm-nixl'
+  };
+  assert.deepEqual(
+    (formToVariant(form, []).disaggregation?.roles || []).map((r) => r.name),
+    ['prefill', 'decode']
+  );
 });
 
 test('a configuration for any model names no checkpoint or feature', () => {

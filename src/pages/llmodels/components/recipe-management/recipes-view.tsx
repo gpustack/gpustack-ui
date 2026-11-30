@@ -12,7 +12,6 @@ import {
   Table,
   Tag,
   Tooltip,
-  Typography,
   message
 } from 'antd';
 import _ from 'lodash';
@@ -25,7 +24,6 @@ import {
   updateCustomRecipe
 } from '../../apis/recipes';
 import {
-  CUSTOM_CATALOG_RECIPE_SOURCE,
   CUSTOM_RECIPE_SOURCE,
   CustomRecipeRecord,
   RecipeDetail,
@@ -34,7 +32,8 @@ import {
   RecipeVariant,
   RecipeVariantRow,
   RecipeVendorLabels,
-  titleNamesBackend,
+  TITLE_SEPARATOR,
+  titleTail,
   variantTitle
 } from '../../config/recipes';
 import {
@@ -48,7 +47,6 @@ import {
 import RecipeVariantDrawer, { emptyVariantForm } from './recipe-variant-drawer';
 import { saveCustomVariant } from './save-variant';
 
-const OWN_SOURCES = [CUSTOM_RECIPE_SOURCE, CUSTOM_CATALOG_RECIPE_SOURCE];
 const VERIFIED = ['upstream-verified', 'gpustack-verified'];
 const BACKENDS = ['vLLM', 'SGLang', 'MindIE', 'VoxBox'];
 const PAGE_SIZE = 20;
@@ -207,14 +205,14 @@ const RecipesView: React.FC<{
       title: intl.formatMessage({ id: 'models.recipe.manage.copy' }),
       base: row.variant,
       initialValues: {
-        ...variantToForm(row.variant, recipe.title),
+        ...variantToForm(row.variant),
         scope: row.generic ? 'any' : 'model',
-        label: intl.formatMessage(
-          { id: 'models.recipe.manage.copyLabel' },
-          { title: variantTitle(row.variant, intl.formatMessage) }
-        ),
+        // What follows the parts the form chooses: one of your own's name,
+        // else what the original is tuned for and its strategy.
         name: copyName(
-          row.variant.name,
+          row.variant.origin.source === CUSTOM_RECIPE_SOURCE
+            ? row.variant.name
+            : titleTail(row.variant, intl.formatMessage).join(TITLE_SEPARATOR),
           recipe.variants.map((v) => v.name)
         )
       }
@@ -232,7 +230,7 @@ const RecipesView: React.FC<{
       title: intl.formatMessage({ id: 'models.recipe.manage.edit' }),
       base: row.variant,
       initialValues: {
-        ...variantToForm(row.variant, recipe.title),
+        ...variantToForm(row.variant),
         scope: row.generic ? 'any' : 'model'
       },
       editing: { record, name: row.variant.name }
@@ -255,10 +253,10 @@ const RecipesView: React.FC<{
   );
 
   // The row's actions, in the order the list's other pages give theirs: the
-  // first is the button, the rest are in its menu.
+  // first is the button, the rest are in its menu. One for any model names
+  // no model to deploy from here; any can be cloned to start another from.
   const actionsOf = (row: RecipeVariantRow) => {
     const record = canManage ? recordOf(index, row.variant) : undefined;
-    const own = OWN_SOURCES.includes(row.variant.origin.source);
     return [
       onDeploy &&
         !row.generic && {
@@ -271,13 +269,11 @@ const RecipesView: React.FC<{
         key: 'edit',
         icon: icons.EditOutlined
       },
-      canManage &&
-        !record &&
-        !own && {
-          label: 'common.button.clone',
-          key: 'copy',
-          icon: icons.CopyOutlined
-        },
+      canManage && {
+        label: 'common.button.clone',
+        key: 'copy',
+        icon: icons.CopyOutlined
+      },
       record && {
         label: 'common.button.delete',
         key: 'delete',
@@ -405,19 +401,19 @@ const RecipesView: React.FC<{
             title: intl.formatMessage({
               id: 'models.recipe.manage.recipe'
             }),
-            // The key, as YAML and the API name it, on hover; the backend
-            // below a name of the admin's own, which does not say it.
+            // The key, as YAML and the API name it, on hover: one of your
+            // own shows its name already.
             render: (_, row) => (
-              <Space orientation="vertical" size={0}>
-                <Tooltip title={row.variant.name} placement="topLeft">
-                  <span>{variantTitle(row.variant, intl.formatMessage)}</span>
-                </Tooltip>
-                {!titleNamesBackend(row.variant) && (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {row.variant.backend}
-                  </Typography.Text>
-                )}
-              </Space>
+              <Tooltip
+                title={
+                  row.variant.origin.source === CUSTOM_RECIPE_SOURCE
+                    ? ''
+                    : row.variant.name
+                }
+                placement="topLeft"
+              >
+                <span>{variantTitle(row.variant, intl.formatMessage)}</span>
+              </Tooltip>
             )
           },
           {
@@ -457,6 +453,7 @@ const RecipesView: React.FC<{
         recipe={drawer.recipe}
         initialValues={drawer.initialValues}
         takenNames={takenNames}
+        base={drawer.base}
         // A configuration's model is chosen when it is created; a copy or an
         // edit stays with the one it has.
         scopeEditable={!drawer.recipe}

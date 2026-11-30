@@ -1,3 +1,5 @@
+import type { CatalogItem } from './types';
+
 /**
  * Deployment recipes: per-model launch configurations. A recipe is one model;
  * each variant is one configuration for one checkpoint, either a catalog spec
@@ -72,8 +74,10 @@ export interface RecipeOrigin {
 // One side of a disaggregated variant: what it runs beside the variant's own
 // parameters and env, which both sides run.
 export interface RecipeRole {
+  // prefill or decode; or router, which takes no cards and runs its own
+  // parameters alone.
   name: string;
-  gpu_count: number;
+  gpu_count?: number;
   worker_count?: number;
   backend_parameters: string[];
   env: Record<string, string>;
@@ -84,6 +88,9 @@ export interface RecipeDisaggregation {
   mode: string;
   roles: RecipeRole[];
 }
+
+// The role of the router GPUStack runs for a PD mode.
+export const ROUTER_ROLE = 'router';
 
 export interface RecipeVariant {
   name: string;
@@ -162,6 +169,8 @@ export interface RecipeDetail extends RecipeSummary {
   first_synced_at?: string | null;
   models: {
     repo_id: string;
+    // Where an admin's copy is, read in place of the hub.
+    local_path?: string | null;
     fingerprint?: string | null;
     quantization_key?: string | null;
   }[];
@@ -222,12 +231,6 @@ export interface RecipeFeatureChoice {
   mode?: string | null;
 }
 
-export interface RecipeReference {
-  name: string;
-  variant: string;
-  origin: RecipeOrigin;
-}
-
 export interface RecipeRenderResult {
   // The variant's own checkpoint: what a catalog deployment takes. A form
   // that already names a model keeps its own.
@@ -242,7 +245,6 @@ export interface RecipeRenderResult {
   distributed_inference_across_workers?: boolean | null;
   // Further deployment fields a catalog spec sets, e.g. image_name.
   fields: Record<string, any>;
-  recipe: RecipeReference;
   // The vendors the variant is limited to, when the cluster has none of
   // their cards.
   missing_vendors?: string[];
@@ -320,10 +322,16 @@ export interface CustomRecipeDocument {
   [key: string]: any;
 }
 
+// Every vendor the runtime reports a device of, by the value it reports.
 export const RecipeVendorLabels: Record<string, string> = {
   nvidia: 'NVIDIA',
   amd: 'AMD',
   ascend: 'Ascend',
+  hygon: 'Hygon',
+  mthreads: 'Moore Threads',
+  iluvatar: 'Iluvatar',
+  cambricon: 'Cambricon',
+  metax: 'MetaX',
   thead: 'PPU'
 };
 
@@ -565,26 +573,37 @@ export const RecipeModeLabels: Record<string, string> = {
   standard: 'models.form.mode.baseline'
 };
 
+export const TITLE_SEPARATOR = ' · ';
+
 type FormatMessage = (
   descriptor: { id: string },
   values?: Record<string, any>
 ) => string;
 
-// The display name a configuration of one's own is given.
-const ownName = (variant: RecipeVariant) =>
-  variant.origin?.source === CUSTOM_RECIPE_SOURCE
-    ? variant.label?.trim() || undefined
-    : undefined;
+/**
+ * A backend as a list of them shows it beside the group it is in: an admin's
+ * own without the suffix it is stored with, as the deployment form shows it.
+ * A configuration's name keeps the suffix, which tells it from a built-in
+ * backend it may be named after.
+ */
+export const backendTitle = (backend: string) =>
+  backend.replace(/-custom$/, '');
+
+const isOwn = (variant: RecipeVariant) =>
+  variant.origin?.source === CUSTOM_RECIPE_SOURCE;
 
 /**
- * The parts a configuration is named by, in the viewer's language; none for
- * one of your own with a display name. One known by its backend alone, as a
- * configuration for any model may be, is named by its key before it.
+ * What a configuration's name starts with, in the viewer's language: its
+ * checkpoint, the hardware it was written for and its backend, any model or
+ * any hardware where it names none.
  */
-const titleParts = (variant: RecipeVariant, format: FormatMessage) => {
-  if (ownName(variant)) {
-    return [];
-  }
+export const titleHead = (
+  variant: Pick<
+    RecipeVariant,
+    'repo_id' | 'hardware' | 'gpu_filters' | 'backend' | 'title_publisher'
+  >,
+  format: FormatMessage
+) => {
   const { hardware } = variant;
   const shape = hardware
     ? `${hardware.label}×${hardware.gpu_count}${
@@ -595,40 +614,45 @@ const titleParts = (variant: RecipeVariant, format: FormatMessage) => {
             )
           : ''
       }`
-    : variantFacts(variant).filters;
+    : variantFacts(variant as RecipeVariant).filters;
+  const checkpoint = variant.repo_id.replace(/\/+$/, '').split('/').pop();
+  return [
+    checkpoint
+      ? variant.title_publisher
+        ? `${checkpoint} (${variant.title_publisher})`
+        : checkpoint
+      : format({ id: 'models.recipe.manage.anyModel' }),
+    shape || format({ id: 'models.recipe.anyHardware' }),
+    variant.backend
+  ];
+};
+
+/**
+ * What it ends in: what it is tuned for, its strategy and whatever else tells
+ * it apart from one named alike; for one of your own, the name it was given.
+ */
+export const titleTail = (variant: RecipeVariant, format: FormatMessage) => {
+  if (isOwn(variant)) {
+    return [variant.name];
+  }
   const mode =
     variant.mode && RecipeModeLabels[variant.mode]
       ? format({ id: RecipeModeLabels[variant.mode] })
       : variant.mode;
-  const checkpoint = variant.repo_id.replace(/\/+$/, '').split('/').pop();
-  const known = [
-    checkpoint && variant.title_publisher
-      ? `${checkpoint} (${variant.title_publisher})`
-      : checkpoint,
-    shape
-  ].filter(Boolean);
-  const tail = [mode, variant.strategy_short].filter(Boolean);
-  const head = known.length || tail.length ? known : [variant.name];
-  return [...head, variant.backend, ...tail, variant.title_qualifier].filter(
+  return [mode, variant.strategy_short, variant.title_qualifier].filter(
     Boolean
-  );
+  ) as string[];
 };
 
 /**
  * The name a configuration is shown by, as the server titles it but in the
- * viewer's language: its checkpoint, the hardware it was written for, its
- * backend, what it is tuned for and its strategy, e.g. "DeepSeek-R1 · H200×8
- * · vLLM · 吞吐优先 · DEP"; or the display name a configuration of one's own
- * is given.
+ * viewer's language, e.g. "DeepSeek-R1 · H200×8 · vLLM · 吞吐优先 · DEP", or
+ * for one of your own "任意模型 · 不限硬件 · vLLM · qwen-tuned".
  */
 export const variantTitle = (variant: RecipeVariant, format: FormatMessage) =>
-  ownName(variant) ||
-  titleParts(variant, format).join(' · ') ||
-  variant.title ||
-  variant.name;
-
-/** Whether a configuration's name says its backend, or it goes beside it. */
-export const titleNamesBackend = (variant: RecipeVariant) => !ownName(variant);
+  [...titleHead(variant, format), ...titleTail(variant, format)].join(
+    TITLE_SEPARATOR
+  );
 
 /**
  * The feature switches a variant starts with: on for the features its upstream
@@ -862,18 +886,25 @@ export const rolePreviews = (
   preview: { args: string[]; env: Record<string, string> },
   chosen: string[]
 ) =>
-  (variant.disaggregation?.roles || []).map((role) => ({
-    name: role.name,
-    env: { ...preview.env, ...role.env },
-    args: withAdvanced(
-      [
-        ...preview.args,
-        ...role.backend_parameters.filter((p) => !preview.args.includes(p))
-      ],
-      variant.backend,
-      chosen
-    )
-  }));
+  (variant.disaggregation?.roles || []).map((role) =>
+    role.name === ROUTER_ROLE
+      ? // A proxy: its own alone, none of the model's.
+        { name: role.name, env: { ...role.env }, args: role.backend_parameters }
+      : {
+          name: role.name,
+          env: { ...preview.env, ...role.env },
+          args: withAdvanced(
+            [
+              ...preview.args,
+              ...role.backend_parameters.filter(
+                (p) => !preview.args.includes(p)
+              )
+            ],
+            variant.backend,
+            chosen
+          )
+        }
+  );
 
 /** Parameters with the chosen Advanced flags set, replacing their own value. */
 export const withAdvanced = (
@@ -892,3 +923,23 @@ export const withAdvanced = (
     ...options.map((o) => `${o.flag}=${o.value}`)
   ];
 };
+
+/**
+ * A model only in recipes as the card the catalog shows for one: no catalog
+ * id, deployed through its recipe.
+ */
+export const recipeCard = (recipe: RecipeDetail, id: string): CatalogItem => ({
+  id: null,
+  name: recipe.title || recipe.name.split('/').pop() || recipe.name,
+  description: recipe.description,
+  home: '',
+  icon: recipe.icon || '',
+  categories: recipe.categories,
+  capabilities: [],
+  size: 0,
+  size_unit: '',
+  activated_size: 0,
+  licenses: [],
+  release_date: '',
+  recipe_id: id
+});

@@ -71,10 +71,17 @@ export default {
   'models.catalog.view.recipes': '部署配方',
   'models.recipe.manage.model': '模型',
   'models.recipe.manage.repo': '仓库',
-  'models.recipe.manage.configuration': '配置',
-  'models.recipe.manage.configName': '配置名称',
+  'models.recipe.manage.modelName': '模型名称',
+  'models.recipe.manage.modelNameTips':
+    '输入已有模型的名称，配置会归入该模型；输入新名称则作为新模型。新模型只在部署配方中列出，需要在模型库中显示时，请通过模型库来源添加该模型。已包含此模型版本的模型会自动填入；结构相同的模型（如微调前的原模型）作为建议。',
+  'models.recipe.manage.alike': '结构相同',
+  'models.recipe.manage.localPathTips':
+    '模型在 Server 或 Worker 上的目录。保存时从这里读取 config.json 识别模型，不访问模型仓库；离线环境中以本地路径部署时也能识别为该模型。',
   'models.recipe.manage.nameTaken': '该配方中已有同名配置',
-  'models.recipe.manage.label': '显示名称',
+  'models.recipe.manage.displayName': '显示名称',
+  'models.recipe.manage.nameTips':
+    '前缀由下方选择的模型版本、硬件和后端生成，后面填写名称加以区分。',
+  'models.recipe.manage.namePlaceholder': '名称，如 long-context',
   'models.recipe.manage.version': '版本要求',
   'models.recipe.manage.version.any': '任意版本',
   'models.recipe.manage.version.atLeast': '不低于',
@@ -88,7 +95,7 @@ export default {
   'models.recipe.manage.pdMode': '传输方案',
   'models.recipe.manage.pdTips':
     '上面的参数和环境变量两个角色都会使用，下面各角色的参数会追加在其后。KV 连接器、端口和路由由 GPUStack 配置。',
-  'models.recipe.manage.new': '新建配方',
+  'models.recipe.manage.new': '添加配方',
   'models.recipe.manage.add': '为 {name} 添加配置',
   'models.recipe.manage.copy': '克隆配置',
   'models.recipe.manage.edit': '编辑配置',
@@ -104,18 +111,17 @@ export default {
   'models.recipe.manage.source.gpustack-catalog': 'GPUStack 模型库',
   'models.recipe.manage.source.custom-catalog': '自定义模型库',
   'models.recipe.manage.noCard': '该配方的模型不在模型库中，无法从这里部署。',
-  'models.recipe.manage.saveFromDeployment': '保存为部署配方',
+  'models.recipe.manage.ownRouterLeftOut':
+    '部署自带的 Router（后端、镜像或启动命令）不会保存到配方：配方只把参数和环境变量加到 PD 模式由 GPUStack 运行的 Router 上。',
+  'models.recipe.manage.saveFromDeployment': '保存为配方',
   'models.recipe.generic': '通用配方',
-  'models.recipe.kind.model': '本模型的配方',
   'models.recipe.generic.tips':
     '适用于任何模型的配置：只设置后端、版本和参数，模型保持部署时选择的不变。',
   'models.recipe.manage.search': '搜索模型或配方',
   'models.recipe.manage.verified': '已验证',
   'models.recipe.manage.verifiedOnly': '仅已验证',
   'models.recipe.manage.anyModel': '任意模型',
-  'models.recipe.manage.scope.model': '此模型',
-  'models.recipe.manage.scope.anyTips':
-    '工具调用和推理解析器、并行规模、上下文长度等参数通常与具体模型相关，请只保留对任意模型都适用的部分。',
+  'models.recipe.manage.scope.model': '指定模型',
   'models.recipe.manage.any': '任意',
   'models.recipe.manage.recipe': '配方',
   'models.recipe.title.nodes': '×{count} 节点',
@@ -125,6 +131,5 @@ export default {
   'models.recipe.group.showOthers': '显示其他硬件的配方（{count}）',
   'models.recipe.group.hideOthers': '隐藏其他硬件的配方',
   'models.recipe.adjusted': '{title}（已调整）',
-  'models.recipe.select.placeholder': '选择部署配方',
-  'models.recipe.manage.copyLabel': '{title}（副本）'
+  'models.recipe.select.placeholder': '选择部署配方'
 };

@@ -5,7 +5,8 @@ import {
   RecipeDetail,
   RecipeHardware,
   RecipeRole,
-  RecipeVariant
+  RecipeVariant,
+  ROUTER_ROLE
 } from '../../config/recipes';
 
 export type VersionRule = 'any' | 'atLeast' | 'exactly';
@@ -24,10 +25,14 @@ export interface VariantFormValues {
   // The checkpoint it deploys, on its hub.
   repo_id: string;
   source: string;
-  // The model's name, for a recipe of a model no other recipe has.
-  title?: string;
+  // With no hub, the directory on the server or a worker that names it.
+  local_path?: string;
+  // The name of the model it belongs to, and that model's recipe, or
+  // ``NEW_MODEL`` for one the name makes.
+  model_title?: string;
+  recipe_id?: string;
+  // What it is shown and chosen by, and its key in the recipe.
   name: string;
-  label?: string;
   backend: string;
   version_rule: VersionRule;
   version?: string;
@@ -44,6 +49,13 @@ export interface VariantFormValues {
   pd_mode?: string;
   prefill: RoleFormValues;
   decode: RoleFormValues;
+  // What it adds to the router GPUStack runs for the PD mode.
+  router: RouterFormValues;
+}
+
+export interface RouterFormValues {
+  backend_parameters: string[];
+  env: Record<string, string>;
 }
 
 const emptyRole = (): RoleFormValues => ({
@@ -74,16 +86,30 @@ export const parseVersionSpec = (
   };
 };
 
+// A configuration's checkpoint as a model with no recipe yet.
+export const NEW_MODEL = 'new';
+
+// No hub: the checkpoint goes by the directory it is in.
+const LOCAL_PATH = 'local_path';
+
+const trimPath = (path?: string | null) =>
+  (path || '').trim().replace(/(.)\/+$/, '$1');
+
 const slug = (value: string) =>
   value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 
+const routerForm = (role?: RecipeRole): RouterFormValues => ({
+  backend_parameters: [...(role?.backend_parameters || [])],
+  env: { ...role?.env }
+});
+
 const roleForm = (role?: RecipeRole): RoleFormValues =>
   role
     ? {
-        gpu_count: role.gpu_count,
+        gpu_count: role.gpu_count || 1,
         worker_count: role.worker_count || 1,
         backend_parameters: [...role.backend_parameters],
         env: { ...role.env }
@@ -91,18 +117,15 @@ const roleForm = (role?: RecipeRole): RoleFormValues =>
     : emptyRole();
 
 /** A configuration as the drawer edits it. */
-export const variantToForm = (
-  variant: RecipeVariant,
-  title?: string
-): VariantFormValues => {
+export const variantToForm = (variant: RecipeVariant): VariantFormValues => {
   const roles = variant.disaggregation?.roles || [];
+  const local = variant.source === LOCAL_PATH;
   return {
     scope: 'model',
-    repo_id: variant.repo_id,
+    repo_id: local ? '' : variant.repo_id,
     source: variant.source,
-    title,
+    local_path: local ? variant.repo_id : undefined,
     name: variant.name,
-    label: variant.label || undefined,
     backend: variant.backend,
     ...parseVersionSpec(variant.backend_version),
     hardware_mode: variant.hardware ? 'card' : 'any',
@@ -116,7 +139,8 @@ export const variantToForm = (
     pd_enabled: !!variant.disaggregation,
     pd_mode: variant.disaggregation?.mode,
     prefill: roleForm(roles.find((r) => r.name === 'prefill')),
-    decode: roleForm(roles.find((r) => r.name === 'decode'))
+    decode: roleForm(roles.find((r) => r.name === 'decode')),
+    router: routerForm(roles.find((r) => r.name === ROUTER_ROLE))
   };
 };
 
@@ -127,6 +151,15 @@ const role = (name: string, values: RoleFormValues): RecipeRole => ({
   backend_parameters: values.backend_parameters.filter(Boolean),
   env: values.env || {}
 });
+
+// The router role, when the configuration adds anything to it.
+const routerOf = (values?: RouterFormValues): RecipeRole[] => {
+  const params = (values?.backend_parameters || []).filter(Boolean);
+  const env = values?.env || {};
+  return params.length || Object.keys(env).length
+    ? [{ name: ROUTER_ROLE, backend_parameters: params, env }]
+    : [];
+};
 
 /**
  * The hardware a configuration is written for. A disaggregated one's covers
@@ -191,6 +224,10 @@ export const formToVariant = (
   base?: Partial<RecipeVariant>
 ): Partial<RecipeVariant> => {
   const generic = values.scope === 'any';
+  const repo =
+    values.source === LOCAL_PATH
+      ? trimPath(values.local_path)
+      : values.repo_id.trim();
   return withFeatures(
     {
       ...Object.fromEntries(
@@ -200,10 +237,11 @@ export const formToVariant = (
         ])
       ),
       name: values.name.trim(),
-      label: values.label?.trim() || '',
+      // Its name is what it is shown by.
+      label: '',
       backend: values.backend,
       backend_version: versionSpec(values.version_rule, values.version),
-      repo_id: generic ? '' : values.repo_id.trim(),
+      repo_id: generic ? '' : repo,
       source: values.source,
       hardware: hardware(values),
       backend_parameters: (values.backend_parameters || []).filter(Boolean),
@@ -214,7 +252,8 @@ export const formToVariant = (
               mode: values.pd_mode,
               roles: [
                 role('prefill', values.prefill),
-                role('decode', values.decode)
+                role('decode', values.decode),
+                ...routerOf(values.router)
               ]
             }
           : null
@@ -225,14 +264,13 @@ export const formToVariant = (
 };
 
 /**
- * The custom recipe a configuration of ``recipe`` belongs in. A recipe named
- * by its repository is joined by name; a catalog model's, named by its model
- * set, is joined through the checkpoint's repository instead.
+ * The custom recipe a configuration of ``recipe`` belongs in, which joins
+ * the recipe of its name; with none, one of the checkpoint's own.
  */
 export const customRecipeName = (
   recipe: RecipeDetail | undefined,
   repoId: string
-) => (recipe?.name.includes('/') ? recipe.name : repoId);
+) => recipe?.name || repoId;
 
 /** ``doc`` with ``variant`` in it, in place of the one named ``replacing``. */
 export const withVariant = (
@@ -278,16 +316,24 @@ export const recordOf = (
     ? index.get(variantKey(variant.name, variant.repo_id))
     : undefined;
 
-/** A name not yet taken in the recipe, for a copy of ``name``. */
+/**
+ * The name a copy of a configuration named ``name`` takes, as a deployment's
+ * copy does: ``name-copy``, numbered where the recipe has it.
+ */
 export const copyName = (name: string, taken: string[]) => {
-  let candidate = `${name}-copy`;
+  const base = name ? `${name}-copy` : 'copy';
+  let candidate = base;
   let n = 2;
   while (taken.includes(candidate)) {
-    candidate = `${name}-copy-${n}`;
+    candidate = `${base}-${n}`;
     n += 1;
   }
   return candidate;
 };
+
+/** The name a checkpoint is shown by: its repository's or directory's. */
+export const checkpointTitle = (repoId: string) =>
+  repoId.replace(/\/+$/, '').split('/').pop() || repoId;
 
 // Words a device name starts with that the server drops before matching it
 // against a card's patterns.
@@ -314,6 +360,7 @@ export interface DeploymentShape {
   source: string;
   huggingface_repo_id?: string | null;
   model_scope_model_id?: string | null;
+  local_path?: string | null;
   name: string;
   backend: string;
   backend_version?: string | null;
@@ -325,9 +372,26 @@ export interface DeploymentShape {
         name: string;
         backend_parameters?: string[] | null;
         env?: Record<string, string> | null;
+        // A router the deployment brings, which a recipe does not carry.
+        backend?: string | null;
+        image_name?: string | null;
+        run_command?: string | null;
       }[]
     | null;
 }
+
+/**
+ * Whether a deployment brings a router of its own, by its backend, image or
+ * command: a recipe keeps only what it adds to the one the PD mode runs.
+ */
+export const bringsOwnRouter = (model: DeploymentShape) => {
+  const router = model.roles?.find((r) => r.name === 'router');
+  return !!(
+    router?.backend?.trim() ||
+    router?.image_name?.trim() ||
+    router?.run_command?.trim()
+  );
+};
 
 const placedRole = (
   placement: MemberPlacement | undefined,
@@ -351,9 +415,12 @@ export const deploymentToForm = (
   placements: Record<string, MemberPlacement>
 ): VariantFormValues => {
   const onModelScope = model.source === 'model_scope';
-  const repo =
-    (onModelScope ? model.model_scope_model_id : model.huggingface_repo_id) ||
-    '';
+  const fromPath = model.source === LOCAL_PATH;
+  const repo = fromPath
+    ? ''
+    : (onModelScope ? model.model_scope_model_id : model.huggingface_repo_id) ||
+      '';
+  const path = fromPath ? trimPath(model.local_path) : '';
   const roles = Object.fromEntries((model.roles || []).map((r) => [r.name, r]));
   const prefill = roles.prefill;
   const decode = roles.decode;
@@ -379,8 +446,8 @@ export const deploymentToForm = (
     scope: 'model',
     repo_id: repo,
     source: model.source,
-    title: repo.split('/').pop() || model.name,
-    name: `${model.name}`,
+    local_path: path || undefined,
+    name: model.name,
     backend: model.backend,
     version_rule: model.backend_version ? 'atLeast' : 'any',
     version: model.backend_version || undefined,
@@ -403,6 +470,12 @@ export const deploymentToForm = (
       placements.decode,
       decodeParams.filter((p) => !shared.includes(p)),
       own(decodeEnv)
-    )
+    ),
+    router: {
+      backend_parameters: [
+        ...(pd ? roles.router?.backend_parameters || [] : [])
+      ],
+      env: { ...(pd ? roles.router?.env : {}) }
+    }
   };
 };

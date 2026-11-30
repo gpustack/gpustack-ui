@@ -2,6 +2,7 @@ import { registerRouteConfigAtom } from '@/atoms/routes';
 import { modelCategoriesMap } from '@/pages/llmodels/config';
 import { useNavigate } from '@umijs/max';
 import { useAtom } from 'jotai';
+import { isDecisionServiceType } from '../config/providers';
 
 const useRegisterRoute = () => {
   const navigate = useNavigate();
@@ -9,9 +10,17 @@ const useRegisterRoute = () => {
 
   const handleRegisterRoute = (record: any) => {
     const model = record.models?.[0] || {};
+    // A decision service's engines are only legitimate targets of a route in
+    // the "decision" category (the backend rejects them as inference
+    // targets), so the category is pinned rather than read from the model.
+    const isDecisionService = isDecisionServiceType(record.config?.type);
     const initialValues = {
       name: model.name || '',
-      categories: [model.category || modelCategoriesMap.llm],
+      categories: [
+        isDecisionService
+          ? modelCategoriesMap.decision
+          : model.category || modelCategoriesMap.llm
+      ],
       routeTargets: [
         {
           weight: 100,

@@ -13,7 +13,6 @@ import {
   RecipeFit,
   RecipeOptionItem,
   optionKey,
-  titleNamesBackend,
   variantTitle
 } from '../../config/recipes';
 import { RecipeFitBadge } from './fit-badge';
@@ -51,8 +50,8 @@ const VERIFIED = new Set(['upstream-verified', 'gpustack-verified']);
 
 /**
  * The recipe configuration a deployment uses, chosen by name like the form's
- * other choices: the configurations written for the cluster's hardware first,
- * those for any model next, and the rest on request. The recipe builder,
+ * other choices: the configurations that fit the cluster first, the rest on
+ * request; in each, those written for the model before those for any model. The recipe builder,
  * opened from the foot of the list, composes one option by option, with its
  * features and tuning; with no option to list, it is what the list offers.
  */
@@ -94,10 +93,12 @@ const RecipeField: React.FC<{
     [options, intl]
   );
   const selected = titled.find((o) => o.key === value);
-  const own = titled.filter((o) => !o.item.generic);
-  const matched = own.filter((o) => o.item.fit.fit === 'matched');
-  const others = own.filter((o) => o.item.fit.fit !== 'matched');
-  const generic = titled.filter((o) => o.item.generic);
+  const ordered = [
+    ...titled.filter((o) => !o.item.generic),
+    ...titled.filter((o) => o.item.generic)
+  ];
+  const matched = ordered.filter((o) => o.item.fit.fit === 'matched');
+  const others = ordered.filter((o) => o.item.fit.fit !== 'matched');
   // Nothing written for the cluster's cards: the rest is all there is.
   const othersShown = showOthers || !!search || !matched.length;
 
@@ -108,8 +109,6 @@ const RecipeField: React.FC<{
     label: o.title,
     title: o.title,
     fit: o.item.fit.fit,
-    // Beside the name, when the name does not say it.
-    backend: titleNamesBackend(o.item.variant) ? '' : o.item.variant.backend,
     verification: o.item.variant.verification
   });
 
@@ -119,7 +118,6 @@ const RecipeField: React.FC<{
         <RecipeFitBadge fit={data.fit} showText={false} />
         <span className={styles.title}>{data.title}</span>
         <span className={styles.meta}>
-          {data.backend}
           {VERIFIED.has(data.verification) && (
             <Tooltip
               title={intl.formatMessage({
@@ -150,7 +148,6 @@ const RecipeField: React.FC<{
 
   const selectOptions = [
     ...group('models.recipe.group.matched', matched),
-    ...group('models.recipe.generic', generic),
     ...(othersShown ? group('models.recipe.group.others', others) : [])
   ];
 

@@ -8,6 +8,7 @@ import { ListItem } from '../../config/types';
 import {
   MemberPlacement,
   VariantFormValues,
+  bringsOwnRouter,
   deploymentToForm,
   gpuModel
 } from './custom-recipe';
@@ -18,6 +19,8 @@ interface SaveState {
   open: boolean;
   recipe?: RecipeDetail;
   initialValues?: VariantFormValues;
+  // What the configuration cannot carry of the deployment.
+  notice?: string;
 }
 
 /**
@@ -67,6 +70,7 @@ const useSaveAsRecipe = () => {
           source: model.source,
           huggingface_repo_id: model.huggingface_repo_id,
           model_scope_model_id: model.model_scope_model_id,
+          local_path: model.local_path,
           cluster_id: model.cluster_id
         })
       ]);
@@ -76,7 +80,10 @@ const useSaveAsRecipe = () => {
       setState({
         open: true,
         recipe,
-        initialValues: deploymentToForm(model, placed)
+        initialValues: deploymentToForm(model, placed),
+        notice: bringsOwnRouter(model)
+          ? intl.formatMessage({ id: 'models.recipe.manage.ownRouterLeftOut' })
+          : undefined
       });
     } catch {
       message.error(intl.formatMessage({ id: 'common.message.fail' }));
@@ -98,6 +105,7 @@ const useSaveAsRecipe = () => {
       recipe={state.recipe}
       initialValues={state.initialValues}
       takenNames={(state.recipe?.variants || []).map((v) => v.name)}
+      notice={state.notice}
       onCancel={() => setState({ open: false })}
       onOk={handleOk}
     />

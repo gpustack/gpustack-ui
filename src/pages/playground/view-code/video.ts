@@ -84,15 +84,15 @@ export const generateCode = ({
   const curlCode = `
 ${curlPrefix}job=$(${createCommand})
 video_id=$(printf '%s' "$job" | jq -er '.id')
-status=$(printf '%s' "$job" | jq -r '.status')
-while [ "$status" != "completed" ]; do
-  case "$status" in
+job_status=$(printf '%s' "$job" | jq -r '.status')
+while [ "$job_status" != "completed" ]; do
+  case "$job_status" in
     queued|in_progress) sleep 5 ;;
     *) printf '%s\\n' "$job" >&2; exit 1 ;;
   esac
   job=$(curl --fail "${url}/$video_id" \\
     -H "Authorization: Bearer \${YOUR_GPUSTACK_API_KEY}")
-  status=$(printf '%s' "$job" | jq -r '.status')
+  job_status=$(printf '%s' "$job" | jq -r '.status')
 done
 curl --fail -L "${url}/$video_id/content" \\
   -H "Authorization: Bearer \${YOUR_GPUSTACK_API_KEY}" \\

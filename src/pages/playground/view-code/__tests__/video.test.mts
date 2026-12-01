@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
@@ -197,9 +191,11 @@ ${code}
   }
 });
 
+const hasZsh = spawnSync('zsh', ['-c', 'exit 0']).status === 0;
+
 test(
   'the video API curl example runs under zsh, where status is read-only',
-  { skip: !existsSync('/bin/zsh') },
+  { skip: !hasZsh },
   () => {
     const directory = mkdtempSync(join(tmpdir(), 'video-zsh-'));
     try {
@@ -225,7 +221,7 @@ jq() {
 }
 ${code}
 `;
-      const result = spawnSync('/bin/zsh', ['-c', script], {
+      const result = spawnSync('zsh', ['-c', script], {
         cwd: directory,
         encoding: 'utf8'
       });

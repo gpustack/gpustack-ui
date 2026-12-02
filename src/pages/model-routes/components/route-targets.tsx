@@ -78,11 +78,18 @@ const RouteItem: React.FC<TargetItemProps> = ({
   // is always: name (1) | middle plugin region | created_at (1) | operations (1).
   // Enterprise inserts plugin columns (org, quota) into the middle region.
   const columnCount = columns?.length ?? 0;
-  const middleSpan = Math.max(columnCount - 3, 1);
+  const parentKeys = new Set(
+    columns?.map((col) => col.dataIndex).filter(Boolean)
+  );
+  const useFallbackGrid = columnCount < 4 || !parentKeys.has('created_at');
+  const effectiveGridTemplate = useFallbackGrid
+    ? 'minmax(160px, 4fr) minmax(240px, 6fr) minmax(140px, 3fr) 120px'
+    : gridTemplate;
+  const middleSpan = useFallbackGrid ? 1 : Math.max(columnCount - 3, 1);
   // With ≥3 middle tracks (enterprise: org / targets / quota) give source,
   // weight and status their own tracks; source pins to the first middle track,
   // status to the last, weight absorbs whatever is between.
-  const splitMiddle = middleSpan >= 3;
+  const splitMiddle = !useFallbackGrid && middleSpan >= 3;
 
   const renderProviderSource = () => {
     const model = sourceModels.find((item: any) => {
@@ -134,8 +141,9 @@ const RouteItem: React.FC<TargetItemProps> = ({
 
   return (
     <ExpandedRowGrid
-      gridTemplate={gridTemplate}
+      gridTemplate={effectiveGridTemplate}
       prefixWidth={prefixWidth}
+      independentGrid={useFallbackGrid}
       style={{ color: 'var(--ant-color-text-secondary)' }}
     >
       <ExpandedRowGrid.Cell span={1} style={{ height: '100%', gap: 4 }}>

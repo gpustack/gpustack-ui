@@ -116,6 +116,7 @@ const useInstanceTypeColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         key: 'name',
+        hideable: false,
         minWidth: 180,
         sorter: true,
         // Prefer the friendly display name, fall back to the resource name.
@@ -272,6 +273,8 @@ const useInstanceTypeColumns = ({
         title: intl.formatMessage({ id: 'common.table.operation' }),
         dataIndex: 'operation',
         key: 'operation',
+        hideable: false,
+        resizable: false,
         width: 110,
         render: (_text: any, record: ListItem) => (
           <DropdownButtons

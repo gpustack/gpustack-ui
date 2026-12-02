@@ -1,10 +1,13 @@
 // columns.ts
 import { tableSorter } from '@/config/settings';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
-import { AutoTooltip, DropdownButtons } from '@gpustack/core-ui';
+import {
+  AutoTooltip,
+  DropdownButtons,
+  type TableColumnProps
+} from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Tag } from 'antd';
-import { ColumnsType } from 'antd/lib/table';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
 import ProviderLogo from '../components/provider-logo';
@@ -18,7 +21,7 @@ import { MaasProviderItem, ProviderModel } from '../config/types';
 const useProviderColumns = (
   handleSelect: (val: string, record: MaasProviderItem) => void,
   onCellClick?: (record: MaasProviderItem, dataIndex: string) => void
-): ColumnsType<MaasProviderItem> => {
+): TableColumnProps[] => {
   const intl = useIntl();
   const pluginCols = usePluginListColumns('maasProviders');
 
@@ -46,6 +49,7 @@ const useProviderColumns = (
       {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
+        hideable: false,
         sorter: tableSorter(1),
         minWidth: 160,
         span: 5,
@@ -55,7 +59,7 @@ const useProviderColumns = (
               <span className="text-primary">{text}</span>
             </AutoTooltip>
             {record.builtin && (
-              <Tag color="blue" style={{ marginLeft: 8 }}>
+              <Tag color="blue" style={{ marginLeft: 8, flexShrink: 0 }}>
                 BuiltIn
               </Tag>
             )}
@@ -65,20 +69,25 @@ const useProviderColumns = (
       ...pluginRendered,
       {
         title: intl.formatMessage({ id: 'providers.table.providerName' }),
-        dataIndex: ['config', 'type'],
+        dataIndex: 'config.type',
         sorter: false,
         span: 4,
         minWidth: 160,
-        render: (value: string) => (
-          <div className="flex-center gap-8">
-            <ProviderLogo provider={value} />
-            <AutoTooltip ghost minWidth={20}>
-              {maasProviderLabelMap[value]
-                ? intl.formatMessage({ id: maasProviderLabelMap[value] })
-                : value}
-            </AutoTooltip>
-          </div>
-        )
+        render: (_value: string, record: MaasProviderItem) => {
+          const providerType = record.config?.type || '';
+          return (
+            <div className="flex-center gap-8" style={{ maxWidth: '100%' }}>
+              <ProviderLogo provider={providerType} />
+              <AutoTooltip ghost minWidth={20}>
+                {maasProviderLabelMap[providerType]
+                  ? intl.formatMessage({
+                      id: maasProviderLabelMap[providerType]
+                    })
+                  : providerType}
+              </AutoTooltip>
+            </div>
+          );
+        }
       },
       {
         title: intl.formatMessage({ id: 'providers.table.models' }),
@@ -94,6 +103,7 @@ const useProviderColumns = (
         dataIndex: 'created_at',
         sorter: tableSorter(6),
         span: 3,
+        minWidth: 160,
         render: (value: string) => (
           <AutoTooltip ghost minWidth={20}>
             {dayjs(value).format('YYYY-MM-DD HH:mm:ss')}
@@ -103,8 +113,9 @@ const useProviderColumns = (
       {
         title: intl.formatMessage({ id: 'common.table.operation' }),
         dataIndex: 'operations',
-        span: 3,
-        minWidth: 120,
+        hideable: false,
+        resizable: false,
+        width: 110,
         render: (value: string, record: MaasProviderItem) => (
           <DropdownButtons
             items={setActionList(record)}

@@ -48,12 +48,23 @@ const InstanceItem: React.FC<InstanceItemProps> = ({
   // created_at, operation (last 3). The middle absorbs whatever columns sit
   // between name and replicas (cluster_id, source, any plugin column).
   const columnCount = columns?.length ?? 0;
-  const middleSpan = Math.max(columnCount - 4, 1);
+  const parentKeys = new Set(
+    columns?.map((col) => col.dataIndex).filter(Boolean)
+  );
+  const useFallbackGrid =
+    columnCount < 5 ||
+    !parentKeys.has('replicas') ||
+    !parentKeys.has('created_at');
+  const effectiveGridTemplate = useFallbackGrid
+    ? 'minmax(180px, 3fr) minmax(180px, 4fr) minmax(120px, 2fr) minmax(140px, 2fr) 120px'
+    : gridTemplate;
+  const middleSpan = useFallbackGrid ? 1 : Math.max(columnCount - 4, 1);
 
   return (
     <ExpandedRowGrid
-      gridTemplate={gridTemplate}
+      gridTemplate={effectiveGridTemplate}
       prefixWidth={prefixWidth}
+      independentGrid={useFallbackGrid}
       style={{ color: 'var(--ant-color-text-secondary)' }}
     >
       <ExpandedRowGrid.Cell span={1}>

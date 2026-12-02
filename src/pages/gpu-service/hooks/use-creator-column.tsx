@@ -17,6 +17,8 @@ type CreatorAware = {
 type CreatorColumn<T> = {
   title: string;
   key: string;
+  dataIndex: string;
+  minWidth?: number;
   ellipsis: { showTitle: false };
   render: (text: any, record: T) => React.ReactNode;
 };
@@ -69,6 +71,8 @@ const useCreatorColumn = <T extends CreatorAware>(
       {
         title: intl.formatMessage({ id: 'gpuservice.creator' }),
         key: 'creator',
+        dataIndex: 'creator',
+        minWidth: 120,
         ellipsis: { showTitle: false as const },
         render: (_text: any, record: T) => (
           <CreatorLabel record={record} users={users} />

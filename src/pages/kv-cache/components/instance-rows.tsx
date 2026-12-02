@@ -156,8 +156,17 @@ const InstanceRows: React.FC<InstanceRowsProps> = ({
   };
 
   const columnKeys = columns?.map((column) => column.dataIndex) || [];
+  const hasAllAnchors =
+    columnKeys.includes('name') &&
+    columnKeys.includes('state') &&
+    columnKeys.includes('created_at') &&
+    columnKeys.includes('operations');
+  const useFallbackGrid = !hasAllAnchors;
+  const effectiveGridTemplate = useFallbackGrid
+    ? 'minmax(180px, 3fr) minmax(120px, 2fr) minmax(140px, 2fr) 120px'
+    : gridTemplate;
   const spanBetween = (from: string, to: string) =>
-    columnKeys.indexOf(to) - columnKeys.indexOf(from) - 1;
+    useFallbackGrid ? 0 : columnKeys.indexOf(to) - columnKeys.indexOf(from) - 1;
   const nameToStatusSpan = spanBetween('name', 'state');
   const statusToCreatedSpan = spanBetween('state', 'created_at');
   const createdToActionsSpan = spanBetween('created_at', 'operations');
@@ -189,8 +198,9 @@ const InstanceRows: React.FC<InstanceRowsProps> = ({
       {instances.map((item) => (
         <ExpandedRowGrid
           key={item.id}
-          gridTemplate={gridTemplate}
+          gridTemplate={effectiveGridTemplate}
           prefixWidth={prefixWidth}
+          independentGrid={useFallbackGrid}
           style={{ color: 'var(--ant-color-text-secondary)' }}
         >
           <ExpandedRowGrid.Cell>

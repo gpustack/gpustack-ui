@@ -302,6 +302,7 @@ const KVCache: React.FC = () => {
         <div className="cache-services-table">
           <TableProvider value={{ allChildren: dataSource.dataList }}>
             <SealTable
+              tableName={PaginationKey.CacheServices}
               rowKey="id"
               emptyMinHeight="calc(100vh - 300px)"
               sortDirections={TABLE_SORT_DIRECTIONS}

@@ -441,6 +441,7 @@ const Clusters: React.FC = () => {
           }}
         >
           <SealTable
+            tableName={PaginationKey.Clusters}
             rowKey="id"
             emptyMinHeight="calc(100vh - 300px)"
             loadChildren={getWorkerPoolList}

@@ -70,6 +70,7 @@ const useServiceColumns = (
       {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
+        hideable: false,
         sorter: tableSorter(1),
         minWidth: serviceColumnMinWidths.name,
         render: (text: string, record: ListItem) => (
@@ -143,6 +144,8 @@ const useServiceColumns = (
       {
         title: intl.formatMessage({ id: 'common.table.operation' }),
         dataIndex: 'operations',
+        hideable: false,
+        resizable: false,
         minWidth: serviceColumnMinWidths.operations,
         render: (value: string, record: ListItem) => (
           <DropdownButtons

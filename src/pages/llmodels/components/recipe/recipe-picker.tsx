@@ -901,7 +901,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
                 )}
               </span>
             )}
-            <RecipeVerificationTag verification={selected.verification} />
+            <RecipeVerificationTag variant={selected} />
           </Flex>
           {selected.origin.url && (
             <a

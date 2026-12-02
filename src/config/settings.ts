@@ -47,6 +47,7 @@ export const PaginationKey = {
   Instances: 'Instances',
   InstanceTypes: 'InstanceTypes',
   CacheServices: 'CacheServices',
+  Recipes: 'Recipes',
   UsageDetails: 'UsageDetails',
   MyRequests: 'MyRequests'
 };

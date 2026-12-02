@@ -31,6 +31,7 @@ export async function queryRecipeVariants(params: {
   backend?: string;
   vendor?: string;
   verified?: boolean;
+  sort_by?: string;
 }) {
   return request<Global.PageResponse<RecipeVariantRow>>(
     `${RECIPES_API}/variants`,
@@ -59,6 +60,27 @@ export async function updateCustomRecipe(
     method: 'PUT',
     data
   });
+}
+
+/** Configurations as a recipe document, downloaded as a file. */
+export async function exportRecipes(params: {
+  variants: { recipe_id: string; name: string }[];
+}): Promise<{ data: Blob; headers: Record<string, any> }> {
+  return request(`${RECIPES_API}/export`, {
+    method: 'POST',
+    data: params,
+    responseType: 'blob',
+    getResponse: true,
+    skipErrorHandler: true
+  });
+}
+
+export async function importCustomRecipes(params: { content: string }) {
+  return request<{ created: string[]; updated: string[]; variants: number }>(
+    `${CUSTOM_RECIPES_API}/import`,
+    // What is refused is shown beside the document, not as a toast.
+    { method: 'POST', data: params, skipErrorHandler: true }
+  );
 }
 
 export async function deleteCustomRecipe(id: number) {

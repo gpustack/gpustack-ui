@@ -1,6 +1,6 @@
 import { modelsExpandKeysAtom, modelsSessionAtom } from '@/atoms/models';
 import { PageAction } from '@/config';
-import { TABLE_SORT_DIRECTIONS } from '@/config/settings';
+import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import { PageActionType } from '@/config/types';
 import useNoResourceResult from '@/pages/llmodels/hooks/use-no-resource-result';
 import { TargetStatusValueMap } from '@/pages/model-routes/config';
@@ -692,7 +692,7 @@ const Models: React.FC<ModelsProps> = ({
         alignItems: 'flex-start'
       }}
     >
-      <div style={{ flex: 1, padding: '24px' }}>
+      <div style={{ flex: 1, minWidth: 0, padding: '24px' }}>
         <PageTools
           marginTop={0}
           marginBottom={16}
@@ -742,7 +742,9 @@ const Models: React.FC<ModelsProps> = ({
           }
         ></PageTools>
         <SealTable
+          tableName={PaginationKey.Deployments}
           columns={columns}
+          scroll={{ x: true }}
           emptyMinHeight="calc(100vh - 300px)"
           sortDirections={TABLE_SORT_DIRECTIONS}
           dataSource={dataSource}

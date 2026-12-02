@@ -309,6 +309,7 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         key: 'name',
+        hideable: false,
         sorter: tableSorter(1),
         span: 5,
         render: (text: string, record: ListItem) => (
@@ -512,6 +513,8 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'common.table.operation' }),
         key: 'operation',
         dataIndex: 'operation',
+        hideable: false,
+        resizable: false,
         span: 3,
         render: (text: any, record: ListItem) => (
           <DropdownButtons

@@ -1,8 +1,12 @@
 import useCreatorColumn from '@/pages/gpu-service/hooks/use-creator-column';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
-import { AutoTooltip, DropdownButtons, StatusTag } from '@gpustack/core-ui';
+import {
+  AutoTooltip,
+  DropdownButtons,
+  StatusTag,
+  type TableColumnProps
+} from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import type { ColumnsType } from 'antd/lib/table';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
 import { rowActionList, status, StoragePhaseLabelMap } from '../config';
@@ -18,15 +22,16 @@ const useStorageColumns = ({
   handleSelect,
   storageClassList,
   sortOrder
-}: ColumnsHookProps): ColumnsType<ListItem> => {
+}: ColumnsHookProps): TableColumnProps[] => {
   const intl = useIntl();
   const pluginCols = usePluginListColumns('gpuStorage');
   const creatorCols = useCreatorColumn<ListItem>('gpuStorage');
   return useMemo(() => {
-    const pluginRendered = pluginCols.map((c) => ({
+    const pluginRendered: TableColumnProps[] = pluginCols.map((c) => ({
       title: intl.formatMessage({ id: c.titleId }),
+      dataIndex: c.key,
       key: c.key,
-      ellipsis: { showTitle: false },
+      minWidth: 120,
       render: (_text: any, record: ListItem) => c.render(record)
     }));
     return [
@@ -34,16 +39,12 @@ const useStorageColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         key: 'name',
+        hideable: false,
+        minWidth: 160,
+        span: 2,
         sorter: true,
-        ellipsis: {
-          showTitle: false
-        },
         render: (text: string, record: ListItem) => (
-          <AutoTooltip
-            ghost
-            style={{ maxWidth: 360 }}
-            title={<span>{record.displayName || text}</span>}
-          >
+          <AutoTooltip ghost title={<span>{record.displayName || text}</span>}>
             <span className="text-primary">{record.displayName || text}</span>
           </AutoTooltip>
         )
@@ -51,13 +52,15 @@ const useStorageColumns = ({
       ...pluginRendered,
       {
         title: intl.formatMessage({ id: 'common.table.type' }),
-        dataIndex: ['spec', 'type'],
+        dataIndex: 'spec.type',
         key: 'type',
+        minWidth: 120,
         sorter: false,
-        render: (value: string) => {
+        render: (_value: string, record: ListItem) => {
+          const val = record.spec?.type;
           return (
             <AutoTooltip ghost>
-              {storageClassList.find((item) => item.value === value)?.label ||
+              {storageClassList.find((item) => item.value === val)?.label ||
                 '-'}
             </AutoTooltip>
           );
@@ -65,47 +68,31 @@ const useStorageColumns = ({
       },
       {
         title: intl.formatMessage({ id: 'gpuservice.storage.capacity' }),
-        dataIndex: ['spec', 'capacity'],
+        dataIndex: 'spec.capacity',
         key: 'capacity',
+        minWidth: 110,
         sorter: false,
-        render: (value: string) => (value ? value.replace(/Gi$/, 'GB') : '-')
+        render: (_value: string, record: ListItem) => {
+          const val = record.spec?.capacity;
+          return val ? val.replace(/Gi$/, 'GB') : '-';
+        }
       },
       {
-        // A volume is created independently and keeps being metered while
-        // nothing is attached. That is intended, but without this column an
-        // idle-but-billed volume is indistinguishable from one in use, and the
-        // user cannot tell whether deleting it is safe. Every holder is listed,
-        // whatever its phase — a Stopped instance holds the volume just as a
-        // running one does, and blocks its reclaim. The phase itself is not
-        // rendered; see the cell below for why.
         title: intl.formatMessage({
           id: 'gpuservice.storage.attachedInstances'
         }),
         dataIndex: 'attachedInstances',
         key: 'attachedInstances',
+        minWidth: 160,
         sorter: false,
-        ellipsis: { showTitle: false },
         render: (_value: unknown, record: ListItem) => {
           const attached = record.attachedInstances;
-          // Nothing attached reads as an empty cell, the same dash every other
-          // column uses. This drops the distinction from "not resolved" (a
-          // server too old to send the field), which was defensive: the pair is
-          // released together, and if it ever happened the finalizer still
-          // blocks the delete with a reason naming the holder.
           if (!attached?.length) return <span>-</span>;
-          // Names only. The phase is load-bearing in exactly one case — a
-          // Stopped instance holds the volume just as a running one does — and
-          // that is where it appears: the blocked-delete message names the
-          // holder AND its phase. Here it would be "(Ready)" on nearly every
-          // row, which pushed the real content past the column's width.
-          // Drop nameless entries rather than joining a blank into the list:
-          // the name is the whole point of the column, and an unnamed holder
-          // would render as a stray comma.
           const names = attached.map((item) => item.name).filter(Boolean);
           if (!names.length) return <span>-</span>;
           const label = names.join(', ');
           return (
-            <AutoTooltip ghost style={{ maxWidth: 260 }} title={label}>
+            <AutoTooltip ghost title={label}>
               {label}
             </AutoTooltip>
           );
@@ -113,31 +100,32 @@ const useStorageColumns = ({
       },
       {
         title: intl.formatMessage({ id: 'common.table.status' }),
-        dataIndex: ['status', 'phase'],
+        dataIndex: 'status.phase',
         key: 'status',
+        minWidth: 120,
         sorter: false,
-        render: (value: string, record: ListItem) =>
-          value ? (
+        render: (_value: string, record: ListItem) => {
+          const val = record.status?.phase;
+          return val ? (
             <StatusTag
               statusValue={{
-                status: status[value],
-                text: StoragePhaseLabelMap[value] || value,
+                status: status[val],
+                text: StoragePhaseLabelMap[val] || val,
                 message: record?.status?.phaseMessage || ''
               }}
             ></StatusTag>
           ) : (
             '-'
-          )
+          );
+        }
       },
       ...creatorCols,
       {
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
         key: 'created_at',
+        minWidth: 160,
         sorter: false,
-        ellipsis: {
-          showTitle: false
-        },
         render: (text: string) => (
           <AutoTooltip ghost>
             {text ? dayjs(text).format('YYYY-MM-DD HH:mm:ss') : '-'}
@@ -148,6 +136,9 @@ const useStorageColumns = ({
         title: intl.formatMessage({ id: 'common.table.operation' }),
         key: 'operation',
         dataIndex: 'operation',
+        hideable: false,
+        resizable: false,
+        width: 110,
         render: (_text, record) => (
           <DropdownButtons
             items={rowActionList}

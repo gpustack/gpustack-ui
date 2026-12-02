@@ -6,10 +6,10 @@ import {
   DropdownButtons,
   IconFont,
   StatusTag,
-  ThemeTag
+  ThemeTag,
+  type TableColumnProps
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import type { ColumnsType } from 'antd/lib/table';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
 import {
@@ -44,15 +44,16 @@ const getKindLabel = (record: ListItem) => {
 const useStorageTypeColumns = ({
   handleSelect,
   sortOrder
-}: ColumnsHookProps): ColumnsType<ListItem> => {
+}: ColumnsHookProps): TableColumnProps[] => {
   const intl = useIntl();
   const pluginCols = usePluginListColumns('gpuStorageTypes');
   const creatorCols = useCreatorColumn<ListItem>('gpuStorageTypes');
   return useMemo(() => {
-    const pluginRendered = pluginCols.map((c) => ({
+    const pluginRendered: TableColumnProps[] = pluginCols.map((c) => ({
       title: intl.formatMessage({ id: c.titleId }),
+      dataIndex: c.key,
       key: c.key,
-      ellipsis: { showTitle: false },
+      minWidth: 120,
       render: (_text: any, record: ListItem) => c.render(record)
     }));
     return [
@@ -60,8 +61,10 @@ const useStorageTypeColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         key: 'name',
+        hideable: false,
+        minWidth: 160,
+        span: 2,
         sorter: true,
-        ellipsis: { showTitle: false },
         render: (text: string, record: ListItem) => (
           <AutoTooltip
             ghost
@@ -75,47 +78,40 @@ const useStorageTypeColumns = ({
       ...pluginRendered,
       {
         title: intl.formatMessage({ id: 'common.table.type' }),
+        dataIndex: 'kind',
         key: 'kind',
+        minWidth: 110,
         sorter: false,
         render: (_text, record) => getKindLabel(record)
       },
       {
         title: intl.formatMessage({ id: 'common.table.status' }),
-        dataIndex: ['status', 'phase'],
+        dataIndex: 'status.phase',
         key: 'status',
+        minWidth: 120,
         sorter: false,
-        render: (value: string, record: ListItem) =>
-          value ? (
+        render: (_value: string, record: ListItem) => {
+          const val = record.status?.phase;
+          return val ? (
             <StatusTag
               statusValue={{
-                status: status[value],
-                text: StorageTypePhaseLabelMap[value] || value,
+                status: status[val],
+                text: StorageTypePhaseLabelMap[val] || val,
                 message: record?.status?.phaseMessage || ''
               }}
             ></StatusTag>
           ) : (
             '-'
-          )
+          );
+        }
       },
       ...creatorCols,
-      // {
-      //   title: intl.formatMessage({ id: 'common.table.description' }),
-      //   dataIndex: 'description',
-      //   key: 'description',
-      //   sorter: false,
-      //   ellipsis: { showTitle: false },
-      //   render: (text: string) => (
-      //     <AutoTooltip ghost minWidth={20}>
-      //       {text || '-'}
-      //     </AutoTooltip>
-      //   )
-      // },
       {
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
         key: 'created_at',
+        minWidth: 160,
         sorter: false,
-        ellipsis: { showTitle: false },
         render: (text: string) => (
           <AutoTooltip ghost>
             {text ? dayjs(text).format('YYYY-MM-DD HH:mm:ss') : '-'}
@@ -126,6 +122,9 @@ const useStorageTypeColumns = ({
         title: intl.formatMessage({ id: 'common.table.operation' }),
         key: 'operation',
         dataIndex: 'operation',
+        hideable: false,
+        resizable: false,
+        width: 110,
         render: (_text, record) => (
           <DropdownButtons
             items={rowActionList}

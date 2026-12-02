@@ -14,11 +14,13 @@ import {
   DeleteModal,
   FilterBar,
   IconFont,
-  NoResult
+  NoResult,
+  Table as SealTable,
+  type TableOrder
 } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
 import useMemoizedFn from 'ahooks/lib/useMemoizedFn';
-import { Button, ConfigProvider, Input, Space, Table } from 'antd';
+import { Button, Input, Space } from 'antd';
 import _ from 'lodash';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PageBox from '../_components/page-box';
@@ -195,8 +197,11 @@ const APIKeys: React.FC = () => {
     });
   };
 
-  const renderEmpty = (type?: string) => {
-    if (type !== 'Table') return;
+  const handleTableSort = (order: TableOrder | Array<TableOrder>) => {
+    handleTableChange({}, {}, order, { action: 'sort' });
+  };
+
+  const renderEmpty = () => {
     return (
       <NoResult
         minHeight="calc(100vh - 300px)"
@@ -275,31 +280,30 @@ const APIKeys: React.FC = () => {
           handleInputChange={handleNameChange}
           rowSelection={rowSelection}
         ></FilterBar>
-        <ConfigProvider renderEmpty={renderEmpty}>
-          <Table
-            className={'scroll-table'}
-            columns={columns}
-            dataSource={dataSource.dataList}
-            rowSelection={rowSelection}
-            loading={{
-              spinning: dataSource.loading,
-              size: 'middle'
-            }}
-            sortDirections={TABLE_SORT_DIRECTIONS}
-            showSorterTooltip={false}
-            rowKey="id"
-            onChange={handleTableChange}
-            pagination={{
-              size: 'middle',
-              showSizeChanger: true,
-              pageSize: queryParams.perPage,
-              current: queryParams.page,
-              total: dataSource.total,
-              hideOnSinglePage: queryParams.perPage === 10,
-              onChange: handlePageChange
-            }}
-          ></Table>
-        </ConfigProvider>
+        <SealTable
+          tableName={PaginationKey.APIKeys}
+          columns={columns}
+          dataSource={dataSource.dataList}
+          rowSelection={rowSelection}
+          loading={dataSource.loading}
+          loadend={dataSource.loadend}
+          sortDirections={TABLE_SORT_DIRECTIONS}
+          showSorterTooltip={false}
+          rowKey="id"
+          scroll={{ x: true }}
+          onTableSort={handleTableSort}
+          empty={renderEmpty()}
+          emptyMinHeight="calc(100vh - 300px)"
+          pagination={{
+            size: 'middle',
+            showSizeChanger: true,
+            pageSize: queryParams.perPage,
+            current: queryParams.page,
+            total: dataSource.total,
+            hideOnSinglePage: queryParams.perPage === 10,
+            onChange: handlePageChange
+          }}
+        ></SealTable>
       </PageBox>
       <AddAPIKeyModal
         open={openAddModal.open}

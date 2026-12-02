@@ -660,10 +660,27 @@ const StageMonitoring = forwardRef<
                 : t('timingUnavailable')}
             </Typography.Text>
             {selected && (
-              <Typography.Text type="secondary">
-                {selected.ok.toLocaleString()} /{' '}
-                {selected.total.toLocaleString()} {t('successfulRequests')}
-              </Typography.Text>
+              <Flex align="center" gap={4}>
+                <Typography.Text type="secondary">
+                  {selected.ok.toLocaleString()} /{' '}
+                  {selected.evaluatedTotal.toLocaleString()}{' '}
+                  {t('successfulRequests')}
+                </Typography.Text>
+                {selected.cancelledAtBoundary > 0 && (
+                  <HelpTooltip
+                    label={intl.formatMessage({
+                      id: 'benchmark.detail.requests.samplingCancelled'
+                    })}
+                    content={intl.formatMessage(
+                      { id: 'benchmark.detail.requests.samplingCancelledTip' },
+                      {
+                        count: selected.cancelledAtBoundary,
+                        total: selected.total
+                      }
+                    )}
+                  />
+                )}
+              </Flex>
             )}
           </Flex>
           <Space wrap size={4} className={styles.actions}>

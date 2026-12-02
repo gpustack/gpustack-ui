@@ -149,6 +149,31 @@ const render = (rows: any[]) =>
     })
   );
 
+test('primary result uses evaluated requests for its success credential', () => {
+  detail = {
+    auto_tune: true,
+    load_type: 'concurrency',
+    slo_avg_ttft_ms: 500,
+    recommended_rate: 16,
+    peak_rate: 16
+  };
+  const html = render([
+    {
+      ...row(16, 1000),
+      request_total: 65,
+      request_successful: 54,
+      request_errored: 0,
+      request_incomplete: 11,
+      raw_metrics: {
+        termination: { reason: 'min_requests', cancelled_at_boundary: 11 }
+      }
+    }
+  ]);
+  assert.match(html, /100%/);
+  assert.doesNotMatch(html, /83\.1%/);
+  assert.match(html, /54 of 54 requests succeeded/);
+});
+
 test('SLO boundary preserves the exact next measured fractional request rate', () => {
   detail = {
     load_type: 'fixed_rate',
@@ -221,6 +246,34 @@ test('boundary copy preserves a near-threshold success-rate failure', () => {
   assert.match(
     dom.window.document.querySelector('.slo-boundary')?.textContent || '',
     /Success rate 94\.99% is below 95\.00%/
+  );
+  dom.window.close();
+});
+
+test('boundary success-rate failure excludes verified sampling cancellations', () => {
+  detail = {
+    load_type: 'concurrency',
+    recommended_rate: 16,
+    slo_avg_ttft_ms: 500
+  };
+  const dom = new requireForTest.JSDOM(
+    render([
+      row(16, 1000),
+      {
+        ...row(32, 2000),
+        request_total: 65,
+        request_successful: 50,
+        request_errored: 4,
+        request_incomplete: 11,
+        raw_metrics: {
+          termination: { reason: 'min_requests', cancelled_at_boundary: 11 }
+        }
+      }
+    ])
+  );
+  assert.match(
+    dom.window.document.querySelector('.slo-boundary')?.textContent || '',
+    /Success rate 93% is below 95%/
   );
   dom.window.close();
 });
@@ -748,6 +801,97 @@ test('an unmet SLO has no primary card fabricated from its throughput peak', () 
   const html = render([row(4, 4000, 100), row(8, 5000, 200)]);
   assert.match(html, /No measured point met the SLO/);
   assert.doesNotMatch(html, /5,000|4,000/);
+});
+
+test('a fixed-rate shortfall is distinct from missing the latency SLO', () => {
+  detail = {
+    auto_tune: true,
+    load_type: 'fixed_rate',
+    recommended_rate: null,
+    slo_met_rate: null,
+    peak_rate: 100,
+    slo_avg_ttft_ms: 500,
+    validity: {
+      primary_point: null,
+      warnings: [
+        {
+          code: 'slo_rate_not_sustained',
+          params: { offered: 100, achieved: 10 }
+        }
+      ]
+    }
+  };
+  const html = render([{ ...row(100, 4000), requests_per_second_mean: 10 }]);
+
+  assert.match(html, /No sustained request rate was verified within the SLO/);
+  assert.doesNotMatch(html, /No measured point met the SLO|class="hero"/);
+});
+
+test('an excluded higher target does not replace a lower verified SLO recommendation', () => {
+  detail = {
+    auto_tune: true,
+    load_type: 'fixed_rate',
+    recommended_rate: 8,
+    slo_met_rate: 8,
+    peak_rate: 100,
+    slo_avg_ttft_ms: 500,
+    validity: {
+      primary_point: { input_tokens: null, sequence: 0, rate: 8 },
+      slo_boundary_located: false,
+      warnings: [
+        {
+          code: 'slo_rate_not_sustained',
+          params: { offered: 16, achieved: 10 }
+        }
+      ]
+    }
+  };
+  for (const higherPointTtft of [100, 600]) {
+    const html = render([
+      { ...row(8, 400), requests_per_second_mean: 8 },
+      { ...row(16, 500), requests_per_second_mean: 10 },
+      { ...row(100, 4000, higherPointTtft), requests_per_second_mean: 10 }
+    ]);
+
+    assert.match(html, /class="v">8</);
+    assert.doesNotMatch(
+      html,
+      /Nothing above this was ever measured|All measured points met the SLO|First failing load/
+    );
+  }
+});
+
+test('a shortfall report shows a first SLO breach only when it matches the verified bracket', () => {
+  detail = {
+    auto_tune: true,
+    load_type: 'fixed_rate',
+    recommended_rate: 8,
+    slo_met_rate: 8,
+    slo_avg_ttft_ms: 500,
+    validity: {
+      primary_point: { input_tokens: null, sequence: 0, rate: 8 },
+      slo_boundary_located: true,
+      slo_bracket: [8, 100],
+      warnings: [
+        {
+          code: 'slo_rate_not_sustained',
+          params: { offered: 16, achieved: 10 }
+        }
+      ]
+    }
+  };
+  const baseline = { ...row(8, 400), requests_per_second_mean: 8 };
+  const shortfall = { ...row(16, 500), requests_per_second_mean: 10 };
+  const breach = { ...row(100, 4000, 600), requests_per_second_mean: 100 };
+  assert.match(render([baseline, shortfall, breach]), /First failing load/);
+  const earlierBreach = {
+    ...row(32, 600, 600),
+    requests_per_second_mean: 10
+  };
+  assert.doesNotMatch(
+    render([baseline, shortfall, earlierBreach, breach]),
+    /First failing load/
+  );
 });
 
 test('an unmatched non-null primary descriptor waits for its stage without reporting an unmet SLO', () => {

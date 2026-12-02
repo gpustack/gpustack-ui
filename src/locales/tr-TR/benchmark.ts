@@ -167,6 +167,8 @@ export default {
   'benchmark.detail.result.measured': 'Ölçüm sonucu',
   'benchmark.detail.result.currentMeasured': 'Güncel ölçüm sonucu',
   'benchmark.detail.result.noSloPoint': 'Ölçülen hiçbir nokta SLO’yu sağlamadı',
+  'benchmark.detail.result.noSustainedSloRate':
+    'Ölçülen hiçbir noktada SLO karşılanırken hedef istek hızı sürdürülemedi',
   'benchmark.detail.result.boundaryLocated': 'SLO sınırı bulundu',
   'benchmark.detail.result.boundaryUnknown':
     'Daha yüksek SLO sınırı bulunamadı',
@@ -413,6 +415,8 @@ export default {
     'Eğriye güvenmek için çok az ölçülen nokta var — sınırları / bütçeyi kontrol edin.',
   'benchmark.detail.validity.sloNeverMet':
     'Gecikme hedeflerini karşılayan hiçbir ölçüm noktası yok — sunucu bu SLO için çok yavaş; hedefleri düşürün veya dağıtımı değiştirin.',
+  'benchmark.detail.validity.sloRateNotSustained':
+    'Hedef istek hızı {offered} req/s, ortalama tamamlanma hızı {achieved} req/s idi. Bu nokta gecikme ve başarı hedeflerini karşıladı, ancak hedef hız sürdürülemediği için SLO kapasitesi hesabına katılmadı.',
   'benchmark.detail.validity.sloNotBinding':
     'SLO sınırı bulunamadı. En yüksek ölçülen yük gecikme hedeflerini karşılarken arama {rate} yakınındaki verim platosunda durdu. Uygun aralık ve bütçe içinde SLO aramasını sürdürün.',
   'benchmark.detail.validity.notSaturated':
@@ -443,6 +447,9 @@ export default {
   'benchmark.detail.requests.total': 'Toplam İstek',
   'benchmark.detail.requests.success': 'Başarılı İstekler',
   'benchmark.detail.requests.failed': 'Başarısız İstekler',
+  'benchmark.detail.requests.samplingCancelled': 'Örnekleme iptalleri',
+  'benchmark.detail.requests.samplingCancelledTip':
+    'Örnekleme hedefine ulaşıldığında {count} istek iptal edildi ve başarı oranından çıkarıldı. Ölçülen istek sayısı: {total}.',
   'benchmark.detail.requests.incomplete': 'Tamamlanmamış İstekler',
   'benchmark.detail.requests.concurrency': 'Gerçekleşen eşzamanlılık Ort.',
   'benchmark.detail.requests.concurrency.max': 'Gerçekleşen eşzamanlılık Maks.',

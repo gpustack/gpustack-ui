@@ -245,6 +245,7 @@ export const genBenchmarkName = (model?: string, profile?: string): string => {
 export const VALIDITY_MESSAGE_KEY: Record<string, string> = {
   throughput_decline: 'benchmark.detail.validity.throughputDecline',
   slo_never_met: 'benchmark.detail.validity.sloNeverMet',
+  slo_rate_not_sustained: 'benchmark.detail.validity.sloRateNotSustained',
   slo_not_binding: 'benchmark.detail.validity.sloNotBinding',
   not_saturated: 'benchmark.detail.validity.notSaturated',
   budget_exhausted: 'benchmark.detail.validity.budgetExhausted',

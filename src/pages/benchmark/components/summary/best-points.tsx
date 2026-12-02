@@ -286,11 +286,18 @@ const BestPoints: React.FC<BestPointsProps> = ({ points, onSelect }) => {
 
   const best = points.find((p) => p.isBest);
   const hasSlo = hasSloTargets(detailData);
+  const hasRateShortfall = detailData?.validity?.warnings?.some(
+    (warning) => warning.code === 'slo_rate_not_sustained'
+  );
   if (!best) {
     const awaitingPrimary = getPrimaryResultRate(detailData) != null;
     return hasSlo && points.length > 0 && !awaitingPrimary && !isLive ? (
       <Flex className={styles.wrapper} role="status">
-        {t('benchmark.detail.result.noSloPoint')}
+        {t(
+          hasRateShortfall
+            ? 'benchmark.detail.result.noSustainedSloRate'
+            : 'benchmark.detail.result.noSloPoint'
+        )}
       </Flex>
     ) : null;
   }
@@ -304,7 +311,7 @@ const BestPoints: React.FC<BestPointsProps> = ({ points, onSelect }) => {
       : 'benchmark.table.best.unit.rate'
   );
   const bracket = detailData?.validity?.slo_bracket;
-  const okRate = best.total > 0 ? best.ok / best.total : null;
+  const okRate = best.successRate;
   const okPct = okRate == null ? null : round(okRate * 100, 1);
   const configured = configuredSloMetrics(
     best,
@@ -419,33 +426,39 @@ const BestPoints: React.FC<BestPointsProps> = ({ points, onSelect }) => {
   const failureText = (m: (typeof failed)[number]) =>
     `${m.label}: ${failureValue(m)}`;
   const successComparison =
-    boundary.successFailed && boundary.point && boundary.point.total > 0
+    boundary.successFailed && boundary.point?.successRate != null
       ? formatThresholdComparison(
-          (boundary.point.ok / boundary.point.total) * 100,
+          boundary.point.successRate * 100,
           SLO_SUCCESS_FLOOR * 100
         )
       : null;
   const boundaryLocated = detailData?.validity?.slo_boundary_located === true;
-  const capacityHint =
-    hasSlo && !isLive ? (
-      <>
-        {t(
-          boundaryLocated
-            ? 'benchmark.detail.slo.capacity.locatedHint'
-            : 'benchmark.detail.slo.capacity.floorHint'
-        )}
-        {boundaryLocated && bracket?.[0] != null && bracket?.[1] != null && (
-          <>
-            {' '}
-            {t('benchmark.detail.result.boundaryPair', {
-              pass: fmtLoad(bracket[0]),
-              fail: fmtLoad(bracket[1]),
-              unit: loadUnit
-            })}
-          </>
-        )}
-      </>
-    ) : undefined;
+  const showSloBoundary =
+    hasSlo && !isLive && (!hasRateShortfall || boundaryLocated);
+  // An observed latency breach at a shortfall point cannot validate its load.
+  const showBoundaryDetail =
+    showSloBoundary &&
+    (!hasRateShortfall ||
+      (boundary.point != null && boundary.point.load === bracket?.[1]));
+  const capacityHint = showSloBoundary ? (
+    <>
+      {t(
+        boundaryLocated
+          ? 'benchmark.detail.slo.capacity.locatedHint'
+          : 'benchmark.detail.slo.capacity.floorHint'
+      )}
+      {boundaryLocated && bracket?.[0] != null && bracket?.[1] != null && (
+        <>
+          {' '}
+          {t('benchmark.detail.result.boundaryPair', {
+            pass: fmtLoad(bracket[0]),
+            fail: fmtLoad(bracket[1]),
+            unit: loadUnit
+          })}
+        </>
+      )}
+    </>
+  ) : undefined;
 
   const statisticItems = stats.map((s) => (
     <div className="stat" key={s.k}>
@@ -566,12 +579,12 @@ const BestPoints: React.FC<BestPointsProps> = ({ points, onSelect }) => {
             <span>
               {t('benchmark.detail.reason.requestsSucceeded', {
                 ok: best.ok,
-                total: best.total
+                total: best.evaluatedTotal
               })}
             </span>
           </Flex>
         )}
-        {hasSlo && !isLive && (
+        {showBoundaryDetail && (
           <Flex vertical gap={4} className="why slo-boundary" role="note">
             {boundary.point ? (
               <>

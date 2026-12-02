@@ -1,6 +1,9 @@
 import _ from 'lodash';
 import { BenchmarkResultItem } from '../../config/types';
-import { getPrimaryResultRate } from '../../utils/primary-result';
+import {
+  getPrimaryResultRate,
+  isSloCapacityPoint
+} from '../../utils/primary-result';
 import { requestAccounting } from '../../utils/request-accounting';
 import {
   StageStatistic,
@@ -179,8 +182,7 @@ export interface StagePoint {
   sloPass: boolean | null;
 }
 
-export const isSloCapacityPoint = (point: StagePoint): boolean =>
-  point.isBest && point.sloPass === true;
+export { isSloCapacityPoint };
 
 /**
  * Below this sample count the tail percentiles are not an estimate, they are one or

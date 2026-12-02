@@ -21,6 +21,7 @@ mock.method(
 after(() => mock.restoreAll());
 
 const translations = (messages as any).default ?? messages;
+let locale = 'zh-CN';
 let tooltipProps: any[] = [];
 mock.module('antd', {
   namedExports: {
@@ -37,6 +38,7 @@ mock.module('antd', {
 mock.module('@umijs/max', {
   namedExports: {
     useIntl: () => ({
+      locale,
       formatMessage: ({ id }: any, values: any = {}) =>
         Object.entries(values).reduce(
           (s, [k, v]) => s.replaceAll(`{${k}}`, String(v)),
@@ -92,6 +94,33 @@ test('fixed-rate SLO shortfall warning explains the two rates and capacity exclu
   assert.match(body, /目标请求率为 100 req\/s，实际完成率为 10 req\/s/);
   assert.match(body, /达到延迟和成功率要求.*未计入 SLO 容量/);
   dom.window.close();
+});
+
+test('fixed-rate SLO warning rounds only the achieved rate in the active locale', () => {
+  reset();
+  detail.load_type = 'fixed_rate';
+  locale = 'ru-RU';
+  try {
+    for (const [offered, achieved, formatted] of [
+      [100, 10.127846, '10,13'],
+      [0.001, 0.000123456, '0']
+    ] as const) {
+      detail.validity.warnings = [
+        { code: 'slo_rate_not_sustained', params: { offered, achieved } }
+      ];
+      const dom = render();
+      assert.ok(
+        dom.window.document
+          .querySelector('li')
+          ?.textContent?.includes(
+            `目标请求率为 ${offered} req/s，实际完成率为 ${formatted} req/s`
+          )
+      );
+      dom.window.close();
+    }
+  } finally {
+    locale = 'zh-CN';
+  }
 });
 
 test('actual warning shows recorded rule parameters without repeating the main capacity and exposes hover/focus evidence', () => {

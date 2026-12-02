@@ -1,5 +1,10 @@
+import type { BenchmarkDetail } from '../../config/detail-types';
 import type { BenchmarkPhase } from '../../config/monitoring-types';
 import { chronologicalPoints, phaseForPoint } from '../../utils/monitoring';
+import {
+  hasSloRateShortfall,
+  isSloCapacityPoint
+} from '../../utils/primary-result';
 import type { StagePoint } from './metrics';
 
 export type PointView = 'load' | 'process';
@@ -87,15 +92,28 @@ export const searchGroups = (
 
 export const pointFindings = (
   points: StagePoint[],
-  selected?: StagePoint | null
+  selected?: StagePoint | null,
+  validity?: BenchmarkDetail['validity']
 ) => {
   const cohort = loadOrderedPoints(
     points.filter((p) => !selected || sameWorkload(p, selected))
   );
-  const capacity = cohort.filter((p) => p.sloPass === true).at(-1);
+  const hasRateShortfall = hasSloRateShortfall(validity);
+  const capacity = hasRateShortfall
+    ? cohort.find(isSloCapacityPoint)
+    : cohort.filter((p) => p.sloPass === true).at(-1);
+  const verifiedBreach =
+    validity?.slo_boundary_located === true
+      ? validity.slo_bracket?.[1]
+      : undefined;
   const breach =
     capacity &&
-    cohort.find((p) => p.load > capacity.load && p.sloPass === false);
+    cohort.find(
+      (p) =>
+        p.load > capacity.load &&
+        p.sloPass === false &&
+        (!hasRateShortfall || p.load === verifiedBreach)
+    );
   const peak =
     cohort.find((p) => p.isPeak) ||
     cohort

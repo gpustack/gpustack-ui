@@ -513,7 +513,11 @@ const useColumnSettings = (options: {
           );
         }
         const msgs = warnings.map((warning) => {
-          const presentation = getValidityWarningPresentation(warning, v);
+          const presentation = getValidityWarningPresentation(
+            warning,
+            v,
+            intl.locale
+          );
           return intl.formatMessage(
             { id: presentation.messageId },
             presentation.params as Record<string, string | number>

@@ -16,7 +16,8 @@ const ValidityAlert: React.FC = () => {
   const warnings = validity.warnings.map((warning, index) => {
     const { messageId, params, evidence } = getValidityWarningPresentation(
       warning,
-      validity
+      validity,
+      intl.locale
     );
     return (
       <li key={index}>

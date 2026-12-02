@@ -91,7 +91,7 @@ export default function StageTimeline({
     return groups;
   }, []);
   const multipleWorkloads = loadGroups.length > 1;
-  const findings = pointFindings(points, selected);
+  const findings = pointFindings(points, selected, detailData?.validity);
   const ordered =
     view === 'load'
       ? loadOrderedPoints(points)
@@ -134,7 +134,7 @@ export default function StageTimeline({
   const card = (point: StagePoint) => {
     const range = exactRange(phaseForPoint(point, phases));
     const number = measurementNumber(point, phases);
-    const localFindings = pointFindings(points, point);
+    const localFindings = pointFindings(points, point, detailData?.validity);
     const designation =
       point.id === baselineId
         ? 'baseline'

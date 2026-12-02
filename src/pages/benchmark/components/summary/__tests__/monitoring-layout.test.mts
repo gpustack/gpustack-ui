@@ -574,6 +574,63 @@ test('point navigation keeps measured time in metadata while sorting by load', (
   assert.doesNotMatch(missing, /width:50%/);
 });
 
+test('stage timeline does not advertise excluded SLO rates in cards or shortcuts', async () => {
+  const { JSDOM } = await import('jsdom');
+  const originalDetail = detail;
+  detail = {
+    load_type: 'fixed_rate',
+    auto_tune: true,
+    slo_p99_ttft_ms: 600,
+    validity: {
+      warnings: [{ code: 'slo_rate_not_sustained' }],
+      slo_boundary_located: false,
+      slo_bracket: [8, 100]
+    }
+  };
+  const points = [8, 16, 100].map((load, sequence) => ({
+    id: sequence + 1,
+    load,
+    isBest: load === 8,
+    sloPass: load < 100,
+    ttftP99: load < 100 ? 500 : 700,
+    raw: { sequence, input_tokens: null, rate: load }
+  }));
+  const render = (items: typeof points) =>
+    renderToStaticMarkup(
+      createElement(StageTimeline, {
+        points: items,
+        selectedId: items.at(-1)?.id,
+        onSelect() {},
+        data: data()
+      } as any)
+    );
+  try {
+    const single = render([points[1]]);
+    assert.doesNotMatch(
+      single,
+      /Highest measured SLO pass|data-kind="capacity"/
+    );
+
+    const dom = new JSDOM(render(points));
+    try {
+      const doc = dom.window.document;
+      assert.equal(
+        doc.querySelector('[data-kind="capacity"]')?.closest('button')?.id,
+        'benchmark-stage-1'
+      );
+      assert.equal(doc.querySelector('[data-kind="breach"]'), null);
+      const shortcut = [...doc.querySelectorAll('button')].find((button) =>
+        button.textContent?.startsWith('Highest measured SLO pass')
+      );
+      assert.equal(shortcut?.querySelector('strong')?.textContent, '8');
+    } finally {
+      dom.window.close();
+    }
+  } finally {
+    detail = originalDetail;
+  }
+});
+
 test('point navigation separates stage, load and verdict without a reordered time axis', async () => {
   const { JSDOM } = await import('jsdom');
   const source = data();

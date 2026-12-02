@@ -77,7 +77,8 @@ mock.module('@gpustack/core-ui', {
     IconFont: empty,
     NoResult: empty,
     PageTools: empty,
-    Table: ({ renderChildren }: any) => renderChildren([], { parent: {} }),
+    Table: ({ renderChildren }: any) =>
+      renderChildren?.([], { parent: {} }) ?? null,
     useBodyScroll: () => ({}),
     useExpandedRowKeys: () => ({ expandedRowKeys: [] }),
     useTableRowSelection: () => ({ selectedRowKeys: [] })

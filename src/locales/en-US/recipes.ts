@@ -17,7 +17,10 @@ export default {
   'models.recipe.verification.upstream-verified': 'Verified upstream',
   'models.recipe.verification.upstream-supported': 'Supported upstream',
   'models.recipe.verification.upstream-provided': 'Provided upstream',
-  'models.recipe.verification.gpustack-verified': 'Verified by GPUStack',
+  'models.recipe.verification.gpustack-verified': 'GPUStack verified',
+  'models.recipe.verification.upstream-verified.by': '{upstream} verified',
+  'models.recipe.verification.upstream-supported.by': '{upstream} supported',
+  'models.recipe.verification.upstream-provided.by': '{upstream} provided',
   'models.recipe.features': 'Features',
   'models.recipe.notes': 'Notes',
   'models.recipe.apply': 'Apply',
@@ -72,12 +75,11 @@ export default {
   'models.recipe.offHardwareWorkers':
     'Fewer than {workers} workers have {hardware}; untested on this cluster.',
   'models.catalog.view.models': 'Models',
-  'models.catalog.view.recipes': 'Deployment Recipes',
+  'models.catalog.view.recipes': 'Recipes',
   'models.recipe.manage.model': 'Model',
-  'models.recipe.manage.repo': 'Repository',
   'models.recipe.manage.modelName': 'Model Name',
   'models.recipe.manage.modelNameTips':
-    "Enter an existing model's name to add the configuration to it, or a new name for a new model. A new model is listed in Deployment Recipes only; to show it in the Model Catalog, add it through a Catalog Source. The model that already has this variant is filled in; models built the same way, such as the one a fine-tune was trained from, are suggested.",
+    "Enter an existing model's name to add the configuration to it, or a new name for a new model. A new model is listed in Recipes only; to show it in the Model Catalog, add it through a Catalog Source. The model that already has this variant is filled in; models built the same way, such as the one a fine-tune was trained from, are suggested.",
   'models.recipe.manage.alike': 'Built alike',
   'models.recipe.manage.localPathTips':
     "The model's directory on the server or a worker. Its config.json is read from there instead of the hub to identify the model, so a cluster without internet access recognizes deployments from a local path as this model.",
@@ -92,8 +94,10 @@ export default {
   'models.recipe.manage.version.atLeast': 'At least',
   'models.recipe.manage.version.exactly': 'Exactly',
   'models.recipe.manage.card': 'Specific GPU',
-  'models.recipe.manage.vendor': 'Vendor',
+  'models.recipe.manage.vendor': 'GPU vendor',
   'models.recipe.manage.gpuModel': 'GPU model',
+  'models.recipe.manage.gpuModelTips':
+    'The model in the GPU name, without the vendor. H200 also matches H200 NVL and H200-SXM, but not H20.',
   'models.recipe.manage.gpuCount': 'GPUs per worker',
   'models.recipe.manage.workerCount': 'Workers',
   'models.recipe.manage.features': 'Features on by default',
@@ -120,6 +124,11 @@ export default {
   'models.recipe.manage.ownRouterLeftOut':
     'The router this deployment brings, its backend, image or command, is not kept: a configuration adds its parameters and environment variables to the router GPUStack runs for the PD mode.',
   'models.recipe.manage.saveFromDeployment': 'Save as Recipe',
+  'models.recipe.manage.exportTips': 'Select the configurations to export',
+  'models.recipe.manage.import.tips':
+    "A recipe document, as Export YAML writes it. Each configuration is added to its model's custom recipe; one with the name of a configuration the model already has replaces it.",
+  'models.recipe.manage.import.empty': 'Upload or paste a recipe document',
+  'models.recipe.manage.import.done': 'Imported {count} configurations',
   'models.recipe.generic': 'Any model',
   'models.recipe.generic.tips':
     'Configurations written for any model: they set the backend, version and parameters, and keep the model the deployment names.',

@@ -30,7 +30,7 @@ const variant = (overrides: Partial<RecipeVariant> = {}) =>
       id: 'h200',
       label: 'H200',
       vendor: 'nvidia',
-      gpu_names: ['H200*'],
+      gpu_names: ['H200', 'H200 *', 'H200-*'],
       gpu_count: 2
     },
     backend_parameters: ['--max-num-seqs=64'],
@@ -66,7 +66,7 @@ test('a configuration survives the drawer unchanged', () => {
       id: 'h200',
       label: 'H200',
       vendor: 'nvidia',
-      gpu_names: ['H200*'],
+      gpu_names: ['H200', 'H200 *', 'H200-*'],
       gpu_count: 2
     },
     backend_parameters: ['--max-num-seqs=64'],
@@ -345,4 +345,11 @@ test('a configuration for any model names no checkpoint or feature', () => {
   assert.deepEqual(stored.features, []);
   assert.deepEqual(stored.default_features, []);
   assert.deepEqual(stored.backend_parameters, ['--max-num-seqs=64']);
+});
+
+test('a GPU model typed with its vendor is written as the bare model', () => {
+  const form = { ...variantToForm(variant()), gpu_label: ' NVIDIA H20 ' };
+  const { hardware } = formToVariant(form, []);
+  assert.equal(hardware?.label, 'H20');
+  assert.deepEqual(hardware?.gpu_names, ['H20', 'H20 *', 'H20-*']);
 });

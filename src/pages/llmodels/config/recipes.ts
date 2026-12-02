@@ -278,6 +278,7 @@ export const RecipeFitRank: Record<RecipeFit, number> = {
 
 export const RecipeSourceLabels: Record<string, string> = {
   'vllm-recipes': 'vLLM Recipes',
+  'vllm-omni': 'vLLM-Omni Recipes',
   'sgl-cookbook': 'SGLang Cookbook'
 };
 
@@ -653,6 +654,31 @@ export const variantTitle = (variant: RecipeVariant, format: FormatMessage) =>
   [...titleHead(variant, format), ...titleTail(variant, format)].join(
     TITLE_SEPARATOR
   );
+
+// The project an upstream's mark is given by, per the source it came from.
+const UPSTREAM_PROJECTS: Record<string, string> = {
+  'vllm-recipes': 'vLLM',
+  'vllm-omni': 'vLLM-Omni',
+  'sgl-cookbook': 'SGLang'
+};
+
+/**
+ * Who has run a configuration as written, naming the upstream project, e.g.
+ * "vLLM verified"; an upstream not known by name is said to be upstream.
+ */
+export const verificationLabel = (
+  variant: Pick<RecipeVariant, 'verification' | 'origin'>,
+  format: FormatMessage
+) => {
+  const project = UPSTREAM_PROJECTS[variant.origin?.source];
+  if (project && variant.verification.startsWith('upstream-')) {
+    return format(
+      { id: `models.recipe.verification.${variant.verification}.by` },
+      { upstream: project }
+    );
+  }
+  return format({ id: `models.recipe.verification.${variant.verification}` });
+};
 
 /**
  * The feature switches a variant starts with: on for the features its upstream

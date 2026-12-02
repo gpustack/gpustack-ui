@@ -13,7 +13,8 @@ import {
   RecipeFit,
   RecipeOptionItem,
   optionKey,
-  variantTitle
+  variantTitle,
+  verificationLabel
 } from '../../config/recipes';
 import { RecipeFitBadge } from './fit-badge';
 
@@ -109,7 +110,8 @@ const RecipeField: React.FC<{
     label: o.title,
     title: o.title,
     fit: o.item.fit.fit,
-    verification: o.item.variant.verification
+    verification: o.item.variant.verification,
+    verifiedBy: verificationLabel(o.item.variant, intl.formatMessage)
   });
 
   const renderOption = (data: ReturnType<typeof toOption>) => {
@@ -119,11 +121,7 @@ const RecipeField: React.FC<{
         <span className={styles.title}>{data.title}</span>
         <span className={styles.meta}>
           {VERIFIED.has(data.verification) && (
-            <Tooltip
-              title={intl.formatMessage({
-                id: `models.recipe.verification.${data.verification}`
-              })}
-            >
+            <Tooltip title={data.verifiedBy}>
               <CheckCircleFilled
                 className={styles.verified}
                 style={{ marginInlineStart: 6 }}

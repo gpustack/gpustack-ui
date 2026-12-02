@@ -1,5 +1,18 @@
+import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
+import {
+  downloadFile,
+  filenameFromDisposition,
+  readResponseError
+} from '@/utils/download-stream';
 import { SearchOutlined } from '@ant-design/icons';
-import { DropdownButtons, icons } from '@gpustack/core-ui';
+import {
+  DropdownButtons,
+  Table as SealTable,
+  icons,
+  useTableRowSelection,
+  type TableColumnProps,
+  type TableOrder
+} from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
 import {
   Button,
@@ -9,7 +22,6 @@ import {
   Modal,
   Select,
   Space,
-  Table,
   Tag,
   Tooltip,
   message
@@ -18,6 +30,7 @@ import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   deleteCustomRecipe,
+  exportRecipes,
   queryCustomRecipes,
   queryRecipe,
   queryRecipeVariants,
@@ -34,7 +47,8 @@ import {
   RecipeVendorLabels,
   TITLE_SEPARATOR,
   titleTail,
-  variantTitle
+  variantTitle,
+  verificationLabel
 } from '../../config/recipes';
 import {
   VariantFormValues,
@@ -44,6 +58,7 @@ import {
   variantToForm,
   withoutVariant
 } from './custom-recipe';
+import ImportRecipesModal from './import-recipes-modal';
 import RecipeVariantDrawer, { emptyVariantForm } from './recipe-variant-drawer';
 import { saveCustomVariant } from './save-variant';
 
@@ -58,6 +73,24 @@ interface Filters {
   vendor?: string;
   verified: boolean;
 }
+
+interface Sort {
+  field?: string;
+  order?: 'ascend' | 'descend' | null;
+}
+
+const sortBy = ({ field, order }: Sort) =>
+  field && order ? `${order === 'descend' ? '-' : ''}${field}` : undefined;
+
+// A row's key, which names the configuration to export: recipe ids are
+// repositories, which hold no "::".
+const KEY_SEPARATOR = '::';
+const rowKey = (row: RecipeVariantRow) =>
+  `${row.recipe_id}${KEY_SEPARATOR}${row.variant.name}`;
+const refOf = (key: React.Key) => {
+  const [recipeId, ...name] = String(key).split(KEY_SEPARATOR);
+  return { recipe_id: recipeId, name: name.join(KEY_SEPARATOR) };
+};
 
 interface DrawerState {
   open: boolean;
@@ -92,14 +125,42 @@ const RecipesView: React.FC<{
   });
   const [records, setRecords] = useState<CustomRecipeRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  // Set once the first listing lands, so the table shows no empty state
+  // before it.
+  const [loadend, setLoadend] = useState(false);
   const [drawer, setDrawer] = useState<DrawerState>({ open: false });
+  const [sort, setSort] = useState<Sort>({});
+  const rowSelection = useTableRowSelection();
+  const selected = rowSelection.selectedRowKeys;
+  const [importing, setImporting] = useState(false);
   // Only the newest listing may land: a slower, older one would show what
   // the filters no longer ask for.
   const requestRef = useRef(0);
 
   const index = useMemo(() => customVariantIndex(records), [records]);
+  // The table reads each row's key off the row itself.
+  const tableRows = useMemo(
+    () => rows.map((row) => ({ ...row, key: rowKey(row) })),
+    [rows]
+  );
 
-  const load = async (nextPage = page, nextFilters = filters) => {
+  const handleTableSort = (order: TableOrder | Array<TableOrder>) => {
+    const {
+      columnKey,
+      field,
+      order: direction
+    } = Array.isArray(order) ? order[0] || { order: null } : order;
+    const next = { field: columnKey || field, order: direction };
+    setSort(next);
+    setPage(1);
+    load(1, filters, next);
+  };
+
+  const load = async (
+    nextPage = page,
+    nextFilters = filters,
+    nextSort = sort
+  ) => {
     const requestId = ++requestRef.current;
     setLoading(true);
     try {
@@ -111,7 +172,8 @@ const RecipesView: React.FC<{
           source: nextFilters.source,
           backend: nextFilters.backend,
           vendor: nextFilters.vendor,
-          verified: nextFilters.verified || undefined
+          verified: nextFilters.verified || undefined,
+          sort_by: sortBy(nextSort)
         }),
         canManage ? queryCustomRecipes() : Promise.resolve({ items: [] })
       ]);
@@ -124,6 +186,7 @@ const RecipesView: React.FC<{
     } finally {
       if (requestId === requestRef.current) {
         setLoading(false);
+        setLoadend(true);
       }
     }
   };
@@ -150,6 +213,24 @@ const RecipesView: React.FC<{
     load(1, next);
   };
 
+  const handleExport = async (keys: React.Key[]) => {
+    try {
+      const { data, headers } = await exportRecipes({
+        variants: keys.map(refOf)
+      });
+      downloadFile(
+        data,
+        filenameFromDisposition(headers?.['content-disposition']) ||
+          'recipes.yaml'
+      );
+    } catch (error) {
+      const detail = await readResponseError(error);
+      message.error(
+        detail || intl.formatMessage({ id: 'common.message.downloadFailed' })
+      );
+    }
+  };
+
   const sourceLabel = (source: string) =>
     RecipeSourceLabels[source] ||
     intl.formatMessage({
@@ -166,6 +247,8 @@ const RecipesView: React.FC<{
     });
     message.success(intl.formatMessage({ id: 'common.message.success' }));
     setDrawer({ open: false });
+    // A configuration renamed is no longer the one selected.
+    rowSelection.clearSelections();
     await load();
   };
 
@@ -185,6 +268,7 @@ const RecipesView: React.FC<{
           await deleteCustomRecipe(record.id);
         }
         message.success(intl.formatMessage({ id: 'common.message.success' }));
+        rowSelection.clearSelections();
         await load();
       }
     });
@@ -245,16 +329,19 @@ const RecipesView: React.FC<{
     <Space size={4} wrap>
       <span>{sourceLabel(variant.origin.source)}</span>
       {VERIFIED.includes(variant.verification) && (
-        <Tag variant="filled" color="success" style={{ marginInlineEnd: 0 }}>
-          {intl.formatMessage({ id: 'models.recipe.manage.verified' })}
-        </Tag>
+        <Tooltip title={verificationLabel(variant, intl.formatMessage)}>
+          <Tag variant="filled" color="success" style={{ marginInlineEnd: 0 }}>
+            {intl.formatMessage({ id: 'models.recipe.manage.verified' })}
+          </Tag>
+        </Tooltip>
       )}
     </Space>
   );
 
   // The row's actions, in the order the list's other pages give theirs: the
   // first is the button, the rest are in its menu. One for any model names
-  // no model to deploy from here; any can be cloned to start another from.
+  // no model to deploy from here; any can be cloned to start another from,
+  // or exported on its own as the toolbar exports the selected ones.
   const actionsOf = (row: RecipeVariantRow) => {
     const record = canManage ? recordOf(index, row.variant) : undefined;
     return [
@@ -273,6 +360,11 @@ const RecipesView: React.FC<{
         label: 'common.button.clone',
         key: 'copy',
         icon: icons.CopyOutlined
+      },
+      {
+        label: 'models.button.exportYaml',
+        key: 'export',
+        icon: icons.DownloadOutlined
       },
       record && {
         label: 'common.button.delete',
@@ -299,6 +391,9 @@ const RecipesView: React.FC<{
     if (key === 'copy') {
       openCopy(row);
     }
+    if (key === 'export') {
+      handleExport([rowKey(row)]);
+    }
     if (key === 'edit' && record) {
       openEdit(row, record);
     }
@@ -306,6 +401,81 @@ const RecipesView: React.FC<{
       handleDelete(record, row.variant);
     }
   };
+
+  const columns: TableColumnProps[] = [
+    {
+      title: intl.formatMessage({ id: 'models.recipe.manage.recipe' }),
+      dataIndex: 'title',
+      key: 'title',
+      hideable: false,
+      minWidth: 280,
+      span: 3,
+      sorter: true,
+      sortOrder: sort.field === 'title' ? sort.order : null,
+      // The key, as YAML and the API name it, on hover: one of your own
+      // shows its name already.
+      render: (_: unknown, row: RecipeVariantRow) => (
+        <Tooltip
+          title={
+            row.variant.origin.source === CUSTOM_RECIPE_SOURCE
+              ? ''
+              : row.variant.name
+          }
+          placement="topLeft"
+        >
+          <span>{variantTitle(row.variant, intl.formatMessage)}</span>
+        </Tooltip>
+      )
+    },
+    {
+      title: intl.formatMessage({ id: 'models.recipe.manage.model' }),
+      dataIndex: 'model',
+      key: 'model',
+      minWidth: 160,
+      sorter: true,
+      sortOrder: sort.field === 'model' ? sort.order : null,
+      render: (_: unknown, row: RecipeVariantRow) =>
+        row.generic
+          ? intl.formatMessage({ id: 'models.recipe.manage.any' })
+          : row.recipe_title
+    },
+    {
+      title: intl.formatMessage({ id: 'models.recipe.manage.version' }),
+      dataIndex: 'backend_version',
+      key: 'backend_version',
+      minWidth: 210,
+      sorter: true,
+      sortOrder: sort.field === 'backend_version' ? sort.order : null,
+      render: (_: unknown, row: RecipeVariantRow) =>
+        row.variant.backend_version || '-'
+    },
+    {
+      title: intl.formatMessage({ id: 'models.recipe.manage.sourceColumn' }),
+      dataIndex: 'source',
+      key: 'source',
+      minWidth: 180,
+      sorter: true,
+      sortOrder: sort.field === 'source' ? sort.order : null,
+      render: (_: unknown, row: RecipeVariantRow) => renderSource(row.variant)
+    },
+    {
+      title: intl.formatMessage({ id: 'common.table.operation' }),
+      dataIndex: 'operation',
+      key: 'operation',
+      hideable: false,
+      resizable: false,
+      width: 150,
+      render: (_: unknown, row: RecipeVariantRow) => {
+        const items = actionsOf(row);
+        return items.length ? (
+          <DropdownButtons
+            items={items}
+            onSelect={(key) => handleAction(key, row)}
+          />
+        ) : null;
+      }
+    }
+  ];
 
   return (
     <>
@@ -375,16 +545,46 @@ const RecipesView: React.FC<{
             {intl.formatMessage({ id: 'models.recipe.manage.verifiedOnly' })}
           </Checkbox>
         </Space>
-        {canManage && (
-          <Button type="primary" onClick={openNew}>
-            {intl.formatMessage({ id: 'models.recipe.manage.new' })}
-          </Button>
-        )}
+        <Space size={12} wrap>
+          {canManage && (
+            <Button onClick={() => setImporting(true)}>
+              {intl.formatMessage({ id: 'models.button.importYaml' })}
+            </Button>
+          )}
+          <Tooltip
+            title={
+              selected.length
+                ? ''
+                : intl.formatMessage({ id: 'models.recipe.manage.exportTips' })
+            }
+          >
+            <Button
+              disabled={!selected.length}
+              onClick={() => handleExport(selected)}
+            >
+              {intl.formatMessage({ id: 'models.button.exportYaml' })}
+              {selected.length ? ` (${selected.length})` : ''}
+            </Button>
+          </Tooltip>
+          {canManage && (
+            <Button type="primary" onClick={openNew}>
+              {intl.formatMessage({ id: 'models.recipe.manage.new' })}
+            </Button>
+          )}
+        </Space>
       </Flex>
-      <Table<RecipeVariantRow>
-        rowKey={(row) => `${row.recipe_id}::${row.variant.name}`}
+      <SealTable
+        tableName={PaginationKey.Recipes}
+        rowKey="key"
+        columns={columns}
+        dataSource={tableRows}
+        rowSelection={rowSelection}
         loading={loading}
-        dataSource={rows}
+        loadend={loadend}
+        sortDirections={TABLE_SORT_DIRECTIONS}
+        showSorterTooltip={false}
+        scroll={{ x: true }}
+        onTableSort={handleTableSort}
         pagination={{
           current: page,
           pageSize: PAGE_SIZE,
@@ -396,56 +596,6 @@ const RecipesView: React.FC<{
             load(next);
           }
         }}
-        columns={[
-          {
-            title: intl.formatMessage({
-              id: 'models.recipe.manage.recipe'
-            }),
-            // The key, as YAML and the API name it, on hover: one of your
-            // own shows its name already.
-            render: (_, row) => (
-              <Tooltip
-                title={
-                  row.variant.origin.source === CUSTOM_RECIPE_SOURCE
-                    ? ''
-                    : row.variant.name
-                }
-                placement="topLeft"
-              >
-                <span>{variantTitle(row.variant, intl.formatMessage)}</span>
-              </Tooltip>
-            )
-          },
-          {
-            title: intl.formatMessage({ id: 'models.recipe.manage.model' }),
-            render: (_, row) =>
-              row.generic
-                ? intl.formatMessage({ id: 'models.recipe.manage.any' })
-                : row.recipe_title
-          },
-          {
-            title: intl.formatMessage({ id: 'models.recipe.manage.version' }),
-            render: (_, row) => row.variant.backend_version || '-'
-          },
-          {
-            title: intl.formatMessage({
-              id: 'models.recipe.manage.sourceColumn'
-            }),
-            render: (_, row) => renderSource(row.variant)
-          },
-          {
-            title: intl.formatMessage({ id: 'common.table.operation' }),
-            render: (_, row) => {
-              const items = actionsOf(row);
-              return items.length ? (
-                <DropdownButtons
-                  items={items}
-                  onSelect={(key) => handleAction(key, row)}
-                />
-              ) : null;
-            }
-          }
-        ]}
       />
       <RecipeVariantDrawer
         open={drawer.open}
@@ -459,6 +609,14 @@ const RecipesView: React.FC<{
         scopeEditable={!drawer.recipe}
         onCancel={() => setDrawer({ open: false })}
         onOk={handleSubmit}
+      />
+      <ImportRecipesModal
+        open={importing}
+        onCancel={() => setImporting(false)}
+        onImported={() => {
+          setImporting(false);
+          load();
+        }}
       />
     </>
   );

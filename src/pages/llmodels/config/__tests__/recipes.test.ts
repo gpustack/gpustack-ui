@@ -18,6 +18,7 @@ import {
   titleTail,
   variantFacts,
   variantTitle,
+  verificationLabel,
   withAdvanced
 } from '../recipes';
 
@@ -630,4 +631,49 @@ test('a name of your own is the tail after what the form chooses', () => {
   });
   assert.deepEqual(titleHead(mine, format), ['Qwen3-8B', 'H200×8', 'vLLM']);
   assert.deepEqual(titleTail(mine, format), ['qwen-tuned']);
+});
+
+test.describe('a verification mark names who gave it', () => {
+  const label = ({ id }: { id: string }, values?: Record<string, any>) =>
+    values ? `${id}:${values.upstream}` : id;
+  const cases: [string, RecipeVariant['verification'], string, string][] = [
+    [
+      'the upstream project',
+      'upstream-verified',
+      'vllm-recipes',
+      'models.recipe.verification.upstream-verified.by:vLLM'
+    ],
+    [
+      'the omni recipes as vLLM-Omni',
+      'upstream-provided',
+      'vllm-omni',
+      'models.recipe.verification.upstream-provided.by:vLLM-Omni'
+    ],
+    [
+      'the SGLang cookbook as SGLang',
+      'upstream-supported',
+      'sgl-cookbook',
+      'models.recipe.verification.upstream-supported.by:SGLang'
+    ],
+    [
+      'an upstream not known by name as upstream',
+      'upstream-verified',
+      'my-team',
+      'models.recipe.verification.upstream-verified'
+    ],
+    [
+      'GPUStack for its own',
+      'gpustack-verified',
+      'gpustack-catalog',
+      'models.recipe.verification.gpustack-verified'
+    ]
+  ];
+  for (const [name, verification, source, expected] of cases) {
+    test(name, () => {
+      assert.equal(
+        verificationLabel({ verification, origin: { source } }, label),
+        expected
+      );
+    });
+  }
 });

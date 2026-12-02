@@ -21,6 +21,7 @@ The principle layer below is adapted from Apple's Human Interface Guidelines (se
 
 Most design defects here are a hand-rolled version of something core-ui already standardizes. Flag any of:
 
+- **Primary list pages using `antd` `Table` instead of `@gpustack/core-ui`'s `Table` (`SealTable`)** — all main page lists must use `SealTable` with `tableName` aligned to `PaginationKey` / `*PaginationKey` (and `hideable: false` on key/action columns, `resizable: false` on action columns).
 - **Raw `display: flex` in new code** — compose layout with Ant components instead: 1D flex → `Flex`; inline sequence → `Space`; page/grid columns → `Row`/`Col`. Drive spacing with the theme scale, not scattered `px` literals.
 - A hand-built drawer instead of `FormDrawer` (forms) or the drawer primitives; a custom search/bulk bar instead of `FilterBar`; a bespoke delete confirm instead of `DeleteModal`; a raw icon glyph instead of `IconFont`.
 - A hand-rolled list-add UI instead of the schema-matched field (`LabelSelector` for object / `ListInput` for string[] / `MetadataList` for object[] — see CLAUDE.md "Dynamic add-item form fields").
@@ -73,15 +74,15 @@ Token source of truth (look up values here, don't memorize them): `StatusColorMa
 
 ## Output format
 
-Ranked list, most-severe first:
+Ranked list, most-severe first, tagged with `P0`–`P3` per `CLAUDE.md` ("Review severity levels"):
 
 ```
-1. [semantic-color] table-list.tsx:82 — status rendered with antd <Tag color="red">.
+1. [P2][semantic-color] table-list.tsx:82 — status rendered with antd <Tag color="red">.
    Principle: semantic color / consistency.
    Fix: use StatusTag with status mapped through StatusMaps.error and the state message.
 ```
 
-End with a one-line verdict (e.g. "3 findings: 1 color, 2 a11y; layout & feedback are clean").
+End with a one-line verdict including P-level counts (e.g. "3 findings (0 P0, 1 P1, 2 P2): 1 color, 2 a11y; layout & feedback are clean").
 
 ## Self-improvement (evolve this skill as you use it)
 

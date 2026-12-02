@@ -185,6 +185,7 @@ When `types.ts` grows past a few hundred lines and covers several backend domain
 
 Always check `@gpustack/core-ui` first. Frequently reused:
 
+- **Primary page lists**: always use `Table` (`Table as SealTable`) from `@gpustack/core-ui` — **never `antd` `Table` for a page's main list/table**. Pass `tableName` (aligned with `PaginationKey` / `*PaginationKey`) to enable column resizing, column settings, row numbers, sticky left prefix, and local persistence; mark primary identifier and action columns `hideable: false` and action columns `resizable: false`.
 - **Drawer/Modal open/close**: `useBodyScroll`.
 - **Form drawer / footer**: `FormDrawer`, `ModalFooter`.
 - **Form _modal_**: no shared wrapper yet — `FormDrawer` has 34 consumers, its modal sibling was never written, so a page that wants a dialog instead of a drawer hand-rolls `Modal` + `ModalFooter` + `useSubmitLock`. Two do today (`src/pages/gpu-service/templates/components/edit-yaml-modal`, `src/pages/profile/components/modify-password-modal`) and they host different content, which is why there is no abstraction yet. **At the third, extract `FormModal` into core-ui and give it `FormDrawer`'s exact props**, so switching a page between drawer and dialog is one import.
@@ -218,3 +219,16 @@ When building a form, select the add-item component from the **shape of the fiel
 - **Plain object** (key→value map) → `LabelSelector`.
 - **String array** → `ListInput`. Ref `src/pages/llmodels/forms/backend-parameters-list.tsx`.
 - **Object array** → `MetadataList` with a custom item renderer per entry. Ref `src/pages/llmodels/forms/model-lora-list.tsx`.
+
+# Review severity levels
+
+Use `P0`–`P3` consistently across PR reviews, self-reviews, and design/UX reviews (aligned 1:1 with org AI review severities `critical` / `high` / `medium` / `low`):
+
+| Level | AI severity | Meaning | Examples | Merge gate |
+| --- | --- | --- | --- | --- |
+| **P0** | `critical` | Blocker — outage, security, or data-integrity risk | Auth/permission bypass, secret leak, page crash, guaranteed build/CI failure, data loss/corruption, infinite loop or severe leak | **Must fix before merge** |
+| **P1** | `high` | Deterministic bug or broken core flow | Logic error, stale async race overwriting state/form, broken primary interaction, missing required locale key breaking gates, unhandled empty/edge crash | **Fix before merge** (defer only with explicit reason + tracking issue) |
+| **P2** | `medium` | Maintainability, convention, or secondary UX defect | Using `antd` `Table` for a main list or not reusing a `@gpustack/core-ui` primitive, loose typing, hardcoded strings/keys where an enum exists, missing unit test or a11y label, minor visual glitch | **Recommended to fix**, does not block urgent releases |
+| **P3** | `low` / `nit` | Optional polish | Naming tweak, comment clarification, minor refactor, cosmetic refinement | **Author's discretion**, never blocks merge |
+
+When reporting findings, rank most-severe first (`P0` → `P3`), prefix each item with `[P0]`–`[P3]`, and end with a counts summary (e.g. `0 P0, 1 P1, 2 P2`).

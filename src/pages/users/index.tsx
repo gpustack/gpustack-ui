@@ -3,10 +3,17 @@ import { PageAction } from '@/config';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import type { PageActionType } from '@/config/types';
 import useTableFetch from '@/hooks/use-table-fetch';
-import { DeleteModal, FilterBar, IconFont, NoResult } from '@gpustack/core-ui';
+import {
+  DeleteModal,
+  FilterBar,
+  IconFont,
+  NoResult,
+  Table as SealTable,
+  type TableOrder
+} from '@gpustack/core-ui';
 import { useIntl, useModel } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { ConfigProvider, message, Table } from 'antd';
+import { message } from 'antd';
 import _ from 'lodash';
 import { useMemo, useState } from 'react';
 import PageBox from '../_components/page-box';
@@ -132,8 +139,11 @@ const Users: React.FC = () => {
     }
   });
 
-  const renderEmpty = (type?: string) => {
-    if (type !== 'Table') return;
+  const handleTableSort = (order: TableOrder | Array<TableOrder>) => {
+    handleTableChange({}, {}, order, { action: 'sort' });
+  };
+
+  const renderEmpty = () => {
     return (
       <NoResult
         minHeight="calc(100vh - 300px)"
@@ -177,31 +187,30 @@ const Users: React.FC = () => {
           rowSelection={rowSelection}
           widths={{ input: 300 }}
         ></FilterBar>
-        <ConfigProvider renderEmpty={renderEmpty}>
-          <Table
-            className={'scroll-table'}
-            columns={columns}
-            dataSource={dataList}
-            rowSelection={rowSelection}
-            loading={{
-              spinning: dataSource.loading,
-              size: 'middle'
-            }}
-            sortDirections={TABLE_SORT_DIRECTIONS}
-            showSorterTooltip={false}
-            rowKey="id"
-            onChange={handleTableChange}
-            pagination={{
-              size: 'middle',
-              showSizeChanger: true,
-              pageSize: queryParams.perPage,
-              current: queryParams.page,
-              total: dataSource.total,
-              hideOnSinglePage: queryParams.perPage === 10,
-              onChange: handlePageChange
-            }}
-          ></Table>
-        </ConfigProvider>
+        <SealTable
+          tableName={PaginationKey.Users}
+          columns={columns}
+          dataSource={dataList}
+          rowSelection={rowSelection}
+          loading={dataSource.loading}
+          loadend={dataSource.loadend}
+          sortDirections={TABLE_SORT_DIRECTIONS}
+          showSorterTooltip={false}
+          rowKey="id"
+          scroll={{ x: true }}
+          onTableSort={handleTableSort}
+          empty={renderEmpty()}
+          emptyMinHeight="calc(100vh - 300px)"
+          pagination={{
+            size: 'middle',
+            showSizeChanger: true,
+            pageSize: queryParams.perPage,
+            current: queryParams.page,
+            total: dataSource.total,
+            hideOnSinglePage: queryParams.perPage === 10,
+            onChange: handlePageChange
+          }}
+        ></SealTable>
       </PageBox>
       <AddModal
         open={openAddModalStatus.open}

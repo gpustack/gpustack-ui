@@ -406,6 +406,7 @@ const GPUService: React.FC = () => {
           }
         />
         <SealTable
+          tableName={PaginationKey.Instances}
           rowKey="id"
           columns={columns}
           dataSource={dataSource.dataList}

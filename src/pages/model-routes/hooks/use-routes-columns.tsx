@@ -206,6 +206,7 @@ const useAccessColumns = ({
       {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
+        hideable: false,
         sorter: tableSorter(1),
         span: 5,
         render: (text: string, record: RouteItem) => (
@@ -286,6 +287,8 @@ const useAccessColumns = ({
       {
         title: intl.formatMessage({ id: 'common.table.operation' }),
         dataIndex: 'operations',
+        hideable: false,
+        resizable: false,
         span: 4,
         render: (value: string, record: RouteItem) => (
           <DropdownButtons

@@ -4,9 +4,12 @@ import { ListItem as workerListItem } from '@/pages/resources/config/types';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
 import { convertFileSize } from '@/utils';
 import { PartitionOutlined, ThunderboltFilled } from '@ant-design/icons';
-import { AutoTooltip, IconFont } from '@gpustack/core-ui';
+import {
+  AutoTooltip,
+  IconFont,
+  type TableColumnProps
+} from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { ColumnsType } from 'antd/lib/table';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import { useMemo } from 'react';
@@ -116,7 +119,7 @@ const useInstancesColumns = (options: {
   >[];
   handleSelect: (val: string, record: ListItem) => void;
   onCellClick?: (record: ListItem, dataIndex: string) => void;
-}): ColumnsType<ListItem> => {
+}): TableColumnProps[] => {
   const intl = useIntl();
   const { workerList, clusterList, modelList, handleSelect, onCellClick } =
     options;
@@ -146,20 +149,23 @@ const useInstancesColumns = (options: {
   };
 
   return useMemo(() => {
-    const pluginRendered = pluginCols.map((c) => ({
+    const pluginRendered: TableColumnProps[] = pluginCols.map((c) => ({
       title: intl.formatMessage({ id: c.titleId }),
+      dataIndex: c.key,
       key: c.key,
-      ellipsis: { showTitle: false },
+      minWidth: 120,
       render: (_text: any, record: ListItem) => c.render(record)
     }));
     return [
       {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
+        hideable: false,
         sorter: tableSorter(1),
-        minWidth: 160,
+        minWidth: 180,
+        span: 2,
         render: (value: string, record: ListItem) => (
-          <>
+          <div className="flex-column" style={{ minWidth: 0, width: '100%' }}>
             <NameCell
               showWorkerInfo={record.distributed_servers?.workloads != null}
               record={record}
@@ -183,14 +189,14 @@ const useInstancesColumns = (options: {
                 {record.backend_version ? `(${record.backend_version})` : ''}
               </span>
             </div>
-          </>
+          </div>
         )
       },
       ...pluginRendered,
       {
         title: intl.formatMessage({ id: 'clusters.title' }),
         dataIndex: 'cluster_id',
-        width: 200,
+        minWidth: 140,
         render: (text: number) => (
           <AutoTooltip ghost>
             {text
@@ -202,8 +208,9 @@ const useInstancesColumns = (options: {
       {
         title: intl.formatMessage({ id: 'resources.worker' }),
         dataIndex: 'worker_id',
+        minWidth: 160,
         render: (text, record) => (
-          <div className="flex-center gap-8">
+          <div className="flex-center gap-8" style={{ maxWidth: '100%' }}>
             <AutoTooltip ghost>{renderWorkerCell(text, record)}</AutoTooltip>
           </div>
         )
@@ -212,7 +219,7 @@ const useInstancesColumns = (options: {
         title: intl.formatMessage({ id: 'models.table.vram.allocated' }),
         dataIndex: 'allocated_vram',
         sorter: tableSorter(6),
-        width: 160,
+        minWidth: 130,
         render: (text, record) => (
           <AutoTooltip ghost>
             {convertFileSize(
@@ -225,7 +232,7 @@ const useInstancesColumns = (options: {
       {
         title: intl.formatMessage({ id: 'common.table.status' }),
         dataIndex: 'state',
-        width: 160,
+        minWidth: 140,
         render: (text: string, record: ListItem) => (
           <span style={{ gap: 4 }} className="flex-center">
             <InstanceStatusCell record={record} onSelect={handleSelect} />
@@ -242,7 +249,7 @@ const useInstancesColumns = (options: {
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
         sorter: tableSorter(6),
-        span: 3,
+        minWidth: 160,
         render: (text, record) => (
           <AutoTooltip ghost>
             {dayjs(record.created_at).format('YYYY-MM-DD HH:mm:ss')}
@@ -252,8 +259,9 @@ const useInstancesColumns = (options: {
       {
         title: intl.formatMessage({ id: 'common.table.operation' }),
         dataIndex: 'operations',
-        span: 3,
-        width: 120,
+        hideable: false,
+        resizable: false,
+        width: 110,
         render: (value: string, record: ListItem) => (
           <ActionsCell
             record={record}

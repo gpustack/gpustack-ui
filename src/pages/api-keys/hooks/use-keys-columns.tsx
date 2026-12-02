@@ -8,11 +8,11 @@ import {
   IconFont,
   icons,
   TextAttribute,
-  ThemeTag
+  ThemeTag,
+  type TableColumnProps
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { MenuProps, Tooltip } from 'antd';
-import { ColumnsType } from 'antd/lib/table';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
 import { ListItem } from '../config/types';
@@ -49,7 +49,7 @@ const useModelsColumns = ({
   showCreator,
   configActions = [],
   onConfigAction
-}: ColumnsHookProps): ColumnsType<ListItem> => {
+}: ColumnsHookProps): TableColumnProps[] => {
   const intl = useIntl();
   const pluginCols = usePluginListColumns('apiKeys');
 
@@ -128,10 +128,11 @@ const useModelsColumns = ({
   }, [intl, configActions, onConfigAction]);
 
   return useMemo(() => {
-    const pluginRendered = pluginCols.map((c) => ({
+    const pluginRendered: TableColumnProps[] = pluginCols.map((c) => ({
       title: intl.formatMessage({ id: c.titleId }),
+      dataIndex: c.key,
       key: c.key,
-      ellipsis: { showTitle: false },
+      minWidth: 120,
       render: (_text: any, record: ListItem) => c.render(record)
     }));
     return [
@@ -139,10 +140,16 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         key: 'name',
+        hideable: false,
+        minWidth: 160,
+        span: 2,
         sorter: tableSorter(1),
         render: (text: string, record: ListItem) => (
-          <span className="flex items-center gap-8">
-            <AutoTooltip ghost style={{ maxWidth: 400 }} title={text}>
+          <span
+            className="flex items-center gap-8"
+            style={{ maxWidth: '100%' }}
+          >
+            <AutoTooltip ghost title={text}>
               <span className="text-primary">{text}</span>
             </AutoTooltip>
             {record.is_custom && (
@@ -158,18 +165,16 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'apikeys.table.key' }),
         dataIndex: 'masked_value',
         key: 'masked_value',
-        render: (text: string, record: ListItem) => (
-          <AutoTooltip ghost style={{ maxWidth: 200 }}>
-            {text || '-'}
-          </AutoTooltip>
-        )
+        minWidth: 140,
+        render: (text: string) => <AutoTooltip ghost>{text || '-'}</AutoTooltip>
       },
       {
         title: intl.formatMessage({ id: 'apikeys.form.expiretime' }),
         dataIndex: 'expires_at',
         key: 'expires_at',
+        minWidth: 150,
         sorter: tableSorter(2),
-        render: (text: string, record: ListItem) => (
+        render: (text: string) => (
           <AutoTooltip ghost>
             {text
               ? dayjs(text).format('YYYY-MM-DD HH:mm:ss')
@@ -183,11 +188,9 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'apikeys.access.permissions' }),
         dataIndex: 'allowed_model_names',
         key: 'allowed_model_names',
-        ellipsis: {
-          showTitle: false
-        },
+        minWidth: 160,
         render: (text: string[], record: ListItem) => (
-          <div className="flex-column gap-4">
+          <div className="flex-column gap-4" style={{ maxWidth: '100%' }}>
             {(record.scope?.includes('management') ||
               record.scope?.includes('*')) && (
               <AutoTooltip ghost>
@@ -211,32 +214,23 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'common.table.description' }),
         dataIndex: 'description',
         key: 'description',
-        ellipsis: {
-          showTitle: false
-        },
-        render: (text: string, record: ListItem) => (
-          <AutoTooltip ghost>{text}</AutoTooltip>
-        )
+        minWidth: 140,
+        render: (text: string) => <AutoTooltip ghost>{text}</AutoTooltip>
       },
       {
         title: intl.formatMessage({ id: 'common.table.creator' }),
         dataIndex: 'user_name',
         key: 'user_name',
+        minWidth: 120,
         hidden: !showCreator,
-        render: (text: string) => (
-          <AutoTooltip ghost style={{ maxWidth: 200 }}>
-            {text || '-'}
-          </AutoTooltip>
-        )
+        render: (text: string) => <AutoTooltip ghost>{text || '-'}</AutoTooltip>
       },
       {
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
         key: 'created_at',
+        minWidth: 160,
         sorter: tableSorter(3),
-        ellipsis: {
-          showTitle: false
-        },
         render: (text: number) => (
           <AutoTooltip ghost>
             {dayjs(text).format('YYYY-MM-DD HH:mm:ss')}
@@ -247,7 +241,9 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'common.table.operation' }),
         key: 'operation',
         dataIndex: 'operation',
-        span: 3,
+        hideable: false,
+        resizable: false,
+        width: 110,
         render: (text, record) => (
           <DropdownButtons
             items={actionList as MenuProps['items']}

@@ -44,8 +44,16 @@ const PoolRows: React.FC<PoolRowsProps> = ({
   // models+workers (2 tracks), `instance_type` absorbs the rest (plugins +
   // provider + gpus).
   const columnCount = parentColumns?.length ?? 0;
+  const parentKeys = new Set(
+    parentColumns?.map((col) => col.dataIndex).filter(Boolean)
+  );
+  const useFallbackGrid = columnCount < 7 || !parentKeys.has('created_at');
+  const effectiveGridTemplate = useFallbackGrid
+    ? 'minmax(160px, 3fr) minmax(140px, 2fr) minmax(160px, 3fr) minmax(100px, 2fr) minmax(140px, 2fr) 120px'
+    : gridTemplate;
   const middleSpan = Math.max(columnCount - 3, 1);
   const spanFor = (dataIndex: string): number => {
+    if (useFallbackGrid) return 1;
     switch (dataIndex) {
       case 'instance_type':
         return Math.max(middleSpan - 3, 1);
@@ -155,8 +163,9 @@ const PoolRows: React.FC<PoolRowsProps> = ({
             value={{ row: data, onCell: handleOnCell }}
           >
             <ExpandedRowGrid
-              gridTemplate={gridTemplate}
+              gridTemplate={effectiveGridTemplate}
               prefixWidth={prefixWidth}
+              independentGrid={useFallbackGrid}
             >
               {columns.map((col: Record<string, any>) => (
                 <ExpandedRowGrid.Cell

@@ -383,6 +383,11 @@ const Workers: React.FC<WorkersProps> = ({ clusterId, source }) => {
           }
         ></FilterBar>
         <SealTable
+          tableName={
+            source === 'clusterDetail'
+              ? 'ClusterDetailWorkers'
+              : PaginationKey.Workers
+          }
           rowKey="id"
           columns={columns}
           dataSource={dataSource.dataList}

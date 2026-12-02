@@ -9,10 +9,15 @@
  * event-type selects ride in the bar's ``extra`` slot.
  */
 import { type StatusType } from '@/config/types';
-import { SimpleSelect, StatusDot } from '@gpustack/core-ui';
+import {
+  AutoTooltip,
+  Table as SealTable,
+  SimpleSelect,
+  StatusDot
+} from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { Input, Select, Table } from 'antd';
+import { Input, Select } from 'antd';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -164,28 +169,37 @@ const ResourceEvents: React.FC = () => {
         title: intl.formatMessage({ id: 'usage.events.col.time' }),
         dataIndex: 'occurred_at',
         key: 'occurred_at',
+        hideable: false,
+        minWidth: 160,
         // Backend sends the rollup-tz instant with its offset; parseRollup keeps
         // it (no conversion to the browser tz).
-        render: (v: string) =>
-          v ? parseRollup(v).format('YYYY-MM-DD HH:mm:ss') : '-',
-        width: 200
+        render: (v: string) => (
+          <AutoTooltip ghost>
+            {v ? parseRollup(v).format('YYYY-MM-DD HH:mm:ss') : '-'}
+          </AutoTooltip>
+        )
       },
       {
         title: intl.formatMessage({ id: 'usage.events.col.resource' }),
         dataIndex: 'resource_type',
         key: 'resource_type',
-        render: (v: string) => RESOURCE_TYPE_LABELS[v] || v,
-        width: 160
+        minWidth: 140,
+        render: (v: string) => (
+          <AutoTooltip ghost>{RESOURCE_TYPE_LABELS[v] || v}</AutoTooltip>
+        )
       },
       {
         title: intl.formatMessage({ id: 'usage.table.name' }),
         dataIndex: 'resource_name',
-        key: 'resource_name'
+        key: 'resource_name',
+        hideable: false,
+        minWidth: 160
       },
       {
         title: intl.formatMessage({ id: 'usage.events.col.event' }),
         dataIndex: 'event_type',
         key: 'event_type',
+        minWidth: 150,
         render: (v: string) => (
           <StatusDot
             statusValue={{
@@ -193,24 +207,28 @@ const ResourceEvents: React.FC = () => {
               text: EVENT_LABEL[v] ?? v
             }}
           />
-        ),
-        width: 180
+        )
       },
       {
         title: intl.formatMessage({ id: 'usage.events.col.message' }),
         dataIndex: 'event_message',
         key: 'event_message',
+        minWidth: 200,
+        span: 2,
         render: (v?: string, row?: ResourceEventItem) => {
           // A failure phase (…Failed) is the one thing not already shown in the
           // Event column — surface it (with its detail) as an error message.
           if (row?.phase && /failed$/i.test(row.phase)) {
+            const msg = row.phase_message || humanizePhase(row.phase);
             return (
-              <span style={{ color: 'var(--color-status-error-text)' }}>
-                {row.phase_message || humanizePhase(row.phase)}
-              </span>
+              <AutoTooltip ghost title={msg}>
+                <span style={{ color: 'var(--color-status-error-text)' }}>
+                  {msg}
+                </span>
+              </AutoTooltip>
             );
           }
-          return v ?? '-';
+          return <AutoTooltip ghost>{v ?? '-'}</AutoTooltip>;
         }
       }
     ],
@@ -271,25 +289,25 @@ const ResourceEvents: React.FC = () => {
         }
       />
 
-      <Table
-        rowKey="id"
-        dataSource={data?.items ?? []}
-        columns={columns as any}
-        style={{ marginTop: 24 }}
-        loading={{
-          spinning: loading,
-          size: 'middle'
-        }}
-        pagination={{
-          size: 'middle',
-          current: queryParams.page,
-          pageSize: data?.pagination?.perPage ?? 50,
-          total: data?.pagination?.total ?? 0,
-          showSizeChanger: false,
-          hideOnSinglePage: queryParams.perPage === 50,
-          onChange: (p) => fetchEvents({ page: p })
-        }}
-      />
+      <div style={{ marginTop: 24 }}>
+        <SealTable
+          tableName="UsageEvents"
+          rowKey="id"
+          dataSource={data?.items ?? []}
+          columns={columns as any}
+          loading={loading}
+          scroll={{ x: true }}
+          pagination={{
+            size: 'middle',
+            current: queryParams.page,
+            pageSize: data?.pagination?.perPage ?? 50,
+            total: data?.pagination?.total ?? 0,
+            showSizeChanger: false,
+            hideOnSinglePage: queryParams.perPage === 50,
+            onChange: (p) => fetchEvents({ page: p })
+          }}
+        />
+      </div>
     </div>
   );
 };

@@ -177,6 +177,7 @@ const useClusterColumns = (
       {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
+        hideable: false,
         sorter: tableSorter(1),
         span: 3,
         render: (text: string, record: ClusterListItem) => (
@@ -268,6 +269,8 @@ const useClusterColumns = (
       {
         title: intl.formatMessage({ id: 'common.table.operation' }),
         dataIndex: 'operations',
+        hideable: false,
+        resizable: false,
         span: 3,
         maxWidth: 160,
         minWidth: 100,

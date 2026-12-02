@@ -2,9 +2,14 @@ import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import useTableFetch from '@/hooks/use-table-fetch';
 import PageBox from '@/pages/_components/page-box';
 import { useQueryClusterList } from '@/pages/cluster-management/services/use-query-cluster-list';
-import { FilterBar, IconFont, NoResult } from '@gpustack/core-ui';
+import {
+  FilterBar,
+  IconFont,
+  NoResult,
+  Table as SealTable,
+  type TableOrder
+} from '@gpustack/core-ui';
 import { useIntl, useSearchParams } from '@umijs/max';
-import { ConfigProvider, Table } from 'antd';
 import _ from 'lodash';
 import { useEffect, useState } from 'react';
 import { GPU_DEVICES_API, queryGpuDevicesList } from '../apis';
@@ -68,8 +73,11 @@ const GPUList: React.FC<GPUListProps> = ({ clusterId, source }) => {
     });
   };
 
-  const renderEmpty = (type?: string) => {
-    if (type !== 'Table') return;
+  const handleTableSort = (order: TableOrder | Array<TableOrder>) => {
+    handleTableChange({}, {}, order, { action: 'sort' });
+  };
+
+  const renderEmpty = () => {
     return (
       <NoResult
         minHeight="calc(100vh - 300px)"
@@ -117,31 +125,33 @@ const GPUList: React.FC<GPUListProps> = ({ clusterId, source }) => {
               : { input: 300 }
           }
         ></FilterBar>
-        <ConfigProvider renderEmpty={renderEmpty}>
-          <Table
-            columns={columns}
-            sortDirections={TABLE_SORT_DIRECTIONS}
-            showSorterTooltip={false}
-            scroll={{ x: 'max-content' }}
-            className={'scroll-table'}
-            dataSource={dataSource.dataList}
-            loading={{
-              spinning: dataSource.loading,
-              size: 'middle'
-            }}
-            rowKey="id"
-            onChange={handleTableChange}
-            pagination={{
-              size: 'middle',
-              showSizeChanger: true,
-              pageSize: queryParams.perPage,
-              current: queryParams.page,
-              total: dataSource.total,
-              hideOnSinglePage: queryParams.perPage === 10,
-              onChange: handlePageChange
-            }}
-          ></Table>
-        </ConfigProvider>
+        <SealTable
+          tableName={
+            source === 'clusterDetail'
+              ? 'ClusterDetailGPUs'
+              : PaginationKey.GPUs
+          }
+          columns={columns}
+          sortDirections={TABLE_SORT_DIRECTIONS}
+          showSorterTooltip={false}
+          scroll={{ x: true }}
+          dataSource={dataSource.dataList}
+          loading={dataSource.loading}
+          loadend={dataSource.loadend}
+          rowKey="id"
+          onTableSort={handleTableSort}
+          empty={renderEmpty()}
+          emptyMinHeight="calc(100vh - 300px)"
+          pagination={{
+            size: 'middle',
+            showSizeChanger: true,
+            pageSize: queryParams.perPage,
+            current: queryParams.page,
+            total: dataSource.total,
+            hideOnSinglePage: queryParams.perPage === 10,
+            onChange: handlePageChange
+          }}
+        ></SealTable>
       </PageBox>
     </>
   );

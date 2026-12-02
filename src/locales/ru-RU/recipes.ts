@@ -18,6 +18,10 @@ export default {
   'models.recipe.verification.upstream-supported': 'Поддерживается в апстриме',
   'models.recipe.verification.upstream-provided': 'Предоставлено апстримом',
   'models.recipe.verification.gpustack-verified': 'Проверено GPUStack',
+  'models.recipe.verification.upstream-verified.by': 'Проверено {upstream}',
+  'models.recipe.verification.upstream-supported.by':
+    'Поддерживается {upstream}',
+  'models.recipe.verification.upstream-provided.by': 'Предоставлено {upstream}',
   'models.recipe.features': 'Функции',
   'models.recipe.notes': 'Примечания',
   'models.recipe.apply': 'Применить',
@@ -68,12 +72,11 @@ export default {
   'models.recipe.offHardwareWorkers':
     '{hardware} есть у меньшего числа воркеров, чем нужно ({workers}); на этом кластере не проверено.',
   'models.catalog.view.models': 'Модели',
-  'models.catalog.view.recipes': 'Рецепты развертывания',
+  'models.catalog.view.recipes': 'Рецепты',
   'models.recipe.manage.model': 'Модель',
-  'models.recipe.manage.repo': 'Репозиторий',
   'models.recipe.manage.modelName': 'Название модели',
   'models.recipe.manage.modelNameTips':
-    'Введите название существующей модели, чтобы добавить конфигурацию к ней, или новое название для новой модели. Новая модель показывается только в рецептах развертывания; чтобы она появилась в каталоге моделей, добавьте её через источник каталога. Модель, у которой уже есть этот вариант, подставляется сама; модели того же устройства, например исходная для дообучения, предлагаются.',
+    'Введите название существующей модели, чтобы добавить конфигурацию к ней, или новое название для новой модели. Новая модель показывается только в рецептах; чтобы она появилась в каталоге моделей, добавьте её через источник каталога. Модель, у которой уже есть этот вариант, подставляется сама; модели того же устройства, например исходная для дообучения, предлагаются.',
   'models.recipe.manage.alike': 'Того же устройства',
   'models.recipe.manage.localPathTips':
     'Каталог модели на сервере или воркере. При сохранении config.json читается отсюда, а не из хаба, чтобы опознать модель; так в кластере без доступа в интернет развертывания из локального пути распознаются как эта модель.',
@@ -88,8 +91,10 @@ export default {
   'models.recipe.manage.version.atLeast': 'Не ниже',
   'models.recipe.manage.version.exactly': 'Точно',
   'models.recipe.manage.card': 'Конкретный GPU',
-  'models.recipe.manage.vendor': 'Производитель',
+  'models.recipe.manage.vendor': 'Производитель GPU',
   'models.recipe.manage.gpuModel': 'Модель GPU',
+  'models.recipe.manage.gpuModelTips':
+    'Модель из названия GPU, без производителя. H200 подходит и для H200 NVL, и для H200-SXM, но не для H20.',
   'models.recipe.manage.gpuCount': 'GPU на воркер',
   'models.recipe.manage.workerCount': 'Воркеры',
   'models.recipe.manage.features': 'Функции, включенные по умолчанию',
@@ -116,6 +121,12 @@ export default {
   'models.recipe.manage.ownRouterLeftOut':
     'Собственный маршрутизатор развертывания (бэкенд, образ или команда запуска) не сохраняется: рецепт лишь добавляет параметры и переменные окружения к маршрутизатору, который GPUStack запускает для режима PD.',
   'models.recipe.manage.saveFromDeployment': 'Сохранить как рецепт',
+  'models.recipe.manage.exportTips': 'Выберите конфигурации для экспорта',
+  'models.recipe.manage.import.tips':
+    'Документ рецептов в формате «Экспорт YAML». Каждая конфигурация добавляется в пользовательский рецепт своей модели; конфигурация с тем же именем, что у существующей, заменяет её.',
+  'models.recipe.manage.import.empty':
+    'Загрузите или вставьте документ рецептов',
+  'models.recipe.manage.import.done': 'Импортировано конфигураций: {count}',
   'models.recipe.generic': 'Общие рецепты',
   'models.recipe.generic.tips':
     'Конфигурации для любой модели: задают бэкенд, версию и параметры, а модель остаётся той, что выбрана при развертывании.',

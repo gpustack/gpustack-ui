@@ -1,5 +1,5 @@
 export default {
-  'models.recipe.title': '部署配方',
+  'models.recipe.title': '配方',
   'models.recipe.identifying': '正在识别部署配方...',
   'models.recipe.none': '未找到该模型的部署配方',
   'models.recipe.search': '搜索部署配方',
@@ -16,6 +16,9 @@ export default {
   'models.recipe.verification.upstream-supported': '上游支持',
   'models.recipe.verification.upstream-provided': '上游提供',
   'models.recipe.verification.gpustack-verified': 'GPUStack 已验证',
+  'models.recipe.verification.upstream-verified.by': '{upstream} 已验证',
+  'models.recipe.verification.upstream-supported.by': '{upstream} 支持',
+  'models.recipe.verification.upstream-provided.by': '{upstream} 提供',
   'models.recipe.features': '功能',
   'models.recipe.notes': '注意事项',
   'models.recipe.apply': '应用',
@@ -64,12 +67,11 @@ export default {
   'models.recipe.offHardwareWorkers':
     '集群中有 {hardware} 的节点不足 {workers} 个，部署未经该配方验证。',
   'models.catalog.view.models': '模型',
-  'models.catalog.view.recipes': '部署配方',
+  'models.catalog.view.recipes': '配方',
   'models.recipe.manage.model': '模型',
-  'models.recipe.manage.repo': '仓库',
   'models.recipe.manage.modelName': '模型名称',
   'models.recipe.manage.modelNameTips':
-    '输入已有模型的名称，配置会归入该模型；输入新名称则作为新模型。新模型只在部署配方中列出，需要在模型库中显示时，请通过模型库来源添加该模型。已包含此模型版本的模型会自动填入；结构相同的模型（如微调前的原模型）作为建议。',
+    '输入已有模型的名称，配置会归入该模型；输入新名称则作为新模型。新模型只在配方中列出，需要在模型库中显示时，请通过模型库来源添加该模型。已包含此模型版本的模型会自动填入；结构相同的模型（如微调前的原模型）作为建议。',
   'models.recipe.manage.alike': '结构相同',
   'models.recipe.manage.localPathTips':
     '模型在 Server 或 Worker 上的目录。保存时从这里读取 config.json 识别模型，不访问模型仓库；离线环境中以本地路径部署时也能识别为该模型。',
@@ -83,8 +85,10 @@ export default {
   'models.recipe.manage.version.atLeast': '不低于',
   'models.recipe.manage.version.exactly': '等于',
   'models.recipe.manage.card': '指定显卡',
-  'models.recipe.manage.vendor': '厂商',
+  'models.recipe.manage.vendor': 'GPU 厂商',
   'models.recipe.manage.gpuModel': '显卡型号',
+  'models.recipe.manage.gpuModelTips':
+    'GPU 名称中的型号，不含厂商名。H200 也匹配 H200 NVL、H200-SXM，但不匹配 H20。',
   'models.recipe.manage.gpuCount': '每节点卡数',
   'models.recipe.manage.workerCount': '节点数',
   'models.recipe.manage.features': '默认开启的功能',
@@ -110,6 +114,11 @@ export default {
   'models.recipe.manage.ownRouterLeftOut':
     '部署自带的 Router（后端、镜像或启动命令）不会保存到配方：配方只把参数和环境变量加到 PD 模式由 GPUStack 运行的 Router 上。',
   'models.recipe.manage.saveFromDeployment': '保存为配方',
+  'models.recipe.manage.exportTips': '勾选要导出的配置',
+  'models.recipe.manage.import.tips':
+    '配方文档，格式与“导出 YAML”相同。每个配置加入其模型的自定义配方；与模型已有配置同名的，会替换原配置。',
+  'models.recipe.manage.import.empty': '请上传或粘贴配方文档',
+  'models.recipe.manage.import.done': '已导入 {count} 个配置',
   'models.recipe.generic': '通用配方',
   'models.recipe.generic.tips':
     '适用于任何模型的配置：只设置后端、版本和参数，模型保持部署时选择的不变。',

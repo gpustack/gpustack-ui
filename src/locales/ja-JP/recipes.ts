@@ -1,5 +1,5 @@
 export default {
-  'models.recipe.title': 'デプロイレシピ',
+  'models.recipe.title': 'レシピ',
   'models.recipe.identifying': 'レシピを識別しています...',
   'models.recipe.none': 'このモデルのレシピが見つかりません',
   'models.recipe.search': 'レシピを検索',
@@ -19,6 +19,9 @@ export default {
   'models.recipe.verification.upstream-supported': 'アップストリームでサポート',
   'models.recipe.verification.upstream-provided': 'アップストリーム提供',
   'models.recipe.verification.gpustack-verified': 'GPUStack で検証済み',
+  'models.recipe.verification.upstream-verified.by': '{upstream} で検証済み',
+  'models.recipe.verification.upstream-supported.by': '{upstream} でサポート',
+  'models.recipe.verification.upstream-provided.by': '{upstream} 提供',
   'models.recipe.features': '機能',
   'models.recipe.notes': '注意事項',
   'models.recipe.apply': '適用',
@@ -70,12 +73,11 @@ export default {
   'models.recipe.offHardwareWorkers':
     '{hardware} を持つワーカーが {workers} 台未満のため、このクラスターでは未検証です。',
   'models.catalog.view.models': 'モデル',
-  'models.catalog.view.recipes': 'デプロイレシピ',
+  'models.catalog.view.recipes': 'レシピ',
   'models.recipe.manage.model': 'モデル',
-  'models.recipe.manage.repo': 'リポジトリ',
   'models.recipe.manage.modelName': 'モデル名',
   'models.recipe.manage.modelNameTips':
-    '既存のモデル名を入力すると構成はそのモデルに加わり、新しい名前を入力すると新しいモデルになります。新しいモデルはデプロイレシピにのみ表示されます。モデルカタログに表示するには、カタログのソースからそのモデルを追加してください。このバリアントをすでに含むモデルは自動で入力され、同じ構造のモデル（ファインチューニング元など）は候補として表示されます。',
+    '既存のモデル名を入力すると構成はそのモデルに加わり、新しい名前を入力すると新しいモデルになります。新しいモデルはレシピにのみ表示されます。モデルカタログに表示するには、カタログのソースからそのモデルを追加してください。このバリアントをすでに含むモデルは自動で入力され、同じ構造のモデル（ファインチューニング元など）は候補として表示されます。',
   'models.recipe.manage.alike': '同じ構造',
   'models.recipe.manage.localPathTips':
     'サーバーまたはワーカー上のモデルのディレクトリ。保存時にハブではなくここから config.json を読み取ってモデルを識別するため、オフライン環境でローカルパスからデプロイしたモデルもこのモデルとして認識されます。',
@@ -90,8 +92,10 @@ export default {
   'models.recipe.manage.version.atLeast': '以上',
   'models.recipe.manage.version.exactly': '一致',
   'models.recipe.manage.card': 'GPU を指定',
-  'models.recipe.manage.vendor': 'ベンダー',
+  'models.recipe.manage.vendor': 'GPU ベンダー',
   'models.recipe.manage.gpuModel': 'GPU モデル',
+  'models.recipe.manage.gpuModelTips':
+    'GPU 名に含まれる型番で、ベンダー名は含めません。H200 は H200 NVL や H200-SXM にも一致しますが、H20 には一致しません。',
   'models.recipe.manage.gpuCount': 'ワーカーあたりの GPU 数',
   'models.recipe.manage.workerCount': 'ワーカー数',
   'models.recipe.manage.features': '既定で有効な機能',
@@ -118,6 +122,12 @@ export default {
   'models.recipe.manage.ownRouterLeftOut':
     'このデプロイが持ち込んだルーター（バックエンド、イメージ、起動コマンド）はレシピに保存されません。レシピは PD モード用に GPUStack が実行するルーターに、パラメータと環境変数を追加するだけです。',
   'models.recipe.manage.saveFromDeployment': 'レシピとして保存',
+  'models.recipe.manage.exportTips': 'エクスポートする構成を選択してください',
+  'models.recipe.manage.import.tips':
+    '「YAML をエクスポート」と同じ形式のレシピドキュメント。各構成はモデルのカスタムレシピに追加され、モデルに同名の構成がある場合は置き換えられます。',
+  'models.recipe.manage.import.empty':
+    'レシピドキュメントをアップロードまたは貼り付けてください',
+  'models.recipe.manage.import.done': '{count} 件の構成をインポートしました',
   'models.recipe.generic': '汎用レシピ',
   'models.recipe.generic.tips':
     '任意のモデル向けの構成です。バックエンド、バージョン、パラメータのみを設定し、モデルはデプロイ時の選択のままです。',

@@ -20,6 +20,12 @@ export default {
     'Üst kaynak tarafından sağlandı',
   'models.recipe.verification.gpustack-verified':
     'GPUStack tarafından doğrulandı',
+  'models.recipe.verification.upstream-verified.by':
+    '{upstream} tarafından doğrulandı',
+  'models.recipe.verification.upstream-supported.by':
+    '{upstream} tarafından destekleniyor',
+  'models.recipe.verification.upstream-provided.by':
+    '{upstream} tarafından sağlandı',
   'models.recipe.features': 'Özellikler',
   'models.recipe.notes': 'Notlar',
   'models.recipe.apply': 'Uygula',
@@ -70,12 +76,11 @@ export default {
   'models.recipe.offHardwareWorkers':
     '{hardware} bulunan worker sayısı gerekenden ({workers}) az; bu kümede doğrulanmadı.',
   'models.catalog.view.models': 'Modeller',
-  'models.catalog.view.recipes': 'Dağıtım Tarifleri',
+  'models.catalog.view.recipes': 'Tarifler',
   'models.recipe.manage.model': 'Model',
-  'models.recipe.manage.repo': 'Depo',
   'models.recipe.manage.modelName': 'Model Adı',
   'models.recipe.manage.modelNameTips':
-    'Yapılandırmayı eklemek için mevcut bir modelin adını, yeni bir model için yeni bir ad girin. Yeni model yalnızca Dağıtım Tariflerinde listelenir; Model Kataloğunda göstermek için onu bir Katalog Kaynağı üzerinden ekleyin. Bu varyantı zaten içeren model otomatik doldurulur; ince ayarın yapıldığı model gibi aynı yapıdaki modeller önerilir.',
+    'Yapılandırmayı eklemek için mevcut bir modelin adını, yeni bir model için yeni bir ad girin. Yeni model yalnızca Tariflerde listelenir; Model Kataloğunda göstermek için onu bir Katalog Kaynağı üzerinden ekleyin. Bu varyantı zaten içeren model otomatik doldurulur; ince ayarın yapıldığı model gibi aynı yapıdaki modeller önerilir.',
   'models.recipe.manage.alike': 'Aynı yapıda',
   'models.recipe.manage.localPathTips':
     'Modelin sunucu veya worker üzerindeki dizini. Kaydederken modeli tanımak için config.json hub yerine buradan okunur; böylece internet erişimi olmayan bir kümede yerel yoldan yapılan dağıtımlar bu model olarak tanınır.',
@@ -90,8 +95,10 @@ export default {
   'models.recipe.manage.version.atLeast': 'En az',
   'models.recipe.manage.version.exactly': 'Tam olarak',
   'models.recipe.manage.card': 'Belirli GPU',
-  'models.recipe.manage.vendor': 'Üretici',
+  'models.recipe.manage.vendor': 'GPU Üreticisi',
   'models.recipe.manage.gpuModel': 'GPU modeli',
+  'models.recipe.manage.gpuModelTips':
+    'GPU adındaki model, üretici adı olmadan. H200, H200 NVL ve H200-SXM ile de eşleşir, ancak H20 ile eşleşmez.',
   'models.recipe.manage.gpuCount': 'Worker başına GPU',
   'models.recipe.manage.workerCount': 'Worker sayısı',
   'models.recipe.manage.features': 'Varsayılan olarak açık özellikler',
@@ -118,6 +125,12 @@ export default {
   'models.recipe.manage.ownRouterLeftOut':
     "Bu dağıtımın getirdiği yönlendirici (arka uç, imaj veya başlatma komutu) tarife kaydedilmez: tarif, parametrelerini ve ortam değişkenlerini yalnızca GPUStack'in PD modu için çalıştırdığı yönlendiriciye ekler.",
   'models.recipe.manage.saveFromDeployment': 'Tarif Olarak Kaydet',
+  'models.recipe.manage.exportTips': 'Dışa aktarılacak yapılandırmaları seçin',
+  'models.recipe.manage.import.tips':
+    'YAML Dışa Aktar ile yazılan biçimde bir tarif belgesi. Her yapılandırma, modelinin özel tarifine eklenir; modelde aynı adlı bir yapılandırma varsa onun yerini alır.',
+  'models.recipe.manage.import.empty':
+    'Bir tarif belgesi yükleyin veya yapıştırın',
+  'models.recipe.manage.import.done': '{count} yapılandırma içe aktarıldı',
   'models.recipe.generic': 'Genel tarifler',
   'models.recipe.generic.tips':
     'Herhangi bir model için yazılmış yapılandırmalar: yalnızca arka ucu, sürümü ve parametreleri ayarlar, model dağıtımda seçilen olarak kalır.',

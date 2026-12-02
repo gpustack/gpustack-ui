@@ -7,6 +7,7 @@ import { loadAxisLabelId } from '../../config';
 import { useDetailContext } from '../../config/detail-context';
 import {
   getPrimaryResultRate,
+  hasSloRateShortfall,
   hasSloTargets
 } from '../../utils/primary-result';
 import LatencySummary from './latency-summary';
@@ -286,9 +287,7 @@ const BestPoints: React.FC<BestPointsProps> = ({ points, onSelect }) => {
 
   const best = points.find((p) => p.isBest);
   const hasSlo = hasSloTargets(detailData);
-  const hasRateShortfall = detailData?.validity?.warnings?.some(
-    (warning) => warning.code === 'slo_rate_not_sustained'
-  );
+  const hasRateShortfall = hasSloRateShortfall(detailData?.validity);
   if (!best) {
     const awaitingPrimary = getPrimaryResultRate(detailData) != null;
     return hasSlo && points.length > 0 && !awaitingPrimary && !isLive ? (

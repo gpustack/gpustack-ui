@@ -58,7 +58,8 @@ const declineEvidence = (
 /** Shared by the run alert and list coverage tooltip, including factless reports. */
 export const getValidityWarningPresentation = (
   warning: Warning,
-  validity: Validity
+  validity: Validity,
+  locale: string
 ) => {
   if (warning.code === 'throughput_decline') {
     const evidence = declineEvidence(validity?.throughput_decline);
@@ -82,9 +83,19 @@ export const getValidityWarningPresentation = (
       evidence: undefined
     };
   }
+  const params = warning.params || {};
+  const achieved = params.achieved;
   return {
     messageId: VALIDITY_MESSAGE_KEY[warning.code] || warning.code,
-    params: warning.params || {},
+    params:
+      warning.code === 'slo_rate_not_sustained' && finite(achieved)
+        ? {
+            ...params,
+            achieved: achieved.toLocaleString(locale, {
+              maximumFractionDigits: 2
+            })
+          }
+        : params,
     evidence: undefined
   };
 };

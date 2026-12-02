@@ -100,6 +100,42 @@ test('findings report measured SLO boundary and throughput peak separately', () 
   );
 });
 
+test('a rate shortfall can only use the stored SLO capacity and a verified breach', () => {
+  const measured = [8, 16, 32, 100].map((load, index) => ({
+    ...points[index],
+    load,
+    sloPass: load < 32,
+    isBest: load === 8,
+    isPeak: load === 16,
+    raw: { ...points[index].raw, rate: load }
+  }));
+  const warnings = [{ code: 'slo_rate_not_sustained' }];
+
+  const withoutCapacity = pointFindings([measured[1]], measured[1], {
+    warnings,
+    slo_boundary_located: false
+  });
+  assert.equal(withoutCapacity.capacity, undefined);
+  assert.equal(withoutCapacity.breach, undefined);
+
+  const unlocated = pointFindings(measured, measured[1], {
+    warnings,
+    slo_boundary_located: false,
+    slo_bracket: [8, 100]
+  });
+  assert.equal(unlocated.capacity?.load, 8);
+  assert.equal(unlocated.breach, undefined);
+  assert.equal(unlocated.peak?.load, 16);
+
+  const located = pointFindings(measured, measured[1], {
+    warnings,
+    slo_boundary_located: true,
+    slo_bracket: [8, 100]
+  });
+  assert.equal(located.capacity?.load, 8);
+  assert.equal(located.breach?.load, 100);
+});
+
 test('monitoring segments retain repeated loads and exclude other workloads, probes and missing bounds', () => {
   const repeated = {
     ...points[5],

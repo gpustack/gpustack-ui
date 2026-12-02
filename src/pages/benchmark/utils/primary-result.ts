@@ -1,3 +1,5 @@
+import type { BenchmarkDetail } from '../config/detail-types';
+
 const SLO_TARGET_FIELDS = [
   'slo_avg_ttft_ms',
   'slo_p95_ttft_ms',
@@ -22,6 +24,16 @@ export const hasSloTargets = (
   record: PrimaryResultRecord | null | undefined
 ): boolean =>
   SLO_TARGET_FIELDS.some((field) => typeof record?.[field] === 'number');
+
+export const hasSloRateShortfall = (validity?: BenchmarkDetail['validity']) =>
+  validity?.warnings?.some(
+    (warning) => warning.code === 'slo_rate_not_sustained'
+  ) ?? false;
+
+export const isSloCapacityPoint = (point: {
+  isBest: boolean;
+  sloPass: boolean | null;
+}): boolean => point.isBest && point.sloPass === true;
 
 /** Resolve the stored primary load without deriving a new result from measurements. */
 export const getPrimaryResultRate = (

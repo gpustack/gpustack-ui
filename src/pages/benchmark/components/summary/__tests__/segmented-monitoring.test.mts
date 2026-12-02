@@ -21,6 +21,8 @@ const points = [280, 282, 281].map((load, sequence) => ({
   load,
   total: 100,
   ok: 100,
+  evaluatedTotal: 100,
+  cancelledAtBoundary: 0,
   raw: { id: sequence + 1, rate: load, sequence, input_tokens: 128 }
 })) as any;
 const phases = points.map((p: any) => ({
@@ -58,7 +60,14 @@ mock.module('@ant-design/icons', {
 });
 mock.module('@umijs/max', {
   namedExports: {
-    useIntl: () => ({ formatMessage: ({ id }: any) => translations[id] || id })
+    useIntl: () => ({
+      formatMessage: ({ id }: { id: string }, values = {}) =>
+        (translations[id] || id).replace(
+          /\{(\w+)\}/g,
+          (placeholder: string, key: string) =>
+            String((values as Record<string, number>)[key] ?? placeholder)
+        )
+    })
   }
 });
 mock.module('antd', {
@@ -118,7 +127,10 @@ mock.module(
     '../../../../llmodels/detail/components/help-tooltip.tsx',
     import.meta.url
   ).href,
-  { defaultExport: () => null }
+  {
+    defaultExport: ({ label, content }: { label: string; content: string }) =>
+      createElement('button', { 'aria-label': label, 'data-tooltip': content })
+  }
 );
 const { default: StageMonitoring } = await import('../stage-monitoring');
 const render = (selected = points[2]) =>
@@ -141,6 +153,27 @@ const render = (selected = points[2]) =>
       }
     })
   );
+
+test('monitoring counts evaluated requests and explains sampling cancellations', () => {
+  const sampled = render({
+    ...points[2],
+    ok: 54,
+    total: 65,
+    evaluatedTotal: 54,
+    cancelledAtBoundary: 11
+  });
+
+  assert.match(sampled, /54 \/ 54 successful requests/);
+  assert.doesNotMatch(sampled, /54 \/ 65 successful requests/);
+  assert.match(
+    sampled,
+    /aria-label="Sampling cancellations" data-tooltip="11 requests were cancelled .* Measured requests: 65\."/
+  );
+
+  const ordinary = render({ ...points[2], ok: 96 });
+  assert.match(ordinary, /96 \/ 100 successful requests/);
+  assert.doesNotMatch(ordinary, /aria-label="Sampling cancellations"/);
+});
 
 test('adaptive monitoring supplies load-ordered original windows and stable measurement numbers', () => {
   render();

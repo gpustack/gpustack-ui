@@ -81,6 +81,19 @@ const reset = () => {
 const render = () =>
   new JSDOM(renderToStaticMarkup(createElement(ValidityAlert)));
 
+test('fixed-rate SLO shortfall warning explains the two rates and capacity exclusion', () => {
+  reset();
+  detail.load_type = 'fixed_rate';
+  detail.validity.warnings = [
+    { code: 'slo_rate_not_sustained', params: { offered: 100, achieved: 10 } }
+  ];
+  const dom = render();
+  const body = dom.window.document.querySelector('li')?.textContent || '';
+  assert.match(body, /目标请求率为 100 req\/s，实际完成率为 10 req\/s/);
+  assert.match(body, /达到延迟和成功率要求.*未计入 SLO 容量/);
+  dom.window.close();
+});
+
 test('actual warning shows recorded rule parameters without repeating the main capacity and exposes hover/focus evidence', () => {
   reset();
   const dom = render();

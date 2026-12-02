@@ -148,6 +148,8 @@ export default {
   'benchmark.detail.result.measured': '实测结果',
   'benchmark.detail.result.currentMeasured': '当前测量结果',
   'benchmark.detail.result.noSloPoint': '没有已测点满足 SLO',
+  'benchmark.detail.result.noSustainedSloRate':
+    '没有已测点能在满足 SLO 的同时维持目标请求率',
   'benchmark.detail.result.boundaryLocated': 'SLO 边界已定位',
   'benchmark.detail.result.boundaryUnknown': '更高 SLO 边界尚未定位',
   'benchmark.detail.result.inProgress': '测试进行中',
@@ -389,6 +391,8 @@ export default {
     '测得的点太少,曲线不可信——检查上界 / 预算设置。',
   'benchmark.detail.validity.sloNeverMet':
     '没有任何测得的点满足延迟目标——服务器对该 SLO 太慢;请放宽目标或更换部署。',
+  'benchmark.detail.validity.sloRateNotSustained':
+    '目标请求率为 {offered} req/s，实际完成率为 {achieved} req/s。该测量点达到延迟和成功率要求，但实际完成率偏低，未计入 SLO 容量。',
   'benchmark.detail.validity.sloNotBinding':
     '尚未定位 SLO 边界。搜索在 {rate} 附近出现吞吐平台后停止，但最高已测负载仍满足延迟目标。可在合适范围和预算内继续搜索 SLO 边界。',
   'benchmark.detail.validity.notSaturated':
@@ -419,6 +423,9 @@ export default {
   'benchmark.detail.requests.total': '请求总数',
   'benchmark.detail.requests.success': '请求成功数',
   'benchmark.detail.requests.failed': '请求失败数',
+  'benchmark.detail.requests.samplingCancelled': '采样达标后取消',
+  'benchmark.detail.requests.samplingCancelledTip':
+    '{count} 个请求在采样达标后主动取消，不计入成功率分母。本测量点请求总数：{total}。',
   'benchmark.detail.requests.incomplete': '请求未完成数',
   'benchmark.detail.requests.concurrency': '实际并发数均值',
   'benchmark.detail.requests.concurrency.max': '实际并发数峰值',

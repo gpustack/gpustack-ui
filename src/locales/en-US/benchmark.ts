@@ -163,6 +163,8 @@ export default {
   'benchmark.detail.result.measured': 'Measured result',
   'benchmark.detail.result.currentMeasured': 'Current measured result',
   'benchmark.detail.result.noSloPoint': 'No measured point met the SLO',
+  'benchmark.detail.result.noSustainedSloRate':
+    'No sustained request rate was verified within the SLO',
   'benchmark.detail.result.boundaryLocated': 'SLO boundary located',
   'benchmark.detail.result.boundaryUnknown': 'Higher SLO boundary not located',
   'benchmark.detail.result.inProgress': 'Measurement in progress',
@@ -410,6 +412,8 @@ export default {
     'Too few measured points to trust the curve — check the bounds / budget.',
   'benchmark.detail.validity.sloNeverMet':
     'No measured point met the latency targets — the server is too slow for this SLO; lower the targets or change the deployment.',
+  'benchmark.detail.validity.sloRateNotSustained':
+    'The target request rate was {offered} req/s and the average completion rate was {achieved} req/s. This point met the latency and success targets, but the rate shortfall excludes it from SLO capacity.',
   'benchmark.detail.validity.sloNotBinding':
     'The SLO boundary was not located. The search stopped after throughput plateaued near {rate}, while the highest measured load still met the latency targets. Continue the SLO search within a suitable range and budget to locate the boundary.',
   'benchmark.detail.validity.notSaturated':
@@ -440,6 +444,9 @@ export default {
   'benchmark.detail.requests.total': 'Total Requests',
   'benchmark.detail.requests.success': 'Successful Requests',
   'benchmark.detail.requests.failed': 'Failed Requests',
+  'benchmark.detail.requests.samplingCancelled': 'Sampling cancellations',
+  'benchmark.detail.requests.samplingCancelledTip':
+    '{count} requests were cancelled after the sample target was reached and excluded from the success rate. Measured requests: {total}.',
   'benchmark.detail.requests.incomplete': 'Incomplete Requests',
   'benchmark.detail.requests.concurrency': 'Achieved concurrency Avg',
   'benchmark.detail.requests.concurrency.max': 'Achieved concurrency Max',

@@ -157,6 +157,8 @@ export default {
   'benchmark.detail.result.measured': '測定結果',
   'benchmark.detail.result.currentMeasured': '現在の測定結果',
   'benchmark.detail.result.noSloPoint': 'SLO を満たす測定点がありません',
+  'benchmark.detail.result.noSustainedSloRate':
+    'SLO を満たしながら目標リクエストレートを維持できた測定点はありません',
   'benchmark.detail.result.boundaryLocated': 'SLO 境界を確認済み',
   'benchmark.detail.result.boundaryUnknown': 'より高い SLO 境界は未確認',
   'benchmark.detail.result.inProgress': '測定中',
@@ -402,6 +404,8 @@ export default {
     '測定点が少なすぎて曲線を信頼できません —— 上限 / 予算を確認してください。',
   'benchmark.detail.validity.sloNeverMet':
     'レイテンシ目標を満たす測定点がありません —— サーバーがこの SLO には遅すぎます。目標を緩めるかデプロイを変更してください。',
+  'benchmark.detail.validity.sloRateNotSustained':
+    '目標リクエストレートは {offered} req/s、平均完了レートは {achieved} req/s でした。この測定点はレイテンシと成功率の目標を満たしましたが、目標レートを維持できなかったため、SLO 容量の算定から除外されます。',
   'benchmark.detail.validity.sloNotBinding':
     'SLO 境界は未確認です。最高実測負荷が遅延目標を満たしたまま、{rate} 付近のスループット横ばいで探索が停止しました。適切な範囲と予算で SLO 探索を継続してください。',
   'benchmark.detail.validity.notSaturated':
@@ -432,6 +436,10 @@ export default {
   'benchmark.detail.requests.total': 'リクエスト総数',
   'benchmark.detail.requests.success': '成功したリクエスト',
   'benchmark.detail.requests.failed': '失敗したリクエスト',
+  'benchmark.detail.requests.samplingCancelled':
+    'サンプリング目標到達後のキャンセル',
+  'benchmark.detail.requests.samplingCancelledTip':
+    'サンプリング目標到達後に {count} 件のリクエストをキャンセルし、成功率の分母から除外しました。測定リクエスト総数: {total}。',
   'benchmark.detail.requests.incomplete': '未完了のリクエスト',
   'benchmark.detail.requests.concurrency': '実績同時実行数（平均）',
   'benchmark.detail.requests.concurrency.max': '実績同時実行数（最大）',

@@ -169,6 +169,8 @@ export default {
   'benchmark.detail.result.currentMeasured': 'Текущий результат измерения',
   'benchmark.detail.result.noSloPoint':
     'Ни одна измеренная точка не соответствует SLO',
+  'benchmark.detail.result.noSustainedSloRate':
+    'Ни в одной измеренной точке не удалось поддерживать целевую частоту запросов с соблюдением SLO',
   'benchmark.detail.result.boundaryLocated': 'Граница SLO найдена',
   'benchmark.detail.result.boundaryUnknown': 'Верхняя граница SLO не найдена',
   'benchmark.detail.result.inProgress': 'Измерение выполняется',
@@ -419,6 +421,8 @@ export default {
     'Слишком мало измеренных точек, чтобы доверять кривой — проверьте границы / бюджет.',
   'benchmark.detail.validity.sloNeverMet':
     'Ни одна измеренная точка не соответствует целевым задержкам — сервер слишком медленный для этого SLO; снизьте цели или смените развёртывание.',
+  'benchmark.detail.validity.sloRateNotSustained':
+    'Целевая частота запросов — {offered} req/s, средняя частота завершения — {achieved} req/s. Точка соответствует целям по задержке и доле успешных запросов, но исключена из расчёта ёмкости по SLO из-за недостижения целевой частоты.',
   'benchmark.detail.validity.sloNotBinding':
     'Граница SLO не найдена. Поиск остановился на плато пропускной способности около {rate}, хотя максимальная измеренная нагрузка соответствовала целям задержки. Продолжите поиск SLO в подходящем диапазоне и бюджете.',
   'benchmark.detail.validity.notSaturated':
@@ -449,6 +453,10 @@ export default {
   'benchmark.detail.requests.total': 'Всего запросов',
   'benchmark.detail.requests.success': 'Успешные запросы',
   'benchmark.detail.requests.failed': 'Неудачные запросы',
+  'benchmark.detail.requests.samplingCancelled':
+    'Отменено при достижении цели выборки',
+  'benchmark.detail.requests.samplingCancelledTip':
+    'После достижения цели выборки отменено {count} запросов; они исключены из расчёта успешности. Всего измерено запросов: {total}.',
   'benchmark.detail.requests.incomplete': 'Незавершённые запросы',
   'benchmark.detail.requests.concurrency': 'Достигнутая параллельность (сред.)',
   'benchmark.detail.requests.concurrency.max':

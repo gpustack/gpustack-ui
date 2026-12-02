@@ -463,14 +463,12 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
         <Form.Item
           name="repo_id"
           hidden={anyModel || localOnly}
-          rules={
-            anyModel || localOnly ? [] : [required('models.recipe.manage.repo')]
-          }
+          rules={anyModel || localOnly ? [] : [required('models.form.repoid')]}
         >
           {checkpointOptions.length ? (
             <SealSelect
               required
-              label={intl.formatMessage({ id: 'models.recipe.manage.repo' })}
+              label={intl.formatMessage({ id: 'models.form.repoid' })}
               options={checkpointOptions.map((o) => ({
                 label: o.value,
                 value: o.value
@@ -479,7 +477,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
           ) : (
             <CInput.Input
               required
-              label={intl.formatMessage({ id: 'models.recipe.manage.repo' })}
+              label={intl.formatMessage({ id: 'models.form.repoid' })}
               placeholder="org/model"
             />
           )}
@@ -543,6 +541,9 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                   required
                   label={intl.formatMessage({
                     id: 'models.recipe.manage.gpuModel'
+                  })}
+                  description={intl.formatMessage({
+                    id: 'models.recipe.manage.gpuModelTips'
                   })}
                   placeholder="H200"
                 />

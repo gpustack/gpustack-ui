@@ -166,7 +166,7 @@ const routerOf = (values?: RouterFormValues): RecipeRole[] => {
  * both roles, each on workers of its own.
  */
 const hardware = (values: VariantFormValues): RecipeHardware | null => {
-  const label = values.gpu_label?.trim();
+  const label = gpuModel(values.gpu_label || '');
   if (values.hardware_mode !== 'card' || !values.vendor || !label) {
     return null;
   }
@@ -180,8 +180,7 @@ const hardware = (values: VariantFormValues): RecipeHardware | null => {
     id: slug(label),
     label,
     vendor: values.vendor,
-    // Matched against the device name with its vendor prefix dropped.
-    gpu_names: [`${label}*`],
+    gpu_names: gpuPatterns(label),
     gpu_count: gpus,
     ...(workers > 1 ? { worker_count: workers } : {})
   };
@@ -347,6 +346,17 @@ export const gpuModel = (deviceName: string) => {
   }
   return words.join(' ');
 };
+
+/**
+ * The device names a GPU model stands for, matched with the vendor dropped
+ * and case ignored: the model itself, or followed by an edition after a space
+ * or a dash. "H200" takes "H200 NVL" and "H200-SXM", not "H20"'s "H200".
+ */
+export const gpuPatterns = (model: string) => [
+  model,
+  `${model} *`,
+  `${model}-*`
+];
 
 /** Where one member of a deployment runs: its card, and how many of them. */
 export interface MemberPlacement {

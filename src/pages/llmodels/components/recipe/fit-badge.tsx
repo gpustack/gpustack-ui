@@ -1,7 +1,12 @@
 import { useIntl } from '@umijs/max';
 import { Badge, Tag, Tooltip } from 'antd';
 import React from 'react';
-import { RecipeFit, RecipeVerification } from '../../config/recipes';
+import {
+  RecipeFit,
+  RecipeVariant,
+  RecipeVerification,
+  verificationLabel
+} from '../../config/recipes';
 
 const FitStatus: Record<RecipeFit, 'success' | 'warning' | 'default'> = {
   matched: 'success',
@@ -42,14 +47,15 @@ const VerificationColor: Record<RecipeVerification, string> = {
 };
 
 export const RecipeVerificationTag: React.FC<{
-  verification: RecipeVerification;
-}> = ({ verification }) => {
+  variant: Pick<RecipeVariant, 'verification' | 'origin'>;
+}> = ({ variant }) => {
   const intl = useIntl();
   return (
-    <Tag color={VerificationColor[verification]} style={{ marginInlineEnd: 0 }}>
-      {intl.formatMessage({
-        id: `models.recipe.verification.${verification}`
-      })}
+    <Tag
+      color={VerificationColor[variant.verification]}
+      style={{ marginInlineEnd: 0 }}
+    >
+      {verificationLabel(variant, intl.formatMessage)}
     </Tag>
   );
 };

@@ -173,6 +173,7 @@ const useInstancesColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         key: 'name',
+        hideable: false,
         sorter: true,
         minWidth: 180,
         render: (text: string, record: ListItem) => (
@@ -368,6 +369,8 @@ const useInstancesColumns = ({
         title: intl.formatMessage({ id: 'common.table.operation' }),
         key: 'operation',
         dataIndex: 'operation',
+        hideable: false,
+        resizable: false,
         width: 110,
         render: (_text: any, record: ListItem) => {
           return (

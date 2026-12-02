@@ -253,6 +253,7 @@ const GPUServiceInstanceTypes: React.FC = () => {
           widths={{ select: 230, input: 230 }}
         />
         <SealTable
+          tableName={PaginationKey.InstanceTypes}
           rowKey="id"
           columns={columns}
           dataSource={dataSource.dataList}

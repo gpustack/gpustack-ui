@@ -1,13 +1,13 @@
 import { tableSorter } from '@/config/settings';
 import {
   AutoTooltip,
-  ColumnSettings,
   InfoColumn,
-  StatusDot
+  StatusDot,
+  type ColumnSettingsGroup,
+  type TableColumnProps
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { ConfigProvider, Typography } from 'antd';
-import { createStyles } from 'antd-style';
+import { Typography } from 'antd';
 import dayjs from 'dayjs';
 import _, { round } from 'lodash';
 import React from 'react';
@@ -21,18 +21,6 @@ import {
 import { BenchmarkListItem as ListItem } from '../config/types';
 import { getPrimaryResultRate } from '../utils/primary-result';
 import { getValidityWarningPresentation } from '../utils/validity-warning';
-
-const useStyles = createStyles(({ css }) => ({
-  columnSettingsPopover: css`
-    .ant-checkbox-group {
-      width: 100%;
-
-      > div {
-        width: 100%;
-      }
-    }
-  `
-}));
 
 // sort by this order
 const allFields = [
@@ -89,19 +77,13 @@ const defaultColumns: string[] = [
   'recommended_rate',
   'validity'
 ];
-const fixedColumns: string[] = [];
-
 const useColumnSettings = (options: {
   contentHeight: number;
   profileOptions: Global.BaseOption<string>[];
   clusterList: Global.BaseOption<number>[];
 }) => {
   const intl = useIntl();
-  const { styles } = useStyles();
-  const { contentHeight, clusterList, profileOptions } = options;
-
-  const [selectedColumns, setSelectedColumns] =
-    React.useState<string[]>(defaultColumns);
+  const { clusterList, profileOptions } = options;
 
   const renderTitle = (
     title: React.ReactNode,
@@ -628,16 +610,7 @@ const useColumnSettings = (options: {
     }
   ];
 
-  const handleOnChange = (columns: string[]) => {
-    setSelectedColumns(columns);
-    console.log('selected columns:', columns);
-  };
-
-  const handleOnReset = () => {
-    setSelectedColumns(defaultColumns);
-  };
-
-  const columns = React.useMemo(() => {
+  const columns = React.useMemo<TableColumnProps[]>(() => {
     const allColumns = [
       ...metadataColumns,
       ...latencyColumns,
@@ -645,67 +618,54 @@ const useColumnSettings = (options: {
       ...throughputColumns,
       ...requestColumns
     ];
-    const selected = allColumns.filter((col) =>
-      selectedColumns.includes(col.dataIndex as string)
-    );
-    // Sort by pos
-    selected.sort(
+    allColumns.sort(
       (a, b) =>
         (fieldSortPos[a.dataIndex] || 0) - (fieldSortPos[b.dataIndex] || 0)
     );
-    return selected;
-  }, [selectedColumns, clusterList, intl, profileOptions]);
+    return allColumns.map((col) => ({
+      ...col,
+      minWidth: col.width ? undefined : 120,
+      defaultHidden: !defaultColumns.includes(col.dataIndex)
+    }));
+  }, [clusterList, intl, profileOptions]);
 
-  const SettingsButton = (
-    <ConfigProvider
-      popover={{ classNames: { root: styles.columnSettingsPopover } }}
-    >
-      <ColumnSettings
-        tableName="benchmark"
-        contentHeight={contentHeight}
-        defaultSelectedColumns={defaultColumns}
-        selectedColumns={selectedColumns}
-        onChange={handleOnChange}
-        onReset={handleOnReset}
-        fixedColumns={fixedColumns}
-        grouped={true}
-        columns={[
-          {
-            title: intl.formatMessage({
-              id: 'benchmark.detail.summary.latency'
-            }),
-            children: latencyColumns
-          },
-          {
-            title: intl.formatMessage({ id: 'benchmark.table.tailLatency' }),
-            children: tailLatencyColumns
-          },
-          {
-            title: intl.formatMessage({
-              id: 'benchmark.detail.summary.throughput'
-            }),
-            children: throughputColumns
-          },
-          {
-            title: intl.formatMessage({
-              id: 'benchmark.detail.summary.request'
-            }),
-            children: requestColumns
-          },
-          {
-            title: intl.formatMessage({
-              id: 'benchmark.detail.summary.metadata'
-            }),
-            children: metadataColumns
-          }
-        ]}
-      ></ColumnSettings>
-    </ConfigProvider>
+  const columnGroups = React.useMemo<ColumnSettingsGroup[]>(
+    () => [
+      {
+        title: intl.formatMessage({
+          id: 'benchmark.detail.summary.latency'
+        }),
+        columnKeys: latencyColumns.map((col) => col.dataIndex)
+      },
+      {
+        title: intl.formatMessage({ id: 'benchmark.table.tailLatency' }),
+        columnKeys: tailLatencyColumns.map((col) => col.dataIndex)
+      },
+      {
+        title: intl.formatMessage({
+          id: 'benchmark.detail.summary.throughput'
+        }),
+        columnKeys: throughputColumns.map((col) => col.dataIndex)
+      },
+      {
+        title: intl.formatMessage({
+          id: 'benchmark.detail.summary.request'
+        }),
+        columnKeys: requestColumns.map((col) => col.dataIndex)
+      },
+      {
+        title: intl.formatMessage({
+          id: 'benchmark.detail.summary.metadata'
+        }),
+        columnKeys: metadataColumns.map((col) => col.dataIndex)
+      }
+    ],
+    [intl, clusterList, profileOptions]
   );
 
   return {
-    SettingsButton,
-    columns
+    columns,
+    columnGroups
   };
 };
 

@@ -327,6 +327,7 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         key: 'name',
+        hideable: false,
         sorter: tableSorter(1),
         span: 5,
         minWidth: 220,
@@ -532,6 +533,8 @@ const useModelsColumns = ({
         title: intl.formatMessage({ id: 'common.table.operation' }),
         key: 'operation',
         dataIndex: 'operation',
+        hideable: false,
+        resizable: false,
         span: 3,
         minWidth: 100,
         render: (text: any, record: ListItem) => (

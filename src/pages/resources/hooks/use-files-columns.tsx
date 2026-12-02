@@ -12,11 +12,11 @@ import {
   AutoTooltip,
   DropdownButtons,
   StatusTag,
-  TooltipOverlayScroller
+  TooltipOverlayScroller,
+  type TableColumnProps
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Tag, Typography } from 'antd';
-import { ColumnsType } from 'antd/lib/table';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import { useMemo } from 'react';
@@ -268,24 +268,27 @@ const useFilesColumns = (props: {
   handleSelect: (action: string, record: ListItem) => void;
   workersList: Global.BaseOption<number>[];
   sortOrder: string[];
-}): ColumnsType<ListItem> => {
-  const { workersList, sortOrder, handleSelect } = props;
+}): TableColumnProps[] => {
+  const { workersList, handleSelect } = props;
   const intl = useIntl();
   const pluginCols = usePluginListColumns('modelFiles');
 
   return useMemo(() => {
-    const pluginRendered = pluginCols.map((c) => ({
+    const pluginRendered: TableColumnProps[] = pluginCols.map((c) => ({
       title: intl.formatMessage({ id: c.titleId }),
+      dataIndex: c.key,
       key: c.key,
-      ellipsis: { showTitle: false },
+      minWidth: 120,
       render: (_text: any, record: ListItem) => c.render(record)
     }));
     return [
       {
         title: intl.formatMessage({ id: 'models.form.source' }),
         dataIndex: 'source',
+        hideable: false,
         sorter: tableSorter(1),
-        minWidth: 32,
+        minWidth: 160,
+        span: 2,
         render: (text: string, record: ListItem) => {
           const modelInfo = getModelInfo(record);
           const { source } = modelInfo;
@@ -307,7 +310,7 @@ const useFilesColumns = (props: {
         title: intl.formatMessage({ id: 'resources.worker' }),
         dataIndex: 'worker_id',
         sorter: tableSorter(2),
-        minWidth: 32,
+        minWidth: 120,
         render: (text: string, record: ListItem) => {
           return (
             <AutoTooltip ghost>
@@ -319,7 +322,7 @@ const useFilesColumns = (props: {
       {
         title: intl.formatMessage({ id: 'common.table.status' }),
         dataIndex: 'state',
-        width: 160,
+        minWidth: 130,
         render: (text: string, record: ListItem) => {
           return <InstanceStatusTag data={record} />;
         }
@@ -328,10 +331,8 @@ const useFilesColumns = (props: {
         title: intl.formatMessage({ id: 'resources.modelfiles.form.path' }),
         dataIndex: 'resolved_paths',
         sorter: tableSorter(3),
-        width: '20%',
-        ellipsis: {
-          showTitle: false
-        },
+        minWidth: 160,
+        span: 2,
         render: (text: string, record: ListItem) => (
           <ResolvedPathColumn record={record} />
         )
@@ -339,11 +340,8 @@ const useFilesColumns = (props: {
       {
         title: intl.formatMessage({ id: 'resources.modelfiles.size' }),
         dataIndex: 'size',
-        width: 110,
+        minWidth: 100,
         align: 'right',
-        ellipsis: {
-          showTitle: false
-        },
         render: (text: string, record: ListItem) => {
           return (
             <AutoTooltip ghost>
@@ -357,10 +355,7 @@ const useFilesColumns = (props: {
         dataIndex: 'created_at',
         key: 'created_at',
         sorter: tableSorter(4),
-        width: 180,
-        ellipsis: {
-          showTitle: false
-        },
+        minWidth: 160,
         render: (text: number) => (
           <AutoTooltip ghost minWidth={20}>
             {dayjs(text).format('YYYY-MM-DD HH:mm:ss')}
@@ -370,7 +365,9 @@ const useFilesColumns = (props: {
       {
         title: intl.formatMessage({ id: 'common.table.operation' }),
         dataIndex: 'operation',
-        width: 120,
+        hideable: false,
+        resizable: false,
+        width: 110,
         render: (text: string, record: ListItem) => (
           <DropdownButtons
             items={setActionList(record)}

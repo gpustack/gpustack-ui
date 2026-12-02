@@ -364,6 +364,7 @@ const ModelRoutes: React.FC = () => {
           }}
         >
           <SealTable
+            tableName={PaginationKey.Routes}
             rowKey="id"
             emptyMinHeight="calc(100vh - 300px)"
             loadChildren={loadChildrenData}

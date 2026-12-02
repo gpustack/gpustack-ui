@@ -7,11 +7,11 @@ import {
   DropdownButtons,
   IconFont,
   StatusTag,
-  icons
+  icons,
+  type TableColumnProps
 } from '@gpustack/core-ui';
 import { useIntl, useModel } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { ColumnsType } from 'antd/lib/table';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
 import { ListItem } from '../config/types';
@@ -68,7 +68,7 @@ const actionList: Global.ActionItem[] = [
 const useUsersColumns = ({
   handleSelect,
   sortOrder
-}: ColumnsHookProps): ColumnsType<ListItem> => {
+}: ColumnsHookProps): TableColumnProps[] => {
   const intl = useIntl();
   const { initialState } = useModel('@@initialState') || {};
   const pluginRowActions: PluginRowAction[] =
@@ -137,9 +137,11 @@ const useUsersColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'username',
         key: 'username',
+        hideable: false,
+        minWidth: 140,
         sorter: tableSorter(1),
         render: (text: string, record: ListItem) => (
-          <AutoTooltip ghost style={{ maxWidth: 400 }} title={record.username}>
+          <AutoTooltip ghost title={record.username}>
             <span className="text-primary">{record.username}</span>
           </AutoTooltip>
         )
@@ -148,10 +150,8 @@ const useUsersColumns = ({
         title: intl.formatMessage({ id: 'users.table.role' }),
         dataIndex: 'is_admin',
         key: 'is_admin',
+        minWidth: 110,
         sorter: tableSorter(6),
-        ellipsis: {
-          showTitle: false
-        },
         render: (text: string, record: ListItem) => {
           return record.is_admin ? (
             <AutoTooltip ghost minWidth={50}>
@@ -174,10 +174,8 @@ const useUsersColumns = ({
         title: intl.formatMessage({ id: 'users.form.fullname' }),
         dataIndex: 'full_name',
         key: 'full_name',
-        ellipsis: {
-          showTitle: false
-        },
-        render: (text: string, record: ListItem) => (
+        minWidth: 120,
+        render: (text: string) => (
           <AutoTooltip ghost minWidth={20}>
             {text}
           </AutoTooltip>
@@ -187,11 +185,9 @@ const useUsersColumns = ({
         title: intl.formatMessage({ id: 'users.form.source' }),
         dataIndex: 'source',
         key: 'source',
+        minWidth: 110,
         sorter: tableSorter(3),
-        ellipsis: {
-          showTitle: false
-        },
-        render: (text: string[], record: ListItem) => (
+        render: (text: string[]) => (
           <AutoTooltip ghost minWidth={20}>
             {text}
           </AutoTooltip>
@@ -201,10 +197,8 @@ const useUsersColumns = ({
         title: intl.formatMessage({ id: 'users.table.status' }),
         dataIndex: 'is_active',
         key: 'is_active',
+        minWidth: 110,
         sorter: tableSorter(4),
-        ellipsis: {
-          showTitle: false
-        },
         // `StatusTag`, not a hand-built antd `Tag`. The two branches here used
         // to be a transparent-background `Tag` with an overridden `borderColor`
         // and a matching radius/padding — i.e. a second, local implementation
@@ -234,10 +228,8 @@ const useUsersColumns = ({
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
         key: 'created_at',
+        minWidth: 160,
         sorter: tableSorter(5),
-        ellipsis: {
-          showTitle: false
-        },
         render: (text: number) => (
           <AutoTooltip ghost>
             {dayjs(text).format('YYYY-MM-DD HH:mm:ss')}
@@ -248,7 +240,9 @@ const useUsersColumns = ({
         title: intl.formatMessage({ id: 'common.table.operation' }),
         key: 'operation',
         dataIndex: 'operation',
-        span: 3,
+        hideable: false,
+        resizable: false,
+        width: 110,
         render: (text, record) => (
           <DropdownButtons
             items={setActions(record)}

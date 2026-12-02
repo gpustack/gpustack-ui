@@ -3,10 +3,16 @@ import { PageAction } from '@/config';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import useTableFetch from '@/hooks/use-table-fetch';
 import { useBenchmarkTargetInstance } from '@/pages/llmodels/hooks/use-run-benchmark';
-import { DeleteModal, IconFont, NoResult } from '@gpustack/core-ui';
+import {
+  DeleteModal,
+  IconFont,
+  NoResult,
+  Table as SealTable,
+  type TableOrder
+} from '@gpustack/core-ui';
 import { useIntl, useNavigate } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { ConfigProvider, Table, message } from 'antd';
+import { message } from 'antd';
 import _ from 'lodash';
 import { useEffect } from 'react';
 import PageBox from '../_components/page-box';
@@ -81,7 +87,7 @@ const Benchmark: React.FC = () => {
     fetchProfilesData,
     cancelRequest: cancelProfilesRequest
   } = useQueryProfiles();
-  const { SettingsButton, columns: selectedColumns } = useColumnSettings({
+  const { columns: metricColumns, columnGroups } = useColumnSettings({
     contentHeight: 320,
     clusterList,
     profileOptions: profilesOptions
@@ -209,8 +215,11 @@ const Benchmark: React.FC = () => {
     }
   );
 
-  const renderEmpty = (type?: string) => {
-    if (type !== 'Table') return;
+  const handleTableSort = (order: TableOrder | Array<TableOrder>) => {
+    handleTableChange({}, {}, order, { action: 'sort' });
+  };
+
+  const renderEmpty = () => {
     return (
       <NoResult
         minHeight="calc(100vh - 300px)"
@@ -234,7 +243,7 @@ const Benchmark: React.FC = () => {
 
   const columns = useBenchmarkColumns({
     sortOrder,
-    columns: selectedColumns,
+    columns: metricColumns,
     handleSelect,
     onCellClick: handleOnCellClick
   });
@@ -263,7 +272,6 @@ const Benchmark: React.FC = () => {
           }
           right={
             <RightActions
-              settingButton={SettingsButton}
               handleDeleteByBatch={handleDeleteBatch}
               handleClickPrimary={handleAddBenchmark}
               handleExport={handleExportData}
@@ -274,33 +282,35 @@ const Benchmark: React.FC = () => {
             />
           }
         ></ResponsiveFilterBar>
-        <ConfigProvider renderEmpty={renderEmpty}>
-          <Table
-            tableLayout="fixed"
-            columns={columns}
-            className={'scroll-table'}
-            dataSource={dataSource.dataList}
-            rowSelection={rowSelection}
-            loading={{
-              spinning: dataSource.loading,
-              size: 'middle'
-            }}
-            sortDirections={TABLE_SORT_DIRECTIONS}
-            showSorterTooltip={false}
-            rowKey="id"
-            scroll={{ x: 1200 }}
-            onChange={handleTableChange}
-            pagination={{
-              size: 'middle',
-              showSizeChanger: true,
-              pageSize: queryParams.perPage,
-              current: queryParams.page,
-              total: dataSource.total,
-              hideOnSinglePage: queryParams.perPage === 10,
-              onChange: handlePageChange
-            }}
-          ></Table>
-        </ConfigProvider>
+        <SealTable
+          tableName={PaginationKey.Benchmarks}
+          columns={columns}
+          dataSource={dataSource.dataList}
+          rowSelection={rowSelection}
+          loading={dataSource.loading}
+          loadend={dataSource.loadend}
+          sortDirections={TABLE_SORT_DIRECTIONS}
+          showSorterTooltip={false}
+          rowKey="id"
+          scroll={{ x: true }}
+          columnSettings={{
+            groups: columnGroups,
+            width: 420,
+            maxHeight: 320
+          }}
+          onTableSort={handleTableSort}
+          empty={renderEmpty()}
+          emptyMinHeight="calc(100vh - 300px)"
+          pagination={{
+            size: 'middle',
+            showSizeChanger: true,
+            pageSize: queryParams.perPage,
+            current: queryParams.page,
+            total: dataSource.total,
+            hideOnSinglePage: queryParams.perPage === 10,
+            onChange: handlePageChange
+          }}
+        ></SealTable>
       </PageBox>
 
       <AddBenchmarkModal

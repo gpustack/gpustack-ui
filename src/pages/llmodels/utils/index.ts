@@ -50,8 +50,8 @@ export const generateGPUSelector = (
   data: any,
   gpuOptions?: CascaderOption[]
 ) => {
-  const gpu_ids = data.gpu_selector?.gpu_ids || [];
-  if (data.gpu_selector?.docker_slice) {
+  const gpu_ids = data?.gpu_selector?.gpu_ids || [];
+  if (data?.gpu_selector?.docker_slice) {
     const { gpu_uuid } = data.gpu_selector.docker_slice;
     const binding = gpu_uuid
       ? findDockerSliceGpu(gpu_ids, gpuOptions, gpu_uuid)

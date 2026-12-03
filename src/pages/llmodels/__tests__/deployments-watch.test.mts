@@ -95,8 +95,8 @@ mock.module(new URL('../components/table-list.tsx', import.meta.url).href, {
   defaultExport: (props: any) => {
     table = props;
     useEffect(() => {
-      removedSelections.push(...(props.deleteIds || []));
-    }, [props.deleteIds]);
+      removedSelections.push(...(props.deselectIds || []));
+    }, [props.deselectIds]);
     return null;
   }
 });
@@ -128,6 +128,13 @@ test('model watch keeps pending deletes, removes them on confirmation and resync
       })
     );
     assert.ok(table.dataSource[0].deleted_at);
+    await act(async () =>
+      emit(WatchEventType.UPDATE, {
+        id: 42,
+        deleted_at: '2026-12-03T10:01:00Z'
+      })
+    );
+    assert.deepEqual(removedSelections, [7, 42]);
 
     rows = [{ id: 2, replicas: 1 }];
     lastPage = 1;
@@ -137,7 +144,7 @@ test('model watch keeps pending deletes, removes them on confirmation and resync
       emit(WatchEventType.DELETE, { id: 8 });
     });
     assert.deepEqual(table.dataSource, []);
-    assert.deepEqual(removedSelections, [7, 8]);
+    assert.deepEqual(removedSelections, [7, 42, 7, 8]);
     await act(async () => new Promise((resolve) => setTimeout(resolve, 250)));
     assert.deepEqual(
       queryModelsList.mock.calls

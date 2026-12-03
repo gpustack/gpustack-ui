@@ -794,7 +794,6 @@ export const useCheckCompatibility = () => {
   const cancelEvaluate = () => {
     // update the requestId to cancel the current evaluation
     updateRequestId();
-    clearTimeout(updateStatusTimer.current);
     checkTokenRef.current?.cancel();
     checkTokenRef.current = null;
     clearTimeout(updateStatusTimer.current);

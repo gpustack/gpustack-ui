@@ -93,7 +93,7 @@ interface ModelsProps {
     query?: string;
     categories?: string[];
   };
-  deleteIds?: number[];
+  deselectIds?: number[];
   dataSource: ListItem[];
   loading: boolean;
   loadend: boolean;
@@ -118,7 +118,7 @@ const Models: React.FC<ModelsProps> = ({
   onStatusChange,
   onDeleteInstanceFromCache,
   sortOrder,
-  deleteIds,
+  deselectIds,
   dataSource,
   queryParams,
   loading,
@@ -178,12 +178,25 @@ const Models: React.FC<ModelsProps> = ({
   const [openImportModal, setOpenImportModal] = useState(false);
   const { exportDeployments } = useExportDeployments();
   const modalRef = useRef<any>(null);
+  const pendingDeleteIds = useRef(new Set<React.Key>());
+  const removeSelectedKeys = useMemoizedFn((ids: React.Key[]) =>
+    rowSelection.removeSelectedKeys(ids)
+  );
 
   useEffect(() => {
-    if (deleteIds?.length) {
-      rowSelection.removeSelectedKey(deleteIds);
+    const pending = dataSource
+      .filter((row) => row.deleted_at)
+      .map((row) => row.id);
+    deselectIds?.forEach((id) => pendingDeleteIds.current.delete(id));
+    pending.forEach((id) => pendingDeleteIds.current.add(id));
+    const unavailable = new Set<React.Key>([
+      ...pending,
+      ...(deselectIds || [])
+    ]);
+    if (rowSelection.selectedRowKeys.some((id) => unavailable.has(id))) {
+      removeSelectedKeys([...unavailable]);
     }
-  }, [deleteIds]);
+  }, [dataSource, deselectIds]);
 
   useEffect(() => {
     return () => {
@@ -237,8 +250,9 @@ const Models: React.FC<ModelsProps> = ({
         action: 'scale_roles',
         replicas_by_role: replicaCounts
       });
-      if (updated)
+      if (updated) {
         message.success(intl.formatMessage({ id: 'common.message.success' }));
+      }
     }
   );
 
@@ -347,13 +361,14 @@ const Models: React.FC<ModelsProps> = ({
       showSuccess: false,
       async onOk() {
         const response = await deleteModel(row.id);
+        removeSelectedKeys([row.id]);
         if (response?.status === 202) {
+          pendingDeleteIds.current.add(row.id);
           message.info(intl.formatMessage({ id: 'models.delete.pending' }));
           handleDeleteSuccess();
           return;
         }
         removeExpandedRowKey([row.id]);
-        rowSelection.removeSelectedKey(row.id);
         handleDeleteSuccess();
         handleSearch();
         message.success(intl.formatMessage({ id: 'common.message.success' }));
@@ -368,30 +383,32 @@ const Models: React.FC<ModelsProps> = ({
       selection: true,
       showSuccess: false,
       async onOk() {
-        const successIds: any[] = [];
+        const accepted: React.Key[] = [];
         let pending = false;
+        let deleted = false;
         const res = await handleBatchRequest(
           rowSelection.selectedRowKeys,
           async (id: any) => {
             const response = await deleteModel(id);
+            accepted.push(id);
             if (response?.status === 202) {
+              pendingDeleteIds.current.add(id);
               pending = true;
             } else {
-              successIds.push(id);
+              deleted = true;
             }
           }
         );
         if (pending) {
           message.info(intl.formatMessage({ id: 'models.delete.pending' }));
-          if (!successIds.length) handleDeleteSuccess();
         } else if (res.every((result) => result.status === 'fulfilled')) {
           message.success(intl.formatMessage({ id: 'common.message.success' }));
         }
-        if (successIds.length > 0) {
-          rowSelection.removeSelectedKeys(successIds);
+        if (accepted.length) {
+          removeSelectedKeys(accepted);
           handleDeleteSuccess();
-          handleSearch();
         }
+        if (deleted) handleSearch();
         return res;
       }
     });
@@ -602,28 +619,53 @@ const Models: React.FC<ModelsProps> = ({
     }
   };
 
-  const handleStartBatch = async () => {
+  const getLifecycleKeys = useMemoizedFn((keys: React.Key[]) => {
+    const selected = new Set(rowSelection.selectedRowKeys);
+    return keys.filter(
+      (id) => selected.has(id) && !pendingDeleteIds.current.has(id)
+    );
+  });
+
+  const handleLifecycleBatch = (action: 'start' | 'stop') => {
+    const requested = getLifecycleKeys(rowSelection.selectedRowKeys);
+    if (!requested.length) {
+      message.info(intl.formatMessage({ id: 'models.delete.pending' }));
+      return;
+    }
+    const start = action === 'start';
     modalRef.current?.show({
       content: 'models.table.models',
-      title: 'common.title.start.confirm',
-      okText: 'common.button.start',
-      operation: 'common.start.confirm',
+      title: start ? 'common.title.start.confirm' : 'common.title.stop.confirm',
+      okText: start ? 'common.button.start' : 'common.button.stop',
+      operation: start ? 'common.start.confirm' : 'common.stop.confirm',
       showSuccess: false,
       tips: rowSelection.selectedRows.some(
-        (row: ListItem) => row.scaling_schedule?.enabled
+        (row: ListItem) =>
+          requested.includes(row.id) && row.scaling_schedule?.enabled
       )
-        ? intl.formatMessage({ id: 'models.scaling.resume.tip' })
+        ? intl.formatMessage({
+            id: start ? 'models.scaling.resume.tip' : 'models.scaling.pause.tip'
+          })
         : undefined,
       async onOk() {
-        let started = false;
+        // A watch update can mark a deployment for deletion while this dialog is open.
+        const updatedIds: number[] = [];
+        const update = start ? handleStartModel : handleStopModel;
         const results = await handleBatchRequest(
-          rowSelection.selectedRowKeys,
+          getLifecycleKeys(requested),
           async (id) => {
-            if (await handleStartModel({ id: Number(id) })) started = true;
+            const modelId = Number(id);
+            if (await update({ id: modelId })) {
+              updatedIds.push(modelId);
+            }
           }
         );
-        if (started) {
-          onStart?.();
+        if (updatedIds.length) {
+          if (start) {
+            onStart?.();
+          } else {
+            onStop?.(updatedIds);
+          }
           if (results.every((result) => result.status === 'fulfilled')) {
             message.success(
               intl.formatMessage({ id: 'common.message.success' })
@@ -635,49 +677,12 @@ const Models: React.FC<ModelsProps> = ({
     });
   };
 
-  const handleStopBatch = async () => {
-    modalRef.current?.show({
-      content: 'models.table.models',
-      title: 'common.title.stop.confirm',
-      okText: 'common.button.stop',
-      operation: 'common.stop.confirm',
-      showSuccess: false,
-      tips: rowSelection.selectedRows.some(
-        (row: ListItem) => row.scaling_schedule?.enabled
-      )
-        ? intl.formatMessage({ id: 'models.scaling.pause.tip' })
-        : undefined,
-      async onOk() {
-        const stoppedIds: number[] = [];
-        const results = await handleBatchRequest(
-          rowSelection.selectedRowKeys,
-          async (id) => {
-            const modelId = Number(id);
-            if (await handleStopModel({ id: modelId }))
-              stoppedIds.push(modelId);
-          }
-        );
-        if (stoppedIds.length) onStop?.(stoppedIds);
-        if (
-          stoppedIds.length &&
-          results.every((result) => result.status === 'fulfilled')
-        ) {
-          message.success(intl.formatMessage({ id: 'common.message.success' }));
-        }
-        return results;
-      }
-    });
-  };
-
   const handleActionSelect = (val: any) => {
     if (val === 'delete') {
       handleDeleteBatch();
     }
-    if (val === 'start') {
-      handleStartBatch();
-    }
-    if (val === 'stop') {
-      handleStopBatch();
+    if (val === 'start' || val === 'stop') {
+      handleLifecycleBatch(val);
     }
     if (val === 'export') {
       exportDeployments(rowSelection.selectedRowKeys as number[]);

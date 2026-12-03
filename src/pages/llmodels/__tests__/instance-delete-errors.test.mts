@@ -7,6 +7,8 @@ import {
   createRef,
   forwardRef,
   Fragment,
+  useCallback,
+  useRef,
   useState
 } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -25,6 +27,11 @@ const deleteInstance = mock.fn();
 const fetchCatalog = mock.fn(async () => []);
 const row = { id: 1, model_id: 2, name: 'instance' };
 let selectedRows: any[] = [];
+const deleteDeployment = mock.fn(async (_id: number) => ({ status: 202 }));
+const updateLifecycle = mock.fn(async (_id: number, _patch: any) => ({}));
+let modelAction: (action: string, row: any) => Promise<void>;
+let modelBatchAction: (action: string) => void;
+let modelSelection: any;
 let batchDelete: () => void;
 let deleteRequest: (id: number) => Promise<void>;
 let instanceAction: (action: string, row: any) => Promise<void>;
@@ -45,7 +52,13 @@ mock.module('@umijs/max', {
   }
 });
 mock.module('ahooks', {
-  namedExports: { useMemoizedFn: (fn: unknown) => fn }
+  namedExports: {
+    useMemoizedFn: (callback: (...args: any[]) => any) => {
+      const latest = useRef(callback);
+      latest.current = callback;
+      return useCallback((...args: any[]) => latest.current(...args), []);
+    }
+  }
 });
 mock.module('jotai', {
   namedExports: { useAtom: () => [{}, empty] }
@@ -53,7 +66,7 @@ mock.module('jotai', {
 mock.module('antd', {
   namedExports: {
     Button: empty,
-    Space: empty,
+    Space: passChildren,
     ConfigProvider: passChildren,
     Table: empty,
     Modal: { confirm: managedConfirm },
@@ -70,19 +83,37 @@ mock.module('@gpustack/core-ui', {
       return null;
     }),
     DropdownActions: empty,
-    DropdownButtons: empty,
+    DropdownButtons: ({ onSelect }: any) => {
+      modelBatchAction = onSelect;
+      return null;
+    },
     FilterBar: (props: any) => {
       batchDelete = props.handleDeleteByBatch;
       return null;
     },
     IconFont: empty,
     NoResult: empty,
-    PageTools: empty,
+    PageTools: ({ right }: any) => right,
     Table: ({ renderChildren }: any) =>
       renderChildren?.([], { parent: {} }) ?? null,
     useBodyScroll: () => ({}),
-    useExpandedRowKeys: () => ({ expandedRowKeys: [] }),
-    useTableRowSelection: () => ({ selectedRowKeys: [] })
+    useExpandedRowKeys: () => ({
+      expandedRowKeys: [],
+      removeExpandedRowKey: empty
+    }),
+    useTableRowSelection: () => {
+      const [rows, select] = useState<any[]>([]);
+      const remove = (keys: number[]) =>
+        select((current) => current.filter(({ id }) => !keys.includes(id)));
+      modelSelection = {
+        selectedRowKeys: rows.map(({ id }) => id),
+        selectedRows: rows,
+        onChange: (_keys: number[], next: any[]) => select(next),
+        removeSelectedKey: (key: number | number[]) => remove([key].flat()),
+        removeSelectedKeys: remove
+      };
+      return modelSelection;
+    }
   }
 });
 
@@ -96,7 +127,10 @@ moduleMock('../../../config/settings.ts', {
   namedExports: { PaginationKey: {}, TABLE_SORT_DIRECTIONS: [] }
 });
 moduleMock('../../../utils/index.ts', {
-  namedExports: { handleBatchRequest: empty }
+  namedExports: {
+    handleBatchRequest: (keys: any[], fn: any) =>
+      Promise.allSettled(keys.map(fn))
+  }
 });
 moduleMock('../../../hooks/use-table-fetch.ts', {
   defaultExport: (options: any) => {
@@ -140,14 +174,14 @@ moduleMock('../apis/index.ts', {
     MODEL_INSTANCE_API: 'model-instances',
     MODELS_API: 'models',
     createModel: empty,
-    deleteModel: empty,
+    deleteModel: deleteDeployment,
     deleteModelInstance: deleteInstance,
     queryModelDetail: queryDetail,
     queryModelInstancesList: empty,
     queryModelsInstances: empty,
     queryModelsList: empty,
     updateModel: empty,
-    updateModelLifecycle: empty
+    updateModelLifecycle: updateLifecycle
   }
 });
 moduleMock('../config/index.ts', {
@@ -177,7 +211,12 @@ moduleMock('../hooks/use-view-instance-logs.ts', {
 moduleMock('../hooks/use-no-resource-result.tsx', {
   defaultExport: () => ({})
 });
-moduleMock('../hooks/use-models-columns.tsx', { defaultExport: () => [] });
+moduleMock('../hooks/use-models-columns.tsx', {
+  defaultExport: ({ handleSelect }: any) => {
+    modelAction = handleSelect;
+    return [];
+  }
+});
 moduleMock('../instance-view/use-instance-columns.tsx', {
   defaultExport: ({ handleSelect, modelList }: any) => {
     instanceAction = handleSelect;
@@ -333,6 +372,75 @@ for (const view of ['instances', 'deployment children']) {
     }
   });
 }
+
+test('pending deployment deletes drop accepted selections and skip stale batch lifecycle targets', async () => {
+  const dom = new JSDOM('<div id="models"></div>');
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    IS_REACT_ACT_ENVIRONMENT: true
+  });
+  const root = createRoot(document.getElementById('models')!);
+  const rows = [1, 2, 3, 4].map((id) => ({ id, name: String(id) }));
+  const render = (dataSource: any[]) =>
+    act(async () =>
+      root.render(
+        createElement(Models, {
+          dataSource,
+          queryParams: {},
+          sortOrder: [],
+          handleDeleteSuccess: empty,
+          handleSearch: empty
+        } as any)
+      )
+    );
+  const select = (next: any[]) =>
+    act(async () =>
+      modelSelection.onChange(
+        next.map(({ id }) => id),
+        next
+      )
+    );
+  const confirmation = () =>
+    (confirmDelete.mock.calls.at(-1)!.arguments[0] as any).onOk;
+  try {
+    await render(rows);
+    await select(rows);
+    deleteDeployment.mock.mockImplementation(async (id) => {
+      if (id >= 3) throw new Error('refused');
+      return { status: id === 1 ? 202 : 204 };
+    });
+    await modelAction('delete', rows[0]);
+    await act(confirmation());
+    assert.deepEqual(modelSelection.selectedRowKeys, [2, 3, 4]);
+
+    // Header selection can include a pending row before the watch catches up.
+    await select(rows);
+    modelBatchAction('delete');
+    await act(confirmation());
+    assert.deepEqual(modelSelection.selectedRowKeys, [3, 4]);
+
+    // Keep a selected deployment on another page. A watch update that arrives
+    // after the confirmation opens must still exclude a newly deleting target.
+    for (const action of ['start', 'stop']) {
+      const remaining = [rows[0], rows[2], rows[3]];
+      await render(remaining);
+      await select(remaining);
+      modelBatchAction(action);
+      const confirm = confirmation();
+      await render([{ ...rows[2], deleted_at: '2026-12-03T10:00:00Z' }]);
+      updateLifecycle.mock.resetCalls();
+      await act(confirm);
+      assert.deepEqual(
+        updateLifecycle.mock.calls.map((call) => call.arguments),
+        [[4, { action }]]
+      );
+    }
+  } finally {
+    await act(async () => root.unmount());
+    dom.window.close();
+  }
+});
 
 test('mixed instance selection uses the existing batch confirmation', () => {
   selectedRows = [

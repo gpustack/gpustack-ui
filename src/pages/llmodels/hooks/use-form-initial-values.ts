@@ -156,7 +156,7 @@ export const useGenerateGPUOptions = () => {
   const getGPUOptionList = async (params?: {
     clusterId: number;
     signal?: AbortSignal;
-  }): Promise<CascaderOption[]> => {
+  }): Promise<CascaderOption[] | undefined> => {
     const { clusterId, signal } = params || {};
     const requestId = ++gpuRequestId.current;
     if (gpuClusterId.current !== clusterId) {
@@ -172,12 +172,13 @@ export const useGenerateGPUOptions = () => {
       queryWorkersList(query, { signal })
     ]);
     signal?.throwIfAborted();
+    if (requestId !== gpuRequestId.current) {
+      return undefined;
+    }
     const gpuList = generateCascaderGPUOptions(gpuData.items, workerData.items);
     const labelOptions = generateWorkerSelectorOptions(workerData.items);
-    if (requestId === gpuRequestId.current) {
-      setGpuOptions(gpuList);
-      setWorkerLabelOptions(labelOptions);
-    }
+    setGpuOptions(gpuList);
+    setWorkerLabelOptions(labelOptions);
     return gpuList;
   };
 

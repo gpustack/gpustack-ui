@@ -1,3 +1,4 @@
+import { WatchEventType } from '@/config';
 import { PaginationKey } from '@/config/settings';
 import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import { MODEL_ROUTE_TARGETS } from '@/pages/model-routes/apis';
@@ -56,13 +57,13 @@ const Models = forwardRef((props, ref) => {
   const [modelInstances, setModelInstances] = useState<any[]>([]);
   const [dataSource, setDataSource] = useState<{
     dataList: ListItem[];
-    deletedIds: number[];
+    deselectIds: number[];
     loading: boolean;
     loadend: boolean;
     total: number;
   }>({
     dataList: [],
-    deletedIds: [],
+    deselectIds: [],
     loading: false,
     loadend: false,
     total: 0
@@ -219,14 +220,20 @@ const Models = forwardRef((props, ref) => {
       list,
       { events: MODEL_WATCH_EVENTS, sortBy: queryParams.sort_by }
     );
-    if (dataList !== modelRows.current) {
+    const pendingIds = list.flatMap((event) =>
+      event.type === WatchEventType.UPDATE && event.data?.deleted_at
+        ? [event.data.id]
+        : []
+    );
+    const deselectIds = [...deletedIds, ...pendingIds];
+    if (dataList !== modelRows.current || deselectIds.length) {
       modelRows.current = dataList;
       setDataSource((previous) => ({
         ...previous,
         dataList,
-        deletedIds: deletedIds.length
-          ? [...new Set([...previous.deletedIds, ...deletedIds])]
-          : previous.deletedIds
+        deselectIds: deselectIds.length
+          ? [...new Set([...previous.deselectIds, ...deselectIds])]
+          : previous.deselectIds
       }));
     }
     if (needsRefresh) refreshWatchPage();
@@ -466,15 +473,15 @@ const Models = forwardRef((props, ref) => {
   }, []);
 
   useEffect(() => {
-    if (!dataSource.deletedIds.length) return;
+    if (!dataSource.deselectIds.length) return;
     // The table has consumed these IDs. Keep any deletion that arrived after
     // this render for its next selection update.
-    const consumedIds = new Set(dataSource.deletedIds);
+    const consumedIds = new Set(dataSource.deselectIds);
     setDataSource((previous) => ({
       ...previous,
-      deletedIds: previous.deletedIds.filter((id) => !consumedIds.has(id))
+      deselectIds: previous.deselectIds.filter((id) => !consumedIds.has(id))
     }));
-  }, [dataSource.deletedIds]);
+  }, [dataSource.deselectIds]);
 
   // watch events can still be lost (stream hiccup, reconnect gap); a low
   // frequency relist keeps the instance cache eventually consistent, so a
@@ -528,7 +535,7 @@ const Models = forwardRef((props, ref) => {
         loading={dataSource.loading}
         loadend={dataSource.loadend}
         total={dataSource.total}
-        deleteIds={dataSource.deletedIds}
+        deselectIds={dataSource.deselectIds}
         filterValues={filterValues}
         targetList={targetList}
       ></TableList>

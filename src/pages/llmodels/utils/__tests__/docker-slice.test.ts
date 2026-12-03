@@ -10,6 +10,12 @@ import {
 const dockerSlice = { memory_percent: 40, compute_percent: 25 };
 const gpuId = 'worker:cuda:0';
 
+test('an absent deployment has no GPU selection', () => {
+  for (const data of [null, undefined]) {
+    assert.deepEqual(generateGPUSelector(data), { gpu_selector: null });
+  }
+});
+
 test('Docker software slicing submits one GPU and the two limits', () => {
   const values = {
     scheduleType: 'manual',

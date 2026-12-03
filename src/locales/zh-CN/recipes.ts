@@ -1,6 +1,8 @@
 export default {
   'models.recipe.title': '配方',
   'models.recipe.identifying': '正在识别部署配方...',
+  'models.recipe.waiting.model': '选择模型后查找部署配方',
+  'models.recipe.waiting.path': '填写模型路径后查找部署配方',
   'models.recipe.none': '未找到该模型的部署配方',
   'models.recipe.search': '搜索部署配方',
   'models.recipe.backend': '推理后端',

@@ -1,14 +1,13 @@
 import {
   CheckCircleFilled,
-  ControlOutlined,
   LoadingOutlined,
   WarningOutlined
 } from '@ant-design/icons';
-import { Select as SealSelect } from '@gpustack/core-ui';
+import { IconFont, Select as SealSelect } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Flex, Tooltip, Typography } from 'antd';
+import { Button, Flex, Tooltip, Typography } from 'antd';
 import { createStyles } from 'antd-style';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RecipeFit,
   RecipeOptionItem,
@@ -44,6 +43,16 @@ const useStyles = createStyles(({ css, token }) => ({
   `,
   verified: css`
     color: ${token.colorSuccess};
+  `,
+  select: css`
+    flex: 1;
+    min-width: 0;
+  `,
+  // A bare icon, centred on the field beside it; the large size keeps the
+  // icon-only button square. At rest it is as light as the field's label.
+  builder: css`
+    flex: none;
+    color: ${token.colorTextTertiary};
   `
 }));
 
@@ -52,9 +61,10 @@ const VERIFIED = new Set(['upstream-verified', 'gpustack-verified']);
 /**
  * The recipe configuration a deployment uses, chosen by name like the form's
  * other choices: the configurations that fit the cluster first, the rest on
- * request; in each, those written for the model before those for any model. The recipe builder,
- * opened from the foot of the list, composes one option by option, with its
- * features and tuning; with no option to list, it is what the list offers.
+ * request; in each, those written for the model before those for any model.
+ * The recipe builder, opened from the button beside the field, composes one
+ * option by option, with its features and tuning; with no option to list, it
+ * is the only way to one.
  */
 const RecipeField: React.FC<{
   options: RecipeOptionItem[];
@@ -66,16 +76,23 @@ const RecipeField: React.FC<{
   adjusted?: boolean;
   fit?: RecipeFit;
   loading?: boolean;
+  // No model to identify yet: the field and the builder wait for one.
+  disabled?: boolean;
   onSelect: (item: RecipeOptionItem) => void;
   // Without it, there is no builder to open.
   onOpenBuilder?: () => void;
   // What the configuration needs that the cluster does not give it.
   notices?: string[];
 }> = (props) => {
-  const { options, value, text, adjusted, fit, loading, notices } = props;
+  const { options, value, text, adjusted, fit, loading, disabled, notices } =
+    props;
   const intl = useIntl();
   const { styles } = useStyles();
   const [showOthers, setShowOthers] = useState(false);
+  // Set when the toggle shows the other hardware's configurations, so the
+  // list is brought to them once they are drawn.
+  const [revealOthers, setRevealOthers] = useState(false);
+  const footerRef = useRef<HTMLSpanElement>(null);
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
 
@@ -102,6 +119,28 @@ const RecipeField: React.FC<{
   const others = ordered.filter((o) => o.item.fit.fit !== 'matched');
   // Nothing written for the cluster's cards: the rest is all there is.
   const othersShown = showOthers || !!search || !matched.length;
+
+  // The other hardware's configurations are added below those that fit, out
+  // of sight of a list scrolled anywhere above its foot: bring their heading
+  // to the middle, the last that fit above it and the others below. The list
+  // draws only the rows in view, so its place is reckoned from the rows above
+  // it, the heading and the configurations that fit.
+  useEffect(() => {
+    if (!revealOthers) return;
+    setRevealOthers(false);
+    const frame = requestAnimationFrame(() => {
+      const holder = footerRef.current
+        ?.closest('.ant-select-dropdown')
+        ?.querySelector<HTMLElement>('.rc-virtual-list-holder');
+      const row = holder?.querySelector<HTMLElement>('.ant-select-item');
+      if (holder && row) {
+        const height = row.offsetHeight;
+        const above = Math.floor((holder.clientHeight / height - 1) / 2);
+        holder.scrollTop = Math.max(0, (matched.length + 1 - above) * height);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [revealOthers, matched.length]);
 
   // Plain data only: the select deep-copies its options, and a rendered
   // label would take React's internals with it. ``optionRender`` draws them.
@@ -160,76 +199,90 @@ const RecipeField: React.FC<{
 
   return (
     <div className={styles.field}>
-      <SealSelect
-        style={{ width: '100%' }}
-        label={intl.formatMessage({ id: 'models.recipe.title' })}
-        value={selected?.key}
-        placeholder={text}
-        options={selectOptions}
-        optionRender={(option) =>
-          renderOption(option.data as ReturnType<typeof toOption>)
-        }
-        // While a search is typed, the select hides the label's text but not
-        // the badge's dot, which would sit over the input.
-        labelRender={() =>
-          search ? (
-            selectedTitle
-          ) : (
-            <Flex align="center" gap={8}>
-              <RecipeFitBadge fit={fit} showText={false} />
-              <span className={styles.title}>{selectedTitle}</span>
-            </Flex>
-          )
-        }
-        showSearch={{
-          filterOption: (input, option) =>
-            String(option?.title || '')
-              .toLowerCase()
-              .includes(input.trim().toLowerCase())
-        }}
-        onSearch={setSearch}
-        open={open}
-        onOpenChange={(next) => (next ? setOpen(true) : close())}
-        // Held open, the list does not close itself on a pick.
-        onSelect={close}
-        onChange={(key) => {
-          const chosen = titled.find((o) => o.key === key);
-          if (chosen) {
-            props.onSelect(chosen.item);
-          }
-        }}
-        disabled={loading || (!options.length && !props.onOpenBuilder)}
-        suffixIcon={loading ? <LoadingOutlined /> : undefined}
-        footer={
-          <Flex justify="space-between" gap={8}>
-            <span>
-              {!!matched.length && !!others.length && !search && (
-                <Typography.Link onClick={() => setShowOthers(!showOthers)}>
-                  {intl.formatMessage(
-                    {
-                      id: showOthers
-                        ? 'models.recipe.group.hideOthers'
-                        : 'models.recipe.group.showOthers'
-                    },
-                    { count: others.length }
-                  )}
-                </Typography.Link>
-              )}
-            </span>
-            {props.onOpenBuilder && (
-              <Typography.Link
-                onClick={() => {
-                  close();
-                  props.onOpenBuilder?.();
-                }}
-              >
-                <ControlOutlined style={{ marginInlineEnd: 4 }} />
-                {intl.formatMessage({ id: 'models.recipe.builder' })}
-              </Typography.Link>
-            )}
-          </Flex>
-        }
-      ></SealSelect>
+      <Flex gap={4} align="center">
+        <div className={styles.select}>
+          <SealSelect
+            style={{ width: '100%' }}
+            label={intl.formatMessage({ id: 'models.recipe.title' })}
+            value={selected?.key}
+            // With no option applied, the text says why: the label is
+            // raised above it rather than drawn over it.
+            alwaysFocus
+            placeholder={text}
+            options={selectOptions}
+            optionRender={(option) =>
+              renderOption(option.data as ReturnType<typeof toOption>)
+            }
+            // While a search is typed, the select hides the label's text but not
+            // the badge's dot, which would sit over the input.
+            labelRender={() =>
+              search ? (
+                selectedTitle
+              ) : (
+                <Flex align="center" gap={8}>
+                  <RecipeFitBadge fit={fit} showText={false} />
+                  <span className={styles.title}>{selectedTitle}</span>
+                </Flex>
+              )
+            }
+            showSearch={{
+              filterOption: (input, option) =>
+                String(option?.title || '')
+                  .toLowerCase()
+                  .includes(input.trim().toLowerCase())
+            }}
+            onSearch={setSearch}
+            open={open}
+            onOpenChange={(next) => (next ? setOpen(true) : close())}
+            // Held open, the list does not close itself on a pick.
+            onSelect={close}
+            onChange={(key) => {
+              const chosen = titled.find((o) => o.key === key);
+              if (chosen) {
+                props.onSelect(chosen.item);
+              }
+            }}
+            disabled={loading || disabled || !options.length}
+            suffixIcon={loading ? <LoadingOutlined /> : undefined}
+            footer={
+              !!matched.length &&
+              !!others.length &&
+              !search && (
+                <span ref={footerRef}>
+                  <Typography.Link
+                    onClick={() => {
+                      setShowOthers(!showOthers);
+                      setRevealOthers(!showOthers);
+                    }}
+                  >
+                    {intl.formatMessage(
+                      {
+                        id: showOthers
+                          ? 'models.recipe.group.hideOthers'
+                          : 'models.recipe.group.showOthers'
+                      },
+                      { count: others.length }
+                    )}
+                  </Typography.Link>
+                </span>
+              )
+            }
+          ></SealSelect>
+        </div>
+        {props.onOpenBuilder && (
+          <Tooltip title={intl.formatMessage({ id: 'models.recipe.builder' })}>
+            <Button
+              type="text"
+              size="large"
+              className={styles.builder}
+              icon={<IconFont type="icon-tune" style={{ fontSize: 24 }} />}
+              aria-label={intl.formatMessage({ id: 'models.recipe.builder' })}
+              disabled={loading || disabled}
+              onClick={props.onOpenBuilder}
+            />
+          </Tooltip>
+        )}
+      </Flex>
       {!loading &&
         notices?.map((notice) => (
           <div key={notice} className={styles.notice}>

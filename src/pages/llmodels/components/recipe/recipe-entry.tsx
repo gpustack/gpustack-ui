@@ -36,6 +36,14 @@ type EntryState = {
 };
 
 const LOADING: EntryState = { loading: true, options: [] };
+// No model to identify yet.
+const IDLE: EntryState = { loading: false, options: [] };
+
+const IDENTIFIED_SOURCES = [
+  modelSourceMap.huggingface_value,
+  modelSourceMap.modelscope_value,
+  modelSourceMap.local_path_value
+];
 
 /**
  * The recipe configuration a deployment of the form's model uses, chosen in
@@ -144,10 +152,11 @@ const RecipeEntry: React.FC = () => {
     applyRef.current += 1;
     detailsRef.current = {};
     setMatches([]);
-    setState(LOADING);
     if (!modelSource || isGGUF) {
+      setState(IDLE);
       return;
     }
+    setState(LOADING);
     let cancelled = false;
     // Typed paths change on every keystroke; identify once typing settles.
     const timer = setTimeout(async () => {
@@ -281,13 +290,18 @@ const RecipeEntry: React.FC = () => {
     }));
   };
 
-  if (fromCatalog || !modelSource || isGGUF) {
+  // Shown as soon as the source is one a model is identified from, so the
+  // form does not shift once a model is chosen; a GGUF model has no recipe.
+  if (fromCatalog || !IDENTIFIED_SOURCES.includes(source) || isGGUF) {
     return null;
   }
 
   const text = intl.formatMessage({
-    id:
-      state.loading && !state.options.length
+    id: !modelSource
+      ? source === modelSourceMap.local_path_value
+        ? 'models.recipe.waiting.path'
+        : 'models.recipe.waiting.model'
+      : state.loading && !state.options.length
         ? 'models.recipe.identifying'
         : state.unfit
           ? 'models.recipe.none.fit'
@@ -307,12 +321,13 @@ const RecipeEntry: React.FC = () => {
         onSelect={handleSelect}
         // Without a match the builder searches the recipes.
         onOpenBuilder={() => setOpen(true)}
+        disabled={!modelSource}
         notices={state.notices}
       />
       <RecipePicker
-        open={open}
+        open={open && !!modelSource}
         matches={matches}
-        source={modelSource}
+        source={modelSource || undefined}
         clusterId={clusterId}
         current={state.selection}
         onCancel={() => setOpen(false)}

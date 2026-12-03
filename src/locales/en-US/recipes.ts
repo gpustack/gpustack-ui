@@ -1,6 +1,8 @@
 export default {
   'models.recipe.title': 'Recipe',
   'models.recipe.identifying': 'Identifying the recipe...',
+  'models.recipe.waiting.model': 'Select a model to find its recipe',
+  'models.recipe.waiting.path': 'Enter the model path to find its recipe',
   'models.recipe.none': 'No recipe found for this model',
   'models.recipe.search': 'Search recipes',
   'models.recipe.backend': 'Inference Backend',

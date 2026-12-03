@@ -240,9 +240,10 @@ const checkpointName = (variant: RecipeVariant) =>
   variant.repo_id.split('/').pop() ||
   variant.repo_id;
 
-// A local copy has no page to link to.
+// A local copy has no page to link to, nor a configuration for any model,
+// which names no checkpoint.
 const repoUrl = (variant: RecipeVariant) =>
-  variant.source === 'local_path'
+  variant.source === 'local_path' || !variant.repo_id
     ? undefined
     : variant.source === 'model_scope'
       ? `https://modelscope.cn/models/${variant.repo_id}`
@@ -1010,10 +1011,13 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
                   intl.formatMessage({ id: 'models.recipe.hardware' }),
                   renderHardware()
                 )}
-                {renderRow(
-                  intl.formatMessage({ id: 'models.recipe.checkpoint' }),
-                  renderCheckpoints()
-                )}
+                {/* A configuration for any model names no checkpoint: the
+                    deployment's model is the one it runs. */}
+                {rows.checkpoint.some((o) => o.variant.repo_id) &&
+                  renderRow(
+                    intl.formatMessage({ id: 'models.recipe.checkpoint' }),
+                    renderCheckpoints()
+                  )}
                 {renderRow(
                   intl.formatMessage({ id: 'models.recipe.strategy' }),
                   renderStrategies()

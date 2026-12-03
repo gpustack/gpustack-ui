@@ -85,12 +85,16 @@
       align-items: center;
       flex: 1 1 auto;
       min-width: 0;
+      overflow: hidden;
     }
 
     .right {
       display: flex;
       align-items: center;
       flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+      background-color: var(--ant-color-bg-container);
     }
 
     .leftSlot,

@@ -111,7 +111,7 @@ const useProviderColumns = (
         dataIndex: 'operations',
         hideable: false,
         resizable: false,
-        width: 110,
+        width: 150,
         render: (value: string, record: MaasProviderItem) => (
           <DropdownButtons
             items={setActionList(record)}

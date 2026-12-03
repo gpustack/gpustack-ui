@@ -261,7 +261,7 @@ const useInstancesColumns = (options: {
         dataIndex: 'operations',
         hideable: false,
         resizable: false,
-        width: 110,
+        width: 150,
         render: (value: string, record: ListItem) => (
           <ActionsCell
             record={record}

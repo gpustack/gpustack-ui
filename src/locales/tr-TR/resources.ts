@@ -37,6 +37,7 @@ export default {
   'resources.table.disk': 'Depolama',
   'resources.table.vram': 'VRAM',
   'resources.table.index': 'İndeks',
+  'resources.table.gpuIndex': 'İndeks',
   'resources.table.workername': 'İşçi Düğüm Adı',
   'resources.table.vendor': 'Üretici',
   'resources.table.temperature': 'Sıcaklık',

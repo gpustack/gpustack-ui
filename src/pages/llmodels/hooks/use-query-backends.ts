@@ -1,12 +1,10 @@
-import { backendOptionsAtom } from '@/atoms/models';
 import {
   BackendSourceLabelMap,
   BackendSourceValueMap
 } from '@/pages/backends/config';
 import { useIntl } from '@umijs/max';
-import { useAtom } from 'jotai';
 import _ from 'lodash';
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { queryBackendList } from '../apis';
 import { BackendOption } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
@@ -20,23 +18,29 @@ interface BackendGroup {
 }
 
 export default function useQueryBackends() {
-  const [backendOptions, setBackendOptions] = useAtom(backendOptionsAtom);
   const [flatBackendOptions, setFlatBackendOptions] = useState<BackendOption[]>(
     []
   );
+  const scopeRef = useRef<{
+    clusterId?: number;
+    pending?: ReturnType<typeof queryBackendList>;
+  }>({});
   const intl = useIntl();
 
-  const groupByBackendSource = (list: BackendOption[]): BackendGroup[] => {
-    const map = list.reduce<Record<string, BackendOption[]>>((acc, item) => {
-      const key = item.backend_source;
+  const backendOptions = useMemo((): BackendGroup[] => {
+    const map = flatBackendOptions.reduce<Record<string, BackendOption[]>>(
+      (acc, item) => {
+        const key = item.backend_source;
 
-      if (!acc[key]) {
-        acc[key] = [];
-      }
+        if (!acc[key]) {
+          acc[key] = [];
+        }
 
-      acc[key].push(item);
-      return acc;
-    }, {});
+        acc[key].push(item);
+        return acc;
+      },
+      {}
+    );
 
     return Object.entries(map).map(([backend_source, backends]) => {
       const title =
@@ -50,15 +54,27 @@ export default function useQueryBackends() {
         options: backends
       };
     });
-  };
+  }, [flatBackendOptions, intl]);
 
   const getBackendOptions = async (
     params?: { cluster_id: number },
     isCurrent?: () => boolean
   ) => {
+    if (isCurrent && !isCurrent()) return;
+    const clusterId = params?.cluster_id;
+    if (scopeRef.current.clusterId !== clusterId) {
+      scopeRef.current = { clusterId };
+      setFlatBackendOptions([]);
+    }
+    const scope = scopeRef.current;
+    // The form's initial cluster seed and the drawer may need the same defaults.
+    const request = (scope.pending ??= queryBackendList(params));
+    const current = () =>
+      scope === scopeRef.current && (!isCurrent || isCurrent());
     try {
-      const res = await queryBackendList(params);
-      const list: BackendOption[] = res?.items?.map((item) => {
+      const res = await request;
+      if (!current()) return;
+      const list: BackendOption[] = res.items.map((item) => {
         return {
           ..._.pick(item, [
             'enabled',
@@ -97,20 +113,16 @@ export default function useQueryBackends() {
         };
       });
 
-      if (isCurrent && !isCurrent()) return;
-      const groupList = groupByBackendSource(list);
       setFlatBackendOptions(list);
-      setBackendOptions(groupList);
 
-      console.log('Fetched backend options:', list, groupList);
-
-      return list || [];
+      return list;
     } catch (error) {
-      if (isCurrent && !isCurrent()) return;
-      setBackendOptions([]);
+      if (!current()) return;
       setFlatBackendOptions([]);
       // A catalog load needs successful defaults before it can submit.
       return isCurrent ? undefined : [];
+    } finally {
+      if (scope.pending === request) scope.pending = undefined;
     }
   };
 

@@ -60,7 +60,7 @@ const useBenchmarkColumns = (params: {
         dataIndex: 'operations',
         hideable: false,
         resizable: false,
-        width: 140,
+        width: 150,
         render: (value: string, record: ListItem) => (
           <RowActions record={record} handleSelect={handleSelect}></RowActions>
         )

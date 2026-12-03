@@ -302,6 +302,7 @@ const useModelsColumns = ({
       dataIndex: c.key,
       key: c.key,
       span: c.span ?? 4,
+      minWidth: 160,
       render: (_text: any, record: ListItem) => c.render(record)
     }));
     return [
@@ -312,6 +313,7 @@ const useModelsColumns = ({
         hideable: false,
         sorter: tableSorter(1),
         span: 5,
+        minWidth: 220,
         render: (text: string, record: ListItem) => (
           <Flex align="center" gap={4} style={{ maxWidth: '100%' }}>
             <AutoTooltip
@@ -341,12 +343,15 @@ const useModelsColumns = ({
         key: 'cluster_id',
         sorter: tableSorter(2),
         span: 3,
+        minWidth: 140,
         render: (text: string, record: ListItem) => (
           <span className="flex flex-column" style={{ width: '100%' }}>
-            {
-              clusterList.find((item) => item.value === record.cluster_id)
-                ?.label
-            }
+            <AutoTooltip ghost>
+              {
+                clusterList.find((item) => item.value === record.cluster_id)
+                  ?.label
+              }
+            </AutoTooltip>
           </span>
         )
       },
@@ -356,6 +361,7 @@ const useModelsColumns = ({
         key: 'source',
         sorter: tableSorter(3),
         span: spans.source,
+        minWidth: 200,
         render: (text: string, record: ListItem) => (
           <span className="flex flex-column" style={{ width: '100%' }}>
             <AutoTooltip ghost>{generateSource(record)}</AutoTooltip>
@@ -515,7 +521,7 @@ const useModelsColumns = ({
         dataIndex: 'operation',
         hideable: false,
         resizable: false,
-        span: 3,
+        width: 150,
         render: (text: any, record: ListItem) => (
           <DropdownButtons
             items={setModelActionList(record)}

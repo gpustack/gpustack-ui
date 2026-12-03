@@ -242,7 +242,7 @@ const useUsersColumns = ({
         dataIndex: 'operation',
         hideable: false,
         resizable: false,
-        width: 110,
+        width: 150,
         render: (text, record) => (
           <DropdownButtons
             items={setActions(record)}

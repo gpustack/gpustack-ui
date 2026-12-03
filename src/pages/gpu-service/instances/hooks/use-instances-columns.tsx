@@ -371,7 +371,7 @@ const useInstancesColumns = ({
         dataIndex: 'operation',
         hideable: false,
         resizable: false,
-        width: 110,
+        width: 150,
         render: (_text: any, record: ListItem) => {
           return (
             <DropdownButtons

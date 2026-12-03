@@ -29,7 +29,7 @@ const serviceColumnMinWidths = {
   cluster: 120,
   status: 120,
   createTime: 160,
-  operations: 120
+  operations: 150
 };
 
 const useServiceColumns = (

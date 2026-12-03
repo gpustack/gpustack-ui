@@ -36,6 +36,7 @@ export default {
   'resources.table.disk': '磁盘',
   'resources.table.vram': '显存',
   'resources.table.index': '序号',
+  'resources.table.gpuIndex': '卡号',
   'resources.table.workername': '节点名称',
   'resources.table.vendor': '厂商',
   'resources.table.temperature': '温度',

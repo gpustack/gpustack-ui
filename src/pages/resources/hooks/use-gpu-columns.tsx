@@ -77,7 +77,7 @@ const useGPUColumns = (props: {
         )
       },
       {
-        title: intl.formatMessage({ id: 'resources.table.index' }),
+        title: intl.formatMessage({ id: 'resources.table.gpuIndex' }),
         dataIndex: 'index',
         minWidth: 80,
         sorter: tableSorter(2),

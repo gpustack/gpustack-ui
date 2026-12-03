@@ -84,7 +84,7 @@ const usePublicKeyColumns = ({
         dataIndex: 'operation',
         hideable: false,
         resizable: false,
-        width: 110,
+        width: 150,
         render: (_text, record) => (
           <DropdownButtons
             items={rowActionList}

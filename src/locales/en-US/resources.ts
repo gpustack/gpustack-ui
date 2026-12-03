@@ -36,6 +36,7 @@ export default {
   'resources.table.disk': 'Storage',
   'resources.table.vram': 'VRAM',
   'resources.table.index': 'Index',
+  'resources.table.gpuIndex': 'Index',
   'resources.table.workername': 'Worker Name',
   'resources.table.vendor': 'Vendor',
   'resources.table.temperature': 'Temperature',

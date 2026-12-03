@@ -608,7 +608,7 @@ const useWorkerColumns = ({
         key: 'operation',
         hideable: false,
         resizable: false,
-        width: 110,
+        width: 150,
         render: (_text: any, record: ListItem) => (
           <DropdownButtons
             items={setActions(record)}

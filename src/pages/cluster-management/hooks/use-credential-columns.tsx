@@ -74,7 +74,7 @@ const useCredentialColumns = (
         dataIndex: 'operations',
         hideable: false,
         resizable: false,
-        width: 110,
+        width: 150,
         render: (value: string, record: ListItem) => (
           <DropdownButtons
             items={credentialActionList}

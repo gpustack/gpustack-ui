@@ -31,6 +31,7 @@ export default {
   'resources.table.disk': 'ストレージ',
   'resources.table.vram': 'VRAM',
   'resources.table.index': 'インデックス',
+  'resources.table.gpuIndex': 'インデックス',
   'resources.table.workername': 'Worker名',
   'resources.table.vendor': 'ベンダー',
   'resources.table.temperature': '温度',

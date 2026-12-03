@@ -31,6 +31,7 @@ export default {
   'resources.table.disk': 'Хранилище',
   'resources.table.vram': 'VRAM',
   'resources.table.index': 'Индекс',
+  'resources.table.gpuIndex': 'Индекс',
   'resources.table.workername': 'Имя Worker',
   'resources.table.vendor': 'Производитель',
   'resources.table.temperature': 'Температура',

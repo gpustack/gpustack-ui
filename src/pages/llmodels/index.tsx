@@ -49,7 +49,10 @@ const LLModels: React.FC = () => {
   const title = useMemo(() => {
     return (
       <div className="flex items-center">
-        <span className="flex-center">
+        <span
+          className="flex-center"
+          style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+        >
           {intl.formatMessage({ id: 'menu.models.deployment' })}
         </span>
         <Segmented

@@ -1,6 +1,8 @@
 export default {
   'models.recipe.title': 'Рецепт',
   'models.recipe.identifying': 'Определение рецепта...',
+  'models.recipe.waiting.model': 'Выберите модель, чтобы найти рецепт',
+  'models.recipe.waiting.path': 'Укажите путь к модели, чтобы найти рецепт',
   'models.recipe.none': 'Рецепт для этой модели не найден',
   'models.recipe.search': 'Поиск рецептов',
   'models.recipe.backend': 'Бэкенд инференса',

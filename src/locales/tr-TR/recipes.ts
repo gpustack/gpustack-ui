@@ -1,6 +1,8 @@
 export default {
   'models.recipe.title': 'Tarif',
   'models.recipe.identifying': 'Tarif belirleniyor...',
+  'models.recipe.waiting.model': 'Tarifini bulmak için bir model seçin',
+  'models.recipe.waiting.path': 'Tarifini bulmak için model yolunu girin',
   'models.recipe.none': 'Bu model için tarif bulunamadı',
   'models.recipe.search': 'Tarif ara',
   'models.recipe.backend': 'Çıkarım Arka Ucu',

@@ -1,6 +1,8 @@
 export default {
   'models.recipe.title': 'レシピ',
   'models.recipe.identifying': 'レシピを識別しています...',
+  'models.recipe.waiting.model': 'モデルを選択するとレシピを検索します',
+  'models.recipe.waiting.path': 'モデルパスを入力するとレシピを検索します',
   'models.recipe.none': 'このモデルのレシピが見つかりません',
   'models.recipe.search': 'レシピを検索',
   'models.recipe.backend': '推論バックエンド',

@@ -1,21 +1,20 @@
 import { CronExpressionParser } from 'cron-parser';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ScalingSchedule } from '../config/types';
-import { getReplicasUpdate } from '../utils/manual-scaling';
+import type { ScalingSchedule } from '../../config/types';
 import {
   getScalingSchedulePayload,
   hasScalingScheduleConfig
-} from './scaling-schedule';
+} from '../scaling-schedule';
 import {
   canPreviewScalingScheduleCron,
   getScalingSchedulePreviewCron
-} from './scaling-schedule-preview';
+} from '../scaling-schedule-preview';
 import {
   canSaveDisabledScalingSchedule,
   canSaveScalingScheduleCron,
   canSubmitEnabledScalingSchedule
-} from './scaling-schedule-validation';
+} from '../scaling-schedule-validation';
 
 const schedule: ScalingSchedule = {
   enabled: true,
@@ -31,11 +30,8 @@ const schedule: ScalingSchedule = {
 };
 
 test('a deployment switched to manual scaling retains its disabled plan through both form submission stages', () => {
-  const stopped = getReplicasUpdate(
-    { replicas: 3, scaling_schedule: schedule },
-    0
-  );
-  const formPayload = getScalingSchedulePayload(stopped.scaling_schedule, 0);
+  const stoppedPlan = { ...schedule, enabled: false, paused: false };
+  const formPayload = getScalingSchedulePayload(stoppedPlan, 0);
   const editPayload = getScalingSchedulePayload(formPayload, 0);
   assert.deepEqual(editPayload, { ...schedule, enabled: false });
   assert.equal(hasScalingScheduleConfig(editPayload), true);

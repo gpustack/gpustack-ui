@@ -2,7 +2,6 @@ import { ListItem as UserListItem } from '@/pages/users/config/types';
 import { downloadFile, listFiles, listModels } from '@huggingface/hub';
 import { PipelineType } from '@huggingface/tasks';
 import { request } from '@umijs/max';
-import { omit } from 'lodash';
 import qs from 'query-string';
 import { MODEL_ROUTES } from '../../model-routes/apis';
 import {
@@ -29,12 +28,6 @@ import {
   PDModeResolution,
   SpanningPreview
 } from '../config/types';
-import {
-  canPauseDeployment,
-  canResumeDeployment,
-  getStartUpdate,
-  getStopUpdate
-} from '../utils/deployment-lifecycle';
 
 export const MODELS_API = '/models';
 
@@ -106,7 +99,8 @@ export async function createModel(params: { data: FormData }) {
 
 export async function deleteModel(id: number) {
   return request(`${MODELS_API}/${id}`, {
-    method: 'DELETE'
+    method: 'DELETE',
+    getResponse: true
   });
 }
 
@@ -162,26 +156,18 @@ export async function queryModelDetail(
   });
 }
 
+type ModelLifecycleOperation =
+  | { action: 'start' | 'stop' }
+  | { action: 'scale'; replicas: number; disable_schedule?: boolean }
+  | { action: 'scale_roles'; replicas_by_role: Record<string, number> };
+
 export async function updateModelLifecycle(
   id: number,
-  action: 'start' | 'stop'
+  data: ModelLifecycleOperation
 ) {
-  const model = await queryModelDetail(id);
-  const canUpdate =
-    action === 'start' ? canResumeDeployment(model) : canPauseDeployment(model);
-  if (!canUpdate) return null;
-  return updateModel({
-    id,
-    data: {
-      ...omit(model, [
-        'id',
-        'ready_replicas',
-        'created_at',
-        'updated_at',
-        'rowIndex'
-      ]),
-      ...(action === 'start' ? getStartUpdate(model) : getStopUpdate(model))
-    } as FormData
+  return request<ListItem | null>(`${MODELS_API}/${id}/lifecycle`, {
+    method: 'PATCH',
+    data
   });
 }
 
@@ -242,7 +228,8 @@ export async function createModelInstance(params: {
 
 export async function deleteModelInstance(id: number) {
   return request(`${MODEL_INSTANCE_API}/${id}`, {
-    method: 'DELETE'
+    method: 'DELETE',
+    getResponse: true
   });
 }
 

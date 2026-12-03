@@ -1,6 +1,14 @@
+import { WatchEventType } from '@/config';
 import { PaginationKey } from '@/config/settings';
 import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import { MODEL_ROUTE_TARGETS } from '@/pages/model-routes/apis';
+import {
+  applyWatchChanges,
+  createPaginatedWatchStream,
+  reconcileWatchPage,
+  recordWatchChanges,
+  type WatchChanges
+} from '@/utils/paginated-watch';
 import {
   TableOrder,
   TableProvider,
@@ -9,7 +17,7 @@ import {
   useUpdateChunkedList,
   useWatchList
 } from '@gpustack/core-ui';
-import { useMemoizedFn } from 'ahooks';
+import { useDebounceFn, useMemoizedFn } from 'ahooks';
 import _ from 'lodash';
 import qs from 'query-string';
 import {
@@ -27,6 +35,8 @@ import {
 } from './apis';
 import TableList from './components/table-list';
 import { ListItem } from './config/types';
+
+const MODEL_WATCH_EVENTS = ['UPDATE', 'DELETE'];
 
 const Models = forwardRef((props, ref) => {
   const { pagination, setPagination } = usePaginationStatus(
@@ -47,13 +57,13 @@ const Models = forwardRef((props, ref) => {
   const [modelInstances, setModelInstances] = useState<any[]>([]);
   const [dataSource, setDataSource] = useState<{
     dataList: ListItem[];
-    deletedIds: number[];
+    deselectIds: number[];
     loading: boolean;
     loadend: boolean;
     total: number;
   }>({
     dataList: [],
-    deletedIds: [],
+    deselectIds: [],
     loading: false,
     loadend: false,
     total: 0
@@ -62,7 +72,9 @@ const Models = forwardRef((props, ref) => {
   const chunkInstanceRequedtRef = useRef<any>();
   const isPageHidden = useRef(false);
   const instancesToken = useRef<any>();
-  let axiosToken = createAxiosToken();
+  const modelsToken = useRef<any>();
+  const modelRows = useRef<ListItem[]>([]);
+  const pendingModelChanges = useRef<WatchChanges<ListItem> | null>(null);
   const [queryParams, setQueryParams] = useState({
     page: 1,
     perPage: 10,
@@ -72,22 +84,6 @@ const Models = forwardRef((props, ref) => {
     state: '',
     sort_by: '',
     ...pagination
-  });
-
-  const { updateChunkedList, cacheDataListRef } = useUpdateChunkedList({
-    events: ['UPDATE'],
-    dataList: dataSource.dataList,
-    setDataList(list, opts?: any) {
-      setDataSource((pre) => {
-        return {
-          total: pre.total,
-          loading: false,
-          loadend: true,
-          dataList: list,
-          deletedIds: opts?.deletedIds || []
-        };
-      });
-    }
   });
 
   const {
@@ -130,60 +126,60 @@ const Models = forwardRef((props, ref) => {
       };
     }) => {
       const { loadingVal, query } = params || {};
-      axiosToken?.cancel?.();
-      axiosToken = createAxiosToken();
-      setDataSource((pre) => {
-        pre.loading = loadingVal ?? true;
-        return { ...pre };
-      });
+      modelsToken.current?.cancel?.();
+      const token = createAxiosToken();
+      modelsToken.current = token;
+      const changes: WatchChanges<ListItem> = new Map();
+      pendingModelChanges.current = changes;
+      setDataSource((previous) => ({
+        ...previous,
+        loading: loadingVal ?? true
+      }));
       try {
-        const params = {
-          ..._.pickBy(query || queryParams, (val: any) => !!val)
-        };
-        const res: any = await queryModelsList(params, {
-          cancelToken: axiosToken.token
-        });
+        const params = _.pickBy(
+          query || queryParams,
+          (value: unknown) => !!value
+        );
+        const options = { cancelToken: token.token };
+        let response = await queryModelsList(params, options);
+        if (modelsToken.current !== token) return;
 
-        // if the current page is beyond total page, fetch again
-        if (
-          !res.items.length &&
-          params.page > res.pagination.totalPage &&
-          res.pagination.totalPage > 0
-        ) {
-          const newParams = {
-            ...params,
-            page: res.pagination.totalPage
-          };
-          const newRes: any = await queryModelsList(newParams, {
-            cancelToken: axiosToken.token
-          });
-          setDataSource({
-            dataList: newRes.items || [],
-            loading: false,
-            loadend: true,
-            total: newRes.pagination.total,
-            deletedIds: []
-          });
-          return;
+        // The final deletion on a page can move the last valid page back.
+        const lastPage = Math.max(response.pagination.totalPage, 1);
+        if (!response.items.length && params.page > lastPage) {
+          if (response.pagination.totalPage > 0) {
+            response = await queryModelsList(
+              { ...params, page: lastPage },
+              options
+            );
+            if (modelsToken.current !== token) return;
+          }
+          setQueryParams((previous: typeof queryParams) => ({
+            ...previous,
+            page: lastPage
+          }));
         }
 
-        setDataSource({
-          dataList: res.items || [],
+        const rows = applyWatchChanges(response.items || [], changes);
+        modelRows.current = rows;
+        setDataSource((previous) => ({
+          ...previous,
+          dataList: rows,
           loading: false,
           loadend: true,
-          total: res.pagination.total,
-          deletedIds: []
-        });
-      } catch (error) {
-        if (!isPageHidden.current) {
-          setDataSource({
-            dataList: [],
+          total: response.pagination.total
+        }));
+      } catch {
+        if (modelsToken.current === token && !isPageHidden.current) {
+          setDataSource((previous) => ({
+            ...previous,
             loading: false,
-            loadend: true,
-            total: dataSource.total,
-            deletedIds: []
-          });
+            loadend: true
+          }));
         }
+      } finally {
+        if (pendingModelChanges.current === changes)
+          pendingModelChanges.current = null;
       }
     }
   );
@@ -209,11 +205,39 @@ const Models = forwardRef((props, ref) => {
     }
   );
 
-  const updateHandler = (list: any) => {
-    _.each(list, (data: any) => {
-      updateChunkedList(data);
-    });
-  };
+  const { run: refreshWatchPage, cancel: cancelWatchRefresh } = useDebounceFn(
+    () => {
+      if (!isPageHidden.current) fetchData({ loadingVal: false });
+    },
+    { wait: 200, maxWait: 1000 }
+  );
+
+  const updateHandler = useMemoizedFn((list: any[]) => {
+    if (isPageHidden.current) return;
+    recordWatchChanges(pendingModelChanges.current, list, MODEL_WATCH_EVENTS);
+    const { dataList, deletedIds, needsRefresh } = reconcileWatchPage(
+      modelRows.current,
+      list,
+      { events: MODEL_WATCH_EVENTS, sortBy: queryParams.sort_by }
+    );
+    const pendingIds = list.flatMap((event) =>
+      event.type === WatchEventType.UPDATE && event.data?.deleted_at
+        ? [event.data.id]
+        : []
+    );
+    const deselectIds = [...deletedIds, ...pendingIds];
+    if (dataList !== modelRows.current || deselectIds.length) {
+      modelRows.current = dataList;
+      setDataSource((previous) => ({
+        ...previous,
+        dataList,
+        deselectIds: deselectIds.length
+          ? [...new Set([...previous.deselectIds, ...deselectIds])]
+          : previous.deselectIds
+      }));
+    }
+    if (needsRefresh) refreshWatchPage();
+  });
 
   const updateInstanceHandler = (list: any) => {
     // filter the data
@@ -229,17 +253,24 @@ const Models = forwardRef((props, ref) => {
       cluster_id: number;
       state?: string;
     }) => {
-      const search = params?.search || queryParams.search;
-      const categories = params?.categories || queryParams.categories;
+      const search = params?.search ?? queryParams.search;
+      const categories = params?.categories ?? queryParams.categories;
       chunkRequedtRef.current?.current?.cancel?.();
       try {
         const query = {
           search: search,
           categories: categories
         };
+        const stream = createPaginatedWatchStream(
+          updateHandler,
+          refreshWatchPage
+        );
+        // The preceding REST read may predate the subscription. Reconcile on
+        // its first response even if only a heartbeat arrives.
+        stream.beforeReconnect();
         chunkRequedtRef.current = setChunkRequest({
           url: `${MODELS_API}?${qs.stringify(_.pickBy(query, (val: any) => !!val))}`,
-          handler: updateHandler
+          ...stream
         });
       } catch (error) {
         // ignore
@@ -269,8 +300,11 @@ const Models = forwardRef((props, ref) => {
 
   const cancelRequestsOnPageInactive = useMemoizedFn(() => {
     isPageHidden.current = true;
+    cancelWatchRefresh();
+    modelsToken.current?.cancel?.();
+    modelsToken.current = null;
+    pendingModelChanges.current = null;
     chunkRequedtRef.current?.current?.cancel?.();
-    cacheDataListRef.current = [];
     cacheInsDataListRef.current = [];
     chunkInstanceRequedtRef.current?.current?.cancel?.();
     instancesToken.current?.cancel?.();
@@ -283,6 +317,7 @@ const Models = forwardRef((props, ref) => {
       loadingVal: false
     });
     await getAllModelInstances();
+    if (isPageHidden.current) return;
     await createModelsInstanceChunkRequest();
     await createModelsChunkRequest();
     await resumeTargetsWatch();
@@ -417,52 +452,36 @@ const Models = forwardRef((props, ref) => {
   };
 
   useEffect(() => {
+    let active = true;
+    isPageHidden.current = false;
     let timer: any = null;
-    // fetch data first time
-    const getTableData = async (loadingVal?: boolean) => {
-      axiosToken?.cancel?.();
-      axiosToken = createAxiosToken();
-      setDataSource((pre) => {
-        pre.loading = loadingVal ?? true;
-        return { ...pre };
-      });
-      try {
-        const params = {
-          ..._.pickBy(queryParams, (val: any) => !!val)
-        };
-        const res: any = await queryModelsList(params, {
-          cancelToken: axiosToken.token
-        });
-        return res;
-      } catch (error) {
-        return {};
-      }
-    };
-
     const init = async () => {
-      const [modelRes] = await Promise.all([getTableData()]);
-
-      setDataSource({
-        dataList: modelRes.items || [],
-        loading: false,
-        loadend: true,
-        total: modelRes.pagination?.total || 0,
-        deletedIds: []
-      });
-
-      clearTimeout(timer);
+      await fetchData();
+      if (!active || isPageHidden.current) return;
       timer = setTimeout(() => {
+        if (isPageHidden.current) return;
         createModelsInstanceChunkRequest();
         createModelsChunkRequest();
       }, 1000);
     };
     init();
     return () => {
+      active = false;
       clearTimeout(timer);
-      axiosToken?.cancel?.();
       cancelRequestsOnPageInactive();
     };
   }, []);
+
+  useEffect(() => {
+    if (!dataSource.deselectIds.length) return;
+    // The table has consumed these IDs. Keep any deletion that arrived after
+    // this render for its next selection update.
+    const consumedIds = new Set(dataSource.deselectIds);
+    setDataSource((previous) => ({
+      ...previous,
+      deselectIds: previous.deselectIds.filter((id) => !consumedIds.has(id))
+    }));
+  }, [dataSource.deselectIds]);
 
   // watch events can still be lost (stream hiccup, reconnect gap); a low
   // frequency relist keeps the instance cache eventually consistent, so a
@@ -502,7 +521,7 @@ const Models = forwardRef((props, ref) => {
         handleClusterChange={handleClusterChange}
         handleSearch={handleSearch}
         handlePageChange={handlePageChange}
-        handleDeleteSuccess={fetchData}
+        handleDeleteSuccess={() => fetchData({ loadingVal: false })}
         handleOnToggleExpandAll={createModelsInstanceChunkRequest}
         onViewLogs={cancelRequestsOnPageInactive}
         onCancelViewLogs={handleOnCancelViewLogs}
@@ -516,7 +535,7 @@ const Models = forwardRef((props, ref) => {
         loading={dataSource.loading}
         loadend={dataSource.loadend}
         total={dataSource.total}
-        deleteIds={dataSource.deletedIds}
+        deselectIds={dataSource.deselectIds}
         filterValues={filterValues}
         targetList={targetList}
       ></TableList>

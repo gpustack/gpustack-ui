@@ -13,6 +13,8 @@ import {
 import { createRoot } from 'react-dom/client';
 
 const empty = () => null;
+const childrenOnly = ({ children }: any) =>
+  createElement(Fragment, null, children);
 const showError = mock.fn((_message: string) => undefined);
 
 mock.module('@umijs/max', {
@@ -31,6 +33,7 @@ mock.module('@gpustack/core-ui', {
     GSDrawer: ({ open, children }: any) =>
       open ? createElement(Fragment, null, children) : null,
     ModalFooter: empty,
+    useDeferredRequest: (run: any) => ({ run }),
     icons: {}
   }
 });
@@ -42,7 +45,10 @@ mock.module(new URL('../../../../../config/index.ts', import.meta.url).href, {
 });
 mock.module(new URL('../../../hooks/index.ts', import.meta.url).href, {
   namedExports: {
+    useSelectModel: () => ({}),
     useCheckCompatibility: () => ({
+      cancelEvaluate: empty,
+      clearCacheFormValues: empty,
       checkTokenRef: { current: null },
       handleBackendChangeBefore: () => ({ show: false }),
       setWarningStatus: () => {},
@@ -57,7 +63,24 @@ mock.module(
   new URL('../../../../cluster-management/apis/index.ts', import.meta.url).href,
   { namedExports: { queryClusterList: empty } }
 );
-mock.module('antd', { namedExports: { message: { error: showError } } });
+mock.module('antd', {
+  namedExports: { Button: empty, message: { error: showError } }
+});
+mock.module('styled-components', {
+  defaultExport: { div: () => childrenOnly }
+});
+mock.module('ahooks', { namedExports: { useMemoizedFn: (fn: any) => fn } });
+for (const path of [
+  'model-source/hf-model-file',
+  'model-source/model-card',
+  'model-source/search-model',
+  'separator',
+  'title-wrapper'
+]) {
+  mock.module(new URL(`../../${path}.tsx`, import.meta.url).href, {
+    defaultExport: empty
+  });
+}
 mock.module(
   new URL('../../../../../utils/download-stream.ts', import.meta.url).href,
   { namedExports: { downloadFile: empty } }
@@ -104,13 +127,19 @@ function requestInventory(
 
 let store: any = {};
 let writes: any[] = [];
+let loadBackends = async (_params: {
+  cluster_id: number;
+}): Promise<any[]> => [];
+let refreshInventory: (params: { clusterId: number }) => Promise<unknown>;
 
 // Use the real inventory hook. Mirror how rc-field-form exposes unregistered
 // values: only getFieldsValue(true) includes the __injected record.
 const DataForm = forwardRef((_props: any, ref: any) => {
   const { getGPUOptionList } = useGenerateGPUOptions();
+  refreshInventory = getGPUOptionList;
   useImperativeHandle(ref, () => ({
-    getBackendOptions: async () => {},
+    getBackendOptions: loadBackends,
+    getFieldValue: (name: string) => store[name],
     getFieldsValue: (all = false) =>
       all
         ? store
@@ -149,6 +178,7 @@ Object.defineProperties(globalThis, {
 after(() => dom.window.close());
 
 const { default: UpdateModal } = await import('../update-modal.tsx');
+const { default: DeployModal } = await import('../deploy-modal.tsx');
 
 const injected = {
   params: [
@@ -243,6 +273,102 @@ const lastRolesWrite = () => {
   const writesWithRoles = writes.filter((write) => 'roles' in write);
   return writesWithRoles.at(-1)?.roles;
 };
+
+test('a superseded inventory cannot hydrate an edit drawer with the previous cluster', async (t) => {
+  const modal = mountModal(t);
+  try {
+    await modal.open([role()], 1);
+    await modal.startInventory();
+    let latest!: Promise<unknown>;
+    await act(async () => {
+      latest = refreshInventory({ clusterId: 2 });
+    });
+    await settleInventory(2, 'worker-b', 'gpu-2');
+    await latest;
+    await settleInventory(1);
+    assert.deepEqual(writes, []);
+  } finally {
+    await modal.unmount();
+  }
+});
+
+const mountDeployment = (t: TestContext) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  requests.length = 0;
+  writes = [];
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  const open = async (cluster: number) => {
+    store = { cluster_id: cluster };
+    await act(async () =>
+      root.render(
+        createElement(DeployModal, {
+          title: 'Deploy',
+          open: true,
+          action: 'create',
+          source: 'local_path',
+          clusterList: [],
+          initialValues: { cluster_id: cluster },
+          onCancel: empty,
+          onOk: empty
+        })
+      )
+    );
+  };
+  return {
+    open,
+    tick: () => act(async () => t.mock.timers.tick(100)),
+    unmount: () => act(async () => root.unmount())
+  };
+};
+
+test('replacing a deployment before its delayed initialization only loads the current cluster', async (t) => {
+  const modal = mountDeployment(t);
+  try {
+    await modal.open(1);
+    await modal.open(2);
+    await modal.tick();
+    await settleInventory(2);
+    assert.deepEqual(
+      requests.map((entry) => entry.clusterId),
+      [2, 2]
+    );
+  } finally {
+    await modal.unmount();
+  }
+});
+
+for (const transition of ['reopen the drawer', 'change the selected cluster']) {
+  test(`a late backend response cannot overwrite a newer selection: ${transition}`, async (t) => {
+    const modal = mountDeployment(t);
+    let finishFirst!: () => void;
+    loadBackends = ({ cluster_id }) =>
+      cluster_id === 1
+        ? new Promise((resolve) => {
+            finishFirst = () => resolve([]);
+          })
+        : Promise.resolve([]);
+    try {
+      await modal.open(1);
+      await modal.tick();
+      await settleInventory(1);
+      if (transition === 'reopen the drawer') {
+        await modal.open(2);
+        await modal.tick();
+        await settleInventory(2);
+      } else {
+        store.cluster_id = 2;
+      }
+      await act(async () => finishFirst());
+      assert.deepEqual(
+        writes.map((entry) => entry.cluster_id),
+        transition === 'reopen the drawer' ? [2] : []
+      );
+    } finally {
+      loadBackends = async () => [];
+      await modal.unmount();
+    }
+  });
+}
 
 test('GPU inventory hydration keeps the PD rows seeded while it was in flight', async (t) => {
   const modal = mountModal(t);

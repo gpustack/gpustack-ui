@@ -8,7 +8,12 @@ import { useAtomValue } from 'jotai';
 import _ from 'lodash';
 import { useEffect, useRef, useState } from 'react';
 import { evaluationsModelSpec } from '../apis';
-import { modelSourceMap, modelTaskMap, RoleLabelMap } from '../config';
+import {
+  ManualGPUModeMap,
+  modelSourceMap,
+  modelTaskMap,
+  RoleLabelMap
+} from '../config';
 import {
   EvaluateResult,
   FormData,
@@ -20,7 +25,11 @@ import {
   BuiltInBackendOptions
 } from '../constants/backend-parameters';
 import { rolesFormToPayload } from '../forms/roles/transform';
-import { derivesNativeAnthropicApi, generateGPUIds } from '../utils';
+import {
+  derivesNativeAnthropicApi,
+  generateGPUIds,
+  isDockerSliceComplete
+} from '../utils';
 import useCheckBackend from './use-check-backend';
 import useRecognizeAudio from './use-recognize-audio';
 
@@ -642,7 +651,19 @@ export const useCheckCompatibility = () => {
   };
 
   const handleDoEvalute = async (formData: FormData) => {
-    const currentRequestId = updateRequestId();
+    cancelEvaluate();
+    const currentRequestId = requestIdRef.current;
+    if (
+      (formData.manualGpuMode === ManualGPUModeMap.DockerSlice ||
+        formData.gpu_selector?.docker_slice) &&
+      (!isDockerSliceComplete(formData) ||
+        formData.image_name ||
+        formData.run_command ||
+        formData.backend !== backendOptionsMap.vllm)
+    ) {
+      setWarningStatus({ show: false, message: '' });
+      return null;
+    }
     const evalutionData = await handleEvaluate(formData);
     if (currentRequestId === requestIdRef.current && evalutionData) {
       handleShowCompatibleAlert?.(evalutionData);
@@ -682,6 +703,15 @@ export const useCheckCompatibility = () => {
     source: string;
   }) => {
     const { allValues, source } = params;
+    if (
+      allValues.manualGpuMode === ManualGPUModeMap.DockerSlice &&
+      !isDockerSliceComplete(allValues)
+    ) {
+      cancelEvaluate();
+      clearCacheFormValues();
+      setWarningStatus({ show: false, message: '' });
+      return;
+    }
     if (_.isEqual(cacheFormValuesRef.current, allValues)) {
       return;
     }

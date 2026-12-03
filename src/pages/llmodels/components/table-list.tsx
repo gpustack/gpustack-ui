@@ -61,9 +61,7 @@ import { fetchCatalog } from '../hooks/use-query-pd-modes';
 import { useBenchmarkTargetInstance } from '../hooks/use-run-benchmark';
 import useViewInstanceLogs from '../hooks/use-view-instance-logs';
 import LeftFilters from '../instance-view/left-filters';
-import { getDeploymentFormReplicas } from '../utils/deployment-lifecycle';
 import { instanceDeleteMessages } from '../utils/instance-recreation';
-import { getReplicasUpdate } from '../utils/manual-scaling';
 import DeployModal from './deployment/deploy-modal';
 import ImportYamlModal from './deployment/import-yaml-modal';
 import useModelRevisions from './deployment/revisions/hooks/use-model-revisions';
@@ -95,7 +93,7 @@ interface ModelsProps {
     query?: string;
     categories?: string[];
   };
-  deleteIds?: number[];
+  deselectIds?: number[];
   dataSource: ListItem[];
   loading: boolean;
   loadend: boolean;
@@ -103,24 +101,6 @@ interface ModelsProps {
   filterValues?: Record<string, any>;
   targetList?: any[];
 }
-
-const getFormattedData = (record: any, extraData = {}) => ({
-  id: record.id,
-  data: {
-    ..._.omit(record, [
-      'id',
-      'ready_replicas',
-      'created_at',
-      'updated_at',
-      'rowIndex'
-    ]),
-    scaling_schedule: record.scaling_schedule
-      ? _.omit(record.scaling_schedule, ['paused'])
-      : record.scaling_schedule,
-    replicas: getDeploymentFormReplicas(record),
-    ...extraData
-  }
-});
 
 const Models: React.FC<ModelsProps> = ({
   handleNameChange,
@@ -138,7 +118,7 @@ const Models: React.FC<ModelsProps> = ({
   onStatusChange,
   onDeleteInstanceFromCache,
   sortOrder,
-  deleteIds,
+  deselectIds,
   dataSource,
   queryParams,
   loading,
@@ -198,12 +178,25 @@ const Models: React.FC<ModelsProps> = ({
   const [openImportModal, setOpenImportModal] = useState(false);
   const { exportDeployments } = useExportDeployments();
   const modalRef = useRef<any>(null);
+  const pendingDeleteIds = useRef(new Set<React.Key>());
+  const removeSelectedKeys = useMemoizedFn((ids: React.Key[]) =>
+    rowSelection.removeSelectedKeys(ids)
+  );
 
   useEffect(() => {
-    if (deleteIds?.length) {
-      rowSelection.removeSelectedKey(deleteIds);
+    const pending = dataSource
+      .filter((row) => row.deleted_at)
+      .map((row) => row.id);
+    deselectIds?.forEach((id) => pendingDeleteIds.current.delete(id));
+    pending.forEach((id) => pendingDeleteIds.current.add(id));
+    const unavailable = new Set<React.Key>([
+      ...pending,
+      ...(deselectIds || [])
+    ]);
+    if (rowSelection.selectedRowKeys.some((id) => unavailable.has(id))) {
+      removeSelectedKeys([...unavailable]);
     }
-  }, [deleteIds]);
+  }, [dataSource, deselectIds]);
 
   useEffect(() => {
     return () => {
@@ -216,6 +209,7 @@ const Models: React.FC<ModelsProps> = ({
   };
 
   const handleOnCell = useMemoizedFn(async (record: any, extra: any) => {
+    if (record.deleted_at) return;
     if (record.scaling_schedule?.enabled) {
       modalRef.current?.show({
         content: 'models.table.models',
@@ -223,9 +217,11 @@ const Models: React.FC<ModelsProps> = ({
         okText: 'common.button.save',
         operation: 'models.scaling.manual.confirm',
         async onOk() {
-          await updateModel(
-            getFormattedData(record, getReplicasUpdate(record, extra.newValue))
-          );
+          await updateModelLifecycle(record.id, {
+            action: 'scale',
+            replicas: extra.newValue,
+            disable_schedule: true
+          });
           if (extra.newValue > extra.oldValue) {
             updateExpandedRowKeys([record.id, ...expandedRowKeys]);
           }
@@ -234,9 +230,11 @@ const Models: React.FC<ModelsProps> = ({
       return;
     }
     try {
-      await updateModel(
-        getFormattedData(record, getReplicasUpdate(record, extra.newValue))
-      );
+      const updated = await updateModelLifecycle(record.id, {
+        action: 'scale',
+        replicas: extra.newValue
+      });
+      if (!updated) return;
       message.success(intl.formatMessage({ id: 'common.message.success' }));
       if (extra.newValue > extra.oldValue) {
         updateExpandedRowKeys([record.id, ...expandedRowKeys]);
@@ -246,26 +244,30 @@ const Models: React.FC<ModelsProps> = ({
     }
   });
 
-  // Per-role scaling from the replica cell. Same PUT as every other edit on
-  // this page — the server converges role by role rather than restarting the
-  // group, because `replicas` is excluded from the spec digest.
   const handleUpdateRoles = useMemoizedFn(
-    async (record: ListItem, roles: any[]) => {
-      await updateModel(getFormattedData(record, { roles }));
-      message.success(intl.formatMessage({ id: 'common.message.success' }));
+    async (record: ListItem, replicaCounts: Record<string, number>) => {
+      const updated = await updateModelLifecycle(record.id, {
+        action: 'scale_roles',
+        replicas_by_role: replicaCounts
+      });
+      if (updated) {
+        message.success(intl.formatMessage({ id: 'common.message.success' }));
+      }
     }
   );
 
   const handleStartModel = async (row: Pick<ListItem, 'id'>) => {
-    const resumed = await updateModelLifecycle(row.id, 'start');
+    const resumed = await updateModelLifecycle(row.id, { action: 'start' });
     if (resumed?.scaling_schedule?.enabled && resumed.replicas === 0) {
       message.info(intl.formatMessage({ id: 'models.scaling.waiting' }));
     }
+    return resumed;
   };
 
   const handleStopModel = async (row: Pick<ListItem, 'id'>) => {
-    await updateModelLifecycle(row.id, 'stop');
-    removeExpandedRowKey([row.id]);
+    const stopped = await updateModelLifecycle(row.id, { action: 'stop' });
+    if (stopped) removeExpandedRowKey([row.id]);
+    return stopped;
   };
 
   const handleModalOk = async (data: FormData) => {
@@ -356,12 +358,20 @@ const Models: React.FC<ModelsProps> = ({
       content: 'models.table.models',
       operation: 'common.delete.single.confirm',
       name: row.name,
+      showSuccess: false,
       async onOk() {
-        await deleteModel(row.id);
+        const response = await deleteModel(row.id);
+        removeSelectedKeys([row.id]);
+        if (response?.status === 202) {
+          pendingDeleteIds.current.add(row.id);
+          message.info(intl.formatMessage({ id: 'models.delete.pending' }));
+          handleDeleteSuccess();
+          return;
+        }
         removeExpandedRowKey([row.id]);
-        rowSelection.removeSelectedKey(row.id);
         handleDeleteSuccess();
         handleSearch();
+        message.success(intl.formatMessage({ id: 'common.message.success' }));
       }
     });
   };
@@ -371,18 +381,34 @@ const Models: React.FC<ModelsProps> = ({
       content: 'models.table.models',
       operation: 'common.delete.confirm',
       selection: true,
+      showSuccess: false,
       async onOk() {
-        const successIds: any[] = [];
+        const accepted: React.Key[] = [];
+        let pending = false;
+        let deleted = false;
         const res = await handleBatchRequest(
           rowSelection.selectedRowKeys,
           async (id: any) => {
-            await deleteModel(id);
-            successIds.push(id);
+            const response = await deleteModel(id);
+            accepted.push(id);
+            if (response?.status === 202) {
+              pendingDeleteIds.current.add(id);
+              pending = true;
+            } else {
+              deleted = true;
+            }
           }
         );
-        rowSelection.removeSelectedKeys(successIds);
-        handleDeleteSuccess();
-        handleSearch();
+        if (pending) {
+          message.info(intl.formatMessage({ id: 'models.delete.pending' }));
+        } else if (res.every((result) => result.status === 'fulfilled')) {
+          message.success(intl.formatMessage({ id: 'common.message.success' }));
+        }
+        if (accepted.length) {
+          removeSelectedKeys(accepted);
+          handleDeleteSuccess();
+        }
+        if (deleted) handleSearch();
         return res;
       }
     });
@@ -407,9 +433,14 @@ const Models: React.FC<ModelsProps> = ({
         tips: tip ? intl.formatMessage({ id: tip }) : undefined,
         operation: 'common.delete.single.confirm',
         name: row.name,
+        showSuccess: false,
         async onOk() {
           try {
-            await deleteModelInstance(row.id);
+            const response = await deleteModelInstance(row.id);
+            if (response?.status === 202) {
+              message.info(intl.formatMessage({ id: 'models.delete.pending' }));
+              return;
+            }
           } catch (error: any) {
             if (!error?.response?.status) {
               message.error(
@@ -420,6 +451,7 @@ const Models: React.FC<ModelsProps> = ({
             throw error;
           }
           if (!row.group_id) onDeleteInstanceFromCache?.(row.id);
+          message.success(intl.formatMessage({ id: 'common.message.success' }));
         }
       });
     } catch (error: any) {
@@ -478,7 +510,7 @@ const Models: React.FC<ModelsProps> = ({
         handleDelete(row);
       }
       if (val === 'start') {
-        await handleStartModel(row);
+        if (!(await handleStartModel(row))) return;
         updateExpandedRowKeys([row.id, ...expandedRowKeys]);
         onStart?.();
         message.success(intl.formatMessage({ id: 'common.message.success' }));
@@ -491,12 +523,17 @@ const Models: React.FC<ModelsProps> = ({
           okText: 'common.button.stop',
           operation: 'common.stop.single.confirm',
           name: row.name,
+          showSuccess: false,
           tips: row.scaling_schedule?.enabled
             ? intl.formatMessage({ id: 'models.scaling.pause.tip' })
             : undefined,
           async onOk() {
-            await handleStopModel(row);
-            onStop?.([row.id]);
+            if (await handleStopModel(row)) {
+              onStop?.([row.id]);
+              message.success(
+                intl.formatMessage({ id: 'common.message.success' })
+              );
+            }
           }
         });
       }
@@ -582,42 +619,60 @@ const Models: React.FC<ModelsProps> = ({
     }
   };
 
-  const handleStartBatch = async () => {
-    modalRef.current?.show({
-      content: 'models.table.models',
-      title: 'common.title.start.confirm',
-      okText: 'common.button.start',
-      operation: 'common.start.confirm',
-      tips: rowSelection.selectedRows.some(
-        (row: ListItem) => row.scaling_schedule?.enabled
-      )
-        ? intl.formatMessage({ id: 'models.scaling.resume.tip' })
-        : undefined,
-      async onOk() {
-        await handleBatchRequest(rowSelection.selectedRowKeys, (id) =>
-          handleStartModel({ id: Number(id) })
-        );
-        onStart?.();
-      }
-    });
-  };
+  const getLifecycleKeys = useMemoizedFn((keys: React.Key[]) => {
+    const selected = new Set(rowSelection.selectedRowKeys);
+    return keys.filter(
+      (id) => selected.has(id) && !pendingDeleteIds.current.has(id)
+    );
+  });
 
-  const handleStopBatch = async () => {
+  const handleLifecycleBatch = (action: 'start' | 'stop') => {
+    const requested = getLifecycleKeys(rowSelection.selectedRowKeys);
+    if (!requested.length) {
+      message.info(intl.formatMessage({ id: 'models.delete.pending' }));
+      return;
+    }
+    const start = action === 'start';
     modalRef.current?.show({
       content: 'models.table.models',
-      title: 'common.title.stop.confirm',
-      okText: 'common.button.stop',
-      operation: 'common.stop.confirm',
+      title: start ? 'common.title.start.confirm' : 'common.title.stop.confirm',
+      okText: start ? 'common.button.start' : 'common.button.stop',
+      operation: start ? 'common.start.confirm' : 'common.stop.confirm',
+      showSuccess: false,
       tips: rowSelection.selectedRows.some(
-        (row: ListItem) => row.scaling_schedule?.enabled
+        (row: ListItem) =>
+          requested.includes(row.id) && row.scaling_schedule?.enabled
       )
-        ? intl.formatMessage({ id: 'models.scaling.pause.tip' })
+        ? intl.formatMessage({
+            id: start ? 'models.scaling.resume.tip' : 'models.scaling.pause.tip'
+          })
         : undefined,
       async onOk() {
-        await handleBatchRequest(rowSelection.selectedRowKeys, (id) =>
-          handleStopModel({ id: Number(id) })
+        // A watch update can mark a deployment for deletion while this dialog is open.
+        const updatedIds: number[] = [];
+        const update = start ? handleStartModel : handleStopModel;
+        const results = await handleBatchRequest(
+          getLifecycleKeys(requested),
+          async (id) => {
+            const modelId = Number(id);
+            if (await update({ id: modelId })) {
+              updatedIds.push(modelId);
+            }
+          }
         );
-        onStop?.(rowSelection.selectedRowKeys as number[]);
+        if (updatedIds.length) {
+          if (start) {
+            onStart?.();
+          } else {
+            onStop?.(updatedIds);
+          }
+          if (results.every((result) => result.status === 'fulfilled')) {
+            message.success(
+              intl.formatMessage({ id: 'common.message.success' })
+            );
+          }
+        }
+        return results;
       }
     });
   };
@@ -626,11 +681,8 @@ const Models: React.FC<ModelsProps> = ({
     if (val === 'delete') {
       handleDeleteBatch();
     }
-    if (val === 'start') {
-      handleStartBatch();
-    }
-    if (val === 'stop') {
-      handleStopBatch();
+    if (val === 'start' || val === 'stop') {
+      handleLifecycleBatch(val);
     }
     if (val === 'export') {
       exportDeployments(rowSelection.selectedRowKeys as number[]);

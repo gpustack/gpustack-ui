@@ -1,11 +1,69 @@
 import _ from 'lodash';
 import { ManualGPUModeMap, ScheduleValueMap } from '../config';
-import { FormData } from '../config/types';
+import { CascaderOption, FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 
+export const dockerSliceGPUId = (selection: unknown): string | undefined => {
+  if (!Array.isArray(selection)) return undefined;
+  if (selection.length === 1 && Array.isArray(selection[0])) {
+    return dockerSliceGPUId(selection[0]);
+  }
+  const [first, second] = selection;
+  const id = selection.length === 1 ? first : second;
+  if (typeof id !== 'string' || !/^.+:cuda:\d+$/.test(id)) return undefined;
+  if (selection.length === 1) return id;
+  if (selection.length === 2 && id.startsWith(`${first}:cuda:`)) return id;
+  return undefined;
+};
+
+export const findDockerSliceGpu = (
+  selection: unknown,
+  options: CascaderOption[] = [],
+  uuid?: string
+) => {
+  const id = dockerSliceGPUId(selection);
+  if (!id) return undefined;
+  const workerName = id.slice(0, id.lastIndexOf(':cuda:'));
+  const gpu = options
+    .find((worker) => worker.value === workerName)
+    ?.children?.find((option) =>
+      uuid ? option.uuid === uuid : option.value === id
+    );
+  if (typeof gpu?.value !== 'string' || !gpu.uuid) return undefined;
+  return { workerName, gpuId: gpu.value, uuid: gpu.uuid, gpu };
+};
+
+export const isDockerSlicePercent = (value: number | null | undefined) =>
+  value != null && Number.isInteger(value) && value >= 1 && value <= 100;
+
+export const isDockerSliceComplete = (values: FormData) => {
+  const selector = values.gpu_selector;
+  return (
+    !!dockerSliceGPUId(selector?.gpu_ids) &&
+    isDockerSlicePercent(selector?.docker_slice?.memory_percent) &&
+    isDockerSlicePercent(selector?.docker_slice?.compute_percent)
+  );
+};
+
 // generate the gpu_selector field for form initial values, when eidting a model
-export const generateGPUSelector = (data: any, gpuOptions: any[]) => {
-  const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []);
+export const generateGPUSelector = (
+  data: any,
+  gpuOptions?: CascaderOption[]
+) => {
+  const gpu_ids = data?.gpu_selector?.gpu_ids || [];
+  if (data?.gpu_selector?.docker_slice) {
+    const { gpu_uuid } = data.gpu_selector.docker_slice;
+    const binding = gpu_uuid
+      ? findDockerSliceGpu(gpu_ids, gpuOptions, gpu_uuid)
+      : undefined;
+    return {
+      gpu_selector: {
+        gpu_ids: binding ? [binding.workerName, binding.gpuId] : [],
+        gpus_per_replica: 1,
+        docker_slice: data.gpu_selector.docker_slice
+      }
+    };
+  }
   if (gpu_ids.length === 0) {
     return {
       gpu_selector: null
@@ -14,8 +72,10 @@ export const generateGPUSelector = (data: any, gpuOptions: any[]) => {
 
   const valueMap = new Map<string, string>();
   gpuOptions?.forEach((item) => {
-    item.children?.forEach((child: any) => {
-      valueMap.set(child.value, item.value);
+    item.children?.forEach((child) => {
+      if (typeof item.value === 'string' && typeof child.value === 'string') {
+        valueMap.set(child.value, item.value);
+      }
     });
   });
 
@@ -86,7 +146,22 @@ export const generateGPUIds = (data: FormData) => {
     };
   }
 
-  const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []);
+  const gpu_ids = data.gpu_selector?.gpu_ids || [];
+  if (
+    data.scheduleType === ScheduleValueMap.Manual &&
+    data.manualGpuMode === ManualGPUModeMap.DockerSlice
+  ) {
+    const id = dockerSliceGPUId(gpu_ids);
+    return {
+      gpu_selector: {
+        gpu_ids: id ? [id] : [],
+        gpus_per_replica: 1,
+        docker_slice: data.gpu_selector?.docker_slice ?? null
+      },
+      gpu_type_selector: null,
+      worker_selector: null
+    };
+  }
 
   if (!gpu_ids.length) {
     return {
@@ -111,7 +186,10 @@ export const generateGPUIds = (data: FormData) => {
   return {
     gpu_selector: {
       gpu_ids: result || [],
-      gpus_per_replica: data.gpu_selector?.gpus_per_replica || null
+      gpus_per_replica: data.gpu_selector?.gpus_per_replica || null,
+      ...(data.gpu_selector?.docker_slice !== undefined
+        ? { docker_slice: null }
+        : {})
     },
     worker_selector: null,
     gpu_type_selector: null

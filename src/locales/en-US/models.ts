@@ -1,4 +1,22 @@
 export default {
+  'models.state.deleting': 'Deleting',
+  'models.form.dockerSlice.mode': 'Software slicing',
+  'models.form.dockerSlice.memory': 'VRAM cap (%)',
+  'models.form.dockerSlice.compute': 'SM compute cap (%)',
+  'models.form.dockerSlice.capacity':
+    'Capacity snapshot shows {memory} of available VRAM and {compute} of available SM compute.',
+  'models.form.dockerSlice.wholeCardBusy':
+    'A workload is using the entire GPU. Slices can be scheduled after it is released.',
+  'models.form.dockerSlice.duplicateRegistration':
+    'Multiple Workers report the same physical GPU. Check the Worker registrations first.',
+  'models.form.dockerSlice.runtime':
+    'Software slicing requires a standard built-in vLLM image and its default startup command.',
+  'models.form.dockerSlice.noGpu':
+    'The selected cluster has no NVIDIA GPUs available for software slicing.',
+  'models.form.dockerSlice.selectGpu':
+    'Select one NVIDIA GPU that supports software slicing.',
+  'models.form.dockerSlice.percent': 'Enter an integer from 1 to 100.',
+  'models.delete.pending': 'Deletion accepted. Waiting for workloads to stop.',
   'models.instance.workloads.state.pending': 'Pending',
   'models.instance.workloads.state.running': 'Running',
   'models.instance.workloads.state.stopped': 'Stopped',

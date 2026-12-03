@@ -1,4 +1,23 @@
 export default {
+  'models.state.deleting': 'Удаление',
+  'models.form.dockerSlice.mode': 'Программное разделение',
+  'models.form.dockerSlice.memory': 'Лимит видеопамяти (%)',
+  'models.form.dockerSlice.compute': 'Лимит вычислений SM (%)',
+  'models.form.dockerSlice.capacity':
+    'На момент проверки доступно {memory} видеопамяти и {compute} вычислительных ресурсов SM.',
+  'models.form.dockerSlice.wholeCardBusy':
+    'GPU занят целиком. Разделы можно запланировать после его освобождения.',
+  'models.form.dockerSlice.duplicateRegistration':
+    'Несколько Worker сообщают об одном физическом GPU. Проверьте регистрацию Worker.',
+  'models.form.dockerSlice.runtime':
+    'Для программного разделения нужны стандартный образ встроенного vLLM и команда запуска по умолчанию.',
+  'models.form.dockerSlice.noGpu':
+    'В выбранном кластере нет NVIDIA GPU с поддержкой программного разделения.',
+  'models.form.dockerSlice.selectGpu':
+    'Выберите один NVIDIA GPU с поддержкой программного разделения.',
+  'models.form.dockerSlice.percent': 'Введите целое число от 1 до 100.',
+  'models.delete.pending':
+    'Запрос на удаление принят. Ожидается остановка рабочих нагрузок.',
   'models.instance.workloads.state.pending': 'В ожидании',
   'models.instance.workloads.state.running': 'Выполняется',
   'models.instance.workloads.state.stopped': 'Остановлено',

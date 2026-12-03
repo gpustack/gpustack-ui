@@ -19,6 +19,7 @@ const errorToast = mock.fn();
 const confirmDelete = mock.fn();
 const managedConfirm = mock.fn();
 const infoToast = mock.fn();
+const successToast = mock.fn();
 const queryDetail = mock.fn(async (_id: number): Promise<any> => ({}));
 const deleteInstance = mock.fn();
 const fetchCatalog = mock.fn(async () => []);
@@ -56,7 +57,7 @@ mock.module('antd', {
     ConfigProvider: passChildren,
     Table: empty,
     Modal: { confirm: managedConfirm },
-    message: { error: errorToast, info: infoToast }
+    message: { error: errorToast, info: infoToast, success: successToast }
   }
 });
 mock.module('@ant-design/icons', {
@@ -324,7 +325,9 @@ for (const view of ['instances', 'deployment children']) {
       assert.equal(options.operation, 'common.delete.single.confirm');
       assert.equal(options.content, 'models.instances');
       assert.equal(options.name, row.name);
+      successToast.mock.resetCalls();
       await options.onOk();
+      assert.equal(successToast.mock.callCount(), 1);
       assert.deepEqual(deleteInstance.mock.calls[0].arguments, [row.id]);
       assert.equal(infoToast.mock.callCount(), 0);
     }

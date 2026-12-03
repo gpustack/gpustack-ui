@@ -29,6 +29,7 @@ export interface GPUDeviceItem {
   vendor: string;
   // device runtime backend, e.g. cuda / rocm / cann
   type?: string;
+  docker_slice_supported?: boolean;
   index: number;
   core: {
     total: number;
@@ -120,6 +121,7 @@ export interface ListItem {
       is_unified_memory?: boolean;
     };
     gpu_devices: GPUDeviceItem[];
+    docker_daemon_id?: string;
     swap: {
       total: number;
       used: number;

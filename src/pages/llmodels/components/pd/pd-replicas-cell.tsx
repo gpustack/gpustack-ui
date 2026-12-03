@@ -129,7 +129,7 @@ interface PDReplicasCellProps {
    *  here with the shape when both left the name column. */
   mode?: string;
   className?: string;
-  onSave: (roles: RoleSpec[]) => Promise<void>;
+  onSave: (replicaCounts: Record<string, number>) => Promise<void>;
 }
 
 /**
@@ -172,6 +172,7 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
   const [editing, setEditing] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [draft, setDraft] = React.useState<Record<string, number>>({});
+  const startingCounts = React.useRef<Record<string, number>>({});
 
   // Expire the restart indicator even when a stuck deployment emits no updates.
   // An idle row keeps no timer.
@@ -251,12 +252,11 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
   };
 
   const openEditor = async () => {
-    setDraft(
-      roles.reduce<Record<string, number>>((acc, role) => {
-        acc[role.name] = role.replicas ?? 0;
-        return acc;
-      }, {})
+    const counts = Object.fromEntries(
+      roles.map((role) => [role.name, role.replicas ?? 1])
     );
+    startingCounts.current = counts;
+    setDraft(counts);
     setEditing(true);
     await getPDModes();
   };
@@ -264,12 +264,12 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await onSave(
-        roles.map((role) => ({
-          ...role,
-          replicas: draft[role.name] ?? role.replicas
-        }))
+      const changed = Object.fromEntries(
+        Object.entries(draft).filter(
+          ([role, replicas]) => replicas !== startingCounts.current[role]
+        )
       );
+      if (Object.keys(changed).length) await onSave(changed);
       setEditing(false);
     } catch (error) {
       // The request layer surfaces the failure; keep the editor open so the
@@ -330,7 +330,7 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
           (editable ? (
             <InputNumber
               size="small"
-              min={0}
+              min={1}
               precision={0}
               style={{ width: 64 }}
               value={draft[item.name]}
@@ -338,7 +338,7 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
               onChange={(value) =>
                 setDraft((prev) => ({
                   ...prev,
-                  [item.name]: (value as number) ?? 0
+                  [item.name]: value ?? startingCounts.current[item.name]
                 }))
               }
             />

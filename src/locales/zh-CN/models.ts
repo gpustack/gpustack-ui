@@ -1,4 +1,19 @@
 export default {
+  'models.state.deleting': '正在删除',
+  'models.form.dockerSlice.mode': '软件切分',
+  'models.form.dockerSlice.memory': '显存上限（%）',
+  'models.form.dockerSlice.compute': 'SM 算力上限（%）',
+  'models.form.dockerSlice.capacity':
+    '容量快照显示可用显存 {memory}，可用 SM 算力 {compute}。',
+  'models.form.dockerSlice.wholeCardBusy': '整卡已被占用，释放后才能调度切片。',
+  'models.form.dockerSlice.duplicateRegistration':
+    '同一张物理 GPU 由多个 Worker 上报，请先核对 Worker 登记。',
+  'models.form.dockerSlice.runtime':
+    '软件切分需要内置 vLLM 的标准镜像，且不能自定义启动命令。',
+  'models.form.dockerSlice.noGpu': '所选集群暂无支持软件切分的 NVIDIA GPU。',
+  'models.form.dockerSlice.selectGpu': '请选择一张支持软件切分的 NVIDIA GPU。',
+  'models.form.dockerSlice.percent': '请输入 1 到 100 之间的整数。',
+  'models.delete.pending': '已接受删除，等待工作负载停止。',
   'models.instance.workloads.state.pending': '等待中',
   'models.instance.workloads.state.running': '运行中',
   'models.instance.workloads.state.stopped': '已停止',

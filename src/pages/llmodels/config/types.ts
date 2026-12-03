@@ -38,6 +38,7 @@ export interface ListItem {
   local_path?: string;
   created_at: string;
   updated_at: string;
+  deleted_at?: string | null;
   // Built-in values are 'public' | 'authed' | 'allowed_users';
   // additional values (e.g. 'allowed_principals') may be contributed
   // by plugins via `accessControl.prependedPolicies` or by
@@ -50,6 +51,7 @@ export interface ListItem {
   gpu_selector?: {
     gpu_ids: string[];
     gpus_per_replica?: number;
+    docker_slice?: DockerGpuSlice | null;
   };
   gpu_type_selector?: GPUTypeSelector | null;
   worker_selector?: object;
@@ -416,6 +418,31 @@ export interface DeploymentImportResult {
   items: ListItem[];
 }
 
+export interface DockerGpuSlice {
+  memory_percent: number;
+  compute_percent: number;
+  gpu_uuid?: string;
+}
+
+export interface DockerGpuSliceCapacity {
+  memory_bytes: number;
+  compute_percent: number;
+  whole_card_busy: boolean;
+  duplicate_registration?: boolean;
+}
+
+export type CascaderOption<T extends object = Record<never, never>> = {
+  label: string;
+  value: string | number;
+  parent?: boolean;
+  disabled?: boolean;
+  index?: number;
+  uuid?: string;
+  docker_slice_supported?: boolean;
+  docker_slice_capacity?: DockerGpuSliceCapacity | null;
+  children?: CascaderOption<T>[];
+} & Partial<T>;
+
 // vGPU scheduling (issue #5192): deploy onto a GPU provided by a
 // gpustack-operator InstanceType. Mutually exclusive with `gpu_selector`.
 // Percentages 1-100 request a soft slice; both 0 request a whole card from
@@ -499,6 +526,7 @@ export interface FormData {
     gpu_type?: string;
     gpu_count?: number;
     gpus_per_replica?: number | null;
+    docker_slice?: DockerGpuSlice | null;
   } | null;
   gpu_type_selector?: GPUTypeSelector | null;
   placement_strategy?: string;
@@ -741,6 +769,7 @@ export interface GPUListItem {
   uuid: string;
   vendor: string;
   index: number;
+  docker_slice_capacity?: DockerGpuSliceCapacity | null;
   core: {
     total: number;
     utilization_rate: number;
@@ -851,6 +880,7 @@ export interface EvaluateSpec {
   gpu_selector?: {
     gpu_ids: string[];
     gpus_per_replica: number;
+    docker_slice?: DockerGpuSlice | null;
   };
   backend?: string;
   backend_version?: string | null;

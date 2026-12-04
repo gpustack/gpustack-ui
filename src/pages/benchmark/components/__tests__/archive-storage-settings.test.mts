@@ -58,8 +58,8 @@ mock.module('antd', {
   namedExports: {
     Flex: element,
     Skeleton: () => createElement('span', { role: 'status' }, 'Loading'),
-    Alert: ({ title, action }: any) =>
-      createElement('div', { role: 'alert' }, title, action),
+    Alert: ({ type, title, action }: any) =>
+      createElement('div', { role: 'alert', 'data-type': type }, title, action),
     Typography: {
       Text: ({ children, ...props }: any) =>
         createElement('span', { id: props.id, role: props.role }, children)
@@ -228,6 +228,10 @@ test('existing byte-level limits remain unchanged and can be made unlimited', as
   });
   const root = await mount();
   await open();
+  assert.match(
+    body(),
+    /Storage capacity reached\. New archive writes are paused\./
+  );
   assert.match(body(), /Existing archives remain available/);
   await act(async () => button('Save').click());
   assert.equal(writes.at(-1), 37);
@@ -341,5 +345,108 @@ test('a save finishing after closing does not close a newer dialog or show succe
   assert.ok(document.querySelector('[role="dialog"]'));
   assert.equal(successes, previous);
   write = async () => unlimited;
+  await act(async () => root.unmount());
+});
+
+test('live full status banner stays visible when saved limit is below usage and across unsaved edits', async () => {
+  read = async () => ({
+    ...unlimited,
+    max_bytes: 37,
+    unlimited: false,
+    used_bytes: 1024,
+    remaining_bytes: 0,
+    state: 'full'
+  });
+  const alerts = () =>
+    [...document.querySelectorAll('[role="alert"]')].map((node) => ({
+      type: node.getAttribute('data-type'),
+      text: node.textContent || ''
+    }));
+  const root = await mount();
+  await open();
+  assert.deepEqual(alerts(), [
+    {
+      type: 'error',
+      text: 'Storage capacity reached. New archive writes are paused.'
+    },
+    {
+      type: 'warning',
+      text: 'This limit is below current usage. Existing archives remain available; new writes pause until capacity is available.'
+    }
+  ]);
+  await act(async () =>
+    document
+      .querySelector<HTMLInputElement>('#benchmark-storage-unlimited')!
+      .click()
+  );
+  assert.deepEqual(alerts(), [
+    {
+      type: 'error',
+      text: 'Storage capacity reached. New archive writes are paused.'
+    }
+  ]);
+  await act(async () =>
+    document
+      .querySelector<HTMLInputElement>('#benchmark-storage-unlimited')!
+      .click()
+  );
+  await input('1');
+  assert.deepEqual(alerts(), [
+    {
+      type: 'error',
+      text: 'Storage capacity reached. New archive writes are paused.'
+    }
+  ]);
+  read = async () => unlimited;
+  await act(async () => root.unmount());
+});
+
+test('live warning status banner stays visible when entering a limit below usage or toggling unlimited', async () => {
+  read = async () => ({
+    ...unlimited,
+    max_bytes: 2 * 1024 ** 3,
+    unlimited: false,
+    used_bytes: Math.round(1.7 * 1024 ** 3),
+    remaining_bytes: Math.round(0.3 * 1024 ** 3),
+    usage_percent: 85,
+    state: 'warning',
+    warning_threshold_percent: 80
+  });
+  const alerts = () =>
+    [...document.querySelectorAll('[role="alert"]')].map((node) => ({
+      type: node.getAttribute('data-type'),
+      text: node.textContent || ''
+    }));
+  const root = await mount();
+  await open();
+  assert.deepEqual(alerts(), [
+    {
+      type: 'warning',
+      text: 'Storage usage has reached 80%.'
+    }
+  ]);
+  await input('1');
+  assert.deepEqual(alerts(), [
+    {
+      type: 'warning',
+      text: 'Storage usage has reached 80%.'
+    },
+    {
+      type: 'warning',
+      text: 'This limit is below current usage. Existing archives remain available; new writes pause until capacity is available.'
+    }
+  ]);
+  await act(async () =>
+    document
+      .querySelector<HTMLInputElement>('#benchmark-storage-unlimited')!
+      .click()
+  );
+  assert.deepEqual(alerts(), [
+    {
+      type: 'warning',
+      text: 'Storage usage has reached 80%.'
+    }
+  ]);
+  read = async () => unlimited;
   await act(async () => root.unmount());
 });

@@ -36,7 +36,7 @@ mock.module('@gpustack/core-ui', {
     LabelInfo: empty,
     AutoComplete: InputField,
     CheckboxField: InputField,
-    Input: { Input: InputField },
+    Input: { Input: InputField, TextArea: InputField },
     InputNumber: InputField,
     Select: ({ value, onChange, options, label }: any) =>
       createElement(

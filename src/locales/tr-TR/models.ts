@@ -458,7 +458,11 @@ export default {
   'models.form.draftModel.placeholder':
     'Lütfen bir taslak model seçin veya girin',
   'models.form.draftModel.tips':
-    "Yerel yol (örn., /path/to/model) girebilir veya Hugging Face ya da ModelScope'dan bir model seçebilirsiniz (örn., Tengyunw/qwen3_8b_eagle3). Sistem birincil model kaynağına göre otomatik eşleme yapar.",
+    "Yerel yol (örn., /path/to/model) girebilir veya Hugging Face ya da ModelScope'dan bir model seçebilirsiniz (örn., Tengyunw/qwen3_8b_eagle3). Sistem birincil model kaynağına göre otomatik eşleme yapar; yerel yoldaki bir model için model kataloğunun kullandığı merkez kullanılır. vLLM'in model (--spec-model) veya SGLang'in --speculative-draft-model-path parametresi olarak iletilir.",
+  'models.form.algorithm.tips':
+    "vLLM'in method (--spec-method), SGLang'in --speculative-algorithm parametresine karşılık gelir. Diğer algoritmalar arka uca kendi adıyla iletilir, örn. dflash; taslak model belirtildiğinde vLLM algoritmayı onun yapılandırmasından alabilir.",
+  'models.form.numDraftTokens.tips':
+    "vLLM'in num_speculative_tokens (--spec-tokens), SGLang'in --speculative-num-draft-tokens parametresine karşılık gelir. Boş bırakılırsa arka uç karar verir.",
   'models.form.quantization': 'Niceleme',
   'models.form.backend.custom': 'Kullanıcı tanımlı',
   'models.form.rules.nameWithRoute':

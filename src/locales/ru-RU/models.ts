@@ -464,7 +464,11 @@ export default {
     'Работает с полной исходной точностью и отдаёт приоритет совместимости.',
   'models.form.draftModel.placeholder': 'Выберите или введите черновую модель',
   'models.form.draftModel.tips':
-    'Вы можете ввести локальный путь (например, /path/to/model) или выбрать модель из Hugging Face или ModelScope (например, Tengyunw/qwen3_8b_eagle3). Система автоматически сопоставит модель на основе источника основной модели.',
+    'Вы можете ввести локальный путь (например, /path/to/model) или выбрать модель из Hugging Face или ModelScope (например, Tengyunw/qwen3_8b_eagle3). Система автоматически сопоставит модель на основе источника основной модели, а для модели из локального пути — по хабу, который использует каталог моделей. Передаётся как model (--spec-model) у vLLM или --speculative-draft-model-path у SGLang.',
+  'models.form.algorithm.tips':
+    'Соответствует method (--spec-method) у vLLM и --speculative-algorithm у SGLang. Другие алгоритмы передаются бэкенду под его собственным именем, например dflash; при заданной черновой модели vLLM может взять алгоритм из её конфигурации.',
+  'models.form.numDraftTokens.tips':
+    'Соответствует num_speculative_tokens (--spec-tokens) у vLLM и --speculative-num-draft-tokens у SGLang. Если не задано, решает бэкенд.',
   'models.form.quantization': 'Квантование',
   'models.form.backend.custom': 'Пользовательский',
   'models.form.rules.nameWithRoute':

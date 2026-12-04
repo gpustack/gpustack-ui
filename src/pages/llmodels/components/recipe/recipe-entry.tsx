@@ -135,6 +135,12 @@ const RecipeEntry: React.FC = () => {
     });
     // Replaced, not merged: setFieldsValue deep-merges maps.
     form.setFieldValue('env', rendered.env);
+    // A configuration without speculative decoding turns off the previous
+    // one's rather than keeping it.
+    form.setFieldValue(
+      'speculative_config',
+      fields.speculative_config || { enabled: false }
+    );
     setImageModePicked?.(!!image_name);
     await enterRecipeGroup(group, rendered.fields || {});
     onValuesChange?.({}, form.getFieldsValue());

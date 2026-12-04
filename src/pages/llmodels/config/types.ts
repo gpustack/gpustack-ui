@@ -525,11 +525,11 @@ export interface FormData {
   };
   speculative_config: {
     enabled: boolean;
-    algorithm: string;
-    draft_model: string;
-    num_draft_tokens: number;
-    ngram_min_match_length: number;
-    ngram_max_match_length: number;
+    algorithm?: string;
+    draft_model?: string;
+    num_draft_tokens?: number;
+    ngram_min_match_length?: number;
+    ngram_max_match_length?: number;
   };
   scaling_schedule?: ScalingSchedule | null;
   max_context_len: number;
@@ -816,11 +816,11 @@ export interface CatalogSpec {
   };
   speculative_config: {
     enabled: boolean;
-    algorithm: string;
-    draft_model: string;
-    num_draft_tokens: number;
-    ngram_min_match_length: number;
-    ngram_max_match_length: number;
+    algorithm?: string;
+    draft_model?: string;
+    num_draft_tokens?: number;
+    ngram_min_match_length?: number;
+    ngram_max_match_length?: number;
   };
   backend: string;
   backend_version?: string | null;

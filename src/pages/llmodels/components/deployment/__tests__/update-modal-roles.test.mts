@@ -14,6 +14,8 @@ import { createRoot } from 'react-dom/client';
 
 const empty = () => null;
 const showError = mock.fn((_message: string) => undefined);
+const setWarningStatus = mock.fn((_status: any) => undefined);
+let formOnValuesChange: ((changed: any, all: any) => void) | undefined;
 
 mock.module('@umijs/max', {
   namedExports: {
@@ -45,7 +47,7 @@ mock.module(new URL('../../../hooks/index.ts', import.meta.url).href, {
     useCheckCompatibility: () => ({
       checkTokenRef: { current: null },
       handleBackendChangeBefore: () => ({ show: false }),
-      setWarningStatus: () => {},
+      setWarningStatus,
       warningStatus: { show: false, message: '' }
     })
   }
@@ -107,7 +109,8 @@ let writes: any[] = [];
 
 // Use the real inventory hook. Mirror how rc-field-form exposes unregistered
 // values: only getFieldsValue(true) includes the __injected record.
-const DataForm = forwardRef((_props: any, ref: any) => {
+const DataForm = forwardRef((props: any, ref: any) => {
+  formOnValuesChange = props.onValuesChange;
   const { getGPUOptionList } = useGenerateGPUOptions();
   useImperativeHandle(ref, () => ({
     getBackendOptions: async () => {},
@@ -181,9 +184,11 @@ const seededRole = () =>
   });
 
 const mountModal = (t: TestContext) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   requests.length = 0;
   showError.mock.resetCalls();
+  setWarningStatus.mock.resetCalls();
+  formOnValuesChange = undefined;
   writes = [];
   const root = createRoot(dom.window.document.getElementById('root')!);
   const render = async (open: boolean, data: any) => {
@@ -382,6 +387,91 @@ test('closing cancels the inventory timer before it can use a new drawer', async
       [2, 2]
     );
     await settleInventory(2);
+  } finally {
+    await modal.unmount();
+  }
+});
+
+test('scaling PD role replicas does not trigger recreation warning while role param edits do', async (t) => {
+  const modal = mountModal(t);
+  try {
+    await modal.open([
+      role({ name: 'prefill', replicas: 1 }),
+      role({
+        name: 'decode',
+        replicas: 1,
+        gpu_selector: { gpu_ids: ['gpu-2'], gpus_per_replica: 1 }
+      }),
+      { name: 'router', replicas: 1 }
+    ]);
+    await modal.startInventory();
+    store = {
+      ...store,
+      pdMode: 'disaggregated',
+      gather: { strategy: undefined, layer: undefined },
+      roles: [
+        seededRole(),
+        role({
+          name: 'decode',
+          replicas: 1,
+          gpu_selector: {
+            gpu_ids: [['worker-a', 'gpu-2']],
+            gpus_per_replica: 1
+          }
+        }),
+        { name: 'router', replicas: 1 }
+      ]
+    };
+    await settleInventory();
+
+    // Scale prefill up and decode up: no recreation warning should appear.
+    store = {
+      ...store,
+      roles: store.roles.map((entry: any) =>
+        entry.name === 'prefill'
+          ? { ...entry, replicas: 2 }
+          : entry.name === 'decode'
+            ? { ...entry, replicas: 3 }
+            : entry
+      )
+    };
+    setWarningStatus.mock.resetCalls();
+    await act(async () => {
+      formOnValuesChange?.({ roles: [{ replicas: 2 }] }, store);
+      t.mock.timers.tick(100);
+    });
+    assert.deepEqual(setWarningStatus.mock.calls.at(-1)?.arguments[0], {
+      show: false,
+      message: ''
+    });
+
+    // Editing a role's backend_parameters must prompt for recreation.
+    store = {
+      ...store,
+      roles: store.roles.map((entry: any) =>
+        entry.name === 'prefill'
+          ? {
+              ...entry,
+              backend_parameters: [
+                ...entry.backend_parameters,
+                '--max-model-len=4096'
+              ]
+            }
+          : entry
+      )
+    };
+    await act(async () => {
+      formOnValuesChange?.(
+        { roles: [{ backend_parameters: store.roles[0].backend_parameters }] },
+        store
+      );
+      t.mock.timers.tick(100);
+    });
+    assert.equal(setWarningStatus.mock.calls.at(-1)?.arguments[0]?.show, true);
+    assert.equal(
+      setWarningStatus.mock.calls.at(-1)?.arguments[0]?.message,
+      'models.form.update.tips'
+    );
   } finally {
     await modal.unmount();
   }

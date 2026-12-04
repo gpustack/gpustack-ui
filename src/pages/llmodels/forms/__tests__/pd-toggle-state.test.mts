@@ -297,7 +297,8 @@ const ordinaryCache = {
 const renderForm = async (
   savedPD = false,
   catalog = false,
-  env?: Record<string, string>
+  env?: Record<string, string>,
+  extraInitialValues: Record<string, any> = {}
 ) => {
   const root = createRoot(dom.window.document.getElementById('root')!);
   const ref: any = { current: null };
@@ -324,7 +325,8 @@ const renderForm = async (
                 : null,
               extended_kv_cache: savedPD
                 ? { enabled: false }
-                : clone(ordinaryCache)
+                : clone(ordinaryCache),
+              ...extraInitialValues
             },
         source: 'local_path',
         action: catalog ? 'create' : 'edit',
@@ -1034,3 +1036,70 @@ for (const backend of ['SGLang', 'llama-box']) {
     }
   });
 }
+
+test('enabling PD on a model with manual GPU selection warns that scheduling was cleared and restores it when turned off', async () => {
+  const gpuSelector = {
+    gpu_ids: [['worker-1', 'worker-1:cuda:0']],
+    gpus_per_replica: 1
+  };
+  const form = await renderForm(false, false, undefined, {
+    scheduleType: 'manual',
+    manualGpuMode: 'full_gpu',
+    gpu_selector: gpuSelector
+  });
+  try {
+    await form.toggle();
+    assert.equal(form.switchChecked(), 'true');
+    assert.match(
+      dom.window.document.body.textContent ?? '',
+      /models\.form\.pd\.scheduling\.cleared/
+    );
+    assert.equal(form.values().gpu_selector, null);
+    assert.equal(form.values().scheduleType, 'auto');
+
+    const pdPayload = await form.submit();
+    assert.equal(pdPayload.gpu_selector, null);
+    assert.equal(pdPayload.roles[0].gpu_selector, null);
+    assert.equal(pdPayload.roles[1].gpu_selector, null);
+
+    // Turning PD back off restores manual scheduling and removes the warning.
+    await form.toggle();
+    assert.equal(form.switchChecked(), 'false');
+    assert.doesNotMatch(
+      dom.window.document.body.textContent ?? '',
+      /models\.form\.pd\.scheduling\.cleared/
+    );
+    assert.equal(form.values().scheduleType, 'manual');
+    assert.deepEqual(form.values().gpu_selector, gpuSelector);
+    const restoredPayload = await form.submit();
+    assert.deepEqual(restoredPayload.gpu_selector, {
+      gpu_ids: ['worker-1:cuda:0'],
+      gpus_per_replica: 1
+    });
+  } finally {
+    await form.unmount();
+  }
+});
+
+test('enabling PD without model-level scheduling or opening saved PD does not show the scheduling-cleared warning', async () => {
+  const plainForm = await renderForm(false);
+  try {
+    await plainForm.toggle();
+    assert.doesNotMatch(
+      dom.window.document.body.textContent ?? '',
+      /models\.form\.pd\.scheduling\.cleared/
+    );
+  } finally {
+    await plainForm.unmount();
+  }
+
+  const savedPDForm = await renderForm(true);
+  try {
+    assert.doesNotMatch(
+      dom.window.document.body.textContent ?? '',
+      /models\.form\.pd\.scheduling\.cleared/
+    );
+  } finally {
+    await savedPDForm.unmount();
+  }
+});

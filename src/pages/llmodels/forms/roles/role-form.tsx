@@ -245,6 +245,10 @@ const RoleForm: React.FC<RoleFormProps> = ({
         group={OverrideGroupMap.Scheduling}
         index={index}
         alwaysOpen
+        // Model-level scheduling is cleared when PD turns on; seeding from it
+        // would copy stale `scheduleType` / unhydrated `initialValues` restored
+        // by `preserve={false}` on edit.
+        seedFromModel={false}
       >
         <ScheduleTypeForm namePrefix={['roles', index]}></ScheduleTypeForm>
       </OverrideSection>

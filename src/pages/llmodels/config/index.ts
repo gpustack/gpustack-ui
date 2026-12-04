@@ -443,6 +443,10 @@ export const DO_NOT_NOTIFY_RECREATE = [
   'scaling_schedule'
 ];
 
+// Per-role fields that apply live without recreating existing instances.
+// Scaling prefill/decode replicas converges per role via _sync_replicas_per_role.
+export const DO_NOT_NOTIFY_RECREATE_ROLE_FIELDS = ['replicas'];
+
 export const defaultFormValues = {
   replicas: 1,
   description: '',

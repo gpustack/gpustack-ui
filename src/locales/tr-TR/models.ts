@@ -568,6 +568,8 @@ export default {
     'PD dağıtımı için zamanlanmış ölçekleme kullanılamaz. Rol başına replika sayısıyla ölçekleyin.',
   'models.form.pd.lora.cleared':
     'PD ayrıştırması ve LoRA şu anda birlikte kullanılamaz. LoRA bu yapılandırmada devre dışı bırakıldı; değişiklik kaydettiğinizde uygulanır.',
+  'models.form.pd.scheduling.cleared':
+    'PD dağıtımında GPU ve zamanlama ayarları rol başına yapılandırılır. Model düzeyindeki seçim temizlendi; gerekirse her rol için yeniden yapılandırın.',
   'models.form.pd.cache.cleared':
     'PD dağıtımında KV önbelleği rol başına ayarlanır; model düzeyindeki ayar temizlendi. Gereken roller için tek tek seçin.',
   'models.form.roles': 'Roller',

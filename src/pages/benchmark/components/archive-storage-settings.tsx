@@ -198,16 +198,15 @@ export default function ArchiveStorageSettings() {
                   }
                 ]}
               />
-              {!belowUsage &&
-                ['warning', 'full'].includes(state.data.state) && (
-                  <Alert
-                    type={state.data.state === 'full' ? 'error' : 'warning'}
-                    title={t(state.data.state, {
-                      threshold: state.data.warning_threshold_percent
-                    })}
-                    showIcon
-                  />
-                )}
+              {['warning', 'full'].includes(state.data.state) && (
+                <Alert
+                  type={state.data.state === 'full' ? 'error' : 'warning'}
+                  title={t(state.data.state, {
+                    threshold: state.data.warning_threshold_percent
+                  })}
+                  showIcon
+                />
+              )}
               <Flex align="center" justify="space-between" gap="small">
                 <label htmlFor="benchmark-storage-unlimited">
                   {t('unlimited')}

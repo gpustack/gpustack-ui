@@ -21,7 +21,7 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl, useNavigate, useSearchParams } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { Button, Space, message } from 'antd';
+import { Alert, Button, Space, message } from 'antd';
 import { useAtom } from 'jotai';
 import _ from 'lodash';
 import React, {
@@ -98,6 +98,7 @@ interface ModelsProps {
   deleteIds?: number[];
   dataSource: ListItem[];
   loading: boolean;
+  loadError?: 'failed' | 'forbidden';
   loadend: boolean;
   total: number;
   filterValues?: Record<string, any>;
@@ -142,14 +143,20 @@ const Models: React.FC<ModelsProps> = ({
   dataSource,
   queryParams,
   loading,
+  loadError,
   loadend,
   total,
   targetList = []
 }) => {
-  const { generateFormValues, clusterList, workerList } =
-    useDeploymentsContext();
-  const [searchParams] = useSearchParams();
+  const {
+    generateFormValues,
+    clusterList,
+    workerList,
+    deploymentResourcesStatus
+  } = useDeploymentsContext();
+  const [searchParams, setSearchParams] = useSearchParams();
   const page = searchParams.get('page');
+  const previewPDStartId = Number(searchParams.get('previewPDStart'));
   const { saveScrollHeight, restoreScrollHeight } = useBodyScroll();
   const revisionHistory = useModelRevisions(
     () => handleSearch(),
@@ -198,6 +205,29 @@ const Models: React.FC<ModelsProps> = ({
   const [openImportModal, setOpenImportModal] = useState(false);
   const { exportDeployments } = useExportDeployments();
   const modalRef = useRef<any>(null);
+  const deletingIds = useMemo(
+    () =>
+      new Set(
+        dataSource.filter((model) => model.deleted_at).map(({ id }) => id)
+      ),
+    [dataSource]
+  );
+
+  const eligibleSelection = {
+    ...rowSelection,
+    onChange: (keys: React.Key[], rows: ListItem[]) =>
+      rowSelection.onChange(
+        keys.filter((key) => !deletingIds.has(Number(key))),
+        rows.filter(({ deleted_at }) => !deleted_at)
+      )
+  };
+
+  useEffect(() => {
+    const deleting = rowSelection.selectedRowKeys.filter((key) =>
+      deletingIds.has(Number(key))
+    );
+    if (deleting.length) rowSelection.removeSelectedKeys(deleting);
+  }, [deletingIds]);
 
   useEffect(() => {
     if (deleteIds?.length) {
@@ -216,6 +246,7 @@ const Models: React.FC<ModelsProps> = ({
   };
 
   const handleOnCell = useMemoizedFn(async (record: any, extra: any) => {
+    if (record.deleted_at) return;
     if (record.scaling_schedule?.enabled) {
       modalRef.current?.show({
         content: 'models.table.models',
@@ -224,7 +255,8 @@ const Models: React.FC<ModelsProps> = ({
         operation: 'models.scaling.manual.confirm',
         async onOk() {
           await updateModel(
-            getFormattedData(record, getReplicasUpdate(record, extra.newValue))
+            getFormattedData(record, getReplicasUpdate(record, extra.newValue)),
+            { replicaStateOnly: true }
           );
           if (extra.newValue > extra.oldValue) {
             updateExpandedRowKeys([record.id, ...expandedRowKeys]);
@@ -235,7 +267,8 @@ const Models: React.FC<ModelsProps> = ({
     }
     try {
       await updateModel(
-        getFormattedData(record, getReplicasUpdate(record, extra.newValue))
+        getFormattedData(record, getReplicasUpdate(record, extra.newValue)),
+        { replicaStateOnly: true }
       );
       message.success(intl.formatMessage({ id: 'common.message.success' }));
       if (extra.newValue > extra.oldValue) {
@@ -251,7 +284,9 @@ const Models: React.FC<ModelsProps> = ({
   // group, because `replicas` is excluded from the spec digest.
   const handleUpdateRoles = useMemoizedFn(
     async (record: ListItem, roles: any[]) => {
-      await updateModel(getFormattedData(record, { roles }));
+      await updateModel(getFormattedData(record, { roles }), {
+        replicaStateOnly: true
+      });
       message.success(intl.formatMessage({ id: 'common.message.success' }));
     }
   );
@@ -356,12 +391,19 @@ const Models: React.FC<ModelsProps> = ({
       content: 'models.table.models',
       operation: 'common.delete.single.confirm',
       name: row.name,
+      showSuccess: false,
       async onOk() {
-        await deleteModel(row.id);
+        const { status } = await deleteModel(row.id);
         removeExpandedRowKey([row.id]);
         rowSelection.removeSelectedKey(row.id);
         handleDeleteSuccess();
-        handleSearch();
+        if (status === 202) {
+          message.info(
+            intl.formatMessage({ id: 'models.table.delete.pending' })
+          );
+        } else {
+          message.success(intl.formatMessage({ id: 'common.message.success' }));
+        }
       }
     });
   };
@@ -371,19 +413,33 @@ const Models: React.FC<ModelsProps> = ({
       content: 'models.table.models',
       operation: 'common.delete.confirm',
       selection: true,
+      showSuccess: false,
       async onOk() {
-        const successIds: any[] = [];
-        const res = await handleBatchRequest(
-          rowSelection.selectedRowKeys,
-          async (id: any) => {
-            await deleteModel(id);
-            successIds.push(id);
+        const removed: React.Key[] = [];
+        let pending = false;
+        const result = await handleBatchRequest(
+          rowSelection.selectedRowKeys.filter(
+            (key) => !deletingIds.has(Number(key))
+          ),
+          async (id: React.Key) => {
+            const { status } = await deleteModel(Number(id));
+            if (status === 202) pending = true;
+            removed.push(id);
           }
         );
-        rowSelection.removeSelectedKeys(successIds);
+        rowSelection.removeSelectedKeys(removed);
         handleDeleteSuccess();
-        handleSearch();
-        return res;
+        if (pending) {
+          message.info(
+            intl.formatMessage({ id: 'models.table.delete.pending' })
+          );
+        } else if (
+          removed.length &&
+          result.every(({ status }) => status === 'fulfilled')
+        ) {
+          message.success(intl.formatMessage({ id: 'common.message.success' }));
+        }
+        return result;
       }
     });
   };
@@ -453,31 +509,73 @@ const Models: React.FC<ModelsProps> = ({
   }, []);
 
   const handleEdit = async (row: ListItem, realAction: PageActionType) => {
-    const initialValues = generateFormValues(row, []);
+    // A PD edit needs the detail response's current revision binding.
+    const current =
+      realAction === PageAction.EDIT && row.disaggregation
+        ? await queryModelDetail(row.id)
+        : row;
+    const initialValues = generateFormValues(current, []);
     if (realAction === PageAction.EDIT) {
-      openEditModal(initialValues, row);
+      openEditModal(initialValues, current);
     } else if (realAction === PageAction.COPY) {
       openDuplicateModal(initialValues, row);
     }
     saveScrollHeight();
   };
 
+  useEffect(() => {
+    if (
+      !loadend ||
+      !Number.isSafeInteger(previewPDStartId) ||
+      previewPDStartId < 1
+    )
+      return;
+    let active = true;
+    void queryModelDetail(previewPDStartId)
+      .then((model) => {
+        if (!active || model.pd_legacy_status?.status !== 'stopped') return;
+        openEditModal(generateFormValues(model, []), model, true);
+        saveScrollHeight();
+      })
+      .catch(() => {
+        // The request layer shows detail lookup errors.
+      })
+      .finally(() => {
+        if (!active) return;
+        const next = new URLSearchParams(searchParams);
+        next.delete('previewPDStart');
+        setSearchParams(next, { replace: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadend, previewPDStartId]);
+
+  const reviewStoppedLegacy = (row: ListItem) => {
+    navigate(`/models/deployments/detail?id=${row.id}&tab=configuration`);
+  };
+
   const handleSelect = useMemoizedFn(async (val: any, row: ListItem) => {
+    if (row.deleted_at) return;
     try {
       if (val === 'history') {
         saveScrollHeight();
         revisionHistory.open(row);
       }
       if (val === 'edit') {
-        handleEdit(row, PageAction.EDIT);
+        await handleEdit(row, PageAction.EDIT);
       }
       if (val === 'copy') {
-        handleEdit(row, PageAction.COPY);
+        await handleEdit(row, PageAction.COPY);
       }
       if (val === 'delete') {
         handleDelete(row);
       }
       if (val === 'start') {
+        if (row.pd_legacy_status?.status === 'stopped') {
+          reviewStoppedLegacy(row);
+          return;
+        }
         await handleStartModel(row);
         updateExpandedRowKeys([row.id, ...expandedRowKeys]);
         onStart?.();
@@ -583,6 +681,13 @@ const Models: React.FC<ModelsProps> = ({
   };
 
   const handleStartBatch = async () => {
+    const stoppedLegacy = rowSelection.selectedRows.find(
+      (row: ListItem) => row.pd_legacy_status?.status === 'stopped'
+    );
+    if (stoppedLegacy) {
+      reviewStoppedLegacy(stoppedLegacy);
+      return;
+    }
     modalRef.current?.show({
       content: 'models.table.models',
       title: 'common.title.start.confirm',
@@ -673,7 +778,18 @@ const Models: React.FC<ModelsProps> = ({
       onClick: () => handleClickDropdown({ key: 'catalog' })
     }
   });
-
+  const resourcesFailed =
+    deploymentResourcesStatus === 'failed' ||
+    deploymentResourcesStatus === 'forbidden';
+  const failureMessage = loadError
+    ? loadError === 'forbidden'
+      ? 'common.permission.403'
+      : 'models.table.loadFailed'
+    : deploymentResourcesStatus === 'forbidden'
+      ? 'models.table.resourcesForbidden'
+      : resourcesFailed
+        ? 'models.table.resourcesLoadFailed'
+        : undefined;
   useEffect(() => {
     if (modelsSession.source && loadend) {
       handleClickDropdown({
@@ -741,6 +857,23 @@ const Models: React.FC<ModelsProps> = ({
             </Space>
           }
         ></PageTools>
+        {failureMessage && (
+          <Alert
+            type={loadError ? 'error' : 'warning'}
+            showIcon
+            title={intl.formatMessage({ id: failureMessage })}
+            style={{ marginBottom: 'var(--ant-margin)' }}
+            action={
+              <Button
+                size="small"
+                onClick={() => handleSearch()}
+                loading={loading}
+              >
+                {intl.formatMessage({ id: 'common.button.retry' })}
+              </Button>
+            }
+          />
+        )}
         <SealTable
           tableName={PaginationKey.Deployments}
           columns={columns}
@@ -748,7 +881,7 @@ const Models: React.FC<ModelsProps> = ({
           emptyMinHeight="calc(100vh - 300px)"
           sortDirections={TABLE_SORT_DIRECTIONS}
           dataSource={dataSource}
-          rowSelection={rowSelection}
+          rowSelection={eligibleSelection}
           expandedRowKeys={expandedRowKeys}
           showSorterTooltip={false}
           onExpand={handleExpandChange}
@@ -765,7 +898,13 @@ const Models: React.FC<ModelsProps> = ({
           loadChildren={getModelInstances}
           loadChildrenAPI={generateChildrenRequestAPI}
           renderChildren={renderChildren}
-          empty={noResourceResult}
+          empty={
+            failureMessage || deploymentResourcesStatus === 'loading' ? (
+              <></>
+            ) : (
+              noResourceResult
+            )
+          }
           pagination={{
             showSizeChanger: true,
             pageSize: queryParams.perPage,

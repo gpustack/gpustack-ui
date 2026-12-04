@@ -182,6 +182,344 @@ const parent = {
   run_command: null
 };
 
+test('the grouped SGLang version picker preserves same-program commands and saves concrete pins', async () => {
+  const gateway = 'SGLang Model Gateway';
+  const native = 'sgl-router';
+  const family = 'SGLang Router';
+  const options = [
+    {
+      value: family,
+      label: family,
+      title: family,
+      isBuiltIn: true,
+      backend_kind: 'router',
+      versions: [],
+      router_programs: [
+        { backend_name: native, versions: [{ version: '0.1.0' }] },
+        { backend_name: gateway, versions: [{ version: '0.3.2' }] }
+      ]
+    }
+  ];
+  const container = dom.window.document.getElementById('root')!;
+  const root = createRoot(container);
+  const ref = createRef<FormInstance>();
+  const Harness = () =>
+    createElement(
+      Form,
+      {
+        ref,
+        initialValues: {
+          ...parent,
+          backend: 'SGLang',
+          disaggregation: { mode: 'sglang-nixl' },
+          roles: rolesSpecToForm([
+            { name: 'router', backend: gateway, run_command: 'own-gateway' }
+          ])
+        }
+      },
+      createElement(
+        FormContext.Provider,
+        {
+          value: {
+            flatBackendOptions: options,
+            backendOptions: [],
+            routerBackendOptions: [{ label: 'Backends', options }]
+          } as any
+        },
+        createElement(RoleBackend, {
+          index: 0,
+          routerFamilies: [native, gateway]
+        })
+      )
+    );
+  const versionSelect = () =>
+    container.querySelector<HTMLSelectElement>(
+      'select[aria-label="models.form.backendVersion"]'
+    )!;
+  const chooseVersion = async (value: string) => {
+    await act(async () => {
+      const select = versionSelect();
+      select.value = value;
+      select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+  };
+  const role = () => ref.current!.getFieldValue(['roles', 0]);
+
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.equal(versionSelect().value, JSON.stringify([gateway, null]));
+    await chooseVersion(JSON.stringify([gateway, '0.3.2']));
+    assert.equal(role().backend, gateway);
+    assert.equal(role().backend_version, '0.3.2');
+    assert.equal(role().run_command, 'own-gateway');
+    await chooseVersion(JSON.stringify([native, '0.1.0']));
+    assert.equal(role().backend, native);
+    assert.equal(role().backend_version, '0.1.0');
+    assert.equal(role().run_command, null);
+    await chooseVersion('');
+    assert.equal(role().backend, family);
+    assert.equal(role().backend_version, null);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('the official standalone Router is selectable, serializes to the deployment draft, and reopens', async () => {
+  const container = dom.window.document.getElementById('root')!;
+  const root = createRoot(container);
+  const ref = createRef<FormInstance>();
+  const options = [
+    backends[2],
+    {
+      ...backends[3],
+      versions: [
+        {
+          value: '1.0',
+          label: '1.0',
+          pd_router: { compatible_with: 'vLLM Router' }
+        }
+      ]
+    }
+  ];
+  const image = 'vllm/vllm-router:v0.1.17';
+  const label = 'models.form.roles.router.officialStandalone';
+  const Harness = ({
+    roles = [{ name: 'router', replicas: 1 }],
+    mode = 'vllm-nixl',
+    catalog = true
+  }: any) => {
+    const [form] = Form.useForm();
+    return createElement(
+      Form,
+      {
+        form,
+        ref,
+        preserve: false,
+        initialValues: {
+          ...parent,
+          disaggregation: { mode },
+          roles: rolesSpecToForm(roles)
+        }
+      },
+      createElement(
+        FormContext.Provider,
+        {
+          value: {
+            backendOptions: [{ label: 'Backends', options }],
+            flatBackendOptions: options
+          } as any
+        },
+        createElement(RoleBackend, {
+          index: 0,
+          routerFamilies: catalog ? ['vLLM Router'] : undefined
+        })
+      )
+    );
+  };
+  const selector = () =>
+    container.querySelector<HTMLSelectElement>(
+      'select[aria-label="models.form.backend"]'
+    )!;
+  const official = () =>
+    Array.from(selector().options).find(
+      (option) => option.textContent === label
+    );
+  const choose = async (option: HTMLOptionElement) => {
+    selector().value = option.value;
+    await act(async () =>
+      selector().dispatchEvent(
+        new dom.window.Event('change', { bubbles: true })
+      )
+    );
+  };
+  const draft = () =>
+    rolesFormToPayload(
+      ref.current!.getFieldValue('roles'),
+      ref.current!.getFieldsValue(true)
+    )!;
+  try {
+    await act(async () =>
+      root.render(createElement(Harness, { key: 'create' }))
+    );
+    assert.ok(
+      official(),
+      'show the official entry without a backend catalog record'
+    );
+    assert.ok(
+      Array.from(selector().options).some(({ value }) => value === 'my-router')
+    );
+    await choose(official()!);
+    const [router] = draft();
+    assert.equal(router.backend, 'vLLM Router');
+    assert.equal(router.image_name, image);
+    assert.equal(router.backend_version, null);
+    assert.equal(router.run_command, null);
+    assert.equal(ref.current!.getFieldValue('backend'), parent.backend);
+    assert.equal(selector().selectedOptions[0].textContent, label);
+    assert.ok(container.textContent?.includes(image));
+
+    await act(async () =>
+      root.render(createElement(Harness, { key: 'reopen', roles: [router] }))
+    );
+    assert.equal(selector().selectedOptions[0].textContent, label);
+    assert.equal(draft()[0].image_name, image);
+    await choose(
+      Array.from(selector().options).find(({ value }) => value === 'my-router')!
+    );
+    assert.equal(draft()[0].backend, 'my-router');
+    assert.equal(draft()[0].image_name, null);
+    await choose(official()!);
+    await choose(
+      Array.from(selector().options).find((option) =>
+        option.textContent?.startsWith('models.form.roles.backend.inherit')
+      )!
+    );
+    assert.equal(draft()[0].backend, null);
+    assert.equal(draft()[0].image_name, null);
+
+    for (const [mode, catalog] of [
+      ['custom', true],
+      ['sglang-nixl', true],
+      ['vllm-nixl', false]
+    ] as const) {
+      await act(async () =>
+        root.render(
+          createElement(Harness, { key: `${mode}-${catalog}`, mode, catalog })
+        )
+      );
+      assert.equal(official(), undefined);
+    }
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('catalog-backed Router choices match the selected transport and keep the saved choice visible', async () => {
+  const container = dom.window.document.getElementById('root')!;
+  const root = createRoot(container);
+  const options = [
+    backends[0],
+    backends[2],
+    ...[
+      ['team-nixl', 'vLLM Router'],
+      ['team-sglang', 'sgl-router'],
+      ['team-custom', null],
+      ['non-router', undefined]
+    ].map(([name, family]) => ({
+      value: name,
+      title: name,
+      label: name,
+      isBuiltIn: false,
+      versions: [
+        {
+          value: '1.0',
+          label: '1.0',
+          ...(family === undefined
+            ? {}
+            : { pd_router: { compatible_with: family } })
+        }
+      ]
+    }))
+  ];
+  const Harness = ({
+    mode,
+    families,
+    backend
+  }: {
+    mode: string;
+    families?: string[];
+    backend?: string;
+  }) => {
+    const [form] = Form.useForm();
+    return createElement(
+      Form,
+      {
+        form,
+        initialValues: {
+          ...parent,
+          disaggregation: { mode },
+          roles: rolesSpecToForm([
+            {
+              name: 'router',
+              replicas: 1,
+              backend,
+              backend_version: backend ? '1.0' : null
+            }
+          ])
+        }
+      },
+      createElement(
+        FormContext.Provider,
+        {
+          value: {
+            backendOptions: [{ label: 'Backends', options }],
+            flatBackendOptions: options
+          } as any
+        },
+        createElement(RoleBackend, { index: 0, routerFamilies: families })
+      )
+    );
+  };
+  const selector = () =>
+    container.querySelector<HTMLSelectElement>(
+      'select[aria-label="models.form.backend"]'
+    )!;
+  const renderedOptions = () =>
+    Array.from(selector().options, (option) => option.value);
+  try {
+    await act(async () =>
+      root.render(
+        createElement(Harness, {
+          key: 'nixl',
+          mode: 'vllm-nixl',
+          families: ['vLLM Router']
+        })
+      )
+    );
+    assert.ok(renderedOptions().includes('team-nixl'));
+    assert.ok(renderedOptions().includes('Custom'));
+    for (const option of ['team-sglang', 'team-custom', 'non-router', 'vLLM']) {
+      assert.ok(
+        !renderedOptions().includes(option),
+        `unexpected managed Router option ${option}`
+      );
+    }
+
+    await act(async () =>
+      root.render(
+        createElement(Harness, {
+          key: 'sglang',
+          mode: 'sglang-nixl',
+          families: ['sgl-router'],
+          backend: 'team-nixl'
+        })
+      )
+    );
+    assert.equal(selector().value, 'team-nixl');
+    assert.ok(renderedOptions().includes('team-sglang'));
+    assert.ok(!renderedOptions().includes('team-custom'));
+
+    await act(async () =>
+      root.render(
+        createElement(Harness, {
+          key: 'custom',
+          mode: 'custom',
+          families: ['Custom']
+        })
+      )
+    );
+    assert.ok(renderedOptions().includes('team-custom'));
+
+    await act(async () =>
+      root.render(createElement(Harness, { key: 'legacy', mode: 'vllm-nixl' }))
+    );
+    assert.ok(renderedOptions().includes('team-custom'));
+    assert.ok(renderedOptions().includes('vLLM'));
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 for (const name of ['prefill', 'decode', 'router']) {
   for (const saved of [false, true]) {
     test(`${name} selects inheritance or an independent backend (${saved ? 'edit' : 'create'})`, async () => {

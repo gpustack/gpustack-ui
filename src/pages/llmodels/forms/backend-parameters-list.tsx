@@ -1,7 +1,9 @@
+import type { CommonParameter } from '@/pages/backends/config/types';
+import { commonParameterHints } from '@/pages/backends/config/version-fields';
 import { getDocumentationUrl } from '@/utils/documentation';
 import { AutoComplete, ListInput } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Form } from 'antd';
+import { Alert, Flex, Form, Typography } from 'antd';
 import _ from 'lodash';
 import { useMemo, useState } from 'react';
 import { backendParamsHolderTips, getBackendParamsTips } from '../config';
@@ -10,11 +12,19 @@ import { FormData, PDMode } from '../config/types';
 import BackendParameters, {
   backendOptionsMap
 } from '../constants/backend-parameters';
-import { getRouterParameterConfig } from '../constants/backend-parameters/router';
+import {
+  getRouterParameterConfig,
+  isStagePolicyFlag
+} from '../constants/backend-parameters/router';
 import {
   conflictingExternalLBParameters,
   hasConflictingExternalLB
 } from '../constants/backend-parameters/vllm';
+import {
+  RestoreDefaults,
+  useDefaultSuppressions
+} from './roles/optional-defaults';
+import { parameterFlag, parameterRows } from './roles/reseed-injection';
 
 // ListInput owns adding, removing and pasting rows; each input owns its status.
 const ParameterInput = ({
@@ -78,15 +88,29 @@ interface BackendParametersListProps {
   namePrefix?: (string | number)[];
   /** Undefined selects engine hints; null identifies a router without a recipe. */
   router?: PDMode['router'];
+  routerHints?: CommonParameter[] | null;
+  optionalDefaults?: string[];
+  defaultSources?: Record<string, string>;
+  globalPolicyOnly?: boolean;
+  preserve?: boolean;
 }
 
 const BackendParametersList: React.FC<BackendParametersListProps> = ({
   namePrefix,
-  router
+  router,
+  routerHints,
+  optionalDefaults,
+  defaultSources,
+  globalPolicyOnly,
+  preserve
 }) => {
   const intl = useIntl();
   const { onValuesChange, flatBackendOptions } = useFormContext();
   const form = Form.useFormInstance();
+  const { suppressed, restore, edit } = useDefaultSuppressions(
+    typeof namePrefix?.[1] === 'number' ? namePrefix[1] : undefined,
+    'backend_parameters'
+  );
   const path = (...field: (string | number)[]) =>
     namePrefix ? [...namePrefix, ...field] : field;
   // The engine is context here, not this section's own field: it only picks
@@ -97,6 +121,14 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
   // watches read the same field and the fallback is a no-op.
   const roleBackend = Form.useWatch(path('backend'), form);
   const modelBackend = Form.useWatch('backend', form);
+  const roleVersion = Form.useWatch(path('backend_version'), {
+    form,
+    preserve: true
+  });
+  const modelVersion = Form.useWatch('backend_version', {
+    form,
+    preserve: true
+  });
   const backend = roleBackend ?? modelBackend;
   const parameters = Form.useWatch(path('backend_parameters'), form);
   const env = Form.useWatch('env', { form, preserve: true });
@@ -135,7 +167,8 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
   const holder =
     routerConfig?.holder ?? backendParamsHolderTips[backend]?.holder;
 
-  const paramsConfig = useMemo(() => {
+  const paramsConfig = useMemo<Global.HintOptions[]>(() => {
+    if (routerHints != null) return commonParameterHints(routerHints);
     if (routerConfig) {
       return routerConfig.options;
     }
@@ -145,12 +178,24 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
       opts?: { label: any; value: any }[];
     }>;
     const selected = flatBackendOptions?.find((o) => o.value === backend);
-    const extra = (selected?.common_parameters || []).map((v) => ({
-      label: v,
-      value: v
-    }));
+    const version = selected?.versions?.find(
+      (item) =>
+        item.value ===
+        (roleBackend ? roleVersion : (roleVersion ?? modelVersion))
+    );
+    const extra = commonParameterHints(
+      version?.common_parameters ?? selected?.common_parameters
+    );
     return _.uniqBy([...extra, ...builtIn], 'value');
-  }, [backend, flatBackendOptions, routerConfig]);
+  }, [
+    backend,
+    flatBackendOptions,
+    roleBackend,
+    roleVersion,
+    modelVersion,
+    routerConfig,
+    routerHints
+  ]);
 
   const handleBackendParametersOnBlur = () => {
     onValuesChange?.({}, form.getFieldsValue());
@@ -160,68 +205,158 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
     onValuesChange?.({}, form.getFieldsValue());
   };
 
-  return (
-    <Form.Item<FormData>
-      name={path('backend_parameters')}
-      dependencies={['env', 'roles', 'disaggregation']}
-      rules={[
-        {
-          validator: async (_, value) => {
-            if (validateManagedLB && hasConflictingExternalLB(value))
-              throw new Error(
-                intl.formatMessage({ id: 'models.form.external.conflict' })
-              );
+  const explicit: string[] = parameters || [];
+  const explicitFlags = new Set(explicit.map(parameterFlag));
+  const legacyStagePolicy =
+    globalPolicyOnly &&
+    explicit.some((line) => isStagePolicyFlag(parameterFlag(line)));
+  const parameterOptions = useMemo(() => {
+    if (!globalPolicyOnly) return paramsConfig;
+    const options = paramsConfig.filter(
+      ({ value }) => !isStagePolicyFlag(value)
+    );
+    const globalPolicyHint = getRouterParameterConfig({
+      entrypoint: ['vllm-router']
+    }).options.find(({ value }) => value === '--policy');
+    return globalPolicyHint &&
+      !options.some(({ value }) => value === '--policy')
+      ? [
+          ...options,
+          {
+            ...globalPolicyHint,
+            opts: globalPolicyHint.opts?.map((option) => ({
+              ...option,
+              label: String(option.label)
+            }))
           }
-        }
-      ]}
-    >
-      <ListInput
-        trim={false}
-        placeholder={
-          holder
-            ? intl.formatMessage({
-                id: holder
-              })
-            : ''
-        }
-        btnText={intl.formatMessage({ id: 'common.button.addParams' })}
-        label={intl.formatMessage({
-          id: 'models.form.backend_parameters'
-        })}
-        onBlur={handleBackendParametersOnBlur}
-        onDelete={handleDeleteBackendParameters}
-        options={paramsConfig}
-        renderItem={(data, handlers) => (
-          <ParameterInput
-            data={data}
-            handlers={handlers}
-            options={paramsConfig}
-            placeholder={holder ? intl.formatMessage({ id: holder }) : ''}
-            invalid={conflicts.includes(data.value)}
-          />
-        )}
-        description={
-          backendParamsLink && (
-            <span>
-              <span
-                style={{
-                  marginLeft: backend === backendOptionsMap.ascendMindie ? 4 : 0
-                }}
-                dangerouslySetInnerHTML={{
-                  __html: intl.formatMessage(
-                    { id: 'models.form.backend_parameters.vllm.tips' },
-                    {
-                      backend: backendParamsTips.backend || '',
-                      link: backendParamsLink
-                    }
-                  )
-                }}
+        ]
+      : options;
+  }, [globalPolicyOnly, paramsConfig]);
+  const defaults = optionalDefaults || [];
+  const defaultRows = defaults.filter((line) => {
+    const flag = parameterFlag(line);
+    return flag && !suppressed.includes(flag) && !explicitFlags.has(flag);
+  });
+
+  return (
+    <>
+      {legacyStagePolicy && (
+        <Alert
+          type="warning"
+          showIcon
+          message={intl.formatMessage({ id: 'models.form.pd.igwStagePolicy' })}
+        />
+      )}
+      <Form.Item<FormData>
+        name={path('backend_parameters')}
+        preserve={preserve}
+        {...(optionalDefaults
+          ? {
+              getValueProps: (value?: string[]) => ({
+                value: parameterRows(defaults, value || [], suppressed)
+              }),
+              getValueFromEvent: (next: string[]) => {
+                const previous = form.getFieldValue(path('backend_parameters'));
+                edit(
+                  defaults,
+                  parameterRows(defaults, previous || [], suppressed),
+                  next
+                );
+                return next.filter((line) => !defaults.includes(line));
+              }
+            }
+          : {})}
+        dependencies={['env', 'roles', 'disaggregation']}
+        rules={[
+          {
+            validator: async (_, value) => {
+              if (validateManagedLB && hasConflictingExternalLB(value))
+                throw new Error(
+                  intl.formatMessage({ id: 'models.form.external.conflict' })
+                );
+            }
+          }
+        ]}
+      >
+        <ListInput
+          trim={false}
+          placeholder={
+            holder
+              ? intl.formatMessage({
+                  id: holder
+                })
+              : ''
+          }
+          btnText={intl.formatMessage({ id: 'common.button.addParams' })}
+          label={intl.formatMessage({
+            id: 'models.form.backend_parameters'
+          })}
+          onBlur={handleBackendParametersOnBlur}
+          onDelete={handleDeleteBackendParameters}
+          options={parameterOptions}
+          renderItem={(data, handlers) => {
+            const input = (
+              <ParameterInput
+                data={data}
+                handlers={handlers}
+                options={parameterOptions}
+                placeholder={holder ? intl.formatMessage({ id: holder }) : ''}
+                invalid={conflicts.includes(data.value)}
               />
-            </span>
-          )
-        }
-      ></ListInput>
-    </Form.Item>
+            );
+            return optionalDefaults ? (
+              <Flex
+                align="center"
+                gap="small"
+                wrap
+                style={{ flex: 1, minWidth: 0 }}
+              >
+                {input}
+                {data.value && (
+                  <Typography.Text
+                    type="secondary"
+                    style={{ fontSize: 'var(--ant-font-size-sm)' }}
+                  >
+                    {intl.formatMessage({
+                      id: defaultRows.includes(data.value)
+                        ? (defaultSources?.[data.value] ??
+                          'models.form.pd.backendDefault')
+                        : 'models.form.pd.userValue'
+                    })}
+                  </Typography.Text>
+                )}
+              </Flex>
+            ) : (
+              input
+            );
+          }}
+          description={
+            backendParamsLink && (
+              <span>
+                <span
+                  style={{
+                    marginLeft:
+                      backend === backendOptionsMap.ascendMindie ? 4 : 0
+                  }}
+                  dangerouslySetInnerHTML={{
+                    __html: intl.formatMessage(
+                      { id: 'models.form.backend_parameters.vllm.tips' },
+                      {
+                        backend: backendParamsTips.backend || '',
+                        link: backendParamsLink
+                      }
+                    )
+                  }}
+                />
+              </span>
+            )
+          }
+        ></ListInput>
+      </Form.Item>
+      {optionalDefaults && (
+        <RestoreDefaults suppressed={suppressed} restore={restore} />
+      )}
+    </>
   );
 };
 

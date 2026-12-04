@@ -34,6 +34,7 @@ const useStyles = createStyles(({ css }) => ({
 interface RouterSchedulingProps {
   /** The router's index in `roles`. */
   index: number;
+  conductor?: boolean;
 }
 
 /**
@@ -66,7 +67,10 @@ interface RouterSchedulingProps {
  * field empty and unfocused, the label box and the input's text box start at
  * the same y.
  */
-export const RouterResources: React.FC<RouterSchedulingProps> = ({ index }) => {
+export const RouterResources: React.FC<RouterSchedulingProps> = ({
+  index,
+  conductor
+}) => {
   const intl = useIntl();
   const { styles } = useStyles();
   return (
@@ -74,6 +78,7 @@ export const RouterResources: React.FC<RouterSchedulingProps> = ({ index }) => {
       <Flex gap={12}>
         <Form.Item
           name={['roles', index, 'resources', 'cpu']}
+          preserve={conductor || undefined}
           style={{ flex: 1, marginBottom: 0 }}
         >
           <InputNumber
@@ -87,6 +92,7 @@ export const RouterResources: React.FC<RouterSchedulingProps> = ({ index }) => {
         </Form.Item>
         <Form.Item
           name={['roles', index, 'resources', 'memory']}
+          preserve={conductor || undefined}
           style={{ flex: 1, marginBottom: 0 }}
           // Bytes on the wire, GiB in the field. The API keeps bytes so it
           // matches every other memory figure in the schema; a user typing
@@ -133,7 +139,10 @@ export const RouterResources: React.FC<RouterSchedulingProps> = ({ index }) => {
  * would silently reinterpret it: «这台机器» becoming «任何带这个标签的机器»,
  * or a `zone=a` constraint becoming a pin to one host.
  */
-const RouterScheduling: React.FC<RouterSchedulingProps> = ({ index }) => {
+const RouterScheduling: React.FC<RouterSchedulingProps> = ({
+  index,
+  conductor
+}) => {
   const intl = useIntl();
   const { styles } = useStyles();
   const { workerLabelOptions } = useFormContext();
@@ -184,13 +193,16 @@ const RouterScheduling: React.FC<RouterSchedulingProps> = ({ index }) => {
     <>
       <Form.Item
         name={path('scheduleType')}
+        preserve={conductor || undefined}
         getValueProps={() => ({ value: mode })}
       >
         <SealSelect
           onChange={handleModeChange}
           label={intl.formatMessage({ id: 'models.form.scheduletype' })}
           description={intl.formatMessage({
-            id: 'models.form.roles.router.scheduletype.tips'
+            id: conductor
+              ? 'models.form.roles.conductor.scheduletype'
+              : 'models.form.roles.router.scheduletype.tips'
           })}
           options={[
             {
@@ -222,6 +234,7 @@ const RouterScheduling: React.FC<RouterSchedulingProps> = ({ index }) => {
               written in one place. */}
           <Form.Item
             name={path('scheduleWorker')}
+            preserve={conductor || undefined}
             getValueProps={() => ({
               value: selector?.[WORKER_NAME_LABEL]
             })}
@@ -282,6 +295,7 @@ const RouterScheduling: React.FC<RouterSchedulingProps> = ({ index }) => {
         <LabelSelectorProvider value={{ options: workerLabelOptions }}>
           <Form.Item
             name={path('worker_selector')}
+            preserve={conductor || undefined}
             style={{ marginBottom: 12 }}
           >
             <LabelSelector

@@ -1,4 +1,81 @@
 export default {
+  'models.table.loadFailed': 'Could not load deployments.',
+  'models.table.resourcesLoadFailed': 'Could not load clusters or workers.',
+  'models.table.resourcesForbidden':
+    'You do not have permission to view clusters or workers.',
+  'models.form.roles.router.motor.managedCommand':
+    'Coordinator command managed by GPUStack.',
+  'models.table.delete.pending': 'Deleting',
+  'models.form.pd.preview.startup': 'Startup configuration',
+  'models.form.pd.preview.recipeConnector': 'Recipe connector',
+  'models.form.pd.preview.routerCommandSource': 'Router command source',
+  'models.form.pd.preview.recipeMembership': 'Recipe membership policy',
+  'models.form.pd.preview.source.role': 'Role override',
+  'models.form.pd.preview.source.backend_version': 'Backend version',
+  'models.form.pd.preview.source.backend_default': 'Backend default',
+  'models.form.pd.preview.source.recipe': 'PD recipe',
+  'models.form.pd.preview.source.image_entrypoint': 'Image entrypoint',
+  'models.form.pd.preview.membership.dynamic': 'Dynamic updates',
+  'models.form.pd.preview.membership.restart': 'Restart on membership change',
+  'models.form.pd.preview.membership.manual': 'Manual updates',
+  'models.form.pd.preview.noRelatedTests':
+    'No verification records for this plan.',
+  'models.form.pd.preview.savedRevisionChanged':
+    'A newer deployment revision was saved. Reopen the editor to review it before saving.',
+  'models.form.pd.preview.conductorIncluded': 'Included',
+  'models.form.pd.preview.conductorAbsent': 'Not included',
+  'models.form.pd.preview.detailsTitle': 'PD plan details',
+  'models.form.pd.preview.runtime': 'Runtime',
+  'models.form.pd.preview.checks': 'Compatibility checks',
+  'models.form.pd.preview.sameChecks': 'Same checks as the selected plan.',
+  'models.form.pd.preview.alternatives': 'Other candidates',
+  'models.form.pd.preview.checking': 'Checking compatibility…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    'The selected recipe revision does not provide KV Event Routing.',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    'KV Event Routing is unavailable for the selected transport and separation roles.',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'The Prefill image must publish KV events and expose their address. Select an image with both capabilities on the Prefill tab.',
+  'models.form.pd.preview.kvEventsHelp':
+    'Preview the changes to the Router and any additional service before enabling KV events.',
+  'models.form.pd.preview.relatedTests': 'Related tests',
+  'models.form.pd.preview.relatedTestFailed': 'Test failed',
+  'models.form.pd.bindingRequired': 'A compatible PD plan is required to save.',
+  'models.form.pd.recipeDefault': 'Recipe',
+  'models.form.pd.backendDefault': 'Backend default',
+  'models.form.pd.userValue': 'User override',
+  'models.form.pd.preview.satisfied': 'Compatible',
+  'models.form.pd.preview.mismatch': 'Configuration conflicts',
+  'models.form.pd.preview.needs_confirmation': 'Needs verification',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': 'Backend command',
+  'models.form.pd.platformBinding': 'Platform binding',
+  'models.form.pd.restoreDefault': 'Restore default {key}',
+  'models.form.pd.runnerImage': 'Bundled with Runner',
+  'models.form.pd.preview.topology': 'Separation Roles',
+  'models.form.pd.preview.revision': 'Recipe Revision',
+  'models.form.pd.preview.kvEvents': 'KV Event Routing',
+  'models.form.pd.preview.epdUnavailable':
+    'This transport has no published E/P/D recipe.',
+  'models.form.pd.preview.epdImageUnsupported':
+    'Auto-detection suggests the model may not support image input needed for E/P/D.',
+  'models.form.pd.preview.epdRequirements': 'Use a model that accepts images.',
+  'models.form.pd.preview.legacy':
+    'This server provides transport suggestions only.',
+  'models.form.pd.preview.failed':
+    'The compatibility check failed. Please try again.',
+  'models.form.pd.preview.routerUnavailable':
+    'No compatible Router for this change.',
+  'models.form.pd.preview.standaloneImage': 'Standalone image',
+  'models.form.pd.preview.noConductor': 'No KV Conductor will be added.',
+  'models.form.pd.preview.conductor': 'Adds a configurable KV Conductor.',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    'Choose a matching worker for this CPU role. Auto can use worker labels.',
+  'models.form.roles.conductor.placement': 'Worker placement',
+  'models.form.roles.conductor.startOrder': 'Start order',
+  'models.form.roles.conductor.description':
+    'GPUStack runs this service on the CPU to track Prefill KV cache locations for MindIE-Motor.',
   'models.instance.workloads.state.pending': 'Pending',
   'models.instance.workloads.state.running': 'Running',
   'models.instance.workloads.state.stopped': 'Stopped',
@@ -77,6 +154,10 @@ export default {
   'models.import.changes': '{count} change(s)',
   'models.import.blocked':
     '{count} deployment(s) cannot be imported. Fix them to continue.',
+  'models.import.pd.unresolved':
+    'Resolve the PD deployment plans before importing.',
+  'models.import.pd.title': 'Confirm PD deployment plans',
+  'models.import.pd.confirm': 'Import will save the reviewed plans below.',
   'models.import.overwrite.title': 'Confirm import',
   'models.import.overwrite.confirm':
     'The following {count} existing deployment(s) will be replaced by the file. Settings the file leaves out go back to their defaults.',
@@ -157,6 +238,9 @@ export default {
   'models.table.acrossworker': 'Distributed Across Workers',
   'models.table.cpuoffload': 'CPU Offload',
   'models.table.layers': 'Layers',
+  'models.form.backendSwitch.title': 'Change inference backend?',
+  'models.form.backendSwitch.description':
+    'Changing the inference backend resets backend parameters and custom image or command settings. Environment variables may be replaced with the new backend defaults.',
   'models.form.backend': 'Backend',
   'models.form.backend_parameters': 'Backend Parameters',
   'models.instance.params.configured': 'User Configured',
@@ -247,7 +331,7 @@ export default {
   'models.form.files': 'files',
   'models.table.status': 'Status',
   'models.form.submit.anyway': 'Submit Anyway',
-  'models.form.evaluating': 'Evaluating Model Compatibliity',
+  'models.form.evaluating': 'Evaluating Model Compatibility',
   'models.form.incompatible': 'Incompatibility Detected',
   'models.form.nativeAnthropicApi': 'Native Anthropic API',
   'models.form.nativeAnthropicApi.tips':
@@ -256,6 +340,7 @@ export default {
   'models.form.restart.onerror.tips':
     'When an error occurs, it will automatically attempt to restart.',
   'models.form.check.params': 'Checking configuration...',
+  'models.form.check.pdResourceEstimate': 'PD resource estimate',
   'models.form.check.passed': 'Compatibility Check Passed',
   'models.form.check.claims':
     'The model will consume approximately {vram} VRAM and {ram} RAM.',
@@ -564,6 +649,10 @@ export default {
     'PD disaggregation supports the vLLM and SGLang engines only. Other engines can still use it through the Custom mode.',
   'models.form.pd.disabled.schedule':
     'Scheduled scaling is not available for a PD deployment. Scale it through the per-role replica counts.',
+  'models.form.pd.igwStagePolicy':
+    'IGW uses --policy for both stages. Existing --prefill-policy and --decode-policy entries are ignored.',
+  'models.form.pd.gpuSelectionCleared':
+    'PD configures GPUs per role. Review the GPU selection in each role’s Resources and scheduling settings before saving.',
   'models.form.pd.lora.cleared':
     'PD disaggregation and LoRA cannot currently be used together. LoRA has been disabled in this configuration; the change takes effect when you save.',
   'models.form.pd.cache.cleared':
@@ -575,6 +664,8 @@ export default {
   'models.form.roles.override': 'Custom',
   'models.form.roles.inherited': 'Inherited',
   'models.form.roles.backend.inherit': 'Inherit deployment',
+  'models.form.roles.router.officialStandalone':
+    'vLLM Router · Official standalone image',
   'models.form.roles.group.backend': 'Engine and image',
   'models.form.roles.group.parameters': 'Parameters and environment',
   'models.form.roles.group.scheduling': 'Resources and scheduling',
@@ -647,7 +738,7 @@ export default {
     'Commands referencing P/D endpoints are rendered again and the Router restarts when members change. Static addresses require manual updates.',
   'models.form.roles.router.routeArgs': 'Route arguments',
   'models.form.roles.router.routeArgs.tips':
-    'The command line the router process starts with. Locked rows are rendered by GPUStack from where the group landed and cannot be edited.',
+    'Router startup arguments. Edit or remove prefilled values as needed. Placeholders are resolved at launch.',
   'models.form.roles.router.locality':
     'CPU only; placed automatically, as near this group’s prefill and decode as it fits',
   'models.form.roles.router.workerAllocation': 'Worker allocation',
@@ -741,17 +832,15 @@ export default {
   'models.form.roles.router.connectionArgs': 'Connection arguments',
   'models.form.roles.managed': 'Managed by the system',
   'models.form.roles.managed.tips':
-    'Filled in by GPUStack from the PD mode and where the group is scheduled. Read-only, and there is no need to repeat any of it. Values in double braces are placeholders, replaced with the real addresses, ports and NIC at deployment.',
+    'Arguments and environment variables used to start this role. Edit or remove prefilled values as needed.',
   'models.form.roles.managed.mounts': 'Host mounts',
-  'models.form.roles.managed.locked':
-    'Locked rows are injected by the system and cannot be edited',
   'models.form.roles.engine': 'Engine',
   'models.form.roles.scheduling.managed':
     'Placed by the scheduler using the affinity set above, with no node constraint of its own',
   'models.form.roles.managed.params.tips':
-    "The arguments this role's engine starts with. Locked ones are injected by GPUStack from the PD mode; yours are appended after them.",
+    'Engine startup arguments. Edit or remove prefilled values as needed.',
   'models.form.roles.managed.env.tips':
-    "Environment variables set on this role's container. Locked ones are injected by GPUStack, mostly control-plane addresses and the NIC to use.",
+    'Environment variables for this role. Edit or remove prefilled values as needed.',
   'models.form.roles.env.mode': 'Role environment mode',
   'models.form.roles.env.merge': 'Inherit and override',
   'models.form.roles.env.replace': 'Use only role variables',

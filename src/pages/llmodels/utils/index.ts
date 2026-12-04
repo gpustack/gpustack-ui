@@ -6,9 +6,11 @@ import { backendOptionsMap } from '../constants/backend-parameters';
 // generate the gpu_selector field for form initial values, when eidting a model
 export const generateGPUSelector = (data: any, gpuOptions: any[]) => {
   const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []);
-  if (gpu_ids.length === 0) {
+  if (!gpu_ids?.length) {
     return {
-      gpu_selector: null
+      gpu_selector: data.gpu_selector?.gpus_per_replica
+        ? data.gpu_selector
+        : null
     };
   }
 
@@ -88,9 +90,11 @@ export const generateGPUIds = (data: FormData) => {
 
   const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []);
 
-  if (!gpu_ids.length) {
+  if (!gpu_ids?.length) {
     return {
-      gpu_selector: null,
+      gpu_selector: data.gpu_selector?.gpus_per_replica
+        ? data.gpu_selector
+        : null,
       gpu_type_selector: null
     };
   }
@@ -98,9 +102,14 @@ export const generateGPUIds = (data: FormData) => {
   const result = _.reduce(
     gpu_ids,
     (acc: string[], item: string | string[], index: number) => {
-      if (Array.isArray(item)) {
+      if (Array.isArray(item) && item[1]) {
         acc.push(item[1]);
-      } else if (index === 1) {
+      } else if (
+        typeof item === 'string' &&
+        (data.backend !== backendOptionsMap.voxBox ||
+          gpu_ids.length !== 2 ||
+          index === 1)
+      ) {
         acc.push(item);
       }
       return acc;

@@ -15,6 +15,7 @@ const useEditDeployment = () => {
       data: any; // for form data
       row: ListItem;
       realAction?: PageActionType; // added action here for copy action
+      startAfterPreview?: boolean;
     };
     title: string;
   }>({
@@ -42,7 +43,11 @@ const useEditDeployment = () => {
     return Boolean(huggingface_filename || model_scope_file_path);
   };
 
-  const openEditModal = (formData: any, row: ListItem) => {
+  const openEditModal = (
+    formData: any,
+    row: ListItem,
+    startAfterPreview?: boolean
+  ) => {
     setOpenModalStatus({
       open: true,
       action: PageAction.EDIT,
@@ -50,7 +55,8 @@ const useEditDeployment = () => {
         isGGUF: checkIsGGUF(row),
         data: formData,
         row: row,
-        realAction: PageAction.EDIT
+        realAction: PageAction.EDIT,
+        startAfterPreview
       },
       title: intl.formatMessage({ id: 'models.title.edit' })
     });

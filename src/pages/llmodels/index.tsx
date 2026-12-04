@@ -4,7 +4,10 @@ import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import { Segmented, Tabs } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DeploymentsContext } from './config/deploments-context';
+import {
+  DeploymentsContext,
+  type DeploymentResourcesStatus
+} from './config/deploments-context';
 import ModelView from './deployments';
 import useFormInitialValues from './hooks/use-form-initial-values';
 import InstanceView from './instance-view';
@@ -26,12 +29,33 @@ const LLModels: React.FC = () => {
   const [activeKey, setActiveKey] = useState(TabsValueMap.ModelView);
   const modelViewRef = useRef<any>(null);
   const instanceViewRef = useRef<any>(null);
+  const [deploymentResourcesStatus, setDeploymentResourcesStatus] =
+    useState<DeploymentResourcesStatus>('loading');
+  const resourcesRequest = useRef<Promise<void>>();
+
+  const refreshDeploymentResources = useMemoizedFn(() => {
+    if (resourcesRequest.current) return resourcesRequest.current;
+    setDeploymentResourcesStatus('loading');
+    const request = Promise.allSettled([
+      getClusterList({ reportFailure: true }),
+      getWorkerList({ reportFailure: true })
+    ]).then((results) => {
+      const failed = results.filter((result) => result.status === 'rejected');
+      setDeploymentResourcesStatus(
+        failed.some(({ reason }) => reason?.response?.status === 403)
+          ? 'forbidden'
+          : failed.length
+            ? 'failed'
+            : 'ready'
+      );
+      resourcesRequest.current = undefined;
+    });
+    resourcesRequest.current = request;
+    return request;
+  });
 
   useEffect(() => {
-    const getData = async () => {
-      await Promise.all([getClusterList(), getWorkerList()]);
-    };
-    getData();
+    void refreshDeploymentResources();
   }, []);
 
   const handleTabChange = useMemoizedFn((key: string) => {
@@ -117,7 +141,9 @@ const LLModels: React.FC = () => {
         value={{
           generateFormValues,
           clusterList,
-          workerList
+          workerList,
+          deploymentResourcesStatus,
+          refreshDeploymentResources
         }}
       >
         <Tabs

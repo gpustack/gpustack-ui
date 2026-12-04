@@ -1,4 +1,76 @@
 export default {
+  'models.table.loadFailed': '无法加载部署列表。',
+  'models.table.resourcesLoadFailed': '无法加载部分集群或 Worker 信息。',
+  'models.table.resourcesForbidden': '你无权查看部分集群或 Worker 信息。',
+  'models.form.roles.router.motor.managedCommand':
+    'GPUStack 管理 Coordinator 的启动命令。',
+  'models.table.delete.pending': '正在删除',
+  'models.form.pd.preview.startup': '启动配置',
+  'models.form.pd.preview.recipeConnector': '配方连接器',
+  'models.form.pd.preview.routerCommandSource': '路由命令来源',
+  'models.form.pd.preview.recipeMembership': '配方成员管理策略',
+  'models.form.pd.preview.source.role': '角色覆盖',
+  'models.form.pd.preview.source.backend_version': '后端版本',
+  'models.form.pd.preview.source.backend_default': '后端默认值',
+  'models.form.pd.preview.source.recipe': 'PD 配方',
+  'models.form.pd.preview.source.image_entrypoint': '镜像入口',
+  'models.form.pd.preview.membership.dynamic': '动态更新',
+  'models.form.pd.preview.membership.restart': '成员变更时重启',
+  'models.form.pd.preview.membership.manual': '手动更新',
+  'models.form.pd.preview.noRelatedTests': '此计划暂无验证记录。',
+  'models.form.pd.preview.savedRevisionChanged':
+    '部署已有更新的已保存修订。请重新打开编辑页，查看新修订后再保存。',
+  'models.form.pd.preview.conductorIncluded': '包含',
+  'models.form.pd.preview.conductorAbsent': '不包含',
+  'models.form.pd.preview.detailsTitle': 'PD 计划详情',
+  'models.form.pd.preview.runtime': '运行组件',
+  'models.form.pd.preview.checks': '兼容性检查',
+  'models.form.pd.preview.sameChecks': '与当前方案的检查结果相同。',
+  'models.form.pd.preview.alternatives': '其他候选',
+  'models.form.pd.preview.checking': '正在检查兼容性…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    '所选配方修订未提供 KV 事件选路。',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    '当前传输方案和分离角色的组合未提供 KV 事件选路。',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'Prefill 镜像必须能发布 KV 事件，并提供订阅地址。请在 Prefill 页签选择支持这两项能力的镜像。',
+  'models.form.pd.preview.kvEventsHelp':
+    '启用前可预览 Router 的变化，以及是否增加辅助服务。',
+  'models.form.pd.preview.relatedTests': '关联实测',
+  'models.form.pd.preview.relatedTestFailed': '实测失败',
+  'models.form.pd.bindingRequired': '保存需要兼容的 PD 计划。',
+  'models.form.pd.recipeDefault': '配方',
+  'models.form.pd.backendDefault': '后端默认',
+  'models.form.pd.userValue': '用户覆盖',
+  'models.form.pd.preview.satisfied': '兼容',
+  'models.form.pd.preview.mismatch': '配置有冲突',
+  'models.form.pd.preview.needs_confirmation': '待核实',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': '后端命令',
+  'models.form.pd.platformBinding': '平台绑定',
+  'models.form.pd.restoreDefault': '恢复默认值 {key}',
+  'models.form.pd.runnerImage': '随 Runner 提供',
+  'models.form.pd.preview.topology': '分离角色',
+  'models.form.pd.preview.revision': '配方修订',
+  'models.form.pd.preview.kvEvents': 'KV 事件选路',
+  'models.form.pd.preview.epdUnavailable':
+    '此传输方案暂无已发布的 E/P/D 配方。',
+  'models.form.pd.preview.epdImageUnsupported':
+    '自动检测提示该模型可能不支持 E/P/D 所需的图像输入。',
+  'models.form.pd.preview.epdRequirements': '请选择支持图像输入的模型。',
+  'models.form.pd.preview.legacy': '此服务端仅提供传输方案建议。',
+  'models.form.pd.preview.failed': '兼容性检查失败，请重试。',
+  'models.form.pd.preview.routerUnavailable': '当前改动没有可用的 Router。',
+  'models.form.pd.preview.standaloneImage': '独立镜像',
+  'models.form.pd.preview.noConductor': '无需新增 KV Conductor。',
+  'models.form.pd.preview.conductor': '新增可配置的 KV Conductor。',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    '为此 CPU 角色选择兼容的 Worker。自动调度支持 Worker 标签。',
+  'models.form.roles.conductor.placement': 'Worker 放置',
+  'models.form.roles.conductor.startOrder': '启动顺序',
+  'models.form.roles.conductor.description':
+    'GPUStack 在 CPU 上运行此服务，为 MindIE-Motor 记录 Prefill 的 KV 缓存位置。',
   'models.instance.workloads.state.pending': '等待中',
   'models.instance.workloads.state.running': '运行中',
   'models.instance.workloads.state.stopped': '已停止',
@@ -72,6 +144,9 @@ export default {
   'models.import.action.unchanged': '无变化',
   'models.import.changes': '{count} 项变更',
   'models.import.blocked': '{count} 个部署无法导入，修正后才能提交。',
+  'models.import.pd.unresolved': '导入前请先完成 PD 部署计划的预检。',
+  'models.import.pd.title': '确认 PD 部署计划',
+  'models.import.pd.confirm': '导入时将保存以下已预览的计划。',
   'models.import.overwrite.title': '确认导入',
   'models.import.overwrite.confirm':
     '以下 {count} 个已有部署将被文件内容整体替换，文件里没写的设置会恢复默认值。',
@@ -151,6 +226,9 @@ export default {
   'models.table.acrossworker': '跨节点推理',
   'models.table.cpuoffload': 'CPU 卸载',
   'models.table.layers': '层',
+  'models.form.backendSwitch.title': '更换推理后端？',
+  'models.form.backendSwitch.description':
+    '更换推理后端会重置后端参数、自定义镜像和运行命令。环境变量可能被替换为新后端的默认值。',
   'models.form.backend': '后端',
   'models.form.backend_parameters': '后端参数',
   'models.instance.params.configured': '用户配置',
@@ -246,6 +324,7 @@ export default {
   'models.form.restart.onerror': '错误时重启',
   'models.form.restart.onerror.tips': '当发生错误时，将自动尝试恢复。',
   'models.form.check.params': '正在校验配置...',
+  'models.form.check.pdResourceEstimate': 'PD 资源估算',
   'models.form.check.passed': '兼容性检查通过',
   'models.form.check.claims': '该模型大约需要消耗 {vram} 显存和 {ram} 内存。',
   'models.form.check.claims2': '该模型大约需要消耗 {vram} 显存。',
@@ -535,6 +614,10 @@ export default {
     'PD 分离仅支持 vLLM / SGLang 引擎。其他引擎可通过「自定义」模式使用。',
   'models.form.pd.disabled.schedule':
     'PD 部署暂不支持定时伸缩，请通过各角色的副本数调整。',
+  'models.form.pd.igwStagePolicy':
+    'IGW 的两个阶段都使用 --policy。现有的 --prefill-policy 和 --decode-policy 不生效。',
+  'models.form.pd.gpuSelectionCleared':
+    'PD 按角色配置 GPU。保存前，请在各角色的「资源与调度」中检查 GPU 选择。',
   'models.form.pd.lora.cleared':
     '当前暂不支持 PD 分离与 LoRA 同时使用。已关闭 LoRA 配置，保存后生效。',
   'models.form.pd.cache.cleared':
@@ -546,6 +629,7 @@ export default {
   'models.form.roles.override': '自定义',
   'models.form.roles.inherited': '继承',
   'models.form.roles.backend.inherit': '继承上层',
+  'models.form.roles.router.officialStandalone': 'vLLM Router · 官方独立镜像',
   'models.form.roles.group.backend': '引擎与镜像',
   'models.form.roles.group.parameters': '引擎参数与环境变量',
   'models.form.roles.group.scheduling': '资源与调度',
@@ -614,7 +698,7 @@ export default {
     '引用 P/D 端点的命令会在成员变化时重新展开并重启 Router；静态地址需手动维护。',
   'models.form.roles.router.routeArgs': '路由参数',
   'models.form.roles.router.routeArgs.tips':
-    'Router 进程启动时的命令行参数。带锁的由 GPUStack 按组的落点渲染，不可编辑。',
+    '这里显示 Router 的启动参数。回填值可以编辑或删除，占位符在启动时解析。',
   'models.form.roles.router.locality':
     '仅 CPU，由系统就近 Prefill / Decode 自动选择 Worker',
   'models.form.roles.router.workerAllocation': 'Worker 分配',
@@ -699,16 +783,15 @@ export default {
   'models.form.roles.router.connectionArgs': '连接参数',
   'models.form.roles.managed': '系统托管',
   'models.form.roles.managed.tips':
-    '由 GPUStack 按 PD 模式和调度结果自动填入，不可修改，也无需重复填写。双花括号包起来的是占位符，在部署时替换为实际的地址、端口和网卡。',
+    '这个角色启动时使用的参数和环境变量。回填值可以编辑或删除。',
   'models.form.roles.managed.mounts': '宿主机挂载',
-  'models.form.roles.managed.locked': '带锁为系统注入，不可编辑',
   'models.form.roles.engine': '引擎',
   'models.form.roles.scheduling.managed':
     '由系统按拓扑亲和性自动调度，不附加节点约束',
   'models.form.roles.managed.params.tips':
-    '这个角色启动时传给引擎的参数。带锁的由 GPUStack 按 PD 模式注入，你自己加的追加在后面。',
+    '这个角色的引擎启动参数。回填值可以编辑或删除。',
   'models.form.roles.managed.env.tips':
-    '这个角色容器里的环境变量。带锁的由 GPUStack 注入，多为控制面地址与网卡。',
+    '这个角色的环境变量。回填值可以编辑或删除。',
   'models.form.roles.env.mode': '角色环境变量模式',
   'models.form.roles.env.merge': '继承并覆盖',
   'models.form.roles.env.replace': '只用本角色变量',

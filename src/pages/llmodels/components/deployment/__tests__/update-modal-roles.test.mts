@@ -124,6 +124,16 @@ const DataForm = forwardRef((_props: any, ref: any) => {
     setFieldsValue: (values: any) => {
       writes.push(values);
       store = { ...store, ...values };
+    },
+    setFieldValue: (path: [string, number, string], value: unknown) => {
+      const [root, index, field] = path;
+      assert.equal(root, 'roles');
+      assert.equal(field, 'gpu_selector');
+      const roles = store.roles.map((role: any, i: number) =>
+        i === index ? { ...role, [field]: value } : role
+      );
+      writes.push({ roles });
+      store = { ...store, roles };
     }
   }));
   return null;

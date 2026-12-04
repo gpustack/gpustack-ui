@@ -545,7 +545,9 @@ export const useCheckCompatibility = () => {
       const roleClaims = role_resource_claims_by_cluster_id?.[cluster_id!];
       msgData = roleClaims?.length
         ? {
-            title: intl.formatMessage({ id: 'models.form.check.passed' }),
+            title: intl.formatMessage({
+              id: 'models.form.check.pdResourceEstimate'
+            }),
             message: [
               intl.formatMessage(
                 { id: 'models.form.check.claims.group' },

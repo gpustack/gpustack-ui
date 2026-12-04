@@ -1,6 +1,7 @@
 import { LabelSelector } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form, Input, Segmented } from 'antd';
+import { RestoreDefaults, useDefaultSuppressions } from './optional-defaults';
 
 export const RoleEnvironmentMode = ({ index }: { index: number }) => {
   const intl = useIntl();
@@ -41,16 +42,59 @@ export const RoleEnvironmentMode = ({ index }: { index: number }) => {
   );
 };
 
-const RoleEnvironment = ({ index }: { index: number }) => {
+const RoleEnvironment = ({
+  index,
+  optionalDefaults,
+  preserve
+}: {
+  index: number;
+  optionalDefaults?: Record<string, string>;
+  preserve?: boolean;
+}) => {
   const intl = useIntl();
+  const form = Form.useFormInstance();
+  const { suppressed, restore, edit } = useDefaultSuppressions(index, 'env');
+  const path = ['roles', index, 'env'];
+  const explicit = Form.useWatch(path, { form, preserve: true }) || {};
+  const defaultRows = Object.fromEntries(
+    Object.entries(optionalDefaults ?? {}).filter(
+      ([key]) => !(key in explicit) && !suppressed.includes(key)
+    )
+  );
+  const visible = { ...defaultRows, ...explicit };
 
   return (
-    <Form.Item name={['roles', index, 'env']}>
-      <LabelSelector
-        label={intl.formatMessage({ id: 'models.form.env' })}
-        btnText={intl.formatMessage({ id: 'common.button.vars' })}
-      />
-    </Form.Item>
+    <>
+      <Form.Item
+        name={path}
+        preserve={preserve}
+        {...(optionalDefaults
+          ? {
+              getValueProps: () => ({ value: visible }),
+              getValueFromEvent: (next: Record<string, string>) => {
+                edit(
+                  Object.keys(optionalDefaults),
+                  Object.keys(visible),
+                  Object.keys(next)
+                );
+                return Object.fromEntries(
+                  Object.entries(next).filter(
+                    ([key, value]) => defaultRows[key] !== value
+                  )
+                );
+              }
+            }
+          : {})}
+      >
+        <LabelSelector
+          label={intl.formatMessage({ id: 'models.form.env' })}
+          btnText={intl.formatMessage({ id: 'common.button.vars' })}
+        />
+      </Form.Item>
+      {optionalDefaults && (
+        <RestoreDefaults suppressed={suppressed} restore={restore} />
+      )}
+    </>
   );
 };
 

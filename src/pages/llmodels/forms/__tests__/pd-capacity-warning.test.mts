@@ -2,11 +2,13 @@ import type { FormInstance } from 'antd';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
-import { act, createElement } from 'react';
+import { act, createElement, Fragment } from 'react';
 import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import type { PDModeResolution } from '../../config/types';
 
 const capacityMessage = '当前可用算力放不下这一组';
+let transportRows: string[] = [];
 const mode = {
   name: 'vllm-nixl',
   transport: 'NIXL',
@@ -29,8 +31,22 @@ const context = {
 mock.module('@gpustack/core-ui', {
   namedExports: {
     LabelInfo: ({ label }: any) => createElement('span', null, label),
-    Select: ({ value, onChange, options = [], label, description }: any) =>
-      createElement(
+    Select: ({
+      value,
+      onChange,
+      options = [],
+      label,
+      description,
+      optionRender
+    }: any) => {
+      if (label === 'models.form.pd.mode' && optionRender) {
+        transportRows = options.map((data: any) =>
+          renderToStaticMarkup(
+            createElement(Fragment, null, optionRender({ data }))
+          )
+        );
+      }
+      return createElement(
         'select',
         {
           'aria-label': label,
@@ -45,7 +61,8 @@ mock.module('@gpustack/core-ui', {
             option.label
           )
         )
-      ),
+      );
+    },
     useAppUtils: () => ({ getRuleMessage: () => 'required' })
   }
 });
@@ -93,7 +110,9 @@ mock.module(
         pdModes: [mode],
         getPDModes: async () => [mode],
         buildOptions: () => [
-          { value: mode.name, label: 'NIXL', disabled: false }
+          { value: mode.name, label: 'NIXL', disabled: false },
+          { value: 'vllm-mooncake', label: 'Mooncake', disabled: false },
+          { value: 'vllm-ascend-mooncake', label: 'Mooncake', disabled: false }
         ],
         isCustomMode: (name: string) => name === 'custom',
         findMode: (name: string) => (name === mode.name ? mode : undefined)
@@ -106,6 +125,7 @@ mock.module(
 const dom = new JSDOM('<!doctype html><body></body>', {
   url: 'http://localhost/'
 });
+
 Object.defineProperties(globalThis, {
   window: { configurable: true, value: dom.window },
   document: { configurable: true, value: dom.window.document },
@@ -255,6 +275,18 @@ test('a one-card PD form does not infer a two-card capacity shortfall from inven
       dom.window.document.body.textContent?.includes(capacityMessage),
       false
     );
+  } finally {
+    await rendered.cleanup();
+  }
+});
+
+test('the transport menu distinguishes recipes with the same transport label', async () => {
+  const rendered = await renderPD();
+  try {
+    const rows = transportRows.filter((row) => row.includes('Mooncake'));
+    assert.equal(rows.length, 2);
+    assert.match(rows[0], /vllm-mooncake/);
+    assert.match(rows[1], /vllm-ascend-mooncake/);
   } finally {
     await rendered.cleanup();
   }

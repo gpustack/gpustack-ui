@@ -1,4 +1,13 @@
+import { PageAction } from '@/config';
 import { isCustomSourceType } from '@/pages/_components/source-config/config';
+import { mindieMotorBackend } from '@/pages/backends/config/backend-kind';
+import {
+  isSGLangRouterProgram,
+  sglangRouterFamily,
+  sglangRouterProgramLabel,
+  sglangRouterVersionOptions,
+  sglangRouterVersionValue
+} from '@/pages/backends/config/sglang-router';
 import {
   CaretDownOutlined,
   InfoCircleOutlined,
@@ -14,7 +23,7 @@ import {
   useAppUtils
 } from '@gpustack/core-ui';
 import { useIntl, useNavigate } from '@umijs/max';
-import { Button, Form, Select, Typography } from 'antd';
+import { Button, Form, Modal, Select, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useMemo } from 'react';
 import styled from 'styled-components';
@@ -25,9 +34,13 @@ import {
   ROLE_BACKEND_INHERIT
 } from '../config';
 import { useFormContext } from '../config/form-context';
-import { FormData } from '../config/types';
+import { BackendOption, FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useCompareEnvs from '../hooks/use-compare-envs';
+import {
+  isOfficialVLLMRouter,
+  officialVLLMRouter
+} from '../utils/pd-role-backends';
 import EnvsOverridePopover from './envs-override-popover';
 import RouterCommandHelp from './router-command-help';
 import useRouterCommandHelp from './use-router-command-help';
@@ -51,6 +64,18 @@ const imageOverrideBackends = [
   backendOptionsMap.vllm,
   backendOptionsMap.SGLang
 ];
+const officialRouterOption = '__official_vllm_router_image__';
+
+function routerVersionFits(
+  version: BackendOption['versions'][number],
+  families: readonly string[]
+) {
+  return (
+    version.pd_router != null &&
+    (families.includes(backendOptionsMap.custom) ||
+      families.includes(version.pd_router.compatible_with ?? ''))
+  );
+}
 
 const useStyles = createStyles(({ css }) => ({
   customImageEntry: css`
@@ -80,24 +105,32 @@ interface BackendFieldsProps {
   namePrefix?: (string | number)[];
   /** Label of the role's form-only "inherit deployment" option. */
   inheritLabel?: string;
+  routerFamilies?: readonly string[];
+  offerOfficialRouter?: boolean;
+  resolvedRouterBackend?: string | null;
 }
 
 const BackendFields: React.FC<BackendFieldsProps> = ({
   namePrefix,
-  inheritLabel
+  inheritLabel,
+  routerFamilies,
+  offerOfficialRouter,
+  resolvedRouterBackend
 }) => {
   const intl = useIntl();
   const navigate = useNavigate();
   const { styles } = useStyles();
   const { getRuleMessage } = useAppUtils();
   const form = Form.useFormInstance();
+  const [modal, modalContext] = Modal.useModal();
   const routerCommand = useRouterCommandHelp(namePrefix);
   const {
     action,
     initialValues,
     onValuesChange,
     backendOptions,
-    flatBackendOptions,
+    routerBackendOptions,
+    flatBackendOptions = [],
     onBackendChange,
     imageModePicked: modelImageModePicked,
     setImageModePicked: setModelImageModePicked
@@ -114,6 +147,9 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
   const path = (...field: (string | number)[]) =>
     namePrefix ? [...namePrefix, ...field] : field;
   const ownBackend = Form.useWatch(path('backend'), { form, preserve: true });
+  const managedMotor =
+    !!routerCommand &&
+    (ownBackend ?? resolvedRouterBackend) === mindieMotorBackend;
   const canInherit = !!namePrefix && !!inheritLabel;
   const backendVersion = Form.useWatch(path('backend_version'), {
     form,
@@ -124,6 +160,21 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     form,
     preserve: true
   });
+  const selectedOfficialRouter =
+    canInherit &&
+    form.getFieldValue(path('name')) === 'router' &&
+    isOfficialVLLMRouter({
+      backend: ownBackend,
+      image_name: imageName,
+      backend_version: backendVersion,
+      run_command: runCommand
+    });
+  const catalogHasVLLMRouter = flatBackendOptions.some(
+    (item) =>
+      item.backend_kind === 'router' &&
+      item.value === officialVLLMRouter.backend
+  );
+  const useStandalonePreset = selectedOfficialRouter && !catalogHasVLLMRouter;
   const override = Form.useWatch(path('overrides', OverrideGroupMap.Backend), {
     form,
     preserve: true
@@ -141,6 +192,30 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
   const isInherited = canInherit && !hasOverrides;
   const backend =
     canInherit && !isInherited ? (ownBackend ?? parentBackend) : ownBackend;
+  const sglangFamily = routerFamilies
+    ? flatBackendOptions.find(
+        (option) =>
+          option.value === sglangRouterFamily && option.router_programs
+      )
+    : undefined;
+  const usesSGLangFamily =
+    !!sglangFamily &&
+    (ownBackend === sglangRouterFamily || isSGLangRouterProgram(ownBackend));
+  const familyVersions = sglangRouterVersionOptions(
+    sglangFamily?.router_programs ?? [],
+    routerFamilies ?? [],
+    usesSGLangFamily && isSGLangRouterProgram(ownBackend)
+      ? { backend: ownBackend, version: backendVersion || null }
+      : undefined
+  );
+  const autoVersionLabel = intl.formatMessage({ id: 'common.options.auto' });
+  const isRouterBackend = flatBackendOptions.some(
+    (item) => item.value === backend && item.backend_kind === 'router'
+  );
+  const showBackendDetails =
+    !isInherited &&
+    !selectedOfficialRouter &&
+    backendOptionsMap.custom !== backend;
   const legacyOverride = canInherit && !isInherited && ownBackend == null;
   const [showDeprecated, setShowDeprecated] = React.useState<boolean>(false);
   const [versionOpen, setVersionOpen] = React.useState<boolean>(false);
@@ -191,7 +266,10 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
 
   const applyBackendEnv = (defaults?: Record<string, string> | null) => {
     // PD engine defaults are applied through the role editors.
-    if (!namePrefix && form.getFieldValue('roles')?.length) {
+    if (
+      routerFamilies ||
+      (!namePrefix && form.getFieldValue('roles')?.length)
+    ) {
       return;
     }
     form.setFieldValue(path('env'), { ...defaults });
@@ -249,7 +327,13 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
       (item) => item.value === backend
     );
 
-    const versions = selectedBackend?.versions || [];
+    const versions = (selectedBackend?.versions || []).filter(
+      (item) =>
+        !routerFamilies ||
+        selectedBackend?.isBuiltIn ||
+        item.value === backendVersion ||
+        routerVersionFits(item, routerFamilies)
+    );
 
     // if it's a custom backend,
     if (selectedBackend && !selectedBackend.isBuiltIn) {
@@ -279,7 +363,7 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
       custom: customVersions,
       deprecated: deprecatedVersions
     };
-  }, [backend, flatBackendOptions, intl]);
+  }, [backend, backendVersion, flatBackendOptions, routerFamilies]);
 
   const backendVersionLabelRender = (option: any) => {
     return option.title;
@@ -306,14 +390,14 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     );
   };
 
-  const handleOnBackendChange = (value: any, option?: any) => {
+  const applyBackendChange = (value: any, option?: any) => {
     setImageModePicked(false);
     if (canInherit) {
       const inherit = value === ROLE_BACKEND_INHERIT;
       form.setFieldValue(path('overrides', OverrideGroupMap.Backend), !inherit);
       // Reselecting the effective backend must preserve legacy per-field
       // overrides and their remaining deployment defaults.
-      if (!isInherited && value === backend) {
+      if (!isInherited && value === backend && !selectedOfficialRouter) {
         form.setFieldValue(path('backend'), ownBackend);
         notifyValuesChange({});
         return;
@@ -353,14 +437,70 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
       form.setFieldValue(path('backend_version'), null);
       form.setFieldValue(path('image_name'), null);
       form.setFieldValue(path('run_command'), null);
-      form.setFieldValue(
-        path('backend_parameters'),
-        option?.default_backend_param || []
-      );
+      if (!routerFamilies) {
+        form.setFieldValue(
+          path('backend_parameters'),
+          option?.default_backend_param || []
+        );
+      }
       notifyValuesChange({});
       return;
     }
-    onBackendChange?.(value, option);
+    return onBackendChange?.(value, option);
+  };
+
+  const requiresBackendConfirmation = (value?: string | null) =>
+    !namePrefix &&
+    action === PageAction.EDIT &&
+    !!value &&
+    value !== form.getFieldValue('backend') &&
+    !!(
+      form.getFieldValue('backend_parameters')?.length ||
+      Object.keys(form.getFieldValue('env') || {}).length ||
+      form.getFieldValue('image_name') ||
+      form.getFieldValue('run_command')
+    );
+
+  const handleOnBackendChange = (value: string | null, option?: unknown) => {
+    if (usesSGLangFamily && value === sglangRouterFamily) {
+      return;
+    }
+    if (value === officialRouterOption) {
+      setImageModePicked(false);
+      for (const [field, setting] of Object.entries(officialVLLMRouter)) {
+        form.setFieldValue(path(field), setting);
+      }
+      form.setFieldValue(path('overrides', OverrideGroupMap.Backend), true);
+      notifyValuesChange({});
+      return;
+    }
+    if (!requiresBackendConfirmation(value)) {
+      void applyBackendChange(value, option);
+      return;
+    }
+
+    modal.confirm({
+      title: intl.formatMessage({ id: 'models.form.backendSwitch.title' }),
+      content: intl.formatMessage({
+        id: 'models.form.backendSwitch.description'
+      }),
+      onOk: async () => {
+        await applyBackendChange(value, option);
+        notifyValuesChange({ backend: value });
+      }
+    });
+  };
+
+  const handleSGLangVersionChange = (value: string | null) => {
+    const selected = familyVersions.find((option) => option.value === value);
+    const selectedBackend = selected?.backend ?? sglangRouterFamily;
+    if (selectedBackend !== ownBackend) {
+      form.setFieldValue(path('backend'), selectedBackend);
+      form.setFieldValue(path('image_name'), null);
+      form.setFieldValue(path('run_command'), null);
+    }
+    setImageModePicked(false);
+    notifyValuesChange({});
   };
 
   const renderDeprecatedVersionOptions = (values: any[]) => {
@@ -420,11 +560,31 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     return option.title;
   };
 
+  const officialRouterLabel = intl.formatMessage({
+    id: 'models.form.roles.router.officialStandalone'
+  });
   const backendGroupList = useMemo(() => {
-    const options =
-      backendOptions.length === 1
-        ? [...backendOptions[0].options]
-        : backendOptions;
+    const groups = routerFamilies
+      ? (routerBackendOptions ?? backendOptions)
+          .map((group) => ({
+            ...group,
+            options: group.options.filter(
+              (option) =>
+                option.value === ownBackend ||
+                (option.value === sglangRouterFamily &&
+                  (usesSGLangFamily ||
+                    routerFamilies.some(isSGLangRouterProgram))) ||
+                option.value === backendOptionsMap.custom ||
+                (option.isBuiltIn
+                  ? routerFamilies.includes(option.value)
+                  : option.versions?.some((version) =>
+                      routerVersionFits(version, routerFamilies)
+                    ))
+            )
+          }))
+          .filter((group) => group.options.length)
+      : backendOptions;
+    const options = groups.length === 1 ? [...groups[0].options] : groups;
     return canInherit
       ? [
           {
@@ -432,17 +592,44 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
             label: inheritLabel,
             title: inheritLabel
           },
+          ...((offerOfficialRouter || selectedOfficialRouter) &&
+          !catalogHasVLLMRouter
+            ? [
+                {
+                  value: officialRouterOption,
+                  label: officialRouterLabel,
+                  title: officialRouterLabel
+                }
+              ]
+            : []),
           ...options
         ]
       : options;
-  }, [backendOptions, canInherit, inheritLabel]);
+  }, [
+    backendOptions,
+    routerBackendOptions,
+    catalogHasVLLMRouter,
+    canInherit,
+    inheritLabel,
+    offerOfficialRouter,
+    officialRouterLabel,
+    ownBackend,
+    routerFamilies,
+    selectedOfficialRouter,
+    usesSGLangFamily
+  ]);
 
   return (
     <>
+      {modalContext}
       <Form.Item
         name={path('backend')}
         extra={
-          routerCommand ? (
+          selectedOfficialRouter ? (
+            <Typography.Text code>
+              {officialVLLMRouter.image_name}
+            </Typography.Text>
+          ) : routerCommand ? (
             <Typography.Text type="secondary">
               {intl.formatMessage(
                 {
@@ -460,15 +647,29 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
         getValueProps={
           canInherit
             ? (value) => ({
-                value: value ?? (isInherited ? ROLE_BACKEND_INHERIT : backend)
+                value: usesSGLangFamily
+                  ? sglangRouterFamily
+                  : useStandalonePreset
+                    ? officialRouterOption
+                    : (value ?? (isInherited ? ROLE_BACKEND_INHERIT : backend))
               })
             : undefined
         }
-        getValueFromEvent={
-          canInherit
-            ? (value) => (value === ROLE_BACKEND_INHERIT ? null : value)
-            : undefined
-        }
+        getValueFromEvent={(value) => {
+          if (
+            value === officialRouterOption ||
+            (usesSGLangFamily && value === sglangRouterFamily)
+          ) {
+            return ownBackend;
+          }
+          if (canInherit && value === ROLE_BACKEND_INHERIT) {
+            return null;
+          }
+          // The edit remains on the current backend until the user confirms.
+          return requiresBackendConfirmation(value)
+            ? form.getFieldValue('backend')
+            : value;
+        }}
         rules={[
           {
             required: !canInherit,
@@ -492,59 +693,94 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
           labelRender={labelRender}
         ></SealSelect>
       </Form.Item>
-      {!isInherited &&
-        backendOptionsMap.custom !== backend &&
-        supportsImageOverride && (
-          <>
-            <Form.Item<FormData>
-              name={path('image_name')}
-              preserve={namePrefix ? true : undefined}
-              // Hidden rather than unmounted: an unregistered field is left out of
-              // the submitted values, and unmounting one under `preserve={false}`
-              // restores the value the form was opened with — so clearing the
-              // image while editing would never reach the server.
-              hidden={!isImageMode}
-              rules={
-                isImageMode
-                  ? [
-                      {
-                        required: true,
-                        message: getRuleMessage(
-                          'input',
-                          'models.form.customImage'
-                        )
-                      }
-                    ]
-                  : undefined
+      {showBackendDetails && supportsImageOverride && (
+        <>
+          <Form.Item<FormData>
+            name={path('image_name')}
+            preserve={namePrefix ? true : undefined}
+            // Hidden rather than unmounted: an unregistered field is left out of
+            // the submitted values, and unmounting one under `preserve={false}`
+            // restores the value the form was opened with — so clearing the
+            // image while editing would never reach the server.
+            hidden={!isImageMode}
+            rules={
+              isImageMode
+                ? [
+                    {
+                      required: true,
+                      message: getRuleMessage(
+                        'input',
+                        'models.form.customImage'
+                      )
+                    }
+                  ]
+                : undefined
+            }
+          >
+            <CInput.Input
+              required
+              allowClear
+              onChange={handleImageNameOnChange}
+              onBlur={handleImageNameOnBlur}
+              label={intl.formatMessage({ id: 'models.form.customImage' })}
+              labelExtra={
+                <Button
+                  type="link"
+                  className="m-l-8 font-size-12"
+                  style={{ padding: 0, height: 'auto' }}
+                  onClick={handleBackToVersion}
+                >
+                  {intl.formatMessage({
+                    id: 'models.form.customImage.backToVersion'
+                  })}
+                </Button>
               }
-            >
-              <CInput.Input
-                required
-                allowClear
-                onChange={handleImageNameOnChange}
-                onBlur={handleImageNameOnBlur}
-                label={intl.formatMessage({ id: 'models.form.customImage' })}
-                labelExtra={
-                  <Button
-                    type="link"
-                    className="m-l-8 font-size-12"
-                    style={{ padding: 0, height: 'auto' }}
-                    onClick={handleBackToVersion}
-                  >
-                    {intl.formatMessage({
-                      id: 'models.form.customImage.backToVersion'
-                    })}
-                  </Button>
-                }
-                description={intl.formatMessage(
-                  { id: 'models.form.customImage.tips' },
-                  { backend }
-                )}
-              ></CInput.Input>
-            </Form.Item>
-          </>
-        )}
-      {!isInherited && backendOptionsMap.custom !== backend && (
+              description={intl.formatMessage(
+                { id: 'models.form.customImage.tips' },
+                { backend }
+              )}
+            ></CInput.Input>
+          </Form.Item>
+        </>
+      )}
+      {showBackendDetails && usesSGLangFamily && (
+        <Form.Item
+          name={path('backend_version')}
+          preserve
+          hidden={isImageMode}
+          getValueProps={(version: string | null) => ({
+            value:
+              ownBackend === sglangRouterFamily
+                ? null
+                : sglangRouterVersionValue(ownBackend, version || null)
+          })}
+          getValueFromEvent={(value: string | null) =>
+            familyVersions.find((option) => option.value === value)?.version ??
+            null
+          }
+          extra={
+            familyVersions.length === 0
+              ? intl.formatMessage({ id: 'backend.router.noRunnerVersion' })
+              : undefined
+          }
+        >
+          <SealSelect
+            allowNull
+            showSearch
+            optionFilterProp="label"
+            label={intl.formatMessage({ id: 'models.form.backendVersion' })}
+            onChange={handleSGLangVersionChange}
+            options={[
+              { value: null, label: autoVersionLabel },
+              ...familyVersions.map(({ backend, value, version }) => ({
+                value,
+                label: `${sglangRouterProgramLabel(backend)} ${version ?? `· ${autoVersionLabel}`}`
+              }))
+            ]}
+          />
+        </Form.Item>
+      )}
+      {showBackendDetails && !usesSGLangFamily && (
         <Form.Item
           name={path('backend_version')}
           preserve={namePrefix ? true : undefined}
@@ -554,6 +790,12 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
               : undefined
           }
           hidden={isImageMode}
+          extra={
+            isRouterBackend &&
+            !(backendVersions.builtIn.length || backendVersions.custom.length)
+              ? intl.formatMessage({ id: 'backend.router.noRunnerVersion' })
+              : undefined
+          }
           help={
             openTips && (
               <EnvsOverridePopover
@@ -625,7 +867,8 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
               </>
             }
           >
-            {(backendVersions.builtIn.length > 0 ||
+            {(isRouterBackend ||
+              backendVersions.builtIn.length > 0 ||
               backendVersions.custom.length > 0) && (
               <Select.Option
                 key="auto"
@@ -650,8 +893,15 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
           </SealSelect>
         </Form.Item>
       )}
-      {!isInherited &&
-        backendOptionsMap.custom !== backend &&
+      {showBackendDetails && managedMotor && !runCommand?.trim() && (
+        <Typography.Paragraph type="secondary">
+          {intl.formatMessage({
+            id: 'models.form.roles.router.motor.managedCommand'
+          })}
+        </Typography.Paragraph>
+      )}
+      {showBackendDetails &&
+        (!managedMotor || runCommand?.trim()) &&
         (supportsImageOverride || routerCommand) && (
           <Form.Item<FormData>
             name={path('run_command')}

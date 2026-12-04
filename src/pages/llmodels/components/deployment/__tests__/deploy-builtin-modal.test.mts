@@ -18,6 +18,7 @@ const passChildren = ({ children }: any) =>
 let store: any;
 let childProps: any;
 let footerProps: any;
+let compatibilityStatus: { show: boolean; type?: string } = { show: false };
 let specs: any[];
 let autoSeedCluster: number | undefined;
 let getBackendOptions = async (_params: {
@@ -73,7 +74,7 @@ mock.module(new URL('../../../hooks/index.ts', import.meta.url).href, {
       clearCacheFormValues: empty,
       submitAnyway: { current: false },
       handleOnValuesChange: ({ allValues }: any) => evaluated(allValues),
-      warningStatus: { show: false }
+      warningStatus: compatibilityStatus
     })
   }
 });
@@ -554,6 +555,24 @@ test('reopening before the form unmounts reloads the retained cluster selection'
     ]);
   } finally {
     resetCatalogRequests();
+    await act(async () => root.unmount());
+  }
+});
+
+test('catalog footer offers Submit Anyway only after an evaluation reports a warning', async () => {
+  store = { replicas: 1 };
+  compatibilityStatus = { show: true, type: 'transition' };
+  const { root, render } = await renderCatalog(empty);
+  try {
+    assert.equal(footerProps.showOkBtn, true);
+    assert.equal(footerProps.extra, false);
+
+    compatibilityStatus = { show: true, type: 'warning' };
+    await render(true);
+    assert.equal(footerProps.showOkBtn, false);
+    assert.ok(footerProps.extra);
+  } finally {
+    compatibilityStatus = { show: false };
     await act(async () => root.unmount());
   }
 });

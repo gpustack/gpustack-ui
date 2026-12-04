@@ -30,6 +30,7 @@ interface FormContextProps {
     title?: string;
     options: BackendOption[];
   }[];
+  routerBackendOptions?: FormContextProps['backendOptions'];
   flatBackendOptions: BackendOption[];
   initialValues?: FormData; // for editing model
   modelContextData?: Record<string, any>;
@@ -38,7 +39,7 @@ interface FormContextProps {
   imageModePicked: boolean;
   setImageModePicked: React.Dispatch<React.SetStateAction<boolean>>;
   onValuesChange?: (changedValues: any, allValues: any) => void;
-  onBackendChange: (backend: string, option: any) => void;
+  onBackendChange: (backend: string, option: any) => void | Promise<void>;
 }
 
 interface CatalogFormContextProps {

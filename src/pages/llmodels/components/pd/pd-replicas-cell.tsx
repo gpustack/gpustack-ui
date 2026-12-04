@@ -17,8 +17,7 @@ import {
   InstanceDrainingLabel,
   isRestartInFlight,
   modelReplicaCounts,
-  RESTART_LAPSE_MS,
-  RoleValueMap
+  RESTART_LAPSE_MS
 } from '../../config';
 import { ListItem, RoleSpec } from '../../config/types';
 import useQueryPDModes from '../../hooks/use-query-pd-modes';
@@ -27,6 +26,7 @@ import {
   membershipUpdatePolicy,
   routerMembershipUpdating
 } from '../../utils/pd-membership';
+import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
 import { MarkerReasons } from './pd-markers';
 import {
   isRoleDraining,
@@ -302,7 +302,7 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
     // Only roles the spec actually declares can be scaled — `role_status` may
     // carry a name the group no longer has, and there is nothing to write to.
     const editable =
-      item.name !== RoleValueMap.Router &&
+      isGPUDeploymentRole(item.name) &&
       roles.some((role) => role.name === item.name);
     const draining = roleDrainingCount(item);
     return (

@@ -1,8 +1,10 @@
 import { ClockCircleOutlined, WarningOutlined } from '@ant-design/icons';
+import { ThemeTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Flex, Tooltip } from 'antd';
 import React from 'react';
 import { DegradationLabelMap, DegradationValueMap } from '../../config';
+import type { ListItem } from '../../config/types';
 import { configurationChangeMessage } from '../../utils/instance-recreation';
 
 type IntlShape = ReturnType<typeof useIntl>;
@@ -174,5 +176,49 @@ const PDMarkers: React.FC<PDMarkersProps> = ({
     </Flex>
   );
 };
+
+export function PDDeploymentStatusMarkers({
+  record,
+  onOpenHistory
+}: {
+  record: ListItem;
+  onOpenHistory: () => void;
+}) {
+  const intl = useIntl();
+  const revision = record.pd_catalog_update_revision;
+  const updateAvailable =
+    revision != null &&
+    !record.stale &&
+    record.disaggregation?.recipe_revision == null;
+  if (!updateAvailable) return null;
+
+  return (
+    <Tooltip
+      title={intl.formatMessage(
+        { id: 'models.revisions.catalog.listTip' },
+        { revision }
+      )}
+      trigger={['hover', 'focus']}
+    >
+      <button
+        type="button"
+        style={{
+          background: 'none',
+          border: 0,
+          padding: 0,
+          cursor: 'pointer'
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenHistory();
+        }}
+      >
+        <ThemeTag color="processing">
+          {intl.formatMessage({ id: 'models.revisions.catalog.listUpdate' })}
+        </ThemeTag>
+      </button>
+    </Tooltip>
+  );
+}
 
 export default PDMarkers;

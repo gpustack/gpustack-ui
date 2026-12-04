@@ -27,6 +27,7 @@ import {
   ModelRestartResult,
   PDMode,
   PDModeResolution,
+  PDPlanCommit,
   SpanningPreview
 } from '../config/types';
 import {
@@ -35,6 +36,7 @@ import {
   getStartUpdate,
   getStopUpdate
 } from '../utils/deployment-lifecycle';
+import { assertPDImport, assertPDWrite } from '../utils/pd-write-intent';
 
 export const MODELS_API = '/models';
 
@@ -98,15 +100,17 @@ export async function queryGPUList<T extends Record<string, any>>(
 }
 
 export async function createModel(params: { data: FormData }) {
+  assertPDWrite(params.data);
   return request(`${MODELS_API}`, {
     method: 'POST',
     data: params.data
   });
 }
 
-export async function deleteModel(id: number) {
+export async function deleteModel(id: number): Promise<{ status: number }> {
   return request(`${MODELS_API}/${id}`, {
-    method: 'DELETE'
+    method: 'DELETE',
+    getResponse: true
   });
 }
 
@@ -130,7 +134,11 @@ export async function queryModelSpanningRoles(
   });
 }
 
-export async function updateModel(params: { id: number; data: FormData }) {
+export async function updateModel(
+  params: { id: number; data: FormData },
+  options?: { replicaStateOnly?: boolean }
+) {
+  if (!options?.replicaStateOnly) assertPDWrite(params.data);
   return request(`${MODELS_API}/${params.id}`, {
     method: 'PUT',
     data: params.data
@@ -170,19 +178,22 @@ export async function updateModelLifecycle(
   const canUpdate =
     action === 'start' ? canResumeDeployment(model) : canPauseDeployment(model);
   if (!canUpdate) return null;
-  return updateModel({
-    id,
-    data: {
-      ...omit(model, [
-        'id',
-        'ready_replicas',
-        'created_at',
-        'updated_at',
-        'rowIndex'
-      ]),
-      ...(action === 'start' ? getStartUpdate(model) : getStopUpdate(model))
-    } as FormData
-  });
+  return updateModel(
+    {
+      id,
+      data: {
+        ...omit(model, [
+          'id',
+          'ready_replicas',
+          'created_at',
+          'updated_at',
+          'rowIndex'
+        ]),
+        ...(action === 'start' ? getStartUpdate(model) : getStopUpdate(model))
+      } as FormData
+    },
+    { replicaStateOnly: true }
+  );
 }
 
 export async function queryModelLoraAdapter(
@@ -368,12 +379,21 @@ export async function importModels(
     // run does not carry them: what it answers is what the agreement is then
     // given for, and the write repeats the document unchanged beside it.
     overwrite?: string[];
+    pd_plan_commits?: Record<string, PDPlanCommit>;
+    versioned_pd?: boolean;
   },
   // A dry run is re-sent as the document is edited, and the one being
   // answered is worth no more than the keystroke that superseded it — on
   // either side of the wire.
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal; unchangedNames?: string[] }
 ): Promise<DeploymentImportResult> {
+  if (!params.dry_run) {
+    assertPDImport(
+      params.content,
+      params.versioned_pd ? params.pd_plan_commits : undefined,
+      params.versioned_pd ? options?.unchangedNames : undefined
+    );
+  }
   return request(`${MODELS_API}/import`, {
     method: 'POST',
     data: params,
@@ -636,7 +656,10 @@ export async function evaluationsModelSpec(
   };
 }
 
-export async function queryBackendList(params?: { cluster_id: number }) {
+export async function queryBackendList(params?: {
+  cluster_id?: number;
+  group_router_families?: boolean;
+}) {
   return request<{
     items: BackendItem[];
   }>(BACKEND_LIST_API, {

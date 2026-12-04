@@ -1,4 +1,4 @@
-import type { ListItem } from '../config/types';
+import type { ListItem, PDLegacyStatus } from '../config/types';
 
 type DeploymentLifecycle = Pick<ListItem, 'replicas' | 'scaling_schedule'>;
 
@@ -39,3 +39,14 @@ export const getStopUpdate = (record: DeploymentLifecycle) =>
         scaling_schedule: { ...record.scaling_schedule, paused: true }
       }
     : { replicas: 0 };
+
+// The Model watch cannot infer when a legacy registration becomes stopped.
+export const shouldRefreshPDListStatus = (
+  changes?: Record<string, unknown>,
+  legacyStatus?: PDLegacyStatus | null
+) =>
+  !!changes &&
+  ('pd_revision_state' in changes ||
+    'disaggregation' in changes ||
+    'stale' in changes ||
+    (!!legacyStatus && 'replicas' in changes));

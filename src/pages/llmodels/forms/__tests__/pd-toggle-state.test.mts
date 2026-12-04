@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
 import { act, createElement, forwardRef, Fragment, useContext } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { RoleFormItem } from '../../config/types';
 
 const passChildren = ({ children }: any) =>
   createElement(Fragment, null, children);
@@ -12,7 +13,12 @@ const ScrollSpyTabs = forwardRef((props: any, _ref) => passChildren(props));
 const InputField = ({ value }: any) =>
   createElement('span', null, String(value ?? ''));
 const modes = [
-  { name: 'vllm-nixl', backends: ['vLLM'], display_name: 'vLLM + NIXL' }
+  { name: 'vllm-nixl', backends: ['vLLM'], display_name: 'vLLM + NIXL' },
+  {
+    name: 'vllm-mooncake',
+    backends: ['vLLM'],
+    display_name: 'vLLM + Mooncake'
+  }
 ];
 let loadCatalog = async () => ({ items: modes });
 const defaultResolution = async () => ({
@@ -23,6 +29,14 @@ const defaultResolution = async () => ({
   options: []
 });
 let resolveMode = defaultResolution;
+let enablePreviewCommit = false;
+let uncommittablePreview = false;
+let lastPreviewDraft: any;
+const previewCommitContext = {
+  expected_saved_revision: null,
+  expected_running_revision: null,
+  expected_target_revision: null
+};
 
 mock.module('@gpustack/core-ui', {
   namedExports: {
@@ -61,7 +75,40 @@ mock.module('@gpustack/core-ui', {
 });
 mock.module('@umijs/max', {
   namedExports: {
-    useIntl: () => ({ messages: {}, formatMessage: ({ id }: any) => id })
+    useIntl: () => ({ messages: {}, formatMessage: ({ id }: any) => id }),
+    request: async (path: string, options: any) => {
+      if (!enablePreviewCommit) throw { response: { status: 404 } };
+      if (path === '/pd-recipes') {
+        return {
+          items: modes.flatMap(({ name }) =>
+            ['pd', 'epd'].map((topology) => ({
+              mode: name,
+              topology,
+              router: 'vLLM Router',
+              revisions: [{ revision: 1, status: 'active' }]
+            }))
+          )
+        };
+      }
+      if (path === '/pd-deployments/resolve') {
+        lastPreviewDraft = options.data;
+        return {
+          status: uncommittablePreview ? 'needs_confirmation' : 'satisfied',
+          plan: {
+            mode: lastPreviewDraft.deployment.disaggregation.mode,
+            topology:
+              lastPreviewDraft.deployment.disaggregation.topology ?? 'pd',
+            recipe_revision: 1,
+            roles: {}
+          },
+          reasons: [],
+          candidates: [],
+          preview_token: uncommittablePreview ? null : 'fixture-token',
+          commit_context: previewCommitContext
+        };
+      }
+      throw new Error(path);
+    }
   }
 });
 mock.module('antd-style', {
@@ -148,7 +195,8 @@ after(() => dom.window.close());
 
 const { Form } = await import('antd');
 const { FormContext } = await import('../../config/form-context.ts');
-const { createDefaultRoles } = await import('../roles/transform.ts');
+const { createDefaultRoles, rolesForTopology } =
+  await import('../roles/transform.ts');
 let formContext: any;
 mock.module(new URL('../basic.tsx', import.meta.url).href, {
   defaultExport: () => {
@@ -159,7 +207,8 @@ mock.module(new URL('../basic.tsx', import.meta.url).href, {
       'cluster_id',
       'replicas',
       'name',
-      'source'
+      'source',
+      'local_path'
     ].map((name) =>
       createElement(
         Form.Item,
@@ -225,6 +274,16 @@ for (const path of ['../roles/role-form.tsx', '../roles/router-form.tsx']) {
     defaultExport: RoleFields
   });
 }
+mock.module(new URL('../roles/kv-conductor-form.tsx', import.meta.url).href, {
+  defaultExport: ({ index }: { index: number }) =>
+    [['name'], ['resources', 'cpu'], ['resources', 'memory']].map((path) =>
+      createElement(
+        Form.Item,
+        { key: path.join('.'), name: ['roles', index, ...path], hidden: true },
+        createElement(InputField)
+      )
+    )
+});
 mock.module(new URL('../schedule-type.tsx', import.meta.url).href, {
   defaultExport: () =>
     createElement(
@@ -297,11 +356,20 @@ const ordinaryCache = {
 const renderForm = async (
   savedPD = false,
   catalog = false,
-  env?: Record<string, string>
+  env?: Record<string, string>,
+  options?: {
+    deploymentReplicas?: number;
+    legacyPDRecipe?: boolean;
+    startAfterPreview?: boolean;
+    speculativeConfig?: Record<string, unknown>;
+    roles?: RoleFormItem[];
+    disaggregation?: { mode: string; features: string[] };
+  }
 ) => {
   const root = createRoot(dom.window.document.getElementById('root')!);
   const ref: any = { current: null };
   const submitted = mock.fn(clone);
+  const rejected = mock.fn();
   const evaluated = mock.fn((_changedValues: any, values: any) =>
     clone(values)
   );
@@ -316,22 +384,32 @@ const renderForm = async (
               cluster_id: 1,
               replicas: 1,
               source: 'local_path',
+              local_path: '/models/fixture',
               name: 'model',
               env,
-              roles: savedPD ? createDefaultRoles() : null,
+              roles: options?.roles ?? (savedPD ? createDefaultRoles() : null),
               disaggregation: savedPD
-                ? { mode: 'vllm-nixl', vendor: 'NVIDIA' }
+                ? (options?.disaggregation ?? {
+                    mode: 'vllm-nixl',
+                    vendor: 'NVIDIA'
+                  })
                 : null,
+              speculative_config: options?.speculativeConfig,
               extended_kv_cache: savedPD
                 ? { enabled: false }
                 : clone(ordinaryCache)
             },
         source: 'local_path',
         action: catalog ? 'create' : 'edit',
+        modelId: options?.legacyPDRecipe ? 42 : undefined,
+        deploymentReplicas: options?.deploymentReplicas,
+        legacyPDRecipe: options?.legacyPDRecipe,
+        startAfterPreview: options?.startAfterPreview,
         formKey: catalog ? 'catalog' : 'deployment',
         isGGUF: false,
         clusterList: [],
         onOk: submitted,
+        onFinishFailed: rejected,
         onValuesChange: evaluated
       })
     )
@@ -370,6 +448,8 @@ const renderForm = async (
   return {
     ref,
     evaluated,
+    submitted,
+    rejected,
     values,
     toggle,
     switchChecked,
@@ -1034,3 +1114,347 @@ for (const backend of ['SGLang', 'llama-box']) {
     }
   });
 }
+
+for (const savedPD of [false, true]) {
+  test(`saving a stopped deployment keeps it stopped while ${savedPD ? 'editing' : 'enabling'} PD`, async () => {
+    const form = await renderForm(savedPD, false, undefined, {
+      deploymentReplicas: 0
+    });
+    try {
+      if (!savedPD) await form.toggle();
+      assert.equal((await form.submit()).replicas, 0);
+    } finally {
+      await form.unmount();
+    }
+  });
+}
+
+test('previewing a stopped PD deployment for an explicit start sends one replica', async () => {
+  const form = await renderForm(true, false, undefined, {
+    deploymentReplicas: 0,
+    startAfterPreview: true
+  });
+  try {
+    assert.equal((await form.submit()).replicas, 1);
+  } finally {
+    await form.unmount();
+  }
+});
+
+test('editing a legacy PD deployment resolves and saves a plan only after adopting a recipe', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  enablePreviewCommit = true;
+  lastPreviewDraft = undefined;
+  const form = await renderForm(true, false, undefined, {
+    deploymentReplicas: 1,
+    legacyPDRecipe: true
+  });
+  try {
+    assert.ok(
+      document.body.textContent?.includes(
+        'models.revisions.legacy.keepConfiguration'
+      )
+    );
+    await act(async () => context.mock.timers.tick(250));
+    assert.equal(lastPreviewDraft, undefined);
+    const original = await form.submit();
+    assert.equal(original.disaggregation.mode, 'vllm-nixl');
+    assert.equal(original.pd_plan_commit, undefined);
+
+    const adopt = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'models.revisions.legacy.adoptRecipe'
+    );
+    assert.ok(adopt);
+    await act(async () => adopt.click());
+    await act(async () => context.mock.timers.tick(250));
+    assert.equal(lastPreviewDraft?.model_id, 42);
+    const saved = await form.submit();
+    assert.equal(saved.pd_plan_commit.preview_token, 'fixture-token');
+    assert.equal(saved.replicas, 1);
+  } finally {
+    await form.unmount();
+    context.mock.timers.reset();
+    enablePreviewCommit = false;
+    lastPreviewDraft = undefined;
+  }
+});
+
+test('saving an existing PD deployment preserves inherited speculative decoding', async () => {
+  const speculativeConfig = {
+    enabled: true,
+    algorithm: 'ngram',
+    num_draft_tokens: 4
+  };
+  const form = await renderForm(true, false, undefined, { speculativeConfig });
+  try {
+    await act(async () =>
+      form.ref.current.form.setFieldValue(['roles', 1, 'speculative_config'], {
+        enabled: false
+      })
+    );
+    const payload = await form.submit();
+    assert.deepEqual(payload.speculative_config, speculativeConfig);
+    assert.equal(payload.roles[0].speculative_config, undefined);
+    assert.deepEqual(payload.roles[1].speculative_config, { enabled: false });
+  } finally {
+    await form.unmount();
+  }
+});
+
+test('E/P/D preview excludes Encoder from inherited speculative decoding', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const speculativeConfig = {
+    enabled: true,
+    algorithm: 'ngram',
+    num_draft_tokens: 4
+  };
+  enablePreviewCommit = true;
+  lastPreviewDraft = undefined;
+  const form = await renderForm(true, false, undefined, { speculativeConfig });
+  try {
+    await act(async () => {
+      const instance = form.ref.current.form;
+      instance.setFieldValue(['disaggregation', 'topology'], 'epd');
+      instance.setFieldValue(
+        'roles',
+        rolesForTopology(instance.getFieldValue('roles'), 'epd')
+      );
+    });
+    await act(async () => context.mock.timers.tick(250));
+    assert.deepEqual(
+      lastPreviewDraft?.deployment.speculative_config,
+      speculativeConfig
+    );
+    assert.deepEqual(
+      lastPreviewDraft.deployment.roles.find(
+        (role: any) => role.name === 'encoder'
+      ).speculative_config,
+      { enabled: false }
+    );
+  } finally {
+    await form.unmount();
+    enablePreviewCommit = false;
+    lastPreviewDraft = undefined;
+  }
+});
+
+test('enabling PD shows where to reassign a manually selected GPU', async () => {
+  const form = await renderForm();
+  try {
+    const selector = {
+      gpu_ids: [['worker-a', 'worker-a:gpu:0']],
+      gpus_per_replica: 1
+    };
+    await act(async () =>
+      form.ref.current.form.setFieldValue('gpu_selector', selector)
+    );
+    await form.toggle();
+    assert.match(
+      dom.window.document.body.textContent || '',
+      /models\.form\.pd\.gpuSelectionCleared/
+    );
+    assert.equal((await form.submit()).gpu_selector, null);
+    await form.toggle();
+    assert.equal(
+      dom.window.document.body.textContent?.includes(
+        'models.form.pd.gpuSelectionCleared'
+      ),
+      false
+    );
+    assert.deepEqual(form.values().gpu_selector, selector);
+  } finally {
+    await form.unmount();
+  }
+});
+
+test('Save uses a compatible preview and refreshes it after the draft changes', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  enablePreviewCommit = true;
+  const form = await renderForm();
+  try {
+    await form.toggle();
+    await act(async () => context.mock.timers.tick(250));
+    assert.equal(
+      [...document.querySelectorAll('button')].some(
+        (item) => item.textContent === 'models.form.pd.preview.confirmPlan'
+      ),
+      false
+    );
+    const result = await form.submit();
+    assert.deepEqual(result.pd_plan_commit, {
+      ...previewCommitContext,
+      preview_token: 'fixture-token'
+    });
+
+    await act(async () =>
+      form.ref.current.form.setFieldValue('name', 'edited-after-preview')
+    );
+    const edited = await form.submit();
+    assert.equal(edited.name, 'edited-after-preview');
+    assert.equal(lastPreviewDraft?.deployment.name, 'edited-after-preview');
+    assert.equal(edited.pd_plan_commit.preview_token, 'fixture-token');
+    assert.equal(form.rejected.mock.callCount(), 0);
+  } finally {
+    await form.unmount();
+    enablePreviewCommit = false;
+  }
+});
+
+test('editing a saved Motor deployment sends the Conductor to preview and Save', async () => {
+  const mode = 'vllm-ascend-mooncake';
+  const disaggregation = { mode, features: ['kv_event_routing'] };
+  const GIB = 1024 ** 3;
+  enablePreviewCommit = true;
+  modes.push({
+    name: mode,
+    backends: ['vLLM'],
+    display_name: 'Ascend Mooncake'
+  });
+  const form = await renderForm(true, false, undefined, {
+    disaggregation,
+    roles: [
+      ...createDefaultRoles().map((role) =>
+        role.name === 'router' ? { ...role, backend: 'MindIE-Motor' } : role
+      ),
+      {
+        name: 'kv-conductor',
+        replicas: 1,
+        resources: { cpu: 2, memory: 0.75 * GIB }
+      }
+    ]
+  });
+  try {
+    const instance = form.ref.current.form;
+    const roles = instance.getFieldValue('roles');
+    const index = roles.findIndex(
+      ({ name }: { name: string }) => name === 'kv-conductor'
+    );
+    assert.notEqual(index, -1);
+    assert.equal(instance.getFieldsValue().disaggregation.features, undefined);
+    await act(async () =>
+      instance.setFieldValue(['roles', index, 'resources', 'memory'], GIB)
+    );
+    const saved = await form.submit();
+    const conductor = {
+      name: 'kv-conductor',
+      replicas: 1,
+      resources: { cpu: 2, memory: GIB }
+    };
+    assert.deepEqual(
+      lastPreviewDraft.deployment.roles.find(
+        (role: any) => role.name === 'kv-conductor'
+      ),
+      conductor
+    );
+    assert.deepEqual(
+      saved.roles.find((role: any) => role.name === 'kv-conductor'),
+      conductor
+    );
+    assert.deepEqual(saved.disaggregation.features, disaggregation.features);
+  } finally {
+    await form.unmount();
+    enablePreviewCommit = false;
+    lastPreviewDraft = undefined;
+    modes.pop();
+  }
+});
+
+test('a background check without a committable plan preserves an ordinary P/D save', async () => {
+  enablePreviewCommit = true;
+  uncommittablePreview = true;
+  lastPreviewDraft = undefined;
+  const form = await renderForm();
+  try {
+    await form.toggle();
+    const result = await form.submit();
+    assert.equal(lastPreviewDraft?.deployment.disaggregation.mode, 'vllm-nixl');
+    assert.equal(result.pd_plan_commit, undefined);
+    assert.equal(result.disaggregation.mode, 'vllm-nixl');
+  } finally {
+    await form.unmount();
+    enablePreviewCommit = false;
+    uncommittablePreview = false;
+    lastPreviewDraft = undefined;
+  }
+});
+
+test('switching to a cataloged Mooncake transport preserves E/P/D through preview and Save', async () => {
+  enablePreviewCommit = true;
+  lastPreviewDraft = undefined;
+  const form = await renderForm(false, true);
+  try {
+    await form.applyCatalogSpec({
+      backend: 'vLLM',
+      cluster_id: 1,
+      replicas: 1,
+      source: 'local_path',
+      local_path: '/model',
+      name: 'catalog-epd'
+    });
+    await form.toggle();
+    const select = (label: string, value: string) =>
+      act(async () => {
+        const field = document.querySelector<HTMLSelectElement>(
+          `select[aria-label="${label}"]`
+        )!;
+        assert.ok(field.querySelector(`option[value="${value}"]`));
+        field.value = value;
+        field.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      });
+    await select('models.form.pd.preview.topology', 'epd');
+    await select('models.form.pd.mode', 'vllm-mooncake');
+    assert.equal(form.values().disaggregation.topology, 'epd');
+    assert.ok(form.values().roles.some(({ name }: any) => name === 'encoder'));
+    const saved = await form.submit();
+    assert.equal(
+      lastPreviewDraft?.deployment.disaggregation.mode,
+      'vllm-mooncake'
+    );
+    assert.equal(lastPreviewDraft?.deployment.disaggregation.topology, 'epd');
+    assert.equal(saved.pd_plan_commit.preview_token, 'fixture-token');
+    assert.equal(saved.disaggregation.mode, 'vllm-mooncake');
+    assert.equal(saved.disaggregation.topology, 'epd');
+  } finally {
+    await form.unmount();
+    enablePreviewCommit = false;
+    lastPreviewDraft = undefined;
+  }
+});
+
+test('E/P/D selects Encoder on entry and preserves subsequent role choices', async () => {
+  const form = await renderForm(true);
+  const selectedRole = () =>
+    document
+      .querySelector<HTMLInputElement>('.ant-segmented input:checked')
+      ?.closest('label')?.textContent;
+  const setTopology = (topology: 'pd' | 'epd') =>
+    act(async () => {
+      const instance = form.ref.current.form;
+      instance.setFieldValue(['disaggregation', 'topology'], topology);
+      instance.setFieldValue(
+        'roles',
+        rolesForTopology(instance.getFieldValue('roles'), topology)
+      );
+    });
+
+  try {
+    assert.match(selectedRole() || '', /\.prefill/);
+    await setTopology('epd');
+    assert.match(selectedRole() || '', /\.encoder/);
+    const prefill = [
+      ...document.querySelectorAll<HTMLElement>('.ant-segmented label')
+    ].find((label) => label.textContent?.includes('.prefill'));
+    assert.ok(prefill);
+    await act(async () => prefill.click());
+    assert.match(selectedRole() || '', /\.prefill/);
+    await act(async () =>
+      form.ref.current.form.setFieldValue('name', 'edited')
+    );
+    assert.match(selectedRole() || '', /\.prefill/);
+    await setTopology('pd');
+    await setTopology('epd');
+    assert.match(selectedRole() || '', /\.encoder/);
+  } finally {
+    await form.unmount();
+  }
+});

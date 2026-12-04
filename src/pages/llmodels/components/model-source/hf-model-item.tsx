@@ -1,8 +1,13 @@
 import { formatNumber } from '@/utils';
 import { DownloadOutlined, HeartOutlined } from '@ant-design/icons';
 import { IconFont } from '@gpustack/core-ui';
+import { useIntl } from '@umijs/max';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
+import 'dayjs/locale/ja';
+import 'dayjs/locale/ru';
+import 'dayjs/locale/tr';
+import 'dayjs/locale/zh-cn';
 import React from 'react';
 import { modelSourceMap } from '../../config';
 import { EvaluateResult } from '../../config/types';
@@ -24,6 +29,9 @@ interface HFModelItemProps {
 
 const HFModelItem: React.FC<HFModelItemProps> = (props) => {
   const { evaluateResult, isEvaluating } = props;
+  const { locale } = useIntl();
+  const language = locale.toLowerCase();
+  const timeLocale = language === 'zh-cn' ? language : language.split('-')[0];
 
   return (
     <div
@@ -45,7 +53,7 @@ const HFModelItem: React.FC<HFModelItemProps> = (props) => {
       </div>
       <div className="info">
         <div className="info-item">
-          <span>{dayjs().to(dayjs(props.updatedAt))}</span>
+          <span>{dayjs().locale(timeLocale).to(dayjs(props.updatedAt))}</span>
           <span className="flex-center">
             <HeartOutlined className="m-r-5" />
             {props.likes}

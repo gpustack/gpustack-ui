@@ -1,5 +1,8 @@
+import { mindieMotorBackend } from '@/pages/backends/config/backend-kind';
 import _ from 'lodash';
 import {
+  CONDUCTOR_DEFAULT_CPU,
+  CONDUCTOR_DEFAULT_MEMORY,
   ManualGPUModeMap,
   OverrideGroupFields,
   OverrideGroupMap,
@@ -10,9 +13,15 @@ import {
   ScheduleValueMap,
   WORKER_NAME_LABEL
 } from '../../config';
-import { RoleFormItem, RoleSpec } from '../../config/types';
+import {
+  DisaggregationSpec,
+  PDTopology,
+  RoleFormItem,
+  RoleSpec
+} from '../../config/types';
 import { generateGPUIds, generateGPUSelector } from '../../utils';
 import { SKIP_MODEL_EVALUATION_ENV } from '../../utils/model-evaluation';
+import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
 
 // The opt-out is evaluated for the deployment as a whole.
 export const getRoleInheritedEnv = (env?: RoleSpec['env']) =>
@@ -53,6 +62,14 @@ const UI_ONLY_KEYS = [
 // this list is dropped rather than passed through, which is what keeps the
 // transform total: a field added to the form by mistake cannot reach the API.
 const PAYLOAD_FIELDS = _.flatten(Object.values(OverrideGroupFields));
+
+const cpuRoleDefaults = (name: string) => {
+  if (name === RoleValueMap.KVConductor)
+    return { cpu: CONDUCTOR_DEFAULT_CPU, memory: CONDUCTOR_DEFAULT_MEMORY };
+  if (name === RoleValueMap.Router)
+    return { cpu: ROUTER_DEFAULT_CPU, memory: ROUTER_DEFAULT_MEMORY };
+  return undefined;
+};
 
 /**
  * Whether an override group is switched on for a role, derived from the spec.
@@ -110,7 +127,10 @@ export const rolesSpecToForm = (
   if (!roles?.length) {
     return [];
   }
-  return roles.map((role) => {
+  return _.sortBy(
+    roles,
+    (role: RoleSpec) => role.name === RoleValueMap.Encoder
+  ).map((role: RoleSpec) => {
     const overrides = Object.values(OverrideGroupMap).reduce(
       (acc: Record<string, boolean>, group) => {
         // The cache group has no switch, so its flag is never read back; keep
@@ -125,6 +145,7 @@ export const rolesSpecToForm = (
 
     const isVGPU = !!role.gpu_type_selector?.type;
     const hasGPUSelection = isVGPU || !!role.gpu_selector;
+    const defaults = cpuRoleDefaults(role.name);
     const gpuSelector = gpuOptions?.length
       ? {
           ...generateGPUSelector(role, gpuOptions).gpu_selector,
@@ -136,6 +157,9 @@ export const rolesSpecToForm = (
 
     return {
       ...role,
+      ...(role.backend_parameters && {
+        backend_parameters: groupStructuredValues(role.backend_parameters)
+      }),
       env_mode: role.env_mode ?? (role.env == null ? 'merge' : 'replace'),
       gpu_selector: role.gpu_selector
         ? (gpuSelector as any)
@@ -143,11 +167,11 @@ export const rolesSpecToForm = (
       overrides,
       // Router resources are role-owned; unchanged defaults are stripped on
       // submit so the deployment continues to follow the server's floor.
-      ...(role.name === RoleValueMap.Router
+      ...(defaults
         ? {
             resources: {
-              cpu: role.resources?.cpu ?? ROUTER_DEFAULT_CPU,
-              memory: role.resources?.memory ?? ROUTER_DEFAULT_MEMORY
+              cpu: role.resources?.cpu ?? defaults.cpu,
+              memory: role.resources?.memory ?? defaults.memory
             }
           }
         : {}),
@@ -159,7 +183,7 @@ export const rolesSpecToForm = (
       // scheduling section's own, shared rather than restated so the two
       // cannot drift again.
       scheduleType: (
-        role.name === RoleValueMap.Router
+        defaults
           ? isManualWorkerSelector(role.worker_selector)
           : hasGPUSelection
       )
@@ -180,6 +204,32 @@ export const rolesSpecToForm = (
  * uses, so a role's GPU selection serializes exactly like a model's.
  */
 const roleFormToPayload = (role: RoleFormItem): RoleSpec => {
+  if (role.name === RoleValueMap.KVConductor) {
+    const {
+      backend,
+      backend_version,
+      image_name,
+      run_command,
+      backend_parameters,
+      env,
+      worker_selector,
+      default_suppressions,
+      resources
+    } = role;
+    return {
+      name: role.name,
+      replicas: 1,
+      ...(backend && { backend }),
+      ...(backend_version && { backend_version }),
+      ...(image_name && { image_name }),
+      ...(run_command && { run_command }),
+      ...(backend_parameters?.length ? { backend_parameters } : {}),
+      ...(!_.isEmpty(env) && { env }),
+      ...(!_.isEmpty(worker_selector) && { worker_selector }),
+      ...(default_suppressions && { default_suppressions }),
+      ...(resources && { resources: _.omitBy(resources, _.isNil) })
+    };
+  }
   const isRouter = role.name === RoleValueMap.Router;
   const isGroupOn = (group: string) => {
     // Backend inheritance is an explicit choice, including when the role's
@@ -276,6 +326,16 @@ const roleFormToPayload = (role: RoleFormItem): RoleSpec => {
   if (role.dependencies) {
     payload.dependencies = role.dependencies;
   }
+  if (role.default_suppressions) {
+    payload.default_suppressions = role.default_suppressions;
+  }
+  if (
+    isGPUDeploymentRole(role.name) &&
+    role.name !== RoleValueMap.Encoder &&
+    role.speculative_config !== undefined
+  ) {
+    payload.speculative_config = role.speculative_config;
+  }
 
   return payload as RoleSpec;
 };
@@ -299,7 +359,13 @@ export const rolesFormToPayload = (
   if (!roles?.length) {
     return null;
   }
-  return _.sortBy(roles, (role: RoleFormItem) => {
+  const intent: DisaggregationSpec | null | undefined =
+    modelValues?.disaggregation;
+  const retained =
+    intent === undefined || conductorTransport(intent)
+      ? roles
+      : roles.filter(({ name }) => name !== RoleValueMap.KVConductor);
+  return _.sortBy(retained, (role: RoleFormItem) => {
     const index = RoleOrder.indexOf(role.name);
     return index === -1 ? RoleOrder.length : index;
   })
@@ -346,6 +412,24 @@ const stripUntouchedInjection = (role: RoleFormItem): RoleFormItem => {
   return { ...role, backend_parameters: params, env } as RoleFormItem;
 };
 
+const structuredParameter = /^(--[\w.-]+)\s+([[{].*[\]}])$/;
+
+function groupStructuredValues(parameters: string[]) {
+  const rows: string[] = [];
+  for (let index = 0; index < parameters.length; index += 1) {
+    const current = parameters[index];
+    const next = parameters[index + 1];
+    const pair = `${current} ${next}`;
+    if (next && /^--[\w.-]+$/.test(current) && structuredParameter.test(pair)) {
+      rows.push(pair);
+      index += 1;
+    } else {
+      rows.push(current);
+    }
+  }
+  return rows;
+}
+
 /**
  * `--flag {json}` goes over the wire as TWO elements, not one string.
  *
@@ -374,7 +458,7 @@ const splitStructuredValues = (role: RoleFormItem): RoleFormItem => {
     return role;
   }
   const split = params.flatMap((line: string) => {
-    const match = /^(--[\w.-]+)\s+([[{].*[\]}])$/.exec(String(line).trim());
+    const match = structuredParameter.exec(String(line).trim());
     return match ? [match[1], match[2]] : [line];
   });
   return { ...role, backend_parameters: split } as RoleFormItem;
@@ -397,12 +481,12 @@ const splitStructuredValues = (role: RoleFormItem): RoleFormItem => {
  */
 const stripDefaultResources = (role: RoleFormItem): RoleFormItem => {
   const resources = (role as Record<string, any>).resources;
-  if (!resources) {
+  const defaults = cpuRoleDefaults(role.name);
+  if (!resources || !defaults) {
     return role;
   }
-  const cpu = resources.cpu === ROUTER_DEFAULT_CPU ? null : resources.cpu;
-  const memory =
-    resources.memory === ROUTER_DEFAULT_MEMORY ? null : resources.memory;
+  const cpu = resources.cpu === defaults.cpu ? null : resources.cpu;
+  const memory = resources.memory === defaults.memory ? null : resources.memory;
   return {
     ...role,
     resources:
@@ -450,7 +534,7 @@ const demoteUntouchedGroups = (
   role: RoleFormItem,
   modelValues?: Record<string, any> | null
 ): RoleFormItem => {
-  if (!modelValues) {
+  if (!modelValues || role.name === RoleValueMap.KVConductor) {
     return role;
   }
   const demoted: Record<string, any> = {};
@@ -509,8 +593,14 @@ const normalizeForCompare = (value: any) =>
  * the roles inherit the engine, the parameters and the resources from the
  * model, so nothing below is a duplicate of a model-level field.
  */
-export const createDefaultRoles = (): RoleFormItem[] =>
-  RoleOrder.map((name) => ({
+export const createDefaultRoles = (
+  topology: PDTopology = 'pd'
+): RoleFormItem[] =>
+  RoleOrder.filter(
+    (name) =>
+      name !== RoleValueMap.KVConductor &&
+      (topology === 'epd' || name !== RoleValueMap.Encoder)
+  ).map((name) => ({
     name,
     replicas: 1,
     env_mode: 'merge',
@@ -532,6 +622,57 @@ export const createDefaultRoles = (): RoleFormItem[] =>
     scheduleType: ScheduleValueMap.Auto,
     manualGpuMode: ManualGPUModeMap.FullGPU
   })) as RoleFormItem[];
+
+export const rolesForTopology = (
+  roles: RoleFormItem[],
+  topology: PDTopology
+) => {
+  if (topology === 'pd')
+    return roles.filter((role) => role.name !== RoleValueMap.Encoder);
+  const epdRoles = roles.filter(
+    (role) => role.name !== RoleValueMap.KVConductor
+  );
+  if (epdRoles.some((role) => role.name === RoleValueMap.Encoder))
+    return epdRoles.length === roles.length ? roles : epdRoles;
+  const encoder = createDefaultRoles('epd').find(
+    (role) => role.name === RoleValueMap.Encoder
+  )!;
+  // Keep existing form paths stable when adding/removing Encoder.
+  return [...epdRoles, encoder];
+};
+
+const conductorTransport = (intent?: DisaggregationSpec | null) =>
+  intent?.mode === 'vllm-ascend-mooncake' &&
+  (intent.topology ?? 'pd') === 'pd' &&
+  intent.features?.includes('kv_event_routing');
+
+export const syncConductorRole = (
+  roles: RoleFormItem[],
+  intent?: DisaggregationSpec | null,
+  resolvedRouter?: string | null
+): RoleFormItem[] => {
+  const role = roles.find(({ name }) => name === RoleValueMap.KVConductor);
+  const router = roles.find(({ name }) => name === RoleValueMap.Router);
+  const enabled =
+    !!router &&
+    conductorTransport(intent) &&
+    (router.backend === mindieMotorBackend ||
+      resolvedRouter === mindieMotorBackend ||
+      (!router.backend && !resolvedRouter && !!role));
+  if (enabled && !role) {
+    return [
+      ...roles,
+      {
+        name: RoleValueMap.KVConductor,
+        replicas: 1,
+        resources: cpuRoleDefaults(RoleValueMap.KVConductor)
+      }
+    ];
+  }
+  return !enabled && role
+    ? roles.filter(({ name }) => name !== RoleValueMap.KVConductor)
+    : roles;
+};
 
 /**
  * The keys the roles module owns inside a role value. Exported for the mount

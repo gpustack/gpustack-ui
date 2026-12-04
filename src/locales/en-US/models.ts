@@ -456,7 +456,11 @@ export default {
     'Runs at full (original) precision and prioritizes compatibility.',
   'models.form.draftModel.placeholder': 'Please select or enter a draft model',
   'models.form.draftModel.tips':
-    'You can enter a local path (e.g., /path/to/model) or select a model from Hugging Face or ModelScope (e.g., Tengyunw/qwen3_8b_eagle3). The system will automatically match based on the primary model source.',
+    "You can enter a local path (e.g., /path/to/model) or select a model from Hugging Face or ModelScope (e.g., Tengyunw/qwen3_8b_eagle3). The system will automatically match based on the primary model source, or for a model from a local path, the hub the model catalog uses. Passed as vLLM's model (--spec-model) or SGLang's --speculative-draft-model-path.",
+  'models.form.algorithm.tips':
+    "vLLM's method (--spec-method), SGLang's --speculative-algorithm. Others are passed on as the backend names them, e.g. dflash; with a draft model, vLLM can take it from the draft model's config.",
+  'models.form.numDraftTokens.tips':
+    "vLLM's num_speculative_tokens (--spec-tokens), SGLang's --speculative-num-draft-tokens. Left empty, the backend decides.",
   'models.form.quantization': 'Quantization',
   'models.form.backend.custom': 'User-defined',
   'models.form.rules.nameWithRoute':
@@ -510,6 +514,8 @@ export default {
   'models.form.lora.rule.duplicate': 'LoRA name cannot be duplicated',
   // Model catalog source configuration
   'models.catalog.source.title': 'Catalog Source',
+  'models.catalog.source.empty.hint':
+    'Your own URL replaces the official catalog entirely, unless the document sets include_platform_entries: true, which adds it to the official content instead.',
   'models.catalog.source.official':
     'Follows the catalog GPUStack publishes, on top of the one packaged with this release.',
 

@@ -1,0 +1,564 @@
+import {
+  CUSTOM_RECIPE_SOURCE,
+  CustomRecipeDocument,
+  CustomRecipeRecord,
+  RecipeDetail,
+  RecipeHardware,
+  RecipeRole,
+  RecipeVariant,
+  ROUTER_ROLE
+} from '../../config/recipes';
+
+export type VersionRule = 'any' | 'atLeast' | 'exactly';
+
+export interface RoleFormValues {
+  gpu_count: number;
+  worker_count: number;
+  backend_parameters: string[];
+  env: Record<string, string>;
+}
+
+/** One configuration as the recipe drawer edits it. */
+export interface VariantFormValues {
+  // For one model's checkpoint, or for any model.
+  scope: 'model' | 'any';
+  // The checkpoint it deploys, on its hub.
+  repo_id: string;
+  source: string;
+  // With no hub, the directory on the server or a worker that names it.
+  local_path?: string;
+  // The name of the model it belongs to, and that model's recipe, or
+  // ``NEW_MODEL`` for one the name makes.
+  model_title?: string;
+  recipe_id?: string;
+  // What it is shown and chosen by, and its key in the recipe.
+  name: string;
+  backend: string;
+  version_rule: VersionRule;
+  version?: string;
+  // Any hardware, or one card in a count, over a number of workers.
+  hardware_mode: 'any' | 'card';
+  vendor?: string;
+  gpu_label?: string;
+  gpu_count?: number;
+  worker_count?: number;
+  backend_parameters: string[];
+  env: Record<string, string>;
+  default_features: string[];
+  pd_enabled: boolean;
+  pd_mode?: string;
+  prefill: RoleFormValues;
+  decode: RoleFormValues;
+  // What it adds to the router GPUStack runs for the PD mode.
+  router: RouterFormValues;
+}
+
+export interface RouterFormValues {
+  backend_parameters: string[];
+  env: Record<string, string>;
+}
+
+const emptyRole = (): RoleFormValues => ({
+  gpu_count: 1,
+  worker_count: 1,
+  backend_parameters: [],
+  env: {}
+});
+
+export const versionSpec = (rule: VersionRule, version?: string) => {
+  const value = version?.trim();
+  if (rule === 'any' || !value) {
+    return null;
+  }
+  return `${rule === 'exactly' ? '==' : '>='}${value}`;
+};
+
+export const parseVersionSpec = (
+  spec?: string | null
+): { version_rule: VersionRule; version?: string } => {
+  const match = /^(==|>=)\s*([^,\s]+)$/.exec(spec?.trim() || '');
+  if (!match) {
+    return { version_rule: 'any' };
+  }
+  return {
+    version_rule: match[1] === '==' ? 'exactly' : 'atLeast',
+    version: match[2]
+  };
+};
+
+// A configuration's checkpoint as a model with no recipe yet.
+export const NEW_MODEL = 'new';
+
+// No hub: the checkpoint goes by the directory it is in.
+const LOCAL_PATH = 'local_path';
+
+const trimPath = (path?: string | null) =>
+  (path || '').trim().replace(/(.)\/+$/, '$1');
+
+const slug = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+const routerForm = (role?: RecipeRole): RouterFormValues => ({
+  backend_parameters: [...(role?.backend_parameters || [])],
+  env: { ...role?.env }
+});
+
+const roleForm = (role?: RecipeRole): RoleFormValues =>
+  role
+    ? {
+        gpu_count: role.gpu_count || 1,
+        worker_count: role.worker_count || 1,
+        backend_parameters: [...role.backend_parameters],
+        env: { ...role.env }
+      }
+    : emptyRole();
+
+/** A configuration as the drawer edits it. */
+export const variantToForm = (variant: RecipeVariant): VariantFormValues => {
+  const roles = variant.disaggregation?.roles || [];
+  const local = variant.source === LOCAL_PATH;
+  return {
+    scope: 'model',
+    repo_id: local ? '' : variant.repo_id,
+    source: variant.source,
+    local_path: local ? variant.repo_id : undefined,
+    name: variant.name,
+    backend: variant.backend,
+    ...parseVersionSpec(variant.backend_version),
+    hardware_mode: variant.hardware ? 'card' : 'any',
+    vendor: variant.hardware?.vendor,
+    gpu_label: variant.hardware?.label,
+    gpu_count: variant.hardware?.gpu_count ?? 1,
+    worker_count: variant.hardware?.worker_count || 1,
+    backend_parameters: [...variant.backend_parameters],
+    env: { ...variant.env },
+    default_features: [...variant.default_features],
+    pd_enabled: !!variant.disaggregation,
+    pd_mode: variant.disaggregation?.mode,
+    prefill: roleForm(roles.find((r) => r.name === 'prefill')),
+    decode: roleForm(roles.find((r) => r.name === 'decode')),
+    router: routerForm(roles.find((r) => r.name === ROUTER_ROLE))
+  };
+};
+
+const role = (name: string, values: RoleFormValues): RecipeRole => ({
+  name,
+  gpu_count: values.gpu_count,
+  ...(values.worker_count > 1 ? { worker_count: values.worker_count } : {}),
+  backend_parameters: values.backend_parameters.filter(Boolean),
+  env: values.env || {}
+});
+
+// The router role, when the configuration adds anything to it.
+const routerOf = (values?: RouterFormValues): RecipeRole[] => {
+  const params = (values?.backend_parameters || []).filter(Boolean);
+  const env = values?.env || {};
+  return params.length || Object.keys(env).length
+    ? [{ name: ROUTER_ROLE, backend_parameters: params, env }]
+    : [];
+};
+
+/**
+ * The hardware a configuration is written for. A disaggregated one's covers
+ * both roles, each on workers of its own.
+ */
+const hardware = (values: VariantFormValues): RecipeHardware | null => {
+  const label = gpuModel(values.gpu_label || '');
+  if (values.hardware_mode !== 'card' || !values.vendor || !label) {
+    return null;
+  }
+  const [gpus, workers] = values.pd_enabled
+    ? [
+        Math.max(values.prefill.gpu_count, values.decode.gpu_count),
+        values.prefill.worker_count + values.decode.worker_count
+      ]
+    : [values.gpu_count || 1, values.worker_count || 1];
+  return {
+    id: slug(label),
+    label,
+    vendor: values.vendor,
+    gpu_names: gpuPatterns(label),
+    gpu_count: gpus,
+    ...(workers > 1 ? { worker_count: workers } : {})
+  };
+};
+
+// The features of its backend the recipe has, all offered, the chosen on.
+const withFeatures = (
+  variant: Partial<RecipeVariant>,
+  features: string[],
+  chosen: string[]
+): Partial<RecipeVariant> => ({
+  ...variant,
+  features,
+  default_features: chosen.filter((f) => features.includes(f))
+});
+
+// What a configuration carries that the drawer does not edit, kept from the
+// one it was copied from or is: its precision, strategy, sizing and the like.
+const KEPT_FIELDS: (keyof RecipeVariant)[] = [
+  'description',
+  'quantization',
+  'quantization_key',
+  'vram_gb',
+  'mode',
+  'strategy',
+  'strategy_label',
+  'gpu_filters',
+  'deployment',
+  'default_modes'
+];
+
+/**
+ * A configuration as stored: the features of its backend the recipe has are
+ * all offered, the chosen ones on, and what the drawer does not edit kept
+ * from ``base``. Origin and verification are the server's.
+ */
+export const formToVariant = (
+  values: VariantFormValues,
+  features: string[],
+  base?: Partial<RecipeVariant>
+): Partial<RecipeVariant> => {
+  const generic = values.scope === 'any';
+  const repo =
+    values.source === LOCAL_PATH
+      ? trimPath(values.local_path)
+      : values.repo_id.trim();
+  return withFeatures(
+    {
+      ...Object.fromEntries(
+        KEPT_FIELDS.filter((key) => base?.[key] != null).map((key) => [
+          key,
+          base?.[key]
+        ])
+      ),
+      name: values.name.trim(),
+      // Its name is what it is shown by.
+      label: '',
+      backend: values.backend,
+      backend_version: versionSpec(values.version_rule, values.version),
+      repo_id: generic ? '' : repo,
+      source: values.source,
+      hardware: hardware(values),
+      backend_parameters: (values.backend_parameters || []).filter(Boolean),
+      env: values.env || {},
+      disaggregation:
+        values.pd_enabled && values.pd_mode
+          ? {
+              mode: values.pd_mode,
+              roles: [
+                role('prefill', values.prefill),
+                role('decode', values.decode),
+                ...routerOf(values.router)
+              ]
+            }
+          : null
+    },
+    generic ? [] : features,
+    generic ? [] : values.default_features || []
+  );
+};
+
+/**
+ * The custom recipe a configuration of ``recipe`` belongs in, which joins
+ * the recipe of its name; with none, one of the checkpoint's own.
+ */
+export const customRecipeName = (
+  recipe: RecipeDetail | undefined,
+  repoId: string
+) => recipe?.name || repoId;
+
+/** ``doc`` with ``variant`` in it, in place of the one named ``replacing``. */
+export const withVariant = (
+  doc: CustomRecipeDocument,
+  variant: Partial<RecipeVariant>,
+  replacing?: string
+): CustomRecipeDocument => {
+  const others = doc.variants.filter(
+    (v) => v.name !== (replacing ?? variant.name)
+  );
+  return { ...doc, variants: [...others, variant] };
+};
+
+export const withoutVariant = (
+  doc: CustomRecipeDocument,
+  name: string
+): CustomRecipeDocument => ({
+  ...doc,
+  variants: doc.variants.filter((v) => v.name !== name)
+});
+
+const variantKey = (name?: string, repoId?: string) => `${repoId}::${name}`;
+
+/**
+ * Which custom recipe holds each configuration managed in the UI, by the
+ * configuration's name and checkpoint: what can be edited or deleted.
+ */
+export const customVariantIndex = (records: CustomRecipeRecord[]) => {
+  const index = new Map<string, CustomRecipeRecord>();
+  records.forEach((record) =>
+    record.recipe.variants.forEach((v) =>
+      index.set(variantKey(v.name, v.repo_id), record)
+    )
+  );
+  return index;
+};
+
+export const recordOf = (
+  index: Map<string, CustomRecipeRecord>,
+  variant: RecipeVariant
+) =>
+  variant.origin.source === CUSTOM_RECIPE_SOURCE
+    ? index.get(variantKey(variant.name, variant.repo_id))
+    : undefined;
+
+/**
+ * The name a copy of a configuration named ``name`` takes, as a deployment's
+ * copy does: ``name-copy``, numbered where the recipe has it.
+ */
+export const copyName = (name: string, taken: string[]) => {
+  const base = name ? `${name}-copy` : 'copy';
+  let candidate = base;
+  let n = 2;
+  while (taken.includes(candidate)) {
+    candidate = `${base}-${n}`;
+    n += 1;
+  }
+  return candidate;
+};
+
+/** The name a checkpoint is shown by: its repository's or directory's. */
+export const checkpointTitle = (repoId: string) =>
+  repoId.replace(/\/+$/, '').split('/').pop() || repoId;
+
+// Words a device name starts with that the server drops before matching it
+// against a card's patterns.
+const NAME_PREFIXES = ['nvidia', 'geforce', 'amd', 'instinct', 'ascend'];
+
+/** A device's model, as a card's ``gpu_names`` pattern is written. */
+export const gpuModel = (deviceName: string) => {
+  const words = deviceName.trim().split(/\s+/);
+  while (words.length > 1 && NAME_PREFIXES.includes(words[0].toLowerCase())) {
+    words.shift();
+  }
+  return words.join(' ');
+};
+
+/**
+ * The device names a GPU model stands for, matched with the vendor dropped
+ * and case ignored: the model itself, or followed by an edition after a space
+ * or a dash. "H200" takes "H200 NVL" and "H200-SXM", not "H20"'s "H200".
+ */
+export const gpuPatterns = (model: string) => [
+  model,
+  `${model} *`,
+  `${model}-*`
+];
+
+export interface SpeculativeShape {
+  enabled?: boolean;
+  algorithm?: string | null;
+  draft_model?: string | null;
+  num_draft_tokens?: number | null;
+  ngram_min_match_length?: number | null;
+  ngram_max_match_length?: number | null;
+}
+
+// GPUStack's algorithm names as SGLang's; any other is SGLang's own.
+const SGLANG_ALGORITHMS: Record<string, string> = {
+  eagle3: 'EAGLE3',
+  mtp: 'EAGLE',
+  ngram: 'NGRAM'
+};
+
+/**
+ * A deployment's speculative decoding as the backend's own parameters, which
+ * is how a recipe writes it: rendering the recipe takes them back out as the
+ * deployment's speculative decoding. Its other options are among the
+ * deployment's parameters already.
+ */
+export const speculativeParams = (
+  backend: string,
+  config?: SpeculativeShape | null
+): string[] => {
+  if (!config?.enabled) {
+    return [];
+  }
+  const algorithm = config.algorithm?.toLowerCase();
+  if (backend === 'vLLM') {
+    const spec: Record<string, any> = {};
+    if (algorithm) spec.method = algorithm;
+    if (config.num_draft_tokens)
+      spec.num_speculative_tokens = config.num_draft_tokens;
+    if (config.ngram_min_match_length)
+      spec.prompt_lookup_min = config.ngram_min_match_length;
+    if (config.ngram_max_match_length)
+      spec.prompt_lookup_max = config.ngram_max_match_length;
+    if (config.draft_model) spec.model = config.draft_model;
+    return spec.method || spec.model
+      ? [`--speculative-config=${JSON.stringify(spec)}`]
+      : [];
+  }
+  if (backend === 'SGLang' && algorithm) {
+    return [
+      `--speculative-algorithm=${SGLANG_ALGORITHMS[algorithm] || algorithm.toUpperCase()}`,
+      ...(config.draft_model
+        ? [`--speculative-draft-model-path=${config.draft_model}`]
+        : []),
+      ...(config.num_draft_tokens
+        ? [`--speculative-num-draft-tokens=${config.num_draft_tokens}`]
+        : [])
+    ];
+  }
+  return [];
+};
+
+/** Where one member of a deployment runs: its card, and how many of them. */
+export interface MemberPlacement {
+  vendor: string;
+  model: string;
+  gpu_count: number;
+  worker_count: number;
+}
+
+export interface DeploymentShape {
+  source: string;
+  huggingface_repo_id?: string | null;
+  model_scope_model_id?: string | null;
+  local_path?: string | null;
+  name: string;
+  backend: string;
+  backend_version?: string | null;
+  backend_parameters?: string[] | null;
+  env?: Record<string, string> | null;
+  speculative_config?: SpeculativeShape | null;
+  disaggregation?: { mode: string } | null;
+  roles?:
+    | {
+        name: string;
+        backend_parameters?: string[] | null;
+        env?: Record<string, string> | null;
+        speculative_config?: SpeculativeShape | null;
+        // A router the deployment brings, which a recipe does not carry.
+        backend?: string | null;
+        image_name?: string | null;
+        run_command?: string | null;
+      }[]
+    | null;
+}
+
+/**
+ * Whether a deployment brings a router of its own, by its backend, image or
+ * command: a recipe keeps only what it adds to the one the PD mode runs.
+ */
+export const bringsOwnRouter = (model: DeploymentShape) => {
+  const router = model.roles?.find((r) => r.name === 'router');
+  return !!(
+    router?.backend?.trim() ||
+    router?.image_name?.trim() ||
+    router?.run_command?.trim()
+  );
+};
+
+const placedRole = (
+  placement: MemberPlacement | undefined,
+  params: string[],
+  env: Record<string, string>
+): RoleFormValues => ({
+  gpu_count: placement?.gpu_count || 1,
+  worker_count: placement?.worker_count || 1,
+  backend_parameters: params,
+  env
+});
+
+/**
+ * A running deployment as a configuration to save: its backend, version and
+ * parameters, written for the card and count it was placed on. A
+ * disaggregated one keeps what both roles run on the configuration and each
+ * role's own on the role, as an imported one does.
+ */
+export const deploymentToForm = (
+  model: DeploymentShape,
+  placements: Record<string, MemberPlacement>
+): VariantFormValues => {
+  const onModelScope = model.source === 'model_scope';
+  const fromPath = model.source === LOCAL_PATH;
+  const repo = fromPath
+    ? ''
+    : (onModelScope ? model.model_scope_model_id : model.huggingface_repo_id) ||
+      '';
+  const path = fromPath ? trimPath(model.local_path) : '';
+  const roles = Object.fromEntries((model.roles || []).map((r) => [r.name, r]));
+  const prefill = roles.prefill;
+  const decode = roles.decode;
+  const pd = !!(model.disaggregation?.mode && prefill && decode);
+  // A role without speculative decoding of its own runs the model's. It goes
+  // ahead of the parameters, whose own --speculative-config keys win over it
+  // when the recipe is rendered, as they do when the deployment runs.
+  const roleParams = (role?: NonNullable<DeploymentShape['roles']>[number]) => [
+    ...speculativeParams(
+      model.backend,
+      role?.speculative_config ?? model.speculative_config
+    ),
+    ...(role?.backend_parameters || [])
+  ];
+  const prefillParams = roleParams(prefill);
+  const decodeParams = roleParams(decode);
+  const shared = pd
+    ? prefillParams.filter((p) => decodeParams.includes(p))
+    : [
+        ...speculativeParams(model.backend, model.speculative_config),
+        ...(model.backend_parameters || [])
+      ];
+  const prefillEnv = prefill?.env || {};
+  const decodeEnv = decode?.env || {};
+  const sharedEnv = pd
+    ? Object.fromEntries(
+        Object.entries(prefillEnv).filter(([k, v]) => decodeEnv[k] === v)
+      )
+    : model.env || {};
+  const own = (env: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(env).filter(([k, v]) => sharedEnv[k] !== v)
+    );
+  const placement = placements.prefill || placements.decode || placements[''];
+  return {
+    scope: 'model',
+    repo_id: repo,
+    source: model.source,
+    local_path: path || undefined,
+    name: model.name,
+    backend: model.backend,
+    version_rule: model.backend_version ? 'atLeast' : 'any',
+    version: model.backend_version || undefined,
+    hardware_mode: placement ? 'card' : 'any',
+    vendor: placement?.vendor,
+    gpu_label: placement?.model,
+    gpu_count: placement?.gpu_count || 1,
+    worker_count: placement?.worker_count || 1,
+    backend_parameters: shared,
+    env: sharedEnv,
+    default_features: [],
+    pd_enabled: pd,
+    pd_mode: pd ? model.disaggregation?.mode : undefined,
+    prefill: placedRole(
+      placements.prefill,
+      prefillParams.filter((p) => !shared.includes(p)),
+      own(prefillEnv)
+    ),
+    decode: placedRole(
+      placements.decode,
+      decodeParams.filter((p) => !shared.includes(p)),
+      own(decodeEnv)
+    ),
+    router: {
+      backend_parameters: [
+        ...(pd ? roles.router?.backend_parameters || [] : [])
+      ],
+      env: { ...(pd ? roles.router?.env : {}) }
+    }
+  };
+};

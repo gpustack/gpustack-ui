@@ -248,6 +248,19 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     return env;
   };
 
+  // The PD switch's action, registered by the switch while it is mounted.
+  const pdToggleRef = React.useRef<((next: boolean) => Promise<void>) | null>(
+    null
+  );
+  // Whether the switch was there to act; it is not before it first renders.
+  const setPDEnabled = async (next: boolean) => {
+    if (!pdToggleRef.current) {
+      return false;
+    }
+    await pdToggleRef.current(next);
+    return true;
+  };
+
   const clearIncompatibleRoleCaches = (mode?: PDMode) => {
     const clusterId = form.getFieldValue('cluster_id');
     const roles = form.getFieldValue('roles') || [];
@@ -870,6 +883,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       applyRuntimeChoice: (runtime: RuntimeChoice) => {
         applyRuntimeChoice(runtime);
       },
+      setPDEnabled,
       setFieldValue: (name: string, value: any) => {
         form.setFieldValue(name, value);
       },
@@ -924,6 +938,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         clearCacheFormValues: clearCacheFormValues,
         imageModePicked: imageModePicked,
         setImageModePicked: setImageModePicked,
+        setPDEnabled,
         /**
          * The WRAPPED handler, not the raw prop.
          *
@@ -1060,6 +1075,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                         <>
                           <PDDisaggregation
                             variant="toggle"
+                            toggleRef={pdToggleRef}
                             onEffectsChange={handlePDEffectsChange}
                           ></PDDisaggregation>
                           {pdEffects.enabled && (

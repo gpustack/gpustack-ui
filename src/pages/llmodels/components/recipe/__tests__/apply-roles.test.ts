@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { enterRecipeGroup, leaveRecipeGroup } from '../apply-roles';
+
+const fakeForm = (values: Record<string, any> = {}, withSwitch = true) => {
+  const switched: boolean[] = [];
+  return {
+    values,
+    switched,
+    getFieldValue: (name: string) => values[name],
+    setFieldValue: (name: string, value: any) => {
+      values[name] = value;
+    },
+    setPDEnabled: withSwitch
+      ? async (next: boolean) => {
+          switched.push(next);
+          if (!next) {
+            values.roles = null;
+            values.disaggregation = null;
+          }
+          return true;
+        }
+      : undefined
+  };
+};
+
+const group = {
+  disaggregation: { mode: 'vllm-nixl' },
+  roles: [
+    { name: 'prefill', replicas: 1, backend_parameters: ['--tp=8'] },
+    { name: 'decode', replicas: 1, backend_parameters: ['--tp=8'] },
+    { name: 'router', replicas: 1 }
+  ]
+};
+
+test('a disaggregated configuration sets up its roles and turns PD on', async () => {
+  const form = fakeForm();
+  await leaveRecipeGroup(form, group);
+  await enterRecipeGroup(form, group);
+
+  assert.deepEqual(form.values.disaggregation, { mode: 'vllm-nixl' });
+  assert.deepEqual(
+    form.values.roles.map((role: any) => role.name),
+    ['prefill', 'decode', 'router']
+  );
+  // Its parameters are the role's own, not the model's.
+  assert.equal(form.values.roles[0].overrides.parameters, true);
+  // Through the switch, which stashes the model-level fields.
+  assert.deepEqual(form.switched, [true]);
+});
+
+test("another configuration turns a previous one's PD off first", async () => {
+  const form = fakeForm({ roles: [{ name: 'prefill' }], disaggregation: {} });
+  await leaveRecipeGroup(form, {});
+  await enterRecipeGroup(form, {});
+
+  assert.deepEqual(form.switched, [false]);
+  assert.equal(form.values.roles, null);
+});
+
+test('without the switch the roles are written and taken out directly', async () => {
+  const on = fakeForm({}, false);
+  await enterRecipeGroup(on, group);
+  assert.equal(on.values.roles.length, 3);
+
+  const off = fakeForm({ roles: [{ name: 'prefill' }] }, false);
+  await leaveRecipeGroup(off, {});
+  assert.equal(off.values.roles, null);
+  assert.equal(off.values.disaggregation, null);
+});
+
+test('a form without PD is left as it is by a plain configuration', async () => {
+  const form = fakeForm({ backend: 'vLLM' });
+  await leaveRecipeGroup(form, {});
+  await enterRecipeGroup(form, {});
+  assert.deepEqual(form.values, { backend: 'vLLM' });
+  assert.deepEqual(form.switched, []);
+});

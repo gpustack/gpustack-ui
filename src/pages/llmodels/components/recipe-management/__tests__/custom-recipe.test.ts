@@ -1,0 +1,442 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { RecipeVariant } from '../../../config/recipes';
+import {
+  bringsOwnRouter,
+  copyName,
+  customRecipeName,
+  customVariantIndex,
+  deploymentToForm,
+  formToVariant,
+  gpuModel,
+  parseVersionSpec,
+  recordOf,
+  speculativeParams,
+  variantToForm,
+  versionSpec,
+  withVariant,
+  withoutVariant
+} from '../custom-recipe';
+
+const variant = (overrides: Partial<RecipeVariant> = {}) =>
+  ({
+    name: 'mine:h200',
+    backend: 'vLLM',
+    backend_version: '>=0.30.0',
+    repo_id: 'org/New-8B',
+    source: 'huggingface',
+    label: '',
+    description: '',
+    hardware: {
+      id: 'h200',
+      label: 'H200',
+      vendor: 'nvidia',
+      gpu_names: ['H200', 'H200 *', 'H200-*'],
+      gpu_count: 2
+    },
+    backend_parameters: ['--max-num-seqs=64'],
+    env: { A: '1' },
+    deployment: {},
+    features: ['tool_calling', 'spec_decoding'],
+    default_features: ['tool_calling'],
+    default_modes: {},
+    requires_hf_access: false,
+    verification: 'custom-provided',
+    origin: { source: 'custom' },
+    ...overrides
+  }) as RecipeVariant;
+
+test('a version requirement reads back as it is written', () => {
+  for (const spec of ['>=0.30.0', '==0.33.0', null]) {
+    const { version_rule, version } = parseVersionSpec(spec);
+    assert.equal(versionSpec(version_rule, version), spec);
+  }
+  assert.equal(versionSpec('atLeast', '  '), null);
+});
+
+test('a configuration survives the drawer unchanged', () => {
+  const form = variantToForm(variant());
+  assert.deepEqual(formToVariant(form, ['tool_calling', 'spec_decoding']), {
+    name: 'mine:h200',
+    label: '',
+    backend: 'vLLM',
+    backend_version: '>=0.30.0',
+    repo_id: 'org/New-8B',
+    source: 'huggingface',
+    hardware: {
+      id: 'h200',
+      label: 'H200',
+      vendor: 'nvidia',
+      gpu_names: ['H200', 'H200 *', 'H200-*'],
+      gpu_count: 2
+    },
+    backend_parameters: ['--max-num-seqs=64'],
+    env: { A: '1' },
+    disaggregation: null,
+    features: ['tool_calling', 'spec_decoding'],
+    default_features: ['tool_calling']
+  });
+});
+
+test('a disaggregated configuration takes the workers of both roles', () => {
+  const form = variantToForm(variant());
+  const stored = formToVariant(
+    {
+      ...form,
+      pd_enabled: true,
+      pd_mode: 'vllm-nixl',
+      prefill: {
+        gpu_count: 8,
+        worker_count: 1,
+        backend_parameters: ['--max-num-batched-tokens=16384'],
+        env: {}
+      },
+      decode: { gpu_count: 8, worker_count: 2, backend_parameters: [], env: {} }
+    },
+    []
+  );
+  assert.equal(stored.disaggregation?.mode, 'vllm-nixl');
+  assert.deepEqual(
+    stored.disaggregation?.roles.map((r) => [r.name, r.worker_count]),
+    [
+      ['prefill', undefined],
+      ['decode', 2]
+    ]
+  );
+  assert.equal(stored.hardware?.gpu_count, 8);
+  assert.equal(stored.hardware?.worker_count, 3);
+});
+
+test('a configuration for any hardware names none', () => {
+  const form = { ...variantToForm(variant()), hardware_mode: 'any' as const };
+  assert.equal(formToVariant(form, []).hardware, null);
+});
+
+test('a custom recipe is named by the recipe it joins', () => {
+  const catalog = { name: 'Qwen3-8B' } as any;
+  const upstream = { name: 'moonshotai/Kimi-K2.6' } as any;
+  assert.equal(customRecipeName(catalog, 'Qwen/Qwen3-8B'), 'Qwen3-8B');
+  assert.equal(
+    customRecipeName(upstream, 'RedHatAI/Kimi-K2.6-FP8'),
+    'moonshotai/Kimi-K2.6'
+  );
+  assert.equal(customRecipeName(undefined, 'org/New'), 'org/New');
+});
+
+test('a configuration is added, replaced and removed by name', () => {
+  const doc = { name: 'org/New-8B', title: 'New', variants: [{ name: 'a' }] };
+  assert.deepEqual(
+    withVariant(doc, { name: 'b' }).variants.map((v) => v.name),
+    ['a', 'b']
+  );
+  assert.deepEqual(
+    withVariant(doc, { name: 'a2' }, 'a').variants.map((v) => v.name),
+    ['a2']
+  );
+  assert.deepEqual(withoutVariant(doc, 'a').variants, []);
+});
+
+test('only configurations managed in the UI can be edited', () => {
+  const record = {
+    id: 1,
+    name: 'org/New-8B',
+    recipe: {
+      name: 'org/New-8B',
+      title: 'New',
+      variants: [{ name: 'mine:h200', repo_id: 'org/New-8B' }]
+    }
+  };
+  const index = customVariantIndex([record]);
+  assert.equal(recordOf(index, variant()), record);
+  // The same name from elsewhere is not the UI's.
+  assert.equal(
+    recordOf(index, variant({ origin: { source: 'vllm-recipes' } })),
+    undefined
+  );
+});
+
+test('a copy takes a name the recipe does not have', () => {
+  assert.equal(copyName('long-ctx', []), 'long-ctx-copy');
+  assert.equal(
+    copyName('long-ctx', ['long-ctx-copy', 'long-ctx-copy-2']),
+    'long-ctx-copy-3'
+  );
+  assert.equal(copyName('', []), 'copy');
+});
+
+test('what the drawer does not edit is kept from the configuration copied', () => {
+  const upstream = variant({
+    quantization: 'fp8',
+    strategy: 'single_node_dep',
+    strategy_label: 'Data + Expert Parallel',
+    vram_gb: 640
+  });
+  const stored = formToVariant(variantToForm(upstream), [], upstream);
+  assert.equal(stored.quantization, 'fp8');
+  assert.equal(stored.strategy_label, 'Data + Expert Parallel');
+  assert.equal(stored.vram_gb, 640);
+  // Where it came from is the server's to write.
+  assert.equal('origin' in stored, false);
+  assert.equal('verification' in stored, false);
+});
+
+test("a device's model is written as the server matches it", () => {
+  assert.equal(gpuModel('NVIDIA H200'), 'H200');
+  assert.equal(gpuModel('AMD Instinct MI300X'), 'MI300X');
+  assert.equal(gpuModel('NVIDIA GeForce RTX 4090'), 'RTX 4090');
+  assert.equal(gpuModel('910B1'), '910B1');
+});
+
+test('a deployment is saved for the card and count it runs on', () => {
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      huggingface_repo_id: 'Qwen/Qwen3-8B',
+      name: 'qwen3-8b',
+      backend: 'vLLM',
+      backend_version: '0.33.0',
+      backend_parameters: ['--max-num-seqs=64'],
+      env: {}
+    },
+    { '': { vendor: 'nvidia', model: 'H200', gpu_count: 2, worker_count: 1 } }
+  );
+  assert.equal(form.repo_id, 'Qwen/Qwen3-8B');
+  assert.equal(versionSpec(form.version_rule, form.version), '>=0.33.0');
+  assert.deepEqual(
+    [form.vendor, form.gpu_label, form.gpu_count],
+    ['nvidia', 'H200', 2]
+  );
+  assert.equal(form.pd_enabled, false);
+});
+
+test('a deployment from a local path is saved as a checkpoint at that path', () => {
+  const form = deploymentToForm(
+    {
+      source: 'local_path',
+      local_path: '/data/models/Qwen3-8B/',
+      name: 'qwen3-8b',
+      backend: 'vLLM'
+    },
+    {}
+  );
+  assert.equal(form.repo_id, '');
+  assert.equal(form.source, 'local_path');
+  assert.equal(form.local_path, '/data/models/Qwen3-8B');
+  assert.equal(form.name, 'qwen3-8b');
+});
+
+test('a checkpoint with no hub is named by its path', () => {
+  const local = variant({
+    repo_id: '/data/models/Qwen3-8B',
+    source: 'local_path'
+  });
+  const form = variantToForm(local);
+  assert.equal(form.repo_id, '');
+  assert.equal(form.local_path, '/data/models/Qwen3-8B');
+
+  const moved = formToVariant({ ...form, local_path: ' /data/Qwen3-8B/ ' }, []);
+  assert.equal(moved.repo_id, '/data/Qwen3-8B');
+  assert.equal(moved.source, 'local_path');
+});
+
+test("a disaggregated deployment keeps each role's own parameters apart", () => {
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      huggingface_repo_id: 'org/Big',
+      name: 'big',
+      backend: 'vLLM',
+      disaggregation: { mode: 'vllm-nixl' },
+      roles: [
+        {
+          name: 'prefill',
+          backend_parameters: ['--dp=8', '--max-num-batched-tokens=16384'],
+          env: { A: '1', P: '1' }
+        },
+        {
+          name: 'decode',
+          backend_parameters: ['--dp=8', '--max-num-seqs=64'],
+          env: { A: '1' }
+        },
+        {
+          name: 'router',
+          backend_parameters: ['--policy cache_aware'],
+          env: { RUST_LOG: 'info' }
+        }
+      ]
+    },
+    {
+      prefill: {
+        vendor: 'nvidia',
+        model: 'H200',
+        gpu_count: 8,
+        worker_count: 1
+      },
+      decode: { vendor: 'nvidia', model: 'H200', gpu_count: 8, worker_count: 2 }
+    }
+  );
+  assert.equal(form.pd_mode, 'vllm-nixl');
+  assert.deepEqual(form.backend_parameters, ['--dp=8']);
+  assert.deepEqual(form.env, { A: '1' });
+  assert.deepEqual(form.prefill.backend_parameters, [
+    '--max-num-batched-tokens=16384'
+  ]);
+  assert.deepEqual(form.prefill.env, { P: '1' });
+  assert.equal(form.decode.worker_count, 2);
+  // What it adds to the router is kept, and stored with the configuration.
+  assert.deepEqual(form.router, {
+    backend_parameters: ['--policy cache_aware'],
+    env: { RUST_LOG: 'info' }
+  });
+  const stored = formToVariant(form, []).disaggregation?.roles || [];
+  assert.deepEqual(
+    stored.map((r) => r.name),
+    ['prefill', 'decode', 'router']
+  );
+  assert.deepEqual(stored[2], {
+    name: 'router',
+    backend_parameters: ['--policy cache_aware'],
+    env: { RUST_LOG: 'info' }
+  });
+  // And read back from its roles.
+  assert.deepEqual(
+    variantToForm(
+      variant({ disaggregation: { mode: 'vllm-nixl', roles: stored } })
+    ).router,
+    form.router
+  );
+});
+
+test('a router a deployment brings is told apart from one it only tunes', () => {
+  const deployment = (router: Record<string, string>) => ({
+    source: 'huggingface',
+    name: 'big',
+    backend: 'vLLM',
+    roles: [{ name: 'router', backend_parameters: ['--x'], ...router }]
+  });
+  assert.equal(bringsOwnRouter(deployment({})), false);
+  assert.equal(
+    bringsOwnRouter(deployment({ image_name: 'my/router:1' })),
+    true
+  );
+  assert.equal(
+    bringsOwnRouter(deployment({ run_command: 'router --p 80' })),
+    true
+  );
+});
+
+test('a configuration adding nothing to the router stores none', () => {
+  const form = {
+    ...variantToForm(variant()),
+    pd_enabled: true,
+    pd_mode: 'vllm-nixl'
+  };
+  assert.deepEqual(
+    (formToVariant(form, []).disaggregation?.roles || []).map((r) => r.name),
+    ['prefill', 'decode']
+  );
+});
+
+test('a configuration for any model names no checkpoint or feature', () => {
+  const stored = formToVariant({ ...variantToForm(variant()), scope: 'any' }, [
+    'tool_calling',
+    'spec_decoding'
+  ]);
+  assert.equal(stored.repo_id, '');
+  assert.deepEqual(stored.features, []);
+  assert.deepEqual(stored.default_features, []);
+  assert.deepEqual(stored.backend_parameters, ['--max-num-seqs=64']);
+});
+
+test('a GPU model typed with its vendor is written as the bare model', () => {
+  const form = { ...variantToForm(variant()), gpu_label: ' NVIDIA H20 ' };
+  const { hardware } = formToVariant(form, []);
+  assert.equal(hardware?.label, 'H20');
+  assert.deepEqual(hardware?.gpu_names, ['H20', 'H20 *', 'H20-*']);
+});
+
+test("a deployment's speculative decoding is saved as its backend's parameters", () => {
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      huggingface_repo_id: 'org/Big',
+      name: 'big',
+      backend: 'vLLM',
+      backend_parameters: [
+        '--max-num-seqs=64',
+        '--speculative-config.attention_backend=FLASH_ATTN'
+      ],
+      speculative_config: {
+        enabled: true,
+        algorithm: 'dflash',
+        draft_model: 'org/Draft',
+        num_draft_tokens: 7
+      }
+    },
+    {}
+  );
+  assert.deepEqual(form.backend_parameters, [
+    '--speculative-config={"method":"dflash","num_speculative_tokens":7,"model":"org/Draft"}',
+    '--max-num-seqs=64',
+    '--speculative-config.attention_backend=FLASH_ATTN'
+  ]);
+});
+
+test('speculative decoding is written as each backend names it', () => {
+  const config = { enabled: true, algorithm: 'mtp', num_draft_tokens: 3 };
+  assert.deepEqual(speculativeParams('vLLM', config), [
+    '--speculative-config={"method":"mtp","num_speculative_tokens":3}'
+  ]);
+  assert.deepEqual(speculativeParams('SGLang', config), [
+    '--speculative-algorithm=EAGLE',
+    '--speculative-num-draft-tokens=3'
+  ]);
+  assert.deepEqual(
+    speculativeParams('SGLang', { enabled: true, algorithm: 'dflash' }),
+    ['--speculative-algorithm=DFLASH']
+  );
+  assert.deepEqual(
+    speculativeParams('vLLM', { ...config, enabled: false }),
+    []
+  );
+});
+
+test("a disaggregated deployment keeps each role's speculative decoding", () => {
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      huggingface_repo_id: 'org/Big',
+      name: 'big',
+      backend: 'vLLM',
+      disaggregation: { mode: 'vllm-nixl' },
+      roles: [
+        {
+          name: 'prefill',
+          backend_parameters: ['--dp=8'],
+          speculative_config: {
+            enabled: true,
+            algorithm: 'mtp',
+            num_draft_tokens: 1
+          }
+        },
+        {
+          name: 'decode',
+          backend_parameters: ['--dp=8'],
+          speculative_config: {
+            enabled: true,
+            algorithm: 'mtp',
+            num_draft_tokens: 3
+          }
+        }
+      ]
+    },
+    {}
+  );
+  assert.deepEqual(form.backend_parameters, ['--dp=8']);
+  assert.deepEqual(form.prefill.backend_parameters, [
+    '--speculative-config={"method":"mtp","num_speculative_tokens":1}'
+  ]);
+  assert.deepEqual(form.decode.backend_parameters, [
+    '--speculative-config={"method":"mtp","num_speculative_tokens":3}'
+  ]);
+});

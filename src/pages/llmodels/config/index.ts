@@ -534,10 +534,13 @@ export enum DeployFormKeyMap {
 // model-catalog.yaml: a mapping with model_sets (and optionally draft_models),
 // each model set carrying at least one spec. Comments only, so it cannot be
 // saved unedited.
-export const catalogSourceTemplate = `# A YAML mapping with model_sets (and optionally draft_models).
+export const catalogSourceTemplate = `# A YAML mapping with model_sets (and optionally draft_models and recipes).
+# It replaces the official catalog, unless it includes the platform's entries:
+# then its model sets, draft models and recipes join the official ones.
 #
 # Example:
 #
+# include_platform_entries: true
 # model_sets:
 #   - name: Qwen3-0.6B
 #     description: Dense causal language model with a 128K context.

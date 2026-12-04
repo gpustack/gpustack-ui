@@ -1,0 +1,155 @@
+export default {
+  'models.recipe.title': 'Tarif',
+  'models.recipe.identifying': 'Tarif belirleniyor...',
+  'models.recipe.waiting.model': 'Tarifini bulmak için bir model seçin',
+  'models.recipe.waiting.path': 'Tarifini bulmak için model yolunu girin',
+  'models.recipe.none': 'Bu model için tarif bulunamadı',
+  'models.recipe.search': 'Tarif ara',
+  'models.recipe.backend': 'Çıkarım Arka Ucu',
+  'models.recipe.noVariants':
+    'Bu modelin kontrol noktası için yazılmış yapılandırma yok.',
+  'models.recipe.fit.matched': 'Kümeyle eşleşiyor',
+  'models.recipe.fit.matched.tips':
+    'Dağıtılabilir ve küme bu yapılandırmanın belirttiği donanıma sahip.',
+  'models.recipe.fit.compatible': 'Dağıtılabilir',
+  'models.recipe.fit.compatible.tips':
+    'Dağıtılabilir, ancak bu yapılandırmanın belirtmediği donanımda.',
+  'models.recipe.fit.incompatible': 'Dağıtılamaz',
+  'models.recipe.fit.incompatible.tips': 'Bu kümeye dağıtılamaz.',
+  'models.recipe.verification.upstream-verified': 'Üst kaynakta doğrulandı',
+  'models.recipe.verification.upstream-supported': 'Üst kaynakta destekleniyor',
+  'models.recipe.verification.upstream-provided':
+    'Üst kaynak tarafından sağlandı',
+  'models.recipe.verification.gpustack-verified':
+    'GPUStack tarafından doğrulandı',
+  'models.recipe.verification.upstream-verified.by':
+    '{upstream} tarafından doğrulandı',
+  'models.recipe.verification.upstream-supported.by':
+    '{upstream} tarafından destekleniyor',
+  'models.recipe.verification.upstream-provided.by':
+    '{upstream} tarafından sağlandı',
+  'models.recipe.features': 'Özellikler',
+  'models.recipe.notes': 'Notlar',
+  'models.recipe.apply': 'Uygula',
+  'models.recipe.from': 'Kaynak: {source}',
+  'models.recipe.evaluating': 'Kümeye göre değerlendiriliyor...',
+  'models.recipe.gpus': '{label} × {count}',
+  'models.recipe.verification.custom-provided': 'Özel sağlanan',
+  'models.recipe.anyHardware': 'Herhangi bir donanım',
+  'models.recipe.hardware': 'Donanım',
+  'models.recipe.checkpoint': 'Varyant',
+  'models.recipe.strategy': 'Strateji',
+  'models.recipe.advanced': 'Gelişmiş',
+  'models.recipe.advanced.tips': 'Performans ayarı',
+  'models.recipe.advanced.batchedTokens':
+    'Toplu iş token bütçesi; 8192 yaygın bir denge noktasıdır',
+  'models.recipe.advanced.numSeqs':
+    'Toplu iş başına en fazla eşzamanlı dizi; düşük değer gecikme, yüksek değer verim içindir',
+  'models.recipe.advanced.memoryUtilization':
+    'KV önbelleğine daha fazla bellek; paylaşılan GPU’larda dikkatli kullanın',
+  'models.recipe.advanced.modelLen':
+    'Bağlam uzunluğunu KV önbelleğinin sığdırabildiğine göre otomatik ayarlar',
+  'models.recipe.preview.empty': 'Ek parametre yok',
+  'models.recipe.preview.router': 'GPUStack tarafından yönetilir',
+  'models.recipe.orientation.latency': 'Gecikme odaklı',
+  'models.recipe.orientation.throughput': 'Verim odaklı',
+  'models.recipe.orientation.balanced': 'Dengeli',
+  'models.recipe.orientation.production': 'Üretim odaklı',
+  'models.recipe.none.manual':
+    'Bu model için tarif yok. Dağıtımı aşağıda yapılandırın.',
+  'models.recipe.anyCard': 'Herhangi bir GPU',
+  'models.recipe.needsVendor': '{vendor} GPU gerekiyor; bu kümede yok.',
+  'models.recipe.none.fit': 'Bu kümeye uyan tarif yok',
+  'models.recipe.needsModelScope':
+    '{repos} indirir; ModelScope’ta kopyası yok.',
+  'models.recipe.needsMemory':
+    'Yaklaşık {required} GB GPU belleği gerekiyor; en büyük worker {available} GB.',
+  'models.recipe.needsVersion':
+    '{backend} {version} gerekiyor; bu kümede uygun sürüm yok.',
+  'models.recipe.needsAnyVersion':
+    'Bu kümede kullanılabilir {backend} sürümü yok.',
+  'models.recipe.offHardware':
+    '{hardware} içeren worker yok; bu kümede doğrulanmadı.',
+  'models.recipe.gpusOnWorkers': '{workers} worker × {label} × {count}',
+  'models.recipe.needsWorkers':
+    "{required} worker'a yayılır; bu kümede bu GPU'lara sahip {available} worker var.",
+  'models.recipe.needsMemoryWorkers':
+    "Yaklaşık {required} GB GPU belleği gerekir; en büyük {workers} worker'ın toplamı {available} GB.",
+  'models.recipe.offHardwareWorkers':
+    '{hardware} bulunan worker sayısı gerekenden ({workers}) az; bu kümede doğrulanmadı.',
+  'models.catalog.view.models': 'Modeller',
+  'models.catalog.view.recipes': 'Tarifler',
+  'models.recipe.manage.model': 'Model',
+  'models.recipe.manage.modelName': 'Model Adı',
+  'models.recipe.manage.modelNameTips':
+    'Yapılandırmayı eklemek için mevcut bir modelin adını, yeni bir model için yeni bir ad girin. Yeni model yalnızca Tariflerde listelenir; Model Kataloğunda göstermek için onu bir Katalog Kaynağı üzerinden ekleyin. Bu varyantı zaten içeren model otomatik doldurulur; ince ayarın yapıldığı model gibi aynı yapıdaki modeller önerilir.',
+  'models.recipe.manage.alike': 'Aynı yapıda',
+  'models.recipe.manage.localPathTips':
+    'Modelin sunucu veya worker üzerindeki dizini. Kaydederken modeli tanımak için config.json hub yerine buradan okunur; böylece internet erişimi olmayan bir kümede yerel yoldan yapılan dağıtımlar bu model olarak tanınır.',
+  'models.recipe.manage.nameTaken':
+    'Tarifte bu adda bir yapılandırma zaten var',
+  'models.recipe.manage.displayName': 'Görünen ad',
+  'models.recipe.manage.nameTips':
+    'Baş kısım aşağıda seçilen model varyantı, donanım ve arka uçtan oluşur; sonuna yazdığınız ad onu ayırt eder.',
+  'models.recipe.manage.namePlaceholder': 'Ad, ör. long-context',
+  'models.recipe.manage.version': 'Sürüm gereksinimi',
+  'models.recipe.manage.version.any': 'Herhangi bir sürüm',
+  'models.recipe.manage.version.atLeast': 'En az',
+  'models.recipe.manage.version.exactly': 'Tam olarak',
+  'models.recipe.manage.card': 'Belirli GPU',
+  'models.recipe.manage.vendor': 'GPU Üreticisi',
+  'models.recipe.manage.gpuModel': 'GPU modeli',
+  'models.recipe.manage.gpuModelTips':
+    'GPU adındaki model, üretici adı olmadan. H200, H200 NVL ve H200-SXM ile de eşleşir, ancak H20 ile eşleşmez.',
+  'models.recipe.manage.gpuCount': 'Worker başına GPU',
+  'models.recipe.manage.workerCount': 'Worker sayısı',
+  'models.recipe.manage.features': 'Varsayılan olarak açık özellikler',
+  'models.recipe.manage.pdMode': 'Aktarım',
+  'models.recipe.manage.pdTips':
+    'Yukarıdaki parametreler ve ortam değişkenleri iki rolde de kullanılır; aşağıdaki her rolün kendisininkiler bunlara eklenir. KV bağlayıcısını, portları ve router’ı GPUStack ayarlar.',
+  'models.recipe.manage.new': 'Tarif Ekle',
+  'models.recipe.manage.add': '{name} için yapılandırma ekle',
+  'models.recipe.manage.copy': 'Yapılandırmayı klonla',
+  'models.recipe.manage.edit': 'Yapılandırmayı düzenle',
+  'models.recipe.manage.delete': 'Yapılandırmayı sil',
+  'models.recipe.manage.delete.confirm': '{name} yapılandırması silinsin mi?',
+  'models.recipe.manage.addAction': 'Yapılandırma ekle',
+  'models.recipe.manage.verification': 'Doğrulama',
+  'models.recipe.manage.sourceColumn': 'Kaynak',
+  'models.recipe.manage.filter.all': 'Tüm kaynaklar',
+  'models.recipe.manage.filter.platform': 'Yerleşik ve upstream',
+  'models.recipe.manage.filter.custom': 'Özel',
+  'models.recipe.manage.source.custom': 'Özel',
+  'models.recipe.manage.source.gpustack-catalog': 'GPUStack Kataloğu',
+  'models.recipe.manage.source.custom-catalog': 'Özel Katalog',
+  'models.recipe.manage.noCard':
+    'Bu tarifin modeli katalogda yok, bu yüzden buradan dağıtılamaz.',
+  'models.recipe.manage.ownRouterLeftOut':
+    "Bu dağıtımın getirdiği yönlendirici (arka uç, imaj veya başlatma komutu) tarife kaydedilmez: tarif, parametrelerini ve ortam değişkenlerini yalnızca GPUStack'in PD modu için çalıştırdığı yönlendiriciye ekler.",
+  'models.recipe.manage.saveFromDeployment': 'Tarif Olarak Kaydet',
+  'models.recipe.manage.exportTips': 'Dışa aktarılacak yapılandırmaları seçin',
+  'models.recipe.manage.import.tips':
+    'YAML Dışa Aktar ile yazılan biçimde bir tarif belgesi. Her yapılandırma, modelinin özel tarifine eklenir; modelde aynı adlı bir yapılandırma varsa onun yerini alır.',
+  'models.recipe.manage.import.empty':
+    'Bir tarif belgesi yükleyin veya yapıştırın',
+  'models.recipe.manage.import.done': '{count} yapılandırma içe aktarıldı',
+  'models.recipe.generic': 'Genel tarifler',
+  'models.recipe.generic.tips':
+    'Herhangi bir model için yazılmış yapılandırmalar: yalnızca arka ucu, sürümü ve parametreleri ayarlar, model dağıtımda seçilen olarak kalır.',
+  'models.recipe.manage.search': 'Model veya tarif ara',
+  'models.recipe.manage.verified': 'Doğrulandı',
+  'models.recipe.manage.verifiedOnly': 'Yalnızca doğrulananlar',
+  'models.recipe.manage.anyModel': 'Herhangi bir model',
+  'models.recipe.manage.scope.model': 'Belirli bir model',
+  'models.recipe.manage.any': 'Herhangi',
+  'models.recipe.manage.recipe': 'Tarif',
+  'models.recipe.title.nodes': '×{count} düğüm',
+  'models.recipe.builder': 'Tarif Oluşturucu',
+  'models.recipe.group.matched': 'Bu kümeye uygun',
+  'models.recipe.group.others': 'Diğer donanımlar',
+  'models.recipe.group.showOthers':
+    'Diğer donanımlar için tarifleri göster ({count})',
+  'models.recipe.group.hideOthers': 'Diğer donanımlar için tarifleri gizle',
+  'models.recipe.adjusted': '{title} (ayarlandı)',
+  'models.recipe.select.placeholder': 'Bir tarif seçin'
+};

@@ -1,4 +1,5 @@
 import type { Snapshot } from './detail-types';
+import type { BenchmarkImageDataset } from './image-dataset';
 
 export interface ThroughputDeclineEvidence {
   threshold_percent: number;
@@ -106,6 +107,7 @@ export interface FormData {
   // measurements, so the one the user picked from the list is the one to send.
   route_name?: string;
   dataset_name: string;
+  dataset_image?: BenchmarkImageDataset | null;
   // Controls the optional ShareGPT token settings in the form only.
   sharegpt_filter_enabled?: boolean;
   dataset_input_tokens: number | null;

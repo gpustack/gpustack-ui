@@ -3,6 +3,7 @@ import { createStyles } from 'antd-style';
 import React from 'react';
 import { loadTypeOptions } from '../../config';
 import { useDetailContext } from '../../config/detail-context';
+import { IMAGE_DATASET, imageDatasetLabel } from '../../config/image-dataset';
 
 const useStyles = createStyles(({ css }) => ({
   bar: css`
@@ -68,7 +69,19 @@ const ConfigSummary: React.FC = () => {
       })
     : '-';
 
-  const datasetLabel: string | undefined = detailData?.dataset_name;
+  const t = (id: string) => intl.formatMessage({ id });
+  const datasetLabel = imageDatasetLabel(detailData?.dataset_name, t);
+  const knownRoles = Object.values(detailData?.snapshot?.instances || {}).map(
+    ({ role }) => role
+  );
+  const topology =
+    detailData?.target_mode === 'route' || knownRoles.length === 0
+      ? t('benchmark.detail.image.unknownTopology')
+      : knownRoles.includes('encoder')
+        ? 'E/P/D'
+        : knownRoles.some((role) => role === 'prefill' || role === 'decode')
+          ? 'P/D'
+          : t('benchmark.detail.image.aggregateTopology');
 
   const items = [
     {
@@ -94,7 +107,15 @@ const ConfigSummary: React.FC = () => {
     {
       label: intl.formatMessage({ id: 'benchmark.table.dataset' }),
       value: datasetLabel
-    }
+    },
+    ...(detailData?.dataset_name === IMAGE_DATASET
+      ? [
+          {
+            label: t('benchmark.detail.image.topology'),
+            value: topology
+          }
+        ]
+      : [])
   ];
 
   return (

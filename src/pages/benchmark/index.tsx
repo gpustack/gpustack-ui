@@ -10,7 +10,7 @@ import {
   Table as SealTable,
   type TableOrder
 } from '@gpustack/core-ui';
-import { useIntl, useNavigate } from '@umijs/max';
+import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import { message } from 'antd';
 import _ from 'lodash';
@@ -68,7 +68,6 @@ const Benchmark: React.FC = () => {
     contentForDelete: 'menu.models.benchmark'
   });
   const intl = useIntl();
-  const navigate = useNavigate();
   const { openBenchmarkModal, closeBenchmarkModal, openBenchmarkModalStatus } =
     useCreateBenchmark();
   const { openViewLogsModal, closeViewLogsModal, openViewLogsModalStatus } =
@@ -204,17 +203,6 @@ const Benchmark: React.FC = () => {
     }
   });
 
-  const handleOnCellClick = useMemoizedFn(
-    (record: ListItem, dataIndex: string) => {
-      if (dataIndex === 'name') {
-        navigate(
-          `/models/benchmark/detail?id=${record.id}&name=${record.name}`,
-          { state: 'benchmark-details' }
-        );
-      }
-    }
-  );
-
   const handleTableSort = (order: TableOrder | Array<TableOrder>) => {
     handleTableChange({}, {}, order, { action: 'sort' });
   };
@@ -244,8 +232,7 @@ const Benchmark: React.FC = () => {
   const columns = useBenchmarkColumns({
     sortOrder,
     columns: metricColumns,
-    handleSelect,
-    onCellClick: handleOnCellClick
+    handleSelect
   });
 
   const handleExportData = () => {

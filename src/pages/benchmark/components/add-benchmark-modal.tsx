@@ -1,9 +1,18 @@
 import { PageActionType } from '@/config/types';
 import { FormDrawer, useSubmitLock } from '@gpustack/core-ui';
+import { createStyles } from 'antd-style';
 import React, { useRef } from 'react';
 import { FormData, BenchmarkListItem as ListItem } from '../config/types';
 
 import BenchmarkForm from '../forms';
+
+const useStyles = createStyles(({ css }) => ({
+  content: css`
+    .ant-segmented.segment-line {
+      overflow-x: auto;
+    }
+  `
+}));
 
 type AddModalProps = {
   title: string;
@@ -27,6 +36,7 @@ const AddBenchmark: React.FC<AddModalProps> = ({
   onOk,
   onCancel
 }) => {
+  const { styles } = useStyles();
   const form = useRef<any>(null);
   const { loading, guard, run, release } = useSubmitLock();
 
@@ -49,20 +59,22 @@ const AddBenchmark: React.FC<AddModalProps> = ({
       open={open}
       onCancel={handleCancel}
       onSubmit={handleSubmit}
-      width={600}
+      width="min(600px, 100vw)"
       loading={loading}
     >
-      <BenchmarkForm
-        ref={form}
-        action={action}
-        open={open}
-        currentData={currentData}
-        clusterList={clusterList}
-        profilesOptions={profilesOptions}
-        datasetList={datasetList}
-        onFinish={handleOk}
-        onFinishFailed={release}
-      />
+      <div className={styles.content}>
+        <BenchmarkForm
+          ref={form}
+          action={action}
+          open={open}
+          currentData={currentData}
+          clusterList={clusterList}
+          profilesOptions={profilesOptions}
+          datasetList={datasetList}
+          onFinish={handleOk}
+          onFinishFailed={release}
+        />
+      </div>
     </FormDrawer>
   );
 };

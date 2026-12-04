@@ -70,7 +70,8 @@ export const stageScalar = (
 export const stageLatencyValue = (
   data: any,
   metric: StageLatencyMetric,
-  statistic: StageStatistic
+  statistic: StageStatistic,
+  allowModalityMedian = false
 ): number | null => {
   const [prefix, field] = LATENCY_SOURCES[metric];
   const flat = (name: string, rawField: string) => {
@@ -78,7 +79,8 @@ export const stageLatencyValue = (
     return statistic === 'mean' ||
       statistic === 'p95' ||
       statistic === 'p99' ||
-      statistic === 'max'
+      statistic === 'max' ||
+      (allowModalityMedian && statistic === 'p50')
       ? recordedNumber(data?.[`${name}_${statistic}`])
       : null;
   };

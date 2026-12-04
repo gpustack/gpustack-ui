@@ -18,6 +18,7 @@ import {
   loadTypeOptions,
   targetModeOptions
 } from '../config';
+import { imageDatasetLabel } from '../config/image-dataset';
 import { BenchmarkListItem as ListItem } from '../config/types';
 import { getPrimaryResultRate } from '../utils/primary-result';
 import { getValidityWarningPresentation } from '../utils/validity-warning';
@@ -547,7 +548,9 @@ const useColumnSettings = (options: {
       dataIndex: 'dataset_name',
       render: (text: string, record: ListItem) => (
         <AutoTooltip ghost minWidth={20}>
-          {record.dataset_name}
+          {imageDatasetLabel(record.dataset_name, (id) =>
+            intl.formatMessage({ id })
+          )}
         </AutoTooltip>
       )
     },

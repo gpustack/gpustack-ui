@@ -1,5 +1,6 @@
 import { StatusMaps } from '@/config';
 import { StatusType } from '@/config/types';
+import { IMAGE_DATASET, IMAGE_DATASET_LABEL } from './image-dataset';
 
 export const BenchmarkStatusValueMap = {
   Pending: 'pending',
@@ -40,6 +41,7 @@ export const ProfileValueMap = {
 export const benchmarkValidationGroups = {
   dataset: [
     'dataset_name',
+    'dataset_image',
     'dataset_input_tokens',
     'dataset_output_tokens',
     'dataset_input_min',
@@ -282,7 +284,8 @@ export const STOP_REASON_LABEL: Record<string, string> = {
 
 export const DatasetValueMap = {
   ShareGPT: 'ShareGPT',
-  Random: 'Random'
+  Random: 'Random',
+  SyntheticImageText: IMAGE_DATASET
 };
 
 export const datasetList = [
@@ -295,6 +298,11 @@ export const datasetList = [
     name: 'Random',
     label: 'Random',
     value: DatasetValueMap.Random
+  },
+  {
+    name: IMAGE_DATASET,
+    label: IMAGE_DATASET_LABEL,
+    value: IMAGE_DATASET
   }
 ];
 

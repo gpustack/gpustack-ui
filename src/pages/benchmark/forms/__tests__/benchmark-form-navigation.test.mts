@@ -721,3 +721,54 @@ test('SLO visibility changes preserve form state, disclosure state and submissio
     await view.unmount();
   }
 });
+
+test('image workload validates the request budget and survives a text-only switch without leaking into its payload', async () => {
+  const view = await renderForm();
+  const draft = {
+    image_request_percent: 30,
+    images_per_request: 2,
+    width: 4096,
+    height: 4096,
+    format: 'png' as const
+  };
+  try {
+    await act(async () =>
+      form.setFieldsValue({
+        dataset_name: 'SyntheticImageText',
+        dataset_image: draft
+      })
+    );
+    const count = dom.window.document.getElementById(
+      'benchmark_dataset_image_images_per_request'
+    );
+    assert.equal(count?.getAttribute('value'), '2');
+    await view.submit();
+    assert.equal(view.release.mock.callCount(), 1);
+    assert.deepEqual(scrolled.at(-1)?.name, [
+      'dataset_image',
+      'images_per_request'
+    ]);
+
+    const saved = { ...draft, width: 900, height: 720 };
+    await act(async () => form.setFieldValue('dataset_image', saved));
+    await view.submit(25);
+    assert.deepEqual(
+      view.submitted.mock.calls[0].arguments[0].dataset_image,
+      saved
+    );
+
+    await act(async () => form.setFieldValue('dataset_name', 'Random'));
+    await view.submit(25);
+    assert.equal(
+      Object.hasOwn(view.submitted.mock.calls[1].arguments[0], 'dataset_image'),
+      false
+    );
+
+    await act(async () =>
+      form.setFieldValue('dataset_name', 'SyntheticImageText')
+    );
+    assert.deepEqual(form.getFieldValue('dataset_image'), saved);
+  } finally {
+    await view.unmount();
+  }
+});

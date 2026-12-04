@@ -1,12 +1,14 @@
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { HeadlessCollapse } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Col, Flex, Row } from 'antd';
+import { Button, Col, Flex, Row, Segmented, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import { round } from 'lodash';
 import React, { useId, useState } from 'react';
 import { loadAxisLabelId } from '../../config';
 import { useDetailContext } from '../../config/detail-context';
+import type { BenchmarkRequestModalities } from '../../config/detail-types';
+import { IMAGE_DATASET } from '../../config/image-dataset';
 import { requestAccounting } from '../../utils/request-accounting';
 import { recordedNumber } from '../../utils/stage-detail-metrics';
 import StageStatisticsTable from './stage-statistics-table';
@@ -80,23 +82,61 @@ const useStyles = createStyles(({ css }) => ({
 const MetricsResult: React.FC<{ data?: any }> = (props) => {
   const { styles } = useStyles();
   const { detailData } = useDetailContext();
-  const data = props.data ?? detailData;
+  const aggregate = props.data ?? detailData;
   const intl = useIntl();
   const t = (id: string) => intl.formatMessage({ id });
   const [requestSizeOpen, setRequestSizeOpen] = useState(false);
   const requestSizeId = useId();
-  const benchmark = data?.raw_metrics?.benchmarks?.[0] ?? data?.raw_metrics;
+  const [selected, setSelected] = useState<'all' | 'image' | 'text'>('all');
+  const isImageRun = detailData?.dataset_name === IMAGE_DATASET;
+  const showModality = props.data != null && isImageRun;
+  const modality = showModality ? selected : 'all';
+  const imageTokens = isImageRun && modality !== 'text';
+  const benchmark =
+    aggregate?.raw_metrics?.benchmarks?.[0] ?? aggregate?.raw_metrics;
+  const modalities: BenchmarkRequestModalities | undefined =
+    benchmark?.request_modalities;
+  const observed = modality === 'all' ? undefined : modalities?.[modality];
+  const data = modality === 'all' ? aggregate : observed;
   const {
     successful: success,
     errored: failed,
     unplannedIncomplete: incomplete,
     total,
-    cancelledAtBoundary
+    cancelledAtBoundary,
+    successRate
   } = requestAccounting(data);
   const duration = recordedNumber(benchmark?.duration);
   const target =
-    recordedNumber(data?.rate) ??
-    (props.data == null ? recordedNumber(data?.request_rate) : null);
+    recordedNumber(aggregate?.rate) ??
+    (props.data == null ? recordedNumber(aggregate?.request_rate) : null);
+  const missingModality =
+    modality === 'all'
+      ? null
+      : observed
+        ? total === 0
+          ? 'benchmark.detail.image.noRequests'
+          : null
+        : 'benchmark.detail.image.modalitiesUnavailable';
+  const measuredImageSeed = showModality
+    ? recordedNumber(benchmark?.image_workload?.seed)
+    : null;
+  const imageRequests = recordedNumber(modalities?.image?.request_total);
+  const textRequests = recordedNumber(modalities?.text?.request_total);
+  const textOnlyStage =
+    showModality &&
+    imageRequests === 0 &&
+    textRequests != null &&
+    textRequests > 0;
+  const actualImageRatio =
+    imageRequests != null &&
+    textRequests != null &&
+    imageRequests + textRequests > 0
+      ? intl.formatNumber(imageRequests / (imageRequests + textRequests), {
+          style: 'percent',
+          maximumFractionDigits: 1
+        })
+      : null;
   const count = (value: number | null) =>
     value == null
       ? '-'
@@ -167,6 +207,45 @@ const MetricsResult: React.FC<{ data?: any }> = (props) => {
             )}
           </Flex>
         )}
+        {modality !== 'all' &&
+          successRate != null &&
+          meta(
+            'successRate',
+            t('benchmark.detail.image.successShare'),
+            intl.formatNumber(successRate, {
+              style: 'percent',
+              maximumFractionDigits: 1
+            })
+          )}
+        {showModality &&
+          modality === 'all' &&
+          actualImageRatio != null &&
+          meta(
+            'actualImageRatio',
+            t('benchmark.detail.image.actualShare'),
+            actualImageRatio
+          )}
+        {modality === 'image' &&
+          [
+            ['image_count', 'count'],
+            ['image_pixels', 'pixels'],
+            ['image_bytes', 'bytes']
+          ].map(([field, label]) => {
+            const value = recordedNumber(
+              observed?.[
+                field as 'image_count' | 'image_pixels' | 'image_bytes'
+              ]
+            );
+            return value == null
+              ? null
+              : meta(field, t(`benchmark.detail.image.${label}`), count(value));
+          })}
+        {measuredImageSeed != null &&
+          meta(
+            'imageSeed',
+            t('benchmark.detail.image.stageSeed'),
+            measuredImageSeed
+          )}
         {meta(
           'duration',
           t('benchmark.detail.result.duration'),
@@ -174,52 +253,102 @@ const MetricsResult: React.FC<{ data?: any }> = (props) => {
           's'
         )}
       </Flex>
+      {textOnlyStage && (
+        <Typography.Text
+          type="secondary"
+          style={{ display: 'block', marginBottom: 12 }}
+        >
+          {t('benchmark.detail.image.textOnlyStage')}
+        </Typography.Text>
+      )}
       <Row>
         <Col span={24} className="load-col">
-          <SectionTitle
-            style={{ fontSize: 13, fontWeight: 500, marginBottom: 12 }}
+          <Flex
+            align="center"
+            justify="space-between"
+            gap={10}
+            wrap
+            style={{ marginBottom: 12 }}
           >
-            {t('benchmark.detail.statistics.load')}
-          </SectionTitle>
-          <StageStatisticsTable kind="load" data={data} />
-        </Col>
-        <Col span={24} className="latency-col">
-          <SectionTitle
-            style={{ fontSize: 13, fontWeight: 500, marginBottom: 12 }}
-          >
-            {t('benchmark.detail.statistics.latency')}
-          </SectionTitle>
-          <StageStatisticsTable kind="latency" data={data} />
-        </Col>
-      </Row>
-      <div className="request-size">
-        <Button
-          type="link"
-          size="small"
-          className="request-size-toggle"
-          icon={requestSizeOpen ? <DownOutlined /> : <RightOutlined />}
-          onClick={() => setRequestSizeOpen((open) => !open)}
-          aria-label={t('benchmark.detail.statistics.requestSize')}
-          aria-expanded={requestSizeOpen}
-          aria-controls={requestSizeId}
-        >
-          <Flex align="center" wrap gap={8}>
-            <span>{t('benchmark.detail.statistics.requestSize')}</span>
-            <span className="request-size-note">
-              {t('benchmark.detail.statistics.requestSizeNote')}
-            </span>
-          </Flex>
-        </Button>
-        <div id={requestSizeId}>
-          <HeadlessCollapse open={requestSizeOpen}>
-            {requestSizeOpen && (
-              <div className="request-size-table">
-                <StageStatisticsTable kind="tokens" data={data} />
-              </div>
+            <SectionTitle
+              style={{ fontSize: 13, fontWeight: 500, marginBottom: 0 }}
+            >
+              {t('benchmark.detail.statistics.load')}
+            </SectionTitle>
+            {showModality && (
+              <Segmented
+                value={modality}
+                size="small"
+                aria-label={t('benchmark.detail.image.requestType')}
+                options={(['all', 'image', 'text'] as const).map((value) => ({
+                  value,
+                  label: t(`benchmark.detail.image.${value}`)
+                }))}
+                onChange={setSelected}
+              />
             )}
-          </HeadlessCollapse>
+          </Flex>
+          {missingModality ? (
+            <Typography.Text type="secondary">
+              {t(missingModality)}
+            </Typography.Text>
+          ) : (
+            <StageStatisticsTable
+              kind="load"
+              data={data}
+              imageTokens={imageTokens}
+            />
+          )}
+        </Col>
+        {!missingModality && (
+          <Col span={24} className="latency-col">
+            <SectionTitle
+              style={{ fontSize: 13, fontWeight: 500, marginBottom: 12 }}
+            >
+              {t('benchmark.detail.statistics.latency')}
+            </SectionTitle>
+            <StageStatisticsTable
+              kind="latency"
+              data={data}
+              requestModality={modality !== 'all'}
+            />
+          </Col>
+        )}
+      </Row>
+      {modality === 'all' && (
+        <div className="request-size">
+          <Button
+            type="link"
+            size="small"
+            className="request-size-toggle"
+            icon={requestSizeOpen ? <DownOutlined /> : <RightOutlined />}
+            onClick={() => setRequestSizeOpen((open) => !open)}
+            aria-label={t('benchmark.detail.statistics.requestSize')}
+            aria-expanded={requestSizeOpen}
+            aria-controls={requestSizeId}
+          >
+            <Flex align="center" wrap gap={8}>
+              <span>{t('benchmark.detail.statistics.requestSize')}</span>
+              <span className="request-size-note">
+                {t('benchmark.detail.statistics.requestSizeNote')}
+              </span>
+            </Flex>
+          </Button>
+          <div id={requestSizeId}>
+            <HeadlessCollapse open={requestSizeOpen}>
+              {requestSizeOpen && (
+                <div className="request-size-table">
+                  <StageStatisticsTable
+                    kind="tokens"
+                    data={data}
+                    imageTokens={imageTokens}
+                  />
+                </div>
+              )}
+            </HeadlessCollapse>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

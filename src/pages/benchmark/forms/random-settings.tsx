@@ -48,7 +48,13 @@ import {
   sloTargetKey
 } from '../config';
 import { useFormContext } from '../config/form-context';
+import {
+  DEFAULT_IMAGE_DATASET,
+  IMAGE_DATASET,
+  imageDatasetLabel
+} from '../config/image-dataset';
 import { FormData } from '../config/types';
+import ImageWorkload from './image-workload';
 import {
   MIN_REQUEST_RATE,
   isValidLoadValue,
@@ -57,6 +63,10 @@ import {
 import { optionalPositiveIntegerRule } from './sharegpt-token-validation';
 
 const useStyles = createStyles(({ token, css }) => ({
+  groupBody: css`
+    border-inline-start: 1px solid ${token.colorBorder};
+    padding-inline-start: 12px;
+  `,
   // Opt-in sub-feature card (Data Distribution / Shared Prefix): a bordered
   // rounded panel whose title carries a "?" help tooltip on the left and a small
   // Switch on the right; the body reveals below only when enabled. Mirrors the
@@ -241,6 +251,7 @@ const RandomSettingsForm: React.FC<{
   // profileAllowsSlo; keep in sync with the nav's copy in forms/index.tsx.
   const showSLO = profileAllowsSlo(profile, profilesOptions as any[]);
   const isRandom = datasetName === DatasetValueMap.Random;
+  const isImage = datasetName === IMAGE_DATASET;
   const isShareGPT = datasetName === DatasetValueMap.ShareGPT;
   const shareGPTTokenRule = optionalPositiveIntegerRule(
     intl.formatMessage({ id: 'benchmark.form.sharegpt.positiveInteger' })
@@ -287,7 +298,8 @@ const RandomSettingsForm: React.FC<{
   // can't see the still-unmounted distribution fields, so seed from currentData.
   const [distToggle, setDistToggle] = useState(
     () =>
-      currentData?.dataset_name === DatasetValueMap.Random &&
+      (currentData?.dataset_name === DatasetValueMap.Random ||
+        currentData?.dataset_name === IMAGE_DATASET) &&
       hasVal(
         currentData?.dataset_input_stdev,
         currentData?.dataset_input_min,
@@ -539,6 +551,12 @@ const RandomSettingsForm: React.FC<{
         <SealSelect
           disabled={disabled}
           onChange={(value) => {
+            if (
+              value === IMAGE_DATASET &&
+              !form.getFieldValue('dataset_image')
+            ) {
+              form.setFieldValue('dataset_image', { ...DEFAULT_IMAGE_DATASET });
+            }
             form.setFieldsValue({
               dataset_input_tokens:
                 value === DatasetValueMap.ShareGPT
@@ -554,19 +572,24 @@ const RandomSettingsForm: React.FC<{
               dataset_input_stdev: null,
               dataset_output_stdev: null,
               dataset_output_min: null,
-              dataset_output_max: null
+              dataset_output_max: null,
+              ...(value === IMAGE_DATASET ? { turns: null } : {})
             });
           }}
           options={datasetList?.map((item) => ({
             ...item,
-            label: item.label,
-            value: item.label
+            label:
+              item.value === IMAGE_DATASET
+                ? imageDatasetLabel(item.value, (id) =>
+                    intl.formatMessage({ id })
+                  )
+                : item.label
           }))}
           label={intl.formatMessage({ id: 'benchmark.table.dataset' })}
           required
         ></SealSelect>
       </Form.Item>
-      {isRandom && (
+      {(isRandom || isImage) && (
         <>
           <Form.Item<FormData>
             name="dataset_input_tokens"
@@ -584,7 +607,9 @@ const RandomSettingsForm: React.FC<{
               min={1}
               disabled={disabled}
               label={intl.formatMessage({
-                id: 'benchmark.table.inputTokenLength'
+                id: isImage
+                  ? 'benchmark.form.image.textTokens'
+                  : 'benchmark.table.inputTokenLength'
               })}
               required
             ></CInputNumber>
@@ -610,6 +635,9 @@ const RandomSettingsForm: React.FC<{
               required
             ></CInputNumber>
           </Form.Item>
+          {isImage && (
+            <ImageWorkload className={styles.sectionCard} disabled={disabled} />
+          )}
           {/* Seed card. Header = the "Random Seed" toggle. On (default): the
               seed is generated per benchmark and each stage uses a different one
               (see the tooltip) — nothing to fill, so both fields are submitted
@@ -1006,84 +1034,88 @@ const RandomSettingsForm: React.FC<{
                 becomes a running conversation), so it belongs with the other
                 Workload cards, not a generic "advanced" bucket. One-row card —
                 the turns stepper + enable switch both sit in the header. */}
-            <div className={styles.sectionCard}>
-              <div className="section-title" style={{ marginBottom: 0 }}>
-                <span className="title-label">
-                  {intl.formatMessage({ id: 'benchmark.form.multiTurn' })}
-                  <Tooltip
-                    title={intl.formatMessage({
-                      id: 'benchmark.form.multiTurn.tips'
-                    })}
-                  >
-                    <QuestionCircleOutlined className="title-help" />
-                  </Tooltip>
-                </span>
-                <Flex align="center" gap={8}>
-                  {/* "turns" label + −/+ stepper in one bordered pill (dimmed
+            {!isImage && (
+              <div className={styles.sectionCard}>
+                <div className="section-title" style={{ marginBottom: 0 }}>
+                  <span className="title-label">
+                    {intl.formatMessage({ id: 'benchmark.form.multiTurn' })}
+                    <Tooltip
+                      title={intl.formatMessage({
+                        id: 'benchmark.form.multiTurn.tips'
+                      })}
+                    >
+                      <QuestionCircleOutlined className="title-help" />
+                    </Tooltip>
+                  </span>
+                  <Flex align="center" gap={8}>
+                    {/* "turns" label + −/+ stepper in one bordered pill (dimmed
                       when off), then the enable switch — mirrors the design. The
                       stepper is small so the row stays as short as a plain switch
                       card rather than towering over it. */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 2,
-                      border: '1px solid var(--ant-color-border)',
-                      borderRadius: 8,
-                      background: 'var(--ant-color-fill-quaternary)',
-                      padding: '0 2px 0 8px',
-                      opacity: multiTurnOn ? 1 : 0.5
-                    }}
-                  >
-                    <span
+                    <div
                       style={{
-                        fontSize: 12,
-                        color: 'var(--ant-color-text-tertiary)'
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 2,
+                        border: '1px solid var(--ant-color-border)',
+                        borderRadius: 8,
+                        background: 'var(--ant-color-fill-quaternary)',
+                        padding: '0 2px 0 8px',
+                        opacity: multiTurnOn ? 1 : 0.5
                       }}
                     >
-                      {intl.formatMessage({ id: 'benchmark.form.turns.unit' })}
-                    </span>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<MinusOutlined />}
-                      disabled={disabled || !multiTurnOn}
-                      onClick={handleTurnDown}
-                    />
-                    <Form.Item<FormData>
-                      name="turns"
-                      getValueProps={(value) => ({ value: value ?? 1 })}
-                      noStyle
-                    >
-                      <InputNumber
-                        // When off the field shows a disabled "1"; keep min at 1
-                        // then so antd doesn't flag it out-of-range (red). On =>
-                        // floor is 2 (1 turn == single-turn == off).
-                        min={multiTurnOn ? 2 : 1}
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--ant-color-text-tertiary)'
+                        }}
+                      >
+                        {intl.formatMessage({
+                          id: 'benchmark.form.turns.unit'
+                        })}
+                      </span>
+                      <Button
+                        type="text"
                         size="small"
-                        controls={false}
-                        variant="borderless"
+                        icon={<MinusOutlined />}
                         disabled={disabled || !multiTurnOn}
-                        style={{ width: 36, textAlign: 'center' }}
+                        onClick={handleTurnDown}
                       />
-                    </Form.Item>
-                    <Button
-                      type="text"
+                      <Form.Item<FormData>
+                        name="turns"
+                        getValueProps={(value) => ({ value: value ?? 1 })}
+                        noStyle
+                      >
+                        <InputNumber
+                          // When off the field shows a disabled "1"; keep min at 1
+                          // then so antd doesn't flag it out-of-range (red). On =>
+                          // floor is 2 (1 turn == single-turn == off).
+                          min={multiTurnOn ? 2 : 1}
+                          size="small"
+                          controls={false}
+                          variant="borderless"
+                          disabled={disabled || !multiTurnOn}
+                          style={{ width: 36, textAlign: 'center' }}
+                        />
+                      </Form.Item>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<PlusOutlined />}
+                        disabled={disabled || !multiTurnOn}
+                        onClick={handleTurnUp}
+                      />
+                    </div>
+                    <Switch
                       size="small"
-                      icon={<PlusOutlined />}
-                      disabled={disabled || !multiTurnOn}
-                      onClick={handleTurnUp}
+                      checked={multiTurnOn}
+                      disabled={disabled}
+                      onChange={handleMultiTurnToggle}
                     />
-                  </div>
-                  <Switch
-                    size="small"
-                    checked={multiTurnOn}
-                    disabled={disabled}
-                    onChange={handleMultiTurnToggle}
-                  />
-                </Flex>
+                  </Flex>
+                </div>
               </div>
-            </div>
+            )}
           </>
         </>
       )}
@@ -1868,7 +1900,7 @@ const RandomSettingsForm: React.FC<{
           key: 'dataset',
           label: groupLabel('dataset', 'benchmark.form.group.dataset'),
           forceRender: true,
-          children: datasetContent
+          children: <div className={styles.groupBody}>{datasetContent}</div>
         },
         ...(showSLO
           ? [
@@ -1876,7 +1908,7 @@ const RandomSettingsForm: React.FC<{
                 key: 'slo',
                 label: groupLabel('slo', 'benchmark.form.group.slo'),
                 forceRender: true,
-                children: sloContent
+                children: <div className={styles.groupBody}>{sloContent}</div>
               }
             ]
           : []),
@@ -1884,13 +1916,15 @@ const RandomSettingsForm: React.FC<{
           key: 'load',
           label: groupLabel('load', 'benchmark.form.group.load'),
           forceRender: true,
-          children: loadContent
+          children: <div className={styles.groupBody}>{loadContent}</div>
         },
         {
           key: 'execution',
           label: groupLabel('execution', 'benchmark.form.group.execution'),
           forceRender: true,
-          children: executionLimitsContent
+          children: (
+            <div className={styles.groupBody}>{executionLimitsContent}</div>
+          )
         }
       ]}
     ></CollapsePanel>

@@ -1,3 +1,4 @@
+import type { BenchmarkImageDataset } from './image-dataset';
 import {
   PrefixBucket,
   StageRow,
@@ -92,6 +93,29 @@ export interface Snapshot {
   workers: Record<string, WorkerData>;
   gpus: Record<string, GPUData>;
 }
+export interface BenchmarkModalityStats {
+  request_total?: number | null;
+  request_successful?: number | null;
+  request_errored?: number | null;
+  request_incomplete?: number | null;
+  requests_per_second_mean?: number | null;
+  time_to_first_token_mean?: number | null;
+  time_to_first_token_p50?: number | null;
+  time_to_first_token_p95?: number | null;
+  time_to_first_token_p99?: number | null;
+  request_latency_mean?: number | null;
+  request_latency_p50?: number | null;
+  request_latency_p95?: number | null;
+  request_latency_p99?: number | null;
+  image_count?: number | null;
+  image_pixels?: number | null;
+  image_bytes?: number | null;
+}
+
+export type BenchmarkRequestModalities = Partial<
+  Record<'image' | 'text', BenchmarkModalityStats>
+>;
+
 export interface BenchmarkDetail {
   run_id?: string | null;
   target_mode?: 'model_instance' | 'route' | null;
@@ -116,9 +140,12 @@ export interface BenchmarkDetail {
   cooldown?: number;
   profile: string;
   dataset_seed: number;
+  dataset_seed_increment?: boolean | null;
   raw_metrics: {
     benchmarks: Array<{
       metrics: Record<string, any>;
+      request_modalities?: BenchmarkRequestModalities;
+      image_workload?: { seed?: number; generator_version?: string };
     }>;
     [key: string]: any;
   };
@@ -196,6 +223,7 @@ export interface BenchmarkDetail {
   description: string;
   labels: Record<string, any>;
   dataset_name: string;
+  dataset_image?: BenchmarkImageDataset | null;
   dataset_input_tokens: number | null;
   dataset_output_tokens: number | null;
   cluster_id: number;

@@ -93,6 +93,23 @@ mock.module('antd', {
     Flex: element,
     Space: element,
     Button: button,
+    Typography: { Text: element },
+    Segmented: ({ options, onChange, 'aria-label': label }: any) =>
+      createElement(
+        'div',
+        { role: 'group', 'aria-label': label },
+        options.map(({ value, label }: { value: string; label: string }) =>
+          createElement(
+            'button',
+            {
+              key: value,
+              'data-modality': value,
+              onClick: () => onChange(value)
+            },
+            label
+          )
+        )
+      ),
     Tooltip: ({ children, title }: any) =>
       createElement('span', { 'data-tooltip': title }, children)
   }
@@ -107,7 +124,11 @@ mock.module('antd-style', {
 });
 mock.module('@umijs/max', {
   namedExports: {
-    useIntl: () => ({ formatMessage: ({ id }: any) => translations[id] || id })
+    useIntl: () => ({
+      formatMessage: ({ id }: any) => translations[id] || id,
+      formatNumber: (number: number, options: Intl.NumberFormatOptions) =>
+        Intl.NumberFormat('en-US', options).format(number)
+    })
   }
 });
 mock.module(new URL('../../../../../config/index.ts', import.meta.url).href, {
@@ -143,6 +164,27 @@ test('sampling cancellations remain visible without an error status', () => {
   assert.match(content, /11\s*Sampling cancellations/);
   assert.equal(dom.window.document.querySelectorAll('.meta-status').length, 0);
   dom.window.close();
+});
+
+test('identifies a measured text-only image benchmark stage in the All view', () => {
+  detail = { dataset_name: 'SyntheticImageText' };
+  const render = (imageRequests?: number, textRequests = 6) =>
+    renderToStaticMarkup(
+      createElement(MetricsResult, {
+        data: {
+          raw_metrics: {
+            request_modalities: {
+              image: { request_total: imageRequests },
+              text: { request_total: textRequests }
+            }
+          }
+        }
+      })
+    );
+  assert.match(render(0), /This stage sent only text requests/);
+  assert.doesNotMatch(render(), /This stage sent only text requests/);
+  assert.doesNotMatch(render(2), /This stage sent only text requests/);
+  assert.doesNotMatch(render(0, 0), /This stage sent only text requests/);
 });
 
 const allHeaders = [
@@ -647,3 +689,74 @@ for (const rate of [0.5, 0.01, 0.001, 1.2345]) {
     }
   });
 }
+
+test('filtering a recorded image workload never borrows aggregate statistics', async () => {
+  const data = recorded();
+  detail = { load_type: 'fixed_rate', dataset_name: 'SyntheticImageText' };
+  const tracked = {
+    ...data.raw_metrics.benchmarks[0],
+    request_modalities: {
+      image: {
+        request_total: 6,
+        request_successful: 5,
+        request_errored: 1,
+        requests_per_second_mean: 2.25,
+        time_to_first_token_p50: 61,
+        time_to_first_token_p95: 73,
+        request_latency_p95: 0.8,
+        image_count: 12,
+        image_bytes: 8192
+      },
+      text: { request_total: 0, request_successful: 0 }
+    }
+  };
+  data.raw_metrics.benchmarks[0] = tracked;
+  const dom = new JSDOM('<!doctype html><div id="root"></div>');
+  const oldWindow = globalThis.window;
+  const oldDocument = globalThis.document;
+  const oldAct = (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    IS_REACT_ACT_ENVIRONMENT: true
+  });
+  const { createRoot } = await import('react-dom/client');
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  const doc = dom.window.document;
+  const click = (name: string) =>
+    act(async () =>
+      (
+        doc.querySelector(`[data-modality="${name}"]`) as HTMLButtonElement
+      ).click()
+    );
+  try {
+    await act(async () => root.render(createElement(MetricsResult, { data })));
+    assert.equal(values(doc, 'load', 'requests')[0], '20.09');
+    await click('image');
+    assert.equal(values(doc, 'load', 'requests')[0], '2.25');
+    assert.equal(values(doc, 'load', 'input')[0], '-');
+    assert.equal(values(doc, 'latency', 'ttft')[4], '61');
+    assert.equal(values(doc, 'latency', 'ttft').at(-2), '73');
+    assert.equal(values(doc, 'latency', 'latency').at(-2), '0.8');
+    assert.match(
+      doc.querySelector('.stage-meta')?.textContent || '',
+      /5 \/ 6.*83.3%.*8,192/
+    );
+    await click('text');
+    assert.match(
+      doc.body.textContent || '',
+      /This stage has no requests of this type/
+    );
+    assert.equal(doc.querySelector('.latency-table'), null);
+    await click('all');
+    assert.equal(values(doc, 'load', 'requests')[0], '20.09');
+  } finally {
+    await act(async () => root.unmount());
+    Object.assign(globalThis, {
+      window: oldWindow,
+      document: oldDocument,
+      IS_REACT_ACT_ENVIRONMENT: oldAct
+    });
+    dom.window.close();
+  }
+});

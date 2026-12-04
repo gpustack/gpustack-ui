@@ -22,9 +22,11 @@ import {
   canOmitMetricGroup
 } from '@/pages/llmodels/detail/utils/metric-state';
 import { hasMetricSamples } from '@/pages/llmodels/detail/utils/metrics';
+import { encoderMetricKeys } from '@/pages/llmodels/detail/utils/monitoring-roles';
 import { orderMonitoringSections } from '@/pages/llmodels/detail/utils/monitoring-sections';
 import { monitoringObservationGroups } from '@/pages/llmodels/detail/utils/observation-visibility';
 import type { PDCacheFeatures } from '@/pages/llmodels/detail/utils/pd-cache-features';
+import { pdRoleMetric } from '@/pages/llmodels/detail/utils/pd-metrics';
 import { gpuDeviceLabel } from '@/pages/llmodels/detail/utils/resources';
 import { scrollWhenSectionSettles } from '@/pages/llmodels/detail/utils/section-navigation';
 import { withTokenTotal } from '@/pages/llmodels/detail/utils/token-throughput';
@@ -61,6 +63,7 @@ import { MonitoringNotice } from './stage-observations';
 
 interface Props {
   benchmarkId?: number;
+  snapshotHasEncoder?: boolean;
   data: BenchmarkMonitoringData;
   range: BenchmarkTimeRange | null;
   bands: {
@@ -120,6 +123,7 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
   function MonitoringCharts(
     {
       benchmarkId,
+      snapshotHasEncoder,
       data,
       range,
       bands,
@@ -201,11 +205,16 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
       return () => observer.disconnect();
     }, [unavailableIdentity]);
     const instances = context?.instances || [];
-    const knownPD = instances.length
-      ? instances.some((instance) =>
-          ['prefill', 'decode', 'router'].includes(instance.role || '')
-        )
-      : undefined;
+    const showEncoder = instances.length
+      ? instances.some(({ role }) => role === 'encoder')
+      : snapshotHasEncoder === true;
+    const knownPD =
+      showEncoder ||
+      (instances.length
+        ? instances.some((instance) =>
+            ['prefill', 'decode', 'router'].includes(instance.role || '')
+          )
+        : undefined);
     const {
       expanded,
       setExpanded,
@@ -242,10 +251,13 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
       backend,
       cacheFeatures
     );
+    if (showEncoder) groups.encoder = [...encoderMetricKeys];
     const allMetrics = { ...runtime, ...resources };
     const visible = (key: string) =>
-      (key !== 'service' || !!groups.service) &&
-      !canOmitMetricGroup(groups[key] || [], allMetrics);
+      key === 'encoder'
+        ? showEncoder
+        : (key !== 'service' || !!groups.service) &&
+          !canOmitMetricGroup(groups[key] || [], allMetrics);
     const latencyMetrics = ['ttft', 'tpot', 'itl'].filter(
       (key) => !canOmitMetric(runtime[key])
     );
@@ -648,11 +660,44 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
         )
       }
     ];
+    const encoderCharts = showEncoder
+      ? encoderMetricKeys.flatMap((key) => {
+          const metric = pdRoleMetric(runtime[key], 'encoder');
+          return metric && !canOmitMetric(metric)
+            ? [chart(key, metric, undefined, { source: m('encoder.title') })]
+            : [];
+        })
+      : [];
+    const encoderSection = showEncoder && (
+      <MonitoringSectionCard
+        sectionKey="encoder"
+        id="benchmark-monitor-encoder"
+        title={m('encoder.title')}
+        help={m('encoder.help')}
+        expanded={expanded.includes('encoder')}
+        onToggle={(open) =>
+          changeExpanded((keys) =>
+            open
+              ? [...new Set([...keys, 'encoder'])]
+              : keys.filter((key) => key !== 'encoder')
+          )
+        }
+      >
+        {encoderCharts.length > 0 ? (
+          <Row gutter={[16, 16]}>{encoderCharts}</Row>
+        ) : (
+          <Typography.Text type="secondary">
+            {m('encoder.noMetrics')}
+          </Typography.Text>
+        )}
+      </MonitoringSectionCard>
+    );
     const pdContent = !waitingForRuntime && (
       <PDMonitoringContent
         sectionComponent={MonitoringSectionCard}
         metrics={runtime}
         instances={instances}
+        afterPools={encoderSection}
         view={view}
         onViewChange={onViewChange}
         backend={backend}
@@ -693,6 +738,7 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
         ? [
             { key: 'service', label: m('pd.serviceExperience') },
             { key: 'pools', label: m('pd.rolePools') },
+            { key: 'encoder', label: m('encoder.title') },
             { key: 'pd', label: m('pd.handoff') },
             ...sections
           ].filter((section) => visible(section.key))
@@ -725,11 +771,7 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
       </Popover>
     );
     const viewModeControl = (
-      <Flex
-        gap={8}
-        align="center"
-        onClick={(event) => event.stopPropagation()}
-      >
+      <Flex gap={8} align="center" onClick={(event) => event.stopPropagation()}>
         <Typography.Text
           type="secondary"
           style={{ fontSize: 'var(--font-size-small)', whiteSpace: 'nowrap' }}
@@ -846,10 +888,18 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
             >
               {navigation.length > 1 && (
                 <Flex className={navStyles.links} align="center" gap={8}>
-                  <Typography.Text type="secondary" className={navStyles.prefix}>
+                  <Typography.Text
+                    type="secondary"
+                    className={navStyles.prefix}
+                  >
                     {m('jumpTo')}
                   </Typography.Text>
-                  <Flex className={navStyles.sections} align="center" gap={6} wrap>
+                  <Flex
+                    className={navStyles.sections}
+                    align="center"
+                    gap={6}
+                    wrap
+                  >
                     {navigation.map((section) => {
                       const active = resolvedActiveKey === section.key;
                       return (
@@ -901,6 +951,7 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
             </Typography.Text>
           )}
           {pd && pdContent}
+          {waitingForRuntime && encoderSection}
           {sections.map((section) => (
             <MonitoringSectionCard
               key={section.key}

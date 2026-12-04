@@ -285,3 +285,72 @@ test('monolithic deployments still ignore top-level replicas and flag parameter 
     true
   );
 });
+
+test('explicitly clearing env or worker_selector to null is detected while omitted keys fall back', () => {
+  const pdOriginal = basePDOriginal();
+  const pdLive = livePDForm(pdOriginal, { prefillReplicas: 2 });
+
+  // Clearing PD deployment env to null or {} must trigger recreation warning.
+  for (const clearedEnv of [null, {}]) {
+    assert.equal(
+      hasRecreateRelevantChanges({
+        currentValues: { ...pdLive.currentValues, env: clearedEnv },
+        allStoreValues: { ...pdLive.allStoreValues, env: clearedEnv },
+        originalValues: pdOriginal
+      }),
+      true
+    );
+  }
+
+  // Omitting an unregistered env key falls back to original without false positive.
+  const pdWithoutEnv: Record<string, any> = { ...pdLive.currentValues };
+  delete pdWithoutEnv.env;
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: pdWithoutEnv,
+      allStoreValues: pdLive.allStoreValues,
+      originalValues: pdOriginal
+    }),
+    false
+  );
+
+  const monoOriginal = {
+    name: 'qwen3-0.6b',
+    backend: 'vLLM',
+    replicas: 1,
+    scheduleType: 'auto',
+    worker_selector: { zone: 'a' },
+    env: { FOO: 'bar' }
+  };
+
+  // Clearing worker_selector or env to null must trigger recreation warning.
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: { ...monoOriginal, worker_selector: null },
+      originalValues: monoOriginal
+    }),
+    true
+  );
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: { ...monoOriginal, env: null },
+      originalValues: monoOriginal
+    }),
+    true
+  );
+
+  // Manual monolithic clearing env to null also triggers recreation warning.
+  const manualOriginal = {
+    ...monoOriginal,
+    scheduleType: 'manual',
+    worker_selector: null,
+    gpu_selector: { gpu_ids: [['worker-a', 'gpu-0']], gpus_per_replica: 1 }
+  };
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: { ...manualOriginal, env: null },
+      originalValues: manualOriginal
+    }),
+    true
+  );
+});

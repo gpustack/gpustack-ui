@@ -47,6 +47,8 @@ interface RolesProps {
   mode?: PDMode;
   /** The selected mode's name, for the `custom` exclusions. */
   modeName?: string | null;
+  /** Whether role scheduling should seed from legacy model-level selectors. */
+  seedSchedulingFromModel?: boolean;
 }
 
 /**
@@ -62,7 +64,13 @@ interface RolesProps {
  * its submit value from *registered* fields, so an unregistered `roles` path
  * cannot reach the payload.
  */
-const Roles: React.FC<RolesProps> = ({ enabled, mode, modeName, pdBody }) => {
+const Roles: React.FC<RolesProps> = ({
+  enabled,
+  mode,
+  modeName,
+  pdBody,
+  seedSchedulingFromModel = true
+}) => {
   const intl = useIntl();
   const { styles } = useStyles();
   const form = Form.useFormInstance();
@@ -187,6 +195,7 @@ const Roles: React.FC<RolesProps> = ({ enabled, mode, modeName, pdBody }) => {
               index={index}
               cacheDisabledReason={cacheDisabledReason}
               injection={mode?.roles?.[role.name]}
+              seedSchedulingFromModel={seedSchedulingFromModel}
             ></RoleForm>
           )}
         </div>

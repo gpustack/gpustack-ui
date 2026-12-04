@@ -207,7 +207,7 @@ test('detail instance actions preserve the actual row for log downloads and Graf
   assert.equal(grafana[0], rows[0]);
 });
 
-test('Router shows only its explicit role declaration and never an inherited engine or ambiguous instance version', () => {
+test('Router shows its reported inherited engine separately from a declared Router version', () => {
   model = {
     backend: 'vLLM',
     backend_version: '0.33.0',
@@ -218,7 +218,7 @@ test('Router shows only its explicit role declaration and never an inherited eng
     (column: any) => column.dataIndex === 'backend'
   );
   const router = { role: 'router', backend: 'vLLM', backend_version: '0.33.0' };
-  assert.equal(backend.render(null, router), 'Router');
+  assert.equal(backend.render(null, router), 'Router (vLLM 0.33.0)');
   model.roles[0] = {
     name: 'router',
     backend: 'declared-router',
@@ -264,4 +264,59 @@ test('Prefill and Decode retain ordinary role/model backend inheritance', () => 
     }),
     'reported-engine 2.0'
   );
+});
+
+test('instance launch image takes precedence over the current custom image setting', () => {
+  model = {
+    roles: [
+      { name: 'router', backend: 'Custom', image_name: 'example/configured:v2' }
+    ]
+  };
+  renderToStaticMarkup(createElement(InstancesTab));
+  const backend = table.columns.find(
+    (column: any) => column.dataIndex === 'backend'
+  );
+  const rendered = (instance: any) =>
+    renderToStaticMarkup(
+      createElement('div', null, backend.render(null, instance))
+    );
+  const actual = rendered({ role: 'router', image_name: 'example/running:v1' });
+  assert.match(actual, /example\/running:v1/);
+  assert.doesNotMatch(actual, /example\/configured:v2/);
+  const configured = rendered({ role: 'router' });
+  assert.match(configured, /example\/configured:v2/);
+  assert.match(configured, /modelMonitoring\.configuredImage/);
+});
+
+test('a running Router reports the backend and image of its bound revision', () => {
+  model = {
+    roles: [
+      {
+        name: 'router',
+        backend: 'next-router',
+        backend_version: '2.0',
+        image_name: 'example/next-router:2.0'
+      }
+    ]
+  };
+  renderToStaticMarkup(createElement(InstancesTab));
+  const backend = table.columns.find(
+    (column: any) => column.dataIndex === 'backend'
+  );
+  const rendered = renderToStaticMarkup(
+    createElement(
+      'div',
+      null,
+      backend.render(null, {
+        role: 'router',
+        pd_revision_id: 17,
+        backend: 'vLLM Router',
+        backend_version: '0.1.17',
+        image_name: 'example/running-router:0.1.17'
+      })
+    )
+  );
+  assert.match(rendered, /Router \(vLLM Router 0\.1\.17\)/);
+  assert.match(rendered, /example\/running-router:0\.1\.17/);
+  assert.doesNotMatch(rendered, /next-router/);
 });

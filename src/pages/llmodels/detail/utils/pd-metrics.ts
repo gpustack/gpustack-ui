@@ -11,7 +11,7 @@ export type PDRole = 'prefill' | 'decode' | 'router';
 // the selected engine has no data, and never average already-computed quantiles.
 export const pdRoleMetric = (
   metric: ModelMetric | undefined,
-  role: PDRole
+  role: PDRole | 'encoder' | 'kv-conductor'
 ): ModelMetric | undefined => {
   if (!metric) return undefined;
   const matches = (item: {
@@ -125,7 +125,8 @@ export const pdPrefillPrimaryKey = (
 export const pdObservationGroups = (
   metrics: Record<string, ModelMetric>,
   backend = '',
-  cacheFeatures?: PDCacheFeatures
+  cacheFeatures?: PDCacheFeatures,
+  showRouterTiming = false
 ) => {
   const cacheVisible = (key: string, feature: 'prefix' | 'external') =>
     pdCacheHasObservations(metrics[key]) ||
@@ -152,6 +153,11 @@ export const pdObservationGroups = (
     pools: [
       'router_requests',
       'router_health',
+      ...(showRouterTiming && metrics.router_request_duration
+        ? ['router_request_duration']
+        : []),
+      ...(metrics.router_endpoint_inflight ? ['router_endpoint_inflight'] : []),
+      ...(metrics.router_endpoint_load ? ['router_endpoint_load'] : []),
       'input_tokens',
       'output_tokens',
       'running_requests',

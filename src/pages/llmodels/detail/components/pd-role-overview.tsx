@@ -10,11 +10,20 @@ import { createStyles } from 'antd-style';
 import { Fragment } from 'react';
 import { useDetail } from '../config/context';
 import { displayMetricValue } from '../utils/metrics';
+import {
+  hasMonitoringRole,
+  monitoringRoleName
+} from '../utils/monitoring-roles';
 import { pdMetricValue, pdRoleMetric } from '../utils/pd-metrics';
 import HelpTooltip from './help-tooltip';
 
-const ROLE_NAMES = ['router', 'prefill', 'decode'] as const;
-const roleName = (role: string) => role[0].toUpperCase() + role.slice(1);
+const ROLE_NAMES = [
+  'router',
+  'encoder',
+  'prefill',
+  'decode',
+  'kv-conductor'
+] as const;
 
 const useStyles = createStyles(({ css }) => ({
   strip: css`
@@ -43,16 +52,21 @@ const PDRoleOverview = ({
   variant?: 'overview' | 'monitoring' | 'table';
 }) => {
   const { styles } = useStyles();
-  const { model, instances, runtime, resources, changeScope, setTab } =
-    useDetail();
+  const {
+    model,
+    instances,
+    runtime,
+    resources,
+    changeScope,
+    setTab,
+    openMonitoringSection
+  } = useDetail();
   const intl = useIntl();
   const t = (key: string) =>
     intl.formatMessage({ id: `modelMonitoring.${key}` });
   const metrics = runtime.data?.metrics || {};
-  const rows = ROLE_NAMES.filter(
-    (role) =>
-      model.data?.roles?.some((item) => item.name === role) ||
-      instances.data?.some((instance) => instance.role === role)
+  const rows = ROLE_NAMES.filter((role) =>
+    hasMonitoringRole(role, model.data, instances.data)
   ).map((role) => {
     const members = (instances.data || []).filter(
       (instance) => instance.role === role
@@ -83,15 +97,25 @@ const PDRoleOverview = ({
         ]
           .filter(Boolean)
           .join(' · ') || '—',
-      responsibility: t(`pd.${role}Responsibility`),
+      responsibility: t(
+        role === 'kv-conductor'
+          ? 'pd.kvConductorResponsibility'
+          : `pd.${role}Responsibility`
+      ),
       waiting: pdMetricValue(
-        pdRoleMetric(metrics.waiting_requests, role),
+        pdRoleMetric(
+          role === 'encoder'
+            ? metrics.encoder_pending_requests
+            : metrics.waiting_requests,
+          role
+        ),
         'sum'
       ),
       kv: pdMetricValue(pdRoleMetric(metrics.kv_usage, role), 'max')
     };
   });
   const hasRouter = rows.some((row) => row.role === 'router');
+  const multipleRoles = rows.length > 3;
   const title = t('pd.roleInstances');
   return variant === 'table' ? (
     <Flex
@@ -112,7 +136,9 @@ const PDRoleOverview = ({
             minWidth: 300,
             render: (role: string, row: (typeof rows)[number]) => (
               <Flex vertical gap={4}>
-                <Typography.Text strong>{roleName(role)}</Typography.Text>
+                <Typography.Text strong>
+                  {monitoringRoleName(role)}
+                </Typography.Text>
                 <Button
                   type="link"
                   size="small"
@@ -124,7 +150,7 @@ const PDRoleOverview = ({
                   }}
                   onClick={() => {
                     changeScope({
-                      role: row.role as 'router' | 'prefill' | 'decode',
+                      role: row.role,
                       instanceIds: []
                     });
                     setTab('instances');
@@ -182,18 +208,30 @@ const PDRoleOverview = ({
             )}
             <Col
               xs={24}
-              sm={hasRouter ? 8 : 12}
+              sm={multipleRoles ? 6 : hasRouter ? 8 : 12}
               lg={{ span: 24, flex: '1 1 0px' }}
               data-pd-role={row.role}
             >
               <Flex vertical gap={8} className={styles.node}>
                 <Flex align="center" gap={8} wrap>
                   <Flex align="center" gap={4}>
-                    <Typography.Text strong>
-                      {roleName(row.role)}
-                    </Typography.Text>
+                    {variant === 'monitoring' &&
+                    (row.role === 'encoder' || row.role === 'kv-conductor') ? (
+                      <Button
+                        type="link"
+                        size="small"
+                        style={{ height: 'auto', padding: 0 }}
+                        onClick={() => openMonitoringSection(row.role)}
+                      >
+                        {monitoringRoleName(row.role)}
+                      </Button>
+                    ) : (
+                      <Typography.Text strong>
+                        {monitoringRoleName(row.role)}
+                      </Typography.Text>
+                    )}
                     <HelpTooltip
-                      label={`${roleName(row.role)} · ${t('pd.roleResponsibilities')}`}
+                      label={`${monitoringRoleName(row.role)} · ${t('pd.roleResponsibilities')}`}
                       content={row.responsibility}
                     />
                   </Flex>
@@ -209,7 +247,15 @@ const PDRoleOverview = ({
                 >
                   {row.resources}
                 </Typography.Text>
-                {row.role !== 'router' && (
+                {row.role === 'encoder' && row.waiting != null && (
+                  <Typography.Text className={styles.detail}>
+                    {t('metric.encoder_pending_requests')}{' '}
+                    <strong>
+                      {displayMetricValue(row.waiting, 'requests')}
+                    </strong>
+                  </Typography.Text>
+                )}
+                {(row.role === 'prefill' || row.role === 'decode') && (
                   <Flex gap={12} wrap>
                     <Typography.Text className={styles.detail}>
                       {t('metric.waiting_requests')}{' '}

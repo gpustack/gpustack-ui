@@ -1,4 +1,48 @@
 export default {
+  'modelMonitoring.actualRunning': 'Çalışan yapılandırma',
+  'modelMonitoring.pdNoRunningPlan':
+    'Şu anda görüntülenebilecek çalışan bir PD planı yok.',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    'Seçilen zaman aralığındaki görüntü işleme isteklerini ve aşama gecikmelerini gösterir. Her aşamanın yüzdelikleri ayrı hesaplanır.',
+  'modelMonitoring.encoder.noMetrics':
+    'Seçilen zaman aralığında Encoder metriği yok.',
+  'modelMonitoring.metric.encoder_requests': 'Kodlama isteği hızı',
+  'modelMonitoring.metric.encoder_pending_requests':
+    'Bekleyen kodlama istekleri',
+  'modelMonitoring.metric.encoder_queue_wait': 'Encoder kuyruk bekleme süresi',
+  'modelMonitoring.metric.encoder_preprocess': 'Görüntü ön işleme süresi',
+  'modelMonitoring.metric.encoder_forward': 'Encoder model hesaplama süresi',
+  'modelMonitoring.metric.encoder_transfer': 'Encoder → Prefill aktarım süresi',
+  'modelMonitoring.metric.encoder_e2e': 'Encoder istek gecikmesi',
+  'modelMonitoring.metric.encoder_cache_hit_rate':
+    'Görüntü önbelleği isabet oranı',
+  'modelMonitoring.pd.kvConductorResponsibility':
+    'Prefill tarafından yayımlanan KV olaylarını dizine ekler',
+  'modelMonitoring.pd.routerInflight': 'İşlemdeki istekler',
+  'modelMonitoring.pd.dpRank': 'DP sırası',
+  'modelMonitoring.pd.routerLoad': 'Yük puanı',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    'Sağlık durumu ve Prefill kayıtları en son anlık görüntüden alınır. Dizin grafiği seçilen zaman aralığını kullanır.',
+  'modelMonitoring.kvConductor.sampledAt': 'Ölçüm zamanı',
+  'modelMonitoring.kvConductor.registeredPrefills': 'Kayıtlı Prefill örnekleri',
+  'modelMonitoring.kvConductor.registeredDP': 'Kayıtlı DP sıraları',
+  'modelMonitoring.kvConductor.indexBlocks': 'Dizine eklenen KV blokları',
+  'modelMonitoring.kvConductor.status.stale': 'Eski ölçüm',
+  'modelMonitoring.kvConductor.status.unavailable': 'Ölçüm kullanılamıyor',
+  'modelMonitoring.kvConductor.noInstances': 'KV Conductor örneği yok.',
+  'modelMonitoring.kvConductor.indexHistory': 'KV dizininin boyutu',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    'Her ölçümde dizine eklenmiş KV bloklarının sayısıdır. Toplu görünüm, Conductor örneklerinden alınan değerleri toplar.',
+  'modelMonitoring.kvConductor.publishers': 'Prefill yayıncıları',
+  'modelMonitoring.kvConductor.prefillInstance': 'Prefill örneği',
+  'modelMonitoring.kvConductor.eventEndpoint': 'KV olay uç noktası',
+  'modelMonitoring.kvConductor.registration': 'Kayıt durumu',
+  'modelMonitoring.kvConductor.registration.registered': 'Kayıtlı',
+  'modelMonitoring.kvConductor.registration.unregistered': 'Kayıtlı değil',
+  'modelMonitoring.kvConductor.noPublishers': 'Prefill yayıncısı bilgisi yok.',
+  'modelMonitoring.pd.encoderResponsibility': 'Görüntü girdilerini kodlar',
   'modelMonitoring.latencyStatistics': 'Gecikme istatistikleri',
   'modelMonitoring.latencyStatisticsHelp':
     'Tüm izleme gecikme grafikleri için bir veya daha fazla istatistik seçin; örnek görünümüne de uygulanır. En az biri seçili kalır. Yalnızca Avg destekleyen ölçümler Avg olarak kalır. Kaydedilen veri değişmez.',
@@ -162,6 +206,8 @@ export default {
   'modelMonitoring.device': 'GPU device',
   'modelMonitoring.scope': 'Scope',
   'modelMonitoring.source': 'Source',
+  'modelMonitoring.launchImage': 'Başlatma imajı',
+  'modelMonitoring.configuredImage': 'Yapılandırılan imaj',
   'modelMonitoring.backend': 'Backend',
   'modelMonitoring.cluster': 'Cluster',
   'modelMonitoring.deploymentCluster': 'Dağıtım kümesi',

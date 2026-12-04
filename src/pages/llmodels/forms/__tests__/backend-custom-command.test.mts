@@ -297,3 +297,80 @@ test('custom image selection stays local to its role', async () => {
     await act(async () => root.unmount());
   }
 });
+
+test('changing the deployment backend asks before replacing saved settings', async () => {
+  const root = createRoot(document.getElementById('root')!);
+  const formRef = createRef<FormInstance>();
+  const onBackendChange = mock.fn();
+  const initialValues = {
+    backend: 'vLLM',
+    backend_parameters: ['--gpu-memory-utilization 0.4'],
+    env: { USER_ENV: 'kept until accepted' }
+  };
+  const Harness = () => {
+    const [form] = Form.useForm();
+    return createElement(
+      Form,
+      { form, ref: formRef, initialValues },
+      createElement(
+        FormContext.Provider,
+        {
+          value: {
+            action: 'edit',
+            backendOptions: [],
+            flatBackendOptions: [],
+            onBackendChange,
+            setImageModePicked: empty
+          } as any
+        },
+        createElement(BackendFields)
+      )
+    );
+  };
+  const choose = async () =>
+    act(async () =>
+      selectChanges.get('models.form.backend')!('SGLang', {
+        default_env: { NEXT_ENV: 'new' }
+      })
+    );
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    const form = formRef.current!;
+    await choose();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    assert.match(
+      dialog?.textContent || '',
+      /models\.form\.backendSwitch\.description/
+    );
+    assert.equal(form.getFieldValue('backend'), 'vLLM');
+    assert.deepEqual(form.getFieldValue('env'), initialValues.env);
+    assert.deepEqual(
+      form.getFieldValue('backend_parameters'),
+      initialValues.backend_parameters
+    );
+    assert.equal(onBackendChange.mock.callCount(), 0);
+
+    await act(async () =>
+      dialog
+        .querySelector<HTMLButtonElement>('button:not(.ant-btn-primary)')!
+        .click()
+    );
+    assert.equal(form.getFieldValue('backend'), 'vLLM');
+    assert.deepEqual(form.getFieldValue('env'), initialValues.env);
+
+    await choose();
+    const confirmation = Array.from(
+      document.querySelectorAll('[role="dialog"]')
+    ).at(-1)!;
+    await act(async () =>
+      confirmation
+        .querySelector<HTMLButtonElement>('button.ant-btn-primary')!
+        .click()
+    );
+    assert.equal(form.getFieldValue('backend'), 'SGLang');
+    assert.deepEqual(form.getFieldValue('env'), { NEXT_ENV: 'new' });
+    assert.equal(onBackendChange.mock.callCount(), 1);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

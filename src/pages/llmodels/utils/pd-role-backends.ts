@@ -1,5 +1,21 @@
 import type { PDModeResolution, RoleSpec } from '../config/types';
 
+export const officialVLLMRouter = {
+  backend: 'vLLM Router',
+  image_name: 'vllm/vllm-router:v0.1.17',
+  backend_version: null,
+  run_command: null
+} as const;
+
+export const isOfficialVLLMRouter = (role?: Partial<RoleSpec>) =>
+  role?.backend === officialVLLMRouter.backend &&
+  role.image_name === officialVLLMRouter.image_name &&
+  !role.backend_version &&
+  !role.run_command;
+
+export const isGPUDeploymentRole = (name: string) =>
+  ['encoder', 'prefill', 'decode'].includes(name);
+
 interface DeploymentBackend {
   backend?: string | null;
   backend_version?: string | null;
@@ -12,7 +28,7 @@ export const pdEngineConfigs = (
   deployment: DeploymentBackend
 ) =>
   (roles || [])
-    .filter((role) => role.name === 'prefill' || role.name === 'decode')
+    .filter((role) => isGPUDeploymentRole(role.name))
     .map((role) => {
       const independent = !!role.backend?.trim();
       return {

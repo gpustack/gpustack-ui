@@ -2,17 +2,23 @@ import { InputNumber, useAppUtils } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form, Input } from 'antd';
 import React from 'react';
-import { OverrideGroupMap } from '../../config';
-import { PDMode, PDRoleInjection } from '../../config/types';
+import type { PDResolvedRole } from '../../apis/pd-deployments';
+import { OverrideGroupMap, RoleValueMap } from '../../config';
+import { useFormContext } from '../../config/form-context';
+import { PDMode, PDRoleInjection, RoleSpec } from '../../config/types';
 import BackendParametersList from '../backend-parameters-list';
 import ScheduleTypeForm from '../schedule-type';
 import SpeculativeDecode from '../speculative-decode';
 import OverrideSection from './override-section';
-import { reseedRoleInjection } from './reseed-injection';
+import {
+  flagLines,
+  parameterDefaults,
+  reseedRoleInjection
+} from './reseed-injection';
 import RoleBackend from './role-backend';
 import RoleEnvironment, { RoleEnvironmentMode } from './role-environment';
 import RoleKVCache from './role-kv-cache';
-import SystemManaged, { LockedRow, flagLines } from './system-managed';
+import SystemManaged from './system-managed';
 
 interface RoleFormProps {
   mode?: PDMode;
@@ -21,8 +27,10 @@ interface RoleFormProps {
   index: number;
   /** Reason this role cannot configure a cache; from the pd mode. */
   cacheDisabledReason?: string;
-  /** What the mode injects into this role — `mode.roles[<name>]`. Read-only. */
+  /** What the mode injects into this role. */
   injection?: PDRoleInjection;
+  resolved?: PDResolvedRole;
+  versionedDefaults?: boolean;
 }
 
 /**
@@ -40,77 +48,42 @@ const RoleForm: React.FC<RoleFormProps> = ({
   cacheDisabledReason,
   injection,
   mode,
-  role
+  role,
+  resolved,
+  versionedDefaults
 }) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
   const { getRuleMessage } = useAppUtils();
 
-  // What the mode writes into this role, grouped by the field of the form the
-  // user would otherwise have typed it into — NOT by the route it arrives by.
-  //
-  // 🔴 That is the change. These used to be four blocks named after the
-  // mechanism («KV 连接器», «引擎参数», «环境变量», «宿主机挂载») sitting above
-  // an unrelated pair of inputs, so the same concept appeared twice under two
-  // different names and nothing said the two lists were one list. Now the
-  // injected backend parameters sit under «后端参数» and the injected env under
-  // «环境变量», directly above the user's own — which is how the engine
-  // receives them.
-  //
-  // The connector is one row, not a flattened key tree: it reaches the engine
-  // as a single `--kv-transfer-config` JSON blob, and showing it as
-  // `kv_connector=…` plus six dotted siblings invited the reader to look for
-  // six flags that do not exist.
-  //
-  // Port bands are deliberately not a group of their own. Every band is
-  // referenced by an arg or an env entry as `{{ports.<name>}}`, which is where
-  // a reader meets it in the form the engine actually sees.
-  //
-  // Not conditional on the parameters override switch. The injection happens
-  // either way — `_pd_injection()` keys off the role alone — so a block that
-  // disappeared on "custom" would say the user had taken these over, and the
-  // first thing they would do is re-add flags the engine already has.
-  const connector = injection?.connector || {};
-  const paramRows: LockedRow[] = [
-    ...(Object.keys(connector).length
-      ? [
-          {
-            kind: 'flag' as const,
-            text: '--kv-transfer-config',
-            detail: JSON.stringify(connector)
-          }
-        ]
-      : []),
-    ...flagLines(injection?.args || []).map((text) => ({
-      kind: 'flag' as const,
-      text
-    }))
-  ];
-
-  // 🔴 The injected rows ARE the editable list now, not a locked block above
-  // it. They used to render as padlocked `<span>`s the user could read and
-  // nothing else, which made the role's parameter list disagree with a
-  // role-less deployment's on both shape and editability.
-  //
-  // Seeded rather than fixed: a row the user never touches is stripped again
-  // at submit (`stripUntouchedInjection`), so the server goes on rendering it
-  // — which it must, because `{{ports.kv_port}}` and `{{net_device}}` only
-  // resolve on the worker at launch, and `{{roles.*.tensor_parallel_size}}`
-  // has to keep following the TP the user sets two fields up. Freezing them
-  // here would answer a question with the answer it had when the drawer
-  // opened.
-  //
-  // `__injected` is the snapshot that comparison reads. UI-only, and
-  // `PAYLOAD_FIELDS` is a whitelist, so it cannot reach the wire.
-  const injectedParams = React.useMemo(
-    () => [
-      ...(Object.keys(injection?.connector || {}).length
-        ? [`--kv-transfer-config ${JSON.stringify(injection?.connector)}`]
-        : []),
-      ...flagLines(injection?.args || [])
-    ],
-    [injection]
+  const { flatBackendOptions = [] } = useFormContext();
+  const roleDraft: RoleSpec | undefined = Form.useWatch(['roles', index], {
+    form,
+    preserve: true
+  });
+  const v2 = !!(
+    resolved ||
+    roleDraft?.default_suppressions ||
+    versionedDefaults
   );
+  const backend = flatBackendOptions.find(
+    (option) =>
+      option.value ===
+      (resolved?.backend ?? roleDraft?.backend ?? form.getFieldValue('backend'))
+  );
+  const version = backend?.versions?.find(
+    (option) =>
+      option.value ===
+      (resolved?.backend_version ??
+        roleDraft?.backend_version ??
+        form.getFieldValue('backend_version'))
+  );
+  const injectedParams = React.useMemo(() => {
+    const connector = Object.keys(injection?.connector || {}).length
+      ? [`--kv-transfer-config ${JSON.stringify(injection?.connector)}`]
+      : [];
+    return [...connector, ...flagLines(injection?.args || [])];
+  }, [injection]);
   const injectedEnv = React.useMemo(
     () =>
       Object.entries(injection?.env || {}).reduce<Record<string, string>>(
@@ -128,15 +101,17 @@ const RoleForm: React.FC<RoleFormProps> = ({
   // `reseedRoleInjection`.
   React.useEffect(() => {
     reseedRoleInjection(form, index, {
-      params: injectedParams,
-      env: injectedEnv
+      params: v2 ? [] : injectedParams,
+      env: v2 ? {} : injectedEnv
     });
-  }, [injectedParams, injectedEnv, form, index]);
+  }, [v2, injectedParams, injectedEnv, form, index]);
 
-  const lockHint = (
-    <span className="managed-hint">
-      {intl.formatMessage({ id: 'models.form.roles.managed.locked' })}
-    </span>
+  const recipeParameters = parameterDefaults(
+    injectedParams,
+    flagLines(resolved?.required_args || [])
+  );
+  const backendDefaults = flagLines(
+    version?.default_backend_param ?? backend?.default_backend_param ?? []
   );
 
   const managedGroups = [
@@ -145,19 +120,21 @@ const RoleForm: React.FC<RoleFormProps> = ({
       description: intl.formatMessage({
         id: 'models.form.roles.managed.params.tips'
       }),
-      rows: [],
-      /* Measured on Ascend 910B2: prefill and decode differ in nearly every
-         performance-related parameter, down to HCCL_CONNECT_TIMEOUT and
-         HCCL_BUFFSIZE — which is why the override surface is the whole of
-         both lists rather than a PD-specific subset.
-
-         No longer gated on the override flag: the group has no switch now
-         (`alwaysOpen`), so there is no state in which the list should be
-         hidden. */
       footer: (
         <BackendParametersList
           namePrefix={['roles', index]}
-        ></BackendParametersList>
+          optionalDefaults={
+            v2
+              ? parameterDefaults(backendDefaults, recipeParameters)
+              : undefined
+          }
+          defaultSources={Object.fromEntries(
+            recipeParameters.map((line) => [
+              line,
+              'models.form.pd.recipeDefault'
+            ])
+          )}
+        />
       )
     },
     {
@@ -166,16 +143,22 @@ const RoleForm: React.FC<RoleFormProps> = ({
         id: 'models.form.roles.managed.env.tips'
       }),
       titleExtra: <RoleEnvironmentMode index={index} />,
-      rows: [],
-      footer: <RoleEnvironment index={index} />
+      footer: (
+        <RoleEnvironment
+          index={index}
+          optionalDefaults={
+            v2
+              ? {
+                  ...backend?.default_env,
+                  ...version?.env,
+                  ...injectedEnv,
+                  ...resolved?.required_env
+                }
+              : undefined
+          }
+        />
+      )
     }
-    // 🔴 No «宿主机挂载» card. It listed what the PD recipe bind-mounts
-    // (Ascend's `/etc/hccn.conf`), and it was the one group here the user
-    // could neither edit nor act on — `host_mounts` exists on the mode
-    // catalog and on the rendered injection, never on `RoleSpec`, so there is
-    // nowhere to put a different answer even if one were wanted. A read-only
-    // card among editable ones reads as a control that is broken rather than
-    // as information.
   ];
 
   return (
@@ -217,21 +200,13 @@ const RoleForm: React.FC<RoleFormProps> = ({
 
       <RoleBackend index={index} />
 
-      {/* `inheritContent={null}` rather than the derived summary: the prefix
-          above already lists what runs, row by row and in the engine's own
-          vocabulary. A second line reading «继承: …» under it would be the same
-          facts a third time, in the shape the rows were built to replace. */}
       <OverrideSection
         group={OverrideGroupMap.Parameters}
         index={index}
         alwaysOpen
         inheritContent={null}
-        prefix={<SystemManaged groups={managedGroups}></SystemManaged>}
-      >
-        {/* Nothing. Both editable lists are footers of the group cards in
-            `prefix` above — they have to be, because each one belongs under
-            the heading its locked rows already sit under. */}
-      </OverrideSection>
+        prefix={<SystemManaged groups={managedGroups} />}
+      />
 
       {/* `gpu_type_selector` lives in here, and it is the only way to express a
           heterogeneous group — which is also the precondition for gang
@@ -249,12 +224,14 @@ const RoleForm: React.FC<RoleFormProps> = ({
         <ScheduleTypeForm namePrefix={['roles', index]}></ScheduleTypeForm>
       </OverrideSection>
 
-      <RoleKVCache
-        mode={mode}
-        role={role}
-        index={index}
-        disabledReason={cacheDisabledReason}
-      ></RoleKVCache>
+      {role !== RoleValueMap.Encoder && (
+        <RoleKVCache
+          mode={mode}
+          role={role}
+          index={index}
+          disabledReason={cacheDisabledReason}
+        />
+      )}
 
       {/* Per role because prefill and decode need different values — upstream
           runs prefill at 1 draft token and decode at 3+, and a prefill that
@@ -268,12 +245,14 @@ const RoleForm: React.FC<RoleFormProps> = ({
           only" rule and refused with the same sentence. A bare checkbox above
           the scheduling card read as a stray option rather than as the gate
           for the fields under it. */}
-      <SpeculativeDecode
-        namePrefix={['roles', index]}
-        section={{
-          label: intl.formatMessage({ id: 'models.form.speculativeDecoding' })
-        }}
-      ></SpeculativeDecode>
+      {role !== RoleValueMap.Encoder && (
+        <SpeculativeDecode
+          namePrefix={['roles', index]}
+          section={{
+            label: intl.formatMessage({ id: 'models.form.speculativeDecoding' })
+          }}
+        />
+      )}
     </>
   );
 };

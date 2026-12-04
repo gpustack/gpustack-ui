@@ -1,4 +1,84 @@
 export default {
+  'models.table.loadFailed': 'Dağıtımlar yüklenemedi.',
+  'models.table.resourcesLoadFailed': 'Kümeler veya çalışanlar yüklenemedi.',
+  'models.table.resourcesForbidden':
+    'Kümeleri veya çalışanları görüntüleme izniniz yok.',
+  'models.form.roles.router.motor.managedCommand':
+    'GPUStack, Coordinator başlatma komutunu yönetir.',
+  'models.table.delete.pending': 'Siliniyor',
+  'models.form.pd.preview.startup': 'Başlatma yapılandırması',
+  'models.form.pd.preview.recipeConnector': 'Tarif bağlayıcısı',
+  'models.form.pd.preview.routerCommandSource': 'Yönlendirici komut kaynağı',
+  'models.form.pd.preview.recipeMembership': 'Tarifin üye yönetimi politikası',
+  'models.form.pd.preview.source.role': 'Rol geçersiz kılma ayarı',
+  'models.form.pd.preview.source.backend_version': 'Arka uç sürümü',
+  'models.form.pd.preview.source.backend_default': 'Arka uç varsayılanı',
+  'models.form.pd.preview.source.recipe': 'PD tarifi',
+  'models.form.pd.preview.source.image_entrypoint': 'İmaj giriş noktası',
+  'models.form.pd.preview.membership.dynamic': 'Dinamik güncelleme',
+  'models.form.pd.preview.membership.restart':
+    'Üyeler değiştiğinde yeniden başlat',
+  'models.form.pd.preview.membership.manual': 'El ile güncelleme',
+  'models.form.pd.preview.noRelatedTests': 'Bu plan için doğrulama kaydı yok.',
+  'models.form.pd.preview.savedRevisionChanged':
+    'Daha yeni bir dağıtım revizyonu kaydedildi. Kaydetmeden önce düzenleyiciyi yeniden açıp yeni revizyonu inceleyin.',
+  'models.form.pd.preview.conductorIncluded': 'Dahil',
+  'models.form.pd.preview.conductorAbsent': 'Dahil değil',
+  'models.form.pd.preview.detailsTitle': 'PD planı ayrıntıları',
+  'models.form.pd.preview.runtime': 'Çalışma bileşenleri',
+  'models.form.pd.preview.checks': 'Uyumluluk kontrolleri',
+  'models.form.pd.preview.sameChecks': 'Kontroller seçili planla aynı.',
+  'models.form.pd.preview.alternatives': 'Diğer adaylar',
+  'models.form.pd.preview.checking': 'Uyumluluk kontrol ediliyor…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    'Seçilen tarif revizyonu KV Olay Yönlendirmesini desteklemiyor.',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    'Seçilen aktarım yöntemi ve ayrıştırma rolleri için KV Olay Yönlendirmesi kullanılamıyor.',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'Prefill imajı KV olaylarını yayınlamalı ve abonelik adresini sunmalıdır. Prefill sekmesinde iki özelliği de destekleyen bir imaj seçin.',
+  'models.form.pd.preview.kvEventsHelp':
+    'Etkinleştirmeden önce Router değişikliklerini ve eklenecek hizmetleri önizleyin.',
+  'models.form.pd.preview.relatedTests': 'İlgili testler',
+  'models.form.pd.preview.relatedTestFailed': 'Test başarısız',
+  'models.form.pd.bindingRequired':
+    'Kaydetmek için uyumlu bir PD planı gerekir.',
+  'models.form.pd.recipeDefault': 'Tarif',
+  'models.form.pd.backendDefault': 'Arka uç varsayılanı',
+  'models.form.pd.userValue': 'Kullanıcı geçersiz kılması',
+  'models.form.pd.preview.satisfied': 'Uyumlu',
+  'models.form.pd.preview.mismatch': 'Yapılandırma çakışmaları',
+  'models.form.pd.preview.needs_confirmation': 'Doğrulama gerekli',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': 'Arka uç komutu',
+  'models.form.pd.platformBinding': 'Platform bağlaması',
+  'models.form.pd.restoreDefault': '{key} varsayılanını geri yükle',
+  'models.form.pd.runnerImage': 'Runner ile birlikte gelir',
+  'models.form.pd.preview.topology': 'Ayrıştırma Rolleri',
+  'models.form.pd.preview.revision': 'Tarif Revizyonu',
+  'models.form.pd.preview.kvEvents': 'KV Olayı Yönlendirme',
+  'models.form.pd.preview.epdUnavailable':
+    'Bu aktarım için yayımlanmış E/P/D tarifi yok.',
+  'models.form.pd.preview.epdImageUnsupported':
+    'Otomatik algılama, modelin E/P/D için gereken görüntü girişini desteklemeyebileceğini gösteriyor.',
+  'models.form.pd.preview.epdRequirements':
+    'Görüntü kabul eden bir model kullanın.',
+  'models.form.pd.preview.legacy':
+    'Bu sunucu yalnızca aktarım seçenekleri önerir.',
+  'models.form.pd.preview.failed':
+    'Uyumluluk denetimi başarısız oldu. Tekrar deneyin.',
+  'models.form.pd.preview.routerUnavailable':
+    'Bu değişiklik için uyumlu Router yok.',
+  'models.form.pd.preview.standaloneImage': 'Bağımsız imaj',
+  'models.form.pd.preview.noConductor': 'KV Conductor eklenmez.',
+  'models.form.pd.preview.conductor':
+    'Yapılandırılabilir bir KV Conductor ekler.',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    'Bu CPU rolü için uyumlu bir işçi seçin. Otomatik modda işçi etiketleri kullanılabilir.',
+  'models.form.roles.conductor.placement': 'Worker yerleşimi',
+  'models.form.roles.conductor.startOrder': 'Başlatma sırası',
+  'models.form.roles.conductor.description':
+    'GPUStack bu hizmeti CPU üzerinde çalıştırır ve MindIE-Motor için Prefill KV önbelleğinin konumlarını izler.',
   'models.instance.workloads.state.pending': 'Bekliyor',
   'models.instance.workloads.state.running': 'Çalışıyor',
   'models.instance.workloads.state.stopped': 'Durduruldu',
@@ -78,6 +158,11 @@ export default {
   'models.import.changes': '{count} değişiklik',
   'models.import.blocked':
     '{count} dağıtım içe aktarılamıyor. Devam etmek için bunları düzeltin.',
+  'models.import.pd.unresolved':
+    'İçe aktarmadan önce PD dağıtım planlarını çözümleyin.',
+  'models.import.pd.title': 'PD dağıtım planlarını onayla',
+  'models.import.pd.confirm':
+    'İçe aktarma, aşağıda incelenen planları kaydeder.',
   'models.import.overwrite.title': 'İçe aktarmayı onayla',
   'models.import.overwrite.confirm':
     'Aşağıdaki {count} mevcut dağıtım dosyadaki içerikle tümüyle değiştirilecek. Dosyada yer almayan ayarlar varsayılan değerlerine döner.',
@@ -158,6 +243,9 @@ export default {
   'models.table.acrossworker': 'İşçi Düğümler Arası Dağıtık',
   'models.table.cpuoffload': 'CPU Aktarımı',
   'models.table.layers': 'Katmanlar',
+  'models.form.backendSwitch.title': 'Çıkarım arka ucu değiştirilsin mi?',
+  'models.form.backendSwitch.description':
+    'Arka uç değiştirildiğinde parametreler, özel imaj ve başlatma komutu sıfırlanır. Ortam değişkenleri yeni arka ucun varsayılan değerleriyle değiştirilebilir.',
   'models.form.backend': 'Altyapı',
   'models.form.backend_parameters': 'Altyapı Parametreleri',
   'models.instance.params.configured': 'Kullanıcı Tarafından Yapılandırıldı',
@@ -258,6 +346,7 @@ export default {
   'models.form.restart.onerror.tips':
     'Hata oluştuğunda otomatik olarak yeniden başlatmayı dener.',
   'models.form.check.params': 'Yapılandırma kontrol ediliyor...',
+  'models.form.check.pdResourceEstimate': 'PD kaynak tahmini',
   'models.form.check.passed': 'Uyumluluk Kontrolü Başarılı',
   'models.form.check.claims':
     'Model yaklaşık {vram} VRAM ve {ram} RAM tüketecektir.',
@@ -566,6 +655,10 @@ export default {
     'PD ayrıştırma yalnızca vLLM / SGLang motorlarını destekler. Diğer motorlar Özel mod ile kullanılabilir.',
   'models.form.pd.disabled.schedule':
     'PD dağıtımı için zamanlanmış ölçekleme kullanılamaz. Rol başına replika sayısıyla ölçekleyin.',
+  'models.form.pd.igwStagePolicy':
+    'IGW her iki aşamada da --policy kullanır. Mevcut --prefill-policy ve --decode-policy girdileri yok sayılır.',
+  'models.form.pd.gpuSelectionCleared':
+    'PD’de GPU’lar rol başına yapılandırılır. Kaydetmeden önce her rolün kaynak ve zamanlama ayarlarında GPU seçimini kontrol edin.',
   'models.form.pd.lora.cleared':
     'PD ayrıştırması ve LoRA şu anda birlikte kullanılamaz. LoRA bu yapılandırmada devre dışı bırakıldı; değişiklik kaydettiğinizde uygulanır.',
   'models.form.pd.cache.cleared':
@@ -577,6 +670,8 @@ export default {
   'models.form.roles.override': 'Özel',
   'models.form.roles.inherited': 'Devralınan',
   'models.form.roles.backend.inherit': 'Dağıtım ayarlarını devral',
+  'models.form.roles.router.officialStandalone':
+    'vLLM Router · Resmî bağımsız imaj',
   'models.form.roles.group.backend': 'Motor ve imaj',
   'models.form.roles.group.parameters': 'Parametreler ve ortam değişkenleri',
   'models.form.roles.group.scheduling': 'Kaynaklar ve zamanlama',
@@ -649,7 +744,7 @@ export default {
     'P/D uç noktalarını kullanan komutlar üyeler değiştiğinde yeniden açılır ve Router yeniden başlar. Sabit adresler elle güncellenmelidir.',
   'models.form.roles.router.routeArgs': 'Yönlendirme argümanları',
   'models.form.roles.router.routeArgs.tips':
-    'Router sürecinin başlatıldığı komut satırı argümanları. Kilitli satırları GPUStack, grubun yerleştiği yere göre üretir ve düzenlenemez.',
+    'Yönlendirici başlatma argümanları. Önceden doldurulan değerler düzenlenebilir veya silinebilir. Yer tutucular başlatma sırasında çözülür.',
   'models.form.roles.router.locality':
     'Yalnızca CPU; bu grubun prefill ve decode üyelerine olabildiğince yakın bir Worker’a otomatik yerleştirilir',
   'models.form.roles.router.workerAllocation': 'Worker ataması',
@@ -745,17 +840,15 @@ export default {
     'Bağlantı parametreleri (GPUStack tarafından verilir)',
   'models.form.roles.managed': 'Sistem tarafından yönetilir',
   'models.form.roles.managed.tips':
-    'GPUStack tarafından PD moduna ve grubun zamanlandığı yere göre doldurulur. Salt okunurdur ve bunların hiçbirini yeniden belirtmeniz gerekmez. Çift süslü parantez içindeki değerler yer tutucudur; dağıtım sırasında gerçek adresler, portlar ve ağ arayüzü ile değiştirilir.',
+    'Bu rolün başlatma argümanları ve ortam değişkenleri. Önceden doldurulan değerler düzenlenebilir veya silinebilir.',
   'models.form.roles.managed.mounts': 'Ana makine bağlamaları',
-  'models.form.roles.managed.locked':
-    'Kilitli satırlar sistem tarafından eklenir ve düzenlenemez',
   'models.form.roles.engine': 'Motor',
   'models.form.roles.scheduling.managed':
     'Yukarıda ayarlanan topoloji yakınlığına göre sistem tarafından yerleştirilir; ayrıca düğüm kısıtı uygulanmaz',
   'models.form.roles.managed.params.tips':
-    'Bu rolün motorunun başlatıldığı argümanlar. Kilitli olanları GPUStack, PD moduna göre ekler; sizinkiler bunların ardına eklenir.',
+    'Bu rolün motorunu başlatan argümanlar. Önceden doldurulan değerler düzenlenebilir veya silinebilir.',
   'models.form.roles.managed.env.tips':
-    'Bu rolün kapsayıcısına ayarlanan ortam değişkenleri. Kilitli olanları GPUStack ekler; çoğu denetim düzlemi adresleri ve kullanılacak ağ arayüzüdür.',
+    'Bu rolün ortam değişkenleri. Önceden doldurulan değerler düzenlenebilir veya silinebilir.',
   'models.form.roles.env.mode': 'Rol ortam değişkeni modu',
   'models.form.roles.env.merge': 'Devral ve geçersiz kıl',
   'models.form.roles.env.replace': 'Yalnızca rol değişkenlerini kullan',

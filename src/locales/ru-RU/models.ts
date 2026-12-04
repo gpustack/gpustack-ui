@@ -1,4 +1,86 @@
 export default {
+  'models.table.loadFailed': 'Не удалось загрузить развертывания.',
+  'models.table.resourcesLoadFailed':
+    'Не удалось загрузить кластеры или воркеры.',
+  'models.table.resourcesForbidden':
+    'У вас нет доступа к кластерам или воркерам.',
+  'models.form.roles.router.motor.managedCommand':
+    'GPUStack управляет командой запуска Coordinator.',
+  'models.table.delete.pending': 'Удаляется',
+  'models.form.pd.preview.startup': 'Конфигурация запуска',
+  'models.form.pd.preview.recipeConnector': 'Коннектор рецепта',
+  'models.form.pd.preview.routerCommandSource':
+    'Источник команды маршрутизатора',
+  'models.form.pd.preview.recipeMembership': 'Управление составом по рецепту',
+  'models.form.pd.preview.source.role': 'Переопределение роли',
+  'models.form.pd.preview.source.backend_version': 'Версия бэкенда',
+  'models.form.pd.preview.source.backend_default':
+    'Значение бэкенда по умолчанию',
+  'models.form.pd.preview.source.recipe': 'Рецепт PD',
+  'models.form.pd.preview.source.image_entrypoint': 'Точка входа образа',
+  'models.form.pd.preview.membership.dynamic': 'Динамическое обновление',
+  'models.form.pd.preview.membership.restart': 'Перезапуск при смене состава',
+  'models.form.pd.preview.membership.manual': 'Ручное обновление',
+  'models.form.pd.preview.noRelatedTests':
+    'Для этого плана нет записей о проверке.',
+  'models.form.pd.preview.savedRevisionChanged':
+    'Сохранена более новая ревизия развёртывания. Откройте редактор заново и проверьте её перед сохранением.',
+  'models.form.pd.preview.conductorIncluded': 'Включён',
+  'models.form.pd.preview.conductorAbsent': 'Не включён',
+  'models.form.pd.preview.detailsTitle': 'Детали плана PD',
+  'models.form.pd.preview.runtime': 'Компоненты запуска',
+  'models.form.pd.preview.checks': 'Проверки совместимости',
+  'models.form.pd.preview.sameChecks':
+    'Результаты проверок совпадают с выбранным планом.',
+  'models.form.pd.preview.alternatives': 'Другие кандидаты',
+  'models.form.pd.preview.checking': 'Проверка совместимости…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    'В выбранной ревизии пресета маршрутизация по событиям KV недоступна.',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    'Для выбранного транспорта и набора ролей маршрутизация по событиям KV недоступна.',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'Образ Prefill должен публиковать события KV и предоставлять адрес подписки. Выберите подходящий образ на вкладке Prefill.',
+  'models.form.pd.preview.kvEventsHelp':
+    'Перед включением можно проверить изменения Router и дополнительные службы.',
+  'models.form.pd.preview.relatedTests': 'Связанные испытания',
+  'models.form.pd.preview.relatedTestFailed': 'Испытание не пройдено',
+  'models.form.pd.bindingRequired': 'Для сохранения нужен совместимый план PD.',
+  'models.form.pd.recipeDefault': 'Рецепт',
+  'models.form.pd.backendDefault': 'Значение бэкенда по умолчанию',
+  'models.form.pd.userValue': 'Переопределение пользователя',
+  'models.form.pd.preview.satisfied': 'Совместимо',
+  'models.form.pd.preview.mismatch': 'Конфликты конфигурации',
+  'models.form.pd.preview.needs_confirmation': 'Требуется проверка',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': 'Команда бэкенда',
+  'models.form.pd.platformBinding': 'Привязка платформы',
+  'models.form.pd.restoreDefault': 'Восстановить значение {key}',
+  'models.form.pd.runnerImage': 'Входит в Runner',
+  'models.form.pd.preview.topology': 'Роли разделения',
+  'models.form.pd.preview.revision': 'Ревизия рецепта',
+  'models.form.pd.preview.kvEvents': 'Маршрутизация по событиям KV',
+  'models.form.pd.preview.epdUnavailable':
+    'Для этого транспорта нет опубликованного рецепта E/P/D.',
+  'models.form.pd.preview.epdImageUnsupported':
+    'Автопроверка показывает, что модель может не поддерживать входные изображения, необходимые для E/P/D.',
+  'models.form.pd.preview.epdRequirements':
+    'Используйте модель, которая принимает изображения.',
+  'models.form.pd.preview.legacy':
+    'Этот сервер предлагает только варианты транспорта.',
+  'models.form.pd.preview.failed':
+    'Проверка совместимости не удалась. Повторите попытку.',
+  'models.form.pd.preview.routerUnavailable':
+    'Для этого изменения нет совместимого Router.',
+  'models.form.pd.preview.standaloneImage': 'Отдельный образ',
+  'models.form.pd.preview.noConductor': 'KV Conductor не добавляется.',
+  'models.form.pd.preview.conductor': 'Добавляет настраиваемый KV Conductor.',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    'Выберите совместимого воркера для этой роли. В автоматическом режиме можно задать метки воркеров.',
+  'models.form.roles.conductor.placement': 'Размещение на Worker',
+  'models.form.roles.conductor.startOrder': 'Порядок запуска',
+  'models.form.roles.conductor.description':
+    'GPUStack запускает этот сервис на CPU. Он отслеживает расположение KV-кэша Prefill для MindIE-Motor.',
   'models.instance.workloads.state.pending': 'В ожидании',
   'models.instance.workloads.state.running': 'Выполняется',
   'models.instance.workloads.state.stopped': 'Остановлено',
@@ -79,6 +161,11 @@ export default {
   'models.import.changes': 'Изменений: {count}',
   'models.import.blocked':
     'Нельзя импортировать развёртываний: {count}. Исправьте их, чтобы продолжить.',
+  'models.import.pd.unresolved':
+    'Перед импортом разрешите планы развёртывания PD.',
+  'models.import.pd.title': 'Подтвердите планы развёртывания PD',
+  'models.import.pd.confirm':
+    'При импорте будут сохранены проверенные планы ниже.',
   'models.import.overwrite.title': 'Подтвердите импорт',
   'models.import.overwrite.confirm':
     'Следующие существующие развёртывания ({count}) будут полностью заменены содержимым файла. Настройки, которых нет в файле, вернутся к значениям по умолчанию.',
@@ -161,6 +248,9 @@ export default {
   'models.table.acrossworker': 'Распределение по Worker',
   'models.table.cpuoffload': 'CPU оффлоуд',
   'models.table.layers': 'Слои',
+  'models.form.backendSwitch.title': 'Изменить бэкенд вывода?',
+  'models.form.backendSwitch.description':
+    'При смене бэкенда параметры, пользовательский образ и команда запуска сбрасываются. Переменные окружения могут быть заменены значениями нового бэкенда по умолчанию.',
   'models.form.backend': 'Бэкенд',
   'models.form.backend_parameters': 'Параметры бэкенда',
   'models.instance.params.configured': 'Задано пользователем',
@@ -261,6 +351,7 @@ export default {
   'models.form.restart.onerror.tips':
     'При возникновении ошибки система автоматически попытается перезапуститься.',
   'models.form.check.params': 'Проверка конфигурации...',
+  'models.form.check.pdResourceEstimate': 'Оценка ресурсов PD',
   'models.form.check.passed': 'Проверка совместимости пройдена',
   'models.form.check.claims':
     'Модель требует примерно {vram} VRAM и {ram} RAM.',
@@ -572,6 +663,10 @@ export default {
     'Разделение PD поддерживается только движками vLLM и SGLang. Остальные доступны через режим «Пользовательский».',
   'models.form.pd.disabled.schedule':
     'Плановое масштабирование недоступно для развёртывания PD. Меняйте число реплик по ролям.',
+  'models.form.pd.igwStagePolicy':
+    'IGW использует --policy на обоих этапах. Текущие параметры --prefill-policy и --decode-policy игнорируются.',
+  'models.form.pd.gpuSelectionCleared':
+    'В режиме PD GPU настраиваются для каждой роли. Перед сохранением проверьте выбор GPU в настройках ресурсов и планирования каждой роли.',
   'models.form.pd.lora.cleared':
     'Разделение PD и LoRA пока нельзя использовать одновременно. LoRA отключена в этой конфигурации; изменение вступит в силу после сохранения.',
   'models.form.pd.cache.cleared':
@@ -583,6 +678,8 @@ export default {
   'models.form.roles.override': 'Пользовательские',
   'models.form.roles.inherited': 'Наследуется',
   'models.form.roles.backend.inherit': 'Наследовать настройки развёртывания',
+  'models.form.roles.router.officialStandalone':
+    'vLLM Router · Официальный отдельный образ',
   'models.form.roles.group.backend': 'Движок и образ',
   'models.form.roles.group.parameters': 'Параметры и переменные среды',
   'models.form.roles.group.scheduling': 'Ресурсы и планирование',
@@ -655,7 +752,7 @@ export default {
     'Команды со ссылками на P/D заново формируются и перезапускают Router при изменении участников. Статические адреса обновляются вручную.',
   'models.form.roles.router.routeArgs': 'Аргументы маршрутизации',
   'models.form.roles.router.routeArgs.tips':
-    'Командная строка запуска процесса маршрутизатора. Строки с замком формирует GPUStack на основе размещения группы; редактировать их нельзя.',
+    'Аргументы запуска маршрутизатора. Предзаполненные значения можно изменить или удалить. Заполнители подставляются при запуске.',
   'models.form.roles.router.locality':
     'Только CPU; размещается автоматически, по возможности рядом с Prefill и Decode этой группы',
   'models.form.roles.router.workerAllocation': 'Назначение Worker',
@@ -751,17 +848,15 @@ export default {
     'Параметры подключения (задаёт GPUStack)',
   'models.form.roles.managed': 'Управляется системой',
   'models.form.roles.managed.tips':
-    'Заполняется GPUStack на основе режима PD и места размещения группы. Только для чтения, повторять эти значения не нужно. Значения в двойных фигурных скобках — это заполнители, которые при развёртывании заменяются реальными адресами, портами и сетевым интерфейсом.',
+    'Аргументы запуска и переменные окружения роли. Предзаполненные значения можно изменить или удалить.',
   'models.form.roles.managed.mounts': 'Монтирования хоста',
-  'models.form.roles.managed.locked':
-    'Строки с замком внедряются системой и недоступны для редактирования',
   'models.form.roles.engine': 'Движок',
   'models.form.roles.scheduling.managed':
     'Размещается планировщиком по заданной выше топологической близости, без собственных ограничений на узлы',
   'models.form.roles.managed.params.tips':
-    'Аргументы, с которыми запускается движок этой роли. Строки с замком внедряет GPUStack на основе режима PD; ваши собственные добавляются после них.',
+    'Аргументы запуска движка роли. Предзаполненные значения можно изменить или удалить.',
   'models.form.roles.managed.env.tips':
-    'Переменные окружения контейнера этой роли. Строки с замком внедряет GPUStack — это в основном адреса управляющего плана и сетевой интерфейс.',
+    'Переменные окружения роли. Предзаполненные значения можно изменить или удалить.',
   'models.form.roles.env.mode': 'Режим переменных окружения роли',
   'models.form.roles.env.merge': 'Наследовать и переопределять',
   'models.form.roles.env.replace': 'Только переменные роли',

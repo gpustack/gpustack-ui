@@ -9,6 +9,8 @@ const calls = {
   getRevision: mock.fn<(...args: any[]) => Promise<any>>(),
   getRevisionModel: mock.fn<(...args: any[]) => Promise<any>>(),
   previewRollback: mock.fn<(...args: any[]) => Promise<any>>(),
+  previewCatalogUpdate: mock.fn<(...args: any[]) => Promise<any>>(),
+  applyCatalogUpdate: mock.fn<(...args: any[]) => Promise<any>>(),
   rollbackRevision: mock.fn<(...args: any[]) => Promise<any>>(),
   restartModel: mock.fn<(...args: any[]) => Promise<any>>(),
   deleteRevision: mock.fn<(...args: any[]) => Promise<any>>()
@@ -807,4 +809,185 @@ test('history requests and mutations', async (t) => {
       }
     }
   );
+});
+
+const boundModel = {
+  ...model,
+  pd_revision_status: {
+    saved_revision: 21,
+    running_revision: 21,
+    target_revision: null,
+    last_successful_revision: 21
+  }
+};
+const catalogContext = {
+  expected_saved_revision: 21,
+  expected_running_revision: 21,
+  expected_target_revision: null
+};
+const catalogPreview = {
+  current_revision: 21,
+  target_recipe_revision: 2,
+  resolution: {
+    status: 'satisfied',
+    plan: { mode: 'vllm-nixl', topology: 'pd', recipe_revision: 2, roles: {} },
+    reasons: [],
+    candidates: [],
+    commit_context: catalogContext,
+    preview_token: 'catalog-fixture'
+  }
+};
+
+test('catalog updates require review and honor save without restart', async () => {
+  const h = await harness();
+  calls.getRevisionModel.mock.mockImplementation(async () => boundModel);
+  calls.previewCatalogUpdate.mock.mockImplementation(
+    async () => catalogPreview
+  );
+  calls.applyCatalogUpdate.mock.mockImplementation(async () => boundModel);
+  try {
+    await act(async () =>
+      h.controller.open({ ...boundModel, pd_catalog_update_revision: 2 } as any)
+    );
+    assert.equal(h.controller.state.model?.pd_catalog_update_revision, 2);
+    assert.equal(h.controller.canReviewCatalogUpdate, true);
+    await act(async () => h.controller.reviewCatalogUpdate());
+    assert.deepEqual(h.controller.state.catalogUpdate?.preview, catalogPreview);
+    assert.equal(h.controller.state.catalogUpdate?.restart, true);
+    assert.equal(calls.applyCatalogUpdate.mock.callCount(), 0);
+
+    await act(async () => h.controller.setRestartOnCatalogUpdate(false));
+    await act(async () => h.controller.confirmCatalogUpdate());
+    assert.deepEqual(calls.applyCatalogUpdate.mock.calls[0].arguments, [
+      42,
+      { ...catalogContext, preview_token: 'catalog-fixture' },
+      false
+    ]);
+    assert.equal(h.updated.mock.callCount(), 1);
+    assert.equal(h.controller.state.catalogUpdate, null);
+    assert.equal(
+      h.controller.state.model?.pd_catalog_update_revision,
+      undefined
+    );
+    assert.equal(calls.restartModel.mock.callCount(), 0);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('a pending PD revision keeps a directory update review from opening', async () => {
+  const h = await harness();
+  const pending = {
+    ...boundModel,
+    pd_revision_status: { ...boundModel.pd_revision_status, saved_revision: 22 }
+  };
+  calls.getRevisionModel.mock.mockImplementation(async () => pending);
+  try {
+    await act(async () => h.controller.open(pending as any));
+    assert.equal(h.controller.catalogUpdateBlocked, true);
+    await act(async () => h.controller.reviewCatalogUpdate());
+    assert.equal(calls.previewCatalogUpdate.mock.callCount(), 0);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('an unsupported server leaves revision history usable', async () => {
+  const h = await harness();
+  calls.getRevisionModel.mock.mockImplementation(async () => boundModel);
+  calls.previewCatalogUpdate.mock.mockImplementation(async () => {
+    throw { response: { status: 404, data: { detail: 'Not Found' } } };
+  });
+  try {
+    await act(async () => h.controller.open(boundModel as any));
+    await act(async () => h.controller.reviewCatalogUpdate());
+    assert.equal(h.controller.canReviewCatalogUpdate, false);
+    await act(async () => h.controller.select(20));
+    assert.equal(h.controller.state.comparison?.target.revision, 20);
+    assert.equal(calls.applyCatalogUpdate.mock.callCount(), 0);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('bound rollback passes restart with the revision in one request', async () => {
+  const h = await harness();
+  calls.getRevisionModel.mock.mockImplementation(async () => boundModel);
+  calls.previewRollback.mock.mockImplementation(async (_, revision) => ({
+    current_revision: 21,
+    running_revision: null,
+    apply_target_revision: 22,
+    target_revision: revision,
+    changed: true
+  }));
+  try {
+    await act(async () => h.controller.open(boundModel as any));
+    await act(async () => h.controller.select(19));
+    await act(async () => h.controller.reviewRollback(19));
+    await act(async () => h.controller.confirmRollback());
+    assert.deepEqual(calls.rollbackRevision.mock.calls[0].arguments, [
+      42,
+      19,
+      true,
+      {
+        expected_saved_revision: 21,
+        expected_running_revision: null,
+        expected_target_revision: 22
+      }
+    ]);
+    assert.equal(calls.restartModel.mock.callCount(), 0);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('a versioned deployment can review but not roll back to a revision without a saved plan', async () => {
+  const h = await harness();
+  calls.getRevisionModel.mock.mockImplementation(async () => boundModel);
+  calls.previewRollback.mock.mockImplementation(async (_, target_revision) => ({
+    current_revision: 21,
+    target_revision,
+    changed: true,
+    current_plan: {
+      mode: 'vllm-nixl',
+      topology: 'pd',
+      recipe_revision: 2,
+      router: 'vLLM Router',
+      roles: {}
+    },
+    target_plan: null
+  }));
+  try {
+    await act(async () => h.controller.open(boundModel as any));
+    await act(async () => h.controller.select(19));
+    await act(async () => h.controller.reviewRollback(19));
+    assert.equal(h.controller.state.rollback?.preview?.target_plan, null);
+    await act(async () => h.controller.confirmRollback());
+    assert.equal(calls.rollbackRevision.mock.callCount(), 0);
+    assert.equal(calls.restartModel.mock.callCount(), 0);
+    assert.ok(h.controller.state.rollback);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('legacy history with both plans explicitly null can still roll back', async () => {
+  const h = await harness();
+  calls.previewRollback.mock.mockImplementation(async (_, target_revision) => ({
+    current_revision: 21,
+    target_revision,
+    changed: true,
+    current_plan: null,
+    target_plan: null
+  }));
+  try {
+    await act(async () => h.controller.open(model as any));
+    await act(async () => h.controller.select(19));
+    await act(async () => h.controller.reviewRollback(19));
+    await act(async () => h.controller.confirmRollback());
+    assert.equal(calls.rollbackRevision.mock.callCount(), 1);
+    assert.equal(calls.restartModel.mock.callCount(), 1);
+  } finally {
+    await h.dispose();
+  }
 });

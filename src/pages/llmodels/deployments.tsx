@@ -26,9 +26,13 @@ import {
   queryModelsList
 } from './apis';
 import TableList from './components/table-list';
+import { useDeploymentsContext } from './config/deploments-context';
 import { ListItem } from './config/types';
+import { shouldRefreshPDListStatus } from './utils/deployment-lifecycle';
 
 const Models = forwardRef((props, ref) => {
+  const { deploymentResourcesStatus, refreshDeploymentResources } =
+    useDeploymentsContext();
   const { pagination, setPagination } = usePaginationStatus(
     PaginationKey.Deployments
   );
@@ -51,18 +55,20 @@ const Models = forwardRef((props, ref) => {
     loading: boolean;
     loadend: boolean;
     total: number;
+    error?: 'failed' | 'forbidden';
   }>({
     dataList: [],
     deletedIds: [],
-    loading: false,
+    loading: true,
     loadend: false,
     total: 0
   });
   const chunkRequedtRef = useRef<any>();
   const chunkInstanceRequedtRef = useRef<any>();
   const isPageHidden = useRef(false);
+  const pdStatusRefreshTimer = useRef<ReturnType<typeof setTimeout>>();
   const instancesToken = useRef<any>();
-  let axiosToken = createAxiosToken();
+  const modelRequest = useRef<ReturnType<typeof createAxiosToken>>();
   const [queryParams, setQueryParams] = useState({
     page: 1,
     perPage: 10,
@@ -75,18 +81,33 @@ const Models = forwardRef((props, ref) => {
   });
 
   const { updateChunkedList, cacheDataListRef } = useUpdateChunkedList({
-    events: ['UPDATE'],
+    events: ['UPDATE', 'DELETE'],
     dataList: dataSource.dataList,
+    onDelete(rows: ListItem[]) {
+      if (rows.length && !isPageHidden.current) {
+        void fetchData({ loadingVal: false });
+      }
+    },
+    mapFun(model: ListItem): ListItem {
+      // The watch sends runtime rows without calculated PD summaries.
+      // Keep those summaries from the last paged read until the next read.
+      const previous = cacheDataListRef.current.find(
+        (item: ListItem) => item.id === model.id
+      );
+      if (!model.disaggregation || !previous) return model;
+      return {
+        ...model,
+        pd_revision_status: previous.pd_revision_status,
+        pd_legacy_status: previous.pd_legacy_status,
+        pd_catalog_update_revision: previous.pd_catalog_update_revision
+      };
+    },
     setDataList(list, opts?: any) {
-      setDataSource((pre) => {
-        return {
-          total: pre.total,
-          loading: false,
-          loadend: true,
-          dataList: list,
-          deletedIds: opts?.deletedIds || []
-        };
-      });
+      setDataSource((previous) => ({
+        ...previous,
+        dataList: list,
+        deletedIds: opts?.deletedIds || []
+      }));
     }
   });
 
@@ -130,19 +151,23 @@ const Models = forwardRef((props, ref) => {
       };
     }) => {
       const { loadingVal, query } = params || {};
-      axiosToken?.cancel?.();
-      axiosToken = createAxiosToken();
-      setDataSource((pre) => {
-        pre.loading = loadingVal ?? true;
-        return { ...pre };
-      });
+      modelRequest.current?.cancel?.();
+      const request = createAxiosToken();
+      modelRequest.current = request;
+      const isCurrent = () =>
+        modelRequest.current === request && !isPageHidden.current;
+      setDataSource((previous) => ({
+        ...previous,
+        loading: loadingVal ?? true
+      }));
       try {
         const params = {
-          ..._.pickBy(query || queryParams, (val: any) => !!val)
+          ..._.pickBy(query || queryParams, (val: any) => !!val),
+          include_pd_status: true
         };
-        const res: any = await queryModelsList(params, {
-          cancelToken: axiosToken.token
-        });
+        const options = { cancelToken: request.token, skipErrorHandler: true };
+        let res = await queryModelsList(params, options);
+        if (!isCurrent()) return;
 
         // if the current page is beyond total page, fetch again
         if (
@@ -154,17 +179,8 @@ const Models = forwardRef((props, ref) => {
             ...params,
             page: res.pagination.totalPage
           };
-          const newRes: any = await queryModelsList(newParams, {
-            cancelToken: axiosToken.token
-          });
-          setDataSource({
-            dataList: newRes.items || [],
-            loading: false,
-            loadend: true,
-            total: newRes.pagination.total,
-            deletedIds: []
-          });
-          return;
+          res = await queryModelsList(newParams, options);
+          if (!isCurrent()) return;
         }
 
         setDataSource({
@@ -175,13 +191,16 @@ const Models = forwardRef((props, ref) => {
           deletedIds: []
         });
       } catch (error) {
-        if (!isPageHidden.current) {
+        if (isCurrent()) {
+          const status = (error as { response?: { status?: number } })?.response
+            ?.status;
           setDataSource({
             dataList: [],
             loading: false,
-            loadend: true,
-            total: dataSource.total,
-            deletedIds: []
+            loadend: false,
+            total: 0,
+            deletedIds: [],
+            error: status === 403 ? 'forbidden' : 'failed'
           });
         }
       }
@@ -211,6 +230,25 @@ const Models = forwardRef((props, ref) => {
 
   const updateHandler = (list: any) => {
     _.each(list, (data: any) => {
+      const previous = data.data?.disaggregation
+        ? cacheDataListRef.current.find(
+            (row: ListItem) => row.id === data.data.id
+          )
+        : undefined;
+      if (
+        previous &&
+        shouldRefreshPDListStatus(
+          data.changed_fields,
+          previous.pd_legacy_status
+        ) &&
+        !isPageHidden.current &&
+        pdStatusRefreshTimer.current === undefined
+      ) {
+        pdStatusRefreshTimer.current = setTimeout(() => {
+          pdStatusRefreshTimer.current = undefined;
+          if (!isPageHidden.current) void fetchData({ loadingVal: false });
+        }, 350);
+      }
       updateChunkedList(data);
     });
   };
@@ -269,6 +307,10 @@ const Models = forwardRef((props, ref) => {
 
   const cancelRequestsOnPageInactive = useMemoizedFn(() => {
     isPageHidden.current = true;
+    modelRequest.current?.cancel?.();
+    modelRequest.current = undefined;
+    clearTimeout(pdStatusRefreshTimer.current);
+    pdStatusRefreshTimer.current = undefined;
     chunkRequedtRef.current?.current?.cancel?.();
     cacheDataListRef.current = [];
     cacheInsDataListRef.current = [];
@@ -316,8 +358,14 @@ const Models = forwardRef((props, ref) => {
     handleSearchBySilent();
   });
 
-  const handleSearch = useMemoizedFn(async (params?: any) => {
-    await fetchData(params);
+  const handleSearch = useMemoizedFn(async () => {
+    await Promise.all([
+      fetchData(),
+      deploymentResourcesStatus === 'failed' ||
+      deploymentResourcesStatus === 'forbidden'
+        ? refreshDeploymentResources?.()
+        : undefined
+    ]);
   });
 
   const debounceUpdateFilter = _.debounce((e: any) => {
@@ -417,49 +465,21 @@ const Models = forwardRef((props, ref) => {
   };
 
   useEffect(() => {
-    let timer: any = null;
-    // fetch data first time
-    const getTableData = async (loadingVal?: boolean) => {
-      axiosToken?.cancel?.();
-      axiosToken = createAxiosToken();
-      setDataSource((pre) => {
-        pre.loading = loadingVal ?? true;
-        return { ...pre };
-      });
-      try {
-        const params = {
-          ..._.pickBy(queryParams, (val: any) => !!val)
-        };
-        const res: any = await queryModelsList(params, {
-          cancelToken: axiosToken.token
-        });
-        return res;
-      } catch (error) {
-        return {};
-      }
-    };
-
+    isPageHidden.current = false;
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
     const init = async () => {
-      const [modelRes] = await Promise.all([getTableData()]);
-
-      setDataSource({
-        dataList: modelRes.items || [],
-        loading: false,
-        loadend: true,
-        total: modelRes.pagination?.total || 0,
-        deletedIds: []
-      });
-
-      clearTimeout(timer);
+      await fetchData();
+      if (disposed || isPageHidden.current) return;
       timer = setTimeout(() => {
         createModelsInstanceChunkRequest();
         createModelsChunkRequest();
       }, 1000);
     };
-    init();
+    void init();
     return () => {
+      disposed = true;
       clearTimeout(timer);
-      axiosToken?.cancel?.();
       cancelRequestsOnPageInactive();
     };
   }, []);
@@ -471,6 +491,11 @@ const Models = forwardRef((props, ref) => {
     const timer = setInterval(() => {
       if (!isPageHidden.current) {
         getAllModelInstances();
+        if (
+          cacheDataListRef.current.some((model: ListItem) => model.deleted_at)
+        ) {
+          void fetchData({ loadingVal: false });
+        }
       }
     }, 60 * 1000);
     return () => {
@@ -479,7 +504,7 @@ const Models = forwardRef((props, ref) => {
   }, []);
 
   const setDisableExpand = useMemoizedFn((record: any) => {
-    return !record?.replicas;
+    return !!record?.deleted_at || !record?.replicas;
   });
 
   useImperativeHandle(ref, () => ({
@@ -514,6 +539,7 @@ const Models = forwardRef((props, ref) => {
         sortOrder={sortOrder}
         queryParams={queryParams}
         loading={dataSource.loading}
+        loadError={dataSource.error}
         loadend={dataSource.loadend}
         total={dataSource.total}
         deleteIds={dataSource.deletedIds}

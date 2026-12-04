@@ -15,6 +15,7 @@ import isEqual from 'lodash/isEqual';
 import { useRef, type KeyboardEvent } from 'react';
 import { DO_NOT_NOTIFY_RECREATE } from '../../../config';
 import diffStyles from '../../../style/import-yaml-drawer.module.less';
+import { commitFromPDPreview } from '../../../utils/pd-write-intent';
 import type { ModelRevisionsController } from './hooks/use-model-revisions';
 import RevisionComparisonView from './revision-comparison';
 import styles from './revision-history-drawer.module.less';
@@ -31,8 +32,17 @@ export default function RevisionHistoryDrawer({
   const { state, saving } = history;
   const revisionButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const review = state.rollback;
+  const catalogPreview = state.catalogUpdate?.preview;
+  const availableRecipeRevision =
+    catalogPreview?.target_recipe_revision ??
+    (state.catalogUpdate?.error
+      ? null
+      : state.model?.pd_catalog_update_revision);
+  const catalogResolution = catalogPreview?.resolution;
+  const updateCanApply = !!commitFromPDPreview(catalogResolution);
   const showRestartWarning =
     !!review &&
+    !history.rollbackRequiresPlan &&
     !review.restartOnRollback &&
     !!review.preview?.changes.some(
       ({ field }) => !DO_NOT_NOTIFY_RECREATE.includes(field)
@@ -86,6 +96,7 @@ export default function RevisionHistoryDrawer({
             checked={review.restartOnRollback}
             disabled={
               busy ||
+              history.rollbackRequiresPlan ||
               review.loading ||
               !review.preview?.changed ||
               !!review.error
@@ -130,6 +141,7 @@ export default function RevisionHistoryDrawer({
         style: { width: 'auto', minWidth: 88 },
         disabled:
           busy ||
+          history.rollbackRequiresPlan ||
           review?.loading ||
           !review?.preview?.changed ||
           !!review?.error
@@ -191,6 +203,90 @@ export default function RevisionHistoryDrawer({
           />
         )}
         {state.error && <Alert type="error" showIcon title={state.error} />}
+        {!review && history.canReviewCatalogUpdate && (
+          <Flex vertical gap="small">
+            {history.catalogUpdateBlocked ? (
+              <Alert type="info" title={text('catalog.pending')} />
+            ) : (
+              <>
+                <Flex gap="small" align="center" wrap>
+                  <Button
+                    size="small"
+                    disabled={busy || state.comparisonLoading}
+                    loading={state.catalogUpdate?.loading}
+                    onClick={history.reviewCatalogUpdate}
+                  >
+                    {text('catalog.check')}
+                  </Button>
+                  {availableRecipeRevision != null && (
+                    <ThemeTag>
+                      {text('catalog.available', {
+                        revision: availableRecipeRevision
+                      })}
+                    </ThemeTag>
+                  )}
+                </Flex>
+                {state.catalogUpdate?.error && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    title={state.catalogUpdate.error}
+                  />
+                )}
+                {catalogPreview && (
+                  <Flex vertical gap={4}>
+                    {Object.entries(catalogResolution?.plan?.roles || {}).map(
+                      ([name, role]) => (
+                        <span key={name} style={{ overflowWrap: 'anywhere' }}>
+                          {[
+                            name,
+                            role.backend,
+                            role.backend_version,
+                            role.image_name
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      )
+                    )}
+                    {(catalogResolution?.reasons || []).map(
+                      ({ code, message }, index) => (
+                        <Alert
+                          type="warning"
+                          key={`${code}-${index}`}
+                          title={message}
+                        />
+                      )
+                    )}
+                    {updateCanApply && (
+                      <Flex align="center" gap="small" wrap>
+                        <Checkbox
+                          checked={state.catalogUpdate?.restart}
+                          disabled={saving}
+                          onChange={(event) =>
+                            history.setRestartOnCatalogUpdate(
+                              event.target.checked
+                            )
+                          }
+                        >
+                          {text('catalog.restart')}
+                        </Checkbox>
+                        <Button
+                          type="primary"
+                          size="small"
+                          loading={saving}
+                          onClick={history.confirmCatalogUpdate}
+                        >
+                          {text('catalog.apply')}
+                        </Button>
+                      </Flex>
+                    )}
+                  </Flex>
+                )}
+              </>
+            )}
+          </Flex>
+        )}
         {!review && (
           <Flex
             align="center"
@@ -343,6 +439,13 @@ export default function RevisionHistoryDrawer({
             </Flex>
           )}
           <Flex vertical className={diffStyles.diffMain}>
+            {history.rollbackRequiresPlan && (
+              <Alert
+                type="warning"
+                showIcon
+                title={text('pd.planRequiredForRollback')}
+              />
+            )}
             {review ? (
               <RollbackPreviewPanel review={review} />
             ) : comparison && !state.loading && !state.comparisonLoading ? (

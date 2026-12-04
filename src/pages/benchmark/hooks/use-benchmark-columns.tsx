@@ -2,7 +2,7 @@
 import { tableSorter } from '@/config/settings';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
 import { AutoTooltip, type TableColumnProps } from '@gpustack/core-ui';
-import { useIntl } from '@umijs/max';
+import { Link, useIntl } from '@umijs/max';
 import { Typography } from 'antd';
 import { useMemo } from 'react';
 import RowActions from '../components/row-actions';
@@ -11,10 +11,9 @@ const useBenchmarkColumns = (params: {
   sortOrder: string[];
   columns: TableColumnProps[];
   handleSelect: (val: string, record: ListItem) => void;
-  onCellClick?: (record: ListItem, dataIndex: string) => void;
 }): TableColumnProps[] => {
   const intl = useIntl();
-  const { onCellClick, handleSelect, columns } = params;
+  const { handleSelect, columns } = params;
   const pluginCols = usePluginListColumns('benchmarks');
 
   return useMemo(() => {
@@ -39,9 +38,15 @@ const useBenchmarkColumns = (params: {
         sorter: tableSorter(1),
         render: (text: string, record) => (
           <AutoTooltip ghost minWidth={20} title={text}>
-            <Typography.Link onClick={() => onCellClick?.(record, 'name')}>
+            <Link
+              to={`/models/benchmark/detail?${new URLSearchParams({
+                id: String(record.id),
+                name: record.name
+              })}`}
+              state="benchmark-details"
+            >
               {text}
-            </Typography.Link>
+            </Link>
           </AutoTooltip>
         )
       },
@@ -66,7 +71,7 @@ const useBenchmarkColumns = (params: {
         )
       }
     ];
-  }, [intl, onCellClick, handleSelect, columns, pluginCols]);
+  }, [intl, handleSelect, columns, pluginCols]);
 };
 
 export default useBenchmarkColumns;

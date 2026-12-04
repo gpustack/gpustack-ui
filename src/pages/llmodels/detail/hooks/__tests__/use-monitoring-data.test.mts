@@ -217,3 +217,36 @@ test('ordinary monitoring requests every instance while instance and GPU tabs re
     await act(async () => root.unmount());
   }
 });
+
+test('Conductor status fetches only in Monitoring for a derived running role', async () => {
+  modelRecord = {
+    id: 7,
+    roles: [{ name: 'prefill' }, { name: 'decode' }, { name: 'router' }],
+    pd_running_plan: { roles: { 'kv-conductor': {} } }
+  };
+  request.mock.resetCalls();
+  const root = createRoot(document.getElementById('root')!);
+  const calls = () =>
+    request.mock.calls.filter((call) =>
+      call.arguments[0].endsWith('/kv-conductor-status')
+    );
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.equal(calls().length, 0);
+    await act(async () => state.changeTabScope('monitoring'));
+    assert.equal(calls().length, 1);
+    await act(async () => state.changeScope({ window: '6h' }));
+    assert.equal(
+      calls().length,
+      1,
+      'current status does not follow the historical time range'
+    );
+    modelRecord = { ...modelRecord, pd_running_plan: null };
+    await act(async () => state.refresh());
+    assert.equal(state.kvConductor.data, null);
+    assert.equal(calls().length, 1);
+  } finally {
+    modelRecord = { id: 7 };
+    await act(async () => root.unmount());
+  }
+});

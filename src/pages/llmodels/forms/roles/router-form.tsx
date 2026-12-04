@@ -1,63 +1,126 @@
 import { useIntl } from '@umijs/max';
-import { Form, Input } from 'antd';
+import { Form, Input, Typography } from 'antd';
 import React from 'react';
+import type { PDResolvedRole } from '../../apis/pd-deployments';
 import { OverrideGroupMap } from '../../config';
 import { useFormContext } from '../../config/form-context';
 import { PDMode } from '../../config/types';
+import {
+  isStagePolicyFlag,
+  usesIGWGlobalPolicy
+} from '../../constants/backend-parameters/router';
+import { isOfficialVLLMRouter } from '../../utils/pd-role-backends';
 import { routerCommandSource } from '../../utils/pd-router-command';
 import BackendParametersList from '../backend-parameters-list';
 import OverrideSection from './override-section';
-import { reseedRoleInjection } from './reseed-injection';
+import {
+  commandParameterRows,
+  flagLines,
+  parameterDefaults,
+  parameterFlag,
+  reseedRoleInjection
+} from './reseed-injection';
 import RoleBackend from './role-backend';
 import RoleEnvironment, { RoleEnvironmentMode } from './role-environment';
 import RouterScheduling, { RouterResources } from './router-scheduling';
-import SystemManaged, { flagLines } from './system-managed';
+import SystemManaged from './system-managed';
 
 interface RouterFormProps {
   /** The router's index in `roles`. */
   index: number;
   /** The selected pd mode's catalog entry; its `router` block is what a managed router derives from. */
   mode?: PDMode;
+  resolved?: PDResolvedRole;
+  routerFamilies?: string[];
 }
 
-/**
- * Router launch, parameters and placement. Catalog defaults are seeded only
- * when the command is empty; a user command owns every CLI flag.
- */
-const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
+const RouterForm: React.FC<RouterFormProps> = ({
+  index,
+  mode,
+  resolved,
+  routerFamilies
+}) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
 
   const { flatBackendOptions = [] } = useFormContext();
   const roles = Form.useWatch('roles', { form, preserve: true });
   const role = roles?.[index] || form.getFieldValue(['roles', index]);
-  const { command } = routerCommandSource(
-    role,
-    flatBackendOptions.find((item) => item.value === role?.backend)
+  const backend = flatBackendOptions.find(
+    (item) => item.value === (resolved?.backend ?? role?.backend)
   );
-  // The selected backend's command owns its flags just like a role command.
-  const router = command?.trim() ? undefined : mode?.router;
-
-  // Untouched defaults are stripped at submit, so the worker renders current
-  // placement values. Switching to a user command removes only those defaults.
+  const { command: selectedCommand } = routerCommandSource(role, backend);
+  const command = resolved?.run_command ?? selectedCommand;
+  const globalPolicyOnly = usesIGWGlobalPolicy(mode?.name, [
+    ...(resolved?.required_args || []),
+    ...(command ? [command] : mode?.router?.connection_args || []),
+    ...(role?.backend_parameters || [])
+  ]);
+  const selectedVersion = backend?.versions?.find(
+    (item) =>
+      item.value === (resolved?.backend_version ?? role?.backend_version)
+  );
+  const declaredRouter = selectedVersion?.pd_router;
+  const legacy =
+    !resolved &&
+    !declaredRouter &&
+    !role?.default_suppressions &&
+    routerFamilies === undefined &&
+    !isOfficialVLLMRouter(role);
+  const router = !command?.trim() ? mode?.router : undefined;
+  const tunableDefaults = (mode?.router?.tunable_args || [])
+    .filter((arg) => arg.default != null && arg.default !== '')
+    .map((arg) => `${arg.flag} ${arg.default}`);
+  const recipeDefaults = flagLines(
+    resolved?.required_args ?? router?.connection_args ?? []
+  );
+  const commandDefaults =
+    command && !role?.run_command?.trim() && resolved?.command_source !== 'role'
+      ? commandParameterRows(command)
+      : [];
+  const peerDefaults = flagLines(resolved?.peer_defaults || []);
+  const backendDefaults = flagLines(
+    selectedVersion?.default_backend_param ??
+      backend?.default_backend_param ??
+      tunableDefaults
+  );
+  const optionalDefaults = legacy
+    ? undefined
+    : parameterDefaults(
+        backendDefaults,
+        commandDefaults,
+        recipeDefaults,
+        peerDefaults
+      ).filter(
+        (line) => !globalPolicyOnly || !isStagePolicyFlag(parameterFlag(line))
+      );
+  const defaultSources = Object.fromEntries([
+    ...commandDefaults.map((line) => [line, 'models.form.pd.backendCommand']),
+    ...recipeDefaults.map((line) => [line, 'models.form.pd.recipeDefault']),
+    ...peerDefaults.map((line) => [line, 'models.form.pd.platformBinding'])
+  ]);
   const injectedRouterParams = React.useMemo(
-    () => [
-      ...flagLines(router?.connection_args || []),
-      // Only the ones with a declared default: a tunable with none has nothing
-      // to show, and seeding a bare `--flag` would submit a valueless option
-      // the router does not take.
-      ...(router?.tunable_args || [])
-        .filter((arg) => arg.default != null && arg.default !== '')
-        .map((arg) => `${arg.flag} ${arg.default}`)
-    ],
-    [router]
+    () =>
+      legacy
+        ? [
+            ...flagLines(router?.connection_args || []),
+            ...(router?.tunable_args || [])
+              .filter((arg) => arg.default != null && arg.default !== '')
+              .filter(
+                (arg) => !globalPolicyOnly || !isStagePolicyFlag(arg.flag)
+              )
+              .map((arg) => `${arg.flag} ${arg.default}`)
+          ]
+        : [],
+    [legacy, router, globalPolicyOnly]
   );
 
-  // Same contract as the prefill/decode side, including the no-early-return:
-  // a mode with no router args has to take the previous mode's rows back out.
   React.useEffect(() => {
-    reseedRoleInjection(form, index, { params: injectedRouterParams });
-  }, [injectedRouterParams, form, index]);
+    reseedRoleInjection(form, index, {
+      params: injectedRouterParams,
+      env: legacy ? (mode?.router?.env ?? {}) : {}
+    });
+  }, [injectedRouterParams, legacy, mode?.router?.env, form, index]);
 
   return (
     <>
@@ -80,7 +143,29 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
           and `RoleSpec.replicas` is `Field(default=1, ge=1)` server-side. The
           count was decided in three places already; the field was the only
           one that looked like a decision. */}
-      <RoleBackend index={index} />
+      <RoleBackend
+        index={index}
+        routerFamilies={routerFamilies}
+        resolvedRouterBackend={resolved?.backend}
+        resolvedLabel={
+          !role?.backend && resolved
+            ? [resolved.backend, resolved.backend_version]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
+      />
+      {declaredRouter && (
+        <Typography.Paragraph type="secondary">
+          {selectedVersion?.image_name ||
+            (selectedVersion?.image_name === '' ||
+            selectedVersion?.image_name === null
+              ? intl.formatMessage({ id: 'models.form.pd.runnerImage' })
+              : undefined)}
+          {declaredRouter.compatible_with &&
+            ` · ${declaredRouter.compatible_with} ${declaredRouter.upstream_version || ''} · ${intl.formatMessage({ id: 'backend.router.declared' })}`}
+        </Typography.Paragraph>
+      )}
 
       <OverrideSection
         group={OverrideGroupMap.Parameters}
@@ -91,18 +176,6 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
         <SystemManaged
           groups={[
             {
-              // 🔴 One list, exactly as a prefill or a decode gets. It used to
-              // be three bands — connection flags padlocked, tunables as
-              // typed controls with the catalog default as placeholder, and a
-              // third for the user's own — which made the router the only
-              // role whose parameters were not simply a list of parameters.
-              //
-              // Everything the recipe declares is seeded into that one list
-              // now (see `injectedRouterParams`) and stripped again at submit
-              // if untouched, so the defaults keep coming from the catalog
-              // while every row stays editable. Appending is still how an
-              // override works: repeated flags are last-wins in both shipped
-              // routers, verified against the wheels.
               title: intl.formatMessage({
                 id: 'models.form.roles.router.routeArgs'
               }),
@@ -113,6 +186,17 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
                 <BackendParametersList
                   namePrefix={['roles', index]}
                   router={router ?? null}
+                  routerHints={
+                    resolved?.common_parameters ??
+                    (declaredRouter
+                      ? (selectedVersion?.common_parameters ??
+                        backend?.common_parameters ??
+                        [])
+                      : undefined)
+                  }
+                  optionalDefaults={optionalDefaults}
+                  defaultSources={defaultSources}
+                  globalPolicyOnly={globalPolicyOnly}
                 ></BackendParametersList>
               )
             },
@@ -122,7 +206,21 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
                 id: 'models.form.roles.managed.env.tips'
               }),
               titleExtra: <RoleEnvironmentMode index={index} />,
-              footer: <RoleEnvironment index={index} />
+              footer: (
+                <RoleEnvironment
+                  index={index}
+                  optionalDefaults={
+                    legacy
+                      ? undefined
+                      : {
+                          ...backend?.default_env,
+                          ...selectedVersion?.env,
+                          ...mode?.router?.env,
+                          ...resolved?.required_env
+                        }
+                  }
+                />
+              )
             }
           ]}
         ></SystemManaged>

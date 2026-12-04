@@ -72,6 +72,13 @@ test('a Router with explicit null GPU indexes and an empty VRAM claim ignores di
   );
 });
 
+test('a managed KV Conductor with a CPU-only claim has no allocated GPU', () => {
+  assert.equal(
+    instanceGPUState({ ...cpuRouter, role: 'kv-conductor' } as any, []),
+    'unallocated'
+  );
+});
+
 test('real allocations and unknown placement fields never become an unallocated Router', () => {
   const cases = [
     { ...cpuRouter, gpu_indexes: [0] },

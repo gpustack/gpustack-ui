@@ -22,6 +22,7 @@ import {
   TargetModeValueMap
 } from '../config';
 import FormContext from '../config/form-context';
+import { DEFAULT_IMAGE_DATASET, IMAGE_DATASET } from '../config/image-dataset';
 import { FormData, BenchmarkListItem as ListItem } from '../config/types';
 import Basic from './basic';
 import DatasetForm from './dataset';
@@ -254,15 +255,15 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         // same prompts (the second would just replay the first's prefix cache).
         form.setFieldsValue({
           dataset_seed: genDatasetSeed(),
-          dataset_seed_random: true
+          dataset_seed_random: true,
+          dataset_image: null
         });
       }
       return;
     }
     // Defensive normalization of the dataset TYPE selector. `dataset_name` must
-    // be one of the type values (Random / ShareGPT); older rows holding an
-    // unknown value fall back to Random.
-    const validTypes = [DatasetValueMap.Random, DatasetValueMap.ShareGPT];
+    // be one of the known dataset types; older unknown values fall back to Random.
+    const validTypes = Object.values(DatasetValueMap);
     const datasetName = validTypes.includes(currentData.dataset_name)
       ? currentData.dataset_name
       : DatasetValueMap.Random;
@@ -280,6 +281,10 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       // Do not inherit the plain-create default when cloning those records.
       auto_tune: currentData.auto_tune ?? false,
       dataset_name: datasetName,
+      dataset_image:
+        datasetName === IMAGE_DATASET
+          ? { ...DEFAULT_IMAGE_DATASET, ...currentData.dataset_image }
+          : null,
       dataset_input_tokens:
         datasetName === DatasetValueMap.ShareGPT
           ? null
@@ -390,9 +395,12 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
           // with as an absolute COUNT and that still holds that same number is
           // sent back as it came, so an edit elsewhere in the form cannot
           // rewrite what the run measures.
-          onFinish={(values: FormData) =>
+          onFinish={({ dataset_image, ...values }: FormData) =>
             onFinish({
               ...values,
+              ...(values.dataset_name === IMAGE_DATASET
+                ? { dataset_image }
+                : {}),
               warmup:
                 values.warmup === seededCounts.current.warmup
                   ? values.warmup

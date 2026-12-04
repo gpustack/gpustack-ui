@@ -11,6 +11,7 @@ import {
   sloTargetsFromFields
 } from '../config';
 import { useFormContext } from '../config/form-context';
+import { IMAGE_DATASET } from '../config/image-dataset';
 import { FormData, ProfileOption, StageRow } from '../config/types';
 import RandomSettingsForm from './random-settings';
 
@@ -60,6 +61,7 @@ const DatasetForm: React.FC = () => {
     // cache-skew this feature exists to avoid. It only serves as a fallback when
     // nothing is pinned yet.
     const seedRandom = form.getFieldValue('dataset_seed_random') !== false;
+    const imageSelected = form.getFieldValue('dataset_name') === IMAGE_DATASET;
     form.setFieldsValue({
       load_type: config.load_type ?? 'fixed_rate',
       auto_tune: autoTune,
@@ -68,26 +70,30 @@ const DatasetForm: React.FC = () => {
       max_points: config.max_points ?? AUTO_TUNE_DEFAULTS.max_points,
       max_total_seconds:
         config.max_total_seconds ?? AUTO_TUNE_DEFAULTS.max_total_seconds,
-      dataset_name: config.dataset_name,
-      dataset_input_tokens:
-        config.dataset_name === DatasetValueMap.ShareGPT
-          ? null
-          : (config.dataset_input_tokens ?? null),
-      dataset_output_tokens: config.dataset_output_tokens ?? null,
-      dataset_input_min: config.dataset_input_min ?? null,
-      dataset_input_max: config.dataset_input_max ?? null,
-      sharegpt_filter_enabled:
-        config.dataset_name === DatasetValueMap.ShareGPT &&
-        [
-          config.dataset_input_min,
-          config.dataset_input_max,
-          config.dataset_output_tokens
-        ].some((value) => value != null),
+      dataset_name: imageSelected ? IMAGE_DATASET : config.dataset_name,
+      ...(!imageSelected && {
+        dataset_input_tokens:
+          config.dataset_name === DatasetValueMap.ShareGPT
+            ? null
+            : (config.dataset_input_tokens ?? null),
+        dataset_output_tokens: config.dataset_output_tokens ?? null,
+        dataset_input_min: config.dataset_input_min ?? null,
+        dataset_input_max: config.dataset_input_max ?? null,
+        sharegpt_filter_enabled:
+          config.dataset_name === DatasetValueMap.ShareGPT &&
+          [
+            config.dataset_input_min,
+            config.dataset_input_max,
+            config.dataset_output_tokens
+          ].some((value) => value != null)
+      }),
       dataset_seed: seedRandom
         ? genDatasetSeed()
         : (form.getFieldValue('dataset_seed') ?? config.dataset_seed ?? null),
       dataset_seed_random: seedRandom,
-      dataset_seed_increment: (config as any).dataset_seed_increment ?? true,
+      dataset_seed_increment: imageSelected
+        ? (form.getFieldValue('dataset_seed_increment') ?? true)
+        : ((config as any).dataset_seed_increment ?? true),
       total_requests: config.total_requests ?? null,
       max_seconds: config.max_seconds ?? null,
       request_rate: config.request_rate ?? -1,

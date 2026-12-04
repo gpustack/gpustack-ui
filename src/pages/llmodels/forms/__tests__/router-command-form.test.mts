@@ -2,7 +2,7 @@ import type { FormInstance } from 'antd';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
-import { act, createElement, createRef } from 'react';
+import { Fragment, act, createElement, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 
 const empty = () => null;
@@ -10,23 +10,24 @@ mock.module('@gpustack/core-ui', { namedExports: { LabelSelector: empty } });
 mock.module('@umijs/max', {
   namedExports: { useIntl: () => ({ formatMessage: ({ id }: any) => id }) }
 });
-for (const file of ['role-backend', 'override-section']) {
-  mock.module(new URL(`../roles/${file}.tsx`, import.meta.url).href, {
-    defaultExport: empty
-  });
-}
-mock.module(new URL('../backend-parameters-list.tsx', import.meta.url).href, {
+mock.module(new URL('../roles/role-backend.tsx', import.meta.url).href, {
   defaultExport: empty
+});
+mock.module(new URL('../roles/override-section.tsx', import.meta.url).href, {
+  defaultExport: ({ children }: any) => children
+});
+const parameters = mock.fn(empty);
+const groupsView = mock.fn(({ groups }: any) =>
+  createElement(Fragment, null, ...groups.map((group: any) => group.footer))
+);
+mock.module(new URL('../backend-parameters-list.tsx', import.meta.url).href, {
+  defaultExport: parameters
 });
 mock.module(new URL('../roles/router-scheduling.tsx', import.meta.url).href, {
   defaultExport: { __esModule: true, default: empty, RouterResources: empty }
 });
 mock.module(new URL('../roles/system-managed.tsx', import.meta.url).href, {
-  defaultExport: {
-    __esModule: true,
-    default: empty,
-    flagLines: (tokens: string[]) => tokens
-  }
+  defaultExport: groupsView
 });
 const dom = new JSDOM('<div id="root"></div>');
 for (const key of [
@@ -66,6 +67,62 @@ const mode = {
   router: { connection_args: ['--host {{worker_ip}}'], tunable_args: [] }
 };
 const template = 'router {% for p in prefill %}--peer {{p.url}} {% endfor %}';
+
+test('resolved Router command and member templates appear as editable defaults', async () => {
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  const peers = [
+    '--prefill http://{{peer.ip}}:{{peer.port}}',
+    '--decode http://{{peer.ip}}:{{peer.port}}',
+    '--epd-config {"encoder_urls":{{encoder_urls_json}}}'
+  ];
+  const required = ['--vllm-pd-disaggregation', '--kv-connector nixl'];
+  try {
+    await act(async () =>
+      root.render(
+        createElement(
+          Form,
+          { initialValues: { roles: [{ name: 'router' }] } },
+          createElement(RouterForm, {
+            index: 0,
+            mode,
+            resolved: {
+              backend: 'vLLM Router',
+              command_source: 'backend_version',
+              run_command:
+                'python3 -m router --host {{worker_ip}} --port {{port}} --label "PD --name test"',
+              required_args: required,
+              peer_defaults: peers,
+              parameter_sources: Object.fromEntries(
+                ['--prefill', '--decode', '--epd-config'].map((flag) => [
+                  flag,
+                  'platform'
+                ])
+              )
+            }
+          } as any)
+        )
+      )
+    );
+    const props = (parameters as any).mock.calls.at(-1).arguments[0];
+    assert.deepEqual(
+      new Set(props.optionalDefaults),
+      new Set([
+        ...required,
+        ...peers,
+        '--host {{worker_ip}}',
+        '--port {{port}}',
+        '--label "PD --name test"'
+      ])
+    );
+    assert.ok(
+      (groupsView as any).mock.calls
+        .at(-1)
+        .arguments[0].groups.every((group: any) => !group.rows?.length)
+    );
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
 
 for (const initialCommand of [null, template]) {
   test(`Router catalog parameters follow command ownership from ${initialCommand ? 'custom' : 'automatic'}`, async () => {

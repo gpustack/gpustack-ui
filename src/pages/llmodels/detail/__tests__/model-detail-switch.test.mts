@@ -14,9 +14,11 @@ after(() => dom.window.close());
 
 const wrap = ({ children }: any) => createElement('div', {}, children);
 const resultRenders: string[] = [];
+const runtimeRoles: string[] = [];
 const reportError = mock.fn();
 const message = { error: reportError };
 let selectedId = 7;
+let detailTab: string | undefined;
 let tenant = 'org-a';
 let canSeeAdmin = false;
 let finishMetrics: (() => void) | undefined;
@@ -35,9 +37,11 @@ const requests = new Map<
 >();
 beforeEach(() => {
   resultRenders.length = 0;
+  runtimeRoles.length = 0;
   reportError.mock.resetCalls();
   requests.clear();
   selectedId = 7;
+  detailTab = undefined;
   tenant = 'org-a';
   canSeeAdmin = false;
   finishMetrics = undefined;
@@ -50,19 +54,26 @@ mock.module('@umijs/max', {
     useSearchParams: () => {
       const [, setRevision] = useState(0);
       return [
-        new URLSearchParams({ id: String(selectedId) }),
-        (params: { id: string }, options: { replace: boolean }) => {
+        new URLSearchParams({
+          id: String(selectedId),
+          ...(detailTab ? { tab: detailTab } : {})
+        }),
+        (params: URLSearchParams, options: { replace: boolean }) => {
           assert.equal(options.replace, true);
-          selectedId = Number(params.id);
+          selectedId = Number(params.get('id'));
+          detailTab = params.get('tab') ?? undefined;
           setRevision((revision) => revision + 1);
         }
       ];
     },
-    request: async (path: string) => {
+    request: async (path: string, options: { params?: { role: string } }) => {
       if (path === '/models/9/metrics') {
         await new Promise<void>((resolve) => {
           finishMetrics = resolve;
         });
+      }
+      if (path.endsWith('/metrics') && options.params?.role) {
+        runtimeRoles.push(options.params.role);
       }
       return { metrics: {} };
     }
@@ -200,8 +211,16 @@ mock.module(new URL('../monitoring-tab/index.tsx', import.meta.url).href, {
     createElement('div', {}, 'monitoring contents')
   )
 });
+const { useDetail } = await import('../config/context');
 mock.module(new URL('../overview-tab/index.tsx', import.meta.url).href, {
-  defaultExport: () => createElement('div', {}, 'overview contents')
+  defaultExport: () => {
+    const { changeScope } = useDetail();
+    return createElement(
+      'button',
+      { onClick: () => changeScope({ role: 'prefill' }) },
+      'Scope to Prefill'
+    );
+  }
 });
 mock.module(new URL('../request-traces-tab/index.tsx', import.meta.url).href, {
   defaultExport: ({ modelId, tenant }: { modelId: number; tenant: string }) =>
@@ -228,6 +247,54 @@ const select = (id: number) =>
     switcher().value = String(id);
     switcher().dispatchEvent(new dom.window.Event('change', { bubbles: true }));
   });
+
+test('a deployment link can open the configuration tab directly', async () => {
+  detailTab = 'configuration';
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => root.render(createElement(ModelDetail)));
+    await act(async () =>
+      requests.get(7)!.resolve({ id: 7, name: 'API model A' })
+    );
+    assert.equal(activeTab(), 'modelMonitoring.configuration');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('a same-deployment link switches the active tab and restores its metric scope', async () => {
+  const root = createRoot(document.getElementById('root')!);
+  const render = () => root.render(createElement(ModelDetail));
+  try {
+    await act(async () => render());
+    const initialRequest = requests.get(7)!;
+    await act(async () =>
+      initialRequest.resolve({ id: 7, name: 'API model A' })
+    );
+    const scope = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Scope to Prefill'
+    )!;
+    await act(async () => scope.click());
+    assert.equal(runtimeRoles.at(-1), 'prefill');
+
+    await act(async () => tabButton('modelMonitoring.monitoring')!.click());
+    assert.equal(activeTab(), 'modelMonitoring.monitoring');
+    assert.equal(runtimeRoles.at(-1), 'all');
+
+    detailTab = 'configuration';
+    await act(async () => render());
+    assert.equal(activeTab(), 'modelMonitoring.configuration');
+    assert.equal(runtimeRoles.at(-1), 'prefill');
+    assert.equal(requests.get(7), initialRequest);
+    assert.equal(heading(), 'API model A');
+
+    detailTab = undefined;
+    await act(async () => render());
+    assert.equal(activeTab(), 'modelMonitoring.performance');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
 
 test('model switching keeps the current detail visible until the latest target is ready', async () => {
   const root = createRoot(document.getElementById('root')!);

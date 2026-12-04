@@ -12,12 +12,16 @@ import VersionsForm from './versions-config';
 type AddModalProps = {
   action: PageActionType;
   currentData?: ListItem;
+  initialVersionIndex?: number;
   onFinish: (values: FormData) => void;
   onFinishFailed?: (errorInfo: any) => void;
   ref?: any;
 };
 const BackendForm: React.FC<AddModalProps> = forwardRef(
-  ({ action, currentData, onFinish, onFinishFailed }, ref) => {
+  (
+    { action, currentData, initialVersionIndex, onFinish, onFinishFailed },
+    ref
+  ) => {
     const intl = useIntl();
     const [form] = Form.useForm();
     const [activeKey, setActiveKey] = React.useState<string[]>([]);
@@ -42,12 +46,12 @@ const BackendForm: React.FC<AddModalProps> = forwardRef(
       onFinishFailed?.(errorInfo);
     };
 
-    const handleOnFinish = (values: FormData) => {
+    const toDraft = (values: FormData) => {
       const data = {
         ...values,
         backend_name:
           backendSource === BackendSourceValueMap.CUSTOM
-            ? `${values.backend_name}-custom`
+            ? `${values.backend_name || ''}-custom`
             : values.backend_name
       };
 
@@ -66,7 +70,7 @@ const BackendForm: React.FC<AddModalProps> = forwardRef(
         }
         return item;
       });
-      onFinish(data);
+      return data;
     };
 
     useEffect(() => {
@@ -88,6 +92,7 @@ const BackendForm: React.FC<AddModalProps> = forwardRef(
       getFieldsValue: () => {
         return form.getFieldsValue();
       },
+      getDraft: () => toDraft(form.getFieldsValue(true)),
       validateFields: async () => {
         return await form.validateFields();
       }
@@ -104,7 +109,7 @@ const BackendForm: React.FC<AddModalProps> = forwardRef(
         <Form
           name="basicForm"
           form={form}
-          onFinish={handleOnFinish}
+          onFinish={(values) => onFinish(toDraft(values))}
           preserve={false}
           scrollToFirstError={true}
           initialValues={_.omit(currentData, ['version_configs'])}
@@ -114,6 +119,7 @@ const BackendForm: React.FC<AddModalProps> = forwardRef(
           <VersionsForm
             action={action}
             currentData={currentData}
+            initialVersionIndex={initialVersionIndex}
             activeKey={activeKey}
           ></VersionsForm>
         </Form>

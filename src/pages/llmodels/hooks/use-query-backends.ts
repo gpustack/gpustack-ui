@@ -3,10 +3,15 @@ import {
   BackendSourceLabelMap,
   BackendSourceValueMap
 } from '@/pages/backends/config';
+import {
+  backendDisplayName,
+  engineBackendGroups,
+  isEngineBackend
+} from '@/pages/backends/config/backend-kind';
 import { useIntl } from '@umijs/max';
 import { useAtom } from 'jotai';
 import _ from 'lodash';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { queryBackendList } from '../apis';
 import { BackendOption } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
@@ -20,7 +25,11 @@ interface BackendGroup {
 }
 
 export default function useQueryBackends() {
-  const [backendOptions, setBackendOptions] = useAtom(backendOptionsAtom);
+  const [routerBackendOptions, setBackendOptions] = useAtom(backendOptionsAtom);
+  const backendOptions = useMemo(
+    () => engineBackendGroups(routerBackendOptions),
+    [routerBackendOptions]
+  );
   const [flatBackendOptions, setFlatBackendOptions] = useState<BackendOption[]>(
     []
   );
@@ -57,14 +66,22 @@ export default function useQueryBackends() {
     isCurrent?: () => boolean
   ) => {
     try {
-      const res = await queryBackendList(params);
+      const res = await queryBackendList({
+        ...params,
+        group_router_families: true
+      });
       const list: BackendOption[] = res?.items?.map((item) => {
+        const name = backendDisplayName(item.backend_name, item.backend_kind);
         return {
           ..._.pick(item, [
             'enabled',
+            'backend_kind',
+            'router_programs',
             'default_version',
             'default_command_version',
             'default_run_command',
+            'default_entrypoint',
+            'health_check_path',
             'backend_source',
             'is_built_in',
             'default_backend_param',
@@ -79,14 +96,15 @@ export default function useQueryBackends() {
           label:
             item.backend_name === backendOptionsMap.custom
               ? intl.formatMessage({ id: 'backend.custom' })
-              : item.backend_name,
+              : name,
           title:
             item.backend_name === backendOptionsMap.custom
               ? intl.formatMessage({ id: 'backend.custom' })
-              : item.backend_name.replace(/-custom$/, ''),
+              : name.replace(/-custom$/, ''),
           isBuiltIn: item.is_built_in,
           isLeaf: true,
-          versions: (item.versions || []).map((vItem, index) => ({
+          versions: (item.versions || []).map((vItem) => ({
+            ...vItem,
             label: vItem.version,
             value: vItem.version,
             is_deprecated: vItem.is_deprecated,
@@ -104,7 +122,9 @@ export default function useQueryBackends() {
 
       console.log('Fetched backend options:', list, groupList);
 
-      return list || [];
+      return (
+        list?.filter(({ backend_kind }) => isEngineBackend(backend_kind)) || []
+      );
     } catch (error) {
       if (isCurrent && !isCurrent()) return;
       setBackendOptions([]);
@@ -116,6 +136,7 @@ export default function useQueryBackends() {
 
   return {
     backendOptions,
+    routerBackendOptions,
     flatBackendOptions,
     getBackendOptions
   };

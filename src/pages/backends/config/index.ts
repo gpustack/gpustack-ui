@@ -230,6 +230,7 @@ export const customIcons = [
  */
 export const customBackendFields = [
   'description',
+  'default_entrypoint',
   'health_check_path',
   'default_run_command',
   'version_configs',
@@ -244,6 +245,7 @@ export const customBackendFields = [
  */
 export const builtInBackendFields = [
   'description',
+  'default_entrypoint',
   'version_configs',
   'default_backend_param',
   'parameter_format',

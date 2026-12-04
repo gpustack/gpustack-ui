@@ -7,7 +7,8 @@ import {
   getStartUpdate,
   getStopUpdate,
   isSchedulePaused,
-  isWaitingForSchedule
+  isWaitingForSchedule,
+  shouldRefreshPDListStatus
 } from './deployment-lifecycle';
 
 const schedule = {
@@ -42,6 +43,19 @@ test('a paused schedule resumes through a config update preserving its plan', ()
     scaling_schedule: { ...schedule, paused: false }
   });
   assert.equal(record.scaling_schedule.paused, true);
+});
+
+test('legacy start or stop watch events re-read the server review status', () => {
+  const registered = {
+    status: 'registered' as const,
+    known: [],
+    missing: ['Frozen PD execution plan']
+  };
+  assert.equal(shouldRefreshPDListStatus({ replicas: {} }, registered), true);
+  assert.equal(shouldRefreshPDListStatus({ replicas: {} }), false);
+  assert.equal(shouldRefreshPDListStatus({ state: {} }, registered), false);
+  assert.equal(shouldRefreshPDListStatus({ pd_revision_state: {} }), true);
+  assert.equal(shouldRefreshPDListStatus(undefined, registered), false);
 });
 
 for (const scaling_schedule of [

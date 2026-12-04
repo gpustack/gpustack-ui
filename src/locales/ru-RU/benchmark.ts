@@ -1,4 +1,48 @@
 export default {
+  'benchmark.detail.image.textOnlyStage':
+    'На этом этапе отправлялись только текстовые запросы, поэтому Encoder не использовался.',
+  'benchmark.form.image.dataset': 'Синтетические изображения и текст',
+  'benchmark.form.image.title': 'Нагрузка с изображениями',
+  'benchmark.form.image.percent': 'Запросы с изображениями (%)',
+  'benchmark.form.image.count': 'Изображений в таком запросе',
+  'benchmark.form.image.format': 'Формат изображения',
+  'benchmark.form.image.resolution': 'Разрешение (ширина × высота)',
+  'benchmark.form.image.customResolution': 'Другое',
+  'benchmark.form.image.width': 'Ширина (пкс)',
+  'benchmark.form.image.height': 'Высота (пкс)',
+  'benchmark.form.image.textTokens': 'Длина входного текста в токенах',
+  'benchmark.form.image.positiveInteger': 'Введите целое положительное число.',
+  'benchmark.form.image.integerRange': 'Введите целое число от {min} до {max}.',
+  'benchmark.form.image.formatRequired': 'Выберите формат изображения.',
+  'benchmark.form.image.tooManyPixels':
+    'Суммарно не более {max, number} пикселей на запрос.',
+  'benchmark.form.image.summary':
+    '{image}% с изображениями · {text}% только текст · {count} × {format} ({width} × {height}) на запрос с изображениями',
+  'benchmark.form.image.targetUnsupported':
+    'Выбранное развертывание не принимает изображения. Выберите для этой нагрузки цель с поддержкой изображений.',
+  'benchmark.detail.image.requestType': 'Тип запроса',
+  'benchmark.detail.image.all': 'Все',
+  'benchmark.detail.image.image': 'Изображения и текст',
+  'benchmark.detail.image.text': 'Только текст',
+  'benchmark.detail.image.noRequests': 'На этом этапе нет запросов этого типа.',
+  'benchmark.detail.image.modalitiesUnavailable':
+    'На этом этапе статистика по типам запросов недоступна.',
+  'benchmark.detail.image.successShare': 'Доля успешных запросов',
+  'benchmark.detail.image.actualShare':
+    'Фактическая доля запросов с изображениями',
+  'benchmark.detail.image.count': 'Отправлено изображений',
+  'benchmark.detail.image.pixels': 'Отправлено пикселей',
+  'benchmark.detail.image.bytes': 'Отправлено байт изображений',
+  'benchmark.detail.image.inputTokens': 'Входные токены (с учетом изображений)',
+  'benchmark.detail.image.textOutputTokenLength':
+    'Токены входного текста / ответа',
+  'benchmark.detail.image.stageSeed': 'Seed изображений для этой точки',
+  'benchmark.detail.image.seedPolicy': 'Политика seed изображений',
+  'benchmark.detail.image.perStageSeed': 'Отдельный seed для каждой точки',
+  'benchmark.detail.image.fixedStageSeed': 'Один seed для всех точек',
+  'benchmark.detail.image.topology': 'Топология развертывания',
+  'benchmark.detail.image.unknownTopology': 'Неизвестна',
+  'benchmark.detail.image.aggregateTopology': 'Совместное размещение',
   'benchmark.storage.title': 'Хранилище архивов',
   'benchmark.storage.used': 'Сохранённые данные мониторинга',
   'benchmark.storage.remaining': 'Доступная ёмкость',
@@ -188,6 +232,8 @@ export default {
   'benchmark.button.compare': 'Сравнить',
   'benchmark.table.model': 'Модель',
   'benchmark.form.target': 'Цель тестирования',
+  'benchmark.form.clone.targetUnavailable':
+    'Исходная цель тестирования недоступна. Выберите доступную цель, чтобы сохранить настройки нагрузки.',
   'benchmark.table.dataset': 'Набор данных',
   'benchmark.table.requestRate': 'Частота запросов',
   'benchmark.table.gpu': 'GPU ',
@@ -628,6 +674,7 @@ export default {
   'benchmark.form.targetMode.tips.results':
     'В режиме маршрута в путь попадает прокси сервера. При высокой нагрузке прокси может насытиться раньше развёртывания и начать отбрасывать запросы, а отброшенные запросы не попадают в показатели задержки — поэтому TTFT / TPOT могут выглядеть лучше, чем есть. Результаты режима маршрута читайте вместе с числом ошибок и незавершённых запросов.',
   'benchmark.detail.targetMode.route': 'Маршрут (развёртывание) · {route}',
+  'benchmark.detail.targetMode.router': 'Экземпляр (Router)',
   'benchmark.form.target.route': 'Маршрут',
   'benchmark.form.target.route.empty':
     'В этом кластере нет маршрута, ведущего к работающей LLM. Разверните маршрут или измерьте экземпляр.',

@@ -6,6 +6,7 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Empty, Typography } from 'antd';
+import { createStyles } from 'antd-style';
 import { useState } from 'react';
 import styled from 'styled-components';
 import {
@@ -62,6 +63,25 @@ const InfoItem = styled.div`
   }
 `;
 
+const useStyles = createStyles(({ token, css }) => ({
+  withRoleImages: css`
+    width: 100%;
+  `,
+  roleImages: css`
+    min-width: 0;
+    display: grid;
+    gap: ${token.marginXXS}px;
+    .image-variant {
+      min-width: 0;
+      display: grid;
+    }
+    .image-platforms {
+      color: ${token.colorTextTertiary};
+      font-size: ${token.fontSizeSM}px;
+    }
+  `
+}));
+
 const ListWrapper = styled.div`
   display: flex;
   flex-direction: column;
@@ -81,13 +101,23 @@ const FilterBox = styled.div`
 
 interface VersionItemProps {
   data: VersionListItem;
+  routerOnly?: boolean;
 }
 
-export const VersionItem: React.FC<VersionItemProps> = ({ data }) => {
+export const VersionItem: React.FC<VersionItemProps> = ({
+  data,
+  routerOnly
+}) => {
   const intl = useIntl();
+  const { styles } = useStyles();
+  const roleImages = new Map<string, Set<string>>();
+  for (const { image, platform } of data.role_images ?? []) {
+    const platforms = roleImages.get(image) ?? new Set<string>();
+    platforms.add(platform);
+    roleImages.set(image, platforms);
+  }
 
   const renderSource = () => {
-    console.log('data.is_built_in', data.is_built_in);
     const source = data.is_built_in
       ? BackendSourceLabelMap[BackendSourceValueMap.BUILTIN] || ''
       : BackendSourceLabelMap[data.backend_source || ''] || '';
@@ -132,17 +162,51 @@ export const VersionItem: React.FC<VersionItemProps> = ({ data }) => {
           </ThemeTag>
         )}
       </div>
-      <RowWrapper>
-        {data.image_name && (
+      <RowWrapper
+        className={roleImages.size ? styles.withRoleImages : undefined}
+      >
+        {roleImages.size > 0 && (
+          <InfoItem style={{ width: '100%', alignItems: 'start' }}>
+            <span className="label">
+              {intl.formatMessage({ id: 'backend.imageName' })}:
+            </span>
+            <div className={styles.roleImages}>
+              {[...roleImages].map(([image, platforms]) => (
+                <div className="image-variant" key={image}>
+                  <CopyButton text={image} type="link">
+                    {image}
+                  </CopyButton>
+                  <span className="image-platforms">
+                    {[...platforms].sort().join(' · ')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </InfoItem>
+        )}
+        {data.image_name && roleImages.size === 0 && (
           <InfoItem>
             <span className="label">
               {intl.formatMessage({ id: 'backend.imageName' })}:
             </span>
             <CopyButton text={data.image_name} type="link">
-              {data.is_built_in
+              {data.is_built_in && !routerOnly && !data.kv_conductor
                 ? intl.formatMessage({ id: 'backend.versionInfo.autoImage' })
                 : data.image_name}
             </CopyButton>
+          </InfoItem>
+        )}
+        {routerOnly && !data.image_name && roleImages.size === 0 && (
+          <span>
+            {intl.formatMessage({ id: 'backend.router.runnerImage' })}
+          </span>
+        )}
+        {data.kv_conductor && (
+          <InfoItem>
+            <span className="label">
+              {intl.formatMessage({ id: 'backend.kvConductor.platform' })}
+            </span>
+            <span>{data.kv_conductor.platform}</span>
           </InfoItem>
         )}
         {data.entrypoint && (
@@ -165,45 +229,42 @@ export const VersionItem: React.FC<VersionItemProps> = ({ data }) => {
             </Typography.Text>
           </InfoItem>
         )}
-        <InfoItem>
-          <span className="label">
-            {intl.formatMessage({ id: 'backend.framework' })}:
-          </span>
-          <span className="text drivers">
-            {data.availableFrameworks?.map((item) => {
-              return (
-                <ThemeTag
-                  key={item}
-                  style={{ marginRight: 0 }}
-                  color={getGpuColor(item)}
-                >
-                  {item}
-                </ThemeTag>
-              );
-            })}
-          </span>
-        </InfoItem>
+        {(!routerOnly || !!data.availableFrameworks?.length) && (
+          <InfoItem>
+            <span className="label">
+              {intl.formatMessage({ id: 'backend.framework' })}:
+            </span>
+            <span className="text drivers">
+              {data.availableFrameworks?.map((item) => {
+                return (
+                  <ThemeTag
+                    key={item}
+                    style={{ marginRight: 0 }}
+                    color={getGpuColor(item)}
+                  >
+                    {item}
+                  </ThemeTag>
+                );
+              })}
+            </span>
+          </InfoItem>
+        )}
       </RowWrapper>
     </ItemWrapper>
   );
 };
 
-const VersionList: React.FC<{ versionConfigs: VersionListItem[] }> = ({
-  versionConfigs
-}) => {
+const VersionList: React.FC<{
+  versionConfigs: VersionListItem[];
+  routerOnly?: boolean;
+}> = ({ versionConfigs, routerOnly }) => {
   const intl = useIntl();
-  const [dataList, setDataList] = useState<VersionListItem[]>(versionConfigs);
-
-  const handleChange = (value: string) => {
-    if (value) {
-      const filtered = versionConfigs.filter((item) =>
-        item.availableFrameworks?.includes(value)
-      );
-      setDataList(filtered);
-    } else {
-      setDataList(versionConfigs);
-    }
-  };
+  const [framework, setFramework] = useState<string>();
+  const visibleVersions = framework
+    ? versionConfigs.filter((item) =>
+        item.availableFrameworks?.includes(framework)
+      )
+    : versionConfigs;
 
   const optionRender = (option: any) => {
     const { data } = option;
@@ -228,21 +289,29 @@ const VersionList: React.FC<{ versionConfigs: VersionListItem[] }> = ({
           allowClear
           placeholder={intl.formatMessage({ id: 'backend.filter.framework' })}
           options={frameworks}
+          value={framework}
           style={{ width: '100%' }}
           optionRender={optionRender}
-          onChange={handleChange}
+          onChange={setFramework}
         />
       </FilterBox>
       <ListWrapper>
-        {dataList.length ? (
-          dataList.map((version: VersionListItem, index: number) => {
-            return <VersionItem key={index} data={version} />;
+        {visibleVersions.length ? (
+          visibleVersions.map((version: VersionListItem, index: number) => {
+            return (
+              <VersionItem key={index} data={version} routerOnly={routerOnly} />
+            );
           })
         ) : (
           <Empty
             style={{ width: '100%' }}
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={intl.formatMessage({ id: 'backend.noVersion' })}
+            description={intl.formatMessage({
+              id:
+                routerOnly && !versionConfigs.length
+                  ? 'backend.router.noRunnerVersion'
+                  : 'backend.noVersion'
+            })}
           />
         )}
       </ListWrapper>

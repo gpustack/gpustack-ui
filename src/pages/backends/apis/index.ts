@@ -6,7 +6,10 @@ export const INFERENCE_BACKEND_API = '/inference-backends';
 export const FROM_YAML_API = '/from-yaml';
 
 export async function queryBackendsList(
-  params: Global.SearchParams & { community?: number }
+  params: Global.SearchParams & {
+    community?: number;
+    group_router_families?: boolean;
+  }
 ) {
   return request<Global.PageResponse<ListItem>>(`${INFERENCE_BACKEND_API}`, {
     method: 'GET',

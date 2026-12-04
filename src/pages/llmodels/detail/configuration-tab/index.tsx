@@ -8,10 +8,13 @@ import {
 import { useIntl } from '@umijs/max';
 import { Col, Descriptions, Flex, Row, Typography } from 'antd';
 import dayjs from 'dayjs';
+import PDPlanArtifacts from '../../components/pd/plan-artifacts';
 import DeploymentCacheSummary from '../components/deployment-cache-summary';
 import { useDetail } from '../config/context';
-import useDeploymentMetadata from '../hooks/use-deployment-metadata';
+import type { DeploymentMetadata } from '../services/deployment-metadata';
+import LegacyPDRegistration from './components/legacy-pd-registration';
 import ReadOnlyRevisions from './components/read-only-revisions';
+import useReadOnlyRevisions from './hooks/use-read-only-revisions';
 
 const descriptionStyles = {
   label: {
@@ -65,15 +68,37 @@ const ParameterBlock = ({
   </Flex>
 );
 
-const ConfigurationTab = () => {
+const ConfigurationTab = ({
+  deploymentMetadata
+}: {
+  deploymentMetadata?: DeploymentMetadata | null;
+}) => {
   const intl = useIntl();
-  const { model } = useDetail();
+  const { model, refresh } = useDetail();
   const t = (key: string) =>
     intl.formatMessage({ id: `modelMonitoring.${key}` });
   const data = model.data;
-  const metadata = useDeploymentMetadata(data);
+  const history = useReadOnlyRevisions(data);
   if (!data) return null;
+  const revisions = data.pd_revision_status;
+  const legacyPlanPending =
+    data.replicas > 0 &&
+    data.pd_legacy_status != null &&
+    revisions?.target_revision == null;
+  const showActualRunning = Boolean(
+    data.disaggregation ||
+    revisions ||
+    data.pd_running_plan ||
+    data.pd_legacy_status
+  );
   const configuration = data as unknown as Record<string, any>;
+  const savedPlan =
+    history.savedPlan ??
+    (data.pd_revision_status?.running_revision != null &&
+    data.pd_revision_status.running_revision ===
+      data.pd_revision_status.saved_revision
+      ? data.pd_running_plan
+      : null);
   const enabled = (value: boolean | null | undefined) =>
     value == null
       ? '—'
@@ -113,7 +138,7 @@ const ConfigurationTab = () => {
           key: 'cluster',
           label: t('cluster'),
           children:
-            metadata.data?.clusterName ||
+            deploymentMetadata?.clusterName ||
             intl.formatMessage(
               { id: 'modelMonitoring.clusterFallback' },
               { id: data.cluster_id }
@@ -179,7 +204,7 @@ const ConfigurationTab = () => {
           children: (
             <DeploymentCacheSummary
               model={data}
-              metadata={metadata.data}
+              metadata={deploymentMetadata ?? null}
               tagged
             />
           )
@@ -195,13 +220,84 @@ const ConfigurationTab = () => {
           children: data.updated_at
             ? dayjs(data.updated_at).format('YYYY-MM-DD HH:mm:ss')
             : '—'
-        }
+        },
+        ...(data.pd_revision_status
+          ? (
+              [
+                'running_revision',
+                'saved_revision',
+                'target_revision',
+                'last_successful_revision'
+              ] as const
+            ).map((key) => {
+              const revision = data.pd_revision_status?.[key];
+              return {
+                key,
+                label: intl.formatMessage({ id: `models.revisions.pd.${key}` }),
+                children:
+                  revision == null
+                    ? '—'
+                    : intl.formatMessage(
+                        { id: 'models.revisions.target' },
+                        { revision }
+                      )
+              };
+            })
+          : [])
       ]
     }
   ];
   return (
     <Flex vertical gap={16}>
       <Row gutter={[16, 16]}>
+        {showActualRunning && (
+          <Col xs={24}>
+            <CardWrapper style={{ paddingBlock: 16 }}>
+              <SectionTitle>{t('actualRunning')}</SectionTitle>
+              <Flex vertical gap={8}>
+                {data.pd_running_plan ? (
+                  <PDPlanArtifacts
+                    title={intl.formatMessage(
+                      {
+                        id:
+                          revisions?.running_revision == null
+                            ? 'models.revisions.pd.runningPlan'
+                            : 'models.revisions.pd.runningPlanRevision'
+                      },
+                      { revision: revisions?.running_revision }
+                    )}
+                    plan={data.pd_running_plan}
+                  />
+                ) : (
+                  <Typography.Text type="secondary">
+                    {t('pdNoRunningPlan')}
+                  </Typography.Text>
+                )}
+                {revisions?.saved_revision != null &&
+                  revisions.saved_revision !== revisions.running_revision && (
+                    <Typography.Text type="secondary">
+                      {intl.formatMessage(
+                        {
+                          id: legacyPlanPending
+                            ? 'models.revisions.pd.pendingPlanRevision'
+                            : 'models.revisions.pd.savedPlanRevision'
+                        },
+                        { revision: revisions.saved_revision }
+                      )}
+                    </Typography.Text>
+                  )}
+                {data.pd_legacy_status && (
+                  <LegacyPDRegistration
+                    key={data.id}
+                    modelId={data.id}
+                    registration={data.pd_legacy_status}
+                    onRegistered={refresh}
+                  />
+                )}
+              </Flex>
+            </CardWrapper>
+          </Col>
+        )}
         {groups.map((group) => (
           <Col xs={24} xl={12} key={group.key}>
             <CardWrapper style={{ paddingBlock: 16, height: '100%' }}>
@@ -214,7 +310,7 @@ const ConfigurationTab = () => {
                 items={group.items}
               />
               {group.key === 'revisionCapabilities' && (
-                <ReadOnlyRevisions model={data} />
+                <ReadOnlyRevisions model={data} history={history} />
               )}
               {group.key === 'cacheEngineParameters' && (
                 <Flex vertical gap={12} style={{ marginTop: 12 }}>
@@ -222,26 +318,37 @@ const ConfigurationTab = () => {
                     ariaLabel={t('engineParameters')}
                     text={(configuration.backend_parameters || []).join('\n')}
                   />
-                  {(data.roles || []).map((role) => (
-                    <Flex key={role.name} vertical gap={6}>
-                      <Typography.Text strong>
-                        {role.name} ·{' '}
-                        {[
-                          role.backend || data.backend,
-                          role.backend_version || data.backend_version
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                      </Typography.Text>
-                      <ParameterBlock
-                        text={(
-                          role.backend_parameters ??
-                          configuration.backend_parameters ??
-                          []
-                        ).join('\n')}
-                      />
-                    </Flex>
-                  ))}
+                  {(data.roles || []).map((role) => {
+                    // Router execution is selected by its own backend or recipe.
+                    const inheritsEngine =
+                      role.name !== 'router' && role.name !== 'kv-conductor';
+                    const resolved = savedPlan?.roles?.[role.name];
+                    const program = [
+                      resolved?.backend ||
+                        role.backend ||
+                        (inheritsEngine ? data.backend : undefined),
+                      resolved?.backend_version ||
+                        role.backend_version ||
+                        (inheritsEngine ? data.backend_version : undefined)
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+                    const parameters =
+                      role.backend_parameters ??
+                      (inheritsEngine
+                        ? configuration.backend_parameters
+                        : null) ??
+                      [];
+                    return (
+                      <Flex key={role.name} vertical gap={6}>
+                        <Typography.Text strong>
+                          {role.name}
+                          {program && ` · ${program}`}
+                        </Typography.Text>
+                        <ParameterBlock text={parameters.join('\n')} />
+                      </Flex>
+                    );
+                  })}
                 </Flex>
               )}
             </CardWrapper>

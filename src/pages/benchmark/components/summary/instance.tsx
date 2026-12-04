@@ -33,6 +33,12 @@ const Instance: React.FC = () => {
     const endpointRole = (
       Object.values(snapshot?.instances || {}) as any[]
     ).find((member) => member?.name === detailData?.model_instance_name)?.role;
+    const targetModeLabel =
+      detailData.target_mode === 'route'
+        ? 'benchmark.form.targetMode.route'
+        : endpointRole === 'router'
+          ? 'benchmark.detail.targetMode.router'
+          : 'benchmark.form.targetMode.instance';
     return [
       {
         key: '1',
@@ -72,9 +78,7 @@ const Instance: React.FC = () => {
                   { id: 'benchmark.detail.targetMode.route' },
                   { route: routeName }
                 )
-              : intl.formatMessage({
-                  id: 'benchmark.form.targetMode.instance'
-                })}
+              : intl.formatMessage({ id: targetModeLabel })}
           </AutoTooltip>
         )
       },

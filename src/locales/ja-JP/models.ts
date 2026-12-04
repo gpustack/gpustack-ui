@@ -1,4 +1,84 @@
 export default {
+  'models.table.loadFailed': 'デプロイを読み込めませんでした。',
+  'models.table.resourcesLoadFailed':
+    'クラスターまたはワーカーを読み込めませんでした。',
+  'models.table.resourcesForbidden':
+    'クラスターまたはワーカーを表示する権限がありません。',
+  'models.form.roles.router.motor.managedCommand':
+    'GPUStack が Coordinator の起動コマンドを管理します。',
+  'models.table.delete.pending': '削除中',
+  'models.form.pd.preview.startup': '起動構成',
+  'models.form.pd.preview.recipeConnector': 'レシピのコネクタ',
+  'models.form.pd.preview.routerCommandSource': 'ルーターコマンドの設定元',
+  'models.form.pd.preview.recipeMembership': 'レシピのメンバー管理方針',
+  'models.form.pd.preview.source.role': 'ロールの上書き',
+  'models.form.pd.preview.source.backend_version': 'バックエンドバージョン',
+  'models.form.pd.preview.source.backend_default': 'バックエンドの既定値',
+  'models.form.pd.preview.source.recipe': 'PD レシピ',
+  'models.form.pd.preview.source.image_entrypoint':
+    'イメージのエントリーポイント',
+  'models.form.pd.preview.membership.dynamic': '動的に更新',
+  'models.form.pd.preview.membership.restart': 'メンバー変更時に再起動',
+  'models.form.pd.preview.membership.manual': '手動で更新',
+  'models.form.pd.preview.noRelatedTests': 'この計画の検証記録はありません。',
+  'models.form.pd.preview.savedRevisionChanged':
+    '新しいデプロイリビジョンが保存されました。エディターを開き直し、内容を確認してから保存してください。',
+  'models.form.pd.preview.conductorIncluded': 'あり',
+  'models.form.pd.preview.conductorAbsent': 'なし',
+  'models.form.pd.preview.detailsTitle': 'PD プランの詳細',
+  'models.form.pd.preview.runtime': '実行構成',
+  'models.form.pd.preview.checks': '互換性チェック',
+  'models.form.pd.preview.sameChecks': '選択したプランと同じチェック結果です。',
+  'models.form.pd.preview.alternatives': '他の候補',
+  'models.form.pd.preview.checking': '互換性を確認中…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    '選択したレシピリビジョンでは、KV イベントルーティングを利用できません。',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    '選択した転送方式と分離ロールの組み合わせでは、KV イベントルーティングを利用できません。',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'Prefill イメージには、KV イベントの公開と購読アドレスの提供が必要です。Prefill タブで両方に対応するイメージを選択してください。',
+  'models.form.pd.preview.kvEventsHelp':
+    '有効にする前に、Router の変更と追加サービスを確認できます。',
+  'models.form.pd.preview.relatedTests': '関連する検証',
+  'models.form.pd.preview.relatedTestFailed': '検証失敗',
+  'models.form.pd.bindingRequired':
+    '保存するには互換性のある PD プランが必要です。',
+  'models.form.pd.recipeDefault': 'レシピ',
+  'models.form.pd.backendDefault': 'バックエンドの既定値',
+  'models.form.pd.userValue': 'ユーザーによる上書き',
+  'models.form.pd.preview.satisfied': '互換性あり',
+  'models.form.pd.preview.mismatch': '構成が競合',
+  'models.form.pd.preview.needs_confirmation': '要確認',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': 'バックエンドコマンド',
+  'models.form.pd.platformBinding': 'プラットフォームバインド',
+  'models.form.pd.restoreDefault': '既定値 {key} を復元',
+  'models.form.pd.runnerImage': 'Runner に同梱',
+  'models.form.pd.preview.topology': '分離ロール',
+  'models.form.pd.preview.revision': 'レシピのリビジョン',
+  'models.form.pd.preview.kvEvents': 'KV イベントルーティング',
+  'models.form.pd.preview.epdUnavailable':
+    'この転送方式には公開された E/P/D レシピがありません。',
+  'models.form.pd.preview.epdImageUnsupported':
+    '自動検出では、このモデルは E/P/D に必要な画像入力に対応していない可能性があります。',
+  'models.form.pd.preview.epdRequirements':
+    '画像入力対応モデルを選択してください。',
+  'models.form.pd.preview.legacy':
+    'このサーバーは転送方式の候補のみを提供します。',
+  'models.form.pd.preview.failed':
+    '互換性の確認に失敗しました。再試行してください。',
+  'models.form.pd.preview.routerUnavailable':
+    'この変更に対応する Router はありません。',
+  'models.form.pd.preview.standaloneImage': 'スタンドアロンイメージ',
+  'models.form.pd.preview.noConductor': 'KV Conductor は追加されません。',
+  'models.form.pd.preview.conductor': '設定可能な KV Conductor を追加します。',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    'この CPU ロールを実行できるワーカーを選択します。自動モードではワーカーラベルを使用できます。',
+  'models.form.roles.conductor.placement': 'Worker の配置',
+  'models.form.roles.conductor.startOrder': '起動順序',
+  'models.form.roles.conductor.description':
+    'GPUStack はこのサービスを CPU で実行し、MindIE-Motor 用に Prefill の KV キャッシュの場所を記録します。',
   'models.instance.workloads.state.pending': '待機中',
   'models.instance.workloads.state.running': '実行中',
   'models.instance.workloads.state.stopped': '停止済み',
@@ -78,6 +158,11 @@ export default {
   'models.import.changes': '{count} 件の変更',
   'models.import.blocked':
     '{count} 件のデプロイメントをインポートできません。修正してから送信してください。',
+  'models.import.pd.unresolved':
+    'インポート前に PD デプロイプランを解決してください。',
+  'models.import.pd.title': 'PD デプロイプランを確認',
+  'models.import.pd.confirm':
+    'インポートすると以下の確認済みプランが保存されます。',
   'models.import.overwrite.title': 'インポートの確認',
   'models.import.overwrite.confirm':
     '以下の {count} 件の既存デプロイメントがファイルの内容で全体的に置き換えられます。ファイルに記載のない設定は既定値に戻ります。',
@@ -160,6 +245,9 @@ export default {
   'models.table.acrossworker': 'Worker間で分散',
   'models.table.cpuoffload': 'CPUオフロード',
   'models.table.layers': 'レイヤー',
+  'models.form.backendSwitch.title': '推論バックエンドを変更しますか？',
+  'models.form.backendSwitch.description':
+    '推論バックエンドを変更すると、バックエンドパラメーターやカスタムイメージ、起動コマンドがリセットされます。環境変数が新しいバックエンドの既定値に置き換わる場合があります。',
   'models.form.backend': 'バックエンド',
   'models.form.backend_parameters': 'バックエンドパラメータ',
   'models.instance.params.configured': 'ユーザー設定',
@@ -259,6 +347,7 @@ export default {
   'models.form.restart.onerror.tips':
     'エラーが発生した場合、自動的に再起動を試みます。',
   'models.form.check.params': '設定を確認中...',
+  'models.form.check.pdResourceEstimate': 'PD のリソース見積もり',
   'models.form.check.passed': '互換性チェックに合格しました',
   'models.form.check.claims':
     'このモデルには約{vram}のVRAMと{ram}のメモリが必要です。',
@@ -572,6 +661,10 @@ export default {
     'PD 分離は vLLM / SGLang エンジンのみ対応です。他のエンジンは「カスタム」モードで利用できます。',
   'models.form.pd.disabled.schedule':
     'PD デプロイは定時スケーリングに未対応です。各ロールのレプリカ数で調整してください。',
+  'models.form.pd.igwStagePolicy':
+    'IGW は両方の段階に --policy を使います。既存の --prefill-policy と --decode-policy は無視されます。',
+  'models.form.pd.gpuSelectionCleared':
+    'PD ではロールごとに GPU を設定します。保存する前に、各ロールのリソースとスケジューリングで GPU の選択を確認してください。',
   'models.form.pd.lora.cleared':
     '現在、PD 分離と LoRA は併用できません。LoRA 設定を無効にしました。保存後に反映されます。',
   'models.form.pd.cache.cleared':
@@ -583,6 +676,8 @@ export default {
   'models.form.roles.override': 'カスタム',
   'models.form.roles.inherited': '継承',
   'models.form.roles.backend.inherit': 'デプロイ設定を継承',
+  'models.form.roles.router.officialStandalone':
+    'vLLM Router · 公式の独立イメージ',
   'models.form.roles.group.backend': 'エンジンとイメージ',
   'models.form.roles.group.parameters': 'エンジンパラメータと環境変数',
   'models.form.roles.group.scheduling': 'リソースとスケジューリング',
@@ -653,7 +748,7 @@ export default {
     'P/D の接続先を参照するコマンドは、メンバー変更時に再展開して Router を再起動します。静的アドレスは手動で更新してください。',
   'models.form.roles.router.routeArgs': 'ルーティング引数',
   'models.form.roles.router.routeArgs.tips':
-    'ルータープロセスの起動コマンドラインです。ロックされた行は、グループの配置先に基づいて GPUStack が生成するため、編集できません。',
+    'ルーターの起動引数です。初期値は編集や削除ができます。プレースホルダーは起動時に展開されます。',
   'models.form.roles.router.locality':
     'CPU のみ。このグループの Prefill / Decode になるべく近い Worker にシステムが自動配置します',
   'models.form.roles.router.workerAllocation': 'Worker 割り当て',
@@ -749,17 +844,15 @@ export default {
     '接続パラメータ（GPUStack が注入）',
   'models.form.roles.managed': 'システム管理',
   'models.form.roles.managed.tips':
-    'PD モードとグループのスケジュール先から GPUStack が自動生成します。読み取り専用で、同じ内容を再度指定する必要はありません。二重波括弧の値はプレースホルダーで、デプロイ時に実際のアドレス・ポート・NIC に置き換わります。',
+    'このロールの起動引数と環境変数です。初期値は編集や削除ができます。',
   'models.form.roles.managed.mounts': 'ホストマウント',
-  'models.form.roles.managed.locked':
-    '鍵付きはシステムが注入する項目で、編集できません',
   'models.form.roles.engine': 'エンジン',
   'models.form.roles.scheduling.managed':
     '上で設定したトポロジ親和性に従ってシステムが自動的に配置します。ノード制約は追加されません',
   'models.form.roles.managed.params.tips':
-    'このロールのエンジンに渡される引数です。鍵付きは PD モードに基づいて GPUStack が注入し、自分で追加したものはその後ろに続きます。',
+    'このロールのエンジンの起動引数です。初期値は編集や削除ができます。',
   'models.form.roles.managed.env.tips':
-    'このロールのコンテナに設定される環境変数です。鍵付きは GPUStack が注入するもので、多くは制御プレーンのアドレスと NIC です。',
+    'このロールの環境変数です。初期値は編集や削除ができます。',
   'models.form.roles.env.mode': 'ロールの環境変数モード',
   'models.form.roles.env.merge': '継承して上書き',
   'models.form.roles.env.replace': 'ロールの変数のみを使用',

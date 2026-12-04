@@ -1,9 +1,16 @@
 import { StatusMaps } from '@/config';
-import { AutoTooltip, Table as SealTable, StatusDot } from '@gpustack/core-ui';
+import {
+  AutoTooltip,
+  Table as SealTable,
+  StatusDot,
+  type TableColumnProps
+} from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Flex, Space, Typography } from 'antd';
 import type { ModelMetric } from '../config/types';
 import { canOmitMetric } from '../utils/metric-state';
+import { displayValue } from '../utils/metrics';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import { routerMemberRows } from '../utils/router-members';
 import HelpTooltip from './help-tooltip';
 import { MetricNotice, MetricState } from './metric-state';
@@ -11,6 +18,8 @@ import type { PDInstance } from './pd-monitoring-content';
 
 interface Props {
   metric?: ModelMetric;
+  inflight?: ModelMetric;
+  load?: ModelMetric;
   instances: PDInstance[];
   omitUnavailable?: boolean;
 }
@@ -19,6 +28,8 @@ interface Props {
 // It is independent of deployment readiness and the router's own role.
 export default function PDRouterMembers({
   metric,
+  inflight,
+  load,
   instances,
   omitUnavailable = false
 }: Props) {
@@ -27,20 +38,90 @@ export default function PDRouterMembers({
     intl.formatMessage({ id: `modelMonitoring.${key}` });
   const t = (key: string) =>
     intl.formatMessage({ id: `modelMonitoring.pd.${key}` });
-  const members = routerMemberRows(metric, instances, m('unresolvedMember'));
-  const roleLabel = (role: string | null) =>
-    !role
-      ? m('unknown')
-      : role === 'inference'
-        ? m('inference')
-        : (
-            {
-              prefill: 'Prefill',
-              decode: 'Decode',
-              router: 'Router'
-            } as Record<string, string>
-          )[role] || role;
-  if (omitUnavailable && canOmitMetric(metric)) return null;
+  const members = routerMemberRows(metric, instances, m('unresolvedMember'), {
+    inflight,
+    load
+  });
+  const showLoad = members.some((member) => member.load != null);
+  const showInflight = members.some((member) => member.inflight != null);
+  if (omitUnavailable && canOmitMetric(metric) && !showLoad && !showInflight)
+    return null;
+  const columns: TableColumnProps[] = [
+    {
+      dataIndex: 'instance',
+      title: m('instance'),
+      minWidth: 180,
+      render: (value: string) => <AutoTooltip ghost>{value}</AutoTooltip>
+    },
+    {
+      dataIndex: 'role',
+      title: m('role'),
+      minWidth: 100,
+      render: (role: string | null) =>
+        role
+          ? role === 'inference'
+            ? m('inference')
+            : monitoringRoleName(role)
+          : m('unknown')
+    },
+    {
+      dataIndex: 'observer',
+      title: m('observedBy'),
+      minWidth: 180,
+      render: (value: string) => <AutoTooltip ghost>{value}</AutoTooltip>
+    },
+    {
+      dataIndex: 'value',
+      title: m('routerHealth'),
+      minWidth: 120,
+      render: (value: number | null) => (
+        <StatusDot
+          statusValue={{
+            status:
+              value === 1
+                ? StatusMaps.success
+                : value === 0
+                  ? StatusMaps.error
+                  : StatusMaps.inactive,
+            text: m(
+              value === 1
+                ? 'healthy'
+                : value === 0
+                  ? 'unhealthy'
+                  : value === -1
+                    ? 'removed'
+                    : 'unknown'
+            )
+          }}
+        />
+      )
+    }
+  ];
+  if (members.some((member) => member.dpRank != null))
+    columns.splice(2, 0, {
+      dataIndex: 'dpRank',
+      title: t('dpRank'),
+      minWidth: 96,
+      render: (value: string | null) => value ?? '—'
+    });
+  if (showInflight)
+    columns.push({
+      dataIndex: 'inflight',
+      title: t('routerInflight'),
+      minWidth: 156,
+      align: 'right',
+      render: (value: number | null) =>
+        displayValue(value, 'requests', intl.locale)
+    });
+  if (showLoad)
+    columns.push({
+      dataIndex: 'load',
+      title: t('routerLoad'),
+      minWidth: 110,
+      align: 'right',
+      render: (value: number | null) =>
+        displayValue(value, undefined, intl.locale)
+    });
   return (
     <Flex vertical gap={8} data-router-members>
       <Space size={4}>
@@ -54,56 +135,7 @@ export default function PDRouterMembers({
         <SealTable
           rowKey="id"
           dataSource={members}
-          columns={[
-            {
-              dataIndex: 'instance',
-              title: m('instance'),
-              minWidth: 180,
-              render: (value: string) => (
-                <AutoTooltip ghost>{value}</AutoTooltip>
-              )
-            },
-            {
-              dataIndex: 'role',
-              title: m('role'),
-              minWidth: 100,
-              render: roleLabel
-            },
-            {
-              dataIndex: 'observer',
-              title: m('observedBy'),
-              minWidth: 180,
-              render: (value: string) => (
-                <AutoTooltip ghost>{value}</AutoTooltip>
-              )
-            },
-            {
-              dataIndex: 'value',
-              title: m('routerHealth'),
-              minWidth: 120,
-              render: (value: number | null) => (
-                <StatusDot
-                  statusValue={{
-                    status:
-                      value === 1
-                        ? StatusMaps.success
-                        : value === 0
-                          ? StatusMaps.error
-                          : StatusMaps.inactive,
-                    text: m(
-                      value === 1
-                        ? 'healthy'
-                        : value === 0
-                          ? 'unhealthy'
-                          : value === -1
-                            ? 'removed'
-                            : 'unknown'
-                    )
-                  }}
-                />
-              )
-            }
-          ]}
+          columns={columns}
           scroll={{ x: true }}
         />
       )}

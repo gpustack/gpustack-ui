@@ -1,5 +1,6 @@
-import { RoleLabelMap, RoleOrder, RoleValueMap } from '../../config';
+import { RoleLabelMap, RoleOrder } from '../../config';
 import { RoleSpec, RoleStatus } from '../../config/types';
+import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
 
 // Only what these helpers actually call, so they stay pure and testable and do
 // not drag react-intl's types into a transform module.
@@ -126,7 +127,7 @@ export interface RoleRatio {
  * shaping roles, or a group already at the shape it asked for.
  */
 export const roleRatio = (items: RoleStatusItem[]): RoleRatio | null => {
-  const shaping = items.filter((item) => item.name !== RoleValueMap.Router);
+  const shaping = items.filter((item) => isGPUDeploymentRole(item.name));
   if (shaping.length < 2) {
     return null;
   }
@@ -152,5 +153,7 @@ export const roleRatio = (items: RoleStatusItem[]): RoleRatio | null => {
 };
 
 /** A role's display name; an unknown role falls back to its raw value. */
-export const roleLabel = (intl: IntlLike, name: string) =>
-  RoleLabelMap[name] ? intl.formatMessage({ id: RoleLabelMap[name] }) : name;
+export const roleLabel = (intl: IntlLike, name: string) => {
+  const label = RoleLabelMap[name];
+  return label ? intl.formatMessage({ id: label }) : name;
+};

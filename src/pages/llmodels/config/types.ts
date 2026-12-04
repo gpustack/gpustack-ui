@@ -1,4 +1,16 @@
+import type { BackendKind } from '@/pages/backends/config/backend-kind';
+import type {
+  BackendVersionDefinition,
+  CommonParameter,
+  RouterProgram
+} from '@/pages/backends/config/types';
+import type { PDDeploymentResolution } from '../apis/pd-deployments';
+
 export interface ListItem {
+  pd_revision_status?: PDRevisionStatus | null;
+  pd_running_plan?: PDPlanSummary | null;
+  pd_legacy_status?: PDLegacyStatus | null;
+  pd_catalog_update_revision?: number | null;
   revision_history_limit?: number;
   source: string;
   backend: string;
@@ -38,6 +50,7 @@ export interface ListItem {
   local_path?: string;
   created_at: string;
   updated_at: string;
+  deleted_at?: string | null;
   // Built-in values are 'public' | 'authed' | 'allowed_users';
   // additional values (e.g. 'allowed_principals') may be contributed
   // by plugins via `accessControl.prependedPolicies` or by
@@ -120,15 +133,20 @@ export interface RoleSpec {
   backend_parameters?: string[] | null;
   env?: Record<string, any> | null;
   env_mode?: 'merge' | 'replace' | null;
+  default_suppressions?: {
+    backend_parameters: string[];
+    env: string[];
+  } | null;
   gpu_selector?: {
-    gpu_ids?: string[];
-    gpus_per_replica?: number;
+    gpu_ids?: string[] | null;
+    gpus_per_replica?: number | null;
   } | null;
   worker_selector?: Record<string, any> | null;
   // The only entry point for a heterogeneous group, and the precondition for
   // gang admission.
   gpu_type_selector?: GPUTypeSelector | null;
   extended_kv_cache?: Record<string, any> | null;
+  speculative_config?: Partial<FormData['speculative_config']> | null;
   dependencies?: string[] | null;
   // Router only, and role-own rather than an override: there is no
   // Model-level counterpart to inherit from, because prefill and decode get
@@ -152,8 +170,46 @@ export interface RoleFormItem extends RoleSpec {
   managed?: boolean;
 }
 
+export type PDTopology = 'pd' | 'epd';
+
+export interface PDPlanSummary {
+  mode: string;
+  topology: PDTopology;
+  recipe_revision: number;
+  router: string;
+  features?: string[] | null;
+  roles: Record<
+    string,
+    {
+      backend?: string | null;
+      backend_version?: string | null;
+      image_name?: string | null;
+      image_source?: string | null;
+      manifest_digest?: string | null;
+      platform?: string | null;
+    }
+  >;
+}
+
+export interface PDLegacyStatus {
+  status: 'registered' | 'incomplete' | 'stopped';
+  known: string[];
+  missing: string[];
+}
+
+export interface PDRevisionStatus {
+  saved_revision: number | null;
+  running_revision: number | null;
+  target_revision: number | null;
+  last_successful_revision: number | null;
+}
+
 export interface DisaggregationSpec {
   mode: string;
+  vendor?: string | null;
+  topology?: PDTopology;
+  recipe_revision?: number | null;
+  features?: string[];
   readiness?: 'any_per_role' | 'all';
   kv_load_failure_policy?: 'fail' | 'recompute';
 }
@@ -275,10 +331,8 @@ export interface PDTunableArg {
 /**
  * What the platform writes into one prefill or decode member.
  *
- * Read-only to the form in every branch: these are rendered from placement
- * facts the form does not have, which is why the values still carry their
- * `{{...}}` placeholders here. Deliberately isomorphic to a cache provider's
- * `injection` block — same vocabulary, same rendering rules.
+ * The form shows the templates as defaults. Deployment renders the
+ * `{{...}}` placeholders against the selected placement.
  */
 export interface PDRoleInjection {
   // Port bands the scheduler allocates. Not displayed on their own: each one
@@ -352,12 +406,9 @@ export interface PDMode {
     // form. `command` is all of them concatenated and stays the read-only
     // one-liner; the parts are what let the editor say which half is ours.
     entrypoint?: string[] | null;
-    // Addresses, ports and the transport handshake — rendered from placement
-    // facts the form does not have. Shown greyed out and refused at
-    // admission, because `--prefill` / `--decode` are `action="append"` in
-    // both shipped routers: a second one adds a peer rather than replacing
-    // the injected one.
+    // Addresses, ports and the transport handshake, rendered at launch.
     connection_args?: string[] | null;
+    env?: Record<string, string> | null;
     // Strategy and resilience defaults. Overridable, because repeated flags
     // are last-wins for all of them.
     tunable_args?: PDTunableArg[] | null;
@@ -392,6 +443,7 @@ export interface DeploymentChange {
 
 export interface DeploymentPlanEntry {
   index: number;
+  pd_preview?: PDDeploymentResolution | null;
   name?: string;
   // Absent when the entry could not be parsed, leaving nothing to plan.
   action?: DeploymentAction;
@@ -470,7 +522,18 @@ export type RuntimeChoice = {
   run_command: string | null;
 };
 
+export interface PDCommitContext {
+  expected_saved_revision: number | null;
+  expected_running_revision: number | null;
+  expected_target_revision: number | null;
+}
+
+export interface PDPlanCommit extends PDCommitContext {
+  preview_token: string;
+}
+
 export interface FormData {
+  pd_plan_commit?: PDPlanCommit;
   image_name?: string | null;
   run_command?: string | null;
   enable_model_route?: boolean;
@@ -658,6 +721,7 @@ export interface ModelInstanceListItem {
   // The generation this instance was created from. Differing from the model's
   // current digest is what makes the model stale.
   spec_digest?: string | null;
+  pd_revision_id?: number | null;
   named_ports?: Record<string, { base: number; count: number }> | null;
   backend?: string;
   cluster_id: number;
@@ -665,6 +729,8 @@ export interface ModelInstanceListItem {
   // wire so per-row tenant filtering works without joining.
   owner_principal_id?: number | null;
   backend_version?: string;
+  /** Resolved launch image reported by the worker, when available. */
+  image_name?: string | null;
   source: string;
   categories?: string[];
   huggingface_repo_id: string;
@@ -969,24 +1035,28 @@ export interface BackendOption {
   default_version: string;
   default_command_version?: string | null;
   default_run_command?: string | null;
+  default_entrypoint?: string | null;
+  health_check_path?: string | null;
   isBuiltIn: boolean;
+  backend_kind?: BackendKind;
+  router_programs?: RouterProgram[];
   backend_source: string;
   default_env?: Record<string, any>;
   enabled: boolean;
-  common_parameters?: string[];
+  common_parameters?: CommonParameter[] | null;
   parameter_format?: 'space' | 'equal' | null;
   // Which managed source produced the entry — null for the packaged content and
   // for anything a user added by hand, neither of which carries a badge.
   source_name?: string;
   source_type?: string;
-  versions: {
+  versions: (BackendVersionDefinition & {
     label: string;
     value: string;
     title?: string;
     env?: Record<string, any>;
     run_command?: string | null;
     is_deprecated: boolean;
-  }[];
+  })[];
 }
 
 export interface AccessControlFormData {
@@ -1013,24 +1083,29 @@ export interface AccessControlFormData {
 
 export interface BackendItem {
   backend_name: string;
+  backend_kind?: BackendOption['backend_kind'];
+  router_programs?: RouterProgram[];
   from_config: boolean;
   default_version: string;
   default_command_version?: string | null;
   default_run_command?: string | null;
+  default_entrypoint?: string | null;
+  health_check_path?: string | null;
+  default_env?: Record<string, any>;
   default_backend_param: string[];
   is_built_in: boolean;
   backend_source: string;
   enabled: boolean;
-  common_parameters?: string[];
+  common_parameters?: CommonParameter[] | null;
   parameter_format?: 'space' | 'equal' | null;
   source_name?: string;
   source_type?: string;
-  versions: {
+  versions: (BackendVersionDefinition & {
     version: string;
     env?: Record<string, any>;
     run_command?: string | null;
     is_deprecated: boolean;
-  }[];
+  })[];
 }
 
 export interface DraftModelItem {

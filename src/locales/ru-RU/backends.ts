@@ -1,4 +1,30 @@
 export default {
+  'backend.form.inheritedDefaults': 'Унаследованные настройки',
+  'backend.form.inheritedEnvKeys':
+    'Унаследованные переменные среды (значения скрыты)',
+  'backend.router.catalogCapabilities':
+    'GPUStack определяет возможности маршрутизатора по рецепту развертывания и фактическому образу.',
+  'backend.router.portCount':
+    'Укажите положительное число портов или одну переменную шаблона.',
+  'backend.kvConductor.only': 'Доступен для роли KV Conductor',
+  'backend.kvConductor.platform': 'Платформа образа KV Conductor',
+  'backend.kvConductor.platform.tips':
+    'Укажите платформу CPU-бэкенда, реализующего протокол Motor KV Conductor.',
+  'backend.router.only': 'Доступен для роли Router в PD',
+  'backend.router.runnerImage': 'Поставляется в составе Runner',
+  'backend.router.noRunnerVersion':
+    'В каталоге Runner нет подтверждённых версий Router.',
+  'backend.router.title': 'Использовать как PD Router',
+  'backend.router.versionSettings': 'Настройки версии и порты',
+  'backend.router.ports': 'Именованные порты',
+  'backend.router.portNames': 'Каждому порту нужно уникальное имя.',
+  'backend.router.flagRequired': 'Каждому параметру нужен флаг.',
+  'backend.router.compatibility': 'Совместимость Router',
+  'backend.router.custom': 'Команда Custom PD',
+  'backend.router.upstream': 'Версия исходного проекта',
+  'backend.router.declared':
+    'Совместимость заявлена автором, проверка не проводилась',
+  'backend.router.capabilities': 'Заявленные возможности',
   'backends.title': 'Бэкенды инференса',
   'backend.button.add': 'Добавить бэкенд',
   'backend.button.marketplace': 'Маркетплейс',
@@ -33,6 +59,10 @@ export default {
   'backend.form.commonParameters': 'Общие параметры бэкенда',
   'backend.form.commonParameters.tips':
     'Отображаются как подсказки в поле параметров бэкенда при развёртывании.',
+  'backend.form.parameter.flag': 'Флаг',
+  'backend.form.parameter.options': 'Варианты',
+  'backend.form.parameter.min': 'Минимум',
+  'backend.form.parameter.max': 'Максимум',
   'backend.form.versionConfig': 'Конфигурация версий',
   'backend.form.addParameter': 'Добавить параметр',
   'backend.form.noVersion': 'Версии не добавлены',

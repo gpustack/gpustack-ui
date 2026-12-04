@@ -27,7 +27,11 @@ import { useAtomValue } from 'jotai';
 import _ from 'lodash';
 import { useMemo, type CSSProperties } from 'react';
 import ModelTag from '../../_components/model-tag';
-import { MarkerReasons, markerTexts } from '../components/pd/pd-markers';
+import {
+  MarkerReasons,
+  markerTexts,
+  PDDeploymentStatusMarkers
+} from '../components/pd/pd-markers';
 import PDReplicasCell from '../components/pd/pd-replicas-cell';
 import {
   isModelServable,
@@ -414,6 +418,19 @@ const useModelsColumns = ({
           title: intl.formatMessage({ id: 'models.table.replicas.edit' })
         },
         render: (text: number, record: ListItem) => {
+          if (record.deleted_at) {
+            return (
+              <StatusDot
+                statusValue={{
+                  status: StatusMaps.transitioning,
+                  text: intl.formatMessage({
+                    id: 'models.table.delete.pending'
+                  })
+                }}
+                style={REPLICA_LINE}
+              />
+            );
+          }
           // Not `ready_replicas / replicas`: under PD `Model.replicas` is a
           // 0/1 deployment switch, so a 4P1D would render "5 / 1". The
           // declared size of a group is the sum of its roles' counts, which is
@@ -515,6 +532,10 @@ const useModelsColumns = ({
                 statusMessage={dotStatus.message}
                 onSave={(roles) => onUpdateRoles(record, roles)}
               ></PDReplicasCell>
+              <PDDeploymentStatusMarkers
+                record={record}
+                onOpenHistory={() => handleSelect('history', record)}
+              />
             </Flex>
           );
         }
@@ -538,12 +559,13 @@ const useModelsColumns = ({
         hideable: false,
         resizable: false,
         width: 150,
-        render: (text: any, record: ListItem) => (
-          <DropdownButtons
-            items={setModelActionList(record)}
-            onSelect={(val) => handleSelect(val, record)}
-          />
-        )
+        render: (_text: any, record: ListItem) =>
+          record.deleted_at ? null : (
+            <DropdownButtons
+              items={setModelActionList(record)}
+              onSelect={(val) => handleSelect(val, record)}
+            />
+          )
       }
     ];
   }, [

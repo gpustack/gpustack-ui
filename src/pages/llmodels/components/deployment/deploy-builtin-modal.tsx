@@ -377,7 +377,9 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const showExtraButton =
-    warningStatus.show && warningStatus.type !== 'success';
+    warningStatus.show &&
+    warningStatus.type !== 'success' &&
+    warningStatus.type !== 'transition';
 
   useEffect(() => {
     getClusterList();

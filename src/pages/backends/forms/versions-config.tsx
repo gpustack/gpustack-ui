@@ -6,17 +6,21 @@ import {
   Input as CInput,
   CollapseContainer,
   LabelSelector,
-  Select as SealSelect,
   Textarea as SealTextArea,
   useAppUtils
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, Form, Tag } from 'antd';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect } from 'react';
 import styled from 'styled-components';
-import { BackendSourceValueMap, frameworks } from '../config';
+import { BackendSourceValueMap } from '../config';
+import { isBuiltInRoleBackend, isBuiltInRouter } from '../config/backend-kind';
 import { useFormContext } from '../config/form-context';
-import { ListItem } from '../config/types';
+import { ListItem, VersionConfigs } from '../config/types';
+import { newBackendVersion } from '../config/version-fields';
+import VersionInheritancePreview from './version-inheritance-preview';
+import VersionRouter from './version-router';
+import VersionRuntime from './version-runtime';
 // version must be endwith '-custom'
 
 const Box = styled.div`
@@ -68,46 +72,35 @@ type AddModalProps = {
   action: PageActionType;
   currentData?: ListItem;
   activeKey?: Array<string | number>;
+  initialVersionIndex?: number;
 };
 const VersionsForm: React.FC<AddModalProps> = ({
   action,
   currentData,
-  activeKey
+  activeKey,
+  initialVersionIndex
 }) => {
   const intl = useIntl();
   const { getRuleMessage } = useAppUtils();
-  const [defaultVersion, setDefaultVersion] = React.useState<string | null>(
-    null
-  );
   const defaultCollapseKey =
     action === 'edit' ? new Set<number>() : new Set([0]);
   const form = Form.useFormInstance();
   const { backendSource, showCustomSuffix } = useFormContext();
-  const version_configs = Form.useWatch('version_configs', form);
+  const version_configs: VersionConfigs[] =
+    Form.useWatch('version_configs', form) || [];
   const [collapseKey, setCollapseKey] =
     React.useState<Set<number | string>>(defaultCollapseKey);
-  const versionList = [
-    {
-      version_no: '',
-      image_name: '',
-      run_command: '',
-      entrypoint: '',
-      isBuiltin: false,
-      is_default: false,
-      env: {}
-    }
-  ];
+  const editableVersionName = (name: string) =>
+    showCustomSuffix ? `${name}-custom` : name;
 
-  const validVersions = useMemo(() => {
-    return (version_configs || [])
-      .filter((v: any) => v.version_no)
-      ?.map((v: any) => {
-        return {
-          label: v.version_no,
-          value: v.version_no
-        };
-      });
-  }, [version_configs]);
+  const validVersions = [
+    ...Object.values(currentData?.built_in_version_configs || {}).map(
+      (version) => version.version_no
+    ),
+    ...version_configs.map(
+      (version) => version.version_no && editableVersionName(version.version_no)
+    )
+  ].flatMap((name) => (name ? [{ label: name, value: name }] : []));
 
   const onToggle = (open: boolean, key: number) => {
     setCollapseKey(open ? new Set([key]) : new Set());
@@ -115,16 +108,7 @@ const VersionsForm: React.FC<AddModalProps> = ({
 
   const add = () => {
     const versions = form.getFieldValue('version_configs') || [];
-    const newVersion = {
-      version_no: '',
-      image_name: '',
-      run_command: '',
-      entrypoint: '',
-      isBuiltin: false,
-      is_default: false,
-      env: {}
-    };
-    form.setFieldValue('version_configs', [...versions, newVersion]);
+    form.setFieldValue('version_configs', [...versions, newBackendVersion()]);
   };
 
   const handleAdd = async () => {
@@ -146,14 +130,19 @@ const VersionsForm: React.FC<AddModalProps> = ({
     }
   };
 
-  const handleDefaultChange = (value: string) => {
-    const versions = form.getFieldValue('version_configs') || [];
-    const updatedVersions = versions.map((version: any, idx: number) => ({
-      ...version,
-      is_default: version.version_no === value
-    }));
-    form.setFieldValue('version_configs', updatedVersions);
-    setDefaultVersion(value);
+  const handleDefaultChange = (value?: string) => {
+    const versions: VersionConfigs[] =
+      form.getFieldValue('version_configs') || [];
+    form.setFieldValue(
+      'version_configs',
+      versions.map((version) => ({
+        ...version,
+        is_default: Boolean(
+          version.version_no &&
+          editableVersionName(version.version_no) === value
+        )
+      }))
+    );
   };
 
   const getDefaultHolder = (content: string) => {
@@ -169,26 +158,26 @@ const VersionsForm: React.FC<AddModalProps> = ({
   useEffect(() => {
     const versions = form.getFieldValue('version_configs') || [];
 
-    if (Array.isArray(versions) && versions.length === 0) {
-      form.setFieldValue('version_configs', versionList);
+    if (
+      !isBuiltInRoleBackend(currentData) &&
+      Array.isArray(versions) &&
+      versions.length === 0
+    ) {
+      form.setFieldValue('version_configs', [newBackendVersion()]);
     }
   }, []);
+
+  useEffect(() => {
+    if (initialVersionIndex != null && initialVersionIndex >= 0) {
+      setCollapseKey(new Set([initialVersionIndex]));
+    }
+  }, [initialVersionIndex]);
 
   useEffect(() => {
     if (activeKey && activeKey.length > 0) {
       setCollapseKey(new Set(activeKey));
     }
   }, [activeKey]);
-
-  useEffect(() => {
-    if (currentData?.default_version) {
-      setDefaultVersion(currentData.default_version);
-    }
-  }, [currentData?.default_version]);
-
-  const handleVersionChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    console.log('Version changed:', e.target.value);
-  };
 
   const optionRender = (option: any) => {
     const { data } = option;
@@ -222,29 +211,30 @@ const VersionsForm: React.FC<AddModalProps> = ({
           </Button>
         </span>
         {!isBuiltin && (
-          <BaseSelect
-            prefix={
-              <span style={{ color: 'var(--ant-color-text-tertiary)' }}>
-                {intl.formatMessage({ id: 'backend.isDefault' })}:
-              </span>
-            }
-            value={defaultVersion}
-            notFoundContent={
-              <div
-                className="justify-center"
-                style={{ paddingBlock: '8px 7px' }}
-              >
-                {intl.formatMessage({
-                  id: 'backend.form.noVersion'
-                })}
-              </div>
-            }
-            placeholder={intl.formatMessage({ id: 'backend.version' })}
-            options={validVersions}
-            style={{ width: 200, fontWeight: 400 }}
-            allowClear
-            onChange={handleDefaultChange}
-          />
+          <Form.Item name="default_version" noStyle>
+            <BaseSelect
+              prefix={
+                <span style={{ color: 'var(--ant-color-text-tertiary)' }}>
+                  {intl.formatMessage({ id: 'backend.isDefault' })}:
+                </span>
+              }
+              notFoundContent={
+                <div
+                  className="justify-center"
+                  style={{ paddingBlock: '8px 7px' }}
+                >
+                  {intl.formatMessage({
+                    id: 'backend.form.noVersion'
+                  })}
+                </div>
+              }
+              placeholder={intl.formatMessage({ id: 'backend.version' })}
+              options={validVersions}
+              style={{ width: 200, fontWeight: 400 }}
+              allowClear
+              onChange={handleDefaultChange}
+            />
+          </Form.Item>
         )}
       </Title>
       <div
@@ -261,7 +251,6 @@ const VersionsForm: React.FC<AddModalProps> = ({
             { add, remove }
           ) => {
             const versionConfigs = form.getFieldValue('version_configs');
-            console.log('versionConfigs', versionConfigs);
             return fields?.map(({ key, name }) => (
               <div
                 key={name}
@@ -343,8 +332,8 @@ const VersionsForm: React.FC<AddModalProps> = ({
                     >
                       <CInput.Input
                         trim
+                        autoFocus={name === initialVersionIndex}
                         addAfter={showCustomSuffix ? '-custom' : null}
-                        onChange={handleVersionChange}
                         label={intl.formatMessage({ id: 'backend.version' })}
                         required
                       ></CInput.Input>
@@ -369,23 +358,15 @@ const VersionsForm: React.FC<AddModalProps> = ({
                       ></CInput.Input>
                     </Form.Item>
                   </Box>
-                  <Form.Item
-                    name={[name, 'custom_framework']}
-                    rules={[
-                      {
-                        required: true,
-                        message: getRuleMessage('select', 'backend.framework')
-                      }
-                    ]}
-                  >
-                    <SealSelect
-                      listHeight={288}
-                      label={intl.formatMessage({ id: 'backend.framework' })}
-                      options={frameworks}
-                      optionRender={optionRender}
-                      required
-                    />
-                  </Form.Item>
+                  <VersionRuntime
+                    index={name}
+                    builtInConductor={
+                      currentData?.is_built_in &&
+                      currentData?.backend_kind === 'kv-conductor'
+                    }
+                    builtInRouter={isBuiltInRouter(currentData)}
+                    optionRender={optionRender}
+                  />
                   <Form.Item name={[name, 'entrypoint']}>
                     <CInput.TextArea
                       allowClear
@@ -439,6 +420,11 @@ const VersionsForm: React.FC<AddModalProps> = ({
                       btnText={intl.formatMessage({ id: 'common.button.vars' })}
                     ></LabelSelector>
                   </Form.Item>
+                  <VersionRouter
+                    index={name}
+                    builtInRouter={isBuiltInRouter(currentData)}
+                  />
+                  <VersionInheritancePreview index={name} />
                 </CollapseContainer>
               </div>
             ));

@@ -15,9 +15,10 @@ const useCreateBackend = () => {
   const handleEditBackend = (
     action: PageActionType,
     title: string,
-    row: ListItem
+    row: ListItem,
+    startWithNewVersion = false
   ) => {
-    openCustomModal(action, title, row);
+    openCustomModal(action, title, row, startWithNewVersion);
     saveScrollHeight();
   };
 

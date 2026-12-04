@@ -39,8 +39,17 @@ mock.module('@gpustack/core-ui', {
         footer
       ),
     IconFont: empty,
-    ModalFooter: ({ description }: any) =>
-      createElement('footer', null, description),
+    ModalFooter: ({ description, onOk, okText, okBtnProps }: any) =>
+      createElement(
+        'footer',
+        null,
+        description,
+        createElement(
+          'button',
+          { onClick: onOk, disabled: okBtnProps?.disabled },
+          okText
+        )
+      ),
     OverlayScroller: passChildren,
     useSubmitLock: () => ({
       loading: false,
@@ -78,7 +87,8 @@ mock.module('antd', {
     Button: ({ onClick, disabled, children }: any) =>
       createElement('button', { onClick, disabled }, children),
     Flex: passChildren,
-    Modal: empty,
+    Modal: ({ open, children, footer }: any) =>
+      open ? createElement('div', { role: 'dialog' }, children, footer) : null,
     Space: passChildren,
     Upload: ({ beforeUpload, children }: any) =>
       createElement(
@@ -268,4 +278,106 @@ test('rejecting a file clears the pending editor debounce and checking hint', as
   await act(async () => t.mock.timers.tick(1000));
   assert.equal(importModels.mock.callCount(), 1);
   assert.ok(alert()!.includes('unsupported-file'));
+});
+
+const versionedYaml =
+  'name: planned-deployment\ndisaggregation: {mode: vllm-nixl, recipe_revision: 2}\n';
+const yamlCommitContext = {
+  expected_saved_revision: null,
+  expected_running_revision: null,
+  expected_target_revision: null
+};
+
+function importCheckWithPD(status = 'satisfied') {
+  return {
+    valid: true,
+    entries: [
+      {
+        index: 0,
+        name: 'planned-deployment',
+        action: 'create',
+        desired: { name: 'planned-deployment' },
+        current: {},
+        raw: {},
+        changes: [],
+        errors: [],
+        pd_preview: {
+          status,
+          plan: {
+            mode: 'vllm-nixl',
+            topology: 'pd',
+            recipe_revision: 2,
+            roles: {}
+          },
+          reasons: [{ code: 'fixture', message: 'Preview artifact fixture' }],
+          candidates: [],
+          preview_token: 'yaml-fixture-token',
+          commit_context: yamlCommitContext
+        }
+      }
+    ],
+    items: []
+  };
+}
+
+test('versioned YAML creates only after explicit plan review and preserves the reviewed file', async (t) => {
+  const { root } = await mount();
+  t.after(async () => act(async () => root.unmount()));
+  importModels.mock.mockImplementation(async (body: any) =>
+    body.dry_run ? importCheckWithPD() : { ...importCheckWithPD(), entries: [] }
+  );
+  await chooseFile(file('planned.yaml', Promise.resolve(versionedYaml)));
+  const importButton =
+    document.querySelector<HTMLButtonElement>('footer button')!;
+  assert.equal(importButton.disabled, false);
+  await act(async () => importButton.click());
+  assert.equal(importModels.mock.callCount(), 1);
+  assert.equal(importModels.mock.calls[0].arguments[0].versioned_pd, true);
+  const dialog = document.querySelector('[role="dialog"]')!;
+  assert.match(dialog.textContent || '', /planned-deployment/);
+  assert.match(dialog.textContent || '', /vllm-nixl/);
+  await act(async () =>
+    dialog.querySelector<HTMLButtonElement>('button:last-child')!.click()
+  );
+  const body = importModels.mock.calls[1].arguments[0];
+  assert.equal(body.dry_run, false);
+  assert.equal(body.versioned_pd, true);
+  assert.equal(body.content, versionedYaml);
+  assert.deepEqual(body.pd_plan_commits, {
+    'planned-deployment': {
+      ...yamlCommitContext,
+      preview_token: 'yaml-fixture-token'
+    }
+  });
+});
+
+test('an unresolved YAML preview cannot import even when file validation succeeds', async (t) => {
+  const { root } = await mount();
+  t.after(async () => act(async () => root.unmount()));
+  importModels.mock.mockImplementation(async () =>
+    importCheckWithPD('needs_confirmation')
+  );
+  await chooseFile(file('planned.yaml', Promise.resolve(versionedYaml)));
+  const importButton =
+    document.querySelector<HTMLButtonElement>('footer button')!;
+  assert.ok(importButton.disabled);
+  assert.match(document.body.textContent || '', /Preview artifact fixture/);
+  await act(async () => importButton.click());
+  assert.equal(importModels.mock.callCount(), 1);
+});
+
+test('a server that omits PD receipts cannot silently import an advanced YAML entry', async (t) => {
+  const { root } = await mount();
+  t.after(async () => act(async () => root.unmount()));
+  importModels.mock.mockImplementation(async () => {
+    const result = importCheckWithPD();
+    delete (result.entries[0] as any).pd_preview;
+    return result;
+  });
+  await chooseFile(file('planned.yaml', Promise.resolve(versionedYaml)));
+  assert.ok(
+    document.querySelector<HTMLButtonElement>('footer button')?.disabled
+  );
+  assert.equal(draft(), versionedYaml);
+  assert.equal(importModels.mock.callCount(), 1);
 });

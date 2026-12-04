@@ -16,6 +16,7 @@ import { BackendSourceValueMap } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import formStyles from '../styles/form.less';
+import CommonParameters from './common-parameters';
 
 const defaultCommand = {
   [backendOptionsMap.SGLang]: {
@@ -87,6 +88,13 @@ const BasicForm = () => {
               placeholder={`/v1/models`}
               label={intl.formatMessage({ id: 'backend.form.healthCheckPath' })}
             ></CInput.Input>
+          </Form.Item>
+          <Form.Item name="default_entrypoint">
+            <CInput.Input
+              label={intl.formatMessage({
+                id: 'backend.form.defaultEntrypoint'
+              })}
+            />
           </Form.Item>
           <Form.Item name="default_run_command">
             <SealTextArea
@@ -177,17 +185,23 @@ const BasicForm = () => {
       </Form.Item>
       <Form.Item<FormData>
         name="common_parameters"
-        rules={[{ required: false }]}
+        rules={[
+          {
+            validator: async (_, items) => {
+              if (
+                items?.some((item: string | { flag: string }) =>
+                  typeof item === 'string' ? !item.trim() : !item.flag?.trim()
+                )
+              ) {
+                throw new Error(
+                  intl.formatMessage({ id: 'backend.router.flagRequired' })
+                );
+              }
+            }
+          }
+        ]}
       >
-        <ListInput
-          description={intl.formatMessage({
-            id: 'backend.form.commonParameters.tips'
-          })}
-          btnText={intl.formatMessage({ id: 'backend.form.addParameter' })}
-          label={intl.formatMessage({
-            id: 'backend.form.commonParameters'
-          })}
-        ></ListInput>
+        <CommonParameters />
       </Form.Item>
       <Form.Item<FormData> name="default_env">
         <LabelSelector

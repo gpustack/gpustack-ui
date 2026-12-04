@@ -78,10 +78,12 @@ const useStyles = createStyles(({ css }) => ({
   `
 }));
 
-const StageStatisticsTable: React.FC<{ kind: StatisticsKind; data?: any }> = ({
-  kind,
-  data
-}) => {
+const StageStatisticsTable: React.FC<{
+  kind: StatisticsKind;
+  data?: any;
+  imageTokens?: boolean;
+  requestModality?: boolean;
+}> = ({ kind, data, imageTokens = false, requestModality = false }) => {
   const intl = useIntl();
   const { styles, cx } = useStyles();
   const t = (id: string) => intl.formatMessage({ id });
@@ -109,7 +111,11 @@ const StageStatisticsTable: React.FC<{ kind: StatisticsKind; data?: any }> = ({
           },
           {
             key: 'input',
-            label: t('benchmark.detail.percentile.input'),
+            label: t(
+              imageTokens
+                ? 'benchmark.detail.image.inputTokens'
+                : 'benchmark.detail.percentile.input'
+            ),
             unit: 'tok/s'
           },
           {
@@ -132,7 +138,11 @@ const StageStatisticsTable: React.FC<{ kind: StatisticsKind; data?: any }> = ({
         : [
             {
               key: 'input',
-              label: t('benchmark.detail.percentile.inputTokens'),
+              label: t(
+                imageTokens
+                  ? 'benchmark.detail.image.inputTokens'
+                  : 'benchmark.detail.percentile.inputTokens'
+              ),
               unit: t('benchmark.detail.statistics.tokensUnit')
             },
             {
@@ -157,7 +167,8 @@ const StageStatisticsTable: React.FC<{ kind: StatisticsKind; data?: any }> = ({
             ? stageLatencyValue(
                 data,
                 definition.key as Parameters<typeof stageLatencyValue>[1],
-                key
+                key,
+                requestModality
               )
             : stageTokenValue(data, definition.key as 'input' | 'output', key)
       ])

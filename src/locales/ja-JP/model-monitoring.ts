@@ -1,4 +1,50 @@
 export default {
+  'modelMonitoring.actualRunning': '実行中の構成',
+  'modelMonitoring.pdNoRunningPlan':
+    '現在、表示できる実行中の PD プランはありません。',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    '選択した期間の画像処理リクエストと工程ごとのレイテンシーを表示します。各工程のパーセンタイルは個別に集計されます。',
+  'modelMonitoring.encoder.noMetrics':
+    '選択した期間に利用可能な Encoder メトリクスがありません。',
+  'modelMonitoring.metric.encoder_requests': 'エンコードリクエスト率',
+  'modelMonitoring.metric.encoder_pending_requests':
+    '処理待ちのエンコードリクエスト',
+  'modelMonitoring.metric.encoder_queue_wait': 'Encoder キュー待ち時間',
+  'modelMonitoring.metric.encoder_preprocess': '画像の前処理時間',
+  'modelMonitoring.metric.encoder_forward': 'Encoder モデルの推論時間',
+  'modelMonitoring.metric.encoder_transfer': 'Encoder → Prefill 転送時間',
+  'modelMonitoring.metric.encoder_e2e': 'Encoder リクエストのレイテンシー',
+  'modelMonitoring.metric.encoder_cache_hit_rate': '画像キャッシュヒット率',
+  'modelMonitoring.pd.kvConductorResponsibility':
+    'Prefill が発行する KV イベントを索引化します',
+  'modelMonitoring.pd.routerInflight': '処理中のリクエスト',
+  'modelMonitoring.pd.dpRank': 'DP ランク',
+  'modelMonitoring.pd.routerLoad': '負荷スコア',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    'ヘルス状態と Prefill の登録は最新のスナップショットに基づきます。インデックスの推移には選択した期間が適用されます。',
+  'modelMonitoring.kvConductor.sampledAt': 'サンプル時刻',
+  'modelMonitoring.kvConductor.registeredPrefills':
+    '登録済み Prefill インスタンス数',
+  'modelMonitoring.kvConductor.registeredDP': '登録済み DP ランク数',
+  'modelMonitoring.kvConductor.indexBlocks': 'インデックス済み KV ブロック数',
+  'modelMonitoring.kvConductor.status.stale': '古いサンプル',
+  'modelMonitoring.kvConductor.status.unavailable': 'サンプルを取得できません',
+  'modelMonitoring.kvConductor.noInstances':
+    'KV Conductor インスタンスがありません。',
+  'modelMonitoring.kvConductor.indexHistory': 'KV インデックスのサイズ',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    '各サンプル時刻にインデックスに登録されていた KV ブロック数です。集約ビューでは各 Conductor インスタンスの取得可能な値を合計します。',
+  'modelMonitoring.kvConductor.publishers': 'Prefill パブリッシャー',
+  'modelMonitoring.kvConductor.prefillInstance': 'Prefill インスタンス',
+  'modelMonitoring.kvConductor.eventEndpoint': 'KV イベントエンドポイント',
+  'modelMonitoring.kvConductor.registration': '登録状態',
+  'modelMonitoring.kvConductor.registration.registered': '登録済み',
+  'modelMonitoring.kvConductor.registration.unregistered': '未登録',
+  'modelMonitoring.kvConductor.noPublishers':
+    'Prefill パブリッシャーの情報がありません。',
+  'modelMonitoring.pd.encoderResponsibility': '画像入力のエンコード',
   'modelMonitoring.latencyStatistics': 'レイテンシ統計',
   'modelMonitoring.latencyStatisticsHelp':
     '監視のすべてのレイテンシ図で統計量を複数選択できます。最低 1 項目を選択し、インスタンス別表示にも適用します。Avg のみ対応する指標は Avg を維持します。元データは変更しません。',
@@ -163,6 +209,8 @@ export default {
   'modelMonitoring.device': 'GPU device',
   'modelMonitoring.scope': 'Scope',
   'modelMonitoring.source': 'Source',
+  'modelMonitoring.launchImage': '起動イメージ',
+  'modelMonitoring.configuredImage': '設定されたイメージ',
   'modelMonitoring.backend': 'Backend',
   'modelMonitoring.cluster': 'Cluster',
   'modelMonitoring.deploymentCluster': '所属クラスター',

@@ -1688,3 +1688,33 @@ test('benchmark monitoring omits explanatory ribbons while keeping untimed-stage
     /summary covers the full selected interval|Observation guide/
   );
 });
+
+test('Encoder is scoped to recorded Encoder members inside benchmark stage monitoring', () => {
+  const source = data(true);
+  source.context.instances.push({ id: 4, name: 'encoder-1', role: 'encoder' });
+  source.runtime.metrics.encoder_pending_requests = metric('pending', [
+    'encoder'
+  ]);
+  const render = (input: any, snapshotHasEncoder = false) =>
+    renderToStaticMarkup(
+      createElement(MonitoringCharts, {
+        data: input,
+        range: { start: 100, end: 400 },
+        bands: [],
+        view: 'aggregate',
+        snapshotHasEncoder,
+        onViewChange() {}
+      })
+    );
+  const markup = render(source);
+  assert.match(markup, /id="benchmark-monitor-encoder"/);
+  assert.match(markup, /data-metric="encoder_pending_requests"/);
+  assert.doesNotMatch(
+    render(data(true), true),
+    /id="benchmark-monitor-encoder"/
+  );
+
+  const legacy = data(true);
+  legacy.context = { ...legacy.context, instances: [] };
+  assert.match(render(legacy, true), /id="benchmark-monitor-encoder"/);
+});

@@ -17,6 +17,14 @@ test('an explicit PD role remains authoritative over the selected instance set',
     effectiveRequestRole({ role: 'router', instanceIds: [] }, instances),
     'router'
   );
+  assert.equal(
+    effectiveRequestRole({ role: 'encoder', instanceIds: [2] }, instances),
+    'encoder'
+  );
+  assert.equal(
+    effectiveRequestRole({ role: 'kv-conductor', instanceIds: [1] }, instances),
+    'kv-conductor'
+  );
 });
 test('a selected Prefill or Router instance keeps its local request observations', () => {
   assert.equal(

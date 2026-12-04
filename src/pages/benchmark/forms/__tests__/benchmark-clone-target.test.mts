@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
 import { act, createElement, forwardRef, Fragment, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const empty = () => null;
 let handoff: any = {};
@@ -317,6 +318,46 @@ const renderForm = async (currentData?: any, options: any = {}) => {
   };
 };
 
+test('Benchmark accepts an unclassified serving E/P/D group and an LLM listed after another category', async () => {
+  const visionPD = {
+    ...pdModel,
+    categories: [],
+    roles: [{ name: 'encoder' }, ...pdModel.roles]
+  };
+  const declaredEmbedding = {
+    ...plainModel,
+    categories: ['embedding']
+  };
+  const multiCategoryLLM = {
+    ...sourceModel,
+    id: 33,
+    name: 'multi-category-llm',
+    categories: ['embedding', 'llm']
+  };
+  models = [declaredEmbedding, visionPD, multiCategoryLLM];
+  members = new Map([[multiCategoryLLM.id, instances(multiCategoryLLM)]]);
+  const view = await renderForm();
+  try {
+    expectTarget(visionPD);
+    assert.deepEqual(
+      selectors
+        .get('benchmark.form.target')
+        .options.map(({ id, disabled }: { id: number; disabled: boolean }) => [
+          id,
+          disabled
+        ]),
+      [
+        [declaredEmbedding.id, true],
+        [visionPD.id, false],
+        [multiCategoryLLM.id, false]
+      ]
+    );
+    assert.equal(instanceRequests.mock.callCount(), 0);
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('a PD clone retains its deployment when an ordinary deployment is first', async () => {
   models = [plainModel, pdModel];
   members = new Map([[plainModel.id, instances(plainModel)]]);
@@ -330,6 +371,33 @@ test('a PD clone retains its deployment when an ordinary deployment is first', a
         .options.find((model: any) => model.id === pdModel.id).children,
       []
     );
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('the benchmark picker labels groups with an Encoder as EPD', async () => {
+  const epdModel = {
+    ...pdModel,
+    id: 33,
+    name: 'source-epd',
+    roles: [{ name: 'encoder' }, ...pdModel.roles]
+  };
+  models = [epdModel, pdModel, plainModel];
+  const view = await renderForm();
+  try {
+    const { optionNode, options } = selectors.get('benchmark.form.target');
+    const labels = options.map(
+      (data: any) =>
+        JSDOM.fragment(
+          renderToStaticMarkup(createElement(optionNode, { data }))
+        ).textContent
+    );
+    assert.deepEqual(labels, [
+      'source-epdEPD',
+      'source-pdPD',
+      'ordinary-first'
+    ]);
   } finally {
     await view.unmount();
   }
@@ -384,6 +452,10 @@ const warningVisible = () =>
   !!dom.window.document
     .querySelector('.ant-alert-warning')
     ?.textContent?.includes(warningId);
+const unavailableCloneTargetVisible = () =>
+  dom.window.document.body.textContent?.includes(
+    'benchmark.form.clone.targetUnavailable'
+  );
 
 test('a default multi-endpoint target warns without blocking submission or changing the payload', async () => {
   models = [plainModel];
@@ -629,6 +701,31 @@ test('PD model-level selection does not show the multi-endpoint warning', async 
   }
 });
 
+test('cloning an offline PD target prompts for a replacement and keeps the image workload', async () => {
+  models = [{ ...pdModel, replicas: 0 }];
+  members = new Map();
+  const image = {
+    image_request_percent: 50,
+    images_per_request: 2,
+    format: 'png',
+    width: 128,
+    height: 128
+  };
+  const view = await renderForm({
+    ...source(pdModel),
+    dataset_name: 'SyntheticImageText',
+    dataset_image: image
+  });
+  try {
+    assert.equal(unavailableCloneTargetVisible(), true);
+    await act(async () => expectEmptyTarget());
+    assert.equal(form.getFieldValue('dataset_name'), 'SyntheticImageText');
+    assert.deepEqual(form.getFieldValue('dataset_image'), image);
+  } finally {
+    await view.unmount();
+  }
+});
+
 for (const scenario of [
   'missing model',
   'unavailable model',
@@ -655,6 +752,17 @@ for (const scenario of [
     );
     try {
       await act(async () => expectEmptyTarget());
+      assert.equal(unavailableCloneTargetVisible(), true);
+      await act(async () =>
+        selectors
+          .get('benchmark.form.target')
+          .onChange(
+            [plainModel.name, instances(plainModel)[0].name],
+            [{ id: plainModel.id }, instances(plainModel)[0]]
+          )
+      );
+      expectTarget(plainModel, instances(plainModel)[0]);
+      assert.equal(unavailableCloneTargetVisible(), false);
     } finally {
       await view.unmount();
     }
@@ -773,6 +881,7 @@ test('a missing cloned route stays empty even when another route is available', 
   });
   try {
     assert.ok(!form.getFieldValue('route_name'));
+    assert.equal(unavailableCloneTargetVisible(), true);
     await act(async () => assert.rejects(form.validateFields(['route_name'])));
   } finally {
     await view.unmount();

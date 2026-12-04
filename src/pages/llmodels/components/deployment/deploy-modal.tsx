@@ -605,7 +605,11 @@ const AddModal: FC<AddModalProps> = (props) => {
   };
 
   const showExtraButton = useMemo(() => {
-    return warningStatus.show && warningStatus.type !== 'success';
+    return (
+      warningStatus.show &&
+      warningStatus.type !== 'success' &&
+      warningStatus.type !== 'transition'
+    );
   }, [warningStatus.show, warningStatus.type]);
 
   // This is only a placeholder for querying the model or file during the transition period.

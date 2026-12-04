@@ -3,6 +3,7 @@ import { PageActionType } from '@/config/types';
 import useUserSettings from '@/hooks/use-user-settings';
 import { YamlEditor } from '@gpustack/core-ui/yaml-editor';
 import { useIntl } from '@umijs/max';
+import { pick } from 'lodash';
 import React, {
   forwardRef,
   useImperativeHandle,
@@ -10,15 +11,40 @@ import React, {
   useState
 } from 'react';
 import { BackendSourceValueMap, yaml2Json, yamlTemplate } from '../config';
+import { routerBackendEditFields } from '../config/router-management';
+import { backendYamlSchema } from '../config/schema/backend-yaml';
 import createSchema from '../config/schema/create.json';
 import updateBuiltinSchema from '../config/schema/update-builtin.json';
 import udpateCustomSchema from '../config/schema/update-custom.json';
+
+const builtinSchema = backendYamlSchema(updateBuiltinSchema);
+const schemas = {
+  create: backendYamlSchema(createSchema),
+  builtin: builtinSchema,
+  router: {
+    ...builtinSchema,
+    properties: {
+      ...pick(builtinSchema.properties, routerBackendEditFields),
+      backend_name: { type: 'string' },
+      default_backend_param: {
+        ...builtinSchema.properties.default_backend_param,
+        type: ['array', 'null']
+      },
+      default_env: {
+        ...builtinSchema.properties.default_env,
+        type: ['object', 'null']
+      }
+    }
+  },
+  custom: backendYamlSchema(udpateCustomSchema)
+};
 
 interface ImportYAMLProps {
   ref?: any;
   actionStatus: {
     action: PageActionType;
     backendSource: string;
+    builtInRouter?: boolean;
   };
   height?: string | number;
   content?: string;
@@ -31,11 +57,12 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
     const { isDarkTheme } = useUserSettings();
     const editorRef = useRef<any>(null);
     const [fileContent, setFileContent] = useState<string>(
-      actionStatus.action === PageAction.CREATE ? yamlTemplate : content
+      content || (actionStatus.action === PageAction.CREATE ? yamlTemplate : '')
     );
     const [error, setError] = useState<string>('');
 
     const setContent = (val: string) => {
+      setFileContent(val);
       editorRef.current?.setValue?.(val);
     };
 
@@ -44,7 +71,7 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
       if (markers && markers.length > 0) {
         setError(markers[0].message);
       }
-      return markers.length === 0;
+      return !!markers && markers.length === 0;
     };
 
     const getContent = () => {
@@ -52,12 +79,15 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
         const content = editorRef.current?.getValue();
 
         const jsonData = yaml2Json(content);
+        if (!Object.keys(jsonData).length && content) {
+          validate();
+          return false;
+        }
         const exsistingVersions = Object.keys(jsonData.version_configs || {});
-        console.log('exsistingVersions', jsonData);
         // Check backend version rules
         if (
           actionStatus.backendSource === BackendSourceValueMap.BUILTIN &&
-          exsistingVersions.find((v) => !v?.endsWith('-custom'))
+          exsistingVersions.some((version) => !version.endsWith('-custom'))
         ) {
           setError(intl.formatMessage({ id: 'backend.version.no.tips' }));
           return false;
@@ -99,6 +129,7 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
     };
 
     useImperativeHandle(ref, () => ({
+      getValue: () => editorRef.current?.getValue?.(),
       getContent: () => {
         return getContent();
       },
@@ -121,10 +152,12 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
         isDarkTheme={isDarkTheme}
         schema={
           actionStatus.action === PageAction.CREATE
-            ? createSchema
-            : actionStatus.backendSource === BackendSourceValueMap.BUILTIN
-              ? updateBuiltinSchema
-              : udpateCustomSchema
+            ? schemas.create
+            : actionStatus.builtInRouter
+              ? schemas.router
+              : actionStatus.backendSource === BackendSourceValueMap.BUILTIN
+                ? schemas.builtin
+                : schemas.custom
         }
       ></YamlEditor>
     );

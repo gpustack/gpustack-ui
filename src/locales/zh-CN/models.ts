@@ -433,7 +433,11 @@ export default {
     '以完整（原始）精度运行，并优先保证兼容性。',
   'models.form.draftModel.placeholder': '请选择或输入草稿模型',
   'models.form.draftModel.tips':
-    '可填写本地路径（如 /path/to/model），或从 Hugging Face、ModelScope 选择模型（如 Tengyunw/qwen3_8b_eagle3）。系统将根据主模型来源自动匹配。',
+    '可填写本地路径（如 /path/to/model），或从 Hugging Face、ModelScope 选择模型（如 Tengyunw/qwen3_8b_eagle3）。系统将根据主模型来源自动匹配；主模型为本地路径时，使用模型库所用的仓库。对应 vLLM 的 model（--spec-model）、SGLang 的 --speculative-draft-model-path。',
+  'models.form.algorithm.tips':
+    '对应 vLLM 的 method（--spec-method）、SGLang 的 --speculative-algorithm。其他算法按后端的名称原样传入，如 dflash；指定草稿模型时，vLLM 可以从草稿模型的配置中读取算法。',
+  'models.form.numDraftTokens.tips':
+    '对应 vLLM 的 num_speculative_tokens（--spec-tokens）、SGLang 的 --speculative-num-draft-tokens。留空时由后端决定。',
   'models.form.quantization': '量化',
   'models.form.backend.custom': '用户定义',
   'models.form.rules.nameWithRoute':

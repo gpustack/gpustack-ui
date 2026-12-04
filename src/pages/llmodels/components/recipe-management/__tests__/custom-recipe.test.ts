@@ -11,6 +11,7 @@ import {
   gpuModel,
   parseVersionSpec,
   recordOf,
+  speculativeParams,
   variantToForm,
   versionSpec,
   withVariant,
@@ -352,4 +353,90 @@ test('a GPU model typed with its vendor is written as the bare model', () => {
   const { hardware } = formToVariant(form, []);
   assert.equal(hardware?.label, 'H20');
   assert.deepEqual(hardware?.gpu_names, ['H20', 'H20 *', 'H20-*']);
+});
+
+test("a deployment's speculative decoding is saved as its backend's parameters", () => {
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      huggingface_repo_id: 'org/Big',
+      name: 'big',
+      backend: 'vLLM',
+      backend_parameters: [
+        '--max-num-seqs=64',
+        '--speculative-config.attention_backend=FLASH_ATTN'
+      ],
+      speculative_config: {
+        enabled: true,
+        algorithm: 'dflash',
+        draft_model: 'org/Draft',
+        num_draft_tokens: 7
+      }
+    },
+    {}
+  );
+  assert.deepEqual(form.backend_parameters, [
+    '--speculative-config={"method":"dflash","num_speculative_tokens":7,"model":"org/Draft"}',
+    '--max-num-seqs=64',
+    '--speculative-config.attention_backend=FLASH_ATTN'
+  ]);
+});
+
+test('speculative decoding is written as each backend names it', () => {
+  const config = { enabled: true, algorithm: 'mtp', num_draft_tokens: 3 };
+  assert.deepEqual(speculativeParams('vLLM', config), [
+    '--speculative-config={"method":"mtp","num_speculative_tokens":3}'
+  ]);
+  assert.deepEqual(speculativeParams('SGLang', config), [
+    '--speculative-algorithm=EAGLE',
+    '--speculative-num-draft-tokens=3'
+  ]);
+  assert.deepEqual(
+    speculativeParams('SGLang', { enabled: true, algorithm: 'dflash' }),
+    ['--speculative-algorithm=DFLASH']
+  );
+  assert.deepEqual(
+    speculativeParams('vLLM', { ...config, enabled: false }),
+    []
+  );
+});
+
+test("a disaggregated deployment keeps each role's speculative decoding", () => {
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      huggingface_repo_id: 'org/Big',
+      name: 'big',
+      backend: 'vLLM',
+      disaggregation: { mode: 'vllm-nixl' },
+      roles: [
+        {
+          name: 'prefill',
+          backend_parameters: ['--dp=8'],
+          speculative_config: {
+            enabled: true,
+            algorithm: 'mtp',
+            num_draft_tokens: 1
+          }
+        },
+        {
+          name: 'decode',
+          backend_parameters: ['--dp=8'],
+          speculative_config: {
+            enabled: true,
+            algorithm: 'mtp',
+            num_draft_tokens: 3
+          }
+        }
+      ]
+    },
+    {}
+  );
+  assert.deepEqual(form.backend_parameters, ['--dp=8']);
+  assert.deepEqual(form.prefill.backend_parameters, [
+    '--speculative-config={"method":"mtp","num_speculative_tokens":1}'
+  ]);
+  assert.deepEqual(form.decode.backend_parameters, [
+    '--speculative-config={"method":"mtp","num_speculative_tokens":3}'
+  ]);
 });

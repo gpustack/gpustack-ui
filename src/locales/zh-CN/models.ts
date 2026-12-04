@@ -537,6 +537,8 @@ export default {
     'PD 部署暂不支持定时伸缩，请通过各角色的副本数调整。',
   'models.form.pd.lora.cleared':
     '当前暂不支持 PD 分离与 LoRA 同时使用。已关闭 LoRA 配置，保存后生效。',
+  'models.form.pd.scheduling.cleared':
+    'PD 部署按角色配置 GPU 与调度策略，已清空模型级选择，请按需在各角色中重新配置。',
   'models.form.pd.cache.cleared':
     'PD 部署下 KV 缓存按角色配置，模型级设置已清空 —— 请在角色配置中为需要的角色单独选择。',
   'models.form.roles': '角色配置',

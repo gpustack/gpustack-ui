@@ -395,7 +395,8 @@ const renderForm = async ({
   workers = [],
   backendVersion = '0.29.0',
   imageName = null,
-  env
+  env,
+  extraInitialValues = {}
 }: {
   mode?: string;
   vendor?: string;
@@ -406,6 +407,7 @@ const renderForm = async ({
   backendVersion?: string | null;
   imageName?: string | null;
   env?: Record<string, string>;
+  extraInitialValues?: Record<string, any>;
 } = {}) => {
   getDefaultStore().set(workerListAtom, workers);
   const root = createRoot(dom.window.document.getElementById('root')!);
@@ -425,7 +427,8 @@ const renderForm = async ({
           roles,
           disaggregation: mode ? { mode, vendor } : undefined
         }
-      : {})
+      : {}),
+    ...extraInitialValues
   };
   await act(async () =>
     root.render(
@@ -1490,6 +1493,36 @@ test('Custom engine images do not let an unused parent choose their saved recipe
     );
     assert.equal(resolutionRequests.mock.callCount(), calls);
     await ref.current.form.validateFields([['disaggregation', 'mode']]);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('switching a manual-GPU monolithic deployment to PD keeps role scheduling on auto and shows the cleared warning', async () => {
+  const { root, ref, enablePD, submit } = await renderForm({
+    action: 'edit',
+    pd: false,
+    extraInitialValues: {
+      scheduleType: 'manual',
+      manualGpuMode: 'full_gpu',
+      gpu_selector: { gpu_ids: ['worker-1:cuda:0'], gpus_per_replica: 1 }
+    }
+  });
+  try {
+    await enablePD();
+    assert.match(
+      dom.window.document.body.textContent ?? '',
+      /models\.form\.pd\.scheduling\.cleared/
+    );
+    const roles = ref.current.form.getFieldValue('roles');
+    assert.equal(roles[0].scheduleType, 'auto');
+    assert.equal(roles[1].scheduleType, 'auto');
+    assert.equal(roles[0].gpu_selector ?? null, null);
+    assert.equal(roles[1].gpu_selector ?? null, null);
+    const payload = await submit();
+    assert.equal(payload.gpu_selector, null);
+    assert.equal(payload.roles[0].gpu_selector, null);
+    assert.equal(payload.roles[1].gpu_selector, null);
   } finally {
     await act(async () => root.unmount());
   }

@@ -6,11 +6,7 @@ import { message } from 'antd';
 import { isAxiosError } from 'axios';
 import _ from 'lodash';
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  DeployFormKeyMap,
-  DO_NOT_NOTIFY_RECREATE,
-  ScheduleValueMap
-} from '../../config';
+import { DeployFormKeyMap, ScheduleValueMap } from '../../config';
 import { ClusterOption, FormData } from '../../config/types';
 import { backendOptionsMap } from '../../constants/backend-parameters';
 import DataForm from '../../forms';
@@ -19,6 +15,7 @@ import { getScalingSchedulePayload } from '../../forms/scaling-schedule';
 import { useCheckCompatibility } from '../../hooks';
 import { generateGPUSelector } from '../../utils';
 import CompatibilityAlert from '../compatible-alert';
+import { hasRecreateRelevantChanges } from './recreate-check';
 
 type AddModalProps = {
   title: string;
@@ -81,50 +78,20 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
     }
   };
 
-  const customizer = (val1: any, val2: any) => {
-    if (
-      (val1 === null && val2 === '') ||
-      (val1 === '' && val2 === null) ||
-      (_.isEmpty(val1) && val2 === null) ||
-      (_.isEmpty(val2) && val1 === null)
-    ) {
-      return true;
-    }
-    return undefined;
-  };
-
   // this function is used compare form data changes in updating model, and show warning if needed
-  const handleOnValuesChange = _.debounce((data: any) => {
+  const handleOnValuesChange = _.debounce((_data: any) => {
+    setOriginalFormData();
     const formdata = formRef.current?.getFieldsValue?.();
+    const allStoreData = formRef.current?.getFieldsValue?.(true);
     console.log('handleOnValuesChange:', formdata);
 
-    let alldata = {};
-    if (formdata.scheduleType === ScheduleValueMap.Manual) {
-      alldata = {
-        ..._.omit(formdata, ['worker_selector']),
-        env: formdata.env || originFormData.current?.env || null,
-        gpu_selector: formdata.gpu_selector
-      };
-    } else {
-      alldata = {
-        ..._.omit(formdata, ['gpu_selector']),
-        env: formdata.env || originFormData.current?.env || null,
-        worker_selector:
-          formdata.worker_selector ||
-          originFormData.current?.worker_selector ||
-          null
-      };
-    }
+    const needsRecreate = hasRecreateRelevantChanges({
+      currentValues: formdata,
+      allStoreValues: allStoreData,
+      originalValues: originFormData.current
+    });
 
-    const originalData = _.pick(originFormData.current, Object.keys(alldata));
-
-    const isEqual = _.isEqualWith(
-      _.omit(alldata, DO_NOT_NOTIFY_RECREATE),
-      _.omit(originalData, DO_NOT_NOTIFY_RECREATE),
-      customizer
-    );
-
-    if (isEqual) {
+    if (!needsRecreate) {
       setWarningStatus({
         show: false,
         message: ''

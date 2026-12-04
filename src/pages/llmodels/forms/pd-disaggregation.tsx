@@ -14,10 +14,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { queryModelSpanningRoles, resolvePDMode } from '../apis';
 import {
+  ManualGPUModeMap,
   PD_CAPABLE_BACKENDS,
   PDEnableValueMap,
   RoleLabelMap,
-  RoleValueMap
+  RoleValueMap,
+  ScheduleValueMap
 } from '../config';
 import { useFormContext } from '../config/form-context';
 import {
@@ -165,6 +167,7 @@ export interface PDEffects {
   cacheCleared?: boolean;
   modeCleared?: boolean;
   loraCleared?: boolean;
+  schedulingCleared?: boolean;
 }
 
 interface PDDisaggregationProps {
@@ -202,6 +205,7 @@ interface PDDisaggregationProps {
   cacheCleared?: boolean;
   modeCleared?: boolean;
   loraCleared?: boolean;
+  schedulingCleared?: boolean;
 }
 
 const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
@@ -308,7 +312,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   // included. Coming back in therefore lands on an empty required field with
   // nothing to explain it, which reads as the form having lost the value by
   // accident. Remembered on the way out so the way in can say so.
-  const { cacheCleared, modeCleared, loraCleared } = props;
+  const { cacheCleared, modeCleared, loraCleared, schedulingCleared } = props;
   // What the switch's handler last produced, so its own next notification can
   // carry it forward rather than re-deriving it.
   const noticesRef = React.useRef<{ cache: boolean; mode: boolean }>({
@@ -738,6 +742,12 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     if (next) {
       form.setFieldValue('extended_kv_cache', { enabled: false });
       form.setFieldValue('speculative_config', { enabled: false });
+      form.setFieldValue('gpu_selector', null);
+      form.setFieldValue('gpu_type_selector', null);
+      form.setFieldValue('worker_selector', {});
+      form.setFieldValue('placement_strategy', undefined);
+      form.setFieldValue('scheduleType', ScheduleValueMap.Auto);
+      form.setFieldValue('manualGpuMode', ManualGPUModeMap.FullGPU);
     } else {
       form.setFieldValue('roles', null);
       form.setFieldValue('disaggregation', null);
@@ -1525,6 +1535,15 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
                 showIcon
                 message={intl.formatMessage({
                   id: 'models.form.pd.lora.cleared'
+                })}
+              />
+            )}
+            {schedulingCleared && (
+              <Alert
+                type="warning"
+                showIcon
+                message={intl.formatMessage({
+                  id: 'models.form.pd.scheduling.cleared'
                 })}
               />
             )}

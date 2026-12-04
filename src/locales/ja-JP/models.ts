@@ -574,6 +574,8 @@ export default {
     'PD デプロイは定時スケーリングに未対応です。各ロールのレプリカ数で調整してください。',
   'models.form.pd.lora.cleared':
     '現在、PD 分離と LoRA は併用できません。LoRA 設定を無効にしました。保存後に反映されます。',
+  'models.form.pd.scheduling.cleared':
+    'PD デプロイでは GPU とスケジューリングはロールごとに設定されます。モデルレベルの選択はクリアされました。必要に応じて各ロールで再設定してください。',
   'models.form.pd.cache.cleared':
     'PD デプロイでは KV キャッシュをロール単位で設定します。モデルレベルの設定はクリアされました。必要なロールで個別に選択してください。',
   'models.form.roles': 'ロール設定',

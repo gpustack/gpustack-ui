@@ -268,13 +268,22 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const env = form.getFieldValue('env');
     const loraCleared =
       next.clearModelLora && !!form.getFieldValue('lora_list')?.length;
+    const schedulingCleared =
+      !!next.clearModelScheduling &&
+      (!!form.getFieldValue('gpu_selector')?.gpu_ids?.length ||
+        !!form.getFieldValue('gpu_type_selector')?.type ||
+        !_.isEmpty(form.getFieldValue('worker_selector')));
     setPDEffects((previous) => ({
       ...next,
-      loraCleared: next.enabled && (loraCleared || previous.loraCleared)
+      loraCleared: next.enabled && (loraCleared || previous.loraCleared),
+      schedulingCleared:
+        next.enabled && (schedulingCleared || previous.schedulingCleared)
     }));
     if (next.enabled && !preservedModelFields.current) {
       // Every field any branch below clears, read before any of them run.
       preservedModelFields.current = _.cloneDeep({
+        scheduleType: form.getFieldValue('scheduleType'),
+        manualGpuMode: form.getFieldValue('manualGpuMode'),
         gpu_selector: form.getFieldValue('gpu_selector'),
         gpu_type_selector: form.getFieldValue('gpu_type_selector'),
         worker_selector: form.getFieldValue('worker_selector'),
@@ -297,6 +306,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       // value onto any role that has none, so a leftover selector would keep
       // constraining every member with nothing on screen saying so.
       form.setFieldsValue({
+        scheduleType: ScheduleValueMap.Auto,
+        manualGpuMode: ManualGPUModeMap.FullGPU,
         gpu_selector: null,
         gpu_type_selector: null,
         placement_strategy: undefined
@@ -716,8 +727,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       return;
     }
     // Role inputs such as engine parameters can change on every keystroke.
-    // Use the evaluation signature to avoid a full group solve while typing.
-    if (fieldName === 'roles') {
+    // Use the evaluation signature to avoid a full group solve while typing
+    // on create; edit mode only runs local recreate-warning checks.
+    if (fieldName === 'roles' && action !== PageAction.EDIT) {
       const roleChange = Array.isArray(changedValues.roles)
         ? changedValues.roles.find(Boolean)
         : undefined;
@@ -1067,6 +1079,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                                   cacheCleared={pdEffects.cacheCleared}
                                   modeCleared={pdEffects.modeCleared}
                                   loraCleared={pdEffects.loraCleared}
+                                  schedulingCleared={
+                                    pdEffects.schedulingCleared
+                                  }
                                   // The transport picker is in here, so the
                                   // choice is made here — but the switch above
                                   // owns `enabled`. Only the choice comes back,

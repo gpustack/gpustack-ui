@@ -33,6 +33,7 @@ mock.module('@ant-design/icons', {
 });
 mock.module('antd', {
   namedExports: {
+    App: { useApp: () => ({ message: { error: empty } }) },
     Button: ({ children, icon, type, onClick }: any) =>
       createElement('button', { onClick, 'data-type': type }, icon, children),
     Space: childrenOnly

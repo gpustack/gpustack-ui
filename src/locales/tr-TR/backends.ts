@@ -1,4 +1,30 @@
 export default {
+  'backend.form.inheritedDefaults': 'Devralınan varsayılanlar',
+  'backend.form.inheritedEnvKeys':
+    'Devralınan ortam değişkenleri (değerler gizli)',
+  'backend.router.catalogCapabilities':
+    'GPUStack, yönlendirici yeteneklerini dağıtım tarifi ve kullanılan imaj üzerinden belirler.',
+  'backend.router.portCount':
+    'Pozitif bir port sayısı veya tek bir şablon değişkeni kullanın.',
+  'backend.kvConductor.only': 'KV Conductor rolü için kullanılabilir',
+  'backend.kvConductor.platform': 'KV Conductor görüntü platformu',
+  'backend.kvConductor.platform.tips':
+    'Motor KV Conductor protokolünü uygulayan CPU arka ucu için görüntü platformunu seçin.',
+  'backend.router.only': 'PD dağıtımında Router rolü için kullanılabilir',
+  'backend.router.runnerImage': 'Runner ile birlikte gelir',
+  'backend.router.noRunnerVersion':
+    'Runner kataloğunda doğrulanmış Router sürümü yok.',
+  'backend.router.title': 'PD Router olarak kullan',
+  'backend.router.versionSettings': 'Sürüm varsayılanları ve portlar',
+  'backend.router.ports': 'Adlandırılmış Portlar',
+  'backend.router.portNames': 'Her portun adı benzersiz olmalıdır.',
+  'backend.router.flagRequired': 'Her parametre için bir bayrak gerekir.',
+  'backend.router.compatibility': 'Router uyumluluğu',
+  'backend.router.custom': 'Custom PD komutu',
+  'backend.router.upstream': 'Kaynak Sürüm',
+  'backend.router.declared':
+    'Yazar tarafından beyan edilen uyumluluk doğrulanmadı',
+  'backend.router.capabilities': 'Beyan Edilen Yetenekler',
   'backends.title': 'Çıkarım Altyapıları',
   'backend.button.add': 'Altyapı Ekle',
   'backend.button.marketplace': 'Pazaryeri',
@@ -33,6 +59,10 @@ export default {
   'backend.form.commonParameters': 'Ortak Altyapı Parametreleri',
   'backend.form.commonParameters.tips':
     'Dağıtım sırasında altyapı parametreleri girişinde öneri olarak gösterilir.',
+  'backend.form.parameter.flag': 'Parametre',
+  'backend.form.parameter.options': 'Seçenekler',
+  'backend.form.parameter.min': 'En düşük değer',
+  'backend.form.parameter.max': 'En yüksek değer',
   'backend.form.versionConfig': 'Sürüm Yapılandırması',
   'backend.form.addParameter': 'Parametre Ekle',
   'backend.form.noVersion': 'Sürüm eklenmedi',

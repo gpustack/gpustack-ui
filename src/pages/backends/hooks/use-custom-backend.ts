@@ -8,6 +8,7 @@ const useCustomBackend = () => {
     open: boolean;
     action: PageActionType;
     currentData?: ListItem;
+    startWithNewVersion?: boolean;
     title: string;
   }>({
     open: false,
@@ -16,13 +17,19 @@ const useCustomBackend = () => {
     title: ''
   });
 
-  const openModal = (action: PageActionType, title: string, row?: ListItem) => {
+  const openModal = (
+    action: PageActionType,
+    title: string,
+    row?: ListItem,
+    startWithNewVersion = false
+  ) => {
     setOpenModalStatus({
       ...openModalStatus,
       open: true,
       title: title,
       action,
-      currentData: row
+      currentData: row,
+      startWithNewVersion
     });
   };
 

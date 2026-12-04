@@ -1,4 +1,29 @@
 export default {
+  'backend.form.inheritedDefaults': 'Inherited defaults',
+  'backend.form.inheritedEnvKeys':
+    'Inherited environment variables (values hidden)',
+  'backend.router.catalogCapabilities':
+    'GPUStack determines Router capabilities from the deployment recipe and the actual image.',
+  'backend.router.portCount':
+    'Use a positive port count or a single template variable.',
+  'backend.kvConductor.only': 'Available for the KV Conductor role',
+  'backend.kvConductor.platform': 'KV Conductor image platform',
+  'backend.kvConductor.platform.tips':
+    'Set a platform for a CPU backend that implements the Motor KV Conductor protocol.',
+  'backend.router.only': 'Available for the PD Router role',
+  'backend.router.runnerImage': 'Bundled with Runner',
+  'backend.router.noRunnerVersion':
+    'No Router versions confirmed in the Runner catalog.',
+  'backend.router.title': 'Use as a PD Router',
+  'backend.router.versionSettings': 'Version defaults and ports',
+  'backend.router.ports': 'Named Ports',
+  'backend.router.portNames': 'Each port needs a unique name.',
+  'backend.router.flagRequired': 'Each parameter needs a flag.',
+  'backend.router.compatibility': 'Router compatibility',
+  'backend.router.custom': 'Custom PD command',
+  'backend.router.upstream': 'Upstream Version',
+  'backend.router.declared': 'Author-declared compatibility, unverified',
+  'backend.router.capabilities': 'Declared Capabilities',
   'backends.title': 'Inference Backends',
   'backend.button.add': 'Add Backend',
   'backend.button.marketplace': 'Marketplace',
@@ -33,6 +58,10 @@ export default {
   'backend.form.commonParameters': 'Common Backend Parameters',
   'backend.form.commonParameters.tips':
     'Shown as suggestions in the backend parameters input during deployment.',
+  'backend.form.parameter.flag': 'Flag',
+  'backend.form.parameter.options': 'Options',
+  'backend.form.parameter.min': 'Minimum',
+  'backend.form.parameter.max': 'Maximum',
   'backend.form.versionConfig': 'Versions Config',
   'backend.form.addParameter': 'Add Parameter',
   'backend.form.noVersion': 'No versions added',

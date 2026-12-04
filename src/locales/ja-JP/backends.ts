@@ -1,4 +1,28 @@
 export default {
+  'backend.form.inheritedDefaults': '継承したデフォルト設定',
+  'backend.form.inheritedEnvKeys': '継承した環境変数（値は非表示）',
+  'backend.router.catalogCapabilities':
+    'GPUStack はデプロイレシピと実際のイメージからルーターの機能を判定します。',
+  'backend.router.portCount':
+    'ポート数には正の整数または単一のテンプレート変数を指定してください。',
+  'backend.kvConductor.only': 'KV Conductor ロールで使用できます',
+  'backend.kvConductor.platform': 'KV Conductor のイメージプラットフォーム',
+  'backend.kvConductor.platform.tips':
+    'Motor KV Conductor プロトコルを実装する CPU バックエンドのプラットフォームを設定します。',
+  'backend.router.only': 'PD の Router ロールで使用できます',
+  'backend.router.runnerImage': 'Runner に同梱',
+  'backend.router.noRunnerVersion':
+    'Runner カタログに確認済みの Router バージョンがありません。',
+  'backend.router.title': 'PD Router として使用',
+  'backend.router.versionSettings': 'バージョンの既定値とポート',
+  'backend.router.ports': '名前付きポート',
+  'backend.router.portNames': 'ポートには一意の名前が必要です。',
+  'backend.router.flagRequired': '各パラメーターにフラグが必要です。',
+  'backend.router.compatibility': 'Router の互換性',
+  'backend.router.custom': 'Custom PD のコマンド',
+  'backend.router.upstream': '上流バージョン',
+  'backend.router.declared': '作成者が互換性を申告済み、検証は未実施',
+  'backend.router.capabilities': '申告済みの機能',
   'backends.title': '推論バックエンド',
   'backend.button.add': 'バックエンドを追加',
   'backend.button.marketplace': 'マーケットプレイス',
@@ -35,6 +59,10 @@ export default {
   'backend.form.commonParameters': 'よく使うバックエンドパラメータ',
   'backend.form.commonParameters.tips':
     'モデルのデプロイ時にバックエンドパラメータ入力欄の候補として表示されます。',
+  'backend.form.parameter.flag': 'フラグ',
+  'backend.form.parameter.options': '選択肢',
+  'backend.form.parameter.min': '最小値',
+  'backend.form.parameter.max': '最大値',
   'backend.form.versionConfig': 'バージョン設定',
   'backend.form.addParameter': 'パラメーターを追加',
   'backend.form.noVersion': 'バージョンが追加されていません',

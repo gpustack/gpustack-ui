@@ -9,6 +9,7 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import useMemoizedFn from 'ahooks/lib/useMemoizedFn';
+import { App } from 'antd';
 import _ from 'lodash';
 import { useState } from 'react';
 import PageBox from '../_components/page-box';
@@ -32,6 +33,12 @@ import {
   json2Yaml,
   yaml2Json
 } from './config';
+import { isBuiltInRoleBackend } from './config/backend-kind';
+import {
+  findRouterProgramBackend,
+  routerBackendUpdate,
+  routerBackendYamlConfig
+} from './config/router-management';
 import { FormData, ListItem } from './config/types';
 import useCreateBackend from './hooks/use-create-backend';
 import useExportYAML from './hooks/use-export-yaml';
@@ -39,6 +46,7 @@ import useEnableBackend from './services/use-enable-backend';
 
 const BackendList = () => {
   const intl = useIntl();
+  const { message } = App.useApp();
 
   const {
     dataSource,
@@ -50,7 +58,8 @@ const BackendList = () => {
     handleSearch,
     handleNameChange
   } = useTableFetch<ListItem>({
-    fetchAPI: queryBackendsList,
+    fetchAPI: (params) =>
+      queryBackendsList({ ...params, group_router_families: true }),
     deleteAPI: deleteBackend,
     API: INFERENCE_BACKEND_API,
     watch: false,
@@ -79,11 +88,11 @@ const BackendList = () => {
     try {
       if (openBackendModalStatus.action === 'create') {
         await createBackend({ data: values });
+      } else if (isBuiltInRoleBackend(openBackendModalStatus.currentData)) {
+        await updateBackend(openBackendModalStatus.currentData!.id, {
+          data: routerBackendUpdate(values)
+        });
       } else {
-        console.log(
-          'openBackendModalStatus.currentData',
-          openBackendModalStatus
-        );
         const omitFields =
           openBackendModalStatus.currentData?.backend_source ===
           BackendSourceValueMap.BUILTIN
@@ -109,6 +118,10 @@ const BackendList = () => {
     try {
       if (openBackendModalStatus.action === 'create') {
         await createBackendFromYAML({ data: values });
+      } else if (isBuiltInRoleBackend(openBackendModalStatus.currentData)) {
+        await updateBackendFromYAML(openBackendModalStatus.currentData!.id, {
+          data: values
+        });
       } else {
         const jsonData = yaml2Json(values.content);
         const yamlContent = json2Yaml({
@@ -157,8 +170,40 @@ const BackendList = () => {
     handleSearch();
   };
 
-  const handleOnSelect = async (item: any) => {
+  const handleOnSelect = async (item: {
+    action: string;
+    data: ListItem;
+    program?: string;
+  }) => {
+    if (item.program) {
+      try {
+        const { items } = await queryBackendsList({
+          search: item.program,
+          page: 1,
+          perPage: 100,
+          backend_source: BackendSourceValueMap.BUILTIN
+        });
+        const program = findRouterProgramBackend(items, item.program);
+        if (!program) {
+          message.error(intl.formatMessage({ id: 'common.message.fail' }));
+          return;
+        }
+        item = { action: item.action, data: program };
+      } catch {
+        return;
+      }
+    }
     // ================ Edit ================
+    if (item.action === 'add_version') {
+      setOpenVersionInfoModal({ open: false, currentData: undefined });
+      editBackend(
+        PageAction.EDIT,
+        '',
+        item.data,
+        isBuiltInRoleBackend(item.data)
+      );
+      return;
+    }
     if (item.action === 'edit') {
       editBackend(PageAction.EDIT, '', item.data);
       return;
@@ -183,15 +228,22 @@ const BackendList = () => {
           }
         });
       } else {
-        handleDelete(item.data, {
-          name: item.data.backend_name
-        });
+        handleDelete(
+          { ...item.data, name: item.data.backend_name },
+          {
+            name: item.data.backend_name
+          }
+        );
       }
       return;
     }
 
     // ================ Export YAML ================
     if (item.action === 'export') {
+      if (isBuiltInRoleBackend(item.data)) {
+        exportYAML(routerBackendYamlConfig(item.data));
+        return;
+      }
       const currentData = structuredClone(item.data);
 
       currentData.version_configs = _.mapValues(
@@ -214,16 +266,14 @@ const BackendList = () => {
     }
   };
 
-  const handleAddVersion = () => {
-    setOpenVersionInfoModal({
-      open: false,
-      currentData: undefined
-    });
-    editBackend(
-      PageAction.EDIT,
-      '',
-      openVersionInfoModal.currentData as ListItem
-    );
+  const handleAddVersion = (program?: string) => {
+    if (openVersionInfoModal.currentData) {
+      void handleOnSelect({
+        action: 'add_version',
+        data: openVersionInfoModal.currentData,
+        program
+      });
+    }
   };
 
   const loadMore = useMemoizedFn((nextPage: number) => {
@@ -311,6 +361,7 @@ const BackendList = () => {
         onSubmitYaml={handleOnSubmitYaml}
         currentData={openBackendModalStatus.currentData as ListItem}
         open={openBackendModalStatus.open}
+        startWithNewVersion={openBackendModalStatus.startWithNewVersion}
         title={
           openBackendModalStatus.action === PageAction.CREATE
             ? intl.formatMessage({ id: 'backend.button.add' })

@@ -24,6 +24,8 @@ import {
   getGpuColor,
   TagColorMap
 } from '../config';
+import { backendDisplayName, isBuiltInRouter } from '../config/backend-kind';
+import { sglangRouterProgramLabel } from '../config/sglang-router';
 import { ListItem } from '../config/types';
 const StyledCard = styled(TemplateCard)`
   &:hover {
@@ -133,6 +135,13 @@ interface BackendCardProps {
 }
 
 export const generateIcon = (data: ListItem, height?: number) => {
+  if (isBuiltInRouter(data)) {
+    return (
+      <TagInner color="geekblue" variant="filled" height={height} aria-hidden>
+        <IconFont type="icon-alt-route" />
+      </TagInner>
+    );
+  }
   const innHeight = height || 20;
   if (builtInBackendLogos[data.backend_name]) {
     return (
@@ -165,9 +174,12 @@ const BackendCard: React.FC<BackendCardProps> = ({
   active
 }) => {
   const intl = useIntl();
+  const routerOnly = isBuiltInRouter(data);
+  const conductorOnly = data.backend_kind === 'kv-conductor';
 
   const handleOnSelect = (item: any) => {
-    onSelect?.({ action: item.key, data: data });
+    const [action, program] = item.key.split('/');
+    onSelect?.({ action, data, program });
   };
 
   const handleClick = () => {
@@ -180,12 +192,19 @@ const BackendCard: React.FC<BackendCardProps> = ({
   };
 
   const actions = useMemo(() => {
-    return backendActions.filter((item) => {
-      if (item.show) {
-        return item.show(data);
-      }
-      return true;
-    });
+    return backendActions
+      .filter((item) => !item.show || item.show(data))
+      .map((item) =>
+        data.router_programs?.length
+          ? {
+              ...item,
+              children: data.router_programs.map(({ backend_name }) => ({
+                key: `${item.key}/${backend_name}`,
+                label: sglangRouterProgramLabel(backend_name)
+              }))
+            }
+          : item
+      );
   }, [data]);
 
   const handleonClickAction = (e: React.MouseEvent) => {
@@ -280,7 +299,7 @@ const BackendCard: React.FC<BackendCardProps> = ({
   const renderActions = () => {
     return actionsRenderer ? (
       actionsRenderer(data)
-    ) : (
+    ) : actions.length ? (
       <span onClick={handleonClickAction} className="operations">
         <DropdownActions
           menu={{
@@ -298,7 +317,7 @@ const BackendCard: React.FC<BackendCardProps> = ({
           ></Button>
         </DropdownActions>
       </span>
-    );
+    ) : null;
   };
 
   return (
@@ -322,11 +341,17 @@ const BackendCard: React.FC<BackendCardProps> = ({
           <span>
             {data.backend_source === BackendSourceValueMap.CUSTOM
               ? data.backend_name.replace(/-custom$/g, '')
-              : data.backend_name}
+              : backendDisplayName(data.backend_name, data.backend_kind)}
           </span>
           {renderSource()}
         </CardName>
-        {renderFrameworks()}
+        {routerOnly ? (
+          <span>{intl.formatMessage({ id: 'backend.router.only' })}</span>
+        ) : conductorOnly ? (
+          <span>{intl.formatMessage({ id: 'backend.kvConductor.only' })}</span>
+        ) : (
+          renderFrameworks()
+        )}
       </Content>
     </StyledCard>
   );

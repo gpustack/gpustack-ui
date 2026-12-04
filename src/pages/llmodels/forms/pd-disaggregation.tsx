@@ -168,6 +168,10 @@ export interface PDEffects {
   modeCleared?: boolean;
   loraCleared?: boolean;
   schedulingCleared?: boolean;
+  // True once enabling PD explicitly cleared model-level scheduling, so role
+  // scheduling sections do not re-seed from `preserve={false}` restored values
+  // while legacy PD edits (which never triggered a clear) still migrate them.
+  modelSchedulingCleared?: boolean;
 }
 
 interface PDDisaggregationProps {

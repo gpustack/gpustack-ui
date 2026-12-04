@@ -277,7 +277,10 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       ...next,
       loraCleared: next.enabled && (loraCleared || previous.loraCleared),
       schedulingCleared:
-        next.enabled && (schedulingCleared || previous.schedulingCleared)
+        next.enabled && (schedulingCleared || previous.schedulingCleared),
+      modelSchedulingCleared:
+        next.enabled &&
+        (!!next.clearModelScheduling || previous.modelSchedulingCleared)
     }));
     if (next.enabled && !preservedModelFields.current) {
       // Every field any branch below clears, read before any of them run.
@@ -1064,6 +1067,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                               enabled={pdEffects.enabled}
                               mode={pdEffects.modeData}
                               modeName={pdEffects.mode}
+                              seedSchedulingFromModel={
+                                !pdEffects.modelSchedulingCleared
+                              }
                               // The PD block's body, mounted inside the
                               // group-settings card so «哪条通道 / 最紧到哪一档»
                               // read as one group-wide topic instead of two

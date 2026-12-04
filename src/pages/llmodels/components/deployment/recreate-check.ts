@@ -118,6 +118,12 @@ const normalizeRolesForRecreateCheck = (
 const hasPDDeployment = (values?: Record<string, any> | null): boolean =>
   !!values?.roles?.length || !!values?.disaggregation?.mode;
 
+const resolveFieldValue = (
+  current: Record<string, any>,
+  original: Record<string, any>,
+  key: string
+) => (key in current ? (current[key] ?? null) : (original[key] ?? null));
+
 /**
  * Determine whether edits in `UpdateModal` require deleting and recreating
  * existing instances.
@@ -148,7 +154,7 @@ export const hasRecreateRelevantChanges = ({
   }
 
   if (currentHasPD && originalHasPD) {
-    const currentEnv = current.env || original.env || null;
+    const currentEnv = resolveFieldValue(current, original, 'env');
     const currentModelFields = _.omit(
       {
         ...current,
@@ -190,15 +196,14 @@ export const hasRecreateRelevantChanges = ({
   if (current.scheduleType === ScheduleValueMap.Manual) {
     alldata = {
       ..._.omit(current, ['worker_selector']),
-      env: current.env || original.env || null,
+      env: resolveFieldValue(current, original, 'env'),
       gpu_selector: current.gpu_selector
     };
   } else {
     alldata = {
       ..._.omit(current, ['gpu_selector']),
-      env: current.env || original.env || null,
-      worker_selector:
-        current.worker_selector || original.worker_selector || null
+      env: resolveFieldValue(current, original, 'env'),
+      worker_selector: resolveFieldValue(current, original, 'worker_selector')
     };
   }
 

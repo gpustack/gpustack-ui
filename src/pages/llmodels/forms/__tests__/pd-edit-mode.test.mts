@@ -1527,3 +1527,50 @@ test('switching a manual-GPU monolithic deployment to PD keeps role scheduling o
     await act(async () => root.unmount());
   }
 });
+
+test('opening a legacy PD deployment retains model-level scheduling migration onto prefill and decode roles', async () => {
+  const legacyGpuSelector = {
+    gpu_ids: [['worker-1', 'worker-1:cuda:0']],
+    gpus_per_replica: 1
+  };
+  const { root, ref, submit } = await renderForm({
+    action: 'edit',
+    pd: true,
+    mode: 'vllm-nixl',
+    roles: rolesSpecToForm([
+      { name: 'prefill', replicas: 1, gpu_selector: null },
+      { name: 'decode', replicas: 1, gpu_selector: null },
+      { name: 'router', replicas: 1, gpu_selector: null }
+    ]),
+    extraInitialValues: {
+      scheduleType: 'manual',
+      manualGpuMode: 'full_gpu',
+      gpu_selector: legacyGpuSelector
+    }
+  });
+  try {
+    assert.doesNotMatch(
+      dom.window.document.body.textContent ?? '',
+      /models\.form\.pd\.scheduling\.cleared/
+    );
+    const roles = ref.current.form.getFieldValue('roles');
+    assert.equal(roles[0].scheduleType, 'manual');
+    assert.equal(roles[1].scheduleType, 'manual');
+    assert.deepEqual(roles[0].gpu_selector, legacyGpuSelector);
+    assert.deepEqual(roles[1].gpu_selector, legacyGpuSelector);
+    assert.equal(roles[2].gpu_selector ?? null, null);
+
+    const payload = await submit();
+    assert.deepEqual(payload.roles[0].gpu_selector, {
+      gpu_ids: ['worker-1:cuda:0'],
+      gpus_per_replica: 1
+    });
+    assert.deepEqual(payload.roles[1].gpu_selector, {
+      gpu_ids: ['worker-1:cuda:0'],
+      gpus_per_replica: 1
+    });
+    assert.equal(payload.roles[2].gpu_selector, null);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

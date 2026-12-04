@@ -358,6 +358,64 @@ export const gpuPatterns = (model: string) => [
   `${model}-*`
 ];
 
+export interface SpeculativeShape {
+  enabled?: boolean;
+  algorithm?: string | null;
+  draft_model?: string | null;
+  num_draft_tokens?: number | null;
+  ngram_min_match_length?: number | null;
+  ngram_max_match_length?: number | null;
+}
+
+// GPUStack's algorithm names as SGLang's; any other is SGLang's own.
+const SGLANG_ALGORITHMS: Record<string, string> = {
+  eagle3: 'EAGLE3',
+  mtp: 'EAGLE',
+  ngram: 'NGRAM'
+};
+
+/**
+ * A deployment's speculative decoding as the backend's own parameters, which
+ * is how a recipe writes it: rendering the recipe takes them back out as the
+ * deployment's speculative decoding. Its other options are among the
+ * deployment's parameters already.
+ */
+export const speculativeParams = (
+  backend: string,
+  config?: SpeculativeShape | null
+): string[] => {
+  if (!config?.enabled) {
+    return [];
+  }
+  const algorithm = config.algorithm?.toLowerCase();
+  if (backend === 'vLLM') {
+    const spec: Record<string, any> = {};
+    if (algorithm) spec.method = algorithm;
+    if (config.num_draft_tokens)
+      spec.num_speculative_tokens = config.num_draft_tokens;
+    if (config.ngram_min_match_length)
+      spec.prompt_lookup_min = config.ngram_min_match_length;
+    if (config.ngram_max_match_length)
+      spec.prompt_lookup_max = config.ngram_max_match_length;
+    if (config.draft_model) spec.model = config.draft_model;
+    return spec.method || spec.model
+      ? [`--speculative-config=${JSON.stringify(spec)}`]
+      : [];
+  }
+  if (backend === 'SGLang' && algorithm) {
+    return [
+      `--speculative-algorithm=${SGLANG_ALGORITHMS[algorithm] || algorithm.toUpperCase()}`,
+      ...(config.draft_model
+        ? [`--speculative-draft-model-path=${config.draft_model}`]
+        : []),
+      ...(config.num_draft_tokens
+        ? [`--speculative-num-draft-tokens=${config.num_draft_tokens}`]
+        : [])
+    ];
+  }
+  return [];
+};
+
 /** Where one member of a deployment runs: its card, and how many of them. */
 export interface MemberPlacement {
   vendor: string;
@@ -376,12 +434,14 @@ export interface DeploymentShape {
   backend_version?: string | null;
   backend_parameters?: string[] | null;
   env?: Record<string, string> | null;
+  speculative_config?: SpeculativeShape | null;
   disaggregation?: { mode: string } | null;
   roles?:
     | {
         name: string;
         backend_parameters?: string[] | null;
         env?: Record<string, string> | null;
+        speculative_config?: SpeculativeShape | null;
         // A router the deployment brings, which a recipe does not carry.
         backend?: string | null;
         image_name?: string | null;
@@ -435,11 +495,24 @@ export const deploymentToForm = (
   const prefill = roles.prefill;
   const decode = roles.decode;
   const pd = !!(model.disaggregation?.mode && prefill && decode);
-  const prefillParams = prefill?.backend_parameters || [];
-  const decodeParams = decode?.backend_parameters || [];
+  // A role without speculative decoding of its own runs the model's. It goes
+  // ahead of the parameters, whose own --speculative-config keys win over it
+  // when the recipe is rendered, as they do when the deployment runs.
+  const roleParams = (role?: NonNullable<DeploymentShape['roles']>[number]) => [
+    ...speculativeParams(
+      model.backend,
+      role?.speculative_config ?? model.speculative_config
+    ),
+    ...(role?.backend_parameters || [])
+  ];
+  const prefillParams = roleParams(prefill);
+  const decodeParams = roleParams(decode);
   const shared = pd
     ? prefillParams.filter((p) => decodeParams.includes(p))
-    : model.backend_parameters || [];
+    : [
+        ...speculativeParams(model.backend, model.speculative_config),
+        ...(model.backend_parameters || [])
+      ];
   const prefillEnv = prefill?.env || {};
   const decodeEnv = decode?.env || {};
   const sharedEnv = pd

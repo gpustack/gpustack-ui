@@ -1028,3 +1028,15 @@ test('SGLang native unsupported processing phases are omitted without substituti
     );
   }
 });
+
+test('Motor Router duration is scoped to Router and does not replace service experience', () => {
+  const { specs } = render({ showRouterTiming: true });
+  const timing = specs.find(
+    (spec) => spec.key === 'router-router_request_duration'
+  );
+  assert.ok(timing);
+  assert.ok(
+    timing.metric?.series.every((series) => series.dimensions.role === 'router')
+  );
+  assert.ok(!specs.some((spec) => spec.key === 'prefill-ttft'));
+});

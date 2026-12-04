@@ -5,12 +5,14 @@ import { isPDModel } from '../../config';
 import type { ListItem, ModelInstanceListItem } from '../../config/types';
 import type {
   DetailTab,
+  KVConductorStatus,
   ModelMetrics,
   ModelResourceMetrics,
   MonitoringCapabilities,
   MonitoringScope
 } from '../config/types';
 import {
+  queryKVConductorStatus,
   queryMonitoringCapabilities,
   queryResourceMetrics,
   queryRuntimeMetrics,
@@ -18,6 +20,7 @@ import {
   runtimeParams
 } from '../services/requests';
 import { ScopedResource } from '../services/scoped-resource';
+import { hasMonitoringRole } from '../utils/monitoring-roles';
 import { applyMonitoringScopePatch } from '../utils/time-range';
 
 const defaultScope: MonitoringScope = {
@@ -55,6 +58,7 @@ export const useMonitoringData = (
   const [stores] = useState(() => ({
     model: new ScopedResource<ListItem>(),
     instances: new ScopedResource<ModelInstanceListItem[]>(),
+    kvConductor: new ScopedResource<KVConductorStatus>(),
     runtime: new ScopedResource<ModelMetrics>(),
     resources: new ScopedResource<ModelResourceMetrics>(),
     capabilities: new ScopedResource<MonitoringCapabilities>()
@@ -66,6 +70,10 @@ export const useMonitoringData = (
   const instances = useSyncExternalStore(
     stores.instances.subscribe,
     () => stores.instances.snapshot
+  );
+  const kvConductor = useSyncExternalStore(
+    stores.kvConductor.subscribe,
+    () => stores.kvConductor.snapshot
   );
   const runtime = useSyncExternalStore(
     stores.runtime.subscribe,
@@ -108,6 +116,24 @@ export const useMonitoringData = (
       isCurrent
     );
   };
+  const loadKVConductor = () => {
+    if (tabRef.current !== 'monitoring' || preparingRef.current) return;
+    if (
+      !hasMonitoringRole(
+        'kv-conductor',
+        stores.model.snapshot.data,
+        stores.instances.snapshot.data
+      )
+    ) {
+      if (stores.kvConductor.snapshot.key) stores.kvConductor.reset();
+      return;
+    }
+    void stores.kvConductor.load(
+      requestKey({ kind: 'kv-conductor' }),
+      (signal) => queryKVConductorStatus(id, signal),
+      isCurrent
+    );
+  };
   const refreshData = async () => {
     if (!activeRef.current) return;
     await stores.model.load(
@@ -124,13 +150,22 @@ export const useMonitoringData = (
       stores.runtime.reset();
       stores.resources.reset();
       stores.instances.reset();
+      stores.kvConductor.reset();
       return;
     }
-    void stores.instances.load(
+    const pendingInstances = stores.instances.load(
       requestKey({ kind: 'instances' }),
       async () => (await queryModelInstancesList({ id, page: -1 })).items || [],
       isCurrent
     );
+    if (hasMonitoringRole('kv-conductor', stores.model.snapshot.data)) {
+      loadKVConductor();
+    } else {
+      void pendingInstances.then(() => {
+        if (isCurrent() && !stores.instances.snapshot.loading)
+          loadKVConductor();
+      });
+    }
     void loadRuntime(scopeRef.current);
     void loadResources(scopeRef.current);
   };
@@ -159,10 +194,12 @@ export const useMonitoringData = (
     }
   };
   const changeTabScope = (tab: DetailTab) => {
+    if (tabRef.current === tab) return;
     const previous = effectiveScope(scopeRef.current);
     tabRef.current = tab;
     const next = effectiveScope(scopeRef.current);
     if (!stores.model.snapshot.data) return;
+    if (tab === 'monitoring') loadKVConductor();
     if (
       JSON.stringify(runtimeParams(previous)) !==
       JSON.stringify(runtimeParams(next))
@@ -194,6 +231,7 @@ export const useMonitoringData = (
     id,
     model,
     instances,
+    kvConductor,
     runtime,
     resources,
     capabilities,

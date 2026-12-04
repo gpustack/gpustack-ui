@@ -127,6 +127,14 @@ mock.module(
     defaultExport: () => null
   }
 );
+let savedPlan: any;
+mock.module(
+  new URL(
+    '../../configuration-tab/hooks/use-read-only-revisions.ts',
+    import.meta.url
+  ).href,
+  { defaultExport: () => ({ savedPlan }) }
+);
 mock.module(new URL('../../../config/index.ts', import.meta.url).href, {
   namedExports: {
     isPDModel: (model: any) => !!model.roles?.length,
@@ -427,6 +435,71 @@ test('configuration groups actual fields, preserves role parameter inheritance, 
   assert.ok(!html.includes('modelMonitoring.metricCapabilities'));
   assert.ok(!html.includes('modelMonitoring.generationView'));
   assert.ok(!html.includes('modelMonitoring.viewYaml'));
+});
+
+test('stopped PD configuration shows the authorized Router identity and only its own parameters', () => {
+  prepare();
+  metadata.data.clusterName = '';
+  Object.assign(context.model.data, {
+    backend: 'vLLM',
+    backend_version: '0.30.0',
+    backend_parameters: ['--engine-only=1'],
+    roles: [
+      { name: 'prefill', backend_parameters: null },
+      { name: 'router', backend: 'MindIE-Motor', backend_parameters: null }
+    ],
+    pd_revision_status: { saved_revision: 2, running_revision: null },
+    pd_running_plan: null
+  });
+  savedPlan = {
+    roles: { router: { backend: 'MindIE-Motor', backend_version: '3.3.0' } }
+  };
+  try {
+    const html = renderToStaticMarkup(
+      createElement(ConfigurationTab, {
+        deploymentMetadata: { ...metadata.data, clusterName: 'Ascend image QA' }
+      })
+    );
+    assert.ok(html.includes('MindIE-Motor 3.3.0'));
+    assert.ok(!html.includes('MindIE-Motor 0.30.0'));
+    assert.equal(html.match(/--engine-only=1/g)?.length, 2);
+    assert.ok(html.includes('Ascend image QA'));
+
+    savedPlan = null;
+    const fallback = renderToStaticMarkup(createElement(ConfigurationTab));
+    assert.ok(fallback.includes('MindIE-Motor'));
+    assert.ok(!fallback.includes('MindIE-Motor 0.30.0'));
+  } finally {
+    savedPlan = null;
+    metadata.data.clusterName = 'Readable cluster';
+  }
+});
+
+test('actual running is a separate card and describes the running plan before the saved configuration', () => {
+  prepare();
+  Object.assign(context.model.data, {
+    disaggregation: { mode: 'vllm-nixl' },
+    pd_revision_status: { running_revision: 2, saved_revision: 3 },
+    pd_running_plan: {
+      mode: 'vllm-nixl',
+      topology: 'pd',
+      router: 'vLLM Router',
+      recipe_revision: 1,
+      roles: { router: { image_name: 'example.org/running-router:1' } }
+    }
+  });
+  const html = renderToStaticMarkup(createElement(ConfigurationTab));
+  const actual = html.indexOf('modelMonitoring.actualRunning');
+  const runningImage = html.indexOf('example.org/running-router:1');
+  const modelCard = html.indexOf('modelMonitoring.modelAndBackend');
+  assert.ok(actual >= 0 && runningImage > actual && modelCard > runningImage);
+  assert.equal(html.match(/example\.org\/running-router:1/g)?.length, 1);
+
+  context.model.data.pd_running_plan = null;
+  context.model.data.pd_revision_status.running_revision = null;
+  const stopped = renderToStaticMarkup(createElement(ConfigurationTab));
+  assert.match(stopped, /modelMonitoring\.pdNoRunningPlan/);
+  assert.doesNotMatch(stopped, /example\.org\/running-router:1/);
 });
 
 test('hardware charts show all associated resources without a GPU selector or a host-follow-GPU restriction', () => {

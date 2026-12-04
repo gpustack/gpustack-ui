@@ -8,6 +8,11 @@ import dayjs from 'dayjs';
 import { useMemo, type ReactNode } from 'react';
 import { isPDModel } from '../../config';
 import { useDetail } from '../config/context';
+import type { MonitoringScope } from '../config/types';
+import {
+  hasMonitoringRole,
+  monitoringRoleName
+} from '../utils/monitoring-roles';
 import { LatencyStatisticsControl } from './latency-statistics';
 import MonitoringViewControl from './monitoring-view-control';
 import TimeRangeFilter from './time-range-filter';
@@ -70,6 +75,13 @@ const ScopeToolbar = ({
   const pairedPools =
     isPDModel(model.data || {}) && (tab === 'overview' || tab === 'monitoring');
   const wholeModel = tab === 'monitoring' || pairedPools;
+  const dashboardScope =
+    scope.role === 'prefill' ||
+    scope.role === 'decode' ||
+    scope.role === 'router'
+      ? scope.role
+      : 'all';
+  const dashboardWholeModel = wholeModel || dashboardScope !== scope.role;
   const refreshed = tab === 'gpu' ? resources : runtime;
   const refreshing = [model, instances, runtime, resources].some(
     (state) => state.loading
@@ -82,6 +94,16 @@ const ScopeToolbar = ({
       })),
     [instances.data]
   );
+  const roles: MonitoringScope['role'][] = [
+    'all',
+    'prefill',
+    'decode',
+    'router'
+  ];
+  if (hasMonitoringRole('encoder', model.data, instances.data))
+    roles.splice(1, 0, 'encoder');
+  if (hasMonitoringRole('kv-conductor', model.data, instances.data))
+    roles.push('kv-conductor');
   const effectiveSize = embedded
     ? 'middle'
     : componentSize === 'large' || componentSize === 'small'
@@ -137,16 +159,9 @@ const ScopeToolbar = ({
         <BaseSelect
           aria-label={t('role')}
           value={scope.role}
-          options={['all', 'prefill', 'decode', 'router'].map((value) => ({
+          options={roles.map((value) => ({
             value,
-            label:
-              value === 'all'
-                ? t('allRoles')
-                : value === 'prefill'
-                  ? 'Prefill'
-                  : value === 'decode'
-                    ? 'Decode'
-                    : 'Router'
+            label: value === 'all' ? t('allRoles') : monitoringRoleName(value)
           }))}
           onChange={(role) => changeScope({ role })}
           style={{ minWidth: 110 }}
@@ -202,7 +217,9 @@ const ScopeToolbar = ({
         {showMonitoring && model.data && (
           <Tooltip
             title={
-              isPDModel(model.data) && !wholeModel && scope.instanceIds.length
+              isPDModel(model.data) &&
+              !wholeModel &&
+              (dashboardWholeModel || scope.instanceIds.length)
                 ? t('pdGrafanaScope')
                 : undefined
             }
@@ -221,8 +238,8 @@ const ScopeToolbar = ({
                     ...(scope.start != null && scope.end != null
                       ? { start: scope.start, end: scope.end }
                       : {}),
-                    instanceIds: wholeModel ? [] : scope.instanceIds,
-                    role: wholeModel ? 'all' : scope.role
+                    instanceIds: dashboardWholeModel ? [] : scope.instanceIds,
+                    role: dashboardWholeModel ? 'all' : dashboardScope
                   }
                 )
               }

@@ -1,4 +1,50 @@
 export default {
+  'modelMonitoring.actualRunning': 'Рабочая конфигурация',
+  'modelMonitoring.pdNoRunningPlan':
+    'Сейчас нет доступного плана работающего PD-развёртывания.',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    'Запросы на обработку изображений и задержки этапов за выбранный период. Перцентили каждого этапа рассчитываются отдельно.',
+  'modelMonitoring.encoder.noMetrics':
+    'За выбранный период нет доступных метрик Encoder.',
+  'modelMonitoring.metric.encoder_requests': 'Частота запросов на кодирование',
+  'modelMonitoring.metric.encoder_pending_requests':
+    'Ожидающие запросы на кодирование',
+  'modelMonitoring.metric.encoder_queue_wait': 'Ожидание в очереди Encoder',
+  'modelMonitoring.metric.encoder_preprocess': 'Предобработка изображений',
+  'modelMonitoring.metric.encoder_forward': 'Вычисления модели Encoder',
+  'modelMonitoring.metric.encoder_transfer': 'Передача Encoder → Prefill',
+  'modelMonitoring.metric.encoder_e2e': 'Задержка запроса Encoder',
+  'modelMonitoring.metric.encoder_cache_hit_rate':
+    'Доля попаданий в кэш изображений',
+  'modelMonitoring.pd.kvConductorResponsibility':
+    'Индексирует события KV от Prefill',
+  'modelMonitoring.pd.routerInflight': 'Активные запросы',
+  'modelMonitoring.pd.dpRank': 'Ранг DP',
+  'modelMonitoring.pd.routerLoad': 'Оценка нагрузки',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    'Состояние и регистрации Prefill берутся из последнего снимка. График индекса использует выбранный период.',
+  'modelMonitoring.kvConductor.sampledAt': 'Время измерения',
+  'modelMonitoring.kvConductor.registeredPrefills':
+    'Зарегистрированные экземпляры Prefill',
+  'modelMonitoring.kvConductor.registeredDP': 'Зарегистрированные ранги DP',
+  'modelMonitoring.kvConductor.indexBlocks': 'Проиндексированные блоки KV',
+  'modelMonitoring.kvConductor.status.stale': 'Данные устарели',
+  'modelMonitoring.kvConductor.status.unavailable': 'Данные недоступны',
+  'modelMonitoring.kvConductor.noInstances': 'Нет экземпляров KV Conductor.',
+  'modelMonitoring.kvConductor.indexHistory': 'Размер индекса KV',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    'Число блоков KV в индексе на момент каждого измерения. Сводный график суммирует доступные значения экземпляров Conductor.',
+  'modelMonitoring.kvConductor.publishers': 'Источники событий Prefill',
+  'modelMonitoring.kvConductor.prefillInstance': 'Экземпляр Prefill',
+  'modelMonitoring.kvConductor.eventEndpoint': 'Адрес событий KV',
+  'modelMonitoring.kvConductor.registration': 'Регистрация',
+  'modelMonitoring.kvConductor.registration.registered': 'Зарегистрирован',
+  'modelMonitoring.kvConductor.registration.unregistered': 'Не зарегистрирован',
+  'modelMonitoring.kvConductor.noPublishers':
+    'Нет данных об источниках событий Prefill.',
+  'modelMonitoring.pd.encoderResponsibility': 'Кодирование входных изображений',
   'modelMonitoring.latencyStatistics': 'Статистика задержки',
   'modelMonitoring.latencyStatisticsHelp':
     'Выберите одну или несколько статистик для всех графиков задержки, включая экземпляры. Хотя бы одна остаётся выбранной. Метрики только со средним сохраняют Avg. Исходные данные не меняются.',
@@ -163,6 +209,8 @@ export default {
   'modelMonitoring.device': 'GPU device',
   'modelMonitoring.scope': 'Scope',
   'modelMonitoring.source': 'Source',
+  'modelMonitoring.launchImage': 'Образ запуска',
+  'modelMonitoring.configuredImage': 'Настроенный образ',
   'modelMonitoring.backend': 'Backend',
   'modelMonitoring.cluster': 'Cluster',
   'modelMonitoring.deploymentCluster': 'Кластер развёртывания',

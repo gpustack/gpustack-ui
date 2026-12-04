@@ -1,4 +1,49 @@
 export default {
+  'modelMonitoring.actualRunning': 'Actual running',
+  'modelMonitoring.pdNoRunningPlan':
+    'No running PD plan is currently available.',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    'Image-processing requests and stage latencies for the selected time range. Stage percentiles represent separate observations.',
+  'modelMonitoring.encoder.noMetrics':
+    'No Encoder metrics are available for this time range.',
+  'modelMonitoring.metric.encoder_requests': 'Encoding requests',
+  'modelMonitoring.metric.encoder_pending_requests':
+    'Pending encoding requests',
+  'modelMonitoring.metric.encoder_queue_wait': 'Encoder queue wait',
+  'modelMonitoring.metric.encoder_preprocess': 'Image preprocessing',
+  'modelMonitoring.metric.encoder_forward': 'Encoder model forward',
+  'modelMonitoring.metric.encoder_transfer': 'Encoder → Prefill transfer',
+  'modelMonitoring.metric.encoder_e2e': 'Encoder request latency',
+  'modelMonitoring.metric.encoder_cache_hit_rate': 'Image cache hit rate',
+  'modelMonitoring.pd.kvConductorResponsibility':
+    'Indexes KV events from Prefill',
+  'modelMonitoring.pd.routerInflight': 'In-flight requests',
+  'modelMonitoring.pd.dpRank': 'DP rank',
+  'modelMonitoring.pd.routerLoad': 'Load score',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    'Health and Prefill registrations use the latest snapshot. The index trend follows the selected time range.',
+  'modelMonitoring.kvConductor.sampledAt': 'Sample time',
+  'modelMonitoring.kvConductor.registeredPrefills':
+    'Registered Prefill instances',
+  'modelMonitoring.kvConductor.registeredDP': 'Registered DP ranks',
+  'modelMonitoring.kvConductor.indexBlocks': 'Indexed KV blocks',
+  'modelMonitoring.kvConductor.status.stale': 'Stale sample',
+  'modelMonitoring.kvConductor.status.unavailable': 'Sample unavailable',
+  'modelMonitoring.kvConductor.noInstances': 'No KV Conductor instances.',
+  'modelMonitoring.kvConductor.indexHistory': 'KV index size',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    'Number of indexed KV blocks at each sample. Aggregate view sums the available observations across Conductor instances.',
+  'modelMonitoring.kvConductor.publishers': 'Prefill publishers',
+  'modelMonitoring.kvConductor.prefillInstance': 'Prefill instance',
+  'modelMonitoring.kvConductor.eventEndpoint': 'KV event endpoint',
+  'modelMonitoring.kvConductor.registration': 'Registration',
+  'modelMonitoring.kvConductor.registration.registered': 'Registered',
+  'modelMonitoring.kvConductor.registration.unregistered': 'Unregistered',
+  'modelMonitoring.kvConductor.noPublishers':
+    'No Prefill publisher information.',
+  'modelMonitoring.pd.encoderResponsibility': 'Encodes image inputs',
   'modelMonitoring.latencyStatistics': 'Latency statistics',
   'modelMonitoring.latencyStatisticsHelp':
     'Choose one or more statistics for all monitoring latency charts, including instance views. At least one remains selected. Avg-only metrics stay Avg. This changes charts and tables, not the recorded data.',
@@ -163,6 +208,8 @@ export default {
   'modelMonitoring.device': 'GPU device',
   'modelMonitoring.scope': 'Scope',
   'modelMonitoring.source': 'Source',
+  'modelMonitoring.launchImage': 'Launch image',
+  'modelMonitoring.configuredImage': 'Configured image',
   'modelMonitoring.backend': 'Backend',
   'modelMonitoring.cluster': 'Cluster',
   'modelMonitoring.deploymentCluster': 'Deployment cluster',

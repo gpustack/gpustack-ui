@@ -16,11 +16,13 @@ import {
   InstanceStatusMapValue,
   status as instanceStatus
 } from '../../config';
+import type { ModelInstanceListItem } from '../../config/types';
 import useDownloadInstanceLogs from '../../hooks/use-download-instance-logs';
 import useViewInstanceLogs from '../../hooks/use-view-instance-logs';
 import { RequestNotice } from '../components/metric-state';
 import ScopeToolbar from '../components/scope-toolbar';
 import { useDetail } from '../config/context';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import { gpuDeviceLabel, instanceGPUState } from '../utils/resources';
 const InstancesTab = () => {
   const intl = useIntl();
@@ -97,7 +99,9 @@ const InstancesTab = () => {
       title: t('role'),
       minWidth: 128,
       render: (value: string) => (
-        <span style={{ whiteSpace: 'nowrap' }}>{value || t('inference')}</span>
+        <span style={{ whiteSpace: 'nowrap' }}>
+          {value ? monitoringRoleName(value) : t('inference')}
+        </span>
       )
     },
     {
@@ -163,25 +167,46 @@ const InstancesTab = () => {
       dataIndex: 'backend',
       title: t('backend'),
       width: 136,
-      render: (_: unknown, instance: any) => {
+      render: (_: unknown, instance: ModelInstanceListItem) => {
         const role = model.data?.roles?.find(
           (item) => item.name === instance.role
         );
-        // A Router executable can have a different version from the engine
-        // inside the same image. Only its explicit role declaration is known.
-        if (instance.role === 'router')
-          return [role?.backend || 'Router', role?.backend_version]
-            .filter(Boolean)
-            .join(' ');
-        return (
-          [
-            instance.backend || role?.backend || model.data?.backend,
-            instance.backend_version ||
-              role?.backend_version ||
-              model.data?.backend_version
-          ]
-            .filter(Boolean)
-            .join(' ') || '—'
+        const reportedBackend = [instance.backend, instance.backend_version]
+          .filter(Boolean)
+          .join(' ');
+        const router = instance.role === 'router';
+        const configuredRouter = role?.backend || role?.backend_version;
+        const hasReportedRouter =
+          reportedBackend &&
+          (instance.pd_revision_id != null || !configuredRouter);
+        const title = router
+          ? hasReportedRouter
+            ? `Router (${reportedBackend})`
+            : configuredRouter
+              ? [role?.backend || 'Router', role?.backend_version]
+                  .filter(Boolean)
+                  .join(' ')
+              : 'Router'
+          : [
+              instance.backend || role?.backend || model.data?.backend,
+              instance.backend_version ||
+                role?.backend_version ||
+                model.data?.backend_version
+            ]
+              .filter(Boolean)
+              .join(' ') || '—';
+
+        const image = instance.image_name || role?.image_name;
+        return image ? (
+          <Flex vertical gap={2} style={{ minWidth: 0, width: '100%' }}>
+            <AutoTooltip ghost>{title}</AutoTooltip>
+            <Typography.Text type="secondary">
+              {t(instance.image_name ? 'launchImage' : 'configuredImage')}
+            </Typography.Text>
+            <AutoTooltip ghost>{image}</AutoTooltip>
+          </Flex>
+        ) : (
+          title
         );
       }
     },

@@ -60,6 +60,8 @@ export interface PDMonitoringContentProps {
     handoff?: string;
     details?: string;
   };
+  afterPools?: ReactNode;
+  showRouterTiming?: boolean;
   expandedSections?: string[];
   onExpandedSectionsChange?: (keys: string[]) => void;
   expandedDetails?: string[];
@@ -89,6 +91,8 @@ export default function PDMonitoringContent({
   omitUnavailable = false,
   sectionComponent: Section = MonitoringSection,
   sectionIds,
+  afterPools,
+  showRouterTiming = false,
   expandedSections,
   onExpandedSectionsChange,
   expandedDetails,
@@ -130,7 +134,12 @@ export default function PDMonitoringContent({
     intl.formatMessage({ id: `modelMonitoring.${key}` });
   const roleLabel = (role: PDRole) =>
     ({ prefill: 'Prefill', decode: 'Decode', router: 'Router' })[role];
-  const groups = pdObservationGroups(metrics, backend, cacheFeatures);
+  const groups = pdObservationGroups(
+    metrics,
+    backend,
+    cacheFeatures,
+    showRouterTiming
+  );
   const visible = (key: keyof typeof groups) =>
     groups[key].length > 0 &&
     (!omitUnavailable || !canOmitMetricGroup(groups[key], metrics));
@@ -369,7 +378,21 @@ export default function PDMonitoringContent({
             )}
             {roleChart('kv_usage', 'decode', m('metric.kv_usage'), t('kvHelp'))}
           </Row>
+          {showRouterTiming &&
+            metrics.router_request_duration &&
+            !canOmitMetric(local('router_request_duration', 'router')) && (
+              <Row gutter={[16, 16]}>
+                {roleChart(
+                  'router_request_duration',
+                  'router',
+                  t('routerDuration'),
+                  t('routerDurationHelp')
+                )}
+              </Row>
+            )}
           <PDRouterMembers
+            inflight={metrics.router_endpoint_inflight}
+            load={metrics.router_endpoint_load}
             metric={metrics.router_health}
             instances={instances}
             omitUnavailable={omitUnavailable}
@@ -405,6 +428,8 @@ export default function PDMonitoringContent({
           )}
         </Section>
       )}
+
+      {afterPools}
 
       {visible('service') && (
         <Section

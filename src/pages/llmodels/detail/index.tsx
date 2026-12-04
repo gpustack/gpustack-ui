@@ -60,9 +60,10 @@ const DetailPage = ({
   const intl = useIntl();
   const { canSeeAdmin } = useAccess();
   const data = useMonitoringData(id, tenant, { initialTab: tab, preparing });
+  const { changeTabScope } = data;
+  useLayoutEffect(() => changeTabScope(tab), [changeTabScope, tab]);
   const setTab = (next: DetailTab) => {
     if (switching) return;
-    data.changeTabScope(next);
     onTabChange(next);
   };
   const monitorRef = useRef<MonitoringTabHandle>(null);
@@ -148,7 +149,7 @@ const DetailPage = ({
     {
       key: 'configuration',
       label: t('configuration'),
-      children: <ConfigurationTab />
+      children: <ConfigurationTab deploymentMetadata={metadata.data} />
     }
   ];
 
@@ -224,15 +225,18 @@ const DetailPage = ({
 const DetailShell = ({
   id,
   tenant,
+  initialTab,
   replaceId
 }: {
   id: number;
   tenant: string;
+  initialTab: DetailTab;
   replaceId: (id: number) => void;
 }) => {
   const intl = useIntl();
   const { message } = App.useApp();
-  const [tab, setTab] = useState<DetailTab>('overview');
+  const [tab, setTab] = useState<DetailTab>(initialTab);
+  useLayoutEffect(() => setTab(initialTab), [initialTab]);
   const [modelLabel, setModelLabel] = useState<ModelLabel | null>(null);
   const [selection, setSelection] = useState<{ from: number; to: number }>();
   if (selection && selection.from !== id) setSelection(undefined);
@@ -333,9 +337,14 @@ const ModelDetail = () => {
       key={tenant}
       id={id}
       tenant={tenant}
-      replaceId={(nextId) =>
-        setSearchParams({ id: String(nextId) }, { replace: true })
+      initialTab={
+        params.get('tab') === 'configuration' ? 'configuration' : 'overview'
       }
+      replaceId={(nextId) => {
+        const next = new URLSearchParams(params);
+        next.set('id', String(nextId));
+        setSearchParams(next, { replace: true });
+      }}
     />
   ) : (
     <Result

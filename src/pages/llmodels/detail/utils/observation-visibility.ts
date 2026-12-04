@@ -28,11 +28,17 @@ export const monitoringObservationGroups = (
   metrics: Record<string, ModelMetric>,
   pd: boolean,
   backend?: string,
-  cacheFeatures?: PDCacheFeatures
+  cacheFeatures?: PDCacheFeatures,
+  showRouterTiming = false
 ): Record<string, string[]> =>
   pd
     ? {
-        ...pdObservationGroups(metrics, backend, cacheFeatures),
+        ...pdObservationGroups(
+          metrics,
+          backend,
+          cacheFeatures,
+          showRouterTiming
+        ),
         gpu: standard.gpu,
         host: standard.host
       }

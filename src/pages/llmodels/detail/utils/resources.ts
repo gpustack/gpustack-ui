@@ -60,10 +60,10 @@ export const instanceGPUState = (
   }
   const explicitlyEmpty =
     Array.isArray(instance.gpu_indexes) && !instance.gpu_indexes.length;
-  const cpuOnlyRouter =
-    instance.role === 'router' &&
+  const cpuOnlyRole =
+    (instance.role === 'router' || instance.role === 'kv-conductor') &&
     instance.gpu_indexes === null &&
     knownVRAM &&
     !Object.keys(vram).length;
-  return explicitlyEmpty || cpuOnlyRouter ? 'unallocated' : 'unavailable';
+  return explicitlyEmpty || cpuOnlyRole ? 'unallocated' : 'unavailable';
 };

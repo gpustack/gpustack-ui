@@ -54,7 +54,8 @@ export const benchmarkValidationGroups = {
     'request_rate',
     'total_requests',
     'max_seconds'
-  ]
+  ],
+  advanced: ['env']
 };
 
 export const ProfileLabelMap = {
@@ -403,4 +404,36 @@ export const sloFieldsFromTargets = (
     }
   });
   return out;
+};
+
+export const normalizeBenchmarkEnv = (
+  env?: Record<string, string> | null
+): Record<string, string> | undefined => {
+  if (!env) return undefined;
+  const entries = Object.entries(env).filter(([key]) => key.trim() !== '');
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+};
+
+export const prepareBenchmarkSubmitParams = (
+  data: Record<string, any> & {
+    slo_targets?: SloTarget[];
+    env?: Record<string, string> | null;
+  }
+) => {
+  const {
+    slo_targets: sloTargets,
+    env,
+    dataset_worker_id: _datasetWorkerId,
+    dataset_worker_name: _datasetWorkerName,
+    sharegpt_filter_enabled: _sharegptFilterEnabled,
+    ...rest
+  } = data;
+  const normalizedEnv = normalizeBenchmarkEnv(env);
+  return {
+    ...rest,
+    ...(normalizedEnv ? { env: normalizedEnv } : {}),
+    // Absent (the SLO section is not rendered for a fixed-rate load) => leave
+    // the fields out entirely rather than nulling them.
+    ...(sloTargets === undefined ? {} : sloFieldsFromTargets(sloTargets))
+  };
 };

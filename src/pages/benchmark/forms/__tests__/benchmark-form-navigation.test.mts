@@ -134,12 +134,21 @@ const MetadataList = ({ dataList = [], children, onAdd, btnText }: any) =>
     ),
     createElement('button', { type: 'button', onClick: onAdd }, btnText)
   );
+const LabelSelector = ({ value, label, btnText, disabled }: any) =>
+  createElement('input', {
+    'aria-label': typeof label === 'string' ? label : undefined,
+    'data-btn-text': btnText,
+    disabled,
+    value: value ? JSON.stringify(value) : '',
+    readOnly: true
+  });
 mock.module('@gpustack/core-ui', {
   namedExports: {
     ScrollSpyTabs,
     CollapsePanel,
     InputNumber: InputField,
     Select: InputField,
+    LabelSelector,
     MetadataList,
     AutoTooltip: passChildren,
     IconFont: empty,
@@ -212,7 +221,8 @@ const clickTab = async (key: string) => {
     dataset: 'benchmark.form.group.dataset',
     slo: 'benchmark.form.group.slo',
     load: 'benchmark.form.group.load',
-    execution: 'benchmark.form.group.execution'
+    execution: 'benchmark.form.group.execution',
+    advanced: 'benchmark.form.group.advanced'
   };
   const tab = [
     ...dom.window.document.querySelectorAll('.segment-line .ant-segmented-item')
@@ -221,19 +231,23 @@ const clickTab = async (key: string) => {
   await act(async () => (tab.querySelector('input') as HTMLElement).click());
   await tick();
 };
-const renderForm = async () => {
+const renderForm = async (options?: {
+  action?: 'create' | 'edit';
+  currentData?: any;
+}) => {
   scrolled = [];
   const root = createRoot(dom.window.document.getElementById('root')!);
   const ref: any = { current: null };
   let completeSubmit: (() => void) | undefined;
   const release = mock.fn((_errorInfo: any) => completeSubmit?.());
   const submitted = mock.fn(async (_values: any) => completeSubmit?.());
-  const render = async (open = true) =>
+  const render = async (open = true, nextOptions = options) =>
     act(async () =>
       root.render(
         createElement(ProviderForm, {
           ref,
-          action: 'create',
+          action: nextOptions?.action ?? 'create',
+          currentData: nextOptions?.currentData,
           open,
           datasetList: [{ value: 'Random', label: 'Random' }],
           profilesOptions,
@@ -265,15 +279,17 @@ const renderForm = async () => {
     }
   );
   await tick();
-  await act(async () =>
-    form.setFieldsValue({
-      profile: 'Custom',
-      name: 'user-benchmark',
-      dataset_input_tokens: 2048,
-      dataset_output_tokens: 256
-    })
-  );
-  await tick();
+  if (!options?.currentData) {
+    await act(async () =>
+      form.setFieldsValue({
+        profile: 'Custom',
+        name: 'user-benchmark',
+        dataset_input_tokens: 2048,
+        dataset_output_tokens: 256
+      })
+    );
+    await tick();
+  }
   return {
     release,
     submitted,
@@ -721,3 +737,64 @@ test('SLO visibility changes preserve form state, disclosure state and submissio
     await view.unmount();
   }
 });
+
+test('advanced section defaults collapsed on create and supports tab navigation', async () => {
+  const view = await renderForm();
+  try {
+    assert.equal(isOpen('dataset'), true);
+    assert.equal(isOpen('slo'), true);
+    assert.equal(isOpen('load'), true);
+    assert.equal(isOpen('execution'), true);
+    assert.equal(isOpen('advanced'), false);
+
+    await clickTab('advanced');
+    assert.equal(selectedTab(), 'benchmark.form.group.advanced');
+    assert.equal(isOpen('advanced'), false);
+
+    await toggleGroup('advanced');
+    assert.equal(isOpen('advanced'), true);
+  } finally {
+    await view.unmount();
+  }
+});
+
+for (const action of ['create', 'edit'] as const) {
+  test(`advanced section auto-expands on ${action} when currentData has env vars and stays collapsed when empty`, async () => {
+    const withEnv = {
+      name: 'env-benchmark',
+      profile: 'Custom',
+      dataset_name: 'Random',
+      dataset_input_tokens: 1024,
+      dataset_output_tokens: 128,
+      env: {
+        PYPI_PACKAGES_INSTALL: 'guidellm==0.2.0',
+        HF_ENDPOINT: 'https://hf-mirror.com'
+      }
+    };
+    const view = await renderForm({ action, currentData: withEnv });
+    try {
+      assert.equal(isOpen('advanced'), true);
+      assert.deepEqual(form.getFieldValue('env'), withEnv.env);
+
+      // Reopening with empty env collapses Advanced again.
+      await view.render(true, {
+        action,
+        currentData: { ...withEnv, env: {} }
+      });
+      await tick();
+      assert.equal(isOpen('advanced'), false);
+      assert.deepEqual(form.getFieldValue('env'), {});
+
+      // Reopening with null env keeps Advanced collapsed.
+      await view.render(true, {
+        action,
+        currentData: { ...withEnv, env: null }
+      });
+      await tick();
+      assert.equal(isOpen('advanced'), false);
+      assert.deepEqual(form.getFieldValue('env'), {});
+    } finally {
+      await view.unmount();
+    }
+  });
+}

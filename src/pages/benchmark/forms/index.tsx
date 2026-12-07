@@ -80,6 +80,11 @@ const percentToFraction = (v?: number | null): number | undefined | null =>
 const fractionToPercent = (v?: number | null): number | undefined | null =>
   v === undefined || v === null || v >= 1 ? v : Math.round(v * 1000) / 10;
 
+const DEFAULT_GROUP_KEYS = ['dataset', 'slo', 'load', 'execution'];
+
+const hasEnvVars = (env?: Record<string, string> | null) =>
+  !!env && Object.keys(env).length > 0;
+
 const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   const {
     action,
@@ -98,12 +103,11 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   const { getScrollElementScrollableHeight } = useWrapperContext();
   const [activeKey, setActiveKey] = useState<string[]>(['name']);
   const [selectedTarget, setSelectedTarget] = useState('name');
-  const [groupKeys, setGroupKeys] = useState<string[]>([
-    'dataset',
-    'slo',
-    'load',
-    'execution'
-  ]);
+  const [groupKeys, setGroupKeys] = useState<string[]>(() =>
+    hasEnvVars(currentData?.env)
+      ? [...DEFAULT_GROUP_KEYS, 'advanced']
+      : DEFAULT_GROUP_KEYS
+  );
   const errorScrollTimer = useRef<ReturnType<typeof setTimeout>>();
   // What warmup / cooldown held when this form was seeded, for the two of them
   // that came in as absolute counts (see `isLegacyCount`). A ref, not state:
@@ -159,6 +163,12 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       label: intl.formatMessage({ id: 'benchmark.form.group.execution' }),
       icon: <IconFont type="icon-rule_settings" />,
       field: 'execution'
+    },
+    {
+      value: 'advanced',
+      label: intl.formatMessage({ id: 'benchmark.form.group.advanced' }),
+      icon: <IconFont type="icon-advance" />,
+      field: 'advanced'
     }
   ];
 
@@ -248,6 +258,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       // change until the user types their own).
       lastAutoNameRef.current = '';
       if (action === PageAction.CREATE && open) {
+        setGroupKeys(DEFAULT_GROUP_KEYS);
         applyAutoName();
         // Roll the seed per opening, not per mount: the drawer instance is
         // reused, and two benchmarks created back to back must not send the
@@ -256,8 +267,18 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
           dataset_seed: genDatasetSeed(),
           dataset_seed_random: true
         });
+        // Replace `env` directly rather than via setFieldsValue, which deep-merges
+        // plain objects and would retain keys from a previously opened drawer.
+        form.setFieldValue('env', {});
       }
       return;
+    }
+    if (open !== false) {
+      setGroupKeys(
+        hasEnvVars(currentData.env)
+          ? [...DEFAULT_GROUP_KEYS, 'advanced']
+          : DEFAULT_GROUP_KEYS
+      );
     }
     // Defensive normalization of the dataset TYPE selector. `dataset_name` must
     // be one of the type values (Random / ShareGPT); older rows holding an
@@ -317,6 +338,9 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         ? { dataset_seed: genDatasetSeed(), dataset_seed_random: true }
         : {})
     });
+    // Replace `env` via setFieldValue rather than setFieldsValue (which deep-merges
+    // plain objects and would carry stale keys across reused drawer openings).
+    form.setFieldValue('env', currentData.env ? { ...currentData.env } : {});
     // Treat a clone's generated name as "auto" so switching profile/model still
     // refreshes it; an edit's existing name is left as user-owned.
     lastAutoNameRef.current =
@@ -435,6 +459,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
             max_errors: null,
             max_error_rate: null,
             stop_on_saturation: false,
+            env: {},
             // Filled with a fresh value when the drawer opens (see above); the
             // server generates one too if a client ever submits without it.
             dataset_seed: null,

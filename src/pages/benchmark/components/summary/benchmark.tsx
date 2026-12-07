@@ -1,5 +1,5 @@
 import { useIntl } from '@umijs/max';
-import { Descriptions } from 'antd';
+import { Descriptions, Flex, Tag } from 'antd';
 import { createStyles } from 'antd-style';
 import { DescriptionsItemType } from 'antd/es/descriptions';
 import React from 'react';
@@ -394,6 +394,8 @@ const Benchmark: React.FC = () => {
       : [])
   ];
 
+  const envEntries = Object.entries(detailData?.env || {});
+
   const advancedRows: Row[] = [
     { key: 'turns', labelId: 'benchmark.form.turns', value: detailData?.turns },
     {
@@ -405,6 +407,21 @@ const Benchmark: React.FC = () => {
       key: 'cooldown',
       labelId: 'benchmark.form.cooldown',
       value: asPercentOrCount(detailData?.cooldown)
+    },
+    {
+      key: 'env',
+      labelId: 'models.form.env',
+      span: 3,
+      value: envEntries,
+      children: (
+        <Flex gap={8} wrap="wrap">
+          {envEntries.map(([key, value]) => (
+            <Tag key={key} style={{ margin: 0 }}>
+              {`${key}=${value}`}
+            </Tag>
+          ))}
+        </Flex>
+      )
     }
   ];
 

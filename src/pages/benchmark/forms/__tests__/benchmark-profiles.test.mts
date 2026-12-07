@@ -105,6 +105,15 @@ const Select = ({
     )
   );
 };
+const LabelSelector = ({ label, btnText, value, onChange, disabled }: any) => {
+  controls.set(label, { btnText, value, onChange, disabled });
+  return createElement('input', {
+    'aria-label': label,
+    value: value ? JSON.stringify(value) : '',
+    disabled,
+    readOnly: true
+  });
+};
 mock.module('@gpustack/core-ui', {
   namedExports: {
     ScrollSpyTabs: passChildren,
@@ -118,6 +127,7 @@ mock.module('@gpustack/core-ui', {
       ),
     InputNumber: Input,
     Select,
+    LabelSelector,
     MetadataList: ({ dataList = [], children }: any) =>
       createElement(
         Fragment,

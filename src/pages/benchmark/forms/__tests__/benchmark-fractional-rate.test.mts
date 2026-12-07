@@ -52,6 +52,7 @@ mock.module('@gpustack/core-ui', {
   namedExports: {
     InputNumber: NumberField,
     Select: empty,
+    LabelSelector: empty,
     CollapsePanel: ({ items }: any) =>
       createElement(
         Fragment,

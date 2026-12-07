@@ -159,6 +159,7 @@ export interface FormData {
   // Shared prefix (system prompt / RAG context, prefix-cache reuse)
   prefix_buckets?: PrefixBucket[];
   // Advanced
+  env?: Record<string, string> | null;
   turns?: number;
   // Nullable on purpose: clearing the field must send an explicit null (an
   // omitted key would leave the stored value in place on edit). The form seeds

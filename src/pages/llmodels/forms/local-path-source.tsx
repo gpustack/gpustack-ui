@@ -32,8 +32,7 @@ const LocalPathForm: React.FC = () => {
   }
 
   const handleOnBlur = (e: any) => {
-    const value = e.target.value;
-    onValuesChange?.({ local_path: value }, form.getFieldsValue());
+    onValuesChange?.({}, form.getFieldsValue());
   };
 
   const handleLocalPathBlur = async (e: any) => {
@@ -69,7 +68,7 @@ const LocalPathForm: React.FC = () => {
       const option = flatBackendOptions.find((item) => item.value === backend);
       onBackendChange?.(backend, option);
     } else {
-      onValuesChange?.({ local_path: value }, form.getFieldsValue());
+      onValuesChange?.({}, form.getFieldsValue());
     }
   };
 

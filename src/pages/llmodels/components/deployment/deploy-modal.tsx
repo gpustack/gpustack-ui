@@ -34,6 +34,12 @@ import ModelCard from '../model-source/model-card';
 import SearchModel from '../model-source/search-model';
 import Separator from '../separator';
 import TitleWrapper from '../title-wrapper';
+import {
+  hasUserEditedBackendParams,
+  prepareEvaluationValuesForDefaultParams,
+  resolveAutoSeededBackendParams,
+  shouldRequestServerDefaultBackendParams
+} from './default-backend-parameters';
 import DeploymentEvaluationPanel, {
   type PDEvaluationState
 } from './evaluation-panel';
@@ -152,6 +158,9 @@ const AddModal: FC<AddModalProps> = (props) => {
   const requestModelIdRef = useRef<number>(0);
   const currentSelectedModel = useRef<any>({});
   const flatBackendOptionsRef = useRef<any[]>([]);
+  const userEditedBackendParamsRef = useRef<boolean>(false);
+  const seededBackendParamsRef = useRef<string[]>([]);
+  const baseBackendParamsRef = useRef<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [pdEvaluation, setPDEvaluation] = useState<PDEvaluationState | null>(
     null
@@ -189,16 +198,65 @@ const AddModal: FC<AddModalProps> = (props) => {
     evaluateStateRef.current = state;
   };
 
-  const handleOnValuesChange = (data: {
+  const handleOnValuesChange = async (data: {
     changedValues: any;
     allValues: any;
     source: SourceType;
+    forceRefreshDefaults?: boolean;
   }) => {
+    const requestModelId = updateRequestModelId();
     setEvaluteState({
       state: EvaluateProccess.form,
-      requestModelId: updateRequestModelId()
+      requestModelId
     });
-    handleOnValuesChangeBefore(data);
+
+    const { changedValues = {}, allValues = {}, forceRefreshDefaults } = data;
+    if (
+      hasUserEditedBackendParams({
+        changedValues,
+        allValues,
+        seededBackendParams: seededBackendParamsRef.current,
+        forceRefresh: forceRefreshDefaults
+      })
+    ) {
+      userEditedBackendParamsRef.current = true;
+      seededBackendParamsRef.current = [];
+    }
+
+    const requestDefaults = shouldRequestServerDefaultBackendParams({
+      changedValues,
+      allValues,
+      userEditedBackendParams: userEditedBackendParamsRef.current,
+      seededBackendParams: seededBackendParamsRef.current,
+      forceRefresh: forceRefreshDefaults
+    });
+
+    const evaluateRes = await handleOnValuesChangeBefore({
+      changedValues,
+      allValues: prepareEvaluationValuesForDefaultParams(
+        allValues,
+        requestDefaults
+      ),
+      source: data.source
+    });
+
+    if (
+      requestDefaults &&
+      evaluateRes &&
+      !evaluateRes.error &&
+      !userEditedBackendParamsRef.current &&
+      requestModelId === requestModelIdRef.current
+    ) {
+      const nextParams = resolveAutoSeededBackendParams({
+        evaluateResult: evaluateRes,
+        fallbackParams: baseBackendParamsRef.current
+      });
+      const currentParams = form.current?.getFieldValue?.('backend_parameters');
+      if (!_.isEqual(currentParams || [], nextParams)) {
+        form.current?.setFieldValue?.('backend_parameters', nextParams);
+      }
+      seededBackendParamsRef.current = [...nextParams];
+    }
   };
 
   const getDefaultSpec = (item: any) => {
@@ -221,7 +279,7 @@ const AddModal: FC<AddModalProps> = (props) => {
   const { run: onClickModel } = useDeferredRequest(async () => {
     const allValues = form.current?.form?.getFieldsValue?.();
 
-    handleOnValuesChangeBefore({
+    await handleOnValuesChange({
       changedValues: {},
       allValues: allValues,
       source: props.source
@@ -367,6 +425,9 @@ const AddModal: FC<AddModalProps> = (props) => {
       source: props.source,
       flatBackendOptions: flatBackendOptionsRef.current
     });
+    userEditedBackendParamsRef.current = false;
+    baseBackendParamsRef.current = [...(modelInfo.backend_parameters || [])];
+    seededBackendParamsRef.current = [...(modelInfo.backend_parameters || [])];
     form.current?.setFieldsValue?.({
       ...defaultFormValues,
       ...modelInfo,
@@ -461,6 +522,11 @@ const AddModal: FC<AddModalProps> = (props) => {
       );
       form.current?.applyRuntimeChoice?.(runtimeChoice);
       form.current?.setFieldValue?.('meta', defaultSpec.meta);
+      userEditedBackendParamsRef.current = false;
+      baseBackendParamsRef.current = [...(modelInfo.backend_parameters || [])];
+      seededBackendParamsRef.current = [
+        ...(newFormValues.backend_parameters || [])
+      ];
 
       onClickModel();
     }
@@ -511,11 +577,21 @@ const AddModal: FC<AddModalProps> = (props) => {
       return;
     }
 
+    const selectedBackend = flatBackendOptionsRef.current?.find(
+      (item: { value: string; default_backend_param?: string[] }) =>
+        item.value === backend
+    );
+    const baseParams = [...(selectedBackend?.default_backend_param || [])];
+    userEditedBackendParamsRef.current = false;
+    baseBackendParamsRef.current = baseParams;
+    seededBackendParamsRef.current = [...baseParams];
+
     // TODO: confirm gguf change backend behavior
     handleOnValuesChange?.({
-      changedValues: {},
+      changedValues: { backend },
       allValues: data,
-      source: props.source
+      source: props.source,
+      forceRefreshDefaults: true
     });
   };
 
@@ -573,6 +649,10 @@ const AddModal: FC<AddModalProps> = (props) => {
     flatBackendOptionsRef.current = backendOptions;
 
     if (props.deploymentType === 'modelFiles') {
+      const initialParams = props.initialValues?.backend_parameters || [];
+      userEditedBackendParamsRef.current = initialParams.length > 0;
+      baseBackendParamsRef.current = [];
+      seededBackendParamsRef.current = [];
       form.current?.form?.setFieldsValue({
         ...props.initialValues
       });
@@ -582,7 +662,8 @@ const AddModal: FC<AddModalProps> = (props) => {
       handleOnValuesChange?.({
         changedValues: {},
         allValues: form.current?.form?.getFieldsValue(),
-        source: source
+        source: source,
+        forceRefreshDefaults: initialParams.length === 0
       });
     } else {
       const backend = checkOnlyAscendNPU(gpuOptions)
@@ -598,6 +679,12 @@ const AddModal: FC<AddModalProps> = (props) => {
           versions: { label: string; value: string }[];
         }) => item.value === backend
       );
+      const baseParams = [
+        ...(currentDefaultBackend?.default_backend_param || [])
+      ];
+      userEditedBackendParamsRef.current = false;
+      baseBackendParamsRef.current = baseParams;
+      seededBackendParamsRef.current = [...baseParams];
 
       form.current?.setFieldsValue?.({
         backend,
@@ -605,7 +692,7 @@ const AddModal: FC<AddModalProps> = (props) => {
           ...currentDefaultBackend?.default_env
         },
         default_version: currentDefaultBackend?.default_version,
-        backend_parameters: currentDefaultBackend?.default_backend_param || [],
+        backend_parameters: baseParams,
         cluster_id: initClusterId()
       });
     }
@@ -648,6 +735,9 @@ const AddModal: FC<AddModalProps> = (props) => {
       clearCacheFormValues();
       submitloadingRef.current = false;
       setLoading(false);
+      userEditedBackendParamsRef.current = false;
+      seededBackendParamsRef.current = [];
+      baseBackendParamsRef.current = [];
     }
     return () => {
       setSelectedModel({});

@@ -8,6 +8,7 @@ export interface ListItem {
   huggingface_repo_id: string;
   huggingface_file_name: string;
   backend_version?: string;
+  image_name?: string | null;
   run_command?: string | null;
   huggingface_filename: string;
   ollama_library_model_name: string;

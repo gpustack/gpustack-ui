@@ -6,6 +6,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const capturedDescriptions: any[] = [];
 
+mock.module('@gpustack/core-ui', {
+  namedExports: {
+    ThemeTag: ({ children }: any) =>
+      createElement('span', { 'data-theme-tag': 'true' }, children)
+  }
+});
 mock.module('antd-style', {
   namedExports: {
     createStyles: () => () => ({
@@ -35,9 +41,7 @@ mock.module('antd', {
       );
     },
     Flex: ({ children, gap, wrap }: any) =>
-      createElement('div', { 'data-flex': `${gap}:${wrap}` }, children),
-    Tag: ({ children }: any) =>
-      createElement('span', { 'data-tag': 'true' }, children)
+      createElement('div', { 'data-flex': `${gap}:${wrap}` }, children)
   }
 });
 mock.module('@umijs/max', {
@@ -93,7 +97,12 @@ test('renders env tags with full-width span under Advanced when env is populated
   assert.equal(envRow.getAttribute('data-span'), '3');
   assert.equal(envRow.querySelector('dt')?.textContent, 'models.form.env');
 
-  const tags = [...envRow.querySelectorAll('[data-tag="true"]')].map(
+  assert.equal(
+    envRow.querySelector('[data-flex]')?.getAttribute('data-flex'),
+    '4px 8px:wrap'
+  );
+
+  const tags = [...envRow.querySelectorAll('[data-theme-tag="true"]')].map(
     (el) => el.textContent
   );
   assert.deepEqual(tags, [
@@ -145,7 +154,7 @@ test('keeps other Advanced rows when env is empty and renders both when populate
   assert.ok(envRow);
   assert.equal(envRow.getAttribute('data-span'), '3');
   assert.deepEqual(
-    [...envRow.querySelectorAll('[data-tag="true"]')].map(
+    [...envRow.querySelectorAll('[data-theme-tag="true"]')].map(
       (el) => el.textContent
     ),
     ['DEBUG=1']

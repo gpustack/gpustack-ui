@@ -1,5 +1,6 @@
+import { ThemeTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Descriptions, Flex, Tag } from 'antd';
+import { Descriptions, Flex } from 'antd';
 import { createStyles } from 'antd-style';
 import { DescriptionsItemType } from 'antd/es/descriptions';
 import React from 'react';
@@ -414,11 +415,9 @@ const Benchmark: React.FC = () => {
       span: 3,
       value: envEntries,
       children: (
-        <Flex gap={8} wrap="wrap">
+        <Flex gap={'4px 8px'} wrap="wrap">
           {envEntries.map(([key, value]) => (
-            <Tag key={key} style={{ margin: 0 }}>
-              {`${key}=${value}`}
-            </Tag>
+            <ThemeTag key={key}>{`${key}=${value}`}</ThemeTag>
           ))}
         </Flex>
       )

@@ -207,7 +207,7 @@ test('detail instance actions preserve the actual row for log downloads and Graf
   assert.equal(grafana[0], rows[0]);
 });
 
-test('Router shows only its explicit role declaration and never an inherited engine or ambiguous instance version', () => {
+test('Router shows inherited backend/image and explicit custom image with tooltip-ready column sizing', () => {
   model = {
     backend: 'vLLM',
     backend_version: '0.33.0',
@@ -217,31 +217,78 @@ test('Router shows only its explicit role declaration and never an inherited eng
   const backend = table.columns.find(
     (column: any) => column.dataIndex === 'backend'
   );
+  assert.equal(backend.minWidth, 180);
+  assert.equal(backend.span, 2);
   const router = { role: 'router', backend: 'vLLM', backend_version: '0.33.0' };
-  assert.equal(backend.render(null, router), 'Router');
-  model.roles[0] = {
-    name: 'router',
-    backend: 'declared-router',
-    backend_version: '1.2.3'
+  assert.equal(
+    renderToStaticMarkup(backend.render(null, router)),
+    'Router (vLLM 0.33.0)'
+  );
+
+  model = {
+    backend: 'vLLM',
+    backend_version: '0.33.0',
+    roles: [
+      {
+        name: 'router',
+        backend: 'Custom',
+        backend_version: null,
+        image_name: 'repo/router:tag'
+      }
+    ]
   };
   renderToStaticMarkup(createElement(InstancesTab));
   assert.equal(
-    table.columns
-      .find((column: any) => column.dataIndex === 'backend')
-      .render(null, router),
-    'declared-router 1.2.3'
+    renderToStaticMarkup(
+      table.columns
+        .find((column: any) => column.dataIndex === 'backend')
+        .render(null, { role: 'router', backend: 'Custom' })
+    ),
+    'Custom (repo/router:tag)'
   );
-  model.roles[0] = { name: 'router', backend: null, backend_version: '1.2.3' };
+
+  model = {
+    backend: 'Custom',
+    image_name: 'repo/inherited:tag',
+    roles: [{ name: 'router', backend: null, image_name: null }]
+  };
   renderToStaticMarkup(createElement(InstancesTab));
   assert.equal(
-    table.columns
-      .find((column: any) => column.dataIndex === 'backend')
-      .render(null, router),
-    'Router 1.2.3'
+    renderToStaticMarkup(
+      table.columns
+        .find((column: any) => column.dataIndex === 'backend')
+        .render(null, { role: 'router', backend: 'Custom' })
+    ),
+    'Router (repo/inherited:tag)'
+  );
+
+  model = {
+    backend: 'vLLM',
+    backend_version: '0.33.0',
+    roles: [
+      {
+        name: 'router',
+        backend: 'declared-router',
+        backend_version: '1.2.3'
+      }
+    ]
+  };
+  renderToStaticMarkup(createElement(InstancesTab));
+  assert.equal(
+    renderToStaticMarkup(
+      table.columns
+        .find((column: any) => column.dataIndex === 'backend')
+        .render(null, {
+          role: 'router',
+          backend: 'declared-router',
+          backend_version: '1.2.3'
+        })
+    ),
+    'declared-router 1.2.3'
   );
 });
 
-test('Prefill and Decode retain ordinary role/model backend inheritance', () => {
+test('Prefill and Decode retain ordinary role/model backend inheritance and custom image display', () => {
   model = {
     backend: 'vLLM',
     backend_version: '0.33.0',
@@ -254,14 +301,22 @@ test('Prefill and Decode retain ordinary role/model backend inheritance', () => 
   const backend = table.columns.find(
     (column: any) => column.dataIndex === 'backend'
   );
-  assert.equal(backend.render(null, { role: 'prefill' }), 'vLLM 0.33.0');
-  assert.equal(backend.render(null, { role: 'decode' }), 'SGLang 0.5.0');
   assert.equal(
-    backend.render(null, {
-      role: 'decode',
-      backend: 'reported-engine',
-      backend_version: '2.0'
-    }),
+    renderToStaticMarkup(backend.render(null, { role: 'prefill' })),
+    'vLLM 0.33.0'
+  );
+  assert.equal(
+    renderToStaticMarkup(backend.render(null, { role: 'decode' })),
+    'SGLang 0.5.0'
+  );
+  assert.equal(
+    renderToStaticMarkup(
+      backend.render(null, {
+        role: 'decode',
+        backend: 'reported-engine',
+        backend_version: '2.0'
+      })
+    ),
     'reported-engine 2.0'
   );
 });

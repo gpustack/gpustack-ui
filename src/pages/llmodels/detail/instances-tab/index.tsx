@@ -16,12 +16,14 @@ import {
   InstanceStatusMapValue,
   status as instanceStatus
 } from '../../config';
+import type { ModelInstanceListItem } from '../../config/types';
 import useDownloadInstanceLogs from '../../hooks/use-download-instance-logs';
 import useViewInstanceLogs from '../../hooks/use-view-instance-logs';
 import { RequestNotice } from '../components/metric-state';
 import ScopeToolbar from '../components/scope-toolbar';
 import { useDetail } from '../config/context';
 import { gpuDeviceLabel, instanceGPUState } from '../utils/resources';
+import { instanceBackendLabel } from './backend-label';
 const InstancesTab = () => {
   const intl = useIntl();
   const { model, instances, resources, scope, inspectDevice } = useDetail();
@@ -162,28 +164,13 @@ const InstancesTab = () => {
     {
       dataIndex: 'backend',
       title: t('backend'),
-      width: 136,
-      render: (_: unknown, instance: any) => {
-        const role = model.data?.roles?.find(
-          (item) => item.name === instance.role
-        );
-        // A Router executable can have a different version from the engine
-        // inside the same image. Only its explicit role declaration is known.
-        if (instance.role === 'router')
-          return [role?.backend || 'Router', role?.backend_version]
-            .filter(Boolean)
-            .join(' ');
-        return (
-          [
-            instance.backend || role?.backend || model.data?.backend,
-            instance.backend_version ||
-              role?.backend_version ||
-              model.data?.backend_version
-          ]
-            .filter(Boolean)
-            .join(' ') || '—'
-        );
-      }
+      minWidth: 180,
+      span: 2,
+      render: (_: unknown, instance: ModelInstanceListItem) => (
+        <AutoTooltip ghost>
+          {instanceBackendLabel(instance, model.data)}
+        </AutoTooltip>
+      )
     },
     {
       dataIndex: 'restart_count',

@@ -222,7 +222,43 @@ export default {
   'playground.decision.assets.empty':
     'Varlık yok. Bir görsel yükleyip img-N olarak referans verebilirsiniz.',
   'playground.decision.assets.deletedStillReferenced':
-    "Assets'ten kaldırıldı, ancak Questions hâlâ {placeholders} referansını içeriyor. Soruları gerektiği gibi ayarlayın."
+    "Assets'ten kaldırıldı, ancak Questions hâlâ {placeholders} referansını içeriyor. Soruları gerektiği gibi ayarlayın.",
+  'playground.tool': 'Araç',
+  'playground.tools.title': 'Araçlar',
+  'playground.tools.tips':
+    'Function calling özelliğini açıp kapatın ve OpenAI uyumlu fonksiyon şemaları ekleyin. Yerleşik örnekler (calculator, get_weather, get_current_time) otomatik çalışır; diğerleri mock çıktı için duraklar.',
+  'playground.tools.examples': 'Örnekler',
+  'playground.tools.definition': 'Tanım',
+  'playground.tools.tag.builtin': 'Yerleşik',
+  'playground.tools.tag.custom': 'Özel',
+  'playground.tools.modal.addTitle': 'Fonksiyon Ekle',
+  'playground.tools.modal.editTitle': 'Fonksiyonu Düzenle',
+  'playground.tools.modal.customHint':
+    'OpenAI fonksiyon JSON şemasını tanımlayın ({ name, description, parameters }) veya bir örnek seçin.',
+  'playground.tools.error.empty': 'Araç tanımı JSON boş olamaz.',
+  'playground.tools.error.invalidJson': 'Geçersiz JSON: {message}',
+  'playground.tools.error.mustBeObject':
+    'Araç tanımı bir JSON nesnesi olmalıdır.',
+  'playground.tools.error.invalidType':
+    'Araç "type" alanı "function" olmalıdır.',
+  'playground.tools.error.missingFunction':
+    'Araç tanımı bir "function" nesnesi içermelidir.',
+  'playground.tools.error.invalidName':
+    'Fonksiyon "name" alanı zorunludur ve yalnızca harf, rakam, alt çizgi ve tire içerebilir (en fazla 64 karakter).',
+  'playground.tools.error.duplicateName':
+    '"{name}" adlı bir araç zaten mevcut.',
+  'playground.tools.error.invalidParameters':
+    'Fonksiyon "parameters" alanı bir JSON Schema nesnesi olmalıdır.',
+  'playground.tools.status.calling': 'Çağrılıyor...',
+  'playground.tools.status.completed': 'Tamamlandı',
+  'playground.tools.status.error': 'Hata',
+  'playground.tools.status.awaiting': 'Çıktı Bekleniyor',
+  'playground.tools.arguments': 'Argümanlar',
+  'playground.tools.result': 'Sonuç',
+  'playground.tools.mockOutput': 'Mock Araç Çıktısı',
+  'playground.tools.mockOutput.hint':
+    'Devam etmek için mock JSON veya metin dönüş değeri girin',
+  'playground.tools.submitOutput': 'Araç Çıktısını Gönder'
 };
 
 // ========== To-Do: Translate Keys (Remove After Translation) ==========

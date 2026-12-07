@@ -209,5 +209,37 @@ export default {
     '以 assets 映射发送的图片。在 state 或 questions(指令、判据)的任意字符串中通过占位符(如 img-1)引用。',
   'playground.decision.assets.empty': '暂无资产。上传图片后可用 img-N 引用。',
   'playground.decision.assets.deletedStillReferenced':
-    '已从 Assets 移除，但 Questions 中仍引用 {placeholders}。请按需调整问题。'
+    '已从 Assets 移除，但 Questions 中仍引用 {placeholders}。请按需调整问题。',
+  'playground.tool': '工具',
+  'playground.tools.title': '工具',
+  'playground.tools.tips':
+    '开关 Function Calling 并添加 OpenAI 兼容的函数定义。内置示例方法（calculator、get_weather、get_current_time）会自动执行并回传结果，其他方法会暂停等待输入模拟返回值。',
+  'playground.tools.examples': '示例',
+  'playground.tools.definition': '定义',
+  'playground.tools.tag.builtin': '内置',
+  'playground.tools.tag.custom': '自定义',
+  'playground.tools.modal.addTitle': '添加函数',
+  'playground.tools.modal.editTitle': '编辑函数',
+  'playground.tools.modal.customHint':
+    '编写 OpenAI 函数 JSON Schema（{ name, description, parameters }），或从右侧选择示例修改。',
+  'playground.tools.error.empty': '工具定义 JSON 不能为空。',
+  'playground.tools.error.invalidJson': 'JSON 格式错误：{message}',
+  'playground.tools.error.mustBeObject': '工具定义必须是一个 JSON 对象。',
+  'playground.tools.error.invalidType': '工具的 "type" 必须为 "function"。',
+  'playground.tools.error.missingFunction':
+    '工具定义必须包含 "function" 对象。',
+  'playground.tools.error.invalidName':
+    '函数 "name" 必填，仅支持字母、数字、下划线和连字符（最多 64 个字符）。',
+  'playground.tools.error.duplicateName': '已存在同名工具 "{name}"。',
+  'playground.tools.error.invalidParameters':
+    '函数 "parameters" 必须是一个 JSON Schema 对象。',
+  'playground.tools.status.calling': '调用中...',
+  'playground.tools.status.completed': '已完成',
+  'playground.tools.status.error': '出错',
+  'playground.tools.status.awaiting': '等待模拟返回',
+  'playground.tools.arguments': '调用参数',
+  'playground.tools.result': '返回结果',
+  'playground.tools.mockOutput': '模拟工具返回',
+  'playground.tools.mockOutput.hint': '输入模拟 JSON 或文本返回值后继续对话',
+  'playground.tools.submitOutput': '提交工具结果'
 };

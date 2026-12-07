@@ -26,6 +26,33 @@ export interface AudioData {
   };
 }
 
+export interface ToolFunctionDefinition {
+  name: string;
+  description?: string;
+  parameters?: Record<string, any>;
+}
+
+export interface ChatToolDefinition {
+  type: 'function';
+  function: ToolFunctionDefinition;
+}
+
+export interface PlaygroundToolItem {
+  id: string;
+  name: string;
+  description?: string;
+  definition: ChatToolDefinition;
+}
+
+export interface ToolCallItem {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
 export interface MessageItem {
   content: string;
   imgs?: { uid: string | number; dataUrl: string }[];
@@ -33,6 +60,9 @@ export interface MessageItem {
   role: string;
   title?: React.ReactNode;
   uid: number;
+  tool_calls?: ToolCallItem[];
+  tool_call_id?: string;
+  name?: string;
 }
 
 type SchemaType =

@@ -222,5 +222,42 @@ export default {
   'playground.decision.assets.empty':
     'Нет ассетов. Загрузите изображение, чтобы ссылаться на него как img-N.',
   'playground.decision.assets.deletedStillReferenced':
-    'Удалено из Assets, но в Questions всё ещё есть ссылки на {placeholders}. При необходимости скорректируйте вопросы.'
+    'Удалено из Assets, но в Questions всё ещё есть ссылки на {placeholders}. При необходимости скорректируйте вопросы.',
+  'playground.tool': 'Инструмент',
+  'playground.tools.title': 'Инструменты',
+  'playground.tools.tips':
+    'Переключайте Function Calling и добавляйте JSON Schema функций OpenAI. Встроенные примеры (calculator, get_weather, get_current_time) выполняются автоматически; остальные ждут ввод мок-результата.',
+  'playground.tools.examples': 'Примеры',
+  'playground.tools.definition': 'Определение',
+  'playground.tools.tag.builtin': 'Встроенный',
+  'playground.tools.tag.custom': 'Свой',
+  'playground.tools.modal.addTitle': 'Добавить функцию',
+  'playground.tools.modal.editTitle': 'Редактировать функцию',
+  'playground.tools.modal.customHint':
+    'Укажите JSON Schema функции ({ name, description, parameters }) или выберите пример.',
+  'playground.tools.error.empty':
+    'JSON определения инструмента не может быть пустым.',
+  'playground.tools.error.invalidJson': 'Некорректный JSON: {message}',
+  'playground.tools.error.mustBeObject':
+    'Определение инструмента должно быть объектом JSON.',
+  'playground.tools.error.invalidType':
+    'Поле "type" инструмента должно быть равно "function".',
+  'playground.tools.error.missingFunction':
+    'Определение инструмента должно содержать объект "function".',
+  'playground.tools.error.invalidName':
+    'Имя функции "name" обязательно и может содержать только буквы, цифры, "_" и "-" (до 64 символов).',
+  'playground.tools.error.duplicateName':
+    'Инструмент с именем "{name}" уже существует.',
+  'playground.tools.error.invalidParameters':
+    'Поле "parameters" должно быть объектом JSON Schema.',
+  'playground.tools.status.calling': 'Вызов...',
+  'playground.tools.status.completed': 'Готово',
+  'playground.tools.status.error': 'Ошибка',
+  'playground.tools.status.awaiting': 'Ожидание ответа',
+  'playground.tools.arguments': 'Аргументы',
+  'playground.tools.result': 'Результат',
+  'playground.tools.mockOutput': 'Мок-результат инструмента',
+  'playground.tools.mockOutput.hint':
+    'Введите JSON или текстовый результат для продолжения',
+  'playground.tools.submitOutput': 'Отправить результат'
 };

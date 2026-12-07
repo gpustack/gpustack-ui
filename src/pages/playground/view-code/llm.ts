@@ -25,11 +25,17 @@ export const generateLLMCode = ({
   parameters
 }: Record<string, any>) => {
   const host = window.location.origin;
+  const hasTools =
+    Array.isArray(parameters?.tools) && parameters.tools.length > 0;
 
   // ========================= Curl =========================
   const curlCode = generateLLmCurlCode({ api: url, parameters });
 
   // ========================= Python =========================
+  const pythonOutputLine = hasTools
+    ? 'print(response.choices[0].message.tool_calls or response.choices[0].message.content)'
+    : 'print(response.choices[0].message.content)';
+
   const pythonCode = `
 from openai import OpenAI\n
 client = OpenAI(
@@ -38,12 +44,16 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(\n${formatPyParams({ ...parameters })})\n
-print(response.choices[0].message.content)`.trim();
+${pythonOutputLine}`.trim();
 
   // ========================= Node.js =========================
   const params = fomatNodeJsParams({
     ...parameters
   });
+
+  const nodeOutputLine = hasTools
+    ? 'console.log(response.choices[0].message.tool_calls || response.choices[0].message.content);'
+    : 'console.log(response.choices[0].message.content);';
 
   const nodeJsCode = `
 const OpenAI = require("openai");
@@ -56,7 +66,7 @@ const openai = new OpenAI({
 async function main() {
   const params = ${params}; 
   const response = await openai.chat.completions.create(params);
-  console.log(response.choices[0].message.content);
+  ${nodeOutputLine}
 }
 main();`.trim();
 

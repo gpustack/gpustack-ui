@@ -221,5 +221,40 @@ export default {
   'playground.decision.assets.empty':
     'No assets. Upload an image to reference it as img-N.',
   'playground.decision.assets.deletedStillReferenced':
-    'Removed from Assets, but the questions still reference {placeholders}. Adjust the questions as needed.'
+    'Removed from Assets, but the questions still reference {placeholders}. Adjust the questions as needed.',
+  'playground.tool': 'Tool',
+  'playground.tools.title': 'Tools',
+  'playground.tools.tips':
+    'Toggle function calling and add OpenAI-compatible function schemas. Built-in example functions (calculator, get_weather, get_current_time) run automatically; other functions pause for mock output.',
+  'playground.tools.examples': 'Examples',
+  'playground.tools.definition': 'Definition',
+  'playground.tools.tag.builtin': 'Built-in',
+  'playground.tools.tag.custom': 'Custom',
+  'playground.tools.modal.addTitle': 'Add Function',
+  'playground.tools.modal.editTitle': 'Edit Function',
+  'playground.tools.modal.customHint':
+    'Define an OpenAI function schema ({ name, description, parameters }) or pick an example.',
+  'playground.tools.error.empty': 'Tool definition JSON cannot be empty.',
+  'playground.tools.error.invalidJson': 'Invalid JSON: {message}',
+  'playground.tools.error.mustBeObject':
+    'Tool definition must be a JSON object.',
+  'playground.tools.error.invalidType': 'Tool "type" must be "function".',
+  'playground.tools.error.missingFunction':
+    'Tool definition must include a "function" object.',
+  'playground.tools.error.invalidName':
+    'Function "name" is required and may only contain letters, digits, underscores, and hyphens (max 64 chars).',
+  'playground.tools.error.duplicateName':
+    'A tool named "{name}" already exists.',
+  'playground.tools.error.invalidParameters':
+    'Function "parameters" must be a JSON Schema object.',
+  'playground.tools.status.calling': 'Calling...',
+  'playground.tools.status.completed': 'Completed',
+  'playground.tools.status.error': 'Error',
+  'playground.tools.status.awaiting': 'Awaiting Output',
+  'playground.tools.arguments': 'Arguments',
+  'playground.tools.result': 'Result',
+  'playground.tools.mockOutput': 'Mock Tool Output',
+  'playground.tools.mockOutput.hint':
+    'Provide a mock JSON or text return value to continue',
+  'playground.tools.submitOutput': 'Submit Tool Output'
 };

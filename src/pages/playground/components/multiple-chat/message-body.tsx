@@ -12,8 +12,10 @@ import React, {
 import styled from 'styled-components';
 import { Roles } from '../../config';
 import { MessageItem, MessageItemAction } from '../../config/types';
+import { ToolOutputSubmission } from '../../hooks/use-chat-completion';
 import ThumbImg from '../thumb-img';
 import ThinkContent from './think-content';
+import ToolCallsPanel from './tool-calls-panel';
 
 const AudioWrapper = styled.div`
   height: max-content;
@@ -49,6 +51,9 @@ interface MessageBodyProps {
     result: string;
   };
   collapsed?: boolean;
+  toolResultsByCallId?: Map<string, MessageItem>;
+  isPendingToolTurn?: boolean;
+  onSubmitToolOutputs?: (outputs: ToolOutputSubmission[]) => void;
   updateMessage?: (message: MessageItem) => void;
   onDelete?: () => void;
 }
@@ -62,6 +67,9 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
       reasoningContent,
       showMarkdown,
       collapsed,
+      toolResultsByCallId,
+      isPendingToolTurn,
+      onSubmitToolOutputs,
       updateMessage
     },
     ref
@@ -175,15 +183,17 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
 
     const handleSaveEdit = () => {
       updateMessage?.({
-        role: data.role,
+        ...data,
         content: editContent,
-        uid: data.uid,
         audio: data.audio || [],
         imgs: data.imgs
       });
     };
 
     const handleClickWrapper = (e: any) => {
+      if (data.role !== Roles.User && showMarkdown) {
+        return;
+      }
       e.stopPropagation();
       e.preventDefault();
       inputRef.current?.focus();
@@ -214,6 +224,17 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
               </AudioWrapper>
             )}
           </div>
+          {data.tool_calls && data.tool_calls.length > 0 && (
+            <div style={{ paddingInline: 8 }}>
+              <ToolCallsPanel
+                toolCalls={data.tool_calls}
+                toolResultsByCallId={toolResultsByCallId}
+                loading={loading}
+                isPendingTurn={isPendingToolTurn}
+                onSubmitToolOutputs={onSubmitToolOutputs}
+              />
+            </div>
+          )}
           {data.content && <div className="text">{data.content}</div>}
         </div>
       );
@@ -272,11 +293,22 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
                       content={reasoningContent.thought}
                       isThinking={loading && reasoningContent.isThinking}
                     ></ThinkContent>
-                    <div style={{ paddingInline: 4 }}>
-                      <FullMarkdown
-                        content={`${reasoningContent.result || ''}`}
-                      ></FullMarkdown>
-                    </div>
+                    {data.tool_calls && data.tool_calls.length > 0 && (
+                      <ToolCallsPanel
+                        toolCalls={data.tool_calls}
+                        toolResultsByCallId={toolResultsByCallId}
+                        loading={loading}
+                        isPendingTurn={isPendingToolTurn}
+                        onSubmitToolOutputs={onSubmitToolOutputs}
+                      />
+                    )}
+                    {reasoningContent.result && (
+                      <div style={{ paddingInline: 4 }}>
+                        <FullMarkdown
+                          content={`${reasoningContent.result || ''}`}
+                        ></FullMarkdown>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <Input.TextArea

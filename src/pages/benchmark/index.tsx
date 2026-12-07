@@ -31,8 +31,7 @@ import ViewLogsModal from './components/view-logs-modal';
 import {
   datasetList,
   genBenchmarkName,
-  sloFieldsFromTargets,
-  type SloTarget
+  prepareBenchmarkSubmitParams
 } from './config';
 import { FormData, BenchmarkListItem as ListItem } from './config/types';
 import useBenchmarkColumns from './hooks/use-benchmark-columns';
@@ -122,31 +121,9 @@ const Benchmark: React.FC = () => {
   };
 
   const handleModalOk = async (data: FormData) => {
-    // `slo_targets` is the form's editable view of the 9 flat slo_*_ms
-    // thresholds. It is not an API field, so it is EXPANDED here rather than just
-    // dropped: none of the 9 flat fields is mounted by a Form.Item any more (the
-    // SLO section renders the list instead), and antd's onFinish only carries
-    // REGISTERED fields — getFieldsValue(namePathList) walks the field entities,
-    // not the store. Writing them with setFieldsValue therefore never reached the
-    // request, and every UI-created or cloned benchmark silently lost all 9
-    // thresholds while showing them in the drawer.
-    const { slo_targets: sloTargets, ...formValues } = data as FormData & {
-      slo_targets?: SloTarget[];
-    };
-    // `dataset_worker_*` are UI-only too, but unlike slo_targets they carry
-    // nothing the API wants: model-instance records the selected instance's
-    // worker so the dataset picker can filter to it. Dropped, not expanded.
-    const rest = _.omit(formValues, [
-      'dataset_worker_id',
-      'dataset_worker_name',
-      'sharegpt_filter_enabled'
-    ]);
-    const params = {
-      ...rest,
-      // Absent (the SLO section is not rendered for a fixed-rate load) => leave
-      // the fields out entirely rather than nulling them.
-      ...(sloTargets === undefined ? {} : sloFieldsFromTargets(sloTargets))
-    };
+    // Expand `slo_targets`, strip UI-only fields (`dataset_worker_*`,
+    // `sharegpt_filter_enabled`), and normalize `env` (omitting empty objects).
+    const params = prepareBenchmarkSubmitParams(data) as FormData;
     try {
       if (openBenchmarkModalStatus.action === PageAction.EDIT) {
         await updateBenchmark({

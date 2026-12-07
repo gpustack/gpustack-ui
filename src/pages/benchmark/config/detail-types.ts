@@ -114,6 +114,7 @@ export interface BenchmarkDetail {
   turns?: number;
   warmup?: number;
   cooldown?: number;
+  env?: Record<string, string> | null;
   profile: string;
   dataset_seed: number;
   raw_metrics: {

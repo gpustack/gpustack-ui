@@ -11,6 +11,7 @@ import {
   InputNumber as CInputNumber,
   Select as CSelect,
   CollapsePanel,
+  LabelSelector,
   MetadataList,
   Select as SealSelect,
   useAppUtils
@@ -1851,10 +1852,23 @@ const RandomSettingsForm: React.FC<{
     </>
   );
 
+  // ---- Group: Advanced ----
+  const advancedContent = (
+    <div id="benchmark_env">
+      <Form.Item<FormData> name="env">
+        <LabelSelector
+          label={intl.formatMessage({ id: 'models.form.env' })}
+          btnText={intl.formatMessage({ id: 'common.button.vars' })}
+          disabled={disabled}
+        />
+      </Form.Item>
+    </div>
+  );
+
   // Top-level collapsible groups (order = the user's flow: what data → the goal
-  // → how to drive → when to stop). SLO is the goal, so it sits right after
-  // Workload and before Load. The header carries a data-field anchor so the top
-  // scroll-spy nav can jump to each section (see segmentOptions in ./index).
+  // → how to drive → when to stop → advanced). SLO is the goal, so it sits right
+  // after Workload and before Load. The header carries a data-field anchor so the
+  // top scroll-spy nav can jump to each section (see segmentOptions in ./index).
   const groupLabel = (field: string, id: string) => (
     <span data-field={field}>{intl.formatMessage({ id })}</span>
   );
@@ -1891,6 +1905,12 @@ const RandomSettingsForm: React.FC<{
           label: groupLabel('execution', 'benchmark.form.group.execution'),
           forceRender: true,
           children: executionLimitsContent
+        },
+        {
+          key: 'advanced',
+          label: groupLabel('advanced', 'benchmark.form.group.advanced'),
+          forceRender: true,
+          children: advancedContent
         }
       ]}
     ></CollapsePanel>

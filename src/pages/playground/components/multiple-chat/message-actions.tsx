@@ -109,25 +109,32 @@ const MessageActions: React.FC<MessageActionsProps> = ({
                 onChange={handleUploadAudioChange}
               ></UploadAudio>
             )}
-            {actions.includes('edit') && data.role === Roles.Assistant && (
-              <Tooltip title={intl.formatMessage({ id: 'common.button.edit' })}>
-                <Button
+            {actions.includes('edit') &&
+              data.role === Roles.Assistant &&
+              (!data.tool_calls?.length || Boolean(data.content)) && (
+                <Tooltip
+                  title={intl.formatMessage({ id: 'common.button.edit' })}
+                >
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<EditOutlined />}
+                    onClick={onEdit}
+                  />
+                </Tooltip>
+              )}
+            {(data.content || data.tool_calls?.length) &&
+              actions.includes('copy') && (
+                <CopyButton
+                  text={
+                    data.content || JSON.stringify(data.tool_calls, null, 2)
+                  }
                   size="small"
+                  shape="default"
                   type="text"
-                  icon={<EditOutlined />}
-                  onClick={onEdit}
+                  fontSize="12px"
                 />
-              </Tooltip>
-            )}
-            {data.content && actions.includes('copy') && (
-              <CopyButton
-                text={data.content}
-                size="small"
-                shape="default"
-                type="text"
-                fontSize="12px"
-              />
-            )}
+              )}
             {actions.includes('delete') && (
               <Tooltip
                 title={intl.formatMessage({ id: 'common.button.delete' })}

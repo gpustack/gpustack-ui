@@ -12,11 +12,15 @@ import MessageContent from '../components/multiple-chat/message-content';
 import SystemMessage from '../components/multiple-chat/system-message';
 import ReferenceParams from '../components/reference-params';
 import RightContainer from '../components/right-container';
+import ToolsConfig from '../components/tools-config';
 import ViewCommonCode from '../components/view-common-code';
 import { Roles, generateMessagesByListContent } from '../config';
-import { MessageItem } from '../config/types';
+import { buildRequestToolsParams } from '../config/tools';
+import { MessageItem, PlaygroundToolItem } from '../config/types';
 import { LLM_METAKEYS, llmInitialValues } from '../hooks/config';
-import useChatCompletion from '../hooks/use-chat-completion';
+import useChatCompletion, {
+  ToolOutputSubmission
+} from '../hooks/use-chat-completion';
 import { useInitLLmMeta } from '../hooks/use-init-llm';
 import '../style/ground-llm.less';
 import '../style/system-message-wrap.less';
@@ -33,18 +37,22 @@ interface MessageProps {
 const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   const { modelList } = props;
   const [systemMessage, setSystemMessage] = useState('');
+  const [tools, setTools] = useState<PlaygroundToolItem[]>([]);
+  const [toolsEnabled, setToolsEnabled] = useState(false);
   const [show, setShow] = useState(false);
   const [collapse, setCollapse] = useState(false);
   const scroller = useRef<any>(null);
 
   const {
     submitMessage,
+    submitToolOutputs,
     handleStopConversation,
     handleAddNewMessage,
     handleClear,
     setMessageList,
     tokenResult,
     messageList,
+    pendingToolCalls,
     loading
   } = useChatCompletion(scroller);
   const {
@@ -76,20 +84,26 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
     };
   });
 
+  const requestParameters = useMemo(() => {
+    return {
+      ...parameters,
+      ...buildRequestToolsParams(tools, toolsEnabled)
+    };
+  }, [parameters, tools, toolsEnabled]);
+
   const viewCodeContent = useMemo(() => {
     const resultList = systemMessage
       ? [{ role: Roles.System, content: systemMessage }]
       : [];
     const list = generateMessagesByListContent([...messageList]);
-    console.log('viewCodeContent+++', parameters);
     return generateLLMCode({
       api: CHAT_API,
       parameters: {
-        ...parameters,
+        ...requestParameters,
         messages: [...resultList, ...list]
       }
     });
-  }, [messageList, systemMessage, parameters]);
+  }, [messageList, systemMessage, requestParameters]);
 
   const generateValidMessage = (message: Omit<MessageItem, 'uid'>) => {
     if (!message.content && !message.imgs?.length && !message.audio?.length) {
@@ -99,13 +113,26 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   };
 
   const handleSendMessage = async (message: Omit<MessageItem, 'uid'>) => {
+    if (pendingToolCalls) {
+      return;
+    }
     const currentMessage = generateValidMessage(message);
     submitMessage({
       system: systemMessage
         ? { role: Roles.System, content: systemMessage }
         : undefined,
       current: currentMessage,
-      parameters
+      parameters: requestParameters
+    });
+  };
+
+  const handleSubmitToolOutputs = (outputs: ToolOutputSubmission[]) => {
+    submitToolOutputs({
+      outputs,
+      system: systemMessage
+        ? { role: Roles.System, content: systemMessage }
+        : undefined,
+      parameters: requestParameters
     });
   };
 
@@ -137,6 +164,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
               <MessageContent
                 messageList={messageList}
                 setMessageList={setMessageList}
+                onSubmitToolOutputs={handleSubmitToolOutputs}
                 editable={true}
                 loading={loading}
                 actions={['upload', 'delete', 'copy', 'edit']}
@@ -163,7 +191,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             actions={['clear', 'layout', 'role', 'upload', 'add', 'paste']}
             defaultChecked={false}
             loading={loading}
-            disabled={!parameters.model}
+            disabled={!parameters.model || Boolean(pendingToolCalls)}
             isEmpty={!messageList.length}
             handleSubmit={handleSendMessage}
             addMessage={handleAddNewMessage}
@@ -181,6 +209,14 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
           paramsConfig={paramsConfig}
           initialValues={llmInitialValues}
           modelList={modelList}
+          extra={
+            <ToolsConfig
+              tools={tools}
+              toolsEnabled={toolsEnabled}
+              onToolsChange={setTools}
+              onToolsEnabledChange={setToolsEnabled}
+            />
+          }
         />
       </RightContainer>
       <ViewCommonCode

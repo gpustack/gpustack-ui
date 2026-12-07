@@ -1,10 +1,11 @@
-import { StopOutlined } from '@ant-design/icons';
+import { StopOutlined, ToolOutlined } from '@ant-design/icons';
 import { IconFont } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button } from 'antd';
 import React, { useMemo } from 'react';
 import { Roles } from '../../config';
 import { MessageItem, MessageItemAction } from '../../config/types';
+import { ToolOutputSubmission } from '../../hooks/use-chat-completion';
 import '../../style/content-item.less';
 import MessageActions from './message-actions';
 import MessageBody from './message-body';
@@ -16,6 +17,9 @@ interface MessageItemProps {
   loading?: boolean;
   showTitle?: boolean;
   actions?: MessageItemAction[];
+  toolResultsByCallId?: Map<string, MessageItem>;
+  isPendingToolTurn?: boolean;
+  onSubmitToolOutputs?: (outputs: ToolOutputSubmission[]) => void;
   updateMessage?: (message: MessageItem) => void;
   onDelete?: () => void;
 }
@@ -103,6 +107,9 @@ const ContentItem: React.FC<MessageItemProps> = ({
   data,
   editable,
   showTitle = true,
+  toolResultsByCallId,
+  isPendingToolTurn,
+  onSubmitToolOutputs,
   actions = ['upload', 'delete', 'copy', 'edit']
 }) => {
   const intl = useIntl();
@@ -177,6 +184,13 @@ const ContentItem: React.FC<MessageItemProps> = ({
           style={{ color: 'var(--ant-blue-6)' }}
         />
       );
+    } else if (data.role === Roles.Tool) {
+      avatar = (
+        <ToolOutlined
+          className="font-size-14 m-r-5"
+          style={{ color: 'var(--ant-color-primary)' }}
+        />
+      );
     }
 
     if (data.title) {
@@ -238,6 +252,9 @@ const ContentItem: React.FC<MessageItemProps> = ({
         actions={actions}
         collapsed={collapsed}
         reasoningContent={reasoningContent}
+        toolResultsByCallId={toolResultsByCallId}
+        isPendingToolTurn={isPendingToolTurn}
+        onSubmitToolOutputs={onSubmitToolOutputs}
         updateMessage={handleUpdateMessage}
       ></MessageBody>
     </div>

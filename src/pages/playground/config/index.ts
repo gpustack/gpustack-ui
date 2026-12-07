@@ -6,7 +6,8 @@ import { AudioData, MessageItem } from './types';
 export const Roles = {
   User: 'user',
   Assistant: 'assistant',
-  System: 'system'
+  System: 'system',
+  Tool: 'tool'
 };
 export const playGroundRoles = [
   {
@@ -109,7 +110,31 @@ export const generateMessagesByListContent = (
       };
     }
 
-    return _.omit(item, ['uid', 'imgs', 'audio', 'name']);
+    if (item.role === Roles.Tool) {
+      return {
+        role: Roles.Tool,
+        tool_call_id: item.tool_call_id,
+        content: item.content ?? ''
+      };
+    }
+
+    if (item.role === Roles.Assistant && item.tool_calls?.length) {
+      return {
+        role: Roles.Assistant,
+        content: item.content ? item.content : null,
+        tool_calls: item.tool_calls
+      };
+    }
+
+    return _.omit(item, [
+      'uid',
+      'imgs',
+      'audio',
+      'name',
+      'title',
+      'tool_calls',
+      'tool_call_id'
+    ]);
   });
 };
 

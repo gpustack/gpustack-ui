@@ -17,6 +17,7 @@ type ParamsSettingsProps = {
   initialValues?: Record<string, any>; // for initial values when switch model, aviod update values from setParams
   meta?: Record<string, any>;
   paramsConfig?: ParamsSchema[];
+  extra?: React.ReactNode;
 };
 
 const ParamsSettings: React.FC<ParamsSettingsProps> = forwardRef(
@@ -31,7 +32,8 @@ const ParamsSettings: React.FC<ParamsSettingsProps> = forwardRef(
       modelList,
       showModelSelector = true,
       meta,
-      paramsConfig
+      paramsConfig,
+      extra
     },
     ref
   ) => {
@@ -72,6 +74,7 @@ const ParamsSettings: React.FC<ParamsSettingsProps> = forwardRef(
             showModelSelector={showModelSelector}
           ></ModelSelect>
           <ParamsFields paramsConfig={paramsConfig}></ParamsFields>
+          {extra}
         </Form>
       </FormContext.Provider>
     );

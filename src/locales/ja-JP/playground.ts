@@ -282,5 +282,41 @@ export default {
   'playground.decision.assets.empty':
     'アセットはありません。画像をアップロードすると img-N で参照できます。',
   'playground.decision.assets.deletedStillReferenced':
-    'Assets から削除しましたが、Questions ではまだ {placeholders} が参照されています。必要に応じて質問を調整してください。'
+    'Assets から削除しましたが、Questions ではまだ {placeholders} が参照されています。必要に応じて質問を調整してください。',
+  'playground.tool': 'ツール',
+  'playground.tools.title': 'ツール',
+  'playground.tools.tips':
+    'Function Calling を切り替え、OpenAI 互換の関数スキーマを追加します。組み込みサンプル（calculator、get_weather、get_current_time）は自動実行され、その他の関数はモック出力の入力を待機します。',
+  'playground.tools.examples': 'サンプル',
+  'playground.tools.definition': '定義',
+  'playground.tools.tag.builtin': '組み込み',
+  'playground.tools.tag.custom': 'カスタム',
+  'playground.tools.modal.addTitle': '関数を追加',
+  'playground.tools.modal.editTitle': '関数を編集',
+  'playground.tools.modal.customHint':
+    'OpenAI 関数の JSON スキーマ（{ name, description, parameters }）を定義するか、サンプルを選択してください。',
+  'playground.tools.error.empty': 'ツール定義 JSON は空にできません。',
+  'playground.tools.error.invalidJson': '無効な JSON: {message}',
+  'playground.tools.error.mustBeObject':
+    'ツール定義は JSON オブジェクトである必要があります。',
+  'playground.tools.error.invalidType':
+    'ツールの "type" は "function" である必要があります。',
+  'playground.tools.error.missingFunction':
+    'ツール定義には "function" オブジェクトが必要です。',
+  'playground.tools.error.invalidName':
+    '関数名 "name" は必須で、英数字・アンダースコア・ハイフンのみ使用できます（最大 64 文字）。',
+  'playground.tools.error.duplicateName':
+    '"{name}" という名前のツールは既に存在します。',
+  'playground.tools.error.invalidParameters':
+    '関数の "parameters" は JSON Schema オブジェクトである必要があります。',
+  'playground.tools.status.calling': '呼び出し中...',
+  'playground.tools.status.completed': '完了',
+  'playground.tools.status.error': 'エラー',
+  'playground.tools.status.awaiting': '出力待ち',
+  'playground.tools.arguments': '引数',
+  'playground.tools.result': '結果',
+  'playground.tools.mockOutput': 'モックツール出力',
+  'playground.tools.mockOutput.hint':
+    '続行するためのモック JSON またはテキストを入力してください',
+  'playground.tools.submitOutput': 'ツール出力を送信'
 };

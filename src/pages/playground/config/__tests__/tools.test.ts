@@ -1,0 +1,316 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  EXAMPLE_TOOL_TEMPLATES,
+  buildRequestToolsParams,
+  evaluateMathExpression,
+  executeBuiltinTool,
+  finalizeToolCalls,
+  getPendingToolCalls,
+  mergeToolCallDelta,
+  parseCustomToolJson,
+  removeMessageWithToolIntegrity
+} from '../tools';
+import { MessageItem, PlaygroundToolItem } from '../types';
+
+test('evaluateMathExpression evaluates arithmetic, precedence, powers, and functions safely', () => {
+  assert.equal(evaluateMathExpression('1 + 2 * 3'), 7);
+  assert.equal(evaluateMathExpression('(12.5 + 7.5) * 3'), 60);
+  assert.equal(evaluateMathExpression('0.1 + 0.2'), 0.3);
+  assert.equal(evaluateMathExpression('2 ^ 3 ^ 2'), 512);
+  assert.equal(evaluateMathExpression('2 ** 10'), 1024);
+  assert.equal(evaluateMathExpression('-5 + 12 % 5'), -3);
+  assert.equal(evaluateMathExpression('sqrt(144) + pow(2, 3)'), 20);
+  assert.equal(evaluateMathExpression('max(3, 9, 2) + min(4, 1)'), 10);
+  assert.equal(evaluateMathExpression('round(pi * 100) / 100'), 3.14);
+  assert.equal(evaluateMathExpression('1e3 + 2.5e2'), 1250);
+});
+
+test('evaluateMathExpression rejects invalid expressions, division by zero, and code injection', () => {
+  assert.throws(() => evaluateMathExpression('10 / 0'), /Division by zero/);
+  assert.throws(() => evaluateMathExpression('10 % 0'), /Modulo by zero/);
+  assert.throws(() => evaluateMathExpression(''), /cannot be empty/);
+  assert.throws(() => evaluateMathExpression('(1 + 2'), /closing parenthesis/);
+  assert.throws(
+    () => evaluateMathExpression('process.exit(1)'),
+    /Unexpected|Unknown/
+  );
+  assert.throws(
+    () => evaluateMathExpression('constructor("return 1")()'),
+    /Unsupported function|Unexpected/
+  );
+});
+
+test('executeBuiltinTool runs calculator, deterministic mock weather, and current time', () => {
+  const calc = executeBuiltinTool(
+    'calculator',
+    JSON.stringify({ expression: '(15 + 25) / 8' })
+  );
+  assert.equal(calc.ok, true);
+  assert.equal(calc.isBuiltin, true);
+  assert.deepEqual(JSON.parse(calc.output), {
+    expression: '(15 + 25) / 8',
+    result: 5
+  });
+
+  const w1 = executeBuiltinTool(
+    'get_weather',
+    JSON.stringify({ location: 'Tokyo', unit: 'celsius' })
+  );
+  const w2 = executeBuiltinTool(
+    'get_weather',
+    JSON.stringify({ location: 'tokyo', unit: 'celsius' })
+  );
+  assert.equal(w1.ok, true);
+  assert.deepEqual(
+    { ...JSON.parse(w1.output), location: 'tokyo' },
+    JSON.parse(w2.output)
+  );
+  assert.equal(JSON.parse(w1.output).mock, true);
+
+  const wf = executeBuiltinTool(
+    'get_weather',
+    JSON.stringify({ location: 'Tokyo', unit: 'fahrenheit' })
+  );
+  assert.equal(JSON.parse(wf.output).unit, 'fahrenheit');
+
+  const timeOk = executeBuiltinTool(
+    'get_current_time',
+    JSON.stringify({ timezone: 'UTC' })
+  );
+  assert.equal(timeOk.ok, true);
+  const parsedTime = JSON.parse(timeOk.output);
+  assert.equal(parsedTime.timezone, 'UTC');
+  assert.equal(typeof parsedTime.unix_timestamp, 'number');
+
+  const timeErr = executeBuiltinTool(
+    'get_current_time',
+    JSON.stringify({ timezone: 'Invalid/Nowhere' })
+  );
+  assert.equal(timeErr.ok, false);
+  assert.match(JSON.parse(timeErr.output).error, /Invalid timezone/);
+
+  const custom = executeBuiltinTool('my_custom_fn', '{}');
+  assert.equal(custom.isBuiltin, false);
+  assert.equal(custom.ok, false);
+});
+
+test('parseCustomToolJson validates OpenAI format, shorthand format, and rejects invalid schemas', () => {
+  const full = parseCustomToolJson(
+    JSON.stringify({
+      type: 'function',
+      function: {
+        name: 'get_stock',
+        description: 'Fetch stock quote',
+        parameters: {
+          type: 'object',
+          properties: { symbol: { type: 'string' } },
+          required: ['symbol']
+        }
+      }
+    }),
+    new Set(['calculator'])
+  );
+  assert.equal(full.ok, true);
+  if (full.ok) {
+    assert.equal(full.definition.type, 'function');
+    assert.equal(full.definition.function.name, 'get_stock');
+  }
+
+  const shorthand = parseCustomToolJson(
+    JSON.stringify({ name: 'ping_service', description: 'Ping' })
+  );
+  assert.equal(shorthand.ok, true);
+  if (shorthand.ok) {
+    assert.equal(shorthand.definition.type, 'function');
+    assert.equal(shorthand.definition.function.name, 'ping_service');
+    assert.deepEqual(shorthand.definition.function.parameters, {
+      type: 'object',
+      properties: {}
+    });
+  }
+
+  const dup = parseCustomToolJson(
+    JSON.stringify({ name: 'calculator' }),
+    new Set(['calculator'])
+  );
+  assert.equal(dup.ok, false);
+  if (!dup.ok) {
+    assert.equal(dup.errorKey, 'playground.tools.error.duplicateName');
+  }
+
+  const badName = parseCustomToolJson(
+    JSON.stringify({ name: 'invalid name!' })
+  );
+  assert.equal(badName.ok, false);
+  if (!badName.ok) {
+    assert.equal(badName.errorKey, 'playground.tools.error.invalidName');
+  }
+
+  const badJson = parseCustomToolJson('{broken');
+  assert.equal(badJson.ok, false);
+  if (!badJson.ok) {
+    assert.equal(badJson.errorKey, 'playground.tools.error.invalidJson');
+  }
+});
+
+test('buildRequestToolsParams respects toolsEnabled switch and omits tools when disabled or empty', () => {
+  assert.equal(EXAMPLE_TOOL_TEMPLATES.length, 3);
+  assert.deepEqual(buildRequestToolsParams([], true), {});
+
+  const calcTool: PlaygroundToolItem = {
+    id: 'tool-1',
+    name: EXAMPLE_TOOL_TEMPLATES[0].name,
+    description: EXAMPLE_TOOL_TEMPLATES[0].schema.description,
+    definition: {
+      type: 'function',
+      function: EXAMPLE_TOOL_TEMPLATES[0].schema
+    }
+  };
+
+  // Switch off preserves tools in UI state but omits tools from request
+  assert.deepEqual(buildRequestToolsParams([calcTool], false), {});
+
+  // Switch on includes tools
+  const enabledParams = buildRequestToolsParams([calcTool], true);
+  assert.equal(enabledParams.tools?.length, 1);
+  assert.equal(enabledParams.tools?.[0].function.name, 'calculator');
+});
+
+test('mergeToolCallDelta and finalizeToolCalls reassemble streamed parallel tool calls', () => {
+  let acc = mergeToolCallDelta(
+    [],
+    [
+      {
+        index: 0,
+        id: 'call_1',
+        type: 'function',
+        function: { name: 'calculator', arguments: '{"expre' }
+      },
+      {
+        index: 1,
+        id: 'call_2',
+        type: 'function',
+        function: { name: 'get_weather', arguments: '{"loc' }
+      }
+    ]
+  );
+
+  acc = mergeToolCallDelta(acc, [
+    { index: 0, function: { arguments: 'ssion": "2+2"}' } },
+    { index: 1, function: { arguments: 'ation": "Tokyo"}' } }
+  ]);
+
+  const finalized = finalizeToolCalls(acc, 42);
+  assert.equal(finalized.length, 2);
+  assert.deepEqual(finalized[0], {
+    id: 'call_1',
+    type: 'function',
+    function: { name: 'calculator', arguments: '{"expression": "2+2"}' }
+  });
+  assert.deepEqual(finalized[1], {
+    id: 'call_2',
+    type: 'function',
+    function: { name: 'get_weather', arguments: '{"location": "Tokyo"}' }
+  });
+
+  // Fallback id when serving engine omits tool call id
+  const missingId = finalizeToolCalls(
+    mergeToolCallDelta(
+      [],
+      [{ index: 0, function: { name: 'get_current_time', arguments: '' } }]
+    ),
+    99
+  );
+  assert.equal(missingId[0].id, 'call_99_0');
+  assert.equal(missingId[0].function.arguments, '{}');
+});
+
+test('getPendingToolCalls detects unanswered custom calls and ignores answered ones', () => {
+  const mixedMessages: MessageItem[] = [
+    { uid: 1, role: 'user', content: 'Calc and stock' },
+    {
+      uid: 2,
+      role: 'assistant',
+      content: '',
+      tool_calls: [
+        {
+          id: 'call_calc',
+          type: 'function',
+          function: { name: 'calculator', arguments: '{"expression":"1+1"}' }
+        },
+        {
+          id: 'call_stock',
+          type: 'function',
+          function: { name: 'get_stock', arguments: '{"symbol":"NVDA"}' }
+        }
+      ]
+    },
+    {
+      uid: 3,
+      role: 'tool',
+      tool_call_id: 'call_calc',
+      name: 'calculator',
+      content: '{"result":2}'
+    }
+  ];
+
+  const pending = getPendingToolCalls(mixedMessages);
+  assert.equal(pending?.assistantUid, 2);
+  assert.deepEqual(
+    pending?.toolCalls.map((c) => c.id),
+    ['call_stock']
+  );
+
+  const completedMessages: MessageItem[] = [
+    ...mixedMessages,
+    {
+      uid: 4,
+      role: 'tool',
+      tool_call_id: 'call_stock',
+      name: 'get_stock',
+      content: '{"price":120}'
+    }
+  ];
+  assert.equal(getPendingToolCalls(completedMessages), null);
+});
+
+test('removeMessageWithToolIntegrity prevents orphaned role:tool messages', () => {
+  const messages: MessageItem[] = [
+    { uid: 1, role: 'user', content: 'Weather in Tokyo?' },
+    {
+      uid: 2,
+      role: 'assistant',
+      content: '',
+      tool_calls: [
+        {
+          id: 'call_1',
+          type: 'function',
+          function: { name: 'get_weather', arguments: '{"location":"Tokyo"}' }
+        }
+      ]
+    },
+    {
+      uid: 3,
+      role: 'tool',
+      tool_call_id: 'call_1',
+      name: 'get_weather',
+      content: '{"temperature":20}'
+    },
+    { uid: 4, role: 'assistant', content: 'It is 20°C in Tokyo.' }
+  ];
+
+  // Deleting assistant tool_calls message removes its paired tool message too
+  const afterDeleteAssistant = removeMessageWithToolIntegrity(messages, 1);
+  assert.deepEqual(
+    afterDeleteAssistant.map((m) => m.uid),
+    [1, 4]
+  );
+
+  // Deleting the sole tool message removes the empty parent assistant too
+  const afterDeleteTool = removeMessageWithToolIntegrity(messages, 2);
+  assert.deepEqual(
+    afterDeleteTool.map((m) => m.uid),
+    [1, 4]
+  );
+});

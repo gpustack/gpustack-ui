@@ -16,6 +16,7 @@ import React, {
   useImperativeHandle,
   useMemo
 } from 'react';
+import { isRoleNonRecreateOnlyChange } from '../components/deployment/recreate-check';
 import {
   DeployFormKeyMap,
   DO_NOT_NOTIFY_RECREATE,
@@ -725,7 +726,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
 
     if (
       DO_NOT_TRIGGER_CHECK_COMPATIBILITY.includes(fieldName) ||
-      (DO_NOT_NOTIFY_RECREATE.includes(fieldName) && action === PageAction.EDIT)
+      (action === PageAction.EDIT &&
+        (DO_NOT_NOTIFY_RECREATE.includes(fieldName) ||
+          isRoleNonRecreateOnlyChange(changedValues)))
     ) {
       return;
     }

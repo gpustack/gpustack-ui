@@ -294,7 +294,7 @@ export default {
   'playground.tools.modal.addTitle': '関数を追加',
   'playground.tools.modal.editTitle': '関数を編集',
   'playground.tools.modal.customHint':
-    'OpenAI 関数の JSON スキーマ（{ name, description, parameters }）を定義するか、サンプルを選択してください。',
+    "OpenAI 関数の JSON スキーマ（'{' name, description, parameters '}'）を定義するか、サンプルを選択してください。",
   'playground.tools.error.empty': 'ツール定義 JSON は空にできません。',
   'playground.tools.error.invalidJson': '無効な JSON: {message}',
   'playground.tools.error.mustBeObject':

@@ -288,7 +288,7 @@ export default {
   'playground.tools.modal.addTitle': 'Fonksiyon Ekle',
   'playground.tools.modal.editTitle': 'Fonksiyonu Düzenle',
   'playground.tools.modal.customHint':
-    'OpenAI fonksiyon JSON şemasını tanımlayın ({ name, description, parameters }) veya bir örnek seçin.',
+    "OpenAI fonksiyon JSON şemasını tanımlayın ('{' name, description, parameters '}') veya bir örnek seçin.",
   'playground.tools.error.empty': 'Araç tanımı JSON boş olamaz.',
   'playground.tools.error.invalidJson': 'Geçersiz JSON: {message}',
   'playground.tools.error.mustBeObject':

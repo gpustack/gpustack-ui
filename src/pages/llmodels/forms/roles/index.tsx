@@ -1,7 +1,9 @@
+import { mindieMotorBackend } from '@/pages/backends/config/backend-kind';
 import { useIntl } from '@umijs/max';
 import { Flex, Form, Segmented } from 'antd';
 import { createStyles } from 'antd-style';
 import React from 'react';
+import type { PDResolvedPlan } from '../../apis/pd-deployments';
 import {
   PD_MODE_CUSTOM,
   RoleLabelMap,
@@ -9,9 +11,12 @@ import {
   RoleValueMap
 } from '../../config';
 import { PDMode, RoleFormItem } from '../../config/types';
+import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
 import GatherLocality from '../gather-locality';
+import KVConductorForm from './kv-conductor-form';
 import RoleForm from './role-form';
 import RouterForm from './router-form';
+import { syncConductorRole } from './transform';
 
 const useStyles = createStyles(({ css }) => ({
   count: css`
@@ -20,6 +25,7 @@ const useStyles = createStyles(({ css }) => ({
     background-color: var(--ant-color-fill-tertiary);
     font-size: 12px;
     line-height: 18px;
+    white-space: nowrap;
     color: var(--ant-color-text-tertiary);
   `,
   errorDot: css`
@@ -49,15 +55,12 @@ interface RolesProps {
   modeName?: string | null;
   /** Whether role scheduling should seed from legacy model-level selectors. */
   seedSchedulingFromModel?: boolean;
+  previewPlan?: PDResolvedPlan;
+  routerFamilies?: string[];
 }
 
 /**
  * The role tabs.
- *
- * A `Segmented` rather than antd `Tabs`, and that is a capability statement,
- * not a style choice: a tab strip with an add button says "you can add a role",
- * and the backend refuses anything outside prefill / decode / router. Phase two
- * opens up encoder and draft, and that is when this becomes a Tabs.
  *
  * ⚠️ Renders nothing when PD is off, and registers no Form.Item — which is what
  * keeps a role-less model byte-for-byte what it is today. rc-field-form builds
@@ -69,7 +72,9 @@ const Roles: React.FC<RolesProps> = ({
   mode,
   modeName,
   pdBody,
-  seedSchedulingFromModel = true
+  seedSchedulingFromModel = true,
+  previewPlan,
+  routerFamilies
 }) => {
   const intl = useIntl();
   const { styles } = useStyles();
@@ -81,8 +86,36 @@ const Roles: React.FC<RolesProps> = ({
   // never render, so nothing ever registers it. `preserve` switches the read
   // to `getFieldsValue(true)`, the whole store.
   const roles: RoleFormItem[] =
-    Form.useWatch('roles', { form, preserve: true }) || [];
-  const [active, setActive] = React.useState<string>(RoleValueMap.Prefill);
+    Form.useWatch('roles', { form, preserve: true }) ??
+    form.getFieldValue('roles') ??
+    [];
+  const intent = Form.useWatch('disaggregation', { form, preserve: true });
+  const previewRouter =
+    previewPlan?.roles?.[RoleValueMap.KVConductor] ||
+    previewPlan?.roles?.kv_conductor
+      ? mindieMotorBackend
+      : previewPlan?.router;
+  React.useLayoutEffect(() => {
+    const current = form.getFieldValue('roles');
+    if (!enabled || !current?.length) return;
+    const disaggregation = form.getFieldValue('disaggregation');
+    let next = syncConductorRole(current, disaggregation, previewRouter);
+    if (
+      disaggregation?.topology === 'pd' &&
+      next.some((role: RoleFormItem) => role.name === RoleValueMap.Encoder)
+    ) {
+      next = next.filter(
+        (role: RoleFormItem) => role.name !== RoleValueMap.Encoder
+      );
+    }
+    if (next !== current) form.setFieldValue('roles', next);
+  }, [enabled, form, intent, previewRouter, roles]);
+  const roleNames = RoleOrder.filter((name) =>
+    roles.some((role) => role.name === name)
+  );
+  const firstRole = roleNames[0];
+  const [active, setActive] = React.useState(firstRole);
+  React.useLayoutEffect(() => setActive(firstRole), [firstRole]);
 
   // Seeding lives in the PD block's enable handler, not here: this component
   // only mounts when its panel is open, and a value that appears on expand is
@@ -109,9 +142,7 @@ const Roles: React.FC<RolesProps> = ({
       .filter(Boolean)
   );
 
-  const options = RoleOrder.filter((name) =>
-    roles.some((role) => role.name === name)
-  ).map((name) => {
+  const options = roleNames.map((name) => {
     const role = roles.find((item) => item.name === name);
     const label = intl.formatMessage({ id: RoleLabelMap[name] });
     return {
@@ -127,7 +158,7 @@ const Roles: React.FC<RolesProps> = ({
          nothing under it. An inline dot after the count sits where the eye
          already is. */
       label: (
-        <Flex align="center" justify="center" gap={6}>
+        <Flex align="center" justify="center" gap="2px 6px" wrap>
           <span>{label}</span>
           <span className={styles.count}>{`×${role?.replicas ?? 1}`}</span>
           {errorRoles.has(name) && <span className={styles.errorDot} />}
@@ -135,6 +166,7 @@ const Roles: React.FC<RolesProps> = ({
       )
     };
   });
+  const activeRole = roleNames.includes(active) ? active : firstRole;
 
   return (
     <>
@@ -170,9 +202,19 @@ const Roles: React.FC<RolesProps> = ({
       <GatherLocality></GatherLocality>
       <Segmented
         block
-        value={active}
-        onChange={(value) => setActive(value as string)}
+        value={activeRole}
+        onChange={setActive}
         options={options}
+        styles={{
+          label: {
+            alignContent: 'center',
+            height: '100%',
+            lineHeight: 'var(--ant-line-height)',
+            padding: 'var(--ant-padding-xxs)',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere'
+          }
+        }}
         style={{ marginBottom: 12 }}
       />
       {/* Every role is rendered; the inactive ones are hidden rather than
@@ -181,25 +223,48 @@ const Roles: React.FC<RolesProps> = ({
           whatever the user had just typed into the previous one. Hidden is
           cheap here because a collapsed override group renders a summary line,
           not its sub-forms, so nothing fetches for a role nobody opened. */}
-      {roles.map((role, index) => (
-        <div
-          key={role.name}
-          style={{ display: role.name === active ? undefined : 'none' }}
-        >
-          {role.name === RoleValueMap.Router ? (
-            <RouterForm index={index} mode={mode}></RouterForm>
-          ) : (
-            <RoleForm
-              mode={mode}
-              role={role.name}
-              index={index}
-              cacheDisabledReason={cacheDisabledReason}
-              injection={mode?.roles?.[role.name]}
-              seedSchedulingFromModel={seedSchedulingFromModel}
-            ></RoleForm>
-          )}
-        </div>
-      ))}
+      {roles.map(
+        (role, index) =>
+          (isGPUDeploymentRole(role.name) ||
+            role.name === RoleValueMap.Router ||
+            role.name === RoleValueMap.KVConductor) && (
+            <div
+              key={role.name}
+              style={{ display: role.name === activeRole ? undefined : 'none' }}
+            >
+              {role.name === RoleValueMap.Router ? (
+                <RouterForm
+                  index={index}
+                  mode={previewPlan?.mode_spec ?? mode}
+                  modeName={modeName}
+                  resolved={previewPlan?.roles.router}
+                  routerFamilies={routerFamilies}
+                ></RouterForm>
+              ) : role.name === RoleValueMap.KVConductor ? (
+                <KVConductorForm
+                  index={index}
+                  resolved={
+                    previewPlan?.roles[RoleValueMap.KVConductor] ??
+                    previewPlan?.roles.kv_conductor
+                  }
+                />
+              ) : (
+                <RoleForm
+                  mode={previewPlan?.mode_spec ?? mode}
+                  role={role.name}
+                  index={index}
+                  cacheDisabledReason={cacheDisabledReason}
+                  injection={
+                    (previewPlan?.mode_spec ?? mode)?.roles?.[role.name]
+                  }
+                  seedSchedulingFromModel={seedSchedulingFromModel}
+                  resolved={previewPlan?.roles[role.name]}
+                  versionedDefaults={routerFamilies !== undefined}
+                ></RoleForm>
+              )}
+            </div>
+          )
+      )}
     </>
   );
 };

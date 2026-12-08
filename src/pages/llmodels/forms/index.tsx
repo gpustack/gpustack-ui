@@ -8,7 +8,7 @@ import {
   useWrapperContext
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Form } from 'antd';
+import { Form, message } from 'antd';
 import _ from 'lodash';
 import React, {
   forwardRef,
@@ -16,6 +16,13 @@ import React, {
   useImperativeHandle,
   useMemo
 } from 'react';
+import type {
+  PDDeploymentDraft,
+  PDResolvedPlan,
+  queryPDRecipes
+} from '../apis/pd-deployments';
+import { getCatalogFormValues } from '../components/deployment/catalog-form-values';
+import type { PDEvaluationState } from '../components/deployment/evaluation-panel';
 import { isRoleNonRecreateOnlyChange } from '../components/deployment/recreate-check';
 import {
   DeployFormKeyMap,
@@ -25,6 +32,7 @@ import {
   modelSourceMap,
   PD_ELIGIBLE_BACKENDS,
   PD_MODE_CUSTOM,
+  RoleValueMap,
   ScheduleValueMap
 } from '../config';
 import { FormContext } from '../config/form-context';
@@ -35,6 +43,7 @@ import {
   FormData,
   LoraListItem,
   PDMode,
+  RoleFormItem,
   RuntimeChoice,
   SourceType
 } from '../config/types';
@@ -47,19 +56,31 @@ import { derivesNativeAnthropicApi, generateGPUIds } from '../utils';
 import { getDeploymentFormReplicas } from '../utils/deployment-lifecycle';
 import { SKIP_MODEL_EVALUATION_ENV } from '../utils/model-evaluation';
 import { clearUnsupportedPDCacheServices } from '../utils/pd-cache-services';
-import { pdEngineConfigs } from '../utils/pd-role-backends';
+import {
+  pdEngineConfigs,
+  resetInheritingRolesOnBackendChange
+} from '../utils/pd-role-backends';
+import {
+  pdDraftFingerprint,
+  requiresPDBinding
+} from '../utils/pd-write-intent';
 import AdvanceConfig from './advance-config';
 import BasicForm from './basic';
+import PDDeploymentPreview, {
+  type PDPlanReview
+} from './pd-deployment-preview';
 import PDDisaggregation, { PDEffects } from './pd-disaggregation';
 import Performance from './performance';
 import Roles from './roles';
-import { rolesFormToPayload } from './roles/transform';
+import { rolesFormToPayload, syncConductorRole } from './roles/transform';
 import { getScalingSchedulePayload } from './scaling-schedule';
 import ScheduleTypeForm from './schedule-type';
 import ScheduledScalingForm from './scheduled-scaling';
 import { useRuntimeChoiceMode } from './use-runtime-choice-mode';
 
 const baseRequiredFields = ['name', 'source'];
+
+const pdRequiredFields = ['disaggregation', 'roles'];
 
 const advancedRequiredFields = ['backend', 'image_name', 'run_command'];
 
@@ -85,6 +106,11 @@ const getCatalogModelFields = (values: Partial<FormData>) => ({
 });
 
 interface DataFormProps {
+  modelId?: number;
+  deploymentReplicas?: number;
+  expectedSavedRevision?: number;
+  onPDEvaluationChange?: (state: PDEvaluationState | null) => void;
+  pdPlanRequired?: boolean;
   initialValues?: FormData;
   ref?: any;
   source: SourceType;
@@ -185,6 +211,19 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       clearModelKVCache: false
     };
   });
+  const [previewPlan, setPreviewPlan] = React.useState<PDResolvedPlan>();
+  const [pdRecipes, setPDRecipes] =
+    React.useState<Awaited<ReturnType<typeof queryPDRecipes>>['items']>();
+  const pdPlanReviewRef = React.useRef<PDPlanReview>(null);
+  const openedSavedRevision = React.useRef(props.expectedSavedRevision);
+  const pdSaveInFlight = React.useRef(false);
+  const backendChangeSessionRef = React.useRef(0);
+  useEffect(() => {
+    return () => {
+      backendChangeSessionRef.current += 1;
+    };
+  }, []);
+  const [routerFamilies, setRouterFamilies] = React.useState<string[]>();
 
   /**
    * Whether this engine can be disaggregated at all — the whole PD section
@@ -269,9 +308,11 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const env = form.getFieldValue('env');
     const loraCleared =
       next.clearModelLora && !!form.getFieldValue('lora_list')?.length;
+    const gpuSelection = form.getFieldValue('gpu_selector');
     const schedulingCleared =
       !!next.clearModelScheduling &&
-      (!!form.getFieldValue('gpu_selector')?.gpu_ids?.length ||
+      (!!gpuSelection?.gpu_ids?.length ||
+        !!gpuSelection?.gpus_per_replica ||
         !!form.getFieldValue('gpu_type_selector')?.type ||
         !_.isEmpty(form.getFieldValue('worker_selector')));
     setPDEffects((previous) => ({
@@ -302,10 +343,10 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         replicas: form.getFieldValue('replicas') ?? 1
       });
     }
-    if (next.enabled) {
-      form.setFieldValue('speculative_config', { enabled: false });
-    }
     if (next.clearModelScheduling) {
+      // Clear the ordinary-model setting when converting to PD. A saved PD
+      // deployment may already rely on it for roles without an override.
+      form.setFieldValue('speculative_config', { enabled: false });
       // Cleared, not just hidden. `role_effective_model` projects the model's
       // value onto any role that has none, so a leftover selector would keep
       // constraining every member with nothing on screen saying so.
@@ -379,7 +420,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
             value: TABKeysMap.PD,
             label: intl.formatMessage({ id: 'models.form.tabs.pd' }),
             icon: <IconFont type="icon-alt-route" />,
-            field: pdEffects.enabled ? 'roles' : 'pdMode'
+            field: 'pdMode'
           }
         ]
       : []),
@@ -494,6 +535,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   };
 
   const handleBackendChange = async (val: string, option?: BackendOption) => {
+    const session = ++backendChangeSessionRef.current;
     setImageModePicked(false);
     // A new engine replaces engine-specific settings, including the deferred
     // snapshot, so disabling PD must not resurrect the old engine's defaults.
@@ -509,6 +551,11 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const clearPD = !(engineBackends.length ? engineBackends : [val]).every(
       (engineBackend) => PD_ELIGIBLE_BACKENDS.includes(engineBackend)
     );
+    const keepPD =
+      !clearPD &&
+      (pdEffects.enabled ||
+        Boolean(nextDefaults.roles?.length) ||
+        Boolean(nextDefaults.disaggregation?.mode));
     if (clearPD) {
       if (preservedModelFields.current) {
         form.setFieldValue('replicas', preservedModelFields.current.replicas);
@@ -522,6 +569,19 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         scalingDisabled: false,
         clearModelKVCache: false
       });
+    } else if (nextDefaults.roles?.length) {
+      const nextRoles = resetInheritingRolesOnBackendChange(
+        nextDefaults.roles,
+        {
+          nextBackend: val,
+          backendOption: option,
+          useVersionedDefaults:
+            routerFamilies !== undefined || Boolean(previewPlan)
+        }
+      );
+      if (nextRoles && nextRoles !== nextDefaults.roles) {
+        form.setFieldValue('roles', nextRoles);
+      }
     }
     // Unmount backend-specific fields before writing the new defaults. With
     // preserve={false}, role fields can restore initialValues during cleanup
@@ -529,6 +589,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     await new Promise((resolve) => {
       setTimeout(resolve, 100);
     });
+    if (backendChangeSessionRef.current !== session) {
+      return;
+    }
     if (clearPD && nextDefaults.roles?.length) {
       form.setFieldValue('env', {
         ...option?.default_env,
@@ -538,7 +601,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     form.setFieldsValue({
       ...(clearPD ? { roles: null, disaggregation: null } : {}),
       backend_version: null, // don't set default version here, let the user select it
-      backend_parameters: option?.default_backend_param || [],
+      backend_parameters: keepPD ? [] : option?.default_backend_param || [],
       // An image and its command belong to the backend they were entered for,
       // and vLLM and SGLang both offer the field, so without this the image
       // would follow along when switching between the two.
@@ -556,7 +619,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   };
 
   // generate the data is available for the backend including the gpu_ids
-  const handleOk = async (formdata: FormData) => {
+  const buildPayload = (formdata: FormData) => {
     const data = _.cloneDeep(formdata);
     // Catalog metadata is stored without a visible Form.Item.
     data.meta = form.getFieldValue('meta');
@@ -573,7 +636,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const allValues = {
       // `pdMode` joins the UI-only pair: it says which Segmented state is
       // selected, while `disaggregation` is what carries the intent.
-      ..._.omit(data, ['scheduleType', 'manualGpuMode', 'pdMode']),
+      ..._.omit(data, [
+        'scheduleType',
+        'manualGpuMode',
+        'pdMode',
+        'pd_plan_commit'
+      ]),
       ...gpuSelector
     };
     // A group left on "same as model" submits its fields as null, which is the
@@ -582,6 +650,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     // an empty array is a group with no members, while null is the plain
     // single-role deployment every model is today.
     if (pdEffects.enabled) {
+      allValues.disaggregation = form.getFieldValue('disaggregation');
+      // PD hides the deployment replica field. Keep stopped deployments
+      // stopped on Save, including a conversion from an ordinary deployment.
+      if (props.deploymentReplicas === 0) {
+        allValues.replicas = 0;
+      }
       // 🔴 `form.getFieldValue`, not `data.roles`. `data` is what `onFinish`
       // hands over, and antd builds that from REGISTERED fields only — a value
       // written with `setFieldValue` under a path that has no `Form.Item` is
@@ -597,16 +671,34 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       // the engine unrendered ... Unrendered: {{kv_lease_duration}}», with the
       // JSON further mangled by `flatten_to_argv` re-tokenizing it.
       //
-      // `data` stays as the model-level half: those fields ARE registered, and
-      // it is the shape the rest of this function already works from.
-      allValues.roles = rolesFormToPayload(form.getFieldValue('roles'), data);
-      // Model-level performance fields are unmounted under PD. Send the
-      // cleared store values explicitly so updates clear the saved settings.
+      // The role transform also needs the full PD intent. Only the transport
+      // is registered, so using `data.disaggregation` drops KV Events and
+      // makes the transform discard the Conductor as if the switch were off.
+      const roles = rolesFormToPayload(form.getFieldValue('roles'), {
+        ...data,
+        backend_parameters: [],
+        worker_selector: {},
+        disaggregation: allValues.disaggregation
+      });
+      // Model-level performance fields are unmounted under PD. Read them
+      // from the store so pre-existing defaults and explicit clears survive.
       allValues.extended_kv_cache = form.getFieldValue('extended_kv_cache');
       allValues.speculative_config = form.getFieldValue('speculative_config');
-      // Unmounted fields are absent from onFinish. An explicit empty list
-      // clears stored adapters; omitting the field preserves them on update.
+      const encoder = roles?.find((role) => role.name === RoleValueMap.Encoder);
+      if (encoder) {
+        if (allValues.speculative_config?.enabled) {
+          encoder.speculative_config = { enabled: false };
+        }
+        if (allValues.extended_kv_cache?.enabled) {
+          encoder.extended_kv_cache = { enabled: false };
+        }
+      }
+      allValues.roles = roles;
+      // Unmounted fields are absent from onFinish. Explicit empty values
+      // clear stored top-level settings; omitting them preserves them on PUT.
       allValues.lora_list = [];
+      allValues.backend_parameters = [];
+      allValues.worker_selector = {};
     } else {
       allValues.roles = null;
       allValues.disaggregation = null;
@@ -615,8 +707,85 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       allValues.scaling_schedule,
       allValues.replicas
     );
-    console.log('submit form data:', allValues);
-    onOk(allValues);
+    return formKey === DeployFormKeyMap.CATALOG && allValues.roles?.length
+      ? getCatalogFormValues(form, allValues)
+      : allValues;
+  };
+
+  const asPDDraft = (deployment: FormData): PDDeploymentDraft => ({
+    deployment,
+    ...(props.modelId === undefined ? {} : { model_id: props.modelId })
+  });
+  const initialPDEnabled = Boolean(
+    initialValues?.roles?.length || initialValues?.disaggregation?.mode
+  );
+  const initialPDDraft = useMemo<PDDeploymentDraft | undefined>(() => {
+    if (!initialValues || !initialPDEnabled) return undefined;
+    const merged = {
+      ...initialValues,
+      source: initialValues.source ?? props.source,
+      backend_version: initialValues.backend_version || null
+    };
+    const roles = rolesFormToPayload(
+      initialValues.roles
+        ? syncConductorRole(initialValues.roles, initialValues.disaggregation)
+        : initialValues.roles,
+      {
+        ...merged,
+        backend_parameters: [],
+        worker_selector: {},
+        disaggregation: initialValues.disaggregation
+      }
+    );
+    return asPDDraft({
+      ...merged,
+      backend_parameters: [],
+      worker_selector: {},
+      roles
+    } as FormData);
+  }, [initialValues, initialPDEnabled, props.source, props.modelId]);
+  const buildPDDraft = () => asPDDraft(buildPayload(form.getFieldsValue()));
+  const handleOk = async (formdata: FormData) => {
+    if (pdSaveInFlight.current) return;
+    const payload = pdEffects.enabled
+      ? buildPDDraft().deployment
+      : buildPayload(formdata);
+    const fingerprint = pdDraftFingerprint(asPDDraft(payload));
+    const review = payload.disaggregation ? pdPlanReviewRef.current : null;
+    const bindingRequired =
+      Boolean(payload.disaggregation) &&
+      (requiresPDBinding(payload) ||
+        props.pdPlanRequired ||
+        (props.modelId != null && requiresPDBinding(initialValues)));
+    if (bindingRequired || review?.attempted) {
+      pdSaveInFlight.current = true;
+      try {
+        const result = await review?.reviewForSave();
+        if (pdDraftFingerprint(buildPDDraft()) === fingerprint) {
+          if (result?.commit) {
+            if (result.warning) message.warning(result.warning);
+            onOk({ ...payload, pd_plan_commit: result.commit });
+            return;
+          }
+          // A background check does not opt an ordinary P/D draft into a
+          // signed plan when the resolver cannot produce a committable plan.
+          if (!bindingRequired && (result?.legacyAllowed || !result?.handled)) {
+            onOk(payload);
+            return;
+          }
+        }
+        if (!result?.handled) {
+          message.warning(
+            intl.formatMessage({ id: 'models.form.pd.bindingRequired' })
+          );
+        }
+        onFinishFailed?.({ errorFields: [] });
+      } finally {
+        pdSaveInFlight.current = false;
+      }
+      return;
+    }
+    onOk(payload);
   };
 
   const catalogLoadsScopedOptions =
@@ -636,6 +805,49 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const isDocker =
       clusterList.find((item) => item.value === value)?.provider ===
       ProviderValueMap.Docker;
+    const disaggregation = form.getFieldValue('disaggregation');
+    if (disaggregation) {
+      form.setFieldValue('disaggregation', {
+        ...disaggregation,
+        vendor: undefined
+      });
+    }
+    const roles: RoleFormItem[] | null | undefined =
+      form.getFieldValue('roles');
+    if (roles?.length) {
+      form.setFieldValue(
+        'roles',
+        roles.map((role) => {
+          const cache = role.extended_kv_cache;
+          const cacheStale =
+            cache?.mode === 'shared' &&
+            cache.cache_service_id != null &&
+            !knownCacheService(value, cache.cache_service_id);
+          return {
+            ...role,
+            gpu_selector: null,
+            gpu_type_selector: null,
+            worker_selector: null,
+            ...(role.name === RoleValueMap.Router ||
+            role.name === RoleValueMap.KVConductor
+              ? { scheduleType: ScheduleValueMap.Auto }
+              : isDocker
+                ? { manualGpuMode: ManualGPUModeMap.FullGPU }
+                : {}),
+            ...(cacheStale
+              ? {
+                  extended_kv_cache: {
+                    ...cache,
+                    enabled: false,
+                    mode: 'local',
+                    cache_service_id: null
+                  }
+                }
+              : {})
+          };
+        })
+      );
+    }
     form.setFieldsValue({
       gpu_selector: null,
       gpu_type_selector: null,
@@ -696,7 +908,13 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
    */
   const withRoles = (values: Record<string, any>) => {
     const roles = form.getFieldValue('roles');
-    return roles ? { ...values, roles } : values;
+    return roles
+      ? {
+          ...values,
+          roles,
+          disaggregation: form.getFieldValue('disaggregation')
+        }
+      : values;
   };
 
   const getFieldPaths = (obj: Record<string, any>, prefix = ''): string => {
@@ -766,7 +984,6 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   const handleOnFinishFailed = (errorInfo: any) => {
     setSubmitAttempted(true);
     onFinishFailed?.(errorInfo);
-    console.log('Failed:', errorInfo);
     const { errorFields } = errorInfo;
     if (errorFields && errorFields.length > 0) {
       const collapseKeys: string[] = [];
@@ -787,6 +1004,14 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         baseRequiredFields.includes(name)
       );
 
+      const isPDRequired = names.some((name: string) =>
+        pdRequiredFields.includes(name)
+      );
+
+      if (isPDRequired) {
+        collapseKeys.push(TABKeysMap.PD);
+      }
+
       if (isScheduleRequired) {
         collapseKeys.push(TABKeysMap.SCHEDULING);
       }
@@ -801,6 +1026,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
 
       if (isBaseRequired) {
         scrollTabsRef.current?.handleTargetChange(TABKeysMap.BASIC);
+      } else if (isPDRequired) {
+        scrollTabsRef.current?.handleTargetChange(TABKeysMap.PD);
       } else if (isScheduleRequired) {
         scrollTabsRef.current?.handleTargetChange(TABKeysMap.SCHEDULING);
       } else if (isPerformanceRequired) {
@@ -854,7 +1081,10 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         const activeFields = pdActive
           ? {
               ...getCatalogModelFields({}),
-              env: _.omitBy(env, (value, key) => envBeforePD?.[key] === value),
+              env: _.omitBy(
+                env,
+                (value: any, key: string) => envBeforePD?.[key] === value
+              ),
               placement_strategy: undefined
             }
           : modelFields;
@@ -873,7 +1103,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       applyRuntimeChoice: (runtime: RuntimeChoice) => {
         applyRuntimeChoice(runtime);
       },
-      setFieldValue: (name: string, value: any) => {
+      setFieldValue: (name: string | (string | number)[], value: any) => {
         form.setFieldValue(name, value);
       },
       getFieldValue: (name: string) => {
@@ -1015,6 +1245,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         >
           <BasicForm
             pdActive={pdEffects.enabled}
+            deploymentReplicas={props.deploymentReplicas}
             sourceList={sourceList}
             clusterList={clusterList}
             sourceDisable={sourceDisable}
@@ -1073,40 +1304,71 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                               seedSchedulingFromModel={
                                 !pdEffects.modelSchedulingCleared
                               }
+                              previewPlan={previewPlan}
+                              routerFamilies={routerFamilies}
                               // The PD block's body, mounted inside the
                               // group-settings card so «哪条通道 / 最紧到哪一档»
                               // read as one group-wide topic instead of two
                               // sections a scroll apart.
                               pdBody={
-                                <PDDisaggregation
-                                  variant="body"
-                                  // What the switch discarded on the way in.
-                                  // Produced by the other instance's handler
-                                  // and rendered by this one, so it travels
-                                  // through here rather than through state
-                                  // neither of them shares.
-                                  cacheCleared={pdEffects.cacheCleared}
-                                  modeCleared={pdEffects.modeCleared}
-                                  loraCleared={pdEffects.loraCleared}
-                                  schedulingCleared={
-                                    pdEffects.schedulingCleared
-                                  }
-                                  // The transport picker is in here, so the
-                                  // choice is made here — but the switch above
-                                  // owns `enabled`. Only the choice comes back,
-                                  // patched onto what the switch published.
-                                  onModeChange={(mode, data) => {
-                                    clearIncompatibleRoleCaches(data);
-                                    setPDEffects((prev) => ({
-                                      ...prev,
-                                      mode,
-                                      modeData: data,
-                                      isCustomMode: mode === PD_MODE_CUSTOM,
-                                      // Picking one answers the notice.
-                                      modeCleared: false
-                                    }));
-                                  }}
-                                ></PDDisaggregation>
+                                <>
+                                  <PDDisaggregation
+                                    variant="body"
+                                    // What the switch discarded on the way in.
+                                    // Produced by the other instance's handler
+                                    // and rendered by this one, so it travels
+                                    // through here rather than through state
+                                    // neither of them shares.
+                                    cacheCleared={pdEffects.cacheCleared}
+                                    modeCleared={pdEffects.modeCleared}
+                                    loraCleared={pdEffects.loraCleared}
+                                    schedulingCleared={
+                                      pdEffects.schedulingCleared
+                                    }
+                                    recipes={pdRecipes}
+                                    // The transport picker is in here, so the
+                                    // choice is made here — but the switch above
+                                    // owns `enabled`. Only the choice comes back,
+                                    // patched onto what the switch published.
+                                    onModeChange={(mode, data) => {
+                                      clearIncompatibleRoleCaches(data);
+                                      setPDEffects((prev) => ({
+                                        ...prev,
+                                        mode,
+                                        modeData: data,
+                                        isCustomMode: mode === PD_MODE_CUSTOM,
+                                        // Picking one answers the notice.
+                                        modeCleared: false
+                                      }));
+                                    }}
+                                  />
+                                  <PDDeploymentPreview
+                                    buildDraft={buildPDDraft}
+                                    initialDraft={initialPDDraft}
+                                    deferInitialPreview={
+                                      action === PageAction.EDIT &&
+                                      (!realAction ||
+                                        realAction === PageAction.EDIT) &&
+                                      initialPDEnabled
+                                    }
+                                    onEvaluationChange={
+                                      props.onPDEvaluationChange
+                                    }
+                                    expectedSavedRevision={
+                                      openedSavedRevision.current
+                                    }
+                                    saveReviewRef={pdPlanReviewRef}
+                                    onPlanChange={setPreviewPlan}
+                                    onRecipesChange={setPDRecipes}
+                                    onRouterFamiliesChange={setRouterFamilies}
+                                    onTopologyChange={(topology) =>
+                                      handleOnValuesChange(
+                                        { disaggregation: { topology } },
+                                        form.getFieldsValue()
+                                      )
+                                    }
+                                  />
+                                </>
                               }
                             ></Roles>
                           )}

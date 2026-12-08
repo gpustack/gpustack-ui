@@ -17,8 +17,7 @@ import {
   InstanceDrainingLabel,
   isRestartInFlight,
   modelReplicaCounts,
-  RESTART_LAPSE_MS,
-  RoleValueMap
+  RESTART_LAPSE_MS
 } from '../../config';
 import { ListItem, RoleSpec } from '../../config/types';
 import useQueryPDModes from '../../hooks/use-query-pd-modes';
@@ -27,6 +26,7 @@ import {
   membershipUpdatePolicy,
   routerMembershipUpdating
 } from '../../utils/pd-membership';
+import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
 import { MarkerReasons } from './pd-markers';
 import {
   isRoleDraining,
@@ -302,7 +302,7 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
     // Only roles the spec actually declares can be scaled — `role_status` may
     // carry a name the group no longer has, and there is nothing to write to.
     const editable =
-      item.name !== RoleValueMap.Router &&
+      isGPUDeploymentRole(item.name) &&
       roles.some((role) => role.name === item.name);
     const draining = roleDrainingCount(item);
     return (
@@ -473,7 +473,7 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
           `editable` hook — antd `Button type="text" size="small"` around
           `FormOutlined`, then `CheckOutlined` / `UndoOutlined` once open. That
           editor is one number and cannot express a shape, so this row hides it
-          (see `pdReplicas`) and puts identical-looking ones here that drive one
+          (see `hideInlineEditor`) and puts identical-looking ones here that drive one
           input per role instead. Matching the control is the point: from the
           reader's side the two kinds of row offer the same affordance in the
           same place. Only the spacing is the cell's own, because here the
@@ -504,6 +504,7 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
               <Button
                 type="text"
                 size="small"
+                disabled={saving}
                 icon={<UndoOutlined />}
                 onClick={() => setEditing(false)}
                 aria-label={intl.formatMessage({
@@ -553,10 +554,24 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
               which is exactly the rule `pd-markers` states about itself: a
               marker without a reason is just another silent failure. */}
             {markers.length > 0 && (
-              <Tooltip title={<MarkerReasons texts={markers} />}>
-                <WarningOutlined
-                  style={{ flexShrink: 0, color: 'var(--ant-color-warning)' }}
-                />
+              <Tooltip
+                title={<MarkerReasons texts={markers} />}
+                trigger={['hover', 'focus']}
+              >
+                <Flex
+                  component="span"
+                  align="center"
+                  tabIndex={0}
+                  role="img"
+                  aria-label={markers.join('; ')}
+                  style={{
+                    flexShrink: 0,
+                    cursor: 'help',
+                    color: 'var(--ant-color-warning)'
+                  }}
+                >
+                  <WarningOutlined aria-hidden />
+                </Flex>
               </Tooltip>
             )}
             <Tooltip

@@ -26,11 +26,12 @@ for (const { locale, messages } of translations) {
     const message = (key: string) =>
       intl.formatMessage({ id: `models.form.roles.router.command.${key}` });
     for (const key of [
-      'auto.placeholder',
       'custom.placeholder',
-      'managed.tips',
       'custom.tips',
-      'manual.tips',
+      'customImage.placeholder',
+      'customImage.tips',
+      'motor.placeholder',
+      'motor.tips',
       'help',
       'title',
       'examples',
@@ -54,9 +55,27 @@ for (const { locale, messages } of translations) {
       'membership'
     ])
       assert.ok(message(key));
-    assert.ok(message('managed.tips').length < 200);
-    assert.ok(message('auto.placeholder').length < 100);
-    assert.ok(!message('auto.placeholder').includes('{%'));
-    assert.ok(!message('managed.tips').includes('router_args'));
+    assert.ok(message('customImage.tips').length < 200);
+    assert.ok(message('customImage.placeholder').length < 150);
+    assert.ok(!message('customImage.placeholder').includes('{%'));
+    assert.ok(!message('customImage.tips').includes('router_args'));
+  });
+
+  test(`${locale} preserves KV Conductor command templates in translated help`, () => {
+    const intl = createIntl({
+      locale,
+      messages,
+      onError: (error: unknown) => {
+        throw error;
+      }
+    });
+    for (const key of [
+      'models.form.roles.conductor.runCommand.placeholder',
+      'models.form.roles.conductor.runCommand.tips'
+    ]) {
+      const rendered = intl.formatMessage({ id: key });
+      assert.ok(rendered.includes('{{worker_ip}}'), `${locale} ${key}`);
+      assert.ok(rendered.includes('{{port}}'), `${locale} ${key}`);
+    }
   });
 }

@@ -77,11 +77,12 @@ mock.module(
     namedExports: { ProviderValueMap: { Docker: 'Docker' } }
   }
 );
+const spanningRequests = mock.fn(async (_params: any) => null);
 mock.module(new URL('../../apis/index.ts', import.meta.url).href, {
   namedExports: {
     resolvePDMode: resolutionRequests,
     queryPDModes: async () => ({ items: modes }),
-    queryModelSpanningRoles: async () => null
+    queryModelSpanningRoles: spanningRequests
   }
 });
 mock.module(
@@ -91,7 +92,8 @@ mock.module(
       backendOptions: [],
       flatBackendOptions: ['vLLM', 'SGLang', 'llama-box'].map((value) => ({
         value,
-        isBuiltIn: true
+        isBuiltIn: true,
+        versions: [{ value: '0.18.0', label: '0.18.0' }]
       })),
       getBackendOptions: async () => {}
     })
@@ -251,14 +253,16 @@ const renderForm = async (
   };
   const changeBackend = async (
     backend: string,
-    default_env?: Record<string, string>
+    default_env?: Record<string, string>,
+    extraOption?: Record<string, any>
   ) => {
     let pending: any;
     await act(async () => {
       ref.current.form.setFieldValue('backend', backend);
       pending = context.onBackendChange(backend, {
         isBuiltIn: true,
-        default_env
+        default_env,
+        ...extraOption
       });
     });
     await act(async () => pending);
@@ -350,6 +354,112 @@ test('switching between PD-capable backends preserves role edits', async () => {
         ?.getAttribute('aria-checked'),
       'true'
     );
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('switching top-level PD backend clears inherited role engine parameters while keeping independent roles and scheduling', async () => {
+  const { root, ref, changeBackend, submit } = await renderForm(true);
+  try {
+    await act(async () => {
+      ref.current.form.setFieldValue('roles', [
+        {
+          name: 'prefill',
+          replicas: 2,
+          backend: 'vLLM',
+          backend_version: '0.18.0',
+          backend_parameters: ['--gpu-memory-utilization=0.6'],
+          env: { VLLM_KEEP: '1' },
+          overrides: { backend: true, parameters: true }
+        },
+        {
+          name: 'decode',
+          replicas: 3,
+          backend: null,
+          backend_version: '0.18.0',
+          backend_parameters: ['--gpu-memory-utilization=0.5'],
+          env: { VLLM_DECODE_ONLY: '1' },
+          env_mode: 'merge',
+          default_suppressions: {
+            backend_parameters: ['--kv-transfer-config'],
+            env: ['UCX_NET_DEVICES']
+          },
+          overrides: { backend: true, parameters: true }
+        },
+        {
+          name: 'router',
+          replicas: 1,
+          backend: null,
+          backend_parameters: ['--prefill-policy=cache_aware'],
+          env: { ROUTER_OLD: '1' },
+          default_suppressions: {
+            backend_parameters: ['--policy'],
+            env: []
+          },
+          overrides: { backend: false, parameters: true }
+        },
+        {
+          name: 'encoder',
+          replicas: 1,
+          backend: null,
+          backend_parameters: ['--gpu-memory-utilization=0.4'],
+          env: { VLLM_USE_V1: '1' },
+          env_mode: 'replace',
+          default_suppressions: {
+            backend_parameters: ['--ec-transfer-config'],
+            env: []
+          },
+          overrides: { backend: false, parameters: true }
+        }
+      ]);
+    });
+
+    await changeBackend('SGLang');
+    const roles = ref.current.form.getFieldValue('roles');
+    const byName = Object.fromEntries(roles.map((r: any) => [r.name, r]));
+
+    // Inheriting engine roles (including legacy partial override on decode) reset engine settings
+    assert.deepEqual(byName.encoder.backend_parameters, []);
+    assert.deepEqual(byName.encoder.env, {});
+    assert.equal(byName.encoder.env_mode, 'merge');
+    assert.equal(byName.encoder.default_suppressions, undefined);
+
+    assert.equal(byName.decode.replicas, 3);
+    assert.equal(byName.decode.backend, null);
+    assert.equal(byName.decode.backend_version, null);
+    assert.deepEqual(byName.decode.backend_parameters, []);
+    assert.deepEqual(byName.decode.env, {});
+    assert.equal(byName.decode.default_suppressions, undefined);
+
+    // Inheriting router also resets old router parameters when engine roles switched
+    assert.deepEqual(byName.router.backend_parameters, []);
+    assert.deepEqual(byName.router.env, {});
+    assert.equal(byName.router.default_suppressions, undefined);
+
+    // Explicit independent backend role stays intact
+    assert.equal(byName.prefill.replicas, 2);
+    assert.equal(byName.prefill.backend, 'vLLM');
+    assert.equal(byName.prefill.backend_version, '0.18.0');
+    assert.deepEqual(byName.prefill.backend_parameters, [
+      '--gpu-memory-utilization=0.6'
+    ]);
+    assert.deepEqual(byName.prefill.env, { VLLM_KEEP: '1' });
+
+    // Mixed engines (prefill=vLLM, decode/encoder=SGLang) require custom transport to submit
+    await act(async () =>
+      ref.current.form.setFieldValue(['disaggregation', 'mode'], 'custom')
+    );
+    const payload = await submit();
+    const submittedDecode = payload.roles.find((r: any) => r.name === 'decode');
+    assert.equal(submittedDecode.backend_parameters, null);
+    assert.equal(submittedDecode.default_suppressions, undefined);
+    const submittedPrefill = payload.roles.find(
+      (r: any) => r.name === 'prefill'
+    );
+    assert.deepEqual(submittedPrefill.backend_parameters, [
+      '--gpu-memory-utilization=0.6'
+    ]);
   } finally {
     await act(async () => root.unmount());
   }
@@ -481,4 +591,72 @@ test('turning PD back off restores the adapters and removes the LoRA notice', as
   } finally {
     await act(async () => root.unmount());
   }
+});
+
+test('keeping PD enabled across engine switch keeps model-level backend_parameters empty', async () => {
+  const { root, ref, changeBackend } = await renderForm(true);
+  try {
+    await act(async () => {
+      ref.current.form.setFieldValue('disaggregation', {
+        mode: 'vllm-nixl',
+        topology: 'pd'
+      });
+    });
+    await changeBackend('SGLang', undefined, {
+      default_backend_param: ['--mem-fraction-static=0.8']
+    });
+    assert.deepEqual(ref.current.form.getFieldValue('backend_parameters'), []);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('rapid backend switches within 100ms ignore stale delayed callbacks', async () => {
+  const { root, ref } = await renderForm(false);
+  try {
+    let firstChange!: Promise<void>;
+    let secondChange!: Promise<void>;
+    await act(async () => {
+      ref.current.form.setFieldValue('backend', 'SGLang');
+      firstChange = context.onBackendChange('SGLang', {
+        isBuiltIn: true,
+        default_backend_param: ['--stale-sglang-param']
+      });
+    });
+    await act(async () => {
+      ref.current.form.setFieldValue('backend', 'llama-box');
+      secondChange = context.onBackendChange('llama-box', {
+        isBuiltIn: true,
+        default_backend_param: ['--latest-llamabox-param']
+      });
+    });
+    await act(async () => Promise.all([firstChange, secondChange]));
+    assert.deepEqual(ref.current.form.getFieldValue('backend_parameters'), [
+      '--latest-llamabox-param'
+    ]);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('unmounting during a pending backend change skips delayed form writes and onBackendChange', async () => {
+  const { root, ref, evaluated } = await renderForm(false);
+  let pendingChange!: Promise<void>;
+  const formInstance = ref.current.form;
+  const setFieldsSpy = mock.method(formInstance, 'setFieldsValue');
+  await act(async () => {
+    formInstance.setFieldValue('backend', 'llama-box');
+    pendingChange = context.onBackendChange('llama-box', {
+      isBuiltIn: true,
+      default_backend_param: ['--after-unmount-param']
+    });
+  });
+  await act(async () => root.unmount());
+  setFieldsSpy.mock.resetCalls();
+  await act(async () => pendingChange);
+  assert.deepEqual(evaluated, []);
+  assert.equal(setFieldsSpy.mock.callCount(), 0);
+  assert.notDeepEqual(formInstance.getFieldValue('backend_parameters'), [
+    '--after-unmount-param'
+  ]);
 });

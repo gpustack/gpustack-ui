@@ -573,9 +573,11 @@ export const catalogSourceTemplate = `# A YAML mapping with model_sets (and opti
 // validation layer is what limits it to these three, and the UI mirrors that
 // limit rather than offering an add-a-role affordance it cannot honour.
 export const RoleValueMap = {
+  Encoder: 'encoder',
   Prefill: 'prefill',
   Decode: 'decode',
-  Router: 'router'
+  Router: 'router',
+  KVConductor: 'kv-conductor'
 };
 
 /**
@@ -591,6 +593,8 @@ export const RoleValueMap = {
  */
 export const ROUTER_DEFAULT_CPU = 2;
 export const ROUTER_DEFAULT_MEMORY = 2 * 1024 ** 3;
+export const CONDUCTOR_DEFAULT_CPU = 1;
+export const CONDUCTOR_DEFAULT_MEMORY = 512 * 1024 ** 2;
 
 /**
  * The built-in label every worker carries (`worker_manager.py` writes it on
@@ -608,15 +612,19 @@ export const ROUTER_DEFAULT_MEMORY = 2 * 1024 ** 3;
 export const WORKER_NAME_LABEL = 'worker-name';
 
 export const RoleLabelMap = {
+  [RoleValueMap.Encoder]: 'models.form.roles.encoder',
   [RoleValueMap.Prefill]: 'models.form.roles.prefill',
   [RoleValueMap.Decode]: 'models.form.roles.decode',
-  [RoleValueMap.Router]: 'models.form.roles.router'
+  [RoleValueMap.Router]: 'models.form.roles.router',
+  [RoleValueMap.KVConductor]: 'models.form.roles.kvConductor'
 };
 
 export const RoleOrder = [
+  RoleValueMap.Encoder,
   RoleValueMap.Prefill,
   RoleValueMap.Decode,
-  RoleValueMap.Router
+  RoleValueMap.Router,
+  RoleValueMap.KVConductor
 ];
 
 // The Segmented at the top of the PD block. Two states in phase one; the

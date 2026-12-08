@@ -13,6 +13,7 @@ import { useAtomValue } from 'jotai';
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { queryModelSpanningRoles, resolvePDMode } from '../apis';
+import type { queryPDRecipes } from '../apis/pd-deployments';
 import {
   ManualGPUModeMap,
   PD_CAPABLE_BACKENDS,
@@ -23,6 +24,7 @@ import {
 } from '../config';
 import { useFormContext } from '../config/form-context';
 import {
+  DisaggregationSpec,
   FormData,
   PDMode,
   PDModeResolution,
@@ -39,7 +41,12 @@ import {
   pdEngineConfigs,
   pdResolverBackends
 } from '../utils/pd-role-backends';
-import { createDefaultRoles, rolesFormToPayload } from './roles/transform';
+import { findBackendOption } from './find-backend-option';
+import {
+  createDefaultRoles,
+  rolesFormToPayload,
+  rolesForTopology
+} from './roles/transform';
 
 // Form.Item must receive the change only after the user accepts any cache
 // cleanup, otherwise it hides the cache controls before confirmation.
@@ -210,6 +217,7 @@ interface PDDisaggregationProps {
   modeCleared?: boolean;
   loraCleared?: boolean;
   schedulingCleared?: boolean;
+  recipes?: Awaited<ReturnType<typeof queryPDRecipes>>['items'];
 }
 
 const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
@@ -217,6 +225,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     disabledReason,
     onEffectsChange,
     onModeChange,
+    recipes,
     variant = 'toggle'
   } = props;
   const intl = useIntl();
@@ -263,10 +272,9 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   const membershipNotice = membershipUpdateNotice(
     findMode(mode),
     membershipRoles,
-    flatBackendOptions?.find(
-      (item) =>
-        item.value ===
-        membershipRoles?.find((role) => role.name === 'router')?.backend
+    findBackendOption(
+      flatBackendOptions,
+      membershipRoles?.find((role) => role.name === 'router')?.backend
     )
   );
 
@@ -480,13 +488,73 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
    * `custom` means "I will supply the connection parameters myself", which is
    * not a decision the platform can make on the user's behalf.
    */
+  const reconcileDisaggregationForMode = (
+    nextMode: string,
+    current?: DisaggregationSpec | null
+  ): { disaggregation: DisaggregationSpec; dropEncoder: boolean } => {
+    const base: DisaggregationSpec = {
+      ...(current || {}),
+      mode: nextMode
+    };
+    const modeChanged = Boolean(current?.mode && current.mode !== nextMode);
+    if (!modeChanged) {
+      return { disaggregation: base, dropEncoder: false };
+    }
+    const next: DisaggregationSpec = { ...base };
+    let dropEncoder = false;
+    if (next.topology === 'epd') {
+      const hasEPDRecipe =
+        !isCustomMode(nextMode) &&
+        recipes != null &&
+        recipes.some(
+          (recipe) => recipe.mode === nextMode && recipe.topology === 'epd'
+        );
+      if (isCustomMode(nextMode) || (recipes != null && !hasEPDRecipe)) {
+        next.topology = 'pd';
+        dropEncoder = true;
+      }
+    }
+    if (next.features?.length) {
+      if (isCustomMode(nextMode) || !recipes) {
+        next.features = [];
+      } else {
+        const nextTopology = next.topology ?? 'pd';
+        const targetFeatures = recipes
+          .filter(
+            (recipe) =>
+              recipe.mode === nextMode && recipe.topology === nextTopology
+          )
+          .flatMap((recipe) =>
+            recipe.revisions?.length
+              ? recipe.revisions
+                  .filter(
+                    ({ status, auto_select }) =>
+                      status === 'active' && auto_select !== false
+                  )
+                  .map(({ features }) => features)
+              : recipe.features !== undefined
+                ? [recipe.features]
+                : []
+          );
+        next.features = next.features.filter((feature) =>
+          targetFeatures.some(
+            (features) => features != null && feature in features
+          )
+        );
+      }
+    }
+    return { disaggregation: next, dropEncoder };
+  };
+
   const applyResolution = (
     resolution: PDModeResolution,
     modes?: PDMode[],
     preserveMode = false
   ) => {
     updateResolution(resolution, modes);
-    const currentMode = form.getFieldValue(['disaggregation', 'mode']);
+    const currentDisaggregation: DisaggregationSpec | undefined =
+      form.getFieldValue('disaggregation');
+    const currentMode = currentDisaggregation?.mode;
     const selectedMode =
       preserveMode && currentMode ? currentMode : resolution.mode;
     if (!selectedMode) {
@@ -495,10 +563,17 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     // Opening an edit/copy form asks for eligibility, not a replacement for
     // its saved choice. Only an empty mode or changed inputs select the recipe.
     if (!preserveMode || !currentMode) {
+      const { disaggregation, dropEncoder } = reconcileDisaggregationForMode(
+        selectedMode,
+        currentDisaggregation
+      );
+      if (dropEncoder) {
+        const currentRoles: RoleFormItem[] = form.getFieldValue('roles') || [];
+        form.setFieldValue('roles', rolesForTopology(currentRoles, 'pd'));
+      }
       form.setFieldsValue({
         disaggregation: {
-          ...(form.getFieldValue('disaggregation') || {}),
-          mode: selectedMode,
+          ...disaggregation,
           vendor: resolution.vendor ?? undefined
         }
       });
@@ -559,8 +634,9 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
               cluster_id: clusterId,
               backend: engineBackend,
               vendor:
-                overrides?.vendor ??
-                form.getFieldValue(['disaggregation', 'vendor'])
+                overrides && 'vendor' in overrides
+                  ? overrides.vendor
+                  : form.getFieldValue(['disaggregation', 'vendor'])
             })
           )
         )
@@ -624,10 +700,20 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
      * `active` flipping false→true IS the action here, which is why this
      * belongs on this effect rather than on a fetch-function dependency.
      */
+    const clusterChanged = resolutionInputs.current.clusterId !== clusterId;
     const inputsChanged =
-      resolutionInputs.current.backendKey !== backendKey ||
-      resolutionInputs.current.clusterId !== clusterId;
+      resolutionInputs.current.backendKey !== backendKey || clusterChanged;
     resolutionInputs.current = { backendKey, clusterId };
+    if (clusterChanged) {
+      const currentDisaggregation: DisaggregationSpec | undefined =
+        form.getFieldValue('disaggregation');
+      if (currentDisaggregation) {
+        form.setFieldValue('disaggregation', {
+          ...currentDisaggregation,
+          vendor: undefined
+        });
+      }
+    }
     let cancelled = false;
     const session = resolveSession.current;
     const resolveWithCatalog = async () => {
@@ -637,7 +723,11 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
       if (cancelled || resolveSession.current !== session) {
         return;
       }
-      await runResolve(undefined, modes, !inputsChanged);
+      await runResolve(
+        clusterChanged ? { vendor: undefined } : undefined,
+        modes,
+        !inputsChanged
+      );
     };
     resolveWithCatalog();
     return () => {
@@ -752,6 +842,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
       form.setFieldValue('placement_strategy', undefined);
       form.setFieldValue('scheduleType', ScheduleValueMap.Auto);
       form.setFieldValue('manualGpuMode', ManualGPUModeMap.FullGPU);
+      form.setFieldValue('backend_parameters', []);
     } else {
       form.setFieldValue('roles', null);
       form.setFieldValue('disaggregation', null);
@@ -770,11 +861,24 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   };
 
   const applyModeChange = async (value: string, commit: () => void) => {
+    const previousDisaggregation: DisaggregationSpec | undefined =
+      form.getFieldValue('disaggregation');
     const clearCache = isCustomMode(value);
     if (clearCache) {
       clearKVCache();
     }
     commit();
+    if (value && previousDisaggregation?.mode !== value) {
+      const { disaggregation, dropEncoder } = reconcileDisaggregationForMode(
+        value,
+        previousDisaggregation
+      );
+      if (dropEncoder) {
+        const currentRoles: RoleFormItem[] = form.getFieldValue('roles') || [];
+        form.setFieldValue('roles', rolesForTopology(currentRoles, 'pd'));
+      }
+      form.setFieldValue('disaggregation', disaggregation);
+    }
     // The notice has done its job once a mode is chosen again. Cleared through
     // the same channel it arrived on — this runs in the body, whose
     // `notifyEffects` reaches nobody, so `onModeChange` below is what the
@@ -978,8 +1082,11 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
           local_path: values.local_path,
           cluster_id: values.cluster_id,
           backend: values.backend,
-          backend_parameters: values.backend_parameters,
-          roles: rolesFormToPayload(values.roles, values)
+          backend_parameters: [],
+          roles: rolesFormToPayload(values.roles, {
+            ...values,
+            backend_parameters: []
+          })
         });
         if (spanningSessionRef.current === session) {
           setSpanning(result);
@@ -1178,6 +1285,14 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     modeOptions
       .filter((option) => !isCustomMode(option.value))
       .every((option) => option.disabled);
+  const renderModeLabel = (label: string, modeId?: string) => (
+    <Flex align="baseline" gap={8} wrap>
+      <span>{label || modeId}</span>
+      {label && modeId && modeId !== label && (
+        <span className={styles.modeId}>{modeId}</span>
+      )}
+    </Flex>
+  );
   /**
    * The reason renders *inline*, not in a Tooltip.
    *
@@ -1200,26 +1315,19 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
    */
   const modeLabelRender = (option: any) => {
     const mode = findMode(option?.value);
-    const transport = transportLabel(mode);
-    return (
-      <Flex align="baseline" gap={8}>
-        <span>{transport || option?.value}</span>
-        {!!transport && option?.value !== transport && (
-          <span className={styles.modeId}>{option.value}</span>
-        )}
-      </Flex>
-    );
+    return renderModeLabel(transportLabel(mode), option?.value);
   };
 
   const modeOptionRender = (option: any) => {
     const reason = option?.data?.reason;
     const label = option?.data?.label ?? option?.label;
+    const title = renderModeLabel(label, option?.data?.value ?? option?.value);
     if (!reason) {
-      return label;
+      return title;
     }
     return (
       <Flex vertical gap={2}>
-        <span>{label}</span>
+        {title}
         <span
           style={{
             fontSize: 12,
@@ -1319,7 +1427,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   }
 
   return (
-    <div className={styles.sectionCard} data-field="pdMode">
+    <div className={styles.sectionCard}>
       {modalContext}
       {active && (
         <>
@@ -1372,9 +1480,12 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
                         derivedRef.current.modes
                       );
                     }
+                    const currentDisaggregation:
+                      | DisaggregationSpec
+                      | undefined = form.getFieldValue('disaggregation');
                     form.setFieldsValue({
                       disaggregation: {
-                        ...(form.getFieldValue('disaggregation') || {}),
+                        ...(currentDisaggregation || {}),
                         vendor
                       }
                     });

@@ -84,9 +84,11 @@ const useStyles = createStyles(({ css }) => ({
   // prop with no per-row form — so `render` is the only per-row hook there is.
   // A PD row takes the pencil away because that editor is a single number and
   // a group's size is a shape: `PDReplicasCell` puts its own editor, one input
-  // per role, behind a click on the cell. Every other row is untouched, which
-  // is what keeps a role-less model's replica cell exactly what it is today.
-  pdReplicas: css`
+  // per role, behind a click on the cell. A deleting row also suppresses it so
+  // users cannot open an invalid replica input on a deployment being removed.
+  // Every other row is untouched, which is what keeps a role-less model's
+  // replica cell exactly what it is today.
+  hideInlineEditor: css`
     & + span {
       display: none;
     }
@@ -414,6 +416,21 @@ const useModelsColumns = ({
           title: intl.formatMessage({ id: 'models.table.replicas.edit' })
         },
         render: (text: number, record: ListItem) => {
+          if (record.deleted_at) {
+            return (
+              <Flex align="center" className={styles.hideInlineEditor}>
+                <StatusDot
+                  statusValue={{
+                    status: StatusMaps.transitioning,
+                    text: intl.formatMessage({
+                      id: 'models.table.delete.pending'
+                    })
+                  }}
+                  style={REPLICA_LINE}
+                />
+              </Flex>
+            );
+          }
           // Not `ready_replicas / replicas`: under PD `Model.replicas` is a
           // 0/1 deployment switch, so a 4P1D would render "5 / 1". The
           // declared size of a group is the sum of its roles' counts, which is
@@ -503,7 +520,7 @@ const useModelsColumns = ({
           // list response, which carries no instances, hence `role_status`
           // rather than a count of the expanded row's children.
           return (
-            <Flex vertical gap={4} className={styles.pdReplicas}>
+            <Flex vertical gap={4} className={styles.hideInlineEditor}>
               {(isSchedulePaused(record) || isWaitingForSchedule(record)) && (
                 <span>{dotStatus.text}</span>
               )}
@@ -538,12 +555,13 @@ const useModelsColumns = ({
         hideable: false,
         resizable: false,
         width: 150,
-        render: (text: any, record: ListItem) => (
-          <DropdownButtons
-            items={setModelActionList(record)}
-            onSelect={(val) => handleSelect(val, record)}
-          />
-        )
+        render: (_text: any, record: ListItem) =>
+          record.deleted_at ? null : (
+            <DropdownButtons
+              items={setModelActionList(record)}
+              onSelect={(val) => handleSelect(val, record)}
+            />
+          )
       }
     ];
   }, [
@@ -551,11 +569,12 @@ const useModelsColumns = ({
     clusterList,
     intl,
     handleSelect,
+    onUpdateRoles,
     setModelActionList,
     replicaStatus,
     pluginCols,
     styles.modelDetailLink,
-    styles.pdReplicas
+    styles.hideInlineEditor
   ]);
 };
 

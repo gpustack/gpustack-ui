@@ -1,4 +1,351 @@
 export default {
+  'models.table.loadFailed': 'Could not load deployments.',
+  'models.table.resourcesLoadFailed': 'Could not load clusters or workers.',
+  'models.table.resourcesForbidden':
+    'You do not have permission to view clusters or workers.',
+  'models.table.delete.pending': 'Deleting',
+  'models.form.pd.preview.startup': 'Startup configuration',
+  'models.form.pd.preview.recipeConnector': 'Recipe connector',
+  'models.form.pd.preview.routerCommandSource': 'Router command source',
+  'models.form.pd.preview.recipeMembership': 'Recipe membership policy',
+  'models.form.pd.preview.source.role': 'Role override',
+  'models.form.pd.preview.source.backend_version': 'Backend version',
+  'models.form.pd.preview.source.backend_default': 'Backend default',
+  'models.form.pd.preview.source.recipe': 'PD recipe',
+  'models.form.pd.preview.source.image_entrypoint': 'Image entrypoint',
+  'models.form.pd.preview.membership.dynamic': 'Dynamic updates',
+  'models.form.pd.preview.membership.restart': 'Restart on membership change',
+  'models.form.pd.preview.membership.manual': 'Manual updates',
+  'models.form.pd.preview.savedRevisionChanged':
+    'A newer deployment revision was saved. Reopen the editor to review it before saving.',
+  'models.form.pd.preview.conductorIncluded': 'Included',
+  'models.form.pd.preview.conductorAbsent': 'Not included',
+  'models.form.pd.preview.detailsTitle': 'PD plan details',
+  'models.form.pd.preview.runtime': 'Runtime',
+  'models.form.pd.preview.launchCommand': 'Launch command preview',
+  'models.form.pd.preview.launchCommandNote':
+    'Addresses, ports, model path, and scheduling-dependent parallelism are assigned at launch and omitted here.',
+  'models.form.pd.preview.checks': 'Compatibility checks',
+  'models.form.pd.preview.checking': 'Checking compatibility…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    'The selected recipe does not provide KV Event Routing.',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    'KV Event Routing is unavailable for the selected transport and separation roles.',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'The Prefill image must publish KV events and expose their address. Select an image with both capabilities on the Prefill tab.',
+  'models.form.pd.preview.kvEventsHelp':
+    'Preview the changes to the Router and any additional service before enabling KV events.',
+  'models.form.pd.preview.kvEventsProposalRouterAndConductor':
+    'The current {fromRouter} does not support KV Event Routing in this environment. Confirming will switch the Router to {toRouter} and add a KV Conductor service to track Prefill cache locations.',
+  'models.form.pd.preview.kvEventsProposalRouterSwitch':
+    'The current {fromRouter} does not support KV Event Routing in this environment. Confirming will switch the Router to {toRouter}.',
+  'models.form.pd.preview.kvEventsProposalConductorOnly':
+    'Confirming will add a KV Conductor service to track Prefill cache locations for KV Event Routing.',
+  'models.form.pd.preview.kvEventsProposalRouterVersion':
+    'Confirming will update the Router to a version compatible with KV Event Routing.',
+  'models.form.pd.bindingRequired': 'A compatible PD plan is required to save.',
+  'models.form.pd.recipeDefault': 'Recipe',
+  'models.form.pd.backendDefault': 'Backend default',
+  'models.form.pd.userValue': 'User override',
+  'models.form.pd.preview.title': 'Configuration Evaluation',
+  'models.form.pd.preview.satisfied': 'Compatible',
+  'models.form.pd.preview.reviewWarning': 'Risks detected, please review',
+  'models.form.pd.preview.unresolvable': 'Unable to generate configuration',
+  'models.form.pd.preview.mismatch': 'Configuration conflicts',
+  'models.form.pd.preview.needs_confirmation': 'Needs verification',
+  'models.form.pd.preview.versionUnconfirmed':
+    'A custom image is used and may be incompatible. Please review the configuration.',
+  'models.form.pd.preview.versionUnverifiedRange':
+    'The selected version is outside the verified range and may be incompatible. Please review the configuration.',
+  'models.form.pd.preview.sglangEventsEngineUnverified':
+    'SGLang KV Event Routing is only verified with official SGLang Runner images. Please review the configuration.',
+  'models.form.pd.preview.setting.backend': 'Backend',
+  'models.form.pd.preview.setting.backend_version': 'Backend Version',
+  'models.form.pd.preview.setting.image_name': 'Image',
+  'models.form.pd.preview.setting.run_command': 'Run Command',
+  'models.form.pd.preview.setting.backend_parameters': 'Backend Parameters',
+  'models.form.pd.preview.setting.env': 'Environment Variables',
+  'models.form.pd.preview.setting.features': 'Features',
+  'models.form.pd.preview.reason.versionMismatch':
+    'Version {version} does not satisfy {constraint}. It may not work properly; please review the configuration.',
+  'models.form.pd.preview.reason.versionMismatchGeneric':
+    'Selected version does not satisfy the recipe requirements. It may not work properly; please review the configuration.',
+  'models.form.pd.preview.reason.versionUnverifiedRangeDetail':
+    'Version {version} is outside the verified range ({constraint}) and may be incompatible. Please review the configuration.',
+  'models.form.pd.preview.reason.requiredImageManifestMismatch':
+    'This recipe requires a verified image manifest ({manifest}).',
+  'models.form.pd.preview.reason.requiredImageManifestMismatchGeneric':
+    'This recipe requires a verified image manifest.',
+  'models.form.pd.preview.reason.imageInputUnconfirmed':
+    'Confirm that the model accepts image input for E/P/D.',
+  'models.form.pd.preview.reason.featureUnavailable':
+    'Features unavailable in this recipe: {features}.',
+  'models.form.pd.preview.reason.featureUnavailableGeneric':
+    'Selected features are unavailable in this recipe.',
+  'models.form.pd.preview.reason.backendMismatch':
+    'Selected engine does not support this transport.',
+  'models.form.pd.preview.reason.imageUnresolved':
+    'No image was resolved for this role.',
+  'models.form.pd.preview.reason.imageIdentityUnconfirmed':
+    'The image reference has no confirmed manifest digest.',
+  'models.form.pd.preview.reason.sglangGatewayCliUnconfirmed':
+    'SGLang Model Gateway CLI options could not be verified automatically.',
+  'models.form.pd.preview.reason.routerBundleUnconfirmed':
+    'Router entrypoint and CLI options could not be verified automatically.',
+  'models.form.pd.preview.reason.connectorDependencyMissing':
+    'The image is missing the required {transport} package.',
+  'models.form.pd.preview.reason.connectorDependencyMissingGeneric':
+    'The image is missing the required transport package.',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmed':
+    'Confirm that the image provides the {transport} package.',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmedGeneric':
+    'Confirm that the image provides the required transport package.',
+  'models.form.pd.preview.reason.routerKvEventsDiscoveryUnsupported':
+    'Router version {version} does not support KV Event Routing discovery.',
+  'models.form.pd.preview.reason.vllmKvEventsPrefillVersionRequired':
+    'Router {router} requires a vLLM 0.31.0 or newer Prefill image for KV Event Routing.',
+  'models.form.pd.preview.reason.featureCapabilityUnavailable':
+    '{feature} requires missing image capabilities: {capabilities}.',
+  'models.form.pd.preview.reason.featureCapabilityUnavailableGeneric':
+    'The image does not provide the capabilities required for this feature.',
+  'models.form.pd.preview.reason.pdRequired':
+    'Select a PD transport before evaluating the deployment.',
+  'models.form.pd.preview.reason.recipeUnavailable':
+    'No published recipe matches the selected separation roles.',
+  'models.form.pd.preview.reason.vendorMismatch':
+    'The available accelerator vendors do not match the selected transport.',
+  'models.form.pd.preview.reason.multipleVendors':
+    'Select one accelerator vendor for the group.',
+  'models.form.pd.preview.reason.conductorWorkerUnconfirmed':
+    'No ready Worker in this placement has a routable IPv4 address and supports the KV Conductor runtime.',
+  'models.form.pd.preview.reason.workerUnconfirmed':
+    'No ready Worker in this placement supports the PD plan runtime.',
+  'models.form.pd.preview.reason.motorEventsEngineRequirement':
+    'Motor KV Event Routing requires an official vLLM-Ascend {requirement} Runner image.',
+  'models.form.pd.preview.reason.motorEventsEnginePlatform':
+    'Motor KV Event Routing requires a compatible vLLM-Ascend Runner image. Please review the configuration.',
+  'models.form.pd.preview.reason.motorEventsEngineVersion':
+    'Motor KV Event Routing requires vLLM-Ascend {requirement} (current: {version}). Please review the configuration.',
+  'models.form.pd.preview.reason.motorEventsEngineVersionUnconfirmed':
+    'Unable to confirm that the vLLM-Ascend version satisfies {requirement} for Motor KV Event Routing.',
+  'models.form.pd.preview.reason.motorEventsEngineUnverified':
+    'Motor KV Event Routing is only verified with official vLLM-Ascend Runner images. Please review the configuration.',
+  'models.form.pd.preview.reason.conductorFeatureCustomTransport':
+    'KV Conductor in custom transport requires MindIE-Motor as the Router.',
+  'models.form.pd.preview.reason.conductorFeatureRequired':
+    'KV Conductor requires MindIE-Motor with KV Event Routing enabled.',
+  'models.form.pd.preview.reason.motorEventsEngineSettingsUnsupported':
+    'Motor KV Event Routing requires prefix caching with the deployment tokenizer.',
+  'models.form.pd.preview.reason.routerBundlePlatformMismatch':
+    'No compatible Worker was found for the bundled Router image.',
+  'models.form.pd.preview.reason.routerImagePlatformMismatch':
+    'The selected Router image is incompatible with the target Worker architecture.',
+  'models.form.pd.preview.reason.multipleArtifacts':
+    'This role matches multiple Runner images; narrow Worker placement.',
+  'models.form.pd.preview.reason.bundledRouterVersionNotFound':
+    'Bundled Router version {version} is unavailable.',
+  'models.form.pd.preview.reason.versionNotFound':
+    'Version {version} is unavailable for this role.',
+  'models.form.pd.preview.reason.versionNotFoundGeneric':
+    'Selected version is unavailable for this role.',
+  'models.form.pd.preview.reason.portConflict':
+    'Named port {port} conflicts with another declaration.',
+  'models.form.pd.preview.reason.portConflictGeneric':
+    'A named port conflicts with another declaration.',
+  'models.form.pd.preview.reason.unsupportedPortScope':
+    'Named port {port} requires instance scope.',
+  'models.form.pd.preview.reason.unsupportedPortScopeGeneric':
+    'A named port requires instance scope.',
+  'models.form.pd.preview.reason.invalidConnectorOverrideKey':
+    'Keep {key}={value} for this transport and role.',
+  'models.form.pd.preview.reason.invalidConnectorOverride':
+    'Set exactly one --kv-transfer-config JSON object for this role.',
+  'models.form.pd.preview.reason.imageAndVersion':
+    'Cannot set a custom image and pin a backend version at the same time.',
+  'models.form.pd.preview.reason.vllmEventsManagedCommandRequired':
+    'vLLM KV Event Routing requires the managed Prefill command to expose cache metadata.',
+  'models.form.pd.preview.reason.vllmEventsEnvUnsupported':
+    'vLLM KV Event Routing requires full SHA-256 event hashes and the default hash seed.',
+  'models.form.pd.preview.reason.vllmEventsConfigUnsupported':
+    'Keep the KV publisher, live endpoint, replay endpoint, and topic from the recipe.',
+  'models.form.pd.preview.reason.vllmEventsParamsUnsupported':
+    'vLLM KV Event Routing requires Prefill scale-out, metrics, and sha256_cbor caching.',
+  'models.form.pd.preview.reason.sglangEventsTokenizerMismatch':
+    'SGLang KV Event Routing requires the deployment tokenizer and radix cache.',
+  'models.form.pd.preview.reason.routerEntrypointUnverified':
+    'The image does not have verified Router entrypoint and CLI capabilities.',
+  'models.form.pd.preview.reason.routerCommandConflict':
+    'Router base command conflicts with {flag}.',
+  'models.form.pd.preview.reason.routerCommandConflictGeneric':
+    'Router base command conflicts with a required flag.',
+  'models.form.pd.preview.reason.unknownPort':
+    'Router command references undeclared port {port}.',
+  'models.form.pd.preview.reason.unknownPortGeneric':
+    'Router command references an undeclared port.',
+  'models.form.pd.preview.reason.routerIncompatible':
+    'Selected Router does not declare compatibility with {router}.',
+  'models.form.pd.preview.reason.routerIncompatibleGeneric':
+    'Selected Router is incompatible with this transport.',
+  'models.form.pd.preview.reason.motorRouterCommandExecutable':
+    'Motor Router run command must begin with an executable.',
+  'models.form.pd.preview.reason.motorCommandManaged':
+    'Motor Coordinator uses a managed configuration and command.',
+  'models.form.pd.preview.reason.managedRouterCommandOverride':
+    'A full Router command requires custom transport.',
+  'models.form.pd.preview.reason.routerImageRequired':
+    'MindIE-Motor Router in custom transport requires an image name.',
+  'models.form.pd.preview.reason.motorArtifactUnverified':
+    'Motor requires the verified Coordinator image. Please review the configuration.',
+  'models.form.pd.preview.reason.routerCommandRequired':
+    'Custom transport requires a Router run command.',
+  'models.form.pd.preview.reason.sglangRouterBundleUnverified':
+    'Native SGLang Router requires a verified executable.',
+  'models.form.pd.preview.reason.routerKvEventsUnverified':
+    'KV Event Routing requires a verified native vLLM Router executable.',
+  'models.form.pd.preview.reason.epdNativeRouterRequired':
+    'E/P/D requires a verified native vLLM Router that supports --epd-config.',
+  'models.form.pd.preview.reason.sglangGatewayMissing':
+    'Use a released image that includes SGLang Model Gateway.',
+  'models.form.pd.preview.reason.conductorImageInvalid':
+    'KV Conductor with a custom backend requires an image name.',
+  'models.form.pd.preview.reason.conductorBindingManagedFlag':
+    'KV Conductor {flag} must use {expected}.',
+  'models.form.pd.preview.reason.conductorBindingManagedPort':
+    'KV Conductor port is assigned automatically by GPUStack.',
+  'models.form.pd.preview.reason.conductorArgumentUnsupported':
+    'The built-in KV Conductor does not support {flag}.',
+  'models.form.pd.preview.reason.conductorArgumentUnsupportedGeneric':
+    'The built-in KV Conductor does not support this parameter.',
+  'models.form.pd.preview.reason.conductorArgumentOptionPrefix':
+    'KV Conductor parameters must begin with an option flag.',
+  'models.form.pd.preview.reason.conductorArgumentLiteral':
+    'KV Conductor arguments must use literal values.',
+  'models.form.pd.preview.reason.conductorArgumentPlaceholders':
+    "KV Conductor command placeholders only support '{{worker_ip}}' and '{{port}}'.",
+  'models.form.pd.preview.reason.conductorArgumentPositiveInt':
+    'KV Conductor {flag} requires one positive integer.',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailable':
+    'No compatible published image for {router}.',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailableGeneric':
+    'No compatible published Router image is available.',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailable':
+    'No published standalone image for {router}.',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailableGeneric':
+    'No published standalone Router image is available.',
+  'models.form.pd.preview.reason.routerCatalogImageMultiple':
+    'Multiple compatible published images match {router}. Narrow Worker placement or select a version.',
+  'models.form.pd.preview.reason.routerCatalogImageMultipleGeneric':
+    'Multiple compatible published Router images match. Narrow Worker placement or select a version.',
+  'models.form.pd.preview.reason.routerCommandParseError':
+    'Invalid Router run command: {detail}',
+  'models.form.pd.preview.reason.conductorCatalogImageUnavailable':
+    'No compatible published image for KV Conductor.',
+  'models.form.pd.preview.reason.conductorCatalogImageNotPublished':
+    'No published image for KV Conductor.',
+  'models.form.pd.preview.reason.conductorCatalogImageMultiple':
+    'Multiple compatible published images match KV Conductor. Narrow Worker placement or select a version.',
+  'models.form.pd.preview.reason.conductorVersionUnsupported':
+    'KV Conductor inherits its version from MindIE-Motor and cannot set a backend version.',
+  'models.form.pd.preview.reason.conductorBackendUnsupported':
+    'KV Conductor inherits its backend from MindIE-Motor and does not accept a standalone backend.',
+  'models.form.pd.preview.reason.conductorImageBlank':
+    'KV Conductor image name cannot be blank.',
+  'models.form.pd.preview.reason.conductorImageRouterRequired':
+    'MindIE-Motor Router image is required to launch KV Conductor.',
+  'models.form.pd.preview.reason.conductorImageUnavailable':
+    'KV Conductor requires a resolved MindIE-Motor image or an explicit image name.',
+  'models.form.pd.preview.reason.conductorCommandExecutableRequired':
+    'KV Conductor requires an executable command.',
+  'models.form.pd.preview.reason.conductorCommandParseError':
+    'Invalid KV Conductor command: {detail}',
+  'models.form.pd.preview.reason.conductorEnvInvalid':
+    "KV Conductor environment values only support literal text or '{{worker_ip}}/{{port}}' and cannot override CPU isolation settings.",
+  'models.form.pd.preview.reason.invalidGpuSelector':
+    'Invalid GPU selector: {detail}',
+  'models.form.pd.preview.reason.invalidGpuSelectorGeneric':
+    'Invalid GPU selector.',
+  'models.form.pd.preview.reason.epdRequiresTopology':
+    'Encoder requires E/P/D separation roles.',
+  'models.form.pd.preview.reason.epdRequiresEncoder':
+    'E/P/D requires an Encoder role.',
+  'models.form.pd.preview.reason.epdRequiresRouter':
+    'E/P/D requires a Router role.',
+  'models.form.pd.preview.reason.epdNoRecipe':
+    'Transport "{mode}" has no published E/P/D recipe.',
+  'models.form.pd.preview.reason.encoderUnsupportedFeatures':
+    'Encoder does not support extended KV cache or speculative decoding.',
+  'models.form.pd.preview.reason.disaggregationLoraUnsupported':
+    'A disaggregated deployment cannot serve LoRA adapters.',
+  'models.form.pd.preview.reason.disaggregationScheduledScalingUnsupported':
+    'Scheduled scaling is not supported for a disaggregated deployment.',
+  'models.form.pd.preview.reason.sglangRouterFamilyPinUnsupported':
+    'Select a concrete SGLang Router program to pin its version.',
+  'models.form.pd.preview.reason.routerSingleReplica':
+    'The Router role must run exactly one replica.',
+  'models.form.pd.preview.reason.conductorSingleReplica':
+    'KV Conductor must run exactly one replica.',
+  'models.form.pd.preview.reason.conductorCpuOnly':
+    'KV Conductor is CPU-only and cannot use GPU or model engine settings.',
+  'models.form.pd.preview.reason.customCacheUnsupported':
+    'Custom PD mode cannot be used with GPUStack-managed extended KV cache.',
+  'models.form.pd.preview.reason.igwGlobalPolicy':
+    'vLLM Router with --enable-igw uses a global routing policy. Replace {flags} with --policy.',
+  'models.form.pd.preview.reason.backendCannotDisaggregate':
+    'Backend {backends} cannot be disaggregated.',
+  'models.form.pd.preview.reason.roleBackendModeMismatch':
+    'Role "{role}" uses backend "{backend}", which is incompatible with PD mode "{mode}".',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': 'Backend command',
+  'models.form.pd.platformBinding': 'Platform binding',
+  'models.form.pd.restoreDefault': 'Restore default {key}',
+  'models.form.pd.runnerImage': 'Bundled with Runner',
+  'models.form.pd.imageSource.runner': 'Runner',
+  'models.form.pd.imageSource.roleCatalog': 'Role Catalog',
+  'models.form.pd.imageSource.standalone': 'Standalone',
+  'models.form.pd.imageSource.backendVersion': 'Backend Version',
+  'models.form.pd.imageSource.backendDefault': 'Backend Default',
+  'models.form.pd.imageSource.custom': 'Custom',
+  'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
+  'models.form.pd.preview.topology': 'Separation Roles',
+  'models.form.pd.preview.kvEvents': 'KV Event Routing',
+  'models.form.pd.preview.epdUnavailable':
+    'This transport has no published E/P/D recipe.',
+  'models.form.pd.preview.epdImageUnsupported':
+    'Auto-detection suggests the model may not support image input needed for E/P/D.',
+  'models.form.pd.preview.epdRequirements': 'Use a model that accepts images.',
+  'models.form.pd.preview.legacy':
+    'This server provides transport suggestions only.',
+  'models.form.pd.preview.failed':
+    'The compatibility check failed. Please try again.',
+  'models.form.pd.preview.standaloneImage': 'Standalone image',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    'Choose a matching worker for this CPU role. Auto can use worker labels.',
+  'models.form.roles.conductor.description':
+    'GPUStack runs this service on the CPU to track Prefill KV cache locations for MindIE-Motor.',
+  'models.form.roles.conductor.imageSource': 'Image Source',
+  'models.form.roles.conductor.imageAuto': 'Use MindIE-Motor image (Auto)',
+  'models.form.roles.conductor.imageAutoHint':
+    'Shares the MindIE-Motor image automatically.',
+  'models.form.roles.conductor.customImage': 'Custom Image',
+  'models.form.roles.conductor.runCommand.placeholder':
+    "Leave empty to use default entrypoint; '{{'worker_ip'}}' and '{{'port'}}' are optional (appended automatically if omitted)",
+  'models.form.roles.conductor.runCommand.tips':
+    "Optional. Leave empty to use the default KV Conductor command. You may include '{{'worker_ip'}}' and '{{'port'}}' templates, or omit them to have GPUStack append them automatically.",
+  'models.form.roles.router.type': 'Router Type',
+  'models.form.roles.router.imageSource': 'Image Source',
+  'models.form.roles.router.imageAuto': 'Auto',
+  'models.form.roles.router.customImage': 'Custom Image',
+  'models.form.roles.router.imageAutoHint':
+    'Resolved automatically from the selected PD mode.',
+  'models.form.roles.router.command.customImage.placeholder':
+    'Leave empty to use the router default entrypoint, or enter a command to override it',
+  'models.form.roles.router.command.customImage.tips':
+    'Optional. Leave empty to use the default entrypoint for this router type, or enter a command to override it.',
+  'models.form.roles.router.command.motor.placeholder':
+    'Leave empty to run python3 -m motor.coordinator.main',
+  'models.form.roles.router.command.motor.tips':
+    'Optional. Leave empty to use the default MindIE-Motor Coordinator entrypoint; GPUStack still manages coordinator.json.',
   'models.instance.workloads.state.pending': 'Pending',
   'models.instance.workloads.state.running': 'Running',
   'models.instance.workloads.state.stopped': 'Stopped',
@@ -74,9 +421,14 @@ export default {
   'models.import.action.create': 'Create',
   'models.import.action.update': 'Update',
   'models.import.action.unchanged': 'Unchanged',
+  'models.import.yaml.revalidate': 'Re-validate',
   'models.import.changes': '{count} change(s)',
   'models.import.blocked':
     '{count} deployment(s) cannot be imported. Fix them to continue.',
+  'models.import.pd.unresolved':
+    'Resolve the PD deployment plans before importing.',
+  'models.import.pd.title': 'Confirm PD deployment plans',
+  'models.import.pd.confirm': 'Import will save the reviewed plans below.',
   'models.import.overwrite.title': 'Confirm import',
   'models.import.overwrite.confirm':
     'The following {count} existing deployment(s) will be replaced by the file. Settings the file leaves out go back to their defaults.',
@@ -157,6 +509,9 @@ export default {
   'models.table.acrossworker': 'Distributed Across Workers',
   'models.table.cpuoffload': 'CPU Offload',
   'models.table.layers': 'Layers',
+  'models.form.backendSwitch.title': 'Change inference backend?',
+  'models.form.backendSwitch.description':
+    'Changing the inference backend resets backend parameters and custom image or command settings. Environment variables may be replaced with the new backend defaults.',
   'models.form.backend': 'Backend',
   'models.form.backend_parameters': 'Backend Parameters',
   'models.instance.params.configured': 'User Configured',
@@ -247,7 +602,7 @@ export default {
   'models.form.files': 'files',
   'models.table.status': 'Status',
   'models.form.submit.anyway': 'Submit Anyway',
-  'models.form.evaluating': 'Evaluating Model Compatibliity',
+  'models.form.evaluating': 'Evaluating Model Compatibility',
   'models.form.incompatible': 'Incompatibility Detected',
   'models.form.nativeAnthropicApi': 'Native Anthropic API',
   'models.form.nativeAnthropicApi.tips':
@@ -256,6 +611,7 @@ export default {
   'models.form.restart.onerror.tips':
     'When an error occurs, it will automatically attempt to restart.',
   'models.form.check.params': 'Checking configuration...',
+  'models.form.check.pdResourceEstimate': 'Resource Estimation',
   'models.form.check.passed': 'Compatibility Check Passed',
   'models.form.check.claims':
     'The model will consume approximately {vram} VRAM and {ram} RAM.',
@@ -514,7 +870,6 @@ export default {
     'Follows the catalog GPUStack publishes, on top of the one packaged with this release.',
 
   // --- Prefill/decode disaggregation ---
-  'models.form.pd.section': 'PD Disaggregation',
   'models.form.pd.enable': 'Enable',
   // Why the server derived no transport. Keyed by `PDModeUnresolvedCode`;
   // the server also sends English prose, which is rendered only when this
@@ -530,19 +885,9 @@ export default {
   'models.form.pd.unresolved.no_preferred_recipe':
     'Several recipes fit and none is marked preferred.',
   'models.form.pd.unresolved.thisEngine': 'this engine',
-  'models.form.pd.enable.off': 'Off',
-  'models.form.pd.enable.on': 'PD Disaggregation',
   'models.form.pd.enable.tips':
     'Splits prefill and decode onto separate instances, at the cost of one extra network hop and one KV transfer. Aggregated deployment is usually faster at low concurrency, with short prompts, or with a high prefix cache hit rate. Benchmark the aggregated deployment first.',
-  'models.form.pd.shape.mono': 'Aggregated',
-  'models.form.pd.shape.mono.tips':
-    'One instance runs both prefill and decode.',
-  'models.form.pd.shape.pd': 'PD Disaggregation',
-  'models.form.pd.shape.pd.tips':
-    'Prefill and decode run as separate roles, each with its own engine, parameters and replica count.',
-  'models.form.pd.shape.current': 'Current',
   'models.form.pd.mode': 'Transport',
-  'models.form.pd.mode.holder': 'Select a transport',
   'models.form.pd.mode.tips':
     'Every connection-state parameter - connector, ports, peer addresses - is derived from the selected mode. None of them is configured by hand.',
   'models.form.pd.mode.custom.tips':
@@ -564,6 +909,8 @@ export default {
     'PD disaggregation supports the vLLM and SGLang engines only. Other engines can still use it through the Custom mode.',
   'models.form.pd.disabled.schedule':
     'Scheduled scaling is not available for a PD deployment. Scale it through the per-role replica counts.',
+  'models.form.pd.igwStagePolicy':
+    'IGW uses --policy for both stages. Existing --prefill-policy and --decode-policy entries are ignored.',
   'models.form.pd.lora.cleared':
     'PD disaggregation and LoRA cannot currently be used together. LoRA has been disabled in this configuration; the change takes effect when you save.',
   'models.form.pd.scheduling.cleared':
@@ -585,29 +932,11 @@ export default {
   'models.form.roles.group.scheduling.tips':
     'Left alone, the scheduler decides which cards this role lands on, using the affinity set above.',
   'models.form.roles.group.cache': 'Shared KV cache',
-  'models.form.roles.group.settings': 'Group settings',
-  'models.form.roles.group.settings.tips': 'Apply to every role',
   'models.form.roles.replicas': 'Replicas',
-  'models.form.roles.router.command.auto.placeholder':
-    'Leave empty to use the selected backend or PD recipe command',
   'models.form.roles.router.command.custom.placeholder':
     'Enter a full Router command, or reuse the backend definition',
-  'models.form.roles.router.command.managed.tips':
-    'Leave empty to use the indicated command source. A full command overrides the backend entrypoint.',
   'models.form.roles.router.command.custom.tips':
     'Enter a full command or reuse the selected backend’s command.',
-  'models.form.roles.router.command.manual.tips':
-    'Enter a full Router command unless the backend or PD recipe provides one.',
-  'models.form.roles.router.command.source.role':
-    'Command source: this Router’s command',
-  'models.form.roles.router.command.source.backend_version':
-    'Command source: {backend} · {version} version command',
-  'models.form.roles.router.command.source.backend_default':
-    'Command source: {backend} default command',
-  'models.form.roles.router.command.source.recipe':
-    'Command source: PD recipe; the parent inference command is not inherited',
-  'models.form.roles.router.command.source.missing':
-    'No Router command available. Enter one or select a backend with a command.',
   'models.form.roles.router.command.priority':
     'Command priority: role → backend version → backend default → PD recipe. Inheriting deployment settings never inherits the parent inference command.',
   'models.form.roles.router.command.help': 'Template reference and examples',
@@ -649,7 +978,7 @@ export default {
     'Commands referencing P/D endpoints are rendered again and the Router restarts when members change. Static addresses require manual updates.',
   'models.form.roles.router.routeArgs': 'Route arguments',
   'models.form.roles.router.routeArgs.tips':
-    'The command line the router process starts with. Locked rows are rendered by GPUStack from where the group landed and cannot be edited.',
+    'Router startup arguments. Edit or remove prefilled values as needed. Placeholders are resolved at launch.',
   'models.form.roles.router.locality':
     'CPU only; placed automatically, as near this group’s prefill and decode as it fits',
   'models.form.roles.router.workerAllocation': 'Worker allocation',
@@ -658,13 +987,6 @@ export default {
     'Auto: among the workers the selector allows, prefer one already running this group’s prefill or decode. Manual: name one worker outright.',
   'models.form.roles.router.workerSelector.tips':
     'Narrows the candidates by label. Among those that match, the one nearest this group’s prefill and decode is still preferred.',
-  'models.form.roles.router.order.tips':
-    'The Router is created after Prefill and Decode are ready.',
-  'models.form.roles.router.custom.forced':
-    'The Custom PD mode derives no Router. Provide its image and start command.',
-  'models.form.roles.router.peers':
-    'Prefill and Decode instance addresses are injected by the system after deployment.',
-  'models.form.roles.cache.holder': 'Not used',
   'models.form.roles.cache.tips':
     'The connection method and priority order are derived by the system; no configuration needed.',
   'models.form.pd.mode.custom.confirm.title': 'Switch to Custom?',
@@ -679,8 +1001,6 @@ export default {
   'models.form.pd.mode.custom.confirm.ok': 'Disable Cache and Switch',
   'models.form.roles.cache.custom.conflict':
     'The Custom PD mode needs --kv-transfer-config in the engine parameters, so a cache service cannot also be selected.',
-  'models.form.roles.cache.param.conflict':
-    'Conflicts with the selected PD mode. Switch to the Custom mode, or remove --kv-transfer-config.',
   'models.state.pending': 'Pending',
   'models.state.partial': 'Partially ready',
   'models.state.running': 'Running',
@@ -736,38 +1056,20 @@ export default {
   'models.restart.failed': 'Failed to restart the model.',
   'models.stale.tag': 'Outdated',
   'models.pd.group.id': 'Group',
-  'models.form.pd.disabled.gpus':
-    'PD disaggregation needs at least 2 available GPUs (one Prefill, one Decode); the selected cluster has {count}.',
   'models.pd.ratio': 'Ratio',
-  'models.form.roles.router.entrypoint': 'Command',
-  'models.form.roles.router.connectionArgs': 'Connection arguments',
   'models.form.roles.managed': 'Managed by the system',
   'models.form.roles.managed.tips':
-    'Filled in by GPUStack from the PD mode and where the group is scheduled. Read-only, and there is no need to repeat any of it. Values in double braces are placeholders, replaced with the real addresses, ports and NIC at deployment.',
-  'models.form.roles.managed.mounts': 'Host mounts',
-  'models.form.roles.managed.locked':
-    'Locked rows are injected by the system and cannot be edited',
-  'models.form.roles.engine': 'Engine',
-  'models.form.roles.scheduling.managed':
-    'Placed by the scheduler using the affinity set above, with no node constraint of its own',
+    'Arguments and environment variables used to start this role. Edit or remove prefilled values as needed.',
   'models.form.roles.managed.params.tips':
-    "The arguments this role's engine starts with. Locked ones are injected by GPUStack from the PD mode; yours are appended after them.",
+    'Engine startup arguments. Edit or remove prefilled values as needed.',
   'models.form.roles.managed.env.tips':
-    "Environment variables set on this role's container. Locked ones are injected by GPUStack, mostly control-plane addresses and the NIC to use.",
+    'Environment variables for this role. Edit or remove prefilled values as needed.',
   'models.form.roles.env.mode': 'Role environment mode',
   'models.form.roles.env.merge': 'Inherit and override',
   'models.form.roles.env.replace': 'Use only role variables',
-  'models.form.roles.managed.mounts.tips':
-    'Host paths bind-mounted into the container. Only GPUStack can add one: these are host files the transport has to read that the accelerator runtime does not bring in by itself.',
   'models.form.roles.resources': 'Resources',
   'models.form.roles.resources.cpu': 'CPU (cores)',
   'models.form.roles.resources.memory': 'Memory (GiB)',
-  'models.form.roles.resources.tips':
-    'What the router container requests. Defaults to 2 cores and 2 GiB.',
-  'models.form.roles.router.health': 'Health check',
-  'models.form.roles.router.peerslabel': 'Peers',
-  'models.form.roles.router.image.tips':
-    'Leave empty to use the image derived from the selected PD mode. Set it only when that image does not contain the router binary — the command is still derived, so naming an image that carries it is the whole change.',
   'models.form.roles.cpuonly': 'CPU only',
 
   'models.form.gather.title': 'Topology Affinity',

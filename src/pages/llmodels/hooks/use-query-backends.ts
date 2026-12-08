@@ -59,12 +59,15 @@ export default function useQueryBackends() {
     try {
       const res = await queryBackendList(params);
       const list: BackendOption[] = res?.items?.map((item) => {
+        const name = item.backend_name;
         return {
           ..._.pick(item, [
             'enabled',
             'default_version',
             'default_command_version',
             'default_run_command',
+            'default_entrypoint',
+            'health_check_path',
             'backend_source',
             'is_built_in',
             'default_backend_param',
@@ -79,14 +82,15 @@ export default function useQueryBackends() {
           label:
             item.backend_name === backendOptionsMap.custom
               ? intl.formatMessage({ id: 'backend.custom' })
-              : item.backend_name,
+              : name,
           title:
             item.backend_name === backendOptionsMap.custom
               ? intl.formatMessage({ id: 'backend.custom' })
-              : item.backend_name.replace(/-custom$/, ''),
+              : name.replace(/-custom$/, ''),
           isBuiltIn: item.is_built_in,
           isLeaf: true,
-          versions: (item.versions || []).map((vItem, index) => ({
+          versions: (item.versions || []).map((vItem) => ({
+            ...vItem,
             label: vItem.version,
             value: vItem.version,
             is_deprecated: vItem.is_deprecated,
@@ -99,10 +103,8 @@ export default function useQueryBackends() {
 
       if (isCurrent && !isCurrent()) return;
       const groupList = groupByBackendSource(list);
-      setFlatBackendOptions(list);
+      setFlatBackendOptions(list || []);
       setBackendOptions(groupList);
-
-      console.log('Fetched backend options:', list, groupList);
 
       return list || [];
     } catch (error) {

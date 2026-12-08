@@ -42,8 +42,11 @@ mock.module('antd-style', {
       const styles = factory({
         css: (parts: TemplateStringsArray) => parts.join('')
       });
-      replicaCss = styles.pdReplicas.replaceAll('&', '.pd-replicas');
-      return () => ({ styles: { pdReplicas: 'pd-replicas' } });
+      replicaCss = styles.hideInlineEditor.replaceAll(
+        '&',
+        '.hide-inline-editor'
+      );
+      return () => ({ styles: { hideInlineEditor: 'hide-inline-editor' } });
     }
   }
 });
@@ -51,7 +54,9 @@ mock.module(new URL('../../../../atoms/system.ts', import.meta.url).href, {
   namedExports: { systemConfigAtom: atom({}) }
 });
 mock.module(new URL('../../../../config/index.ts', import.meta.url).href, {
-  namedExports: { StatusMaps: { inactive: 'inactive' } }
+  namedExports: {
+    StatusMaps: { inactive: 'inactive', transitioning: 'transitioning' }
+  }
 });
 mock.module(new URL('../../../../config/settings.ts', import.meta.url).href, {
   namedExports: { OPENAI_COMPATIBLE: 'v1', tableSorter: () => ({}) }
@@ -94,7 +99,10 @@ mock.module(new URL('../../config/button-actions.ts', import.meta.url).href, {
 mock.module(
   new URL('../../components/pd/pd-markers.tsx', import.meta.url).href,
   {
-    namedExports: { MarkerReasons: passChildren, markerTexts: () => [] }
+    namedExports: {
+      MarkerReasons: passChildren,
+      markerTexts: () => []
+    }
   }
 );
 mock.module(
@@ -161,6 +169,35 @@ test('PD rows hide the ordinary editor and retain the role editors', () => {
     assert.equal(
       dom.window.document.querySelectorAll('[data-role-editor]').length,
       roles?.length ?? 0
+    );
+  }
+});
+
+test('deleting rows hide the inline replica editor pencil and render pending delete status', () => {
+  const style = dom.window.document.createElement('style');
+  style.textContent = replicaCss;
+  dom.window.document.head.appendChild(style);
+  for (const roles of [null, [{ name: 'prefill' }, { name: 'decode' }]]) {
+    dom.window.document.body.innerHTML = renderToStaticMarkup(
+      createElement(ReplicaCell, {
+        record: {
+          replicas: 1,
+          roles,
+          deleted_at: '2026-01-01T00:00:00Z'
+        }
+      })
+    );
+    const ordinaryEditor = dom.window.document.querySelector(
+      '[data-ordinary-editor]'
+    )!;
+    assert.equal(dom.window.getComputedStyle(ordinaryEditor).display, 'none');
+    assert.equal(
+      dom.window.document.querySelectorAll('[data-role-editor]').length,
+      0
+    );
+    assert.match(
+      dom.window.document.body.textContent || '',
+      /models\.table\.delete\.pending/
     );
   }
 });

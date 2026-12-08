@@ -39,3 +39,9 @@ export const getStopUpdate = (record: DeploymentLifecycle) =>
         scaling_schedule: { ...record.scaling_schedule, paused: true }
       }
     : { replicas: 0 };
+
+export const shouldRefreshPDListStatus = (changes?: Record<string, unknown>) =>
+  !!changes &&
+  ('pd_revision_state' in changes ||
+    'disaggregation' in changes ||
+    'stale' in changes);

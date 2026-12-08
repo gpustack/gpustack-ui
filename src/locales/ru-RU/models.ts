@@ -1,4 +1,356 @@
 export default {
+  'models.table.loadFailed': 'Не удалось загрузить развертывания.',
+  'models.table.resourcesLoadFailed':
+    'Не удалось загрузить кластеры или воркеры.',
+  'models.table.resourcesForbidden':
+    'У вас нет доступа к кластерам или воркерам.',
+  'models.table.delete.pending': 'Удаляется',
+  'models.form.pd.preview.startup': 'Конфигурация запуска',
+  'models.form.pd.preview.recipeConnector': 'Коннектор рецепта',
+  'models.form.pd.preview.routerCommandSource':
+    'Источник команды маршрутизатора',
+  'models.form.pd.preview.recipeMembership': 'Управление составом по рецепту',
+  'models.form.pd.preview.source.role': 'Переопределение роли',
+  'models.form.pd.preview.source.backend_version': 'Версия бэкенда',
+  'models.form.pd.preview.source.backend_default':
+    'Значение бэкенда по умолчанию',
+  'models.form.pd.preview.source.recipe': 'Рецепт PD',
+  'models.form.pd.preview.source.image_entrypoint': 'Точка входа образа',
+  'models.form.pd.preview.membership.dynamic': 'Динамическое обновление',
+  'models.form.pd.preview.membership.restart': 'Перезапуск при смене состава',
+  'models.form.pd.preview.membership.manual': 'Ручное обновление',
+  'models.form.pd.preview.savedRevisionChanged':
+    'Сохранена более новая ревизия развёртывания. Откройте редактор заново и проверьте её перед сохранением.',
+  'models.form.pd.preview.conductorIncluded': 'Включён',
+  'models.form.pd.preview.conductorAbsent': 'Не включён',
+  'models.form.pd.preview.detailsTitle': 'Детали плана PD',
+  'models.form.pd.preview.runtime': 'Компоненты запуска',
+  'models.form.pd.preview.launchCommand': 'Предпросмотр команды запуска',
+  'models.form.pd.preview.launchCommandNote':
+    'IP-адреса, порты, путь к модели и определяемый планировщиком параллелизм назначаются при запуске и здесь не отображаются.',
+  'models.form.pd.preview.checks': 'Проверки совместимости',
+  'models.form.pd.preview.checking': 'Проверка совместимости…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    'В выбранном рецепте маршрутизация по событиям KV недоступна.',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    'Для выбранного транспорта и набора ролей маршрутизация по событиям KV недоступна.',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'Образ Prefill должен публиковать события KV и предоставлять адрес подписки. Выберите подходящий образ на вкладке Prefill.',
+  'models.form.pd.preview.kvEventsHelp':
+    'Перед включением можно проверить изменения Router и дополнительные службы.',
+  'models.form.pd.preview.kvEventsProposalRouterAndConductor':
+    'Текущий {fromRouter} не поддерживает маршрутизацию по событиям KV в этой среде. После подтверждения Router переключится на {toRouter} и будет добавлен сервис KV Conductor для отслеживания расположения кэша Prefill.',
+  'models.form.pd.preview.kvEventsProposalRouterSwitch':
+    'Текущий {fromRouter} не поддерживает маршрутизацию по событиям KV в этой среде. После подтверждения Router переключится на {toRouter}.',
+  'models.form.pd.preview.kvEventsProposalConductorOnly':
+    'После подтверждения будет добавлен сервис KV Conductor для отслеживания расположения кэша Prefill при маршрутизации по событиям KV.',
+  'models.form.pd.preview.kvEventsProposalRouterVersion':
+    'После подтверждения версия Router будет автоматически обновлена до совместимой с маршрутизацией по событиям KV.',
+  'models.form.pd.bindingRequired': 'Для сохранения нужен совместимый план PD.',
+  'models.form.pd.recipeDefault': 'Рецепт',
+  'models.form.pd.backendDefault': 'Значение бэкенда по умолчанию',
+  'models.form.pd.userValue': 'Переопределение пользователя',
+  'models.form.pd.preview.title': 'Оценка конфигурации',
+  'models.form.pd.preview.satisfied': 'Совместимо',
+  'models.form.pd.preview.reviewWarning': 'Есть риски, проверьте конфигурацию',
+  'models.form.pd.preview.unresolvable': 'Не удалось сформировать конфигурацию',
+  'models.form.pd.preview.mismatch': 'Конфликты конфигурации',
+  'models.form.pd.preview.needs_confirmation': 'Требуется проверка',
+  'models.form.pd.preview.versionUnconfirmed':
+    'Используется пользовательский образ, возможна несовместимость. Проверьте конфигурацию.',
+  'models.form.pd.preview.versionUnverifiedRange':
+    'Выбранная версия выходит за пределы проверенного диапазона и может быть несовместима. Проверьте конфигурацию.',
+  'models.form.pd.preview.sglangEventsEngineUnverified':
+    'Маршрутизация по событиям KV в SGLang проверена только на официальных образах SGLang Runner. Проверьте конфигурацию.',
+  'models.form.pd.preview.setting.backend': 'Бэкенд',
+  'models.form.pd.preview.setting.backend_version': 'Версия бэкенда',
+  'models.form.pd.preview.setting.image_name': 'Образ',
+  'models.form.pd.preview.setting.run_command': 'Команда запуска',
+  'models.form.pd.preview.setting.backend_parameters': 'Параметры бэкенда',
+  'models.form.pd.preview.setting.env': 'Переменные окружения',
+  'models.form.pd.preview.setting.features': 'Функции',
+  'models.form.pd.preview.reason.versionMismatch':
+    'Версия {version} не соответствует требованию ({constraint}) и может работать некорректно. Проверьте конфигурацию.',
+  'models.form.pd.preview.reason.versionMismatchGeneric':
+    'Выбранная версия не соответствует требованиям рецепта. Проверьте конфигурацию.',
+  'models.form.pd.preview.reason.versionUnverifiedRangeDetail':
+    'Версия {version} выходит за пределы проверенного диапазона ({constraint}) и может быть несовместима. Проверьте конфигурацию.',
+  'models.form.pd.preview.reason.requiredImageManifestMismatch':
+    'Для этого рецепта требуется проверенный манифест образа ({manifest}).',
+  'models.form.pd.preview.reason.requiredImageManifestMismatchGeneric':
+    'Для этого рецепта требуется проверенный манифест образа.',
+  'models.form.pd.preview.reason.imageInputUnconfirmed':
+    'Убедитесь, что модель поддерживает ввод изображений для E/P/D.',
+  'models.form.pd.preview.reason.featureUnavailable':
+    'В этом рецепте недоступны функции: {features}.',
+  'models.form.pd.preview.reason.featureUnavailableGeneric':
+    'Выбранные функции недоступны в этом рецепте.',
+  'models.form.pd.preview.reason.backendMismatch':
+    'Выбранный движок не поддерживает этот транспорт.',
+  'models.form.pd.preview.reason.imageUnresolved':
+    'Не удалось определить образ для этой роли.',
+  'models.form.pd.preview.reason.imageIdentityUnconfirmed':
+    'Ссылка на образ не имеет подтверждённого дайджеста манифеста.',
+  'models.form.pd.preview.reason.sglangGatewayCliUnconfirmed':
+    'Не удалось автоматически проверить параметры CLI для SGLang Model Gateway.',
+  'models.form.pd.preview.reason.routerBundleUnconfirmed':
+    'Не удалось автоматически проверить точку входа и параметры CLI для Router.',
+  'models.form.pd.preview.reason.connectorDependencyMissing':
+    'В образе отсутствует обязательный пакет {transport}.',
+  'models.form.pd.preview.reason.connectorDependencyMissingGeneric':
+    'В образе отсутствует обязательный транспортный пакет.',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmed':
+    'Убедитесь, что образ содержит пакет {transport}.',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmedGeneric':
+    'Убедитесь, что образ содержит требуемый транспортный пакет.',
+  'models.form.pd.preview.reason.routerKvEventsDiscoveryUnsupported':
+    'Версия Router {version} не поддерживает протокол обнаружения маршрутизации событий KV.',
+  'models.form.pd.preview.reason.vllmKvEventsPrefillVersionRequired':
+    'Для Router {router} с маршрутизацией событий KV требуется образ Prefill с vLLM 0.31.0 или новее.',
+  'models.form.pd.preview.reason.featureCapabilityUnavailable':
+    'Для функции «{feature}» не хватает возможностей образа: {capabilities}.',
+  'models.form.pd.preview.reason.featureCapabilityUnavailableGeneric':
+    'В образе отсутствуют возможности, необходимые для этой функции.',
+  'models.form.pd.preview.reason.pdRequired':
+    'Выберите транспорт PD перед оценкой развёртывания.',
+  'models.form.pd.preview.reason.recipeUnavailable':
+    'Нет опубликованного рецепта для выбранных ролей разделения.',
+  'models.form.pd.preview.reason.vendorMismatch':
+    'Доступные производители ускорителей не соответствуют выбранному транспорту.',
+  'models.form.pd.preview.reason.multipleVendors':
+    'Выберите одного производителя ускорителей для группы.',
+  'models.form.pd.preview.reason.conductorWorkerUnconfirmed':
+    'В выбранном размещении нет готового воркера с маршрутизируемым IPv4-адресом и поддержкой среды KV Conductor.',
+  'models.form.pd.preview.reason.workerUnconfirmed':
+    'В выбранном размещении нет готового воркера с поддержкой среды выполнения PD-плана.',
+  'models.form.pd.preview.reason.motorEventsEngineRequirement':
+    'Для маршрутизации событий KV Motor требуется официальный образ vLLM-Ascend {requirement} Runner.',
+  'models.form.pd.preview.reason.motorEventsEnginePlatform':
+    'Для маршрутизации событий KV Motor требуется совместимый образ vLLM-Ascend Runner. Проверьте конфигурацию.',
+  'models.form.pd.preview.reason.motorEventsEngineVersion':
+    'Для маршрутизации событий KV Motor требуется vLLM-Ascend {requirement} (текущая: {version}). Проверьте конфигурацию.',
+  'models.form.pd.preview.reason.motorEventsEngineVersionUnconfirmed':
+    'Не удалось подтвердить, что версия vLLM-Ascend соответствует {requirement} для маршрутизации событий KV Motor.',
+  'models.form.pd.preview.reason.motorEventsEngineUnverified':
+    'Маршрутизация событий KV Motor проверена только на официальных образах vLLM-Ascend Runner. Проверьте конфигурацию.',
+  'models.form.pd.preview.reason.conductorFeatureCustomTransport':
+    'Использование KV Conductor с пользовательским транспортом требует MindIE-Motor в качестве Router.',
+  'models.form.pd.preview.reason.conductorFeatureRequired':
+    'Для KV Conductor требуется MindIE-Motor с включённой маршрутизацией событий KV.',
+  'models.form.pd.preview.reason.motorEventsEngineSettingsUnsupported':
+    'Для маршрутизации событий KV Motor требуется префиксное кэширование и токенизатор развёртывания.',
+  'models.form.pd.preview.reason.routerBundlePlatformMismatch':
+    'Не найден воркер, совместимый со встроенным образом Router.',
+  'models.form.pd.preview.reason.routerImagePlatformMismatch':
+    'Выбранный образ Router несовместим с архитектурой целевого воркера.',
+  'models.form.pd.preview.reason.multipleArtifacts':
+    'Этой роли соответствует несколько образов Runner; сузьте размещение на воркерах.',
+  'models.form.pd.preview.reason.bundledRouterVersionNotFound':
+    'Встроенная версия Router {version} недоступна.',
+  'models.form.pd.preview.reason.versionNotFound':
+    'Версия {version} недоступна для этой роли.',
+  'models.form.pd.preview.reason.versionNotFoundGeneric':
+    'Выбранная версия недоступна для этой роли.',
+  'models.form.pd.preview.reason.portConflict':
+    'Именованный порт {port} конфликтует с другим объявлением.',
+  'models.form.pd.preview.reason.portConflictGeneric':
+    'Именованный порт конфликтует с другим объявлением.',
+  'models.form.pd.preview.reason.unsupportedPortScope':
+    'Именованный порт {port} должен иметь область действия экземпляра.',
+  'models.form.pd.preview.reason.unsupportedPortScopeGeneric':
+    'Именованный порт должен иметь область действия экземпляра.',
+  'models.form.pd.preview.reason.invalidConnectorOverrideKey':
+    'Сохраните {key}={value} для этого транспорта и роли.',
+  'models.form.pd.preview.reason.invalidConnectorOverride':
+    'Укажите ровно один JSON-объект --kv-transfer-config для этой роли.',
+  'models.form.pd.preview.reason.imageAndVersion':
+    'Нельзя одновременно указывать пользовательский образ и фиксировать версию бэкенда.',
+  'models.form.pd.preview.reason.vllmEventsManagedCommandRequired':
+    'Маршрутизация событий KV vLLM требует управляемую команду Prefill для публикации метаданных кэша.',
+  'models.form.pd.preview.reason.vllmEventsEnvUnsupported':
+    'Маршрутизация событий KV vLLM требует полные хэши событий SHA-256 и стандартное начальное значение хэша.',
+  'models.form.pd.preview.reason.vllmEventsConfigUnsupported':
+    'Сохраните издатель KV, активную конечную точку, конечную точку воспроизведения и тему из рецепта.',
+  'models.form.pd.preview.reason.vllmEventsParamsUnsupported':
+    'Маршрутизация событий KV vLLM требует масштабирование Prefill, метрики и кэширование sha256_cbor.',
+  'models.form.pd.preview.reason.sglangEventsTokenizerMismatch':
+    'Маршрутизация событий KV SGLang требует токенизатор развёртывания и кэш Radix.',
+  'models.form.pd.preview.reason.routerEntrypointUnverified':
+    'Образ не содержит проверенных сведений о точке входа и CLI-возможностях Router.',
+  'models.form.pd.preview.reason.routerCommandConflict':
+    'Базовая команда Router конфликтует с параметром {flag}.',
+  'models.form.pd.preview.reason.routerCommandConflictGeneric':
+    'Базовая команда Router конфликтует с обязательным параметром.',
+  'models.form.pd.preview.reason.unknownPort':
+    'Команда Router ссылается на необъявленный порт {port}.',
+  'models.form.pd.preview.reason.unknownPortGeneric':
+    'Команда Router ссылается на необъявленный порт.',
+  'models.form.pd.preview.reason.routerIncompatible':
+    'Выбранный Router не объявляет совместимость с {router}.',
+  'models.form.pd.preview.reason.routerIncompatibleGeneric':
+    'Выбранный Router несовместим с этим транспортом.',
+  'models.form.pd.preview.reason.motorRouterCommandExecutable':
+    'Команда запуска Motor Router должна начинаться с исполняемого файла.',
+  'models.form.pd.preview.reason.motorCommandManaged':
+    'Motor Coordinator использует управляемую конфигурацию и команду запуска.',
+  'models.form.pd.preview.reason.managedRouterCommandOverride':
+    'Полная команда Router поддерживается только для пользовательского транспорта.',
+  'models.form.pd.preview.reason.routerImageRequired':
+    'Для MindIE-Motor Router в пользовательском транспорте необходимо указать имя образа.',
+  'models.form.pd.preview.reason.motorArtifactUnverified':
+    'Для Motor требуется проверенный образ Coordinator. Проверьте конфигурацию.',
+  'models.form.pd.preview.reason.routerCommandRequired':
+    'Для пользовательского транспорта требуется команда запуска Router.',
+  'models.form.pd.preview.reason.sglangRouterBundleUnverified':
+    'Нативный SGLang Router требует проверенный исполняемый файл.',
+  'models.form.pd.preview.reason.routerKvEventsUnverified':
+    'Для маршрутизации событий KV требуется проверенный нативный исполняемый файл vLLM Router.',
+  'models.form.pd.preview.reason.epdNativeRouterRequired':
+    'Для E/P/D требуется проверенный нативный vLLM Router с поддержкой --epd-config.',
+  'models.form.pd.preview.reason.sglangGatewayMissing':
+    'Используйте опубликованный образ, содержащий SGLang Model Gateway.',
+  'models.form.pd.preview.reason.conductorImageInvalid':
+    'Для KV Conductor с пользовательским бэкендом требуется указать имя образа.',
+  'models.form.pd.preview.reason.conductorBindingManagedFlag':
+    'Параметр {flag} для KV Conductor должен использовать {expected}.',
+  'models.form.pd.preview.reason.conductorBindingManagedPort':
+    'Порт KV Conductor назначается GPUStack автоматически.',
+  'models.form.pd.preview.reason.conductorArgumentUnsupported':
+    'Встроенный KV Conductor не поддерживает параметр {flag}.',
+  'models.form.pd.preview.reason.conductorArgumentUnsupportedGeneric':
+    'Встроенный KV Conductor не поддерживает этот параметр.',
+  'models.form.pd.preview.reason.conductorArgumentOptionPrefix':
+    'Параметры KV Conductor должны начинаться с флага опции.',
+  'models.form.pd.preview.reason.conductorArgumentLiteral':
+    'Аргументы KV Conductor должны использовать литеральные значения.',
+  'models.form.pd.preview.reason.conductorArgumentPlaceholders':
+    "В шаблонах команды KV Conductor поддерживаются только '{{worker_ip}}' и '{{port}}'.",
+  'models.form.pd.preview.reason.conductorArgumentPositiveInt':
+    'Для параметра {flag} KV Conductor требуется одно положительное целое число.',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailable':
+    'Нет совместимого опубликованного образа для {router}.',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailableGeneric':
+    'Нет совместимого опубликованного образа Router.',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailable':
+    'Нет опубликованного отдельного образа для {router}.',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailableGeneric':
+    'Нет опубликованного отдельного образа Router.',
+  'models.form.pd.preview.reason.routerCatalogImageMultiple':
+    'Для {router} подходит несколько опубликованных образов. Сузьте размещение Worker или укажите версию.',
+  'models.form.pd.preview.reason.routerCatalogImageMultipleGeneric':
+    'Подходит несколько опубликованных образов Router. Сузьте размещение Worker или укажите версию.',
+  'models.form.pd.preview.reason.routerCommandParseError':
+    'Недопустимая команда запуска Router: {detail}',
+  'models.form.pd.preview.reason.conductorCatalogImageUnavailable':
+    'Нет совместимого опубликованного образа для KV Conductor.',
+  'models.form.pd.preview.reason.conductorCatalogImageNotPublished':
+    'Нет опубликованного образа для KV Conductor.',
+  'models.form.pd.preview.reason.conductorCatalogImageMultiple':
+    'Для KV Conductor подходит несколько опубликованных образов. Сузьте размещение Worker или укажите версию.',
+  'models.form.pd.preview.reason.conductorVersionUnsupported':
+    'KV Conductor наследует версию от MindIE-Motor и не поддерживает отдельную версию бэкенда.',
+  'models.form.pd.preview.reason.conductorBackendUnsupported':
+    'KV Conductor наследует бэкенд от MindIE-Motor и не принимает отдельный бэкенд.',
+  'models.form.pd.preview.reason.conductorImageBlank':
+    'Имя образа KV Conductor не может быть пустым.',
+  'models.form.pd.preview.reason.conductorImageRouterRequired':
+    'Для запуска KV Conductor требуется образ MindIE-Motor Router.',
+  'models.form.pd.preview.reason.conductorImageUnavailable':
+    'Для KV Conductor требуется определенный образ MindIE-Motor или явное имя образа.',
+  'models.form.pd.preview.reason.conductorCommandExecutableRequired':
+    'Команда запуска KV Conductor должна начинаться с исполняемого файла.',
+  'models.form.pd.preview.reason.conductorCommandParseError':
+    'Недопустимая команда KV Conductor: {detail}',
+  'models.form.pd.preview.reason.conductorEnvInvalid':
+    "Переменные среды KV Conductor поддерживают только литералы или '{{worker_ip}}'/'{{port}}' и не могут переопределять изоляцию CPU.",
+  'models.form.pd.preview.reason.invalidGpuSelector':
+    'Недопустимый селектор GPU: {detail}',
+  'models.form.pd.preview.reason.invalidGpuSelectorGeneric':
+    'Недопустимый селектор GPU.',
+  'models.form.pd.preview.reason.epdRequiresTopology':
+    'Для роли Encoder требуется топология E/P/D.',
+  'models.form.pd.preview.reason.epdRequiresEncoder':
+    'Для E/P/D требуется одна роль Encoder.',
+  'models.form.pd.preview.reason.epdRequiresRouter':
+    'Для E/P/D требуется роль Router.',
+  'models.form.pd.preview.reason.epdNoRecipe':
+    'Для транспорта «{mode}» нет опубликованного рецепта E/P/D.',
+  'models.form.pd.preview.reason.encoderUnsupportedFeatures':
+    'Encoder не поддерживает расширенный KV-кэш и спекулятивное декодирование.',
+  'models.form.pd.preview.reason.disaggregationLoraUnsupported':
+    'Разделенное развертывание PD не поддерживает адаптеры LoRA.',
+  'models.form.pd.preview.reason.disaggregationScheduledScalingUnsupported':
+    'Масштабирование по расписанию не поддерживается для разделенного развертывания PD.',
+  'models.form.pd.preview.reason.sglangRouterFamilyPinUnsupported':
+    'Выберите конкретный компонент SGLang Router, чтобы зафиксировать его версию.',
+  'models.form.pd.preview.reason.routerSingleReplica':
+    'Роль Router должна иметь ровно 1 реплику.',
+  'models.form.pd.preview.reason.conductorSingleReplica':
+    'Роль KV Conductor должна иметь ровно 1 реплику.',
+  'models.form.pd.preview.reason.conductorCpuOnly':
+    'KV Conductor использует только CPU и не поддерживает параметры GPU или движка модели.',
+  'models.form.pd.preview.reason.customCacheUnsupported':
+    'Пользовательский режим PD нельзя использовать вместе с управляемым GPUStack расширенным KV-кэшем.',
+  'models.form.pd.preview.reason.igwGlobalPolicy':
+    'vLLM Router с --enable-igw использует глобальную политику маршрутизации. Замените {flags} на --policy.',
+  'models.form.pd.preview.reason.backendCannotDisaggregate':
+    'Бэкенд {backends} не поддерживает разделение PD.',
+  'models.form.pd.preview.reason.roleBackendModeMismatch':
+    'Роль «{role}» использует бэкенд «{backend}», несовместимый с режимом PD «{mode}».',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': 'Команда бэкенда',
+  'models.form.pd.platformBinding': 'Привязка платформы',
+  'models.form.pd.restoreDefault': 'Восстановить значение {key}',
+  'models.form.pd.runnerImage': 'Входит в Runner',
+  'models.form.pd.imageSource.runner': 'Runner',
+  'models.form.pd.imageSource.roleCatalog': 'Каталог ролей',
+  'models.form.pd.imageSource.standalone': 'Отдельный образ',
+  'models.form.pd.imageSource.backendVersion': 'Версия бэкенда',
+  'models.form.pd.imageSource.backendDefault': 'По умолчанию для бэкенда',
+  'models.form.pd.imageSource.custom': 'Пользовательский',
+  'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
+  'models.form.pd.preview.topology': 'Роли разделения',
+  'models.form.pd.preview.kvEvents': 'Маршрутизация по событиям KV',
+  'models.form.pd.preview.epdUnavailable':
+    'Для этого транспорта нет опубликованного рецепта E/P/D.',
+  'models.form.pd.preview.epdImageUnsupported':
+    'Автопроверка показывает, что модель может не поддерживать входные изображения, необходимые для E/P/D.',
+  'models.form.pd.preview.epdRequirements':
+    'Используйте модель, которая принимает изображения.',
+  'models.form.pd.preview.legacy':
+    'Этот сервер предлагает только варианты транспорта.',
+  'models.form.pd.preview.failed':
+    'Проверка совместимости не удалась. Повторите попытку.',
+  'models.form.pd.preview.standaloneImage': 'Отдельный образ',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    'Выберите совместимого воркера для этой роли. В автоматическом режиме можно задать метки воркеров.',
+  'models.form.roles.conductor.description':
+    'GPUStack запускает этот сервис на CPU. Он отслеживает расположение KV-кэша Prefill для MindIE-Motor.',
+  'models.form.roles.conductor.imageSource': 'Источник образа',
+  'models.form.roles.conductor.imageAuto':
+    'Использовать образ MindIE-Motor (Авто)',
+  'models.form.roles.conductor.imageAutoHint':
+    'Автоматически использует образ MindIE-Motor.',
+  'models.form.roles.conductor.customImage': 'Пользовательский образ',
+  'models.form.roles.conductor.runCommand.placeholder':
+    "Оставьте пустым для точки входа по умолчанию; '{{'worker_ip'}}' и '{{'port'}}' необязательны (добавляются автоматически, если не указаны)",
+  'models.form.roles.conductor.runCommand.tips':
+    "Необязательно. Оставьте пустым для команды запуска KV Conductor по умолчанию. Шаблоны '{{'worker_ip'}}' и '{{'port'}}' можно указать явно или опустить — GPUStack добавит их автоматически.",
+  'models.form.roles.router.type': 'Тип Router',
+  'models.form.roles.router.imageSource': 'Источник образа',
+  'models.form.roles.router.imageAuto': 'Авто',
+  'models.form.roles.router.customImage': 'Пользовательский образ',
+  'models.form.roles.router.imageAutoHint':
+    'Образ определяется автоматически по выбранному режиму PD.',
+  'models.form.roles.router.command.customImage.placeholder':
+    'Оставьте пустым для точки входа Router по умолчанию или введите команду для переопределения',
+  'models.form.roles.router.command.customImage.tips':
+    'Необязательно. Оставьте пустым для точки входа по умолчанию для этого типа Router или введите команду для переопределения.',
+  'models.form.roles.router.command.motor.placeholder':
+    'Оставьте пустым для запуска python3 -m motor.coordinator.main',
+  'models.form.roles.router.command.motor.tips':
+    'Необязательно. Оставьте пустым для точки входа MindIE-Motor Coordinator по умолчанию; GPUStack по-прежнему управляет coordinator.json.',
   'models.instance.workloads.state.pending': 'В ожидании',
   'models.instance.workloads.state.running': 'Выполняется',
   'models.instance.workloads.state.stopped': 'Остановлено',
@@ -76,9 +428,15 @@ export default {
   'models.import.action.create': 'Создать',
   'models.import.action.update': 'Обновить',
   'models.import.action.unchanged': 'Без изменений',
+  'models.import.yaml.revalidate': 'Проверить снова',
   'models.import.changes': 'Изменений: {count}',
   'models.import.blocked':
     'Нельзя импортировать развёртываний: {count}. Исправьте их, чтобы продолжить.',
+  'models.import.pd.unresolved':
+    'Перед импортом разрешите планы развёртывания PD.',
+  'models.import.pd.title': 'Подтвердите планы развёртывания PD',
+  'models.import.pd.confirm':
+    'При импорте будут сохранены проверенные планы ниже.',
   'models.import.overwrite.title': 'Подтвердите импорт',
   'models.import.overwrite.confirm':
     'Следующие существующие развёртывания ({count}) будут полностью заменены содержимым файла. Настройки, которых нет в файле, вернутся к значениям по умолчанию.',
@@ -161,6 +519,9 @@ export default {
   'models.table.acrossworker': 'Распределение по Worker',
   'models.table.cpuoffload': 'CPU оффлоуд',
   'models.table.layers': 'Слои',
+  'models.form.backendSwitch.title': 'Изменить бэкенд вывода?',
+  'models.form.backendSwitch.description':
+    'При смене бэкенда параметры, пользовательский образ и команда запуска сбрасываются. Переменные окружения могут быть заменены значениями нового бэкенда по умолчанию.',
   'models.form.backend': 'Бэкенд',
   'models.form.backend_parameters': 'Параметры бэкенда',
   'models.instance.params.configured': 'Задано пользователем',
@@ -261,6 +622,7 @@ export default {
   'models.form.restart.onerror.tips':
     'При возникновении ошибки система автоматически попытается перезапуститься.',
   'models.form.check.params': 'Проверка конфигурации...',
+  'models.form.check.pdResourceEstimate': 'Оценка ресурсов',
   'models.form.check.passed': 'Проверка совместимости пройдена',
   'models.form.check.claims':
     'Модель требует примерно {vram} VRAM и {ram} RAM.',
@@ -522,7 +884,6 @@ export default {
     'Использует каталог, публикуемый GPUStack, в дополнение к каталогу из этого выпуска.',
 
   // --- Prefill/decode disaggregation ---
-  'models.form.pd.section': 'Настройки разделения PD',
   'models.form.pd.enable': 'Включить',
   // Why the server derived no transport. Keyed by `PDModeUnresolvedCode`;
   // the server also sends English prose, which is rendered only when this
@@ -538,19 +899,9 @@ export default {
   'models.form.pd.unresolved.no_preferred_recipe':
     'Подходит несколько схем, но ни одна не помечена как предпочтительная.',
   'models.form.pd.unresolved.thisEngine': 'этот движок',
-  'models.form.pd.enable.off': 'Выключено',
-  'models.form.pd.enable.on': 'Разделение PD',
   'models.form.pd.enable.tips':
     'Разделяет Prefill и Decode по разным экземплярам за счёт дополнительного сетевого перехода и одной передачи KV. При небольшом числе одновременных запросов, коротких промптах или высокой доле попаданий в префиксный кеш агрегированное развёртывание обычно быстрее. Сначала проведите бенчмарк агрегированного развёртывания.',
-  'models.form.pd.shape.mono': 'Агрегированное развёртывание',
-  'models.form.pd.shape.mono.tips':
-    'Один экземпляр выполняет и Prefill, и Decode.',
-  'models.form.pd.shape.pd': 'Разделение PD',
-  'models.form.pd.shape.pd.tips':
-    'Prefill и Decode работают как отдельные роли, каждая со своим движком, параметрами и числом реплик.',
-  'models.form.pd.shape.current': 'Текущее',
   'models.form.pd.mode': 'Транспорт',
-  'models.form.pd.mode.holder': 'Выберите транспорт',
   'models.form.pd.mode.tips':
     'Все параметры соединения - connector, порты, адреса узлов - выводятся из выбранного режима и не задаются вручную.',
   'models.form.pd.mode.custom.tips':
@@ -572,6 +923,8 @@ export default {
     'Разделение PD поддерживается только движками vLLM и SGLang. Остальные доступны через режим «Пользовательский».',
   'models.form.pd.disabled.schedule':
     'Плановое масштабирование недоступно для развёртывания PD. Меняйте число реплик по ролям.',
+  'models.form.pd.igwStagePolicy':
+    'IGW использует --policy на обоих этапах. Текущие параметры --prefill-policy и --decode-policy игнорируются.',
   'models.form.pd.lora.cleared':
     'Разделение PD и LoRA пока нельзя использовать одновременно. LoRA отключена в этой конфигурации; изменение вступит в силу после сохранения.',
   'models.form.pd.scheduling.cleared':
@@ -593,29 +946,11 @@ export default {
   'models.form.roles.group.scheduling.tips':
     'Если не менять, планировщик сам выберет карты, опираясь на заданную выше топологическую близость.',
   'models.form.roles.group.cache': 'Общий кэш KV',
-  'models.form.roles.group.settings': 'Настройки группы',
-  'models.form.roles.group.settings.tips': 'Применяются ко всем ролям',
   'models.form.roles.replicas': 'Реплики',
-  'models.form.roles.router.command.auto.placeholder':
-    'Пустое поле использует команду бэкенда или схемы PD',
   'models.form.roles.router.command.custom.placeholder':
     'Введите полную команду Router или используйте определение бэкенда',
-  'models.form.roles.router.command.managed.tips':
-    'Пустое поле использует указанный источник. Полная команда заменяет entrypoint бэкенда.',
   'models.form.roles.router.command.custom.tips':
     'Введите полную команду или используйте команду выбранного бэкенда.',
-  'models.form.roles.router.command.manual.tips':
-    'Введите полную команду Router, если бэкенд или схема PD её не предоставляет.',
-  'models.form.roles.router.command.source.role':
-    'Источник команды: команда этого Router',
-  'models.form.roles.router.command.source.backend_version':
-    'Источник команды: версия {backend} · {version}',
-  'models.form.roles.router.command.source.backend_default':
-    'Источник команды: команда по умолчанию {backend}',
-  'models.form.roles.router.command.source.recipe':
-    'Источник команды: схема PD; команда инференса родителя не наследуется',
-  'models.form.roles.router.command.source.missing':
-    'Команда Router отсутствует. Введите её или выберите бэкенд с командой.',
   'models.form.roles.router.command.priority':
     'Приоритет: роль → версия бэкенда → команда бэкенда по умолчанию → схема PD. Команда инференса родителя не наследуется.',
   'models.form.roles.router.command.help': 'Переменные и примеры шаблонов',
@@ -657,7 +992,7 @@ export default {
     'Команды со ссылками на P/D заново формируются и перезапускают Router при изменении участников. Статические адреса обновляются вручную.',
   'models.form.roles.router.routeArgs': 'Аргументы маршрутизации',
   'models.form.roles.router.routeArgs.tips':
-    'Командная строка запуска процесса маршрутизатора. Строки с замком формирует GPUStack на основе размещения группы; редактировать их нельзя.',
+    'Аргументы запуска маршрутизатора. Предзаполненные значения можно изменить или удалить. Заполнители подставляются при запуске.',
   'models.form.roles.router.locality':
     'Только CPU; размещается автоматически, по возможности рядом с Prefill и Decode этой группы',
   'models.form.roles.router.workerAllocation': 'Назначение Worker',
@@ -666,13 +1001,6 @@ export default {
     'Автоматически: среди Worker, прошедших селектор, предпочитается тот, где уже работает Prefill или Decode этой группы. Вручную: указать Worker напрямую.',
   'models.form.roles.router.workerSelector.tips':
     'Сужает список кандидатов по меткам. Среди подходящих по-прежнему предпочитается ближайший к Prefill и Decode этой группы.',
-  'models.form.roles.router.order.tips':
-    'Маршрутизатор создаётся после готовности Prefill и Decode.',
-  'models.form.roles.router.custom.forced':
-    'В пользовательском режиме PD маршрутизатор не определяется автоматически. Укажите его образ и команду запуска.',
-  'models.form.roles.router.peers':
-    'Адреса экземпляров Prefill / Decode подставляются системой после развёртывания.',
-  'models.form.roles.cache.holder': 'Не используется',
   'models.form.roles.cache.tips':
     'Способ подключения и порядок приоритета выводятся системой; настройка не требуется.',
   'models.form.pd.mode.custom.confirm.title':
@@ -688,8 +1016,6 @@ export default {
   'models.form.pd.mode.custom.confirm.ok': 'Отключить кэш и переключить',
   'models.form.roles.cache.custom.conflict':
     'В пользовательском режиме нужен --kv-transfer-config в параметрах движка, поэтому кэш-сервис выбрать нельзя.',
-  'models.form.roles.cache.param.conflict':
-    'Конфликтует с выбранным режимом PD. Переключитесь на «Пользовательский» или удалите --kv-transfer-config.',
   'models.state.pending': 'Ожидание',
   'models.state.partial': 'Частично готово',
   'models.state.running': 'Работает',
@@ -745,39 +1071,20 @@ export default {
   'models.restart.failed': 'Не удалось перезапустить модель.',
   'models.stale.tag': 'Устарело',
   'models.pd.group.id': 'Группа',
-  'models.form.pd.disabled.gpus':
-    'Для разделения PD нужно не менее 2 доступных GPU (один Prefill, один Decode); в выбранном кластере доступно {count}.',
   'models.pd.ratio': 'Соотношение',
-  'models.form.roles.router.entrypoint': 'Команда запуска',
-  'models.form.roles.router.connectionArgs':
-    'Параметры подключения (задаёт GPUStack)',
   'models.form.roles.managed': 'Управляется системой',
   'models.form.roles.managed.tips':
-    'Заполняется GPUStack на основе режима PD и места размещения группы. Только для чтения, повторять эти значения не нужно. Значения в двойных фигурных скобках — это заполнители, которые при развёртывании заменяются реальными адресами, портами и сетевым интерфейсом.',
-  'models.form.roles.managed.mounts': 'Монтирования хоста',
-  'models.form.roles.managed.locked':
-    'Строки с замком внедряются системой и недоступны для редактирования',
-  'models.form.roles.engine': 'Движок',
-  'models.form.roles.scheduling.managed':
-    'Размещается планировщиком по заданной выше топологической близости, без собственных ограничений на узлы',
+    'Аргументы запуска и переменные окружения роли. Предзаполненные значения можно изменить или удалить.',
   'models.form.roles.managed.params.tips':
-    'Аргументы, с которыми запускается движок этой роли. Строки с замком внедряет GPUStack на основе режима PD; ваши собственные добавляются после них.',
+    'Аргументы запуска движка роли. Предзаполненные значения можно изменить или удалить.',
   'models.form.roles.managed.env.tips':
-    'Переменные окружения контейнера этой роли. Строки с замком внедряет GPUStack — это в основном адреса управляющего плана и сетевой интерфейс.',
+    'Переменные окружения роли. Предзаполненные значения можно изменить или удалить.',
   'models.form.roles.env.mode': 'Режим переменных окружения роли',
   'models.form.roles.env.merge': 'Наследовать и переопределять',
   'models.form.roles.env.replace': 'Только переменные роли',
-  'models.form.roles.managed.mounts.tips':
-    'Пути с хоста, монтируемые в контейнер. Добавлять их может только GPUStack: это файлы хоста, нужные транспорту, которые среда выполнения ускорителя сама не подключает.',
   'models.form.roles.resources': 'Ресурсы',
   'models.form.roles.resources.cpu': 'CPU (ядра)',
   'models.form.roles.resources.memory': 'Память (ГиБ)',
-  'models.form.roles.resources.tips':
-    'Ресурсы, запрашиваемые контейнером маршрутизатора. По умолчанию 2 ядра и 2 GiB.',
-  'models.form.roles.router.health': 'Проверка состояния',
-  'models.form.roles.router.peerslabel': 'Узлы',
-  'models.form.roles.router.image.tips':
-    'Оставьте пустым, чтобы использовать образ, определённый выбранным режимом PD. Задавайте его только тогда, когда в этом образе нет исполняемого файла маршрутизатора: команда запуска по-прежнему определяется автоматически, поэтому достаточно указать образ с нужным файлом.',
   'models.form.roles.cpuonly': 'Только CPU',
 
   'models.form.gather.title': 'Топологическая аффинность',

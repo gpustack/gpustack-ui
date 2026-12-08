@@ -1,4 +1,345 @@
 export default {
+  'models.table.loadFailed': '无法加载部署列表。',
+  'models.table.resourcesLoadFailed': '无法加载部分集群或 Worker 信息。',
+  'models.table.resourcesForbidden': '你无权查看部分集群或 Worker 信息。',
+  'models.table.delete.pending': '正在删除',
+  'models.form.pd.preview.startup': '启动配置',
+  'models.form.pd.preview.recipeConnector': '配方连接器',
+  'models.form.pd.preview.routerCommandSource': '路由命令来源',
+  'models.form.pd.preview.recipeMembership': '配方成员管理策略',
+  'models.form.pd.preview.source.role': '角色覆盖',
+  'models.form.pd.preview.source.backend_version': '后端版本',
+  'models.form.pd.preview.source.backend_default': '后端默认值',
+  'models.form.pd.preview.source.recipe': 'PD 配方',
+  'models.form.pd.preview.source.image_entrypoint': '镜像入口',
+  'models.form.pd.preview.membership.dynamic': '动态更新',
+  'models.form.pd.preview.membership.restart': '成员变更时重启',
+  'models.form.pd.preview.membership.manual': '手动更新',
+  'models.form.pd.preview.savedRevisionChanged':
+    '部署已有更新的已保存修订。请重新打开编辑页，查看新修订后再保存。',
+  'models.form.pd.preview.conductorIncluded': '包含',
+  'models.form.pd.preview.conductorAbsent': '不包含',
+  'models.form.pd.preview.detailsTitle': 'PD 计划详情',
+  'models.form.pd.preview.runtime': '运行组件',
+  'models.form.pd.preview.launchCommand': '启动命令预览',
+  'models.form.pd.preview.launchCommandNote':
+    'IP、端口、模型路径和调度确定的并行度将在启动时自动补充，预览中不展示。',
+  'models.form.pd.preview.checks': '兼容性检查',
+  'models.form.pd.preview.checking': '正在检查兼容性…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    '所选配方未提供 KV 事件选路。',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    '当前传输方案和分离角色的组合未提供 KV 事件选路。',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'Prefill 镜像必须能发布 KV 事件，并提供订阅地址。请在 Prefill 页签选择支持这两项能力的镜像。',
+  'models.form.pd.preview.kvEventsHelp':
+    '启用前可预览 Router 的变化，以及是否增加辅助服务。',
+  'models.form.pd.preview.kvEventsProposalRouterAndConductor':
+    '当前默认的 {fromRouter} 在此环境下不支持 KV 事件选路。确认开启后，Router 将自动切换为 {toRouter}，并新增 KV Conductor 服务用于记录 Prefill 缓存位置。',
+  'models.form.pd.preview.kvEventsProposalRouterSwitch':
+    '当前默认的 {fromRouter} 在此环境下不支持 KV 事件选路。确认开启后，Router 将自动切换为 {toRouter}。',
+  'models.form.pd.preview.kvEventsProposalConductorOnly':
+    '确认开启 KV 事件选路后，将新增 KV Conductor 服务用于记录 Prefill 缓存位置。',
+  'models.form.pd.preview.kvEventsProposalRouterVersion':
+    '确认开启 KV 事件选路后，Router 将自动调整为兼容版本。',
+  'models.form.pd.bindingRequired': '保存需要兼容的 PD 计划。',
+  'models.form.pd.recipeDefault': '配方',
+  'models.form.pd.backendDefault': '后端默认',
+  'models.form.pd.userValue': '用户覆盖',
+  'models.form.pd.preview.title': '配置评估',
+  'models.form.pd.preview.satisfied': '兼容',
+  'models.form.pd.preview.reviewWarning': '存在风险，请核对配置',
+  'models.form.pd.preview.unresolvable': '无法生成配置',
+  'models.form.pd.preview.mismatch': '配置有冲突',
+  'models.form.pd.preview.needs_confirmation': '待核实',
+  'models.form.pd.preview.versionUnconfirmed':
+    '使用了自定义镜像，可能存在兼容性风险，请核对配置。',
+  'models.form.pd.preview.versionUnverifiedRange':
+    '所选版本超出已验证范围，可能存在兼容性风险，请核对配置。',
+  'models.form.pd.preview.sglangEventsEngineUnverified':
+    'SGLang KV 事件选路仅在官方 Runner 镜像上验证过，请核对配置。',
+  'models.form.pd.preview.setting.backend': '后端',
+  'models.form.pd.preview.setting.backend_version': '后端版本',
+  'models.form.pd.preview.setting.image_name': '镜像',
+  'models.form.pd.preview.setting.run_command': '启动命令',
+  'models.form.pd.preview.setting.backend_parameters': '后端参数',
+  'models.form.pd.preview.setting.env': '环境变量',
+  'models.form.pd.preview.setting.features': '功能',
+  'models.form.pd.preview.reason.versionMismatch':
+    '版本 {version} 不满足要求（{constraint}），可能存在兼容性问题，请核对配置。',
+  'models.form.pd.preview.reason.versionMismatchGeneric':
+    '所选版本不满足配方要求，可能存在兼容性问题，请核对配置。',
+  'models.form.pd.preview.reason.versionUnverifiedRangeDetail':
+    '所选版本 {version} 超出已验证范围（{constraint}），可能存在兼容性风险，请核对配置。',
+  'models.form.pd.preview.reason.requiredImageManifestMismatch':
+    '当前配方需要经过验证的镜像摘要（{manifest}）。',
+  'models.form.pd.preview.reason.requiredImageManifestMismatchGeneric':
+    '当前配方需要经过验证的镜像摘要。',
+  'models.form.pd.preview.reason.imageInputUnconfirmed':
+    '请确认该模型支持 E/P/D 所需的图像输入。',
+  'models.form.pd.preview.reason.featureUnavailable':
+    '当前配方不支持以下功能：{features}。',
+  'models.form.pd.preview.reason.featureUnavailableGeneric':
+    '当前配方不支持所选功能。',
+  'models.form.pd.preview.reason.backendMismatch':
+    '所选推理引擎不支持当前传输方案。',
+  'models.form.pd.preview.reason.imageUnresolved':
+    '未能为此角色解析出可用镜像。',
+  'models.form.pd.preview.reason.imageIdentityUnconfirmed':
+    '镜像引用缺少已确认的摘要信息。',
+  'models.form.pd.preview.reason.sglangGatewayCliUnconfirmed':
+    '无法自动确认 SGLang Model Gateway 命令行参数。',
+  'models.form.pd.preview.reason.routerBundleUnconfirmed':
+    '无法自动确认 Router 入口命令与参数能力。',
+  'models.form.pd.preview.reason.connectorDependencyMissing':
+    '镜像缺少所需的 {transport} 依赖包。',
+  'models.form.pd.preview.reason.connectorDependencyMissingGeneric':
+    '镜像缺少所需的传输依赖包。',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmed':
+    '请确认镜像已包含 {transport} 依赖包。',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmedGeneric':
+    '请确认镜像已包含所需的传输依赖包。',
+  'models.form.pd.preview.reason.routerKvEventsDiscoveryUnsupported':
+    'Router 版本 {version} 不支持 KV 事件选路发现协议。',
+  'models.form.pd.preview.reason.vllmKvEventsPrefillVersionRequired':
+    'Router {router} 启用 KV 事件选路需要 vLLM 0.31.0 及以上的 Prefill 镜像。',
+  'models.form.pd.preview.reason.featureCapabilityUnavailable':
+    '功能「{feature}」缺少必需的镜像能力：{capabilities}。',
+  'models.form.pd.preview.reason.featureCapabilityUnavailableGeneric':
+    '当前镜像缺少此功能所需的能力。',
+  'models.form.pd.preview.reason.pdRequired':
+    '请先选择 PD 传输方案后再评估配置。',
+  'models.form.pd.preview.reason.recipeUnavailable':
+    '没有已发布的配方匹配当前选择的分离角色。',
+  'models.form.pd.preview.reason.vendorMismatch':
+    '集群中可用的加速器厂商与所选传输方案不匹配。',
+  'models.form.pd.preview.reason.multipleVendors':
+    '请为当前部署选择一个加速器厂商。',
+  'models.form.pd.preview.reason.conductorWorkerUnconfirmed':
+    '当前调度范围内没有具备可路由 IPv4 地址且支持 KV Conductor 运行时的就绪 Worker。',
+  'models.form.pd.preview.reason.workerUnconfirmed':
+    '当前调度范围内没有支持 PD 计划运行时的就绪 Worker。',
+  'models.form.pd.preview.reason.motorEventsEngineRequirement':
+    'Motor KV 事件选路需要官方 vLLM-Ascend {requirement} Runner 镜像。',
+  'models.form.pd.preview.reason.motorEventsEnginePlatform':
+    'Motor KV 事件选路需要兼容的 vLLM-Ascend Runner 镜像，请核对配置。',
+  'models.form.pd.preview.reason.motorEventsEngineVersion':
+    'Motor KV 事件选路需要 vLLM-Ascend {requirement}（当前版本：{version}），请核对配置。',
+  'models.form.pd.preview.reason.motorEventsEngineVersionUnconfirmed':
+    '无法确认 vLLM-Ascend 版本是否满足 Motor KV 事件选路要求（{requirement}），请核对配置。',
+  'models.form.pd.preview.reason.motorEventsEngineUnverified':
+    'Motor KV 事件选路仅在官方 vLLM-Ascend Runner 镜像上验证过，请核对配置。',
+  'models.form.pd.preview.reason.conductorFeatureCustomTransport':
+    '自定义传输方案下使用 KV Conductor 需要将 Router 设为 MindIE-Motor。',
+  'models.form.pd.preview.reason.conductorFeatureRequired':
+    'KV Conductor 需要搭配 MindIE-Motor 并开启 KV 事件选路。',
+  'models.form.pd.preview.reason.motorEventsEngineSettingsUnsupported':
+    'Motor KV 事件选路需要启用前缀缓存并使用部署默认分词器。',
+  'models.form.pd.preview.reason.routerBundlePlatformMismatch':
+    '未找到与引擎内置 Router 镜像兼容的 Worker。',
+  'models.form.pd.preview.reason.routerImagePlatformMismatch':
+    '所选 Router 镜像与目标 Worker 架构不兼容。',
+  'models.form.pd.preview.reason.multipleArtifacts':
+    '此角色匹配到多个 Runner 镜像，请缩小 Worker 调度范围。',
+  'models.form.pd.preview.reason.bundledRouterVersionNotFound':
+    '内置 Router 版本 {version} 不可用。',
+  'models.form.pd.preview.reason.versionNotFound':
+    '此角色不支持版本 {version}。',
+  'models.form.pd.preview.reason.versionNotFoundGeneric':
+    '所选版本对此角色不可用。',
+  'models.form.pd.preview.reason.portConflict':
+    '命名端口 {port} 与其他端口声明冲突。',
+  'models.form.pd.preview.reason.portConflictGeneric':
+    '存在冲突的命名端口声明。',
+  'models.form.pd.preview.reason.unsupportedPortScope':
+    '命名端口 {port} 需要实例级作用域。',
+  'models.form.pd.preview.reason.unsupportedPortScopeGeneric':
+    '命名端口需要实例级作用域。',
+  'models.form.pd.preview.reason.invalidConnectorOverrideKey':
+    '当前传输方案和角色要求保留 {key}={value}。',
+  'models.form.pd.preview.reason.invalidConnectorOverride':
+    '请为此角色仅设置一个 --kv-transfer-config JSON 对象。',
+  'models.form.pd.preview.reason.imageAndVersion':
+    '不能同时设置自定义镜像并固定后端版本。',
+  'models.form.pd.preview.reason.vllmEventsManagedCommandRequired':
+    'vLLM KV 事件选路需要使用托管的 Prefill 启动命令以暴露缓存元数据。',
+  'models.form.pd.preview.reason.vllmEventsEnvUnsupported':
+    'vLLM KV 事件选路要求使用完整 SHA-256 事件哈希和默认哈希种子。',
+  'models.form.pd.preview.reason.vllmEventsConfigUnsupported':
+    '请保留配方中的 KV 发布器、实时端点、重放端点与主题配置。',
+  'models.form.pd.preview.reason.vllmEventsParamsUnsupported':
+    'vLLM KV 事件选路要求开启 Prefill 扩缩容、指标及 sha256_cbor 缓存。',
+  'models.form.pd.preview.reason.sglangEventsTokenizerMismatch':
+    'SGLang KV 事件选路要求使用部署分词器并启用 Radix 缓存。',
+  'models.form.pd.preview.reason.routerEntrypointUnverified':
+    '该镜像缺少经过验证的 Router 入口命令与命令行能力记录。',
+  'models.form.pd.preview.reason.routerCommandConflict':
+    'Router 基础命令与参数 {flag} 冲突。',
+  'models.form.pd.preview.reason.routerCommandConflictGeneric':
+    'Router 基础命令与必需参数冲突。',
+  'models.form.pd.preview.reason.unknownPort':
+    'Router 命令引用了未声明的端口 {port}。',
+  'models.form.pd.preview.reason.unknownPortGeneric':
+    'Router 命令引用了未声明的端口。',
+  'models.form.pd.preview.reason.routerIncompatible':
+    '所选 Router 未声明兼容 {router}。',
+  'models.form.pd.preview.reason.routerIncompatibleGeneric':
+    '所选 Router 与当前传输方案不兼容。',
+  'models.form.pd.preview.reason.motorRouterCommandExecutable':
+    'Motor Router 启动命令必须以可执行程序开头。',
+  'models.form.pd.preview.reason.motorCommandManaged':
+    'Motor Coordinator 使用平台托管的配置与启动命令。',
+  'models.form.pd.preview.reason.managedRouterCommandOverride':
+    '完整自定义 Router 启动命令仅支持在自定义传输方案下使用。',
+  'models.form.pd.preview.reason.routerImageRequired':
+    '自定义传输方案下使用 MindIE-Motor Router 必须填写镜像名称。',
+  'models.form.pd.preview.reason.motorArtifactUnverified':
+    'Motor 需要经过验证的 Coordinator 镜像，请核对配置。',
+  'models.form.pd.preview.reason.routerCommandRequired':
+    '自定义传输方案需要填写 Router 启动命令。',
+  'models.form.pd.preview.reason.sglangRouterBundleUnverified':
+    '原生 SGLang Router 需要已验证的可执行程序。',
+  'models.form.pd.preview.reason.routerKvEventsUnverified':
+    'KV 事件选路需要经过验证的原生 vLLM Router 可执行程序。',
+  'models.form.pd.preview.reason.epdNativeRouterRequired':
+    'E/P/D 需要支持 --epd-config 且经过验证的原生 vLLM Router。',
+  'models.form.pd.preview.reason.sglangGatewayMissing':
+    '请使用包含 SGLang Model Gateway 的发布镜像。',
+  'models.form.pd.preview.reason.conductorImageInvalid':
+    '自定义后端的 KV Conductor 必须填写镜像名称。',
+  'models.form.pd.preview.reason.conductorBindingManagedFlag':
+    'KV Conductor 的 {flag} 必须使用 {expected}。',
+  'models.form.pd.preview.reason.conductorBindingManagedPort':
+    'KV Conductor 端口由 GPUStack 自动分配。',
+  'models.form.pd.preview.reason.conductorArgumentUnsupported':
+    '内置 KV Conductor 不支持参数 {flag}。',
+  'models.form.pd.preview.reason.conductorArgumentUnsupportedGeneric':
+    '内置 KV Conductor 不支持此参数。',
+  'models.form.pd.preview.reason.conductorArgumentOptionPrefix':
+    'KV Conductor 参数必须以选项标志开头。',
+  'models.form.pd.preview.reason.conductorArgumentLiteral':
+    'KV Conductor 参数必须使用字面值。',
+  'models.form.pd.preview.reason.conductorArgumentPlaceholders':
+    "KV Conductor 命令占位符仅支持 '{{worker_ip}}' 和 '{{port}}'。",
+  'models.form.pd.preview.reason.conductorArgumentPositiveInt':
+    'KV Conductor 参数 {flag} 需要一个正整数。',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailable':
+    '没有兼容的 {router} 发布镜像。',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailableGeneric':
+    '没有兼容的 Router 发布镜像。',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailable':
+    '没有已发布的 {router} 独立镜像。',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailableGeneric':
+    '没有已发布的独立 Router 镜像。',
+  'models.form.pd.preview.reason.routerCatalogImageMultiple':
+    '{router} 匹配到多个兼容的发布镜像，请缩小 Worker 调度范围或指定版本。',
+  'models.form.pd.preview.reason.routerCatalogImageMultipleGeneric':
+    '匹配到多个兼容的 Router 发布镜像，请缩小 Worker 调度范围或指定版本。',
+  'models.form.pd.preview.reason.routerCommandParseError':
+    'Router 启动命令格式无效：{detail}',
+  'models.form.pd.preview.reason.conductorCatalogImageUnavailable':
+    '没有兼容的 KV Conductor 发布镜像。',
+  'models.form.pd.preview.reason.conductorCatalogImageNotPublished':
+    '没有已发布的 KV Conductor 镜像。',
+  'models.form.pd.preview.reason.conductorCatalogImageMultiple':
+    'KV Conductor 匹配到多个兼容的发布镜像，请缩小 Worker 调度范围或指定版本。',
+  'models.form.pd.preview.reason.conductorVersionUnsupported':
+    'KV Conductor 从 MindIE-Motor 继承版本，不能单独设置后端版本。',
+  'models.form.pd.preview.reason.conductorBackendUnsupported':
+    'KV Conductor 从 MindIE-Motor 继承后端，不能单独选择其他后端。',
+  'models.form.pd.preview.reason.conductorImageBlank':
+    'KV Conductor 镜像名称不能为空。',
+  'models.form.pd.preview.reason.conductorImageRouterRequired':
+    '启动 KV Conductor 需要有效的 MindIE-Motor Router 镜像。',
+  'models.form.pd.preview.reason.conductorImageUnavailable':
+    'KV Conductor 需要解析出 MindIE-Motor 镜像，或显式填写镜像名称。',
+  'models.form.pd.preview.reason.conductorCommandExecutableRequired':
+    'KV Conductor 启动命令必须以可执行程序开头。',
+  'models.form.pd.preview.reason.conductorCommandParseError':
+    'KV Conductor 启动命令格式无效：{detail}',
+  'models.form.pd.preview.reason.conductorEnvInvalid':
+    "KV Conductor 环境变量仅支持字面值或 '{{worker_ip}}/{{port}}'，且不能覆盖 CPU 隔离设置。",
+  'models.form.pd.preview.reason.invalidGpuSelector':
+    'GPU 选择器无效：{detail}',
+  'models.form.pd.preview.reason.invalidGpuSelectorGeneric': 'GPU 选择器无效。',
+  'models.form.pd.preview.reason.epdRequiresTopology':
+    'Encoder 角色需要选择 E/P/D 分离角色。',
+  'models.form.pd.preview.reason.epdRequiresEncoder':
+    'E/P/D 需要配置一个 Encoder 角色。',
+  'models.form.pd.preview.reason.epdRequiresRouter':
+    'E/P/D 需要配置一个 Router 角色。',
+  'models.form.pd.preview.reason.epdNoRecipe':
+    '传输方案「{mode}」暂无可用的 E/P/D 配方。',
+  'models.form.pd.preview.reason.encoderUnsupportedFeatures':
+    'Encoder 不支持扩展 KV 缓存或推测解码。',
+  'models.form.pd.preview.reason.disaggregationLoraUnsupported':
+    'PD 分离部署暂不支持 LoRA 适配器。',
+  'models.form.pd.preview.reason.disaggregationScheduledScalingUnsupported':
+    'PD 分离部署不支持定时扩缩容。',
+  'models.form.pd.preview.reason.sglangRouterFamilyPinUnsupported':
+    '请先选择具体的 SGLang Router 组件后再固定版本。',
+  'models.form.pd.preview.reason.routerSingleReplica':
+    'Router 角色的副本数必须为 1。',
+  'models.form.pd.preview.reason.conductorSingleReplica':
+    'KV Conductor 角色的副本数必须为 1。',
+  'models.form.pd.preview.reason.conductorCpuOnly':
+    'KV Conductor 仅使用 CPU，不能配置 GPU 或模型引擎参数。',
+  'models.form.pd.preview.reason.customCacheUnsupported':
+    '自定义 PD 模式不能与 GPUStack 托管的扩展 KV 缓存同时启用。',
+  'models.form.pd.preview.reason.igwGlobalPolicy':
+    '启用 --enable-igw 的 vLLM Router 使用全局路由策略，请将 {flags} 替换为 --policy。',
+  'models.form.pd.preview.reason.backendCannotDisaggregate':
+    '后端 {backends} 不支持 PD 分离部署。',
+  'models.form.pd.preview.reason.roleBackendModeMismatch':
+    '角色「{role}」使用的后端「{backend}」与传输方案「{mode}」不兼容。',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': '后端命令',
+  'models.form.pd.platformBinding': '平台绑定',
+  'models.form.pd.restoreDefault': '恢复默认值 {key}',
+  'models.form.pd.runnerImage': '随 Runner 提供',
+  'models.form.pd.imageSource.runner': 'Runner',
+  'models.form.pd.imageSource.roleCatalog': '角色镜像目录',
+  'models.form.pd.imageSource.standalone': '独立镜像',
+  'models.form.pd.imageSource.backendVersion': '后端版本',
+  'models.form.pd.imageSource.backendDefault': '后端默认',
+  'models.form.pd.imageSource.custom': '自定义',
+  'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
+  'models.form.pd.preview.topology': '分离角色',
+  'models.form.pd.preview.kvEvents': 'KV 事件选路',
+  'models.form.pd.preview.epdUnavailable':
+    '此传输方案暂无已发布的 E/P/D 配方。',
+  'models.form.pd.preview.epdImageUnsupported':
+    '自动检测提示该模型可能不支持 E/P/D 所需的图像输入。',
+  'models.form.pd.preview.epdRequirements': '请选择支持图像输入的模型。',
+  'models.form.pd.preview.legacy': '此服务端仅提供传输方案建议。',
+  'models.form.pd.preview.failed': '兼容性检查失败，请重试。',
+  'models.form.pd.preview.standaloneImage': '独立镜像',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    '为此 CPU 角色选择兼容的 Worker。自动调度支持 Worker 标签。',
+  'models.form.roles.conductor.description':
+    'GPUStack 在 CPU 上运行此服务，为 MindIE-Motor 记录 Prefill 的 KV 缓存位置。',
+  'models.form.roles.conductor.imageSource': '镜像来源',
+  'models.form.roles.conductor.imageAuto': '使用 MindIE-Motor 镜像（自动）',
+  'models.form.roles.conductor.imageAutoHint': '自动复用 MindIE-Motor 镜像。',
+  'models.form.roles.conductor.customImage': '自定义镜像',
+  'models.form.roles.conductor.runCommand.placeholder':
+    "留空使用默认入口命令；'{{'worker_ip'}}' 和 '{{'port'}}' 为可选（省略时自动追加，填写时直接渲染）",
+  'models.form.roles.conductor.runCommand.tips':
+    "可选。留空将使用 KV Conductor 默认启动命令。可按需包含 '{{'worker_ip'}}' 与 '{{'port'}}' 模板，省略时由 GPUStack 自动追加。",
+  'models.form.roles.router.type': 'Router 类型',
+  'models.form.roles.router.imageSource': '镜像来源',
+  'models.form.roles.router.imageAuto': '自动',
+  'models.form.roles.router.customImage': '自定义镜像',
+  'models.form.roles.router.imageAutoHint': '根据所选 PD 方案自动解析镜像。',
+  'models.form.roles.router.command.customImage.placeholder':
+    '留空使用 Router 默认入口命令，或填写自定义启动命令以覆盖',
+  'models.form.roles.router.command.customImage.tips':
+    '可选。留空将使用该 Router 类型的默认入口命令，也可输入自定义命令进行覆盖。',
+  'models.form.roles.router.command.motor.placeholder':
+    '留空默认执行 python3 -m motor.coordinator.main',
+  'models.form.roles.router.command.motor.tips':
+    '可选。留空将使用 MindIE-Motor Coordinator 默认入口命令；coordinator.json 仍由 GPUStack 自动管理。',
   'models.instance.workloads.state.pending': '等待中',
   'models.instance.workloads.state.running': '运行中',
   'models.instance.workloads.state.stopped': '已停止',
@@ -70,8 +411,12 @@ export default {
   'models.import.action.create': '新建',
   'models.import.action.update': '更新',
   'models.import.action.unchanged': '无变化',
+  'models.import.yaml.revalidate': '重新校验',
   'models.import.changes': '{count} 项变更',
   'models.import.blocked': '{count} 个部署无法导入，修正后才能提交。',
+  'models.import.pd.unresolved': '导入前请先完成 PD 部署计划的预检。',
+  'models.import.pd.title': '确认 PD 部署计划',
+  'models.import.pd.confirm': '导入时将保存以下已预览的计划。',
   'models.import.overwrite.title': '确认导入',
   'models.import.overwrite.confirm':
     '以下 {count} 个已有部署将被文件内容整体替换，文件里没写的设置会恢复默认值。',
@@ -151,6 +496,9 @@ export default {
   'models.table.acrossworker': '跨节点推理',
   'models.table.cpuoffload': 'CPU 卸载',
   'models.table.layers': '层',
+  'models.form.backendSwitch.title': '更换推理后端？',
+  'models.form.backendSwitch.description':
+    '更换推理后端会重置后端参数、自定义镜像和运行命令。环境变量可能被替换为新后端的默认值。',
   'models.form.backend': '后端',
   'models.form.backend_parameters': '后端参数',
   'models.instance.params.configured': '用户配置',
@@ -246,6 +594,7 @@ export default {
   'models.form.restart.onerror': '错误时重启',
   'models.form.restart.onerror.tips': '当发生错误时，将自动尝试恢复。',
   'models.form.check.params': '正在校验配置...',
+  'models.form.check.pdResourceEstimate': '资源估算',
   'models.form.check.passed': '兼容性检查通过',
   'models.form.check.claims': '该模型大约需要消耗 {vram} 显存和 {ram} 内存。',
   'models.form.check.claims2': '该模型大约需要消耗 {vram} 显存。',
@@ -487,7 +836,6 @@ export default {
     '在随本版本打包的内置模型库之上，跟随 GPUStack 发布的官方模型库。',
 
   // --- Prefill/decode disaggregation ---
-  'models.form.pd.section': 'PD 分离配置',
   'models.form.pd.enable': '启用',
   // Why the server derived no transport. Keyed by `PDModeUnresolvedCode`;
   // the server also sends English prose, which is rendered only when this
@@ -503,18 +851,9 @@ export default {
   'models.form.pd.unresolved.no_preferred_recipe':
     '有多个方案都适用，但没有一个被标为首选。',
   'models.form.pd.unresolved.thisEngine': '该引擎',
-  'models.form.pd.enable.off': '不开启',
-  'models.form.pd.enable.on': 'PD 分离',
   'models.form.pd.enable.tips':
     '将预填充（Prefill）与解码（Decode）拆分到不同实例，代价是多一跳网络与一次 KV 传输。并发低、prompt 短或前缀命中率很高时，聚合部署通常更快。建议先跑一轮基准再决定。',
-  'models.form.pd.shape.mono': '聚合部署',
-  'models.form.pd.shape.mono.tips': '同一个实例同时负责 Prefill 与 Decode。',
-  'models.form.pd.shape.pd': 'PD 分离',
-  'models.form.pd.shape.pd.tips':
-    'Prefill 与 Decode 拆成独立角色，各自的引擎、参数与副本数都可单独设置。',
-  'models.form.pd.shape.current': '当前',
   'models.form.pd.mode': '传输方案',
-  'models.form.pd.mode.holder': '请选择传输方案',
   'models.form.pd.mode.tips':
     '连接态参数（connector、端口、对端地址）全部由所选模式推导，无需手工配置。',
   'models.form.pd.mode.custom.tips':
@@ -535,6 +874,8 @@ export default {
     'PD 分离仅支持 vLLM / SGLang 引擎。其他引擎可通过「自定义」模式使用。',
   'models.form.pd.disabled.schedule':
     'PD 部署暂不支持定时伸缩，请通过各角色的副本数调整。',
+  'models.form.pd.igwStagePolicy':
+    'IGW 的两个阶段都使用 --policy。现有的 --prefill-policy 和 --decode-policy 不生效。',
   'models.form.pd.lora.cleared':
     '当前暂不支持 PD 分离与 LoRA 同时使用。已关闭 LoRA 配置，保存后生效。',
   'models.form.pd.scheduling.cleared':
@@ -555,29 +896,11 @@ export default {
   'models.form.roles.group.scheduling.tips':
     '不改就由调度器按上面的拓扑亲和性决定落在哪些卡上。',
   'models.form.roles.group.cache': '共享 KV 缓存',
-  'models.form.roles.group.settings': '组级设置',
-  'models.form.roles.group.settings.tips': '对所有角色生效',
   'models.form.roles.replicas': '副本数',
-  'models.form.roles.router.command.auto.placeholder':
-    '留空使用所选后端或 PD 方案的命令',
   'models.form.roles.router.command.custom.placeholder':
     '输入完整 Router 命令，或留空复用后端定义',
-  'models.form.roles.router.command.managed.tips':
-    '留空按命令来源启动；填写完整命令会覆盖后端的 entrypoint。',
   'models.form.roles.router.command.custom.tips':
     '请填写完整命令，或复用所选后端定义中的命令。',
-  'models.form.roles.router.command.manual.tips':
-    '所选后端或 PD 方案需提供命令，否则请填写完整 Router 命令。',
-  'models.form.roles.router.command.source.role':
-    '命令来源：当前 Router 填写的命令',
-  'models.form.roles.router.command.source.backend_version':
-    '命令来源：后端 {backend} · {version} 的版本命令',
-  'models.form.roles.router.command.source.backend_default':
-    '命令来源：后端 {backend} 的默认命令',
-  'models.form.roles.router.command.source.recipe':
-    '命令来源：PD 方案生成，不继承父级推理命令',
-  'models.form.roles.router.command.source.missing':
-    '尚无 Router 命令，请填写命令或选择已定义命令的后端',
   'models.form.roles.router.command.priority':
     '命令优先级：当前角色 → 后端版本 → 后端默认 → PD 方案。继承上层配置时，不继承父级推理命令。',
   'models.form.roles.router.command.help': '模板说明与示例',
@@ -616,7 +939,7 @@ export default {
     '引用 P/D 端点的命令会在成员变化时重新展开并重启 Router；静态地址需手动维护。',
   'models.form.roles.router.routeArgs': '路由参数',
   'models.form.roles.router.routeArgs.tips':
-    'Router 进程启动时的命令行参数。带锁的由 GPUStack 按组的落点渲染，不可编辑。',
+    '这里显示 Router 的启动参数。回填值可以编辑或删除，占位符在启动时解析。',
   'models.form.roles.router.locality':
     '仅 CPU，由系统就近 Prefill / Decode 自动选择 Worker',
   'models.form.roles.router.workerAllocation': 'Worker 分配',
@@ -625,13 +948,6 @@ export default {
     '自动：在满足节点选择器的机器里，优先选已经跑着本组 Prefill / Decode 的那台。手动：直接指定一台 Worker。',
   'models.form.roles.router.workerSelector.tips':
     '按标签缩小候选范围。仍会在匹配到的机器里优先选离本组 Prefill / Decode 最近的。',
-  'models.form.roles.router.order.tips':
-    'Router 在 Prefill 与 Decode 就绪后才创建。',
-  'models.form.roles.router.custom.forced':
-    '自定义 PD 模式下系统不推导 Router，请提供镜像与启动命令。',
-  'models.form.roles.router.peers':
-    '部署后由系统注入 Prefill / Decode 实例地址。',
-  'models.form.roles.cache.holder': '不使用',
   'models.form.roles.cache.tips': '连接方式与优先级顺序由系统推导，无需配置。',
   'models.form.pd.mode.custom.confirm.title': '切换到自定义模式？',
   'models.form.pd.mode.custom.confirm.reason':
@@ -644,8 +960,6 @@ export default {
   'models.form.pd.mode.custom.confirm.ok': '关闭缓存并切换',
   'models.form.roles.cache.custom.conflict':
     '自定义 PD 模式下需在引擎参数中自行提供 --kv-transfer-config，不能同时选择缓存服务。',
-  'models.form.roles.cache.param.conflict':
-    '与所选 PD 模式冲突。改用「自定义」PD 模式，或删除该参数。',
   'models.state.pending': '等待中',
   'models.state.partial': '部分就绪',
   'models.state.running': '运行中',
@@ -694,37 +1008,20 @@ export default {
   'models.restart.failed': '重启模型失败。',
   'models.stale.tag': '待重启',
   'models.pd.group.id': '组',
-  'models.form.pd.disabled.gpus':
-    'PD 分离至少需要 2 张可用 GPU（1 Prefill + 1 Decode），当前集群可用 {count} 张。',
   'models.pd.ratio': '配比',
-  'models.form.roles.router.entrypoint': '执行命令',
-  'models.form.roles.router.connectionArgs': '连接参数',
   'models.form.roles.managed': '系统托管',
   'models.form.roles.managed.tips':
-    '由 GPUStack 按 PD 模式和调度结果自动填入，不可修改，也无需重复填写。双花括号包起来的是占位符，在部署时替换为实际的地址、端口和网卡。',
-  'models.form.roles.managed.mounts': '宿主机挂载',
-  'models.form.roles.managed.locked': '带锁为系统注入，不可编辑',
-  'models.form.roles.engine': '引擎',
-  'models.form.roles.scheduling.managed':
-    '由系统按拓扑亲和性自动调度，不附加节点约束',
+    '这个角色启动时使用的参数和环境变量。回填值可以编辑或删除。',
   'models.form.roles.managed.params.tips':
-    '这个角色启动时传给引擎的参数。带锁的由 GPUStack 按 PD 模式注入，你自己加的追加在后面。',
+    '这个角色的引擎启动参数。回填值可以编辑或删除。',
   'models.form.roles.managed.env.tips':
-    '这个角色容器里的环境变量。带锁的由 GPUStack 注入，多为控制面地址与网卡。',
+    '这个角色的环境变量。回填值可以编辑或删除。',
   'models.form.roles.env.mode': '角色环境变量模式',
   'models.form.roles.env.merge': '继承并覆盖',
   'models.form.roles.env.replace': '只用本角色变量',
-  'models.form.roles.managed.mounts.tips':
-    '从宿主机挂进容器的路径。只能由 GPUStack 添加：传输方案需要读的宿主机文件，加速器运行时不会自动带进来。',
   'models.form.roles.resources': '资源',
   'models.form.roles.resources.cpu': 'CPU（核）',
   'models.form.roles.resources.memory': '内存（GiB）',
-  'models.form.roles.resources.tips':
-    'Router 容器申请的资源，默认为 2 核 2 GiB。',
-  'models.form.roles.router.health': '健康检查',
-  'models.form.roles.router.peerslabel': '对端',
-  'models.form.roles.router.image.tips':
-    '留空则使用所选 PD 模式推导出的镜像。仅当该镜像不含 router 可执行文件时才需要填写——此时只需换镜像，启动命令仍由系统推导。',
   'models.form.roles.cpuonly': '仅使用 CPU',
 
   'models.form.gather.title': '拓扑亲和性',

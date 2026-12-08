@@ -157,8 +157,11 @@ mock.module(new URL('../basic.tsx', import.meta.url).href, {
 });
 
 const { default: ProviderForm } = await import('../index.tsx');
-const { normalizeBenchmarkEnv, prepareBenchmarkSubmitParams } =
-  await import('../../config/index');
+const {
+  normalizeBenchmarkEnv,
+  prepareBenchmarkSubmitParams,
+  validateBenchmarkEnv
+} = await import('../../config/index');
 
 const profiles = [
   {
@@ -202,6 +205,21 @@ async function render(options: { action?: string; currentData?: any } = {}) {
   await act(async () => {});
   return {
     submitted,
+    rerender: async (next: { action?: string; currentData?: any }) => {
+      await act(async () =>
+        root.render(
+          createElement(ProviderForm, {
+            action: next.action ?? options.action ?? 'create',
+            currentData: next.currentData,
+            open: true,
+            profilesOptions: profiles,
+            datasetList: [{ value: 'Random', label: 'Random' }],
+            onFinish: submitted
+          })
+        )
+      );
+      await act(async () => {});
+    },
     changeProfile: async (value: string) =>
       act(async () => {
         controls.get('benchmark.form.profile').onChange(value);
@@ -294,10 +312,12 @@ test('normalizeBenchmarkEnv and prepareBenchmarkSubmitParams normalize empty and
   assert.equal(normalizeBenchmarkEnv({ '   ': 'ignored' }), undefined);
   assert.deepEqual(
     normalizeBenchmarkEnv({
+      ' FOO ': 'bar',
       PYPI_PACKAGES_INSTALL: 'foo==1.0',
       EMPTY_VAL: ''
     }),
     {
+      FOO: 'bar',
       PYPI_PACKAGES_INSTALL: 'foo==1.0',
       EMPTY_VAL: ''
     }
@@ -317,7 +337,101 @@ test('normalizeBenchmarkEnv and prepareBenchmarkSubmitParams normalize empty and
 
   const withEnv = prepareBenchmarkSubmitParams({
     name: 'with-env',
-    env: { HF_ENDPOINT: 'https://hf-mirror.com' }
+    env: { ' HF_ENDPOINT ': 'https://hf-mirror.com' }
   });
   assert.deepEqual(withEnv.env, { HF_ENDPOINT: 'https://hf-mirror.com' });
+});
+
+test('validateBenchmarkEnv and form validator reject invalid, reserved, and NUL env entries', async () => {
+  for (const badKey of ['my-var', '123_VAR', 'FOO.BAR', 'FOO BAR', 'FOO=BAR']) {
+    assert.deepEqual(validateBenchmarkEnv({ [badKey]: '1' }), {
+      type: 'invalid_key',
+      key: badKey
+    });
+  }
+  for (const reserved of [
+    'GPUSTACK_TOKEN',
+    'GPUSTACK_INSECURE_TLS',
+    'SSL_CERT_FILE',
+    'REQUESTS_CA_BUNDLE',
+    'CURL_CA_BUNDLE'
+  ]) {
+    assert.deepEqual(validateBenchmarkEnv({ [reserved]: '1' }), {
+      type: 'reserved_key',
+      key: reserved
+    });
+  }
+  assert.deepEqual(validateBenchmarkEnv({ GOOD_KEY: 'bad\0val' }), {
+    type: 'nul_value',
+    key: 'GOOD_KEY'
+  });
+  assert.equal(
+    validateBenchmarkEnv({
+      ' PYPI_PACKAGES_INSTALL ': 'xgrammar==0.2.9',
+      _PRIVATE_1: '',
+      '   ': 'ignored'
+    }),
+    null
+  );
+
+  const view = await render();
+  try {
+    await act(async () => {
+      controls.get('models.form.env').onChange({ 'my-var': '1' });
+    });
+    await assert.rejects(
+      () => form.validateFields(['env']),
+      (err: any) =>
+        err?.errorFields?.[0]?.errors?.[0] ===
+        'benchmark.form.env.error.invalidKey'
+    );
+
+    await act(async () => {
+      controls.get('models.form.env').onChange({ GPUSTACK_TOKEN: 'secret' });
+    });
+    await assert.rejects(
+      () => form.validateFields(['env']),
+      (err: any) =>
+        err?.errorFields?.[0]?.errors?.[0] ===
+        'benchmark.form.env.error.reservedKey'
+    );
+
+    await act(async () => {
+      controls.get('models.form.env').onChange({ VALID_KEY: 'a\0b' });
+    });
+    await assert.rejects(
+      () => form.validateFields(['env']),
+      (err: any) =>
+        err?.errorFields?.[0]?.errors?.[0] ===
+        'benchmark.form.env.error.nulValue'
+    );
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('reusing a mounted form across benchmarks replaces env without leaking stale keys', async () => {
+  const base = {
+    profile: 'Custom',
+    dataset_name: 'Random',
+    dataset_input_tokens: 512,
+    dataset_output_tokens: 64,
+    auto_tune: true
+  };
+  const view = await render({
+    action: 'create',
+    currentData: { ...base, name: 'first', env: { A: '1' } }
+  });
+  try {
+    assert.deepEqual(form.getFieldValue('env'), { A: '1' });
+
+    await view.rerender({
+      action: 'create',
+      currentData: { ...base, name: 'second', env: { B: '2' } }
+    });
+    assert.deepEqual(form.getFieldValue('env'), { B: '2' });
+    assert.deepEqual(controls.get('models.form.env').value, { B: '2' });
+  } finally {
+    await view.unmount();
+  }
 });

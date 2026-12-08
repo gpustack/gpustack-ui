@@ -8,8 +8,21 @@ const capturedDescriptions: any[] = [];
 
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    ThemeTag: ({ children }: any) =>
-      createElement('span', { 'data-theme-tag': 'true' }, children)
+    AutoTooltip: ({ children, ghost }: any) =>
+      createElement(
+        'span',
+        { 'data-auto-tooltip': String(Boolean(ghost)) },
+        children
+      ),
+    ThemeTag: ({ children, style }: any) =>
+      createElement(
+        'span',
+        {
+          'data-theme-tag': 'true',
+          'data-max-width': style?.maxWidth ?? ''
+        },
+        children
+      )
   }
 });
 mock.module('antd-style', {
@@ -102,13 +115,24 @@ test('renders env tags with full-width span under Advanced when env is populated
     '4px 8px:wrap'
   );
 
-  const tags = [...envRow.querySelectorAll('[data-theme-tag="true"]')].map(
-    (el) => el.textContent
+  const tagEls = [...envRow.querySelectorAll('[data-theme-tag="true"]')];
+  assert.deepEqual(
+    tagEls.map((el) => el.getAttribute('data-max-width')),
+    ['100%', '100%']
   );
-  assert.deepEqual(tags, [
-    'PYPI_PACKAGES_INSTALL=guidellm==0.2.0',
-    'HF_ENDPOINT=https://hf-mirror.com'
-  ]);
+  assert.deepEqual(
+    tagEls.map((el) =>
+      el.querySelector('[data-auto-tooltip]')?.getAttribute('data-auto-tooltip')
+    ),
+    ['true', 'true']
+  );
+  assert.deepEqual(
+    tagEls.map((el) => el.textContent),
+    [
+      'PYPI_PACKAGES_INSTALL=guidellm==0.2.0',
+      'HF_ENDPOINT=https://hf-mirror.com'
+    ]
+  );
 });
 
 for (const emptyEnv of [undefined, null, {}]) {
@@ -160,3 +184,59 @@ test('keeps other Advanced rows when env is empty and renders both when populate
     ['DEBUG=1']
   );
 });
+
+for (const scenario of [
+  {
+    name: '0 preceding items',
+    fields: {},
+    expectedSpans: { env: 3 }
+  },
+  {
+    name: '1 preceding item (turns)',
+    fields: { turns: 4 },
+    expectedSpans: { turns: 3, env: 3 }
+  },
+  {
+    name: '2 preceding items (turns + warmup)',
+    fields: { turns: 4, warmup: 0.1 },
+    expectedSpans: { turns: undefined, warmup: 2, env: 3 }
+  },
+  {
+    name: '3 preceding items (turns + warmup + cooldown)',
+    fields: { turns: 4, warmup: 0.1, cooldown: 0.1 },
+    expectedSpans: {
+      turns: undefined,
+      warmup: undefined,
+      cooldown: undefined,
+      env: 3
+    }
+  }
+]) {
+  test(`aligns Descriptions column=3 row spans cleanly with ${scenario.name} before env`, () => {
+    renderSummary({
+      dataset_name: 'Random',
+      dataset_input_tokens: 1024,
+      dataset_output_tokens: 128,
+      profile: 'Custom',
+      ...scenario.fields,
+      env: { PYPI_PACKAGES_INSTALL: 'xgrammar==0.2.9 transformers>=5.26.0' }
+    });
+
+    const advancedGroup = capturedDescriptions.at(-1);
+    assert.ok(advancedGroup);
+    assert.equal(advancedGroup.column, 3);
+    const actualSpans = Object.fromEntries(
+      advancedGroup.items.map((item: any) => [item.key, item.span])
+    );
+    assert.deepEqual(actualSpans, scenario.expectedSpans);
+
+    // Every row in the Descriptions grid must sum to <= 3 without overflow.
+    let col = 0;
+    for (const item of advancedGroup.items) {
+      const span = item.span ?? 1;
+      assert.ok(col + span <= 3, `overflow at ${item.key}: ${col} + ${span}`);
+      col = (col + span) % 3;
+    }
+    assert.equal(col, 0);
+  });
+}

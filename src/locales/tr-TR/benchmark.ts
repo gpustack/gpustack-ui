@@ -768,5 +768,11 @@ export default {
   'benchmark.monitoring.directRouterObservation':
     'Bu çalışma GPUStack ağ geçidini atlayarak doğrudan PD Router bileşenine bağlanır. Bağımsız giriş TTFT ve istek süresi sunulmaz; istemci sonuçları ve Router/P/D gözlemleri kullanılabilir.',
   'benchmark.monitoring.directInstanceObservation':
-    'Bu çalışma GPUStack ağ geçidini atlayarak doğrudan örneğe bağlanır. İstemci sonuçları ve örnek gözlemleri kullanılabilir.'
+    'Bu çalışma GPUStack ağ geçidini atlayarak doğrudan örneğe bağlanır. İstemci sonuçları ve örnek gözlemleri kullanılabilir.',
+  'benchmark.form.env.error.invalidKey':
+    'Geçersiz ortam değişkeni adı "{key}". Yalnızca harf, rakam ve alt çizgi kullanın ve rakamla başlamayın.',
+  'benchmark.form.env.error.reservedKey':
+    '"{key}" ortam değişkeni GPUStack tarafından ayrılmıştır ve kıyaslamalarda ayarlanamaz.',
+  'benchmark.form.env.error.nulValue':
+    '"{key}" ortam değişkeni değeri NUL baytı içeremez.'
 };

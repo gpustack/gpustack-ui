@@ -1688,3 +1688,111 @@ test('benchmark monitoring omits explanatory ribbons while keeping untimed-stage
     /summary covers the full selected interval|Observation guide/
   );
 });
+
+test('Encoder is scoped to recorded Encoder members inside benchmark stage monitoring', () => {
+  const source = data(true);
+  source.context.instances.push({ id: 4, name: 'encoder-1', role: 'encoder' });
+  source.runtime.metrics.encoder_pending_requests = metric('pending', [
+    'encoder'
+  ]);
+  const render = (input: any, snapshotHasEncoder = false) =>
+    renderToStaticMarkup(
+      createElement(MonitoringCharts, {
+        data: input,
+        range: { start: 100, end: 400 },
+        bands: [],
+        view: 'aggregate',
+        snapshotHasEncoder,
+        onViewChange() {}
+      })
+    );
+  const markup = render(source);
+  assert.match(markup, /id="benchmark-monitor-encoder"/);
+  assert.match(markup, /data-metric="encoder_pending_requests"/);
+  assert.doesNotMatch(
+    render(data(true), true),
+    /id="benchmark-monitor-encoder"/
+  );
+
+  const legacy = data(true);
+  legacy.context = { ...legacy.context, instances: [] };
+  assert.match(render(legacy, true), /id="benchmark-monitor-encoder"/);
+
+  const loading = data(true);
+  loading.context.instances.push({ id: 4, name: 'encoder-1', role: 'encoder' });
+  loading.runtime = null;
+  loading.loading = true;
+  const loadingMarkup = render(loading);
+  assert.doesNotMatch(loadingMarkup, /id="benchmark-monitor-encoder"/);
+  assert.doesNotMatch(loadingMarkup, />Encoder<\/button>/);
+
+  const errored = data(true);
+  errored.context.instances.push({ id: 4, name: 'encoder-1', role: 'encoder' });
+  errored.runtime = null;
+  errored.loading = false;
+  errored.errors = { runtime: new Error('metrics fetch failed') };
+  const errorMarkup = render(errored);
+  assert.doesNotMatch(errorMarkup, /id="benchmark-monitor-encoder"/);
+  assert.doesNotMatch(errorMarkup, />Encoder<\/button>/);
+  assert.doesNotMatch(errorMarkup, /No Encoder metrics/);
+
+  const idleEmpty = {
+    context: null,
+    runtime: null,
+    instances: null,
+    resources: null,
+    loading: false,
+    errors: {},
+    window: null
+  };
+  const idleEmptyMarkup = render(idleEmpty, true);
+  assert.doesNotMatch(idleEmptyMarkup, /id="benchmark-monitor-encoder"/);
+  assert.doesNotMatch(idleEmptyMarkup, />Encoder<\/button>/);
+  assert.doesNotMatch(idleEmptyMarkup, /No Encoder metrics/);
+
+  const contextFailed = {
+    ...idleEmpty,
+    errors: { context: new Error('context fetch failed') }
+  };
+  const contextFailedMarkup = render(contextFailed, true);
+  assert.doesNotMatch(contextFailedMarkup, /id="benchmark-monitor-encoder"/);
+  assert.doesNotMatch(contextFailedMarkup, />Encoder<\/button>/);
+  assert.doesNotMatch(contextFailedMarkup, /No Encoder metrics/);
+
+  const missingRuntime = data(true);
+  missingRuntime.context.instances.push({
+    id: 4,
+    name: 'encoder-1',
+    role: 'encoder'
+  });
+  missingRuntime.runtime = null;
+  missingRuntime.loading = false;
+  missingRuntime.errors = {};
+  const missingRuntimeMarkup = render(missingRuntime);
+  assert.doesNotMatch(missingRuntimeMarkup, /id="benchmark-monitor-encoder"/);
+  assert.doesNotMatch(missingRuntimeMarkup, />Encoder<\/button>/);
+  assert.doesNotMatch(missingRuntimeMarkup, /No Encoder metrics/);
+
+  const missingInstances = data(true);
+  missingInstances.context.instances.push({
+    id: 4,
+    name: 'encoder-1',
+    role: 'encoder'
+  });
+  missingInstances.instances = null;
+  missingInstances.loading = false;
+  missingInstances.errors = {};
+  const missingInstancesMarkup = renderToStaticMarkup(
+    createElement(MonitoringCharts, {
+      data: missingInstances,
+      range: { start: 100, end: 400 },
+      bands: [],
+      view: 'instances',
+      snapshotHasEncoder: true,
+      onViewChange() {}
+    })
+  );
+  assert.doesNotMatch(missingInstancesMarkup, /id="benchmark-monitor-encoder"/);
+  assert.doesNotMatch(missingInstancesMarkup, />Encoder<\/button>/);
+  assert.doesNotMatch(missingInstancesMarkup, /No Encoder metrics/);
+});

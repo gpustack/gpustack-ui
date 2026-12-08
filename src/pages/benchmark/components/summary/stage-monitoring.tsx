@@ -823,6 +823,9 @@ const StageMonitoring = forwardRef<
           Object.values(detailData.snapshot?.instances || {})
         )}
         benchmarkId={id}
+        snapshotHasEncoder={Object.values(
+          detailData.snapshot?.instances || {}
+        ).some(({ role }) => role === 'encoder')}
         targetMode={detailData.target_mode || 'model_instance'}
         controls={curveControls}
         ref={chartsRef}

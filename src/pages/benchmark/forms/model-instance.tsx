@@ -4,7 +4,8 @@ import {
   InstanceStatusMapValue,
   isModelServable,
   isPDModel,
-  modelCategoriesMap
+  modelCategoriesMap,
+  RoleValueMap
 } from '@/pages/llmodels/config';
 import { ModelInstanceListItem } from '@/pages/llmodels/config/types';
 import { useBenchmarkTargetInstance } from '@/pages/llmodels/hooks/use-run-benchmark';
@@ -29,6 +30,7 @@ import {
   TargetModeValueMap
 } from '../config';
 import { useFormContext } from '../config/form-context';
+import { IMAGE_DATASET } from '../config/image-dataset';
 import { FormData } from '../config/types';
 
 export const hasMultipleInferenceEndpoints = (
@@ -86,7 +88,9 @@ const InstanceNode = (props: any) => {
       >
         <span className="flex-center">
           {instance.label}
-          <TextAttribute variant="outlined">PD</TextAttribute>
+          <TextAttribute variant="outlined">
+            {instance.hasEncoder ? 'EPD' : 'PD'}
+          </TextAttribute>
         </span>
       </Tooltip>
     );
@@ -122,10 +126,21 @@ const ModelInstanceForm: React.FC = () => {
     useBenchmarkTargetInstance();
   const [routeOptions, setRouteOptions] = React.useState<any[]>([]);
   const [routeLoading, setRouteLoading] = React.useState(false);
+  const [unavailableCloneTarget, setUnavailableCloneTarget] =
+    React.useState(false);
   const [showMultipleEndpointsWarning, setShowMultipleEndpointsWarning] =
     React.useState(false);
   const targetMode = Form.useWatch('target_mode', form);
   const routeMode = targetMode === TargetModeValueMap.Route;
+  const datasetName = Form.useWatch('dataset_name', { form, preserve: true });
+  const modelId = Form.useWatch('model_id', { form, preserve: true });
+  const imageInputUnsupported =
+    !routeMode &&
+    datasetName === IMAGE_DATASET &&
+    modelList.find(({ id }) => id === modelId)?.imageInputSupported === false;
+  const targetUnsupportedMessage = intl.formatMessage({
+    id: 'benchmark.form.image.targetUnsupported'
+  });
 
   // One definition of "a model this run could measure", read by both modes:
   // the instance picker lists them, and the route picker keeps only the routes
@@ -133,26 +148,51 @@ const ModelInstanceForm: React.FC = () => {
   const buildModelOptions = (list: any[]) =>
     list
       .filter((model: any) => model.replicas > 0)
-      .map((model: any) => ({
-        label: model.name,
-        value: model.name,
-        disabled: modelCategoriesMap.llm !== model.categories?.[0],
-        id: model.id,
-        // A group has no second level. Every member serves an OpenAI-shaped API
-        // on its own port, so offering them would offer three wrong answers
-        // that all return 200: a prefill stops after one token and a decode
-        // runs without the prefix its KV was meant to carry. A group is
-        // measured through its router, which is not a choice the user makes —
-        // it is the only way in.
-        isLeaf: isPDModel(model),
-        pd: isPDModel(model),
-        // Whether the model can actually answer, which under PD is no longer
-        // implied by a running-instance count: a group whose router is down
-        // has RUNNING members and serves nothing, and benchmarking it would
-        // measure a connection error.
-        servable: isModelServable(model),
-        children: []
-      }));
+      .map((model: any) => {
+        const pd = isPDModel(model);
+        const categories = model.categories ?? [];
+        const servable = isModelServable(model);
+        // A serving PD group can expose a chat Router before model discovery
+        // populates its categories, as on some vision deployments.
+        const unclassifiedRouter =
+          categories.length === 0 &&
+          servable &&
+          model.roles?.some((role: { name: string }) => role.name === 'router');
+        return {
+          label: model.name,
+          value: model.name,
+          disabled:
+            !categories.includes(modelCategoriesMap.llm) && !unclassifiedRouter,
+          id: model.id,
+          imageInputSupported:
+            Array.isArray(model.meta?.input_modalities) &&
+            model.meta.input_modalities.length > 0 &&
+            model.meta.input_modalities.every(
+              (item: unknown) => typeof item === 'string'
+            )
+              ? model.meta.input_modalities.some(
+                  (item: string) => item.toLowerCase() === 'image'
+                )
+              : undefined,
+          // A group has no second level. Every member serves an OpenAI-shaped API
+          // on its own port, so offering them would offer three wrong answers
+          // that all return 200: a prefill stops after one token and a decode
+          // runs without the prefix its KV was meant to carry. A group is
+          // measured through its router, which is not a choice the user makes —
+          // it is the only way in.
+          isLeaf: pd,
+          pd,
+          hasEncoder: model.roles?.some(
+            (role: { name: string }) => role.name === RoleValueMap.Encoder
+          ),
+          // Whether the model can actually answer, which under PD is no longer
+          // implied by a running-instance count: a group whose router is down
+          // has RUNNING members and serves nothing, and benchmarking it would
+          // measure a connection error.
+          servable,
+          children: []
+        };
+      });
 
   // The routes that actually front something this run could measure: an ACTIVE
   // target, on a model of this cluster that can answer. A route whose only
@@ -221,6 +261,7 @@ const ModelInstanceForm: React.FC = () => {
   const handleRouteChange = (value: string | undefined, option: any) => {
     initializationVersion.current += 1;
     setRouteLoading(false);
+    setUnavailableCloneTarget(false);
     setShowMultipleEndpointsWarning(false);
     // A route is the whole target: the model behind it is bookkeeping (the
     // snapshot, the placement worker), not something the user picked.
@@ -242,6 +283,7 @@ const ModelInstanceForm: React.FC = () => {
   const handleTargetModeChange = useMemoizedFn(async (mode: string) => {
     const version = ++initializationVersion.current;
     setRouteLoading(false);
+    setUnavailableCloneTarget(false);
     setShowMultipleEndpointsWarning(false);
     const isCurrent = () =>
       initializationVersion.current === version &&
@@ -275,6 +317,7 @@ const ModelInstanceForm: React.FC = () => {
 
   const handleOnChange = (value: any, selectedOptions: any) => {
     initializationVersion.current += 1;
+    setUnavailableCloneTarget(false);
     // Clearing the Cascader fires this with both arguments undefined, so nothing
     // here may index blind — the whole selection has to null out together.
     const options = selectedOptions || [];
@@ -312,11 +355,6 @@ const ModelInstanceForm: React.FC = () => {
       disabled: instance.state !== InstanceStatusMap.Running,
       state: InstanceStatusMapValue[instance.state]
     };
-  };
-
-  const clearModelInstance = () => {
-    setModelList([]);
-    handleOnChange(undefined, []);
   };
 
   const loadInstances = async (selectedOptions: any[]) => {
@@ -364,6 +402,7 @@ const ModelInstanceForm: React.FC = () => {
     setModelList([]);
     setRouteOptions([]);
     setRouteLoading(false);
+    setUnavailableCloneTarget(false);
     setShowMultipleEndpointsWarning(false);
     if (!clusterId) {
       return;
@@ -404,13 +443,14 @@ const ModelInstanceForm: React.FC = () => {
           ? routes[0]
           : undefined;
       handleRouteChange(selectedRoute?.value, selectedRoute);
+      setUnavailableCloneTarget(Boolean(cloneSource && !selectedRoute));
       return;
     }
 
-    if (modelOptions.length === 0) {
-      clearModelInstance();
-      return;
-    }
+    const clearUnavailableTarget = () => {
+      handleOnChange(undefined, []);
+      setUnavailableCloneTarget(Boolean(cloneSource));
+    };
 
     // Cloning keeps the source deployment, even when another model sorts first.
     // Match its id so a replacement with the same name cannot inherit the run.
@@ -422,7 +462,7 @@ const ModelInstanceForm: React.FC = () => {
         )
       : modelOptions.find((model) => !model.disabled && model.servable);
     if (!selectedModel || selectedModel.disabled || !selectedModel.servable) {
-      handleOnChange(undefined, []);
+      clearUnavailableTarget();
       return;
     }
 
@@ -453,7 +493,7 @@ const ModelInstanceForm: React.FC = () => {
         [selectedModel, selectedInstance]
       );
     } else {
-      handleOnChange(undefined, []);
+      clearUnavailableTarget();
     }
   });
 
@@ -466,6 +506,7 @@ const ModelInstanceForm: React.FC = () => {
       cancelInstanceRequest();
       clearBenchmarkTargetInstance();
       setRouteLoading(false);
+      setUnavailableCloneTarget(false);
       setShowMultipleEndpointsWarning(false);
     }
     return () => {
@@ -515,12 +556,30 @@ const ModelInstanceForm: React.FC = () => {
       ) : (
         <Form.Item<FormData>
           name={'model_instance'}
+          dependencies={['dataset_name']}
           rules={[
             {
               required: true,
               // Not "select an instance": a group is selected at the model
               // level, because it has no member a client can name correctly.
               message: getRuleMessage('select', 'benchmark.form.target')
+            },
+            {
+              validator: async () => {
+                const currentRouteMode =
+                  form.getFieldValue('target_mode') ===
+                  TargetModeValueMap.Route;
+                const currentDatasetName = form.getFieldValue('dataset_name');
+                const currentModelId = form.getFieldValue('model_id');
+                const unsupported =
+                  !currentRouteMode &&
+                  currentDatasetName === IMAGE_DATASET &&
+                  modelList.find(({ id }) => id === currentModelId)
+                    ?.imageInputSupported === false;
+                if (unsupported) {
+                  throw new Error(targetUnsupportedMessage);
+                }
+              }
             }
           ]}
         >
@@ -547,6 +606,32 @@ const ModelInstanceForm: React.FC = () => {
           ></SealCascader>
         </Form.Item>
       )}
+      {open && unavailableCloneTarget && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={intl.formatMessage({
+            id: 'benchmark.form.clone.targetUnavailable'
+          })}
+        />
+      )}
+      {open && action === PageAction.CREATE && imageInputUnsupported && (
+        <Form.Item noStyle shouldUpdate>
+          {() =>
+            form
+              .getFieldError('model_instance')
+              .includes(targetUnsupportedMessage) ? null : (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 16 }}
+                title={targetUnsupportedMessage}
+              />
+            )
+          }
+        </Form.Item>
+      )}
       {open &&
         action === PageAction.CREATE &&
         !routeMode &&
@@ -554,6 +639,7 @@ const ModelInstanceForm: React.FC = () => {
           <Alert
             type="warning"
             showIcon
+            style={{ marginBottom: 16 }}
             title={intl.formatMessage({
               id: 'benchmark.form.multipleEndpoints.tips'
             })}

@@ -50,7 +50,13 @@ import {
   validateBenchmarkEnv
 } from '../config';
 import { useFormContext } from '../config/form-context';
+import {
+  DEFAULT_IMAGE_DATASET,
+  IMAGE_DATASET,
+  imageDatasetLabel
+} from '../config/image-dataset';
 import { FormData } from '../config/types';
+import ImageWorkload from './image-workload';
 import {
   MIN_REQUEST_RATE,
   isValidLoadValue,
@@ -59,6 +65,10 @@ import {
 import { optionalPositiveIntegerRule } from './sharegpt-token-validation';
 
 const useStyles = createStyles(({ token, css }) => ({
+  groupBody: css`
+    border-inline-start: 1px solid ${token.colorBorder};
+    padding-inline-start: 12px;
+  `,
   // Opt-in sub-feature card (Data Distribution / Shared Prefix): a bordered
   // rounded panel whose title carries a "?" help tooltip on the left and a small
   // Switch on the right; the body reveals below only when enabled. Mirrors the
@@ -109,10 +119,10 @@ const useStyles = createStyles(({ token, css }) => ({
     }
   `,
   // Three equal columns for a length-distribution row (Spread / Min / Max),
-  // sitting above the full-width histogram.
+  // sitting above the full-width histogram; wraps cleanly on narrow viewports.
   distGrid: css`
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
     gap: 10px;
   `,
   // Locked-state badge shown instead of the auto/manual Segmented when the mode
@@ -243,6 +253,7 @@ const RandomSettingsForm: React.FC<{
   // profileAllowsSlo; keep in sync with the nav's copy in forms/index.tsx.
   const showSLO = profileAllowsSlo(profile, profilesOptions as any[]);
   const isRandom = datasetName === DatasetValueMap.Random;
+  const isImage = datasetName === IMAGE_DATASET;
   const isShareGPT = datasetName === DatasetValueMap.ShareGPT;
   const shareGPTTokenRule = optionalPositiveIntegerRule(
     intl.formatMessage({ id: 'benchmark.form.sharegpt.positiveInteger' })
@@ -289,7 +300,8 @@ const RandomSettingsForm: React.FC<{
   // can't see the still-unmounted distribution fields, so seed from currentData.
   const [distToggle, setDistToggle] = useState(
     () =>
-      currentData?.dataset_name === DatasetValueMap.Random &&
+      (currentData?.dataset_name === DatasetValueMap.Random ||
+        currentData?.dataset_name === IMAGE_DATASET) &&
       hasVal(
         currentData?.dataset_input_stdev,
         currentData?.dataset_input_min,
@@ -541,6 +553,12 @@ const RandomSettingsForm: React.FC<{
         <SealSelect
           disabled={disabled}
           onChange={(value) => {
+            if (
+              value === IMAGE_DATASET &&
+              !form.getFieldValue('dataset_image')
+            ) {
+              form.setFieldValue('dataset_image', { ...DEFAULT_IMAGE_DATASET });
+            }
             form.setFieldsValue({
               dataset_input_tokens:
                 value === DatasetValueMap.ShareGPT
@@ -556,19 +574,24 @@ const RandomSettingsForm: React.FC<{
               dataset_input_stdev: null,
               dataset_output_stdev: null,
               dataset_output_min: null,
-              dataset_output_max: null
+              dataset_output_max: null,
+              ...(value === IMAGE_DATASET ? { turns: null } : {})
             });
           }}
           options={datasetList?.map((item) => ({
             ...item,
-            label: item.label,
-            value: item.label
+            label:
+              item.value === IMAGE_DATASET
+                ? imageDatasetLabel(item.value, (id) =>
+                    intl.formatMessage({ id })
+                  )
+                : item.label
           }))}
           label={intl.formatMessage({ id: 'benchmark.table.dataset' })}
           required
         ></SealSelect>
       </Form.Item>
-      {isRandom && (
+      {(isRandom || isImage) && (
         <>
           <Form.Item<FormData>
             name="dataset_input_tokens"
@@ -586,7 +609,9 @@ const RandomSettingsForm: React.FC<{
               min={1}
               disabled={disabled}
               label={intl.formatMessage({
-                id: 'benchmark.table.inputTokenLength'
+                id: isImage
+                  ? 'benchmark.form.image.textTokens'
+                  : 'benchmark.table.inputTokenLength'
               })}
               required
             ></CInputNumber>
@@ -612,6 +637,9 @@ const RandomSettingsForm: React.FC<{
               required
             ></CInputNumber>
           </Form.Item>
+          {isImage && (
+            <ImageWorkload className={styles.sectionCard} disabled={disabled} />
+          )}
           {/* Seed card. Header = the "Random Seed" toggle. On (default): the
               seed is generated per benchmark and each stage uses a different one
               (see the tooltip) — nothing to fill, so both fields are submitted
@@ -663,26 +691,43 @@ const RandomSettingsForm: React.FC<{
               </>
             ) : (
               <>
-                <Flex align="center" gap={10}>
+                <Flex align="flex-start" gap={10}>
                   {/* Card-style field; the reroll button mints a fresh seed. */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <Form.Item<FormData>
-                      name="dataset_seed"
-                      getValueProps={(value) => ({ value: value || null })}
-                      noStyle
-                    >
-                      <CInputNumber
-                        required
-                        min={DATASET_SEED_MIN}
-                        max={DATASET_SEED_MAX}
-                        disabled={disabled}
-                        label={intl.formatMessage({
-                          id: 'playground.image.params.seed'
-                        })}
-                        style={{ width: '100%' }}
-                      ></CInputNumber>
-                    </Form.Item>
-                  </div>
+                  <Form.Item<FormData>
+                    name="dataset_seed"
+                    getValueProps={(value) => ({ value: value ?? null })}
+                    style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
+                    rules={[
+                      {
+                        required: true,
+                        message: getRuleMessage(
+                          'input',
+                          'playground.image.params.seed'
+                        )
+                      },
+                      {
+                        type: 'integer',
+                        min: DATASET_SEED_MIN,
+                        max: DATASET_SEED_MAX,
+                        message: intl.formatMessage(
+                          { id: 'benchmark.form.image.integerRange' },
+                          { min: DATASET_SEED_MIN, max: DATASET_SEED_MAX }
+                        )
+                      }
+                    ]}
+                  >
+                    <CInputNumber
+                      required
+                      min={DATASET_SEED_MIN}
+                      max={DATASET_SEED_MAX}
+                      precision={0}
+                      disabled={disabled}
+                      label={intl.formatMessage({
+                        id: 'playground.image.params.seed'
+                      })}
+                      style={{ width: '100%' }}
+                    ></CInputNumber>
+                  </Form.Item>
                   <Button
                     icon={<ReloadOutlined />}
                     disabled={disabled}
@@ -947,56 +992,62 @@ const RandomSettingsForm: React.FC<{
                       {(item: any, index: number) => (
                         <div style={{ flex: 1, minWidth: 0 }}>
                           {index !== 0 && <div style={{ height: 12 }} />}
-                          <div style={{ display: 'flex', gap: 12 }}>
-                            <CInputNumber
-                              required
-                              min={1}
-                              disabled={disabled}
-                              value={item.prefix_tokens}
-                              onChange={(v) =>
-                                handlePrefixItemChange(index, {
-                                  prefix_tokens: v
-                                })
-                              }
-                              checkStatus={
-                                prefixValidated && item.prefix_tokens == null
-                                  ? 'error'
-                                  : 'success'
-                              }
-                              label={intl.formatMessage({
-                                id: 'benchmark.form.prefix.length'
-                              })}
-                              style={{ width: '100%' }}
-                            ></CInputNumber>
-                            <CInputNumber
-                              min={1}
-                              disabled={disabled}
-                              value={item.prefix_count}
-                              onChange={(v) =>
-                                handlePrefixItemChange(index, {
-                                  prefix_count: v
-                                })
-                              }
-                              label={intl.formatMessage({
-                                id: 'benchmark.form.prefix.count'
-                              })}
-                              style={{ width: '100%' }}
-                            ></CInputNumber>
-                            <CInputNumber
-                              min={1}
-                              disabled={disabled}
-                              value={item.bucket_weight}
-                              onChange={(v) =>
-                                handlePrefixItemChange(index, {
-                                  bucket_weight: v
-                                })
-                              }
-                              label={intl.formatMessage({
-                                id: 'benchmark.form.prefix.weight'
-                              })}
-                              style={{ width: '100%' }}
-                            ></CInputNumber>
-                          </div>
+                          <Flex gap={12} wrap>
+                            <div style={{ flex: '1 1 120px', minWidth: 0 }}>
+                              <CInputNumber
+                                required
+                                min={1}
+                                disabled={disabled}
+                                value={item.prefix_tokens}
+                                onChange={(v) =>
+                                  handlePrefixItemChange(index, {
+                                    prefix_tokens: v
+                                  })
+                                }
+                                checkStatus={
+                                  prefixValidated && item.prefix_tokens == null
+                                    ? 'error'
+                                    : 'success'
+                                }
+                                label={intl.formatMessage({
+                                  id: 'benchmark.form.prefix.length'
+                                })}
+                                style={{ width: '100%' }}
+                              ></CInputNumber>
+                            </div>
+                            <div style={{ flex: '1 1 120px', minWidth: 0 }}>
+                              <CInputNumber
+                                min={1}
+                                disabled={disabled}
+                                value={item.prefix_count}
+                                onChange={(v) =>
+                                  handlePrefixItemChange(index, {
+                                    prefix_count: v
+                                  })
+                                }
+                                label={intl.formatMessage({
+                                  id: 'benchmark.form.prefix.count'
+                                })}
+                                style={{ width: '100%' }}
+                              ></CInputNumber>
+                            </div>
+                            <div style={{ flex: '1 1 120px', minWidth: 0 }}>
+                              <CInputNumber
+                                min={1}
+                                disabled={disabled}
+                                value={item.bucket_weight}
+                                onChange={(v) =>
+                                  handlePrefixItemChange(index, {
+                                    bucket_weight: v
+                                  })
+                                }
+                                label={intl.formatMessage({
+                                  id: 'benchmark.form.prefix.weight'
+                                })}
+                                style={{ width: '100%' }}
+                              ></CInputNumber>
+                            </div>
+                          </Flex>
                         </div>
                       )}
                     </MetadataList>
@@ -1008,84 +1059,87 @@ const RandomSettingsForm: React.FC<{
                 becomes a running conversation), so it belongs with the other
                 Workload cards, not a generic "advanced" bucket. One-row card —
                 the turns stepper + enable switch both sit in the header. */}
-            <div className={styles.sectionCard}>
-              <div className="section-title" style={{ marginBottom: 0 }}>
-                <span className="title-label">
-                  {intl.formatMessage({ id: 'benchmark.form.multiTurn' })}
-                  <Tooltip
-                    title={intl.formatMessage({
-                      id: 'benchmark.form.multiTurn.tips'
-                    })}
-                  >
-                    <QuestionCircleOutlined className="title-help" />
-                  </Tooltip>
-                </span>
-                <Flex align="center" gap={8}>
-                  {/* "turns" label + −/+ stepper in one bordered pill (dimmed
+            {!isImage && (
+              <div className={styles.sectionCard}>
+                <div className="section-title" style={{ marginBottom: 0 }}>
+                  <span className="title-label">
+                    {intl.formatMessage({ id: 'benchmark.form.multiTurn' })}
+                    <Tooltip
+                      title={intl.formatMessage({
+                        id: 'benchmark.form.multiTurn.tips'
+                      })}
+                    >
+                      <QuestionCircleOutlined className="title-help" />
+                    </Tooltip>
+                  </span>
+                  <Flex align="center" gap={8}>
+                    {/* "turns" label + −/+ stepper in one bordered pill (dimmed
                       when off), then the enable switch — mirrors the design. The
                       stepper is small so the row stays as short as a plain switch
                       card rather than towering over it. */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 2,
-                      border: '1px solid var(--ant-color-border)',
-                      borderRadius: 8,
-                      background: 'var(--ant-color-fill-quaternary)',
-                      padding: '0 2px 0 8px',
-                      opacity: multiTurnOn ? 1 : 0.5
-                    }}
-                  >
-                    <span
+                    <Flex
+                      align="center"
+                      gap={2}
                       style={{
-                        fontSize: 12,
-                        color: 'var(--ant-color-text-tertiary)'
+                        border: '1px solid var(--ant-color-border)',
+                        borderRadius: 8,
+                        background: 'var(--ant-color-fill-quaternary)',
+                        padding: '0 2px 0 8px',
+                        opacity: multiTurnOn ? 1 : 0.5
                       }}
                     >
-                      {intl.formatMessage({ id: 'benchmark.form.turns.unit' })}
-                    </span>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<MinusOutlined />}
-                      disabled={disabled || !multiTurnOn}
-                      onClick={handleTurnDown}
-                    />
-                    <Form.Item<FormData>
-                      name="turns"
-                      getValueProps={(value) => ({ value: value ?? 1 })}
-                      noStyle
-                    >
-                      <InputNumber
-                        // When off the field shows a disabled "1"; keep min at 1
-                        // then so antd doesn't flag it out-of-range (red). On =>
-                        // floor is 2 (1 turn == single-turn == off).
-                        min={multiTurnOn ? 2 : 1}
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--ant-color-text-tertiary)'
+                        }}
+                      >
+                        {intl.formatMessage({
+                          id: 'benchmark.form.turns.unit'
+                        })}
+                      </span>
+                      <Button
+                        type="text"
                         size="small"
-                        controls={false}
-                        variant="borderless"
+                        icon={<MinusOutlined />}
                         disabled={disabled || !multiTurnOn}
-                        style={{ width: 36, textAlign: 'center' }}
+                        onClick={handleTurnDown}
                       />
-                    </Form.Item>
-                    <Button
-                      type="text"
+                      <Form.Item<FormData>
+                        name="turns"
+                        getValueProps={(value) => ({ value: value ?? 1 })}
+                        noStyle
+                      >
+                        <InputNumber
+                          // When off the field shows a disabled "1"; keep min at 1
+                          // then so antd doesn't flag it out-of-range (red). On =>
+                          // floor is 2 (1 turn == single-turn == off).
+                          min={multiTurnOn ? 2 : 1}
+                          size="small"
+                          controls={false}
+                          variant="borderless"
+                          disabled={disabled || !multiTurnOn}
+                          style={{ width: 36, textAlign: 'center' }}
+                        />
+                      </Form.Item>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<PlusOutlined />}
+                        disabled={disabled || !multiTurnOn}
+                        onClick={handleTurnUp}
+                      />
+                    </Flex>
+                    <Switch
                       size="small"
-                      icon={<PlusOutlined />}
-                      disabled={disabled || !multiTurnOn}
-                      onClick={handleTurnUp}
+                      checked={multiTurnOn}
+                      disabled={disabled}
+                      onChange={handleMultiTurnToggle}
                     />
-                  </div>
-                  <Switch
-                    size="small"
-                    checked={multiTurnOn}
-                    disabled={disabled}
-                    onChange={handleMultiTurnToggle}
-                  />
-                </Flex>
+                  </Flex>
+                </div>
               </div>
-            </div>
+            )}
           </>
         </>
       )}
@@ -1139,10 +1193,10 @@ const RandomSettingsForm: React.FC<{
               >
                 {intl.formatMessage({ id: 'benchmark.table.inputTokenLength' })}
               </div>
-              <Flex gap={12}>
+              <Flex gap={12} wrap>
                 <Form.Item<FormData>
                   name="dataset_input_min"
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 180px', minWidth: 0 }}
                   rules={[shareGPTTokenRule]}
                 >
                   <CInputNumber
@@ -1155,7 +1209,7 @@ const RandomSettingsForm: React.FC<{
                 </Form.Item>
                 <Form.Item<FormData>
                   name="dataset_input_max"
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 180px', minWidth: 0 }}
                   dependencies={['dataset_input_min']}
                   rules={[
                     shareGPTTokenRule,
@@ -1308,12 +1362,12 @@ const RandomSettingsForm: React.FC<{
              two budgets side by side. Each field is a card whose own label names
              it — no extra nested card wrapper. */
           <Flex vertical gap={12}>
-            <Flex gap={12}>
+            <Flex gap={12} wrap>
               <Form.Item<FormData>
                 name="lower_bound"
                 dependencies={['load_type']}
                 rules={[searchBoundRule]}
-                style={{ flex: 1, marginBottom: 0 }}
+                style={{ flex: '1 1 180px', minWidth: 0, marginBottom: 0 }}
               >
                 <CInputNumber
                   min={1}
@@ -1350,7 +1404,7 @@ const RandomSettingsForm: React.FC<{
                     }
                   }
                 ]}
-                style={{ flex: 1, marginBottom: 0 }}
+                style={{ flex: '1 1 180px', minWidth: 0, marginBottom: 0 }}
               >
                 <CInputNumber
                   min={1}
@@ -1366,10 +1420,10 @@ const RandomSettingsForm: React.FC<{
                 ></CInputNumber>
               </Form.Item>
             </Flex>
-            <Flex gap={12}>
+            <Flex gap={12} wrap>
               <Form.Item<FormData>
                 name="max_points"
-                style={{ flex: 1, marginBottom: 0 }}
+                style={{ flex: '1 1 180px', minWidth: 0, marginBottom: 0 }}
               >
                 <CInputNumber
                   min={2}
@@ -1382,7 +1436,7 @@ const RandomSettingsForm: React.FC<{
               </Form.Item>
               <Form.Item<FormData>
                 name="max_total_seconds"
-                style={{ flex: 1, marginBottom: 0 }}
+                style={{ flex: '1 1 180px', minWidth: 0, marginBottom: 0 }}
               >
                 <CInputNumber
                   min={1}
@@ -1396,7 +1450,7 @@ const RandomSettingsForm: React.FC<{
             </Flex>
           </Flex>
         ) : isSingleRun ? (
-          <Flex gap={12}>
+          <Flex gap={12} wrap>
             <Form.Item<FormData>
               name="request_rate"
               dependencies={['load_type']}
@@ -1404,7 +1458,7 @@ const RandomSettingsForm: React.FC<{
                 { required: true, message: loadValueMessage },
                 optionalLoadValueRule(isFixedRate, loadValueMessage)
               ]}
-              style={{ flex: 1, marginBottom: 0 }}
+              style={{ flex: '1 1 140px', minWidth: 0, marginBottom: 0 }}
             >
               <CInputNumber
                 {...loadInputProps}
@@ -1417,7 +1471,7 @@ const RandomSettingsForm: React.FC<{
             <Form.Item<FormData>
               name="total_requests"
               rules={[shareGPTTokenRule]}
-              style={{ flex: 1, marginBottom: 0 }}
+              style={{ flex: '1 1 140px', minWidth: 0, marginBottom: 0 }}
             >
               <CInputNumber
                 min={1}
@@ -1431,7 +1485,7 @@ const RandomSettingsForm: React.FC<{
             </Form.Item>
             <Form.Item<FormData>
               name="max_seconds"
-              style={{ flex: 1, marginBottom: 0 }}
+              style={{ flex: '1 1 140px', minWidth: 0, marginBottom: 0 }}
             >
               <CInputNumber
                 min={1}
@@ -1501,12 +1555,12 @@ const RandomSettingsForm: React.FC<{
                 {(item: any, index: number) => (
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {index !== 0 && <div style={{ height: 12 }} />}
-                    <div style={{ display: 'flex', gap: 12 }}>
+                    <Flex gap={12} wrap>
                       {/* Wrap each field in a flex div (Rate wider — its label is
                       the longest); the SealInputNumber's own `style` is passed
                       to the inner input, so the column width must live on the
                       wrapper. */}
-                      <div style={{ flex: 1.7, minWidth: 0 }}>
+                      <div style={{ flex: '1.7 1 160px', minWidth: 0 }}>
                         <CInputNumber
                           required
                           {...loadInputProps}
@@ -1525,7 +1579,7 @@ const RandomSettingsForm: React.FC<{
                           style={{ width: '100%' }}
                         ></CInputNumber>
                       </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ flex: '1 1 110px', minWidth: 0 }}>
                         <CInputNumber
                           min={1}
                           disabled={disabled}
@@ -1546,7 +1600,7 @@ const RandomSettingsForm: React.FC<{
                           style={{ width: '100%' }}
                         ></CInputNumber>
                       </div>
-                      <div style={{ flex: 1.2, minWidth: 0 }}>
+                      <div style={{ flex: '1.2 1 120px', minWidth: 0 }}>
                         <CInputNumber
                           min={1}
                           disabled={disabled}
@@ -1560,7 +1614,7 @@ const RandomSettingsForm: React.FC<{
                           style={{ width: '100%' }}
                         ></CInputNumber>
                       </div>
-                    </div>
+                    </Flex>
                   </div>
                 )}
               </MetadataList>
@@ -1573,8 +1627,11 @@ const RandomSettingsForm: React.FC<{
           sit with Load, right under the stages. Keep the default Form.Item bottom
           margin (no marginBottom:0) so the tall floating-label fields don't crowd
           / overlap the next collapse group's header. */}
-      <Flex gap={12}>
-        <Form.Item<FormData> name="warmup" style={{ flex: 1 }}>
+      <Flex gap={12} wrap>
+        <Form.Item<FormData>
+          name="warmup"
+          style={{ flex: '1 1 180px', minWidth: 0 }}
+        >
           <CInputNumber
             // A whole percent, bounded. Unbounded it was a footgun: the label
             // says "%", but the API column uses guidellm's scalar convention
@@ -1613,7 +1670,10 @@ const RandomSettingsForm: React.FC<{
             style={{ width: '100%' }}
           ></CInputNumber>
         </Form.Item>
-        <Form.Item<FormData> name="cooldown" style={{ flex: 1 }}>
+        <Form.Item<FormData>
+          name="cooldown"
+          style={{ flex: '1 1 180px', minWidth: 0 }}
+        >
           <CInputNumber
             // Same ceiling as warmup above, for the same reason.
             min={0}
@@ -1706,8 +1766,8 @@ const RandomSettingsForm: React.FC<{
             return (
               <div style={{ flex: 1, minWidth: 0 }}>
                 {index !== 0 && <div style={{ height: 12 }} />}
-                <div style={{ display: 'flex', gap: 12 }}>
-                  <div style={{ flex: 1.2, minWidth: 0 }}>
+                <Flex gap={12} wrap>
+                  <div style={{ flex: '1.2 1 130px', minWidth: 0 }}>
                     <CSelect
                       disabled={disabled}
                       value={item.metric}
@@ -1728,7 +1788,7 @@ const RandomSettingsForm: React.FC<{
                       }))}
                     />
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ flex: '1 1 110px', minWidth: 0 }}>
                     <CSelect
                       disabled={disabled}
                       value={item.agg}
@@ -1745,7 +1805,7 @@ const RandomSettingsForm: React.FC<{
                       }))}
                     />
                   </div>
-                  <div style={{ flex: 1.3, minWidth: 0 }}>
+                  <div style={{ flex: '1.3 1 130px', minWidth: 0 }}>
                     <CInputNumber
                       required
                       min={0}
@@ -1765,7 +1825,7 @@ const RandomSettingsForm: React.FC<{
                       style={{ width: '100%' }}
                     ></CInputNumber>
                   </div>
-                </div>
+                </Flex>
               </div>
             );
           }}
@@ -1784,8 +1844,11 @@ const RandomSettingsForm: React.FC<{
       {/* Max Errors + Max Error Rate are a natural pair, so they share a row.
           Default bottom margin (no marginBottom:0) so the row doesn't overlap the
           Stop-on-Saturation card below it. */}
-      <Flex gap={12}>
-        <Form.Item<FormData> name="max_errors" style={{ flex: 1 }}>
+      <Flex gap={12} wrap>
+        <Form.Item<FormData>
+          name="max_errors"
+          style={{ flex: '1 1 180px', minWidth: 0 }}
+        >
           <CInputNumber
             min={0}
             disabled={disabled}
@@ -1793,7 +1856,10 @@ const RandomSettingsForm: React.FC<{
             style={{ width: '100%' }}
           ></CInputNumber>
         </Form.Item>
-        <Form.Item<FormData> name="max_error_rate" style={{ flex: 1 }}>
+        <Form.Item<FormData>
+          name="max_error_rate"
+          style={{ flex: '1 1 180px', minWidth: 0 }}
+        >
           <CInputNumber
             // A whole percent, like Warmup / Cooldown above — the API column
             // holds guidellm's fraction and the form converts on submit (see
@@ -1904,7 +1970,7 @@ const RandomSettingsForm: React.FC<{
           key: 'dataset',
           label: groupLabel('dataset', 'benchmark.form.group.dataset'),
           forceRender: true,
-          children: datasetContent
+          children: <div className={styles.groupBody}>{datasetContent}</div>
         },
         ...(showSLO
           ? [
@@ -1912,7 +1978,7 @@ const RandomSettingsForm: React.FC<{
                 key: 'slo',
                 label: groupLabel('slo', 'benchmark.form.group.slo'),
                 forceRender: true,
-                children: sloContent
+                children: <div className={styles.groupBody}>{sloContent}</div>
               }
             ]
           : []),
@@ -1920,19 +1986,21 @@ const RandomSettingsForm: React.FC<{
           key: 'load',
           label: groupLabel('load', 'benchmark.form.group.load'),
           forceRender: true,
-          children: loadContent
+          children: <div className={styles.groupBody}>{loadContent}</div>
         },
         {
           key: 'execution',
           label: groupLabel('execution', 'benchmark.form.group.execution'),
           forceRender: true,
-          children: executionLimitsContent
+          children: (
+            <div className={styles.groupBody}>{executionLimitsContent}</div>
+          )
         },
         {
           key: 'advanced',
           label: groupLabel('advanced', 'benchmark.form.group.advanced'),
           forceRender: true,
-          children: advancedContent
+          children: <div className={styles.groupBody}>{advancedContent}</div>
         }
       ]}
     ></CollapsePanel>

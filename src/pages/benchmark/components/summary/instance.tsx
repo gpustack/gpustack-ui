@@ -4,19 +4,8 @@ import { useIntl } from '@umijs/max';
 import { Descriptions, Flex, Tag } from 'antd';
 import React, { useMemo } from 'react';
 import { useDetailContext } from '../../config/detail-context';
+import { engineMember } from '../../utils/snapshot';
 import DeploymentMembers from './deployment-members';
-/** The member whose engine configuration the report describes.
- *
- * Not the endpoint, for a group: the endpoint is the router, which runs no
- * engine and holds no weights, so reading backend, parameters and model file
- * off it shows a report full of dashes for a deployment that has all three.
- * The GPU-bearing members of one group share these, so the first that has them
- * answers for the group. For every plain model it is the only member there is.
- */
-const engineMember = (snapshot: any) => {
-  const members = Object.values(snapshot?.instances || {}) as any[];
-  return members.find((member) => member?.resolved_path) || members[0];
-};
 
 const Instance: React.FC = () => {
   const intl = useIntl();
@@ -33,6 +22,12 @@ const Instance: React.FC = () => {
     const endpointRole = (
       Object.values(snapshot?.instances || {}) as any[]
     ).find((member) => member?.name === detailData?.model_instance_name)?.role;
+    const targetModeLabel =
+      detailData.target_mode === 'route'
+        ? 'benchmark.form.targetMode.route'
+        : endpointRole === 'router'
+          ? 'benchmark.detail.targetMode.router'
+          : 'benchmark.form.targetMode.instance';
     return [
       {
         key: '1',
@@ -72,9 +67,7 @@ const Instance: React.FC = () => {
                   { id: 'benchmark.detail.targetMode.route' },
                   { route: routeName }
                 )
-              : intl.formatMessage({
-                  id: 'benchmark.form.targetMode.instance'
-                })}
+              : intl.formatMessage({ id: targetModeLabel })}
           </AutoTooltip>
         )
       },

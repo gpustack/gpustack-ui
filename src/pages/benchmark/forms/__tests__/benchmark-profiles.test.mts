@@ -215,22 +215,41 @@ const profiles = [
 async function render(options: { action?: string; currentData?: any } = {}) {
   const root = createRoot(dom.window.document.getElementById('root')!);
   const submitted = mock.fn(async (_values: any) => {});
-  await act(async () =>
-    root.render(
-      createElement(ProviderForm, {
-        action: options.action ?? 'create',
-        currentData: options.currentData,
-        open: true,
-        profilesOptions: profiles,
-        datasetList: [],
-        onFinish: submitted
-      })
-    )
-  );
-  // Settle form watchers before inspecting conditionally mounted inputs.
-  await act(async () => {});
+  let currentProps = {
+    action: options.action ?? 'create',
+    currentData: options.currentData,
+    open: true
+  };
+  const renderForm = async (next: {
+    action?: string;
+    currentData?: any;
+    open?: boolean;
+  }) => {
+    currentProps = {
+      action: next.action ?? currentProps.action,
+      currentData:
+        'currentData' in next ? next.currentData : currentProps.currentData,
+      open: next.open ?? currentProps.open
+    };
+    await act(async () =>
+      root.render(
+        createElement(ProviderForm, {
+          action: currentProps.action,
+          currentData: currentProps.currentData,
+          open: currentProps.open,
+          profilesOptions: profiles,
+          datasetList: [],
+          onFinish: submitted
+        })
+      )
+    );
+    // Settle form watchers before inspecting conditionally mounted inputs.
+    await act(async () => {});
+  };
+  await renderForm({});
   return {
     submitted,
+    rerender: renderForm,
     changeProfile: async (value: string) =>
       act(async () => {
         const control = controls.get('benchmark.form.profile');
@@ -456,3 +475,172 @@ for (const loadType of ['fixed_rate', 'concurrency']) {
     });
   }
 }
+
+test('switching profiles in fixed-seed Random mode preserves dataset_seed_increment and validates dataset_seed', async () => {
+  const view = await render();
+  try {
+    await view.set({
+      dataset_name: 'Random',
+      dataset_seed_random: false,
+      dataset_seed: 42,
+      dataset_seed_increment: false
+    });
+    await view.changeProfile('Meet Latency SLO');
+    assert.equal(form.getFieldValue('dataset_seed_random'), false);
+    assert.equal(form.getFieldValue('dataset_seed'), 42);
+    assert.equal(form.getFieldValue('dataset_seed_increment'), false);
+
+    await view.set({ dataset_seed: null });
+    await act(async () =>
+      assert.rejects(form.validateFields(['dataset_seed']))
+    );
+
+    await view.set({ dataset_seed: 1.5 });
+    await act(async () =>
+      assert.rejects(form.validateFields(['dataset_seed']))
+    );
+
+    await view.set({ dataset_seed: 100 });
+    await act(async () => form.validateFields(['dataset_seed']));
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('reusing a mounted form resets and defaults dataset_seed_increment across plain create, clone, and edit', async () => {
+  const base = {
+    profile: 'Custom',
+    name: 'source-benchmark',
+    dataset_name: 'Random',
+    dataset_input_tokens: 512,
+    dataset_output_tokens: 64,
+    auto_tune: true
+  };
+  const view = await render();
+  try {
+    // Submit a fixed-seed benchmark with dataset_seed_increment unchecked.
+    await view.set({
+      dataset_name: 'Random',
+      dataset_seed_random: false,
+      dataset_seed: 42,
+      dataset_seed_increment: false
+    });
+    await view.submit();
+    const pinnedSubmit = view.submitted.mock.calls.at(-1)?.arguments[0];
+    assert.equal(pinnedSubmit.dataset_seed_random, false);
+    assert.equal(pinnedSubmit.dataset_seed_increment, false);
+
+    // Reopen as Plain Create without calling resetFields().
+    await view.rerender({ open: false, currentData: undefined });
+    await view.rerender({
+      action: 'create',
+      open: true,
+      currentData: undefined
+    });
+    assert.equal(form.getFieldValue('dataset_seed_random'), true);
+    assert.equal(form.getFieldValue('dataset_seed_increment'), true);
+    await view.submit();
+    const plainCreateSubmit = view.submitted.mock.calls.at(-1)?.arguments[0];
+    assert.equal(plainCreateSubmit.dataset_seed_random, true);
+    assert.equal(plainCreateSubmit.dataset_seed_increment, true);
+
+    // Dirty the form again with dataset_seed_increment: false, then reopen as Random-Seed Clone.
+    await view.set({
+      dataset_seed_random: false,
+      dataset_seed: 99,
+      dataset_seed_increment: false
+    });
+    await view.rerender({ open: false, currentData: undefined });
+    await view.rerender({
+      action: 'create',
+      open: true,
+      currentData: {
+        ...base,
+        name: 'random-clone',
+        dataset_seed: 123,
+        dataset_seed_random: true
+      }
+    });
+    assert.equal(form.getFieldValue('dataset_seed_random'), true);
+    assert.equal(form.getFieldValue('dataset_seed_increment'), true);
+    await view.submit();
+    const randomCloneSubmit = view.submitted.mock.calls.at(-1)?.arguments[0];
+    assert.equal(randomCloneSubmit.dataset_seed_random, true);
+    assert.equal(randomCloneSubmit.dataset_seed_increment, true);
+
+    // Random-Seed Clone also forces dataset_seed_increment: true even if source had false.
+    await view.rerender({
+      action: 'create',
+      open: true,
+      currentData: {
+        ...base,
+        name: 'random-clone-explicit-false',
+        dataset_seed: 123,
+        dataset_seed_random: true,
+        dataset_seed_increment: false
+      }
+    });
+    assert.equal(form.getFieldValue('dataset_seed_random'), true);
+    assert.equal(form.getFieldValue('dataset_seed_increment'), true);
+
+    // Fixed-Seed Clone preserves an explicit false.
+    await view.rerender({
+      action: 'create',
+      open: true,
+      currentData: {
+        ...base,
+        name: 'fixed-clone-false',
+        dataset_seed: 77,
+        dataset_seed_random: false,
+        dataset_seed_increment: false
+      }
+    });
+    assert.equal(form.getFieldValue('dataset_seed_random'), false);
+    assert.equal(form.getFieldValue('dataset_seed'), 77);
+    assert.equal(form.getFieldValue('dataset_seed_increment'), false);
+    await view.submit();
+    const fixedCloneFalseSubmit =
+      view.submitted.mock.calls.at(-1)?.arguments[0];
+    assert.equal(fixedCloneFalseSubmit.dataset_seed_random, false);
+    assert.equal(fixedCloneFalseSubmit.dataset_seed_increment, false);
+
+    // Fixed-Seed Clone without dataset_seed_increment defaults to true instead of leaking false.
+    await view.rerender({
+      action: 'create',
+      open: true,
+      currentData: {
+        ...base,
+        name: 'fixed-clone-legacy',
+        dataset_seed: 88,
+        dataset_seed_random: false
+      }
+    });
+    assert.equal(form.getFieldValue('dataset_seed_random'), false);
+    assert.equal(form.getFieldValue('dataset_seed'), 88);
+    assert.equal(form.getFieldValue('dataset_seed_increment'), true);
+    await view.submit();
+    const fixedCloneDefaultSubmit =
+      view.submitted.mock.calls.at(-1)?.arguments[0];
+    assert.equal(fixedCloneDefaultSubmit.dataset_seed_random, false);
+    assert.equal(fixedCloneDefaultSubmit.dataset_seed_increment, true);
+
+    // Edit of a legacy record without dataset_seed_random / dataset_seed_increment defaults both to true.
+    await view.set({
+      dataset_seed_random: false,
+      dataset_seed_increment: false
+    });
+    await view.rerender({
+      action: 'edit',
+      open: true,
+      currentData: {
+        ...base,
+        name: 'legacy-edit',
+        dataset_seed: 55
+      }
+    });
+    assert.equal(form.getFieldValue('dataset_seed_random'), true);
+    assert.equal(form.getFieldValue('dataset_seed_increment'), true);
+  } finally {
+    await view.unmount();
+  }
+});

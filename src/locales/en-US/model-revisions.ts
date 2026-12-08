@@ -1,4 +1,27 @@
 export default {
+  'models.revisions.pd.runningPlanRevision': 'Running PD plan v{revision}',
+  'models.revisions.pd.savedPlanRevision': 'Saved PD plan v{revision}',
+  'models.revisions.pd.rollbackStoredPlan':
+    'Rollback uses the component versions and images saved in PD plan v{revision}.',
+  'models.revisions.readDenied':
+    'You do not have permission to read the revision history.',
+  'models.revisions.empty': 'This deployment has no saved revisions.',
+  'models.revisions.pd.planRequiredForRollback':
+    'This revision has no saved PD plan. Preview and save the desired deployment configuration before applying it.',
+  'models.revisions.pd.features': 'Enabled features',
+  'models.revisions.pd.runningPlan': 'Running PD plan',
+  'models.revisions.pd.historicalPlan': 'Stored PD plan',
+  'models.revisions.pd.currentPlan': 'Current PD plan',
+  'models.revisions.pd.targetPlan': 'Target PD plan',
+  'models.revisions.pd.noRecordedPlan':
+    'No PD plan was recorded for this revision.',
+  'models.revisions.pd.imageSource': 'Image source: {source}',
+  'models.revisions.pd.running_revision': 'Running PD Revision',
+  'models.revisions.pd.saved_revision': 'Saved PD Revision',
+  'models.revisions.pd.target_revision': 'PD Apply Target',
+  'models.revisions.pd.last_successful_revision': 'Last Successful PD Revision',
+  'models.revisions.pd.planChanged':
+    'This rollback changes the resolved PD plan.',
   'models.revisions.rollBackAction': 'Roll back',
   'models.revisions.backToHistory': 'Back to history',
   'models.revisions.snapshot': 'Full configuration',

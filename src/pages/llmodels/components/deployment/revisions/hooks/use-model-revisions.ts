@@ -1,6 +1,6 @@
 import { useSubmitLock } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ListItem } from '../../../../config/types';
 import { REVISION_HISTORY_LIMIT } from '../config';
 import type { HistoryState } from '../config/types';
@@ -13,6 +13,52 @@ import {
   restartModel,
   rollbackRevision
 } from '../services';
+
+type ErrorResponseData = {
+  message?: unknown;
+  detail?: unknown;
+  error?: {
+    message?: unknown;
+  };
+};
+
+type HttpErrorShape = {
+  message?: unknown;
+  response?: {
+    status?: number;
+    data?: ErrorResponseData;
+  };
+};
+
+function asHttpError(error: unknown): HttpErrorShape {
+  return error && typeof error === 'object' ? (error as HttpErrorShape) : {};
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+function extractErrorMessage(error: unknown): string | undefined {
+  const httpError = asHttpError(error);
+  const data = httpError.response?.data;
+  return (
+    nonEmptyString(data?.message) ||
+    nonEmptyString(data?.detail) ||
+    nonEmptyString(data?.error?.message) ||
+    nonEmptyString(httpError.message)
+  );
+}
+
+function isAbortError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { name?: unknown; code?: unknown };
+  return (
+    candidate.name === 'AbortError' ||
+    candidate.name === 'CanceledError' ||
+    candidate.code === 'ERR_CANCELED'
+  );
+}
 
 const initialState: HistoryState = {
   restartError: null,
@@ -33,14 +79,40 @@ export default function useModelRevisions(
 ) {
   const [state, setState] = useState<HistoryState>(initialState);
   const requestId = useRef(0);
+  const controllerRef = useRef<AbortController | null>(null);
   const { loading: saving, guard, run } = useSubmitLock();
   const intl = useIntl();
-  const errorText = (error: any) =>
-    error?.response?.data?.message ||
+  const errorText = (error: unknown) =>
+    extractErrorMessage(error) ||
     intl.formatMessage({ id: 'models.revisions.failed' });
 
+  function cancelInFlight(): number {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    return ++requestId.current;
+  }
+
+  function startRequest() {
+    const ticket = cancelInFlight();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    return { ticket, controller, signal: controller.signal };
+  }
+
+  function releaseController(controller: AbortController) {
+    if (controllerRef.current === controller) {
+      controllerRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      cancelInFlight();
+    };
+  }, []);
+
   async function select(model: ListItem, revision: number) {
-    const ticket = ++requestId.current;
+    const { ticket, controller, signal } = startRequest();
     setState((previous) => ({
       ...previous,
       selected: revision,
@@ -53,15 +125,17 @@ export default function useModelRevisions(
       // Only the immediate predecessor describes this revision's own change.
       // A missing predecessor must not fall back to an older retained revision.
       const [target, previous] = await Promise.all([
-        getRevision(model.id, revision),
+        getRevision(model.id, revision, signal),
         revision > 1
-          ? getRevision(model.id, revision - 1).catch((error) => {
-              if (error?.response?.status === 404) return null;
-              throw error;
-            })
+          ? getRevision(model.id, revision - 1, signal).catch(
+              (error: unknown) => {
+                if (asHttpError(error).response?.status === 404) return null;
+                throw error;
+              }
+            )
           : Promise.resolve(null)
       ]);
-      if (ticket === requestId.current) {
+      if (ticket === requestId.current && !signal.aborted) {
         setState((current) => ({
           ...current,
           comparison: { target, previous },
@@ -69,18 +143,20 @@ export default function useModelRevisions(
         }));
       }
     } catch (error) {
-      if (ticket === requestId.current) {
+      if (ticket === requestId.current && !isAbortError(error, signal)) {
         setState((previous) => ({
           ...previous,
           comparisonLoading: false,
           error: errorText(error)
         }));
       }
+    } finally {
+      releaseController(controller);
     }
   }
 
   async function load(model: ListItem) {
-    const ticket = ++requestId.current;
+    const { ticket, controller, signal } = startRequest();
     setState((previous) => ({
       ...previous,
       model,
@@ -94,10 +170,11 @@ export default function useModelRevisions(
     }));
     try {
       const [result, current] = await Promise.all([
-        getRevisions(model.id),
-        getRevisionModel(model.id)
+        getRevisions(model.id, signal),
+        getRevisionModel(model.id, signal)
       ]);
-      if (ticket !== requestId.current) return;
+      releaseController(controller);
+      if (ticket !== requestId.current || signal.aborted) return;
       const items = result.items.slice(0, REVISION_HISTORY_LIMIT);
       setState((previous) => ({
         ...previous,
@@ -108,13 +185,15 @@ export default function useModelRevisions(
       }));
       if (items[0]) await select(current, items[0].revision);
     } catch (error) {
-      if (ticket === requestId.current) {
+      if (ticket === requestId.current && !isAbortError(error, signal)) {
         setState((previous) => ({
           ...previous,
           loading: false,
           error: errorText(error)
         }));
       }
+    } finally {
+      releaseController(controller);
     }
   }
 
@@ -124,7 +203,7 @@ export default function useModelRevisions(
   }
 
   function dismiss() {
-    ++requestId.current;
+    cancelInFlight();
     setState(initialState);
     onClosed?.();
   }
@@ -145,7 +224,7 @@ export default function useModelRevisions(
       state.comparisonLoading
     )
       return;
-    const ticket = ++requestId.current;
+    const { ticket, controller, signal } = startRequest();
     setState((previous) => ({
       ...previous,
       rollback: {
@@ -157,8 +236,8 @@ export default function useModelRevisions(
       }
     }));
     try {
-      const preview = await previewRollback(model.id, revision);
-      if (ticket === requestId.current) {
+      const preview = await previewRollback(model.id, revision, signal);
+      if (ticket === requestId.current && !signal.aborted) {
         setState((previous) => ({
           ...previous,
           rollback: {
@@ -171,7 +250,7 @@ export default function useModelRevisions(
         }));
       }
     } catch (error) {
-      if (ticket === requestId.current) {
+      if (ticket === requestId.current && !isAbortError(error, signal)) {
         setState((previous) => ({
           ...previous,
           rollback: {
@@ -183,12 +262,14 @@ export default function useModelRevisions(
           }
         }));
       }
+    } finally {
+      releaseController(controller);
     }
   }
 
   function cancelRollback() {
     if (saving) return;
-    ++requestId.current;
+    cancelInFlight();
     setState((previous) => ({ ...previous, rollback: null }));
   }
 
@@ -206,9 +287,9 @@ export default function useModelRevisions(
     try {
       await restartModel(id);
       return null;
-    } catch (error: any) {
+    } catch (error: unknown) {
       return (
-        error?.response?.data?.message ||
+        extractErrorMessage(error) ||
         intl.formatMessage({ id: 'models.restart.failed' })
       );
     }
@@ -230,17 +311,22 @@ export default function useModelRevisions(
     return task;
   }
 
+  const rollbackRequiresPlan =
+    state.rollback?.preview?.current_plan != null &&
+    state.rollback.preview.target_plan === null &&
+    state.rollback.preview.desired?.disaggregation != null;
+
   function mutate(
     action: 'rollback' | 'delete',
     revision: number,
     restartOnRollback = false
   ) {
     const model = state.model;
-    if (!model) return;
+    if (!model || (action === 'rollback' && rollbackRequiresPlan)) return;
     let task: Promise<void> | undefined;
     guard(() => {
       task = run(async () => {
-        ++requestId.current;
+        cancelInFlight();
         setState((previous) => ({
           ...previous,
           error: null,
@@ -252,20 +338,36 @@ export default function useModelRevisions(
         try {
           let restartError: string | null = null;
           if (action === 'rollback') {
-            await rollbackRevision(model.id, revision);
-            // Configuration is already saved; a failed restart must not repeat rollback.
-            restartError = restartOnRollback ? await restart(model.id) : null;
+            if (model.pd_revision_status?.saved_revision != null) {
+              const preview = state.rollback?.preview;
+              const expectations =
+                preview?.running_revision === undefined
+                  ? {}
+                  : {
+                      expected_saved_revision: preview.current_revision,
+                      expected_running_revision: preview.running_revision,
+                      expected_target_revision: preview.apply_target_revision
+                    };
+              await rollbackRevision(
+                model.id,
+                revision,
+                restartOnRollback,
+                expectations
+              );
+            } else {
+              await rollbackRevision(model.id, revision);
+              // A failed legacy restart must not repeat a saved rollback.
+              restartError = restartOnRollback ? await restart(model.id) : null;
+            }
             setState((previous) => ({ ...previous, restartError }));
           } else await deleteRevision(model.id, revision);
           onUpdated();
           if (action === 'rollback' && !restartError) dismiss();
           else await load(model);
-        } catch (error: any) {
+        } catch (error: unknown) {
           // A history entry may be pruned while its preview is open.
-          if (
-            error?.response?.status === 404 ||
-            error?.response?.status === 409
-          ) {
+          const status = asHttpError(error).response?.status;
+          if (status === 404 || status === 409) {
             await load(model);
           }
           setState((previous) =>
@@ -299,6 +401,7 @@ export default function useModelRevisions(
     reviewRollback,
     cancelRollback,
     confirmRollback,
+    rollbackRequiresPlan,
     setRestartOnRollback,
     retryRestart,
     select: (revision: number) =>

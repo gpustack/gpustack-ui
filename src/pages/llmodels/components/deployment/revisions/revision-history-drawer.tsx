@@ -33,9 +33,13 @@ export default function RevisionHistoryDrawer({
   const review = state.rollback;
   const showRestartWarning =
     !!review &&
+    !history.rollbackRequiresPlan &&
     !review.restartOnRollback &&
-    !!review.preview?.changes.some(
-      ({ field }) => !DO_NOT_NOTIFY_RECREATE.includes(field)
+    Boolean(
+      review.preview?.plan_changed ||
+      review.preview?.changes.some(
+        ({ field }) => !DO_NOT_NOTIFY_RECREATE.includes(field)
+      )
     );
   const text = (key: string, values?: Record<string, any>) =>
     intl.formatMessage({ id: `models.revisions.${key}` }, values);
@@ -86,6 +90,7 @@ export default function RevisionHistoryDrawer({
             checked={review.restartOnRollback}
             disabled={
               busy ||
+              history.rollbackRequiresPlan ||
               review.loading ||
               !review.preview?.changed ||
               !!review.error
@@ -130,6 +135,7 @@ export default function RevisionHistoryDrawer({
         style: { width: 'auto', minWidth: 88 },
         disabled:
           busy ||
+          history.rollbackRequiresPlan ||
           review?.loading ||
           !review?.preview?.changed ||
           !!review?.error
@@ -343,6 +349,13 @@ export default function RevisionHistoryDrawer({
             </Flex>
           )}
           <Flex vertical className={diffStyles.diffMain}>
+            {history.rollbackRequiresPlan && (
+              <Alert
+                type="warning"
+                showIcon
+                title={text('pd.planRequiredForRollback')}
+              />
+            )}
             {review ? (
               <RollbackPreviewPanel review={review} />
             ) : comparison && !state.loading && !state.comparisonLoading ? (

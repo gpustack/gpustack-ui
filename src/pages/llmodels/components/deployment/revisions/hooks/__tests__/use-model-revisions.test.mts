@@ -152,7 +152,10 @@ test('history requests and mutations', async (t) => {
         assert.equal(h.controller.state.latest, 21);
         assert.equal(h.controller.state.selected, 21);
         assert.equal(h.controller.state.comparison?.target.revision, 21);
-        assert.deepEqual(calls.getRevisions.mock.calls[0].arguments, [42]);
+        assert.equal(calls.getRevisions.mock.calls[0].arguments[0], 42);
+        assert.ok(
+          calls.getRevisions.mock.calls[0].arguments[1] instanceof AbortSignal
+        );
       } finally {
         await h.dispose();
       }
@@ -181,9 +184,12 @@ test('history requests and mutations', async (t) => {
         assert.equal(h.controller.state.selected, 22);
         assert.equal(h.controller.state.comparison?.target.revision, 22);
         assert.deepEqual(
-          calls.getRevisions.mock.calls.map((call) => call.arguments),
-          [[42], [42]]
+          calls.getRevisions.mock.calls.map((call) => call.arguments[0]),
+          [42, 42]
         );
+        for (const call of calls.getRevisions.mock.calls) {
+          assert.ok(call.arguments[1] instanceof AbortSignal);
+        }
       } finally {
         await h.dispose();
       }
@@ -318,12 +324,17 @@ test('history requests and mutations', async (t) => {
         assert.equal(h.controller.state.comparison?.target.revision, 21);
         assert.equal(h.controller.state.comparison?.previous?.revision, 20);
         assert.deepEqual(
-          calls.getRevision.mock.calls.map((call) => call.arguments),
+          calls.getRevision.mock.calls.map((call) =>
+            call.arguments.slice(0, 2)
+          ),
           [
             [42, 21],
             [42, 20]
           ]
         );
+        for (const call of calls.getRevision.mock.calls) {
+          assert.ok(call.arguments[2] instanceof AbortSignal);
+        }
         assert.equal(calls.previewRollback.mock.callCount(), 0);
       } finally {
         await h.dispose();
@@ -342,8 +353,13 @@ test('history requests and mutations', async (t) => {
         assert.equal(h.controller.state.comparison?.previous, null);
         assert.equal(h.controller.state.comparison?.target.revision, 1);
         assert.deepEqual(
-          calls.getRevision.mock.calls.map((call) => call.arguments),
+          calls.getRevision.mock.calls.map((call) =>
+            call.arguments.slice(0, 2)
+          ),
           [[42, 1]]
+        );
+        assert.ok(
+          calls.getRevision.mock.calls[0].arguments[2] instanceof AbortSignal
         );
       } finally {
         await h.dispose();
@@ -574,8 +590,12 @@ test('history requests and mutations', async (t) => {
         });
         assert.equal(h.controller.state.rollback?.revision, 20);
         assert.deepEqual(
-          calls.previewRollback.mock.calls[0].arguments,
+          calls.previewRollback.mock.calls[0].arguments.slice(0, 2),
           [42, 20]
+        );
+        assert.ok(
+          calls.previewRollback.mock.calls[0].arguments[2] instanceof
+            AbortSignal
         );
         await act(async () => h.controller.cancelRollback());
         assert.equal(h.controller.state.rollback, null);
@@ -807,4 +827,294 @@ test('history requests and mutations', async (t) => {
       }
     }
   );
+});
+
+const boundModel = {
+  ...model,
+  pd_revision_status: {
+    saved_revision: 21,
+    running_revision: 21,
+    target_revision: null,
+    last_successful_revision: 21
+  }
+};
+
+test('bound rollback passes restart with the revision in one request', async () => {
+  const h = await harness();
+  calls.getRevisionModel.mock.mockImplementation(async () => boundModel);
+  calls.previewRollback.mock.mockImplementation(async (_, revision) => ({
+    current_revision: 21,
+    running_revision: null,
+    apply_target_revision: 22,
+    target_revision: revision,
+    changed: true
+  }));
+  try {
+    await act(async () => h.controller.open(boundModel as any));
+    await act(async () => h.controller.select(19));
+    await act(async () => h.controller.reviewRollback(19));
+    await act(async () => h.controller.confirmRollback());
+    assert.deepEqual(calls.rollbackRevision.mock.calls[0].arguments, [
+      42,
+      19,
+      true,
+      {
+        expected_saved_revision: 21,
+        expected_running_revision: null,
+        expected_target_revision: 22
+      }
+    ]);
+    assert.equal(calls.restartModel.mock.callCount(), 0);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('a versioned deployment can review but not roll back to a PD revision without a saved plan', async () => {
+  const h = await harness();
+  calls.getRevisionModel.mock.mockImplementation(async () => boundModel);
+  calls.previewRollback.mock.mockImplementation(async (_, target_revision) => ({
+    current_revision: 21,
+    target_revision,
+    changed: true,
+    desired: { disaggregation: { mode: 'vllm-nixl' } },
+    current_plan: {
+      mode: 'vllm-nixl',
+      topology: 'pd',
+      router: 'vLLM Router',
+      roles: {}
+    },
+    target_plan: null
+  }));
+  try {
+    await act(async () => h.controller.open(boundModel as any));
+    await act(async () => h.controller.select(19));
+    await act(async () => h.controller.reviewRollback(19));
+    assert.equal(h.controller.state.rollback?.preview?.target_plan, null);
+    assert.equal(h.controller.rollbackRequiresPlan, true);
+    await act(async () => h.controller.confirmRollback());
+    assert.equal(calls.rollbackRevision.mock.callCount(), 0);
+    assert.equal(calls.restartModel.mock.callCount(), 0);
+    assert.ok(h.controller.state.rollback);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('a versioned PD deployment can roll back to a plain non-PD revision without a target plan', async () => {
+  const h = await harness();
+  calls.getRevisionModel.mock.mockImplementation(async () => boundModel);
+  calls.previewRollback.mock.mockImplementation(async (_, target_revision) => ({
+    current_revision: 21,
+    target_revision,
+    changed: true,
+    desired: { disaggregation: null },
+    current_plan: {
+      mode: 'vllm-nixl',
+      topology: 'pd',
+      router: 'vLLM Router',
+      roles: {}
+    },
+    target_plan: null
+  }));
+  try {
+    await act(async () => h.controller.open(boundModel as any));
+    await act(async () => h.controller.select(19));
+    await act(async () => h.controller.reviewRollback(19));
+    assert.equal(h.controller.rollbackRequiresPlan, false);
+    await act(async () => h.controller.confirmRollback());
+    assert.equal(calls.rollbackRevision.mock.callCount(), 1);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('legacy history with both plans explicitly null can still roll back', async () => {
+  const h = await harness();
+  calls.previewRollback.mock.mockImplementation(async (_, target_revision) => ({
+    current_revision: 21,
+    target_revision,
+    changed: true,
+    current_plan: null,
+    target_plan: null
+  }));
+  try {
+    await act(async () => h.controller.open(model as any));
+    await act(async () => h.controller.select(19));
+    await act(async () => h.controller.reviewRollback(19));
+    await act(async () => h.controller.confirmRollback());
+    assert.equal(calls.rollbackRevision.mock.callCount(), 1);
+    assert.equal(calls.restartModel.mock.callCount(), 1);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('restart failure reads FastAPI detail messages', async () => {
+  const h = await harness();
+  try {
+    await act(async () => h.controller.open(model as any));
+    await act(async () => {
+      await h.controller.reviewRollback(20);
+    });
+    calls.restartModel.mock.mockImplementation(async () => {
+      throw { response: { status: 500, data: { detail: 'Restart blocked' } } };
+    });
+    await act(async () => {
+      await h.controller.confirmRollback();
+    });
+    assert.equal(h.controller.state.restartError, 'Restart blocked');
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('selection change aborts in-flight comparison requests and ignores abort errors cleanly', async () => {
+  const h = await harness();
+  try {
+    await act(async () => h.controller.open(model as any));
+    const signals: AbortSignal[] = [];
+    const slowTarget = deferred<any>();
+    const slowPrev = deferred<any>();
+    calls.getRevision.mock.mockImplementation(
+      async (_, revision, signal?: AbortSignal) => {
+        if (signal) signals.push(signal);
+        if (revision === 20) return slowTarget.promise;
+        if (revision === 19 && signals.length <= 2) return slowPrev.promise;
+        return revisionDetail(revision);
+      }
+    );
+    await act(async () => {
+      h.controller.select(20);
+    });
+    const abortedSignal = signals[0];
+    assert.ok(abortedSignal instanceof AbortSignal);
+    assert.equal(abortedSignal.aborted, false);
+    assert.equal(signals[1], abortedSignal);
+
+    await act(async () => {
+      h.controller.select(18);
+    });
+    assert.equal(abortedSignal.aborted, true);
+    const activeSignal = signals.at(-1)!;
+    assert.equal(activeSignal.aborted, false);
+
+    // Rejecting the aborted calls with AbortError / Axios CanceledError must not set error or overwrite state
+    await act(async () => {
+      const abortErr = new Error('The user aborted a request.');
+      abortErr.name = 'AbortError';
+      slowTarget.reject(abortErr);
+      slowPrev.reject({ name: 'CanceledError', code: 'ERR_CANCELED' });
+    });
+
+    assert.equal(h.controller.state.error, null);
+    assert.equal(h.controller.state.selected, 18);
+    assert.equal(h.controller.state.comparison?.target.revision, 18);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('closing drawer aborts in-flight list, comparison, and rollback preview requests without errors', async () => {
+  const h = await harness();
+  try {
+    // 1. In-flight list load
+    const listPending = deferred<any>();
+    let listSignal: AbortSignal | undefined;
+    let modelSignal: AbortSignal | undefined;
+    calls.getRevisions.mock.mockImplementation((_, signal?: AbortSignal) => {
+      listSignal = signal;
+      return listPending.promise;
+    });
+    calls.getRevisionModel.mock.mockImplementation(
+      (_, signal?: AbortSignal) => {
+        modelSignal = signal;
+        return listPending.promise;
+      }
+    );
+    await act(async () => h.controller.open(model as any));
+    assert.ok(listSignal instanceof AbortSignal);
+    assert.equal(listSignal, modelSignal);
+    assert.equal(listSignal.aborted, false);
+
+    await act(async () => h.controller.close());
+    assert.equal(listSignal.aborted, true);
+    await act(async () => {
+      listPending.reject({ name: 'CanceledError', code: 'ERR_CANCELED' });
+    });
+    assert.equal(h.controller.state.error, null);
+    assert.equal(h.controller.state.model, null);
+
+    // 2. In-flight rollback preview
+    calls.getRevisions.mock.mockImplementation(async () => historyResponse(21));
+    calls.getRevisionModel.mock.mockImplementation(async () => model);
+    await act(async () => h.controller.open(model as any));
+
+    const previewPending = deferred<any>();
+    let previewSignal: AbortSignal | undefined;
+    calls.previewRollback.mock.mockImplementation(
+      (_, __, signal?: AbortSignal) => {
+        previewSignal = signal;
+        return previewPending.promise;
+      }
+    );
+    await act(async () => {
+      void h.controller.reviewRollback(20);
+    });
+    assert.ok(previewSignal instanceof AbortSignal);
+    assert.equal(previewSignal.aborted, false);
+
+    await act(async () => h.controller.close());
+    assert.equal(previewSignal.aborted, true);
+    await act(async () => {
+      previewPending.reject({ name: 'AbortError' });
+    });
+    assert.equal(h.controller.state.error, null);
+    assert.equal(h.controller.state.rollback, null);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test('cancelling rollback preview and unmounting abort in-flight read-only requests', async () => {
+  const h = await harness();
+  await act(async () => h.controller.open(model as any));
+
+  const previewPending = deferred<any>();
+  let previewSignal: AbortSignal | undefined;
+  calls.previewRollback.mock.mockImplementation(
+    (_, __, signal?: AbortSignal) => {
+      previewSignal = signal;
+      return previewPending.promise;
+    }
+  );
+  await act(async () => {
+    void h.controller.reviewRollback(20);
+  });
+  assert.equal(previewSignal?.aborted, false);
+  await act(async () => h.controller.cancelRollback());
+  assert.equal(previewSignal?.aborted, true);
+  await act(async () => {
+    previewPending.reject({ name: 'CanceledError', code: 'ERR_CANCELED' });
+  });
+  assert.equal(h.controller.state.error, null);
+  assert.equal(h.controller.state.rollback, null);
+
+  // Start a comparison fetch and unmount before it settles
+  const revPending = deferred<any>();
+  let revSignal: AbortSignal | undefined;
+  calls.getRevision.mock.mockImplementation((_, __, signal?: AbortSignal) => {
+    revSignal = signal;
+    return revPending.promise;
+  });
+  await act(async () => {
+    h.controller.select(19);
+  });
+  assert.ok(revSignal instanceof AbortSignal);
+  assert.equal(revSignal.aborted, false);
+
+  await h.dispose();
+  assert.equal(revSignal.aborted, true);
+  revPending.reject({ name: 'AbortError' });
+  await Promise.resolve();
 });

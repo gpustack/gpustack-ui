@@ -1,4 +1,25 @@
 export default {
+  'models.revisions.pd.runningPlanRevision': 'Рабочий план PD v{revision}',
+  'models.revisions.pd.savedPlanRevision': 'Сохранённый план PD v{revision}',
+  'models.revisions.pd.rollbackStoredPlan':
+    'При откате используются версии компонентов и образы, сохранённые в плане PD v{revision}.',
+  'models.revisions.readDenied': 'У вас нет прав на просмотр истории ревизий.',
+  'models.revisions.empty': 'У этого развёртывания нет сохранённых ревизий.',
+  'models.revisions.pd.planRequiredForRollback':
+    'У этой ревизии нет сохранённого плана PD. Перед применением просмотрите и сохраните нужную конфигурацию развёртывания.',
+  'models.revisions.pd.features': 'Включённые функции',
+  'models.revisions.pd.runningPlan': 'Выполняемый план PD',
+  'models.revisions.pd.historicalPlan': 'Сохранённый план PD',
+  'models.revisions.pd.currentPlan': 'Текущий план PD',
+  'models.revisions.pd.targetPlan': 'Целевой план PD',
+  'models.revisions.pd.noRecordedPlan': 'Для этой ревизии план PD не записан.',
+  'models.revisions.pd.imageSource': 'Источник образа: {source}',
+  'models.revisions.pd.running_revision': 'Выполняемая ревизия PD',
+  'models.revisions.pd.saved_revision': 'Сохранённая ревизия PD',
+  'models.revisions.pd.target_revision': 'Целевая ревизия PD',
+  'models.revisions.pd.last_successful_revision':
+    'Последняя успешная ревизия PD',
+  'models.revisions.pd.planChanged': 'Откат изменит рассчитанный план PD.',
   'models.revisions.rollBackAction': 'Откатить',
   'models.revisions.backToHistory': 'Вернуться к истории',
   'models.revisions.snapshot': 'Полная конфигурация',

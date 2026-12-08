@@ -200,9 +200,7 @@ const normalizeRolesForRecreateCheck = (
       normalized.extended_kv_cache = null;
     }
     ROLE_STRUCTURED_OBJECT_FIELDS.forEach((field) => {
-      if (normalized[field] !== undefined) {
-        normalized[field] = normalizeStructuredObject(normalized[field]);
-      }
+      normalized[field] = normalizeStructuredObject(normalized[field]);
     });
     return stripUndefined(normalized);
   });

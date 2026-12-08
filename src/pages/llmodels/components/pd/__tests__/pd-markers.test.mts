@@ -10,8 +10,19 @@ const passChildren = ({ children }: any) =>
 mock.module('@umijs/max', {
   namedExports: { useIntl: () => intl }
 });
+mock.module('@gpustack/core-ui', {
+  namedExports: { ThemeTag: passChildren }
+});
 mock.module('antd', {
-  namedExports: { Flex: passChildren, Tooltip: passChildren }
+  namedExports: {
+    Flex: passChildren,
+    Tooltip: ({ children, title }: any) =>
+      createElement(
+        'span',
+        { 'data-tooltip': typeof title === 'string' ? title : undefined },
+        children
+      )
+  }
 });
 
 const { default: PDMarkers, markerTexts } = await import('../pd-markers.tsx');

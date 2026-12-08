@@ -1,12 +1,14 @@
+import { DownOutlined, UpOutlined } from '@ant-design/icons';
 import { AutoTooltip, LabelInfo } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Flex, Form, Segmented, Tooltip } from 'antd';
+import { Button, Flex, Form, Segmented, Tooltip } from 'antd';
 import { createStyles } from 'antd-style';
 import _ from 'lodash';
 import React from 'react';
 import {
   OverrideGroupFields,
   OverrideGroupLabelMap,
+  OverrideGroupMap,
   OverrideGroupTipsMap
 } from '../../config';
 import { getRoleInheritedEnv, isGroupOverridden } from './transform';
@@ -30,6 +32,9 @@ const useStyles = createStyles(({ css }) => ({
       margin-bottom: 12px;
       font-size: 14px;
       color: var(--ant-color-text);
+    }
+    .section-title[data-collapsed] {
+      margin-bottom: 0;
     }
     /* the collapsed group's read-only line */
     .section-summary {
@@ -116,6 +121,7 @@ interface RoleSectionProps {
   /** The title row's right-hand control (an override switch, usually). */
   extra?: React.ReactNode;
   description?: React.ReactNode;
+  collapsible?: boolean;
   children?: React.ReactNode;
 }
 
@@ -129,16 +135,42 @@ export const RoleSection: React.FC<RoleSectionProps> = ({
   label,
   extra,
   description,
+  collapsible = false,
   children
 }) => {
   const { styles } = useStyles();
+  const [expanded, setExpanded] = React.useState(true);
+  const contentId = React.useId();
   return (
     <div className={styles.sectionCard}>
-      <Flex className="section-title" align="center" justify="space-between">
+      <Flex
+        className="section-title"
+        data-collapsed={(collapsible && !expanded) || undefined}
+        align="center"
+        justify="space-between"
+      >
         <LabelInfo label={label} description={description}></LabelInfo>
-        {extra}
+        {collapsible ? (
+          <Button
+            type="text"
+            size="small"
+            aria-label={label}
+            aria-expanded={expanded}
+            aria-controls={contentId}
+            icon={expanded ? <UpOutlined /> : <DownOutlined />}
+            onClick={() => setExpanded((value) => !value)}
+          />
+        ) : (
+          extra
+        )}
       </Flex>
-      {children}
+      {collapsible ? (
+        <div id={contentId} hidden={!expanded}>
+          {children}
+        </div>
+      ) : (
+        children
+      )}
     </div>
   );
 };
@@ -230,6 +262,7 @@ const OverrideSection: React.FC<OverrideSectionProps> = ({
   const fields = OverrideGroupFields[group] || [];
   const uiFields = GroupUIFields[group] || [];
   const overridden = Form.useWatch(['roles', index, 'overrides', group], form);
+  const roleValues = Form.useWatch(['roles', index], { form, preserve: true });
   const seedGroup = () => {
     [...fields, ...uiFields].forEach((field) => {
       if (field === 'env' && form.getFieldValue(['roles', index, 'env_mode'])) {
@@ -350,22 +383,26 @@ const OverrideSection: React.FC<OverrideSectionProps> = ({
   // stripped before submit — so the group would come back as Inherit next time
   // the drawer opens, having silently dropped the choice. Said here, where the
   // choice is made, rather than discovered on the next edit.
+  const currentRole = roleValues ?? form.getFieldValue(['roles', index]);
   const emptyOverride =
+    !alwaysOpen &&
     !!overridden &&
     !disabledReason &&
     fields.every((field) => {
-      const value = form.getFieldValue(['roles', index, field]);
+      const value = currentRole?.[field];
       return (
         value === undefined ||
         value === null ||
+        value === '' ||
         (Array.isArray(value) && !value.length) ||
-        value === ''
+        (_.isPlainObject(value) && _.isEmpty(value))
       );
     });
 
   return (
     <RoleSection
       label={intl.formatMessage({ id: OverrideGroupLabelMap[group] })}
+      collapsible={alwaysOpen && group === OverrideGroupMap.Parameters}
       // What «系统托管» means for THIS group. The word is the same on all four
       // switches but the referent is not — one inherits the model's engine, one
       // adds the platform's own injection on top of it, one hands the choice to

@@ -9,9 +9,13 @@ import CustomBackend from '../custom-backend';
 
 interface RoleBackendProps {
   index: number;
+  useVersionedDefaults?: boolean;
 }
 
-const RoleBackend: React.FC<RoleBackendProps> = ({ index }) => {
+const RoleBackend: React.FC<RoleBackendProps> = ({
+  index,
+  useVersionedDefaults
+}) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
   const { flatBackendOptions = [] } = useFormContext();
@@ -24,8 +28,11 @@ const RoleBackend: React.FC<RoleBackendProps> = ({ index }) => {
     (backend !== backendOptionsMap.custom
       ? version || intl.formatMessage({ id: 'common.options.auto' })
       : null);
+  const inherit = intl.formatMessage({
+    id: 'models.form.roles.backend.inherit'
+  });
   const inheritLabel = [
-    intl.formatMessage({ id: 'models.form.roles.backend.inherit' }),
+    inherit,
     flatBackendOptions.find((option) => option.value === backend)?.title ||
       backendLabelMap[backend] ||
       backend ||
@@ -37,7 +44,11 @@ const RoleBackend: React.FC<RoleBackendProps> = ({ index }) => {
 
   return (
     <>
-      <BackendFields namePrefix={prefix} inheritLabel={inheritLabel} />
+      <BackendFields
+        namePrefix={prefix}
+        inheritLabel={inheritLabel}
+        useVersionedDefaults={useVersionedDefaults}
+      />
       <CustomBackend namePrefix={prefix} />
     </>
   );

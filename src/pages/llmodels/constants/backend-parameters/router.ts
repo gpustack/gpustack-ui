@@ -65,6 +65,19 @@ const sglangPolicies = [
   'prefix_hash'
 ];
 
+export const isStagePolicyFlag = (flag?: string | null) =>
+  flag === '--prefill-policy' || flag === '--decode-policy';
+
+export function usesIGWGlobalPolicy(
+  mode: string | undefined,
+  argv: string[]
+): boolean {
+  return (
+    (mode === 'vllm-nixl' || mode === 'vllm-ascend-mooncake') &&
+    argv.some((arg) => /(?:^|\s)--enable-igw(?:$|[=\s])/.test(arg))
+  );
+}
+
 const flags = (values: string[]): BackendParameter[] =>
   values.map((value) => ({ label: value, value }));
 

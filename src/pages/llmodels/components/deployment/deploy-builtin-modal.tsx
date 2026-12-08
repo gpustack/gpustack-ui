@@ -29,8 +29,10 @@ import DataForm from '../../forms';
 import { useCheckCompatibility } from '../../hooks';
 import useFormInitialValues from '../../hooks/use-form-initial-values';
 import { generateGPUIds } from '../../utils';
-import CompatibilityAlert from '../compatible-alert';
 import { getCatalogFormValues } from './catalog-form-values';
+import DeploymentEvaluationPanel, {
+  type PDEvaluationState
+} from './evaluation-panel';
 import { resolveRuntimeChoice } from './runtime-choice';
 
 const ModesMap: Record<string, string> = {
@@ -112,6 +114,9 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   const specListRef = useRef<CatalogSpec[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [specLoading, setSpecLoading] = useState(false);
+  const [pdEvaluation, setPDEvaluation] = useState<PDEvaluationState | null>(
+    null
+  );
   const submitloadingRef = useRef<boolean>(false);
 
   const isSpecReady = () => {
@@ -377,7 +382,12 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const showExtraButton =
-    warningStatus.show && warningStatus.type !== 'success';
+    (warningStatus.show &&
+      warningStatus.type !== 'success' &&
+      warningStatus.type !== 'transition') ||
+    (Boolean(pdEvaluation?.visible) &&
+      (pdEvaluation?.severity === 'warning' ||
+        pdEvaluation?.severity === 'error'));
 
   useEffect(() => {
     getClusterList();
@@ -394,6 +404,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     return () => {
       cancelSpecRequest();
       cancelEvaluate();
+      setPDEvaluation(null);
       setWarningStatus({
         show: false,
         title: '',
@@ -435,17 +446,16 @@ const AddModal: React.FC<AddModalProps> = (props) => {
             }}
             footer={
               <>
-                <CompatibilityAlert
-                  showClose={true}
-                  onClose={() => {
+                <DeploymentEvaluationPanel
+                  pdEvaluation={pdEvaluation}
+                  warningStatus={warningStatus}
+                  onCloseWarning={() => {
                     setWarningStatus({
                       show: false,
                       message: ''
                     });
                   }}
-                  warningStatus={warningStatus}
-                  contentStyle={{ paddingInline: '0 6px' }}
-                ></CompatibilityAlert>
+                />
                 <ModalFooter
                   onCancel={handleCancel}
                   onOk={handleSumit}
@@ -480,6 +490,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
                 fields={EMPTY_FIELDS}
                 source={source}
                 action={action}
+                onPDEvaluationChange={setPDEvaluation}
                 onOk={handleOk}
                 onFinishFailed={onFinishFailed}
                 ref={form}

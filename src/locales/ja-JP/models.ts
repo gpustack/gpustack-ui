@@ -1,4 +1,357 @@
 export default {
+  'models.table.loadFailed': 'デプロイを読み込めませんでした。',
+  'models.table.resourcesLoadFailed':
+    'クラスターまたはワーカーを読み込めませんでした。',
+  'models.table.resourcesForbidden':
+    'クラスターまたはワーカーを表示する権限がありません。',
+  'models.table.delete.pending': '削除中',
+  'models.form.pd.preview.startup': '起動構成',
+  'models.form.pd.preview.recipeConnector': 'レシピのコネクタ',
+  'models.form.pd.preview.routerCommandSource': 'ルーターコマンドの設定元',
+  'models.form.pd.preview.recipeMembership': 'レシピのメンバー管理方針',
+  'models.form.pd.preview.source.role': 'ロールの上書き',
+  'models.form.pd.preview.source.backend_version': 'バックエンドバージョン',
+  'models.form.pd.preview.source.backend_default': 'バックエンドの既定値',
+  'models.form.pd.preview.source.recipe': 'PD レシピ',
+  'models.form.pd.preview.source.image_entrypoint':
+    'イメージのエントリーポイント',
+  'models.form.pd.preview.membership.dynamic': '動的に更新',
+  'models.form.pd.preview.membership.restart': 'メンバー変更時に再起動',
+  'models.form.pd.preview.membership.manual': '手動で更新',
+  'models.form.pd.preview.savedRevisionChanged':
+    '新しいデプロイリビジョンが保存されました。エディターを開き直し、内容を確認してから保存してください。',
+  'models.form.pd.preview.conductorIncluded': 'あり',
+  'models.form.pd.preview.conductorAbsent': 'なし',
+  'models.form.pd.preview.detailsTitle': 'PD プランの詳細',
+  'models.form.pd.preview.runtime': '実行構成',
+  'models.form.pd.preview.launchCommand': '起動コマンドのプレビュー',
+  'models.form.pd.preview.launchCommandNote':
+    'IP、ポート、モデルパス、およびスケジューリング時に決定される並列度は起動時に自動設定されるため、ここでは省略されます。',
+  'models.form.pd.preview.checks': '互換性チェック',
+  'models.form.pd.preview.checking': '互換性を確認中…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    '選択したレシピでは、KV イベントルーティングを利用できません。',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    '選択した転送方式と分離ロールの組み合わせでは、KV イベントルーティングを利用できません。',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'Prefill イメージには、KV イベントの公開と購読アドレスの提供が必要です。Prefill タブで両方に対応するイメージを選択してください。',
+  'models.form.pd.preview.kvEventsHelp':
+    '有効にする前に、Router の変更と追加サービスを確認できます。',
+  'models.form.pd.preview.kvEventsProposalRouterAndConductor':
+    '現在の {fromRouter} はこの環境で KV イベントルーティングに対応していません。確定すると、Router が {toRouter} に切り替わり、Prefill キャッシュの位置を記録するための KV Conductor サービスが追加されます。',
+  'models.form.pd.preview.kvEventsProposalRouterSwitch':
+    '現在の {fromRouter} はこの環境で KV イベントルーティングに対応していません。確定すると、Router が {toRouter} に切り替わります。',
+  'models.form.pd.preview.kvEventsProposalConductorOnly':
+    'KV イベントルーティングを有効にすると、Prefill キャッシュの位置を記録するための KV Conductor サービスが追加されます。',
+  'models.form.pd.preview.kvEventsProposalRouterVersion':
+    'KV イベントルーティングを有効にすると、Router は互換性のあるバージョンに自動更新されます。',
+  'models.form.pd.bindingRequired':
+    '保存するには互換性のある PD プランが必要です。',
+  'models.form.pd.recipeDefault': 'レシピ',
+  'models.form.pd.backendDefault': 'バックエンドの既定値',
+  'models.form.pd.userValue': 'ユーザーによる上書き',
+  'models.form.pd.preview.title': '構成評価',
+  'models.form.pd.preview.satisfied': '互換性あり',
+  'models.form.pd.preview.reviewWarning': 'リスクあり・構成を確認してください',
+  'models.form.pd.preview.unresolvable': '構成を生成できません',
+  'models.form.pd.preview.mismatch': '構成が競合',
+  'models.form.pd.preview.needs_confirmation': '要確認',
+  'models.form.pd.preview.versionUnconfirmed':
+    'カスタムイメージが使用されており、互換性に問題がある可能性があります。構成を確認してください。',
+  'models.form.pd.preview.versionUnverifiedRange':
+    '選択したバージョンは検証済み範囲外のため、互換性に問題がある可能性があります。構成を確認してください。',
+  'models.form.pd.preview.sglangEventsEngineUnverified':
+    'SGLang の KV イベントルーティングは公式の SGLang Runner イメージでのみ検証されています。構成を確認してください。',
+  'models.form.pd.preview.setting.backend': 'バックエンド',
+  'models.form.pd.preview.setting.backend_version': 'バックエンドバージョン',
+  'models.form.pd.preview.setting.image_name': 'イメージ',
+  'models.form.pd.preview.setting.run_command': '実行コマンド',
+  'models.form.pd.preview.setting.backend_parameters':
+    'バックエンドパラメーター',
+  'models.form.pd.preview.setting.env': '環境変数',
+  'models.form.pd.preview.setting.features': '機能',
+  'models.form.pd.preview.reason.versionMismatch':
+    'バージョン {version} は要件（{constraint}）を満たしていません。正常に動作しない可能性があるため、構成を確認してください。',
+  'models.form.pd.preview.reason.versionMismatchGeneric':
+    '選択されたバージョンはレシピの要件を満たしていません。構成を確認してください。',
+  'models.form.pd.preview.reason.versionUnverifiedRangeDetail':
+    '選択されたバージョン {version} は検証済み範囲（{constraint}）外であり、互換性の問題が生じる可能性があります。構成を確認してください。',
+  'models.form.pd.preview.reason.requiredImageManifestMismatch':
+    'このレシピには検証済みのイメージマニフェスト（{manifest}）が必要です。',
+  'models.form.pd.preview.reason.requiredImageManifestMismatchGeneric':
+    'このレシピには検証済みのイメージマニフェストが必要です。',
+  'models.form.pd.preview.reason.imageInputUnconfirmed':
+    'E/P/D を使用する前に、モデルが画像入力に対応していることを確認してください。',
+  'models.form.pd.preview.reason.featureUnavailable':
+    'このレシピでは次の機能を利用できません: {features}。',
+  'models.form.pd.preview.reason.featureUnavailableGeneric':
+    '選択された機能はこのレシピでは利用できません。',
+  'models.form.pd.preview.reason.backendMismatch':
+    '選択されたエンジンはこのトランスポートに対応していません。',
+  'models.form.pd.preview.reason.imageUnresolved':
+    'このロールに利用可能なイメージを解決できませんでした。',
+  'models.form.pd.preview.reason.imageIdentityUnconfirmed':
+    'イメージ参照に確認済みのマニフェストダイジェストがありません。',
+  'models.form.pd.preview.reason.sglangGatewayCliUnconfirmed':
+    'SGLang Model Gateway の CLI オプションを自動確認できませんでした。',
+  'models.form.pd.preview.reason.routerBundleUnconfirmed':
+    'Router のエントリーポイントと CLI 機能を自動確認できませんでした。',
+  'models.form.pd.preview.reason.connectorDependencyMissing':
+    'イメージに必要な {transport} パッケージが含まれていません。',
+  'models.form.pd.preview.reason.connectorDependencyMissingGeneric':
+    'イメージに必要なトランスポートパッケージが含まれていません。',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmed':
+    'イメージが {transport} パッケージを提供していることを確認してください。',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmedGeneric':
+    'イメージが必要なトランスポートパッケージを提供していることを確認してください。',
+  'models.form.pd.preview.reason.routerKvEventsDiscoveryUnsupported':
+    'Router バージョン {version} は KV イベントルーティング検出プロトコルに対応していません。',
+  'models.form.pd.preview.reason.vllmKvEventsPrefillVersionRequired':
+    'Router {router} で KV イベントルーティングを使用するには、vLLM 0.31.0 以降の Prefill イメージが必要です。',
+  'models.form.pd.preview.reason.featureCapabilityUnavailable':
+    '機能「{feature}」に必要なイメージ機能が不足しています: {capabilities}。',
+  'models.form.pd.preview.reason.featureCapabilityUnavailableGeneric':
+    'イメージにこの機能で必要な機能が不足しています。',
+  'models.form.pd.preview.reason.pdRequired':
+    'デプロイを評価する前に PD トランスポートを選択してください。',
+  'models.form.pd.preview.reason.recipeUnavailable':
+    '選択された分離ロールに一致する公開レシピがありません。',
+  'models.form.pd.preview.reason.vendorMismatch':
+    '利用可能なアクセラレーターベンダーが選択したトランスポートと一致しません。',
+  'models.form.pd.preview.reason.multipleVendors':
+    'グループに 1 つのアクセラレーターベンダーを選択してください。',
+  'models.form.pd.preview.reason.conductorWorkerUnconfirmed':
+    'この配置先にルーティング可能な IPv4 アドレスを持ち KV Conductor ランタイムに対応する Ready 状態のワーカーがありません。',
+  'models.form.pd.preview.reason.workerUnconfirmed':
+    'この配置先に PD プランランタイムに対応する Ready 状態のワーカーがありません。',
+  'models.form.pd.preview.reason.motorEventsEngineRequirement':
+    'Motor KV イベントルーティングには公式 vLLM-Ascend {requirement} Runner イメージが必要です。',
+  'models.form.pd.preview.reason.motorEventsEnginePlatform':
+    'Motor KV イベントルーティングには互換性のある vLLM-Ascend Runner イメージが必要です。構成を確認してください。',
+  'models.form.pd.preview.reason.motorEventsEngineVersion':
+    'Motor KV イベントルーティングには vLLM-Ascend {requirement} が必要です（現在: {version}）。構成を確認してください。',
+  'models.form.pd.preview.reason.motorEventsEngineVersionUnconfirmed':
+    'vLLM-Ascend のバージョンが Motor KV イベントルーティングの要件（{requirement}）を満たすか確認できません。',
+  'models.form.pd.preview.reason.motorEventsEngineUnverified':
+    'Motor KV イベントルーティングは公式 vLLM-Ascend Runner イメージでのみ検証済みです。構成を確認してください。',
+  'models.form.pd.preview.reason.conductorFeatureCustomTransport':
+    'カスタムトランスポートで KV Conductor を使用するには、Router に MindIE-Motor を指定する必要があります。',
+  'models.form.pd.preview.reason.conductorFeatureRequired':
+    'KV Conductor には MindIE-Motor と KV イベントルーティングの有効化が必要です。',
+  'models.form.pd.preview.reason.motorEventsEngineSettingsUnsupported':
+    'Motor KV イベントルーティングにはプレフィックスキャッシュとデプロイのトークナイザーが必要です。',
+  'models.form.pd.preview.reason.routerBundlePlatformMismatch':
+    'エンジン同梱の Router イメージに対応するワーカーが見つかりません。',
+  'models.form.pd.preview.reason.routerImagePlatformMismatch':
+    '選択された Router イメージは対象ワーカーのアーキテクチャと互換性がありません。',
+  'models.form.pd.preview.reason.multipleArtifacts':
+    'このロールに複数の Runner イメージが一致しました。ワーカー配置を絞り込んでください。',
+  'models.form.pd.preview.reason.bundledRouterVersionNotFound':
+    '同梱 Router バージョン {version} は利用できません。',
+  'models.form.pd.preview.reason.versionNotFound':
+    'このロールではバージョン {version} を利用できません。',
+  'models.form.pd.preview.reason.versionNotFoundGeneric':
+    '選択されたバージョンはこのロールでは利用できません。',
+  'models.form.pd.preview.reason.portConflict':
+    '名前付きポート {port} が他の宣言と競合しています。',
+  'models.form.pd.preview.reason.portConflictGeneric':
+    '名前付きポートが他の宣言と競合しています。',
+  'models.form.pd.preview.reason.unsupportedPortScope':
+    '名前付きポート {port} にはインスタンススコープが必要です。',
+  'models.form.pd.preview.reason.unsupportedPortScopeGeneric':
+    '名前付きポートにはインスタンススコープが必要です。',
+  'models.form.pd.preview.reason.invalidConnectorOverrideKey':
+    'このトランスポートとロールでは {key}={value} を維持してください。',
+  'models.form.pd.preview.reason.invalidConnectorOverride':
+    'このロールには --kv-transfer-config JSON オブジェクトを 1 つだけ指定してください。',
+  'models.form.pd.preview.reason.imageAndVersion':
+    'カスタムイメージとバックエンドバージョンの固定は同時に設定できません。',
+  'models.form.pd.preview.reason.vllmEventsManagedCommandRequired':
+    'vLLM KV イベントルーティングには、キャッシュメタデータを公開する管理対象 Prefill コマンドが必要です。',
+  'models.form.pd.preview.reason.vllmEventsEnvUnsupported':
+    'vLLM KV イベントルーティングには完全な SHA-256 イベントハッシュと既定のハッシュシードが必要です。',
+  'models.form.pd.preview.reason.vllmEventsConfigUnsupported':
+    'レシピで定義された KV パブリッシャー、ライブエンドポイント、リプレイエンドポイント、トピックを維持してください。',
+  'models.form.pd.preview.reason.vllmEventsParamsUnsupported':
+    'vLLM KV イベントルーティングには Prefill のスケールアウト、メトリクス、sha256_cbor キャッシュが必要です。',
+  'models.form.pd.preview.reason.sglangEventsTokenizerMismatch':
+    'SGLang KV イベントルーティングにはデプロイのトークナイザーと Radix キャッシュが必要です。',
+  'models.form.pd.preview.reason.routerEntrypointUnverified':
+    'イメージに検証済みの Router エントリーポイントおよび CLI 機能の記録がありません。',
+  'models.form.pd.preview.reason.routerCommandConflict':
+    'Router の基本コマンドが {flag} と競合しています。',
+  'models.form.pd.preview.reason.routerCommandConflictGeneric':
+    'Router の基本コマンドが必須フラグと競合しています。',
+  'models.form.pd.preview.reason.unknownPort':
+    'Router コマンドが未宣言のポート {port} を参照しています。',
+  'models.form.pd.preview.reason.unknownPortGeneric':
+    'Router コマンドが未宣言のポートを参照しています。',
+  'models.form.pd.preview.reason.routerIncompatible':
+    '選択された Router は {router} との互換性を宣言していません。',
+  'models.form.pd.preview.reason.routerIncompatibleGeneric':
+    '選択された Router はこのトランスポートと互換性がありません。',
+  'models.form.pd.preview.reason.motorRouterCommandExecutable':
+    'Motor Router の実行コマンドは実行ファイルで始める必要があります。',
+  'models.form.pd.preview.reason.motorCommandManaged':
+    'Motor Coordinator は管理対象の構成とコマンドを使用します。',
+  'models.form.pd.preview.reason.managedRouterCommandOverride':
+    '完全な Router コマンドの指定にはカスタムトランスポートが必要です。',
+  'models.form.pd.preview.reason.routerImageRequired':
+    'カスタムトランスポートで MindIE-Motor Router を使用するにはイメージ名が必要です。',
+  'models.form.pd.preview.reason.motorArtifactUnverified':
+    'Motor には検証済みの Coordinator イメージが必要です。構成を確認してください。',
+  'models.form.pd.preview.reason.routerCommandRequired':
+    'カスタムトランスポートには Router 実行コマンドが必要です。',
+  'models.form.pd.preview.reason.sglangRouterBundleUnverified':
+    'ネイティブ SGLang Router には検証済みの実行ファイルが必要です。',
+  'models.form.pd.preview.reason.routerKvEventsUnverified':
+    'KV イベントルーティングには検証済みのネイティブ vLLM Router 実行ファイルが必要です。',
+  'models.form.pd.preview.reason.epdNativeRouterRequired':
+    'E/P/D には --epd-config に対応する検証済みネイティブ vLLM Router が必要です。',
+  'models.form.pd.preview.reason.sglangGatewayMissing':
+    'SGLang Model Gateway を含むリリース済みイメージを使用してください。',
+  'models.form.pd.preview.reason.conductorImageInvalid':
+    'カスタムバックエンドの KV Conductor にはイメージ名が必要です。',
+  'models.form.pd.preview.reason.conductorBindingManagedFlag':
+    'KV Conductor の {flag} には {expected} を指定する必要があります。',
+  'models.form.pd.preview.reason.conductorBindingManagedPort':
+    'KV Conductor のポートは GPUStack が自動割り当てします。',
+  'models.form.pd.preview.reason.conductorArgumentUnsupported':
+    '組み込み KV Conductor は {flag} に対応していません。',
+  'models.form.pd.preview.reason.conductorArgumentUnsupportedGeneric':
+    '組み込み KV Conductor はこのパラメーターに対応していません。',
+  'models.form.pd.preview.reason.conductorArgumentOptionPrefix':
+    'KV Conductor パラメーターはオプションフラグで始める必要があります。',
+  'models.form.pd.preview.reason.conductorArgumentLiteral':
+    'KV Conductor 引数にはリテラル値を使用する必要があります。',
+  'models.form.pd.preview.reason.conductorArgumentPlaceholders':
+    "KV Conductor コマンドのプレースホルダーは '{{worker_ip}}' と '{{port}}' のみ対応しています。",
+  'models.form.pd.preview.reason.conductorArgumentPositiveInt':
+    'KV Conductor の {flag} には正の整数を 1 つ指定してください。',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailable':
+    '{router} と互換性のある公開イメージがありません。',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailableGeneric':
+    '互換性のある公開 Router イメージがありません。',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailable':
+    '{router} の公開されたスタンドアロンイメージがありません。',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailableGeneric':
+    '公開されたスタンドアロン Router イメージがありません。',
+  'models.form.pd.preview.reason.routerCatalogImageMultiple':
+    '{router} に互換性のある公開イメージが複数一致します。Worker 配置を絞り込むかバージョンを指定してください。',
+  'models.form.pd.preview.reason.routerCatalogImageMultipleGeneric':
+    '互換性のある公開 Router イメージが複数一致します。Worker 配置を絞り込むかバージョンを指定してください。',
+  'models.form.pd.preview.reason.routerCommandParseError':
+    'Router 起動コマンドが無効です：{detail}',
+  'models.form.pd.preview.reason.conductorCatalogImageUnavailable':
+    'KV Conductor と互換性のある公開イメージがありません。',
+  'models.form.pd.preview.reason.conductorCatalogImageNotPublished':
+    'KV Conductor の公開イメージがありません。',
+  'models.form.pd.preview.reason.conductorCatalogImageMultiple':
+    'KV Conductor に互換性のある公開イメージが複数一致します。Worker 配置を絞り込むかバージョンを指定してください。',
+  'models.form.pd.preview.reason.conductorVersionUnsupported':
+    'KV Conductor は MindIE-Motor からバージョンを継承するため、バックエンドバージョンを個別に指定できません。',
+  'models.form.pd.preview.reason.conductorBackendUnsupported':
+    'KV Conductor は MindIE-Motor からバックエンドを継承するため、個別のバックエンドを指定できません。',
+  'models.form.pd.preview.reason.conductorImageBlank':
+    'KV Conductor のイメージ名は空にできません。',
+  'models.form.pd.preview.reason.conductorImageRouterRequired':
+    'KV Conductor を起動するには MindIE-Motor Router イメージが必要です。',
+  'models.form.pd.preview.reason.conductorImageUnavailable':
+    'KV Conductor には解決済みの MindIE-Motor イメージまたは明示的なイメージ名が必要です。',
+  'models.form.pd.preview.reason.conductorCommandExecutableRequired':
+    'KV Conductor には実行可能コマンドが必要です。',
+  'models.form.pd.preview.reason.conductorCommandParseError':
+    'KV Conductor コマンドが無効です：{detail}',
+  'models.form.pd.preview.reason.conductorEnvInvalid':
+    "KV Conductor の環境変数はリテラル値または '{{worker_ip}}'/'{{port}}' のみ対応し、CPU 分離設定を上書きできません。",
+  'models.form.pd.preview.reason.invalidGpuSelector':
+    'GPU セレクターが無効です：{detail}',
+  'models.form.pd.preview.reason.invalidGpuSelectorGeneric':
+    'GPU セレクターが無効です。',
+  'models.form.pd.preview.reason.epdRequiresTopology':
+    'Encoder ロールには E/P/D 分離ロールが必要です。',
+  'models.form.pd.preview.reason.epdRequiresEncoder':
+    'E/P/D には Encoder ロールが 1 つ必要です。',
+  'models.form.pd.preview.reason.epdRequiresRouter':
+    'E/P/D には Router ロールが必要です。',
+  'models.form.pd.preview.reason.epdNoRecipe':
+    '転送方式「{mode}」には公開された E/P/D レシピがありません。',
+  'models.form.pd.preview.reason.encoderUnsupportedFeatures':
+    'Encoder は拡張 KV キャッシュおよび投機的デコードに対応していません。',
+  'models.form.pd.preview.reason.disaggregationLoraUnsupported':
+    'PD 分離デプロイでは LoRA アダプターを利用できません。',
+  'models.form.pd.preview.reason.disaggregationScheduledScalingUnsupported':
+    'PD 分離デプロイではスケジュールスケーリングに対応していません。',
+  'models.form.pd.preview.reason.sglangRouterFamilyPinUnsupported':
+    'バージョンを固定するには具体的な SGLang Router コンポーネントを選択してください。',
+  'models.form.pd.preview.reason.routerSingleReplica':
+    'Router ロールのレプリカ数は 1 である必要があります。',
+  'models.form.pd.preview.reason.conductorSingleReplica':
+    'KV Conductor ロールのレプリカ数は 1 である必要があります。',
+  'models.form.pd.preview.reason.conductorCpuOnly':
+    'KV Conductor は CPU 専用のため、GPU やモデルエンジン設定は使用できません。',
+  'models.form.pd.preview.reason.customCacheUnsupported':
+    'カスタム PD モードは GPUStack 管理の拡張 KV キャッシュと併用できません。',
+  'models.form.pd.preview.reason.igwGlobalPolicy':
+    '--enable-igw を使用した vLLM Router はグローバルルーティングポリシーを使用します。{flags} を --policy に置き換えてください。',
+  'models.form.pd.preview.reason.backendCannotDisaggregate':
+    'バックエンド {backends} は PD 分離に対応していません。',
+  'models.form.pd.preview.reason.roleBackendModeMismatch':
+    'ロール「{role}」のバックエンド「{backend}」は転送方式「{mode}」と互換性がありません。',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': 'バックエンドコマンド',
+  'models.form.pd.platformBinding': 'プラットフォームバインド',
+  'models.form.pd.restoreDefault': '既定値 {key} を復元',
+  'models.form.pd.runnerImage': 'Runner に同梱',
+  'models.form.pd.imageSource.runner': 'Runner',
+  'models.form.pd.imageSource.roleCatalog': 'ロールカタログ',
+  'models.form.pd.imageSource.standalone': 'スタンドアロン',
+  'models.form.pd.imageSource.backendVersion': 'バックエンドバージョン',
+  'models.form.pd.imageSource.backendDefault': 'バックエンド既定',
+  'models.form.pd.imageSource.custom': 'カスタム',
+  'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
+  'models.form.pd.preview.topology': '分離ロール',
+  'models.form.pd.preview.kvEvents': 'KV イベントルーティング',
+  'models.form.pd.preview.epdUnavailable':
+    'この転送方式には公開された E/P/D レシピがありません。',
+  'models.form.pd.preview.epdImageUnsupported':
+    '自動検出では、このモデルは E/P/D に必要な画像入力に対応していない可能性があります。',
+  'models.form.pd.preview.epdRequirements':
+    '画像入力対応モデルを選択してください。',
+  'models.form.pd.preview.legacy':
+    'このサーバーは転送方式の候補のみを提供します。',
+  'models.form.pd.preview.failed':
+    '互換性の確認に失敗しました。再試行してください。',
+  'models.form.pd.preview.standaloneImage': 'スタンドアロンイメージ',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    'この CPU ロールを実行できるワーカーを選択します。自動モードではワーカーラベルを使用できます。',
+  'models.form.roles.conductor.description':
+    'GPUStack はこのサービスを CPU で実行し、MindIE-Motor 用に Prefill の KV キャッシュの場所を記録します。',
+  'models.form.roles.conductor.imageSource': 'イメージソース',
+  'models.form.roles.conductor.imageAuto':
+    'MindIE-Motor イメージを使用（自動）',
+  'models.form.roles.conductor.imageAutoHint':
+    'MindIE-Motor のイメージを自動的に共有します。',
+  'models.form.roles.conductor.customImage': 'カスタムイメージ',
+  'models.form.roles.conductor.runCommand.placeholder':
+    "空欄の場合はデフォルトエントリーポイントを使用します。'{{'worker_ip'}}' と '{{'port'}}' は任意です（省略時は自動付与されます）",
+  'models.form.roles.conductor.runCommand.tips':
+    "任意。空欄の場合は KV Conductor のデフォルト起動コマンドを使用します。'{{'worker_ip'}}' と '{{'port'}}' テンプレートは省略すると GPUStack が自動的に付与します。",
+  'models.form.roles.router.type': 'Router タイプ',
+  'models.form.roles.router.imageSource': 'イメージソース',
+  'models.form.roles.router.imageAuto': '自動',
+  'models.form.roles.router.customImage': 'カスタムイメージ',
+  'models.form.roles.router.imageAutoHint':
+    '選択した PD モードからイメージを自動解決します。',
+  'models.form.roles.router.command.customImage.placeholder':
+    '空欄の場合は Router のデフォルトエントリーポイントを使用し、入力するとコマンドを上書きします',
+  'models.form.roles.router.command.customImage.tips':
+    '任意。空欄の場合はこの Router タイプのデフォルトエントリーポイントを使用し、入力するとコマンドを上書きします。',
+  'models.form.roles.router.command.motor.placeholder':
+    '空欄の場合は python3 -m motor.coordinator.main を実行します',
+  'models.form.roles.router.command.motor.tips':
+    '任意。空欄の場合は MindIE-Motor Coordinator のデフォルトエントリーポイントを使用します。coordinator.json は引き続き GPUStack が管理します。',
   'models.instance.workloads.state.pending': '待機中',
   'models.instance.workloads.state.running': '実行中',
   'models.instance.workloads.state.stopped': '停止済み',
@@ -75,9 +428,15 @@ export default {
   'models.import.action.create': '新規作成',
   'models.import.action.update': '更新',
   'models.import.action.unchanged': '変更なし',
+  'models.import.yaml.revalidate': '再検証',
   'models.import.changes': '{count} 件の変更',
   'models.import.blocked':
     '{count} 件のデプロイメントをインポートできません。修正してから送信してください。',
+  'models.import.pd.unresolved':
+    'インポート前に PD デプロイプランを解決してください。',
+  'models.import.pd.title': 'PD デプロイプランを確認',
+  'models.import.pd.confirm':
+    'インポートすると以下の確認済みプランが保存されます。',
   'models.import.overwrite.title': 'インポートの確認',
   'models.import.overwrite.confirm':
     '以下の {count} 件の既存デプロイメントがファイルの内容で全体的に置き換えられます。ファイルに記載のない設定は既定値に戻ります。',
@@ -160,6 +519,9 @@ export default {
   'models.table.acrossworker': 'Worker間で分散',
   'models.table.cpuoffload': 'CPUオフロード',
   'models.table.layers': 'レイヤー',
+  'models.form.backendSwitch.title': '推論バックエンドを変更しますか？',
+  'models.form.backendSwitch.description':
+    '推論バックエンドを変更すると、バックエンドパラメーターやカスタムイメージ、起動コマンドがリセットされます。環境変数が新しいバックエンドの既定値に置き換わる場合があります。',
   'models.form.backend': 'バックエンド',
   'models.form.backend_parameters': 'バックエンドパラメータ',
   'models.instance.params.configured': 'ユーザー設定',
@@ -259,6 +621,7 @@ export default {
   'models.form.restart.onerror.tips':
     'エラーが発生した場合、自動的に再起動を試みます。',
   'models.form.check.params': '設定を確認中...',
+  'models.form.check.pdResourceEstimate': 'リソース見積もり',
   'models.form.check.passed': '互換性チェックに合格しました',
   'models.form.check.claims':
     'このモデルには約{vram}のVRAMと{ram}のメモリが必要です。',
@@ -522,7 +885,6 @@ export default {
     'このリリースに同梱されたカタログに加え、GPUStack が公開するカタログを使用します。',
 
   // --- Prefill/decode disaggregation ---
-  'models.form.pd.section': 'PD 分離設定',
   'models.form.pd.enable': '有効化',
   // Why the server derived no transport. Keyed by `PDModeUnresolvedCode`;
   // the server also sends English prose, which is rendered only when this
@@ -538,19 +900,9 @@ export default {
   'models.form.pd.unresolved.no_preferred_recipe':
     '複数のレシピが該当しますが、優先指定がありません。',
   'models.form.pd.unresolved.thisEngine': 'このエンジン',
-  'models.form.pd.enable.off': '無効',
-  'models.form.pd.enable.on': 'PD 分離',
   'models.form.pd.enable.tips':
     'Prefill（Prefill）とDecode（Decode）を別インスタンスに分割します。代償はネットワーク 1 ホップと KV 転送 1 回です。同時実行数が少ない、プロンプトが短い、プレフィックスキャッシュのヒット率が高い場合は、集約デプロイの方が高速なことが多いです。まずベンチマークを取ることを推奨します。',
-  'models.form.pd.shape.mono': '統合デプロイ',
-  'models.form.pd.shape.mono.tips':
-    '1 つのインスタンスが Prefill と Decode の両方を担います。',
-  'models.form.pd.shape.pd': 'PD 分離',
-  'models.form.pd.shape.pd.tips':
-    'Prefill と Decode を独立したロールに分割し、エンジン・パラメータ・レプリカ数をそれぞれ設定できます。',
-  'models.form.pd.shape.current': '現在',
   'models.form.pd.mode': '転送方式',
-  'models.form.pd.mode.holder': '転送方式を選択してください',
   'models.form.pd.mode.tips':
     '接続関連のパラメータ（connector・ポート・対向アドレス）はすべて選択したモードから導出されます。手動設定は不要です。',
   'models.form.pd.mode.custom.tips':
@@ -572,6 +924,8 @@ export default {
     'PD 分離は vLLM / SGLang エンジンのみ対応です。他のエンジンは「カスタム」モードで利用できます。',
   'models.form.pd.disabled.schedule':
     'PD デプロイは定時スケーリングに未対応です。各ロールのレプリカ数で調整してください。',
+  'models.form.pd.igwStagePolicy':
+    'IGW は両方の段階に --policy を使います。既存の --prefill-policy と --decode-policy は無視されます。',
   'models.form.pd.lora.cleared':
     '現在、PD 分離と LoRA は併用できません。LoRA 設定を無効にしました。保存後に反映されます。',
   'models.form.pd.scheduling.cleared':
@@ -593,29 +947,11 @@ export default {
   'models.form.roles.group.scheduling.tips':
     '変更しなければ、上で設定したトポロジ親和性に従ってスケジューラが配置先のカードを決めます。',
   'models.form.roles.group.cache': '共有 KV キャッシュ',
-  'models.form.roles.group.settings': 'グループ設定',
-  'models.form.roles.group.settings.tips': 'すべてのロールに適用',
   'models.form.roles.replicas': 'レプリカ数',
-  'models.form.roles.router.command.auto.placeholder':
-    '空欄で選択したバックエンドまたは PD 方式のコマンドを使用',
   'models.form.roles.router.command.custom.placeholder':
     '完全な Router コマンドを入力、またはバックエンド定義を使用',
-  'models.form.roles.router.command.managed.tips':
-    '空欄では表示された取得元を使用します。完全なコマンドを入力するとバックエンドの entrypoint を上書きします。',
   'models.form.roles.router.command.custom.tips':
     '完全なコマンドを入力するか、選択したバックエンドのコマンドを使用してください。',
-  'models.form.roles.router.command.manual.tips':
-    'バックエンドまたは PD 方式がコマンドを提供しない場合、完全な Router コマンドを入力してください。',
-  'models.form.roles.router.command.source.role':
-    'コマンドの取得元：この Router に入力したコマンド',
-  'models.form.roles.router.command.source.backend_version':
-    'コマンドの取得元：{backend} · {version} のバージョン設定',
-  'models.form.roles.router.command.source.backend_default':
-    'コマンドの取得元：{backend} のデフォルトコマンド',
-  'models.form.roles.router.command.source.recipe':
-    'コマンドの取得元：PD 方式。親の推論コマンドは継承しません',
-  'models.form.roles.router.command.source.missing':
-    'Router コマンドがありません。入力するか、コマンドを定義したバックエンドを選択してください。',
   'models.form.roles.router.command.priority':
     '優先順位：ロール → バックエンドのバージョン → バックエンドのデフォルト → PD 方式。親の推論コマンドは継承しません。',
   'models.form.roles.router.command.help': 'テンプレートの説明と例',
@@ -655,7 +991,7 @@ export default {
     'P/D の接続先を参照するコマンドは、メンバー変更時に再展開して Router を再起動します。静的アドレスは手動で更新してください。',
   'models.form.roles.router.routeArgs': 'ルーティング引数',
   'models.form.roles.router.routeArgs.tips':
-    'ルータープロセスの起動コマンドラインです。ロックされた行は、グループの配置先に基づいて GPUStack が生成するため、編集できません。',
+    'ルーターの起動引数です。初期値は編集や削除ができます。プレースホルダーは起動時に展開されます。',
   'models.form.roles.router.locality':
     'CPU のみ。このグループの Prefill / Decode になるべく近い Worker にシステムが自動配置します',
   'models.form.roles.router.workerAllocation': 'Worker 割り当て',
@@ -664,13 +1000,6 @@ export default {
     '自動：セレクターを満たすマシンのうち、このグループの Prefill / Decode が動いているものを優先します。手動：Worker を直接指定します。',
   'models.form.roles.router.workerSelector.tips':
     'ラベルで候補を絞り込みます。一致したマシンの中では、引き続きこのグループの Prefill / Decode に最も近いものが優先されます。',
-  'models.form.roles.router.order.tips':
-    'ルーターは Prefill と Decode の準備が完了した後に作成されます。',
-  'models.form.roles.router.custom.forced':
-    'カスタム PD モードではルーターが自動導出されません。イメージと起動コマンドを指定してください。',
-  'models.form.roles.router.peers':
-    'デプロイ後にシステムが Prefill / Decode インスタンスのアドレスを注入します。',
-  'models.form.roles.cache.holder': '使用しない',
   'models.form.roles.cache.tips':
     '接続方式と優先順位はシステムが導出します。設定は不要です。',
   'models.form.pd.mode.custom.confirm.title':
@@ -686,8 +1015,6 @@ export default {
   'models.form.pd.mode.custom.confirm.ok': 'キャッシュを無効にして切り替え',
   'models.form.roles.cache.custom.conflict':
     'カスタム PD モードではエンジンパラメータで --kv-transfer-config を指定するため、キャッシュサービスは同時に選択できません。',
-  'models.form.roles.cache.param.conflict':
-    '選択した PD モードと競合します。「カスタム」モードに切り替えるか、--kv-transfer-config を削除してください。',
   'models.state.pending': '待機中',
   'models.state.partial': '一部準備完了',
   'models.state.running': '実行中',
@@ -743,39 +1070,20 @@ export default {
   'models.restart.failed': 'モデルの再起動に失敗しました。',
   'models.stale.tag': '要再起動',
   'models.pd.group.id': 'グループ',
-  'models.form.pd.disabled.gpus':
-    'PD 分離には少なくとも 2 枚の利用可能な GPU（Prefill 1 枚 + Decode 1 枚）が必要です。現在のクラスターの利用可能数は {count} 枚です。',
   'models.pd.ratio': '配分',
-  'models.form.roles.router.entrypoint': '実行コマンド',
-  'models.form.roles.router.connectionArgs':
-    '接続パラメータ（GPUStack が注入）',
   'models.form.roles.managed': 'システム管理',
   'models.form.roles.managed.tips':
-    'PD モードとグループのスケジュール先から GPUStack が自動生成します。読み取り専用で、同じ内容を再度指定する必要はありません。二重波括弧の値はプレースホルダーで、デプロイ時に実際のアドレス・ポート・NIC に置き換わります。',
-  'models.form.roles.managed.mounts': 'ホストマウント',
-  'models.form.roles.managed.locked':
-    '鍵付きはシステムが注入する項目で、編集できません',
-  'models.form.roles.engine': 'エンジン',
-  'models.form.roles.scheduling.managed':
-    '上で設定したトポロジ親和性に従ってシステムが自動的に配置します。ノード制約は追加されません',
+    'このロールの起動引数と環境変数です。初期値は編集や削除ができます。',
   'models.form.roles.managed.params.tips':
-    'このロールのエンジンに渡される引数です。鍵付きは PD モードに基づいて GPUStack が注入し、自分で追加したものはその後ろに続きます。',
+    'このロールのエンジンの起動引数です。初期値は編集や削除ができます。',
   'models.form.roles.managed.env.tips':
-    'このロールのコンテナに設定される環境変数です。鍵付きは GPUStack が注入するもので、多くは制御プレーンのアドレスと NIC です。',
+    'このロールの環境変数です。初期値は編集や削除ができます。',
   'models.form.roles.env.mode': 'ロールの環境変数モード',
   'models.form.roles.env.merge': '継承して上書き',
   'models.form.roles.env.replace': 'ロールの変数のみを使用',
-  'models.form.roles.managed.mounts.tips':
-    'ホストからコンテナにバインドマウントされるパスです。追加できるのは GPUStack だけです。転送方式が読む必要のあるホストファイルで、アクセラレータランタイムは自動では取り込みません。',
   'models.form.roles.resources': 'リソース',
   'models.form.roles.resources.cpu': 'CPU（コア）',
   'models.form.roles.resources.memory': 'メモリ（GiB）',
-  'models.form.roles.resources.tips':
-    'ルーターコンテナが要求するリソースです。デフォルトは 2 コア、2 GiB です。',
-  'models.form.roles.router.health': 'ヘルスチェック',
-  'models.form.roles.router.peerslabel': '対向',
-  'models.form.roles.router.image.tips':
-    '空欄の場合は選択した PD モードから導出されたイメージを使用します。そのイメージにルーターの実行ファイルが含まれていない場合にのみ指定してください。起動コマンドは引き続き自動導出されるため、実行ファイルを含むイメージの指定だけで済みます。',
   'models.form.roles.cpuonly': 'CPU のみ',
 
   'models.form.gather.title': 'トポロジー親和性',

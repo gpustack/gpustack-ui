@@ -29,12 +29,14 @@ import {
   WarningStausOptions
 } from '../../hooks';
 import useCheckBackend from '../../hooks/use-check-backend';
-import CompatibilityAlert from '../compatible-alert';
 import HFModelFile from '../model-source/hf-model-file';
 import ModelCard from '../model-source/model-card';
 import SearchModel from '../model-source/search-model';
 import Separator from '../separator';
 import TitleWrapper from '../title-wrapper';
+import DeploymentEvaluationPanel, {
+  type PDEvaluationState
+} from './evaluation-panel';
 import { resolveRuntimeChoice } from './runtime-choice';
 
 const pickFieldsFromSpec = [
@@ -151,6 +153,9 @@ const AddModal: FC<AddModalProps> = (props) => {
   const currentSelectedModel = useRef<any>({});
   const flatBackendOptionsRef = useRef<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const [pdEvaluation, setPDEvaluation] = useState<PDEvaluationState | null>(
+    null
+  );
   const submitloadingRef = useRef<boolean>(false);
 
   const { run: fetchModelFiles } = useDeferredRequest(
@@ -232,7 +237,6 @@ const AddModal: FC<AddModalProps> = (props) => {
         allValues: form.current?.form?.getFieldsValue?.(),
         source: props.source
       });
-      console.log('onSelectFile:', item, modelInfo, evaluateRes);
 
       // for cancel evaluate request case
       if (!evaluateRes) {
@@ -464,9 +468,12 @@ const AddModal: FC<AddModalProps> = (props) => {
 
   const handleOnOk = async (allValues: FormData) => {
     setLoading(true);
-    await onOk(allValues);
-    setLoading(false);
-    submitloadingRef.current = false;
+    try {
+      await onOk(allValues);
+    } finally {
+      setLoading(false);
+      submitloadingRef.current = false;
+    }
   };
 
   const handleSumit = () => {
@@ -605,8 +612,16 @@ const AddModal: FC<AddModalProps> = (props) => {
   };
 
   const showExtraButton = useMemo(() => {
-    return warningStatus.show && warningStatus.type !== 'success';
-  }, [warningStatus.show, warningStatus.type]);
+    const hasResourceWarning =
+      warningStatus.show &&
+      warningStatus.type !== 'success' &&
+      warningStatus.type !== 'transition';
+    const hasPDWarning =
+      Boolean(pdEvaluation?.visible) &&
+      (pdEvaluation?.severity === 'warning' ||
+        pdEvaluation?.severity === 'error');
+    return hasResourceWarning || hasPDWarning;
+  }, [warningStatus.show, warningStatus.type, pdEvaluation]);
 
   // This is only a placeholder for querying the model or file during the transition period.
   const displayEvaluateStatus = (
@@ -631,9 +646,12 @@ const AddModal: FC<AddModalProps> = (props) => {
     } else {
       cancelEvaluate();
       clearCacheFormValues();
+      submitloadingRef.current = false;
+      setLoading(false);
     }
     return () => {
       setSelectedModel({});
+      setPDEvaluation(null);
       setWarningStatus({
         show: false,
         title: '',
@@ -708,17 +726,16 @@ const AddModal: FC<AddModalProps> = (props) => {
             }}
             footer={
               <>
-                <CompatibilityAlert
-                  showClose={true}
-                  onClose={() => {
+                <DeploymentEvaluationPanel
+                  pdEvaluation={pdEvaluation}
+                  warningStatus={warningStatus}
+                  onCloseWarning={() => {
                     setWarningStatus({
                       show: false,
                       message: ''
                     });
                   }}
-                  warningStatus={warningStatus}
-                  contentStyle={{ paddingInline: '0 6px' }}
-                ></CompatibilityAlert>
+                />
                 <ModalFooter
                   onCancel={handleCancel}
                   onOk={handleSumit}
@@ -726,7 +743,11 @@ const AddModal: FC<AddModalProps> = (props) => {
                   showOkBtn={!showExtraButton}
                   extra={
                     showExtraButton && (
-                      <Button type="primary" onClick={handleSubmitAnyway}>
+                      <Button
+                        type="primary"
+                        loading={loading}
+                        onClick={handleSubmitAnyway}
+                      >
                         {intl.formatMessage({
                           id: 'models.form.submit.anyway'
                         })}
@@ -751,6 +772,7 @@ const AddModal: FC<AddModalProps> = (props) => {
                 source={source}
                 action={action}
                 clusterList={clusterList}
+                onPDEvaluationChange={setPDEvaluation}
                 onOk={handleOnOk}
                 ref={form}
                 isGGUF={isGGUF}

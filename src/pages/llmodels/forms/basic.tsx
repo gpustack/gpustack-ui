@@ -42,6 +42,7 @@ interface BasicFormProps {
    * places, only one of which responds to a click.
    */
   pdActive?: boolean;
+  deploymentReplicas?: number;
   sourceDisable?: boolean;
   sourceList?: Global.BaseOption<string>[];
   clusterList: ClusterOption[];
@@ -66,6 +67,10 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
   const enableModelRoute = Form.useWatch('enable_model_route', form);
   const isCreate =
     action === PageAction.CREATE || realAction === PageAction.COPY;
+  const clusterDisabled =
+    action === PageAction.EDIT &&
+    !!props.pdActive &&
+    (props.deploymentReplicas ?? 0) > 0;
   const nameRuleMessage = intl.formatMessage({
     id:
       isCreate && enableModelRoute
@@ -282,6 +287,7 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
         {
           <SealSelect
             onChange={handleClusterChange}
+            disabled={clusterDisabled}
             label={intl.formatMessage({ id: 'clusters.title' })}
             options={clusterOptions}
             optionRender={clusterOptionRender}

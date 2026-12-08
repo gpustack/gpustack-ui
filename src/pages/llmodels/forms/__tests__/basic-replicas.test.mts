@@ -17,7 +17,13 @@ mock.module('@gpustack/core-ui', {
       Number: InputField,
       TextArea: InputField
     },
-    Select: InputField,
+    Select: ({ value, disabled, label }: any) =>
+      createElement('input', {
+        'aria-label': label,
+        value: String(value ?? ''),
+        disabled: Boolean(disabled),
+        readOnly: true
+      }),
     useAppUtils: () => ({ getRuleMessage: (_: string, id: string) => id })
   }
 });
@@ -176,3 +182,45 @@ for (const ordinaryReplicas of [9, 0]) {
     }
   });
 }
+
+test('cluster_id is disabled only when editing a running PD deployment', async () => {
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  const check = async (
+    action: string,
+    pdActive: boolean,
+    deploymentReplicas: number,
+    expectedDisabled: boolean
+  ) => {
+    await act(async () =>
+      root.render(
+        createElement(
+          Form,
+          { initialValues: { cluster_id: 1, name: 'm', source: 'local_path' } },
+          createElement(
+            FormContext.Provider,
+            { value: { action, formKey: 'deployment' } as any },
+            createElement(BasicForm, {
+              pdActive,
+              deploymentReplicas,
+              clusterList: [],
+              handleClusterChange: empty,
+              onClusterSeed: empty
+            })
+          )
+        )
+      )
+    );
+    const cluster = dom.window.document.querySelector<HTMLInputElement>(
+      'input[aria-label="clusters.title"]'
+    )!;
+    assert.equal(cluster.disabled, expectedDisabled);
+  };
+  try {
+    await check('edit', true, 1, true);
+    await check('edit', true, 0, false);
+    await check('edit', false, 1, false);
+    await check('create', true, 1, false);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

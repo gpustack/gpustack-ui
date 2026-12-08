@@ -115,6 +115,7 @@ const LeftFilters: React.FC<LeftFiltersProps> = (props) => {
       ></BaseSelect>
       <Button
         type="text"
+        aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
         style={{ color: 'var(--ant-color-text-tertiary)' }}
         onClick={handleSearch}
         icon={<SyncOutlined></SyncOutlined>}

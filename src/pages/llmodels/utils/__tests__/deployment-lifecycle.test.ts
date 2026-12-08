@@ -7,8 +7,9 @@ import {
   getStartUpdate,
   getStopUpdate,
   isSchedulePaused,
-  isWaitingForSchedule
-} from './deployment-lifecycle';
+  isWaitingForSchedule,
+  shouldRefreshPDListStatus
+} from '../deployment-lifecycle';
 
 const schedule = {
   enabled: true,
@@ -42,6 +43,18 @@ test('a paused schedule resumes through a config update preserving its plan', ()
     scaling_schedule: { ...schedule, paused: false }
   });
   assert.equal(record.scaling_schedule.paused, true);
+});
+
+test('PD status watch events re-read server PD status summaries', () => {
+  assert.equal(shouldRefreshPDListStatus({ pd_revision_state: {} }), true);
+  assert.equal(shouldRefreshPDListStatus({ disaggregation: {} }), true);
+  assert.equal(shouldRefreshPDListStatus({ stale: {} }), true);
+  assert.equal(shouldRefreshPDListStatus({ replicas: {} }), false);
+  assert.equal(shouldRefreshPDListStatus({ state: {} }), false);
+  assert.equal(shouldRefreshPDListStatus({ ready_replicas: {} }), false);
+  assert.equal(shouldRefreshPDListStatus({ role_status: {} }), false);
+  assert.equal(shouldRefreshPDListStatus({ description: {} }), false);
+  assert.equal(shouldRefreshPDListStatus(undefined), false);
 });
 
 for (const scaling_schedule of [

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import {
   act,
+  createContext,
   createElement,
   createRef,
   forwardRef,
   Fragment,
+  useContext,
   useState
 } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -22,6 +24,16 @@ const infoToast = mock.fn();
 const queryDetail = mock.fn(async (_id: number): Promise<any> => ({}));
 const deleteInstance = mock.fn();
 const fetchCatalog = mock.fn(async () => []);
+const queryDeploymentList = mock.fn(async () => ({
+  items: [] as any[],
+  pagination: { total: 0, totalPage: 0 }
+}));
+const queryClusters = mock.fn(async () => ({ items: [] as any[] }));
+const queryWorkers = mock.fn(async () => ({ items: [] as any[] }));
+const TestDeploymentsContext = createContext<any>({
+  clusterList: [],
+  workerList: []
+});
 const row = { id: 1, model_id: 2, name: 'instance' };
 let selectedRows: any[] = [];
 let batchDelete: () => void;
@@ -49,10 +61,17 @@ mock.module('ahooks', {
 mock.module('jotai', {
   namedExports: { useAtom: () => [{}, empty] }
 });
+mock.module('@/atoms/user', { namedExports: { userAtom: {} } });
 mock.module('antd', {
   namedExports: {
-    Button: empty,
+    Alert: ({ title, action }: any) =>
+      createElement('div', { role: 'alert' }, title, action),
+    Button: ({ children, onClick }: any) =>
+      createElement('button', { onClick }, children),
     Space: empty,
+    Segmented: empty,
+    Tabs: ({ items, activeKey }: any) =>
+      items.find((item: any) => item.key === activeKey)?.children,
     ConfigProvider: passChildren,
     Table: empty,
     Modal: { confirm: managedConfirm },
@@ -76,9 +95,35 @@ mock.module('@gpustack/core-ui', {
     },
     IconFont: empty,
     NoResult: empty,
-    PageTools: empty,
-    Table: ({ renderChildren }: any) =>
-      renderChildren?.([], { parent: {} }) ?? null,
+    PageTools: ({ left }: any) => left ?? null,
+    Table: ({ renderChildren, dataSource, empty, loadend }: any) =>
+      createElement(
+        Fragment,
+        null,
+        renderChildren?.([], { parent: {} }),
+        dataSource?.length
+          ? dataSource.map((item: any) =>
+              createElement('div', { key: item.id }, item.name)
+            )
+          : loadend
+            ? empty
+            : null
+      ),
+    TableProvider: passChildren,
+    useChunkRequest: () => ({
+      setChunkRequest: empty,
+      createAxiosToken: () => ({ token: {}, cancel: empty })
+    }),
+    useTableMultiSort: () => ({ sortOrder: [] }),
+    useUpdateChunkedList: () => ({
+      updateChunkedList: empty,
+      cacheDataListRef: { current: [] }
+    }),
+    useWatchList: () => ({
+      watchDataList: [],
+      resumeRequestsOnPageActive: empty,
+      cancelRequestsOnPageInactive: empty
+    }),
     useBodyScroll: () => ({}),
     useExpandedRowKeys: () => ({ expandedRowKeys: [] }),
     useTableRowSelection: () => ({ selectedRowKeys: [] })
@@ -88,11 +133,19 @@ mock.module('@gpustack/core-ui', {
 const moduleMock = (path: string, exports: any) =>
   mock.module(new URL(path, import.meta.url).href, exports);
 moduleMock('../../../atoms/models.ts', {
-  namedExports: { modelsExpandKeysAtom: {}, modelsSessionAtom: {} }
+  namedExports: {
+    modelsExpandKeysAtom: {},
+    modelsSessionAtom: {},
+    clusterListAtom: {},
+    workerListAtom: {}
+  }
 });
 moduleMock('../../../config/index.ts', { namedExports: { PageAction: {} } });
 moduleMock('../../../config/settings.ts', {
   namedExports: { PaginationKey: {}, TABLE_SORT_DIRECTIONS: [] }
+});
+moduleMock('../../../hooks/use-pagination-status.ts', {
+  namedExports: { usePaginationStatus: () => ({}) }
 });
 moduleMock('../../../utils/index.ts', {
   namedExports: { handleBatchRequest: empty }
@@ -124,7 +177,26 @@ moduleMock('../../../hooks/use-table-fetch.ts', {
     };
   }
 });
-moduleMock('../../_components/page-box.tsx', { defaultExport: passChildren });
+moduleMock('../../_components/page-box.tsx', {
+  defaultExport: {
+    __esModule: true,
+    default: passChildren,
+    HeaderLeft: passChildren,
+    usePageContentStyle: empty
+  }
+});
+moduleMock('../../model-routes/apis/index.ts', {
+  namedExports: { MODEL_ROUTE_TARGETS: 'model-route-targets' }
+});
+moduleMock('../../cluster-management/apis/index.ts', {
+  namedExports: { queryClusterList: queryClusters }
+});
+moduleMock('../../resources/apis/index.ts', {
+  namedExports: { queryWorkersList: queryWorkers }
+});
+moduleMock('../../resources/config/index.ts', {
+  namedExports: { WorkerStatusMap: {}, WorkerStatusMapValue: {} }
+});
 moduleMock('../../model-routes/config/index.ts', {
   namedExports: { TargetStatusValueMap: {} }
 });
@@ -141,23 +213,33 @@ moduleMock('../apis/index.ts', {
     createModel: empty,
     deleteModel: empty,
     deleteModelInstance: deleteInstance,
+    queryGPUList: empty,
     queryModelDetail: queryDetail,
     queryModelInstancesList: empty,
-    queryModelsInstances: empty,
-    queryModelsList: empty,
+    queryModelsInstances: async () => ({ items: [] }),
+    queryModelsList: queryDeploymentList,
     updateModel: empty,
     updateModelLifecycle: empty
   }
 });
 moduleMock('../config/index.ts', {
-  namedExports: { status: {}, modelSourceMap: {} }
+  namedExports: {
+    status: {},
+    modelSourceMap: {},
+    ManualGPUModeMap: {},
+    ScheduleValueMap: {}
+  }
+});
+moduleMock('../forms/roles/transform.ts', {
+  namedExports: { rolesSpecToForm: empty }
 });
 moduleMock('../config/button-actions.ts', {
   namedExports: { ButtonList: [], modalConfig: {}, sourceOptions: [] }
 });
 moduleMock('../config/deploments-context.ts', {
   namedExports: {
-    useDeploymentsContext: () => ({ clusterList: [], workerList: [] })
+    DeploymentsContext: TestDeploymentsContext,
+    useDeploymentsContext: () => useContext(TestDeploymentsContext)
   }
 });
 moduleMock('../hooks/use-query-pd-modes.ts', {
@@ -174,7 +256,17 @@ moduleMock('../hooks/use-view-instance-logs.ts', {
   defaultExport: () => ({ openViewLogsModalStatus: { currentData: {} } })
 });
 moduleMock('../hooks/use-no-resource-result.tsx', {
-  defaultExport: () => ({})
+  defaultExport: ({ title, noClusters, noWorkers }: any) => ({
+    noResourceResult: createElement(
+      'div',
+      null,
+      noClusters
+        ? 'noresult.resources.cluster'
+        : noWorkers
+          ? 'noresult.resources.worker'
+          : title
+    )
+  })
 });
 moduleMock('../hooks/use-models-columns.tsx', { defaultExport: () => [] });
 moduleMock('../instance-view/use-instance-columns.tsx', {
@@ -193,8 +285,11 @@ moduleMock('../components/instance/instances.tsx', {
 moduleMock('../components/deployment/revisions/hooks/use-model-revisions.ts', {
   defaultExport: () => ({})
 });
+moduleMock('../instance-view/left-filters.tsx', {
+  defaultExport: ({ handleSearch }: any) =>
+    createElement('button', { onClick: handleSearch }, 'common.button.refresh')
+});
 for (const path of [
-  '../instance-view/left-filters.tsx',
   '../components/view-logs-modal.tsx',
   '../components/deployment/deploy-modal.tsx',
   '../components/deployment/import-yaml-modal.tsx',
@@ -206,6 +301,107 @@ for (const path of [
 
 const { default: InstanceView } = await import('../instance-view/index.tsx');
 const { default: Models } = await import('../components/table-list.tsx');
+const { default: DeploymentsPage } = await import('../index.tsx');
+
+test('Deployments shows load failures and retries deployment and resource data in place', async () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    IS_REACT_ACT_ENVIRONMENT: true
+  });
+  const root = createRoot(document.getElementById('root')!);
+  let modelsOnline = false;
+  let resourcesOnline = false;
+  queryDeploymentList.mock.mockImplementation(async () => {
+    if (!modelsOnline) throw new Error('Network Error');
+    return {
+      items: [{ id: 1, name: 'Ascend deployment' }],
+      pagination: { total: 1, totalPage: 1 }
+    };
+  });
+  queryClusters.mock.mockImplementation(async () => {
+    if (!resourcesOnline) throw new Error('Network Error');
+    return { items: [{ id: 1, name: 'Ascend cluster' }] };
+  });
+  queryClusters.mock.resetCalls();
+  try {
+    await act(async () => root.render(createElement(DeploymentsPage)));
+    assert.match(
+      document.querySelector('[role="alert"]')?.textContent ?? '',
+      /models\.table\.loadFailed/
+    );
+    assert.doesNotMatch(document.body.textContent!, /noresult\./);
+    modelsOnline = true;
+    const refresh = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'common.button.refresh'
+    );
+    assert.ok(refresh);
+    await act(async () => refresh.click());
+    assert.match(document.body.textContent!, /Ascend deployment/);
+    assert.match(
+      document.querySelector('[role="alert"]')?.textContent ?? '',
+      /models\.table\.resourcesLoadFailed/
+    );
+    resourcesOnline = true;
+    const retry = document.querySelector<HTMLButtonElement>(
+      '[role="alert"] button'
+    );
+    assert.equal(retry?.textContent, 'common.button.retry');
+    await act(async () => retry!.click());
+    assert.equal(document.querySelector('[role="alert"]'), null);
+    assert.equal(queryClusters.mock.callCount(), 3);
+  } finally {
+    await act(async () => root.unmount());
+    dom.window.close();
+  }
+});
+
+for (const [mode, expected] of [
+  ['confirmed no clusters', 'noresult.resources.cluster'],
+  ['confirmed no deployments', 'noresult.deployments.title'],
+  ['forbidden deployments', 'common.permission.403'],
+  ['forbidden clusters', 'models.table.resourcesForbidden']
+] as const) {
+  test(`Deployments distinguishes ${mode} from other empty states`, async () => {
+    const dom = new JSDOM('<div id="root"></div>');
+    Object.assign(globalThis, {
+      window: dom.window,
+      document: dom.window.document,
+      IS_REACT_ACT_ENVIRONMENT: true
+    });
+    const root = createRoot(document.getElementById('root')!);
+    const forbidden = { response: { status: 403 } };
+    queryDeploymentList.mock.mockImplementation(async () => {
+      if (mode === 'forbidden deployments') throw forbidden;
+      return { items: [], pagination: { total: 0, totalPage: 0 } };
+    });
+    queryClusters.mock.mockImplementation(async () => {
+      if (mode === 'forbidden clusters') throw forbidden;
+      return {
+        items:
+          mode === 'confirmed no clusters' ? [] : [{ id: 1, name: 'Ascend' }]
+      };
+    });
+    queryWorkers.mock.mockImplementation(async () => ({
+      items: [{ id: 1, cluster_id: 1, name: 'Worker' }]
+    }));
+    try {
+      await act(async () => root.render(createElement(DeploymentsPage)));
+      assert.ok(document.body.textContent?.includes(expected));
+      assert.equal(
+        !!document.querySelector('[role="alert"]'),
+        mode.startsWith('forbidden')
+      );
+      if (mode.startsWith('forbidden')) {
+        assert.doesNotMatch(document.body.textContent!, /noresult\./);
+      }
+    } finally {
+      await act(async () => root.unmount());
+      dom.window.close();
+    }
+  });
+}
 
 test('standalone instances refresh action models and pause both subscriptions with the tab', async () => {
   const dom = new JSDOM('<div id="root"></div>');

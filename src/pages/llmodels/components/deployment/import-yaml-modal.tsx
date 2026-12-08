@@ -26,11 +26,24 @@ import { Button, Flex, Modal, Space, Upload } from 'antd';
 import classNames from 'classnames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { importModels } from '../../apis';
+import { RoleLabelMap } from '../../config';
 import { useDeploymentsContext } from '../../config/deploments-context';
 import { entryName } from '../../config/import-plan';
-import { DeploymentPlanEntry, ListItem } from '../../config/types';
+import {
+  DeploymentPlanEntry,
+  ListItem,
+  PDPlanCommit
+} from '../../config/types';
 import diffStyles from '../../style/import-yaml-drawer.module.less';
 import styles from '../../style/import-yaml-modal.module.less';
+import { formatPDResolutionReason } from '../../utils/pd-resolution-reason';
+import {
+  assertPDImport,
+  collectPDImportCommits,
+  hasVersionedPDImport,
+  PDBindingRequiredError,
+  pdPreviewTokenExpired
+} from '../../utils/pd-write-intent';
 import {
   currentDocumentText,
   currentText,
@@ -63,6 +76,7 @@ const FOLLOW_FILE = 'file';
 // The plan for the current document and cluster. The footer only enables once
 // it came back clean, so the real import can't surprise.
 const EMPTY_REVIEW = {
+  versionedPD: false,
   checking: false,
   entries: [] as DeploymentPlanEntry[],
   valid: false,
@@ -150,6 +164,7 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
   // would leave the list and the names submitted for overwrite describing a
   // document nobody is looking at.
   const requestId = useRef(0);
+  const submitId = useRef(0);
   const inFlight = useRef<AbortController | null>(null);
   // File reads cannot be aborted. A new selection or reset makes their
   // eventual success or failure obsolete, independently of review requests.
@@ -252,14 +267,20 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
     const id = ++requestId.current;
     const controller = new AbortController();
     inFlight.current = controller;
+    const versionedPD = hasVersionedPDImport(text);
     setReview((current) =>
       fresh
-        ? { ...EMPTY_REVIEW, checking: true }
-        : { ...current, checking: true, errors: [] }
+        ? { ...EMPTY_REVIEW, checking: true, versionedPD }
+        : { ...current, checking: true, versionedPD, errors: [] }
     );
     try {
       const result = await importModels(
-        { content: text, cluster_id: cluster ?? undefined, dry_run: true },
+        {
+          content: text,
+          cluster_id: cluster ?? undefined,
+          dry_run: true,
+          ...(versionedPD ? { versioned_pd: true } : {})
+        },
         { signal: controller.signal }
       );
       if (id !== requestId.current) {
@@ -267,6 +288,7 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
       }
       setReview({
         checking: false,
+        versionedPD,
         entries: result.entries,
         valid: result.valid,
         errors: []
@@ -303,7 +325,14 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
             Object.keys(entry.desired).length > 0 ||
             Object.keys(entry.raw).length > 0
         );
-        if (!dirtyRef.current && result.entries.length && lossless) {
+        const signedPreview = result.entries.some((entry) => entry.pd_preview);
+        if (
+          !dirtyRef.current &&
+          result.entries.length &&
+          lossless &&
+          !signedPreview &&
+          !versionedPD
+        ) {
           setDocument(documentText(result.entries), false);
         }
         setBuffer(seedText(next, result.entries));
@@ -409,8 +438,26 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
   useEffect(() => {
     if (open) {
       preloadYamlEditor();
+      return;
     }
+    fileReadId.current += 1;
+    requestId.current += 1;
+    submitId.current += 1;
+    inFlight.current?.abort();
+    inFlight.current = null;
+    clearTimeout(debounce.current);
   }, [open]);
+
+  useEffect(() => {
+    return () => {
+      fileReadId.current += 1;
+      requestId.current += 1;
+      submitId.current += 1;
+      inFlight.current?.abort();
+      inFlight.current = null;
+      clearTimeout(debounce.current);
+    };
+  }, []);
 
   // Nothing is uploaded: the text travels in the import request body. This is
   // the only way a document gets in, so it is also what puts the diff on
@@ -478,8 +525,10 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
   const reset = () => {
     fileReadId.current += 1;
     requestId.current += 1;
+    submitId.current += 1;
     setPicked(null);
     inFlight.current?.abort();
+    inFlight.current = null;
     clearTimeout(debounce.current);
     reseedRef.current = false;
     setPending(false);
@@ -525,26 +574,79 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
   // actually do rather than for the document to merely be valid.
   const writes = counts.create + counts.update;
   const busy = pending || review.checking;
+  const unchangedNames = useMemo(
+    () =>
+      review.entries
+        .filter((entry) => entry.action === 'unchanged' && entry.name)
+        .map((entry) => entry.name!),
+    [review.entries]
+  );
+  const planCommits = useMemo(() => {
+    const commits = collectPDImportCommits(review.entries);
+    if (review.versionedPD && commits != null) {
+      try {
+        assertPDImport(contentRef.current, commits, unchangedNames);
+      } catch {
+        return null;
+      }
+    }
+    return commits;
+  }, [review.entries, review.versionedPD, unchangedNames]);
+  const pdEntries = review.entries.filter(
+    (entry) => entry.action !== 'unchanged' && entry.pd_preview
+  );
+  const ready = review.valid && planCommits != null && writes > 0 && !busy;
+
+  const hasExpiredPDCommit = (commits: Record<string, PDPlanCommit>) =>
+    Object.values(commits).some((commit) => pdPreviewTokenExpired(commit));
+
+  const formatRoleName = (name: string) => {
+    const key = RoleLabelMap[name.toLowerCase() as keyof typeof RoleLabelMap];
+    return key ? intl.formatMessage({ id: key }) : name;
+  };
 
   const submit = () => {
+    if (!ready || !planCommits) return;
+    if (hasExpiredPDCommit(planCommits)) {
+      setConfirming(false);
+      void reviewDocument(contentRef.current, clusterId);
+      return;
+    }
+    const currentSubmitId = ++submitId.current;
     guard(() => {
       run(async () => {
         try {
-          const result = await importModels({
-            content: contentRef.current,
-            cluster_id: clusterId ?? undefined,
-            dry_run: false,
-            overwrite: overwrites
-          });
+          const versionedPD = review.versionedPD || pdEntries.length > 0;
+          const result = await importModels(
+            {
+              content: contentRef.current,
+              cluster_id: clusterId ?? undefined,
+              dry_run: false,
+              overwrite: overwrites,
+              ...(versionedPD
+                ? { versioned_pd: true, pd_plan_commits: planCommits }
+                : {})
+            },
+            versionedPD ? { unchangedNames } : undefined
+          );
+          if (currentSubmitId !== submitId.current) {
+            return;
+          }
           reset();
           onOk(result.items);
         } catch (error) {
+          if (currentSubmitId !== submitId.current) {
+            return;
+          }
           // The dry run passed a moment ago; something changed since.
           setConfirming(false);
           setReview((current) => ({
             ...current,
             valid: false,
-            errors: errorLines(error)
+            errors:
+              error instanceof PDBindingRequiredError
+                ? [intl.formatMessage({ id: 'models.form.pd.bindingRequired' })]
+                : errorLines(error)
           }));
         }
       });
@@ -552,14 +654,17 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
   };
 
   const handleSubmit = () => {
-    if (overwrites.length) {
+    if (!ready) return;
+    if (planCommits && hasExpiredPDCommit(planCommits)) {
+      void reviewDocument(contentRef.current, clusterId);
+      return;
+    }
+    if (overwrites.length || pdEntries.length) {
       setConfirming(true);
       return;
     }
     submit();
   };
-
-  const ready = review.valid && writes > 0 && !busy;
 
   const selectedEntry =
     typeof selected === 'number'
@@ -820,6 +925,13 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
         </Flex>
       );
     }
+    if (planCommits == null) {
+      return (
+        <span className={styles.footerError}>
+          {intl.formatMessage({ id: 'models.import.pd.unresolved' })}
+        </span>
+      );
+    }
     if (!writes) {
       return (
         <span>
@@ -930,10 +1042,25 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
               title={intl.formatMessage({ id: 'models.import.invalid' })}
               maxHeight={160}
               message={
-                <Flex vertical gap={4}>
-                  {review.errors.map((line, index) => (
-                    <span key={index}>{line}</span>
-                  ))}
+                <Flex vertical gap={8} align="flex-start">
+                  <Flex vertical gap={4}>
+                    {review.errors.map((line, index) => (
+                      <span key={index}>{line}</span>
+                    ))}
+                  </Flex>
+                  {started && hasDocument(contentRef.current) && (
+                    <Button
+                      size="small"
+                      disabled={busy || loading}
+                      onClick={() => {
+                        void reviewDocument(contentRef.current, clusterId);
+                      }}
+                    >
+                      {intl.formatMessage({
+                        id: 'models.import.yaml.revalidate'
+                      })}
+                    </Button>
+                  )}
                 </Flex>
               }
             />
@@ -999,6 +1126,25 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
             {started ? (
               <Flex vertical className={styles.editor}>
                 {renderErrors()}
+                {planCommits == null && (
+                  <Flex vertical gap={4} role="status">
+                    {pdEntries.flatMap((entry) =>
+                      (entry.pd_preview?.reasons || []).map((reason) => {
+                        const formatted = formatPDResolutionReason(
+                          reason,
+                          intl.formatMessage
+                        );
+                        return (
+                          <span
+                            key={`${entry.index}-${reason.code}-${formatted.message}`}
+                          >
+                            {entryName(intl, entry)} · {formatted.message}
+                          </span>
+                        );
+                      })
+                    )}
+                  </Flex>
+                )}
                 {/* Selection owns its undo history; a delayed review never
                     replaces edits currently being typed in this buffer. */}
                 <YamlDiffEditor
@@ -1040,7 +1186,12 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
             <Button onClick={() => setConfirming(false)}>
               {intl.formatMessage({ id: 'common.button.cancel' })}
             </Button>
-            <Button type="primary" loading={loading} onClick={submit}>
+            <Button
+              type="primary"
+              loading={loading}
+              disabled={!ready}
+              onClick={submit}
+            >
               {intl.formatMessage({ id: 'common.button.import' })}
             </Button>
           </Space>
@@ -1049,22 +1200,73 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
         <Flex align="center" className={diffStyles.confirmTitle}>
           <ExclamationCircleFilled />
           <span>
-            {intl.formatMessage({ id: 'models.import.overwrite.title' })}
+            {intl.formatMessage({
+              id: overwrites.length
+                ? 'models.import.overwrite.title'
+                : 'models.import.pd.title'
+            })}
           </span>
         </Flex>
-        <div className={diffStyles.confirmBody}>
-          {intl.formatMessage(
-            { id: 'models.import.overwrite.confirm' },
-            { count: overwrites.length }
-          )}
-          {(counts.create > 0 || counts.unchanged > 0) &&
-            ` ${intl.formatMessage({ id: 'models.import.overwrite.rest' }, counts)}`}
-        </div>
-        <Flex vertical gap={4} className={diffStyles.confirmNames}>
-          {overwrites.map((name) => (
-            <span key={name}>{name}</span>
-          ))}
-        </Flex>
+        {overwrites.length > 0 && (
+          <>
+            <div className={diffStyles.confirmBody}>
+              {intl.formatMessage(
+                { id: 'models.import.overwrite.confirm' },
+                { count: overwrites.length }
+              )}
+              {(counts.create > 0 || counts.unchanged > 0) &&
+                ` ${intl.formatMessage({ id: 'models.import.overwrite.rest' }, counts)}`}
+            </div>
+            <Flex vertical gap={4} className={diffStyles.confirmNames}>
+              {overwrites.map((name) => (
+                <span key={name}>{name}</span>
+              ))}
+            </Flex>
+          </>
+        )}
+        {pdEntries.length > 0 && (
+          <Flex vertical gap="small" className={diffStyles.confirmBody}>
+            <span>
+              {intl.formatMessage({ id: 'models.import.pd.confirm' })}
+            </span>
+            {pdEntries.map((entry) => {
+              const plan = entry.pd_preview?.plan;
+              return (
+                <Flex key={entry.index} vertical gap={2}>
+                  <strong>{entryName(intl, entry)}</strong>
+                  {plan && (
+                    <span>
+                      {plan.mode} · {plan.topology.toUpperCase()}
+                    </span>
+                  )}
+                  {Object.entries(plan?.roles || {}).map(([name, role]) => (
+                    <span key={name} style={{ overflowWrap: 'anywhere' }}>
+                      {[
+                        formatRoleName(name),
+                        role.backend,
+                        role.backend_version,
+                        role.image_name
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  ))}
+                  {(entry.pd_preview?.reasons || []).map((reason) => {
+                    const formatted = formatPDResolutionReason(
+                      reason,
+                      intl.formatMessage
+                    );
+                    return (
+                      <span key={`${reason.code}-${formatted.message}`}>
+                        {formatted.message}
+                      </span>
+                    );
+                  })}
+                </Flex>
+              );
+            })}
+          </Flex>
+        )}
       </Modal>
     </GSDrawer>
   );

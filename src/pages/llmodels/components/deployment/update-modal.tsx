@@ -5,16 +5,18 @@ import { useIntl } from '@umijs/max';
 import { message } from 'antd';
 import { isAxiosError } from 'axios';
 import _ from 'lodash';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DeployFormKeyMap, ScheduleValueMap } from '../../config';
-import { ClusterOption, FormData } from '../../config/types';
+import { ClusterOption, FormData, ListItem } from '../../config/types';
 import { backendOptionsMap } from '../../constants/backend-parameters';
 import DataForm from '../../forms';
 import { rehydrateRoleGpuIds } from '../../forms/roles/transform';
 import { getScalingSchedulePayload } from '../../forms/scaling-schedule';
 import { useCheckCompatibility } from '../../hooks';
 import { generateGPUSelector } from '../../utils';
-import CompatibilityAlert from '../compatible-alert';
+import DeploymentEvaluationPanel, {
+  type PDEvaluationState
+} from './evaluation-panel';
 import { hasRecreateRelevantChanges } from './recreate-check';
 
 type AddModalProps = {
@@ -23,6 +25,7 @@ type AddModalProps = {
   open: boolean;
   currentData: {
     data: FormData;
+    row?: Partial<Pick<ListItem, 'id' | 'pd_revision_status' | 'replicas'>>;
     isGGUF: boolean;
     realAction?: PageActionType;
   };
@@ -45,9 +48,13 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
     onOk,
     onCancel,
     clusterList,
-    currentData: { isGGUF, data: formData, realAction }
+    currentData: { isGGUF, data: formData, realAction, row }
   } = props || {};
   const intl = useIntl();
+  const expectedSavedRevision =
+    realAction === PageAction.EDIT
+      ? (row?.pd_revision_status?.saved_revision ?? undefined)
+      : undefined;
   const {
     setWarningStatus,
     handleBackendChangeBefore,
@@ -59,7 +66,13 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
   const submitAnyway = useRef<boolean>(false);
   const originFormData = useRef<any>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [pdEvaluation, setPDEvaluation] = useState<PDEvaluationState | null>(
+    null
+  );
   const submitloadingRef = useRef<boolean>(false);
+  const backendChangeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
 
   const setOriginalFormData = () => {
     if (!originFormData.current) {
@@ -79,11 +92,11 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
   };
 
   // this function is used compare form data changes in updating model, and show warning if needed
-  const handleOnValuesChange = _.debounce((_data: any) => {
+  const checkRecreateWarningRef = useRef<() => void>(() => {});
+  checkRecreateWarningRef.current = () => {
     setOriginalFormData();
     const formdata = formRef.current?.getFieldsValue?.();
     const allStoreData = formRef.current?.getFieldsValue?.(true);
-    console.log('handleOnValuesChange:', formdata);
 
     const needsRecreate = hasRecreateRelevantChanges({
       currentValues: formdata,
@@ -101,14 +114,38 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
         show: true,
         isDefault: true,
         message: intl.formatMessage({
-          id: 'models.form.update.tips'
+          id:
+            expectedSavedRevision === undefined
+              ? 'models.form.update.tips'
+              : 'models.pd.stale'
         })
       });
     }
-  }, 100);
+  };
+
+  const handleOnValuesChange = useMemo(
+    () =>
+      _.debounce((_data: any) => {
+        checkRecreateWarningRef.current();
+      }, 100),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (backendChangeTimerRef.current !== null) {
+        clearTimeout(backendChangeTimerRef.current);
+        backendChangeTimerRef.current = null;
+      }
+      handleOnValuesChange.cancel();
+    };
+  }, [handleOnValuesChange]);
 
   const handleBackendChange = (backend: string) => {
     const data = formRef.current?.getFieldsValue?.();
+    if (!data) {
+      return;
+    }
     const res = handleBackendChangeBefore(data);
     if (res.show) {
       return;
@@ -121,7 +158,11 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleAsyncBackendChange = (backend: string) => {
-    setTimeout(() => {
+    if (backendChangeTimerRef.current !== null) {
+      clearTimeout(backendChangeTimerRef.current);
+    }
+    backendChangeTimerRef.current = setTimeout(() => {
+      backendChangeTimerRef.current = null;
       handleBackendChange(backend);
     }, 100);
   };
@@ -197,8 +238,16 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
 
   useEffect(() => {
     if (!open) {
+      if (backendChangeTimerRef.current !== null) {
+        clearTimeout(backendChangeTimerRef.current);
+        backendChangeTimerRef.current = null;
+      }
+      handleOnValuesChange.cancel();
       checkTokenRef.current?.cancel?.();
       originFormData.current = null;
+      submitloadingRef.current = false;
+      setLoading(false);
+      setPDEvaluation(null);
       setWarningStatus({
         show: false,
         message: ''
@@ -233,8 +282,11 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
       if (!gpuOptions || signal.aborted) {
         return;
       }
-      const gpuSelector = generateGPUSelector(formData, gpuOptions);
-      form.setFieldsValue(gpuSelector);
+      const live = form.getFieldsValue(true);
+      const selectedIds = live?.gpu_selector?.gpu_ids;
+      if (selectedIds?.some((id: unknown) => typeof id === 'string')) {
+        form.setFieldsValue(generateGPUSelector(live, gpuOptions));
+      }
       // The roles need the same lift, and for the same reason: the drawer
       // opens before this fetch returns, so their ids are still flat and the
       // cascader has nothing to match them against. Only the model level was
@@ -247,11 +299,16 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
       // Writing that snapshot back drops the seeded rows (and the `__injected`
       // record they are compared against), which is what made the defaults
       // flash and then disappear once the inventory settled.
-      const currentRoles = form.getFieldsValue(true)?.roles;
+      const currentRoles = live?.roles;
       const roles = rehydrateRoleGpuIds(currentRoles, gpuOptions);
-      if (roles) {
-        form.setFieldsValue({ roles });
-      }
+      roles?.forEach((role, index) => {
+        if (role !== currentRoles[index]) {
+          form.setFieldValue(
+            ['roles', index, 'gpu_selector'],
+            role.gpu_selector
+          );
+        }
+      });
     };
 
     const timer = setTimeout(() => {
@@ -267,8 +324,6 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
       controller.abort();
     };
   }, [open, formData]);
-
-  console.log('realAction===', realAction, action);
 
   return (
     <GSDrawer
@@ -294,19 +349,18 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
         }}
         footer={
           <>
-            {realAction === PageAction.EDIT && (
-              <CompatibilityAlert
-                showClose={false}
-                onClose={() => {
-                  setWarningStatus({
-                    show: false,
-                    message: ''
-                  });
-                }}
-                warningStatus={warningStatus}
-                contentStyle={{ paddingInline: 0 }}
-              ></CompatibilityAlert>
-            )}
+            <DeploymentEvaluationPanel
+              pdEvaluation={pdEvaluation}
+              warningStatus={
+                realAction === PageAction.EDIT ? warningStatus : undefined
+              }
+              onCloseWarning={() => {
+                setWarningStatus({
+                  show: false,
+                  message: ''
+                });
+              }}
+            />
             <ModalFooter
               style={ModalFooterStyle}
               onCancel={onCancel}
@@ -317,6 +371,22 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
         }
       >
         <DataForm
+          expectedSavedRevision={expectedSavedRevision}
+          onPDEvaluationChange={setPDEvaluation}
+          modelId={
+            realAction === PageAction.COPY
+              ? undefined
+              : props.currentData.row?.id
+          }
+          deploymentReplicas={
+            realAction === PageAction.EDIT
+              ? props.currentData.row?.replicas
+              : undefined
+          }
+          pdPlanRequired={
+            realAction !== PageAction.COPY &&
+            props.currentData.row?.pd_revision_status?.saved_revision != null
+          }
           formKey={DeployFormKeyMap.DEPLOYMENT}
           initialValues={formData}
           source={formData.source || ''}

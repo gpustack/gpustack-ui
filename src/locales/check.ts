@@ -1,7 +1,19 @@
 import * as fs from 'fs';
+import { createRequire } from 'node:module';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import langConfigMap from './lang-config-map';
+
+const require = createRequire(import.meta.url);
+const intlMessageFormatModule = require(
+  require.resolve('intl-messageformat', {
+    paths: [require.resolve('@umijs/plugins/package.json')]
+  })
+);
+const IntlMessageFormat =
+  intlMessageFormatModule.default ||
+  intlMessageFormatModule.IntlMessageFormat ||
+  intlMessageFormatModule;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,6 +98,36 @@ function compareKeys(
   };
 }
 
+function validateICUSyntax(
+  lang: string,
+  files: Record<string, Record<string, any>>
+): boolean {
+  let hasErrors = false;
+
+  Object.entries(files).forEach(([fileName, data]) => {
+    const syntaxErrors: string[] = [];
+
+    Object.entries(data).forEach(([key, value]) => {
+      if (typeof value !== 'string') return;
+      try {
+        new IntlMessageFormat(value, lang);
+      } catch (error) {
+        syntaxErrors.push(
+          `${key}: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    });
+
+    if (syntaxErrors.length) {
+      hasErrors = true;
+      console.log(`❌ [${lang}] ${fileName} (ICU syntax):`);
+      syntaxErrors.forEach((msg) => console.log(`   - ${msg}`));
+    }
+  });
+
+  return !hasErrors;
+}
+
 //  varify all locales base on en-US
 function validateLocales() {
   const baseFiles = getLangFiles(baseLang); // en-US as base
@@ -99,6 +141,11 @@ function validateLocales() {
     );
 
   let hasErrors = false;
+
+  console.log(`🔍 Checking ${baseLang} ICU syntax...`);
+  if (!validateICUSyntax(baseLang, baseFiles)) {
+    hasErrors = true;
+  }
 
   languages.forEach((lang) => {
     console.log(`🔍 Checking ${lang}...`);
@@ -117,6 +164,10 @@ function validateLocales() {
         if (extra.length) console.log('   ===== Extra keys: =====   \n', extra);
       }
     });
+
+    if (!validateICUSyntax(lang, targetFiles)) {
+      hasErrors = true;
+    }
   });
 
   return !hasErrors;

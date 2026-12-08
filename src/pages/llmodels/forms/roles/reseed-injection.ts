@@ -1,5 +1,143 @@
 import type { FormInstance } from 'antd';
 
+export const parameterFlag = (line: string) => {
+  const flag = line.trim().split(/[\s=]/, 1)[0];
+  return flag.length > 1 &&
+    flag.startsWith('-') &&
+    flag !== '--' &&
+    Number.isNaN(Number(flag))
+    ? flag
+    : undefined;
+};
+
+/** Regroup a flat argv list into one editable line per flag. */
+export const flagLines = (tokens: string[]): string[] => {
+  const lines: string[] = [];
+  tokens.forEach((token) => {
+    const trimmed = token.trim();
+    if (
+      !trimmed ||
+      trimmed === '-' ||
+      trimmed === '--' ||
+      parameterFlag(token) ||
+      !lines.length ||
+      !lines[lines.length - 1].trim()
+    ) {
+      lines.push(token);
+      return;
+    }
+    lines[lines.length - 1] = `${lines[lines.length - 1]} ${token}`;
+  });
+  return lines;
+};
+
+/** Find options in a plain launch command without splitting quoted values. */
+export function commandParameterRows(command: string) {
+  if (command.includes('{%')) return [];
+  const tokens = command.match(
+    /(?:[^\s'"\\]+|\\.|"(?:\\.|[^"\\])*"|'[^']*')+/g
+  );
+  return flagLines(tokens || []).filter((line) => line.startsWith('--'));
+}
+
+const SAFE_SHELL_TOKEN = /^[A-Za-z0-9_./:=,@+-]+$/;
+const FLAG_EQUALS_VALUE = /^(--?[A-Za-z0-9_.-]+=)(.+)$/;
+
+function quoteShellValue(value: string): string {
+  if (!value) return "''";
+  if (SAFE_SHELL_TOKEN.test(value)) return value;
+  return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+function quoteShellToken(token: string): string {
+  if (!token) return "''";
+  if (SAFE_SHELL_TOKEN.test(token)) return token;
+  const flagValue = FLAG_EQUALS_VALUE.exec(token);
+  if (flagValue) {
+    return `${flagValue[1]}${quoteShellValue(flagValue[2])}`;
+  }
+  return quoteShellValue(token);
+}
+
+/** Format launch_preview tokens into a clean single-line copyable shell command. */
+export function formatLaunchCommandLine(tokens?: string[] | null): string {
+  const items = (tokens ?? []).filter((token) => token.length > 0);
+  if (!items.length) return '';
+  return items.map(quoteShellToken).join(' ');
+}
+
+/** Format launch_preview tokens into a readable multi-line shell command. */
+export function formatLaunchCommand(tokens?: string[] | null): string {
+  const items = (tokens ?? []).filter((token) => token.length > 0);
+  if (!items.length) return '';
+  const groups: string[][] = [];
+  for (const token of items) {
+    const trimmed = token.trim();
+    if (
+      !trimmed ||
+      trimmed === '-' ||
+      trimmed === '--' ||
+      parameterFlag(token) ||
+      !groups.length
+    ) {
+      groups.push([quoteShellToken(token)]);
+    } else {
+      groups[groups.length - 1].push(quoteShellToken(token));
+    }
+  }
+  return groups.map((group) => group.join(' ')).join(' \\\n  ');
+}
+
+/** Later sources supply the default for flags shared by multiple sources. */
+export function parameterDefaults(...sources: string[][]) {
+  const rows = new Map<string, string>();
+  for (const lines of sources) {
+    for (const line of lines) {
+      const flag = parameterFlag(line);
+      if (flag) rows.set(flag, line);
+    }
+  }
+  return [...rows.values()];
+}
+
+/** Preserve the slot of a default while its value is being edited. */
+export function parameterRows(
+  defaults: string[],
+  explicit: string[],
+  suppressed: string[]
+) {
+  const remaining = flagLines(explicit);
+  const prefilled = flagLines(defaults).flatMap((line) => {
+    const flag = parameterFlag(line);
+    if (!flag) return [];
+    const override = remaining.findIndex(
+      (value) => parameterFlag(value) === flag
+    );
+    if (override >= 0) return remaining.splice(override, 1);
+    return suppressed.includes(flag) ? [] : [line];
+  });
+  return [...prefilled, ...remaining];
+}
+
+/** Compare visible rows after an edit. A replacement of the same flag is an override. */
+export function updateDefaultSuppressions(
+  defaults: string[],
+  previous: string[],
+  next: string[],
+  suppressed: string[],
+  parameters: boolean
+) {
+  const key = parameters ? parameterFlag : (value: string) => value;
+  const nextKeys = new Set(next.map(key));
+  const previousKeys = new Set(previous.map(key));
+  const result = new Set(suppressed.filter((name) => !nextKeys.has(name)));
+  for (const value of defaults) {
+    const name = key(value);
+    if (name && previousKeys.has(name) && !nextKeys.has(name)) result.add(name);
+  }
+  return [...result];
+}
+
 /** The snapshot `stripUntouchedInjection` compares against at submit. */
 export interface InjectionSnapshot {
   params?: string[];

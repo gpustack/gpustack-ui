@@ -1,4 +1,356 @@
 export default {
+  'models.table.loadFailed': 'Dağıtımlar yüklenemedi.',
+  'models.table.resourcesLoadFailed': 'Kümeler veya çalışanlar yüklenemedi.',
+  'models.table.resourcesForbidden':
+    'Kümeleri veya çalışanları görüntüleme izniniz yok.',
+  'models.table.delete.pending': 'Siliniyor',
+  'models.form.pd.preview.startup': 'Başlatma yapılandırması',
+  'models.form.pd.preview.recipeConnector': 'Tarif bağlayıcısı',
+  'models.form.pd.preview.routerCommandSource': 'Yönlendirici komut kaynağı',
+  'models.form.pd.preview.recipeMembership': 'Tarifin üye yönetimi politikası',
+  'models.form.pd.preview.source.role': 'Rol geçersiz kılma ayarı',
+  'models.form.pd.preview.source.backend_version': 'Arka uç sürümü',
+  'models.form.pd.preview.source.backend_default': 'Arka uç varsayılanı',
+  'models.form.pd.preview.source.recipe': 'PD tarifi',
+  'models.form.pd.preview.source.image_entrypoint': 'İmaj giriş noktası',
+  'models.form.pd.preview.membership.dynamic': 'Dinamik güncelleme',
+  'models.form.pd.preview.membership.restart':
+    'Üyeler değiştiğinde yeniden başlat',
+  'models.form.pd.preview.membership.manual': 'El ile güncelleme',
+  'models.form.pd.preview.savedRevisionChanged':
+    'Daha yeni bir dağıtım revizyonu kaydedildi. Kaydetmeden önce düzenleyiciyi yeniden açıp yeni revizyonu inceleyin.',
+  'models.form.pd.preview.conductorIncluded': 'Dahil',
+  'models.form.pd.preview.conductorAbsent': 'Dahil değil',
+  'models.form.pd.preview.detailsTitle': 'PD planı ayrıntıları',
+  'models.form.pd.preview.runtime': 'Çalışma bileşenleri',
+  'models.form.pd.preview.launchCommand': 'Başlatma komutu önizlemesi',
+  'models.form.pd.preview.launchCommandNote':
+    'IP adresleri, portlar, model yolu ve zamanlama sırasında belirlenen paralellik başlatmada atanır ve burada gösterilmez.',
+  'models.form.pd.preview.checks': 'Uyumluluk kontrolleri',
+  'models.form.pd.preview.checking': 'Uyumluluk kontrol ediliyor…',
+  'models.form.pd.preview.kvEventsRecipeUnavailable':
+    'Seçilen tarif KV Olay Yönlendirmesini desteklemiyor.',
+  'models.form.pd.preview.kvEventsTopologyUnavailable':
+    'Seçilen aktarım yöntemi ve ayrıştırma rolleri için KV Olay Yönlendirmesi kullanılamıyor.',
+  'models.form.pd.preview.kvEventsPrefillRequired':
+    'Prefill imajı KV olaylarını yayınlamalı ve abonelik adresini sunmalıdır. Prefill sekmesinde iki özelliği de destekleyen bir imaj seçin.',
+  'models.form.pd.preview.kvEventsHelp':
+    'Etkinleştirmeden önce Router değişikliklerini ve eklenecek hizmetleri önizleyin.',
+  'models.form.pd.preview.kvEventsProposalRouterAndConductor':
+    'Mevcut {fromRouter} bu ortamda KV Olayı Yönlendirmesini desteklemiyor. Onayladığınızda Router, {toRouter} olarak değiştirilecek ve Prefill önbellek konumlarını izlemek için bir KV Conductor hizmeti eklenecektir.',
+  'models.form.pd.preview.kvEventsProposalRouterSwitch':
+    'Mevcut {fromRouter} bu ortamda KV Olayı Yönlendirmesini desteklemiyor. Onayladığınızda Router, {toRouter} olarak değiştirilecektir.',
+  'models.form.pd.preview.kvEventsProposalConductorOnly':
+    'Onayladığınızda KV Olayı Yönlendirme için Prefill önbellek konumlarını izleyen bir KV Conductor hizmeti eklenecektir.',
+  'models.form.pd.preview.kvEventsProposalRouterVersion':
+    'Onayladığınızda Router, KV Olayı Yönlendirme ile uyumlu bir sürüme otomatik olarak güncellenecektir.',
+  'models.form.pd.bindingRequired':
+    'Kaydetmek için uyumlu bir PD planı gerekir.',
+  'models.form.pd.recipeDefault': 'Tarif',
+  'models.form.pd.backendDefault': 'Arka uç varsayılanı',
+  'models.form.pd.userValue': 'Kullanıcı geçersiz kılması',
+  'models.form.pd.preview.title': 'Yapılandırma Değerlendirmesi',
+  'models.form.pd.preview.satisfied': 'Uyumlu',
+  'models.form.pd.preview.reviewWarning':
+    'Riskler var, yapılandırmayı kontrol edin',
+  'models.form.pd.preview.unresolvable': 'Yapılandırma oluşturulamadı',
+  'models.form.pd.preview.mismatch': 'Yapılandırma çakışmaları',
+  'models.form.pd.preview.needs_confirmation': 'Doğrulama gerekli',
+  'models.form.pd.preview.versionUnconfirmed':
+    'Özel bir imaj kullanılıyor ve uyumsuzluk yaşanabilir. Lütfen yapılandırmayı kontrol edin.',
+  'models.form.pd.preview.versionUnverifiedRange':
+    'Seçilen sürüm doğrulanan aralığın dışında ve uyumsuz olabilir. Lütfen yapılandırmayı kontrol edin.',
+  'models.form.pd.preview.sglangEventsEngineUnverified':
+    'SGLang KV Olay Yönlendirmesi yalnızca resmi SGLang Runner imajlarıyla doğrulanmıştır. Lütfen yapılandırmayı kontrol edin.',
+  'models.form.pd.preview.setting.backend': 'Arka Uç',
+  'models.form.pd.preview.setting.backend_version': 'Arka Uç Sürümü',
+  'models.form.pd.preview.setting.image_name': 'İmaj',
+  'models.form.pd.preview.setting.run_command': 'Çalıştırma Komutu',
+  'models.form.pd.preview.setting.backend_parameters': 'Arka Uç Parametreleri',
+  'models.form.pd.preview.setting.env': 'Ortam Değişkenleri',
+  'models.form.pd.preview.setting.features': 'Özellikler',
+  'models.form.pd.preview.reason.versionMismatch':
+    '{version} sürümü {constraint} gereksinimini karşılamıyor ve düzgün çalışmayabilir. Lütfen yapılandırmayı gözden geçirin.',
+  'models.form.pd.preview.reason.versionMismatchGeneric':
+    'Seçilen sürüm tarif gereksinimlerini karşılamıyor. Lütfen yapılandırmayı gözden geçirin.',
+  'models.form.pd.preview.reason.versionUnverifiedRangeDetail':
+    '{version} sürümü doğrulanmış aralığın ({constraint}) dışında ve uyumsuz olabilir. Lütfen yapılandırmayı gözden geçirin.',
+  'models.form.pd.preview.reason.requiredImageManifestMismatch':
+    'Bu tarif doğrulanmış bir imaj manifestosu gerektirir ({manifest}).',
+  'models.form.pd.preview.reason.requiredImageManifestMismatchGeneric':
+    'Bu tarif doğrulanmış bir imaj manifestosu gerektirir.',
+  'models.form.pd.preview.reason.imageInputUnconfirmed':
+    'E/P/D için modelin görüntü girişini desteklediğini doğrulayın.',
+  'models.form.pd.preview.reason.featureUnavailable':
+    'Bu tarifte şu özellikler kullanılamaz: {features}.',
+  'models.form.pd.preview.reason.featureUnavailableGeneric':
+    'Seçilen özellikler bu tarifte kullanılamaz.',
+  'models.form.pd.preview.reason.backendMismatch':
+    'Seçilen motor bu aktarımı desteklemiyor.',
+  'models.form.pd.preview.reason.imageUnresolved':
+    'Bu rol için uygun bir imaj çözümlenemedi.',
+  'models.form.pd.preview.reason.imageIdentityUnconfirmed':
+    'İmaj referansının doğrulanmış bir manifesto özeti yok.',
+  'models.form.pd.preview.reason.sglangGatewayCliUnconfirmed':
+    'SGLang Model Gateway CLI seçenekleri otomatik olarak doğrulanamadı.',
+  'models.form.pd.preview.reason.routerBundleUnconfirmed':
+    'Router giriş noktası ve CLI yetenekleri otomatik olarak doğrulanamadı.',
+  'models.form.pd.preview.reason.connectorDependencyMissing':
+    'İmajda gerekli {transport} paketi eksik.',
+  'models.form.pd.preview.reason.connectorDependencyMissingGeneric':
+    'İmajda gerekli aktarım paketi eksik.',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmed':
+    'İmajın {transport} paketini sağladığını doğrulayın.',
+  'models.form.pd.preview.reason.connectorDependencyUnconfirmedGeneric':
+    'İmajın gerekli aktarım paketini sağladığını doğrulayın.',
+  'models.form.pd.preview.reason.routerKvEventsDiscoveryUnsupported':
+    'Router {version} sürümü KV Olay Yönlendirmesi keşif protokolünü desteklemiyor.',
+  'models.form.pd.preview.reason.vllmKvEventsPrefillVersionRequired':
+    'Router {router}, KV Olay Yönlendirmesi için vLLM 0.31.0 veya daha yeni bir Prefill imajı gerektirir.',
+  'models.form.pd.preview.reason.featureCapabilityUnavailable':
+    '{feature} özelliği için eksik imaj yetenekleri: {capabilities}.',
+  'models.form.pd.preview.reason.featureCapabilityUnavailableGeneric':
+    'İmaj bu özellik için gereken yetenekleri sağlamıyor.',
+  'models.form.pd.preview.reason.pdRequired':
+    'Dağıtımı değerlendirmeden önce bir PD aktarımı seçin.',
+  'models.form.pd.preview.reason.recipeUnavailable':
+    'Seçilen ayrıştırma rolleriyle eşleşen yayınlanmış bir tarif yok.',
+  'models.form.pd.preview.reason.vendorMismatch':
+    'Kullanılabilir hızlandırıcı üreticileri seçilen aktarımla eşleşmiyor.',
+  'models.form.pd.preview.reason.multipleVendors':
+    'Grup için bir hızlandırıcı üreticisi seçin.',
+  'models.form.pd.preview.reason.conductorWorkerUnconfirmed':
+    'Bu yerleşimde yönlendirilebilir IPv4 adresine sahip ve KV Conductor çalışma zamanını destekleyen hazır bir çalışan yok.',
+  'models.form.pd.preview.reason.workerUnconfirmed':
+    'Bu yerleşimde PD planı çalışma zamanını destekleyen hazır bir çalışan yok.',
+  'models.form.pd.preview.reason.motorEventsEngineRequirement':
+    'Motor KV Olay Yönlendirmesi resmi vLLM-Ascend {requirement} Runner imajı gerektirir.',
+  'models.form.pd.preview.reason.motorEventsEnginePlatform':
+    'Motor KV Olay Yönlendirmesi uyumlu bir vLLM-Ascend Runner imajı gerektirir. Lütfen yapılandırmayı gözden geçirin.',
+  'models.form.pd.preview.reason.motorEventsEngineVersion':
+    'Motor KV Olay Yönlendirmesi vLLM-Ascend {requirement} gerektirir (mevcut: {version}). Lütfen yapılandırmayı gözden geçirin.',
+  'models.form.pd.preview.reason.motorEventsEngineVersionUnconfirmed':
+    'vLLM-Ascend sürümünün Motor KV Olay Yönlendirmesi için {requirement} koşulunu karşıladığı doğrulanamadı.',
+  'models.form.pd.preview.reason.motorEventsEngineUnverified':
+    'Motor KV Olay Yönlendirmesi yalnızca resmi vLLM-Ascend Runner imajlarıyla doğrulanmıştır. Lütfen yapılandırmayı gözden geçirin.',
+  'models.form.pd.preview.reason.conductorFeatureCustomTransport':
+    'Özel aktarımda KV Conductor kullanmak için Router olarak MindIE-Motor seçilmelidir.',
+  'models.form.pd.preview.reason.conductorFeatureRequired':
+    'KV Conductor, KV Olay Yönlendirmesi etkin MindIE-Motor gerektirir.',
+  'models.form.pd.preview.reason.motorEventsEngineSettingsUnsupported':
+    'Motor KV Olay Yönlendirmesi, dağıtım belirteçleştiricisi ile önek önbelleklemesini gerektirir.',
+  'models.form.pd.preview.reason.routerBundlePlatformMismatch':
+    'Yerleşik Router imajı ile uyumlu bir çalışan bulunamadı.',
+  'models.form.pd.preview.reason.routerImagePlatformMismatch':
+    'Seçilen Router imajı hedef çalışan mimarisiyle uyumsuz.',
+  'models.form.pd.preview.reason.multipleArtifacts':
+    'Bu rol birden fazla Runner imajıyla eşleşiyor; çalışan yerleşimini daraltın.',
+  'models.form.pd.preview.reason.bundledRouterVersionNotFound':
+    'Yerleşik Router sürümü {version} kullanılamıyor.',
+  'models.form.pd.preview.reason.versionNotFound':
+    '{version} sürümü bu rol için kullanılamıyor.',
+  'models.form.pd.preview.reason.versionNotFoundGeneric':
+    'Seçilen sürüm bu rol için kullanılamıyor.',
+  'models.form.pd.preview.reason.portConflict':
+    'Adlandırılmış {port} bağlantı noktası başka bir bildirimle çakışıyor.',
+  'models.form.pd.preview.reason.portConflictGeneric':
+    'Adlandırılmış bir bağlantı noktası başka bir bildirimle çakışıyor.',
+  'models.form.pd.preview.reason.unsupportedPortScope':
+    'Adlandırılmış {port} bağlantı noktası örnek kapsamı gerektirir.',
+  'models.form.pd.preview.reason.unsupportedPortScopeGeneric':
+    'Adlandırılmış bağlantı noktası örnek kapsamı gerektirir.',
+  'models.form.pd.preview.reason.invalidConnectorOverrideKey':
+    'Bu aktarım ve rol için {key}={value} ayarını koruyun.',
+  'models.form.pd.preview.reason.invalidConnectorOverride':
+    'Bu rol için tam olarak bir --kv-transfer-config JSON nesnesi ayarlayın.',
+  'models.form.pd.preview.reason.imageAndVersion':
+    'Özel imaj ve sabit arka uç sürümü aynı anda ayarlanamaz.',
+  'models.form.pd.preview.reason.vllmEventsManagedCommandRequired':
+    'vLLM KV Olay Yönlendirmesi, önbellek meta verilerini sunmak için yönetilen Prefill komutunu gerektirir.',
+  'models.form.pd.preview.reason.vllmEventsEnvUnsupported':
+    'vLLM KV Olay Yönlendirmesi tam SHA-256 olay karmaları ve varsayılan karma tohumunu gerektirir.',
+  'models.form.pd.preview.reason.vllmEventsConfigUnsupported':
+    'Tarifteki KV yayıncısını, canlı uç noktayı, yeniden oynatma uç noktasını ve konuyu koruyun.',
+  'models.form.pd.preview.reason.vllmEventsParamsUnsupported':
+    'vLLM KV Olay Yönlendirmesi Prefill ölçeklendirme, metrikler ve sha256_cbor önbelleklemesini gerektirir.',
+  'models.form.pd.preview.reason.sglangEventsTokenizerMismatch':
+    'SGLang KV Olay Yönlendirmesi dağıtım belirteçleştiricisini ve Radix önbelleğini gerektirir.',
+  'models.form.pd.preview.reason.routerEntrypointUnverified':
+    'İmajda doğrulanmış Router giriş noktası ve CLI yeteneği kaydı bulunmuyor.',
+  'models.form.pd.preview.reason.routerCommandConflict':
+    'Router temel komutu {flag} parametresiyle çakışıyor.',
+  'models.form.pd.preview.reason.routerCommandConflictGeneric':
+    'Router temel komutu gerekli bir parametreyle çakışıyor.',
+  'models.form.pd.preview.reason.unknownPort':
+    'Router komutu bildirilmemiş {port} bağlantı noktasına başvuruyor.',
+  'models.form.pd.preview.reason.unknownPortGeneric':
+    'Router komutu bildirilmemiş bir bağlantı noktasına başvuruyor.',
+  'models.form.pd.preview.reason.routerIncompatible':
+    'Seçilen Router, {router} ile uyumluluk bildirmiyor.',
+  'models.form.pd.preview.reason.routerIncompatibleGeneric':
+    'Seçilen Router bu aktarımla uyumlu değil.',
+  'models.form.pd.preview.reason.motorRouterCommandExecutable':
+    'Motor Router çalıştırma komutu yürütülebilir bir dosya ile başlamalıdır.',
+  'models.form.pd.preview.reason.motorCommandManaged':
+    'Motor Coordinator yönetilen yapılandırma ve komut kullanır.',
+  'models.form.pd.preview.reason.managedRouterCommandOverride':
+    'Tam Router komutu yalnızca özel aktarımda kullanılabilir.',
+  'models.form.pd.preview.reason.routerImageRequired':
+    'Özel aktarımda MindIE-Motor Router için bir imaj adı gereklidir.',
+  'models.form.pd.preview.reason.motorArtifactUnverified':
+    'Motor için doğrulanmış Coordinator imajı gereklidir. Lütfen yapılandırmayı gözden geçirin.',
+  'models.form.pd.preview.reason.routerCommandRequired':
+    'Özel aktarım bir Router çalıştırma komutu gerektirir.',
+  'models.form.pd.preview.reason.sglangRouterBundleUnverified':
+    'Yerel SGLang Router doğrulanmış bir yürütülebilir dosya gerektirir.',
+  'models.form.pd.preview.reason.routerKvEventsUnverified':
+    'KV Olay Yönlendirmesi doğrulanmış yerel bir vLLM Router yürütülebilir dosyası gerektirir.',
+  'models.form.pd.preview.reason.epdNativeRouterRequired':
+    'E/P/D, --epd-config destekleyen doğrulanmış yerel bir vLLM Router gerektirir.',
+  'models.form.pd.preview.reason.sglangGatewayMissing':
+    'SGLang Model Gateway içeren yayınlanmış bir imaj kullanın.',
+  'models.form.pd.preview.reason.conductorImageInvalid':
+    'Özel arka uçlu KV Conductor için bir imaj adı gereklidir.',
+  'models.form.pd.preview.reason.conductorBindingManagedFlag':
+    'KV Conductor {flag} parametresi {expected} kullanmalıdır.',
+  'models.form.pd.preview.reason.conductorBindingManagedPort':
+    'KV Conductor bağlantı noktası GPUStack tarafından otomatik atanır.',
+  'models.form.pd.preview.reason.conductorArgumentUnsupported':
+    'Yerleşik KV Conductor {flag} parametresini desteklemiyor.',
+  'models.form.pd.preview.reason.conductorArgumentUnsupportedGeneric':
+    'Yerleşik KV Conductor bu parametreyi desteklemiyor.',
+  'models.form.pd.preview.reason.conductorArgumentOptionPrefix':
+    'KV Conductor parametreleri bir seçenek bayrağı ile başlamalıdır.',
+  'models.form.pd.preview.reason.conductorArgumentLiteral':
+    'KV Conductor argümanları değişmez değerler kullanmalıdır.',
+  'models.form.pd.preview.reason.conductorArgumentPlaceholders':
+    "KV Conductor komut yer tutucuları yalnızca '{{worker_ip}}' ve '{{port}}' destekler.",
+  'models.form.pd.preview.reason.conductorArgumentPositiveInt':
+    'KV Conductor {flag} parametresi tek bir pozitif tam sayı gerektirir.',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailable':
+    '{router} için uyumlu yayımlanmış imaj bulunamadı.',
+  'models.form.pd.preview.reason.routerCatalogImageUnavailableGeneric':
+    'Uyumlu yayımlanmış Router imajı bulunamadı.',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailable':
+    '{router} için yayımlanmış bağımsız imaj bulunamadı.',
+  'models.form.pd.preview.reason.routerCatalogStandaloneImageUnavailableGeneric':
+    'Yayımlanmış bağımsız Router imajı bulunamadı.',
+  'models.form.pd.preview.reason.routerCatalogImageMultiple':
+    '{router} için birden fazla uyumlu yayımlanmış imaj eşleşiyor. Worker yerleşimini daraltın veya bir sürüm seçin.',
+  'models.form.pd.preview.reason.routerCatalogImageMultipleGeneric':
+    'Birden fazla uyumlu yayımlanmış Router imajı eşleşiyor. Worker yerleşimini daraltın veya bir sürüm seçin.',
+  'models.form.pd.preview.reason.routerCommandParseError':
+    'Geçersiz Router çalıştırma komutu: {detail}',
+  'models.form.pd.preview.reason.conductorCatalogImageUnavailable':
+    'KV Conductor için uyumlu yayımlanmış imaj bulunamadı.',
+  'models.form.pd.preview.reason.conductorCatalogImageNotPublished':
+    'KV Conductor için yayımlanmış imaj bulunamadı.',
+  'models.form.pd.preview.reason.conductorCatalogImageMultiple':
+    'KV Conductor için birden fazla uyumlu yayımlanmış imaj eşleşiyor. Worker yerleşimini daraltın veya bir sürüm seçin.',
+  'models.form.pd.preview.reason.conductorVersionUnsupported':
+    'KV Conductor sürümünü MindIE-Motor üzerinden devralır ve ayrı bir arka uç sürümü ayarlayamaz.',
+  'models.form.pd.preview.reason.conductorBackendUnsupported':
+    'KV Conductor arka ucunu MindIE-Motor üzerinden devralır ve bağımsız bir arka uç kabul etmez.',
+  'models.form.pd.preview.reason.conductorImageBlank':
+    'KV Conductor imaj adı boş bırakılamaz.',
+  'models.form.pd.preview.reason.conductorImageRouterRequired':
+    'KV Conductor başlatmak için MindIE-Motor Router imajı gereklidir.',
+  'models.form.pd.preview.reason.conductorImageUnavailable':
+    'KV Conductor için çözümlenmiş bir MindIE-Motor imajı veya açık bir imaj adı gereklidir.',
+  'models.form.pd.preview.reason.conductorCommandExecutableRequired':
+    'KV Conductor yürütülebilir bir komut gerektirir.',
+  'models.form.pd.preview.reason.conductorCommandParseError':
+    'Geçersiz KV Conductor komutu: {detail}',
+  'models.form.pd.preview.reason.conductorEnvInvalid':
+    "KV Conductor ortam değerleri yalnızca düz metin veya '{{worker_ip}}'/'{{port}}' destekler ve CPU yalıtım ayarlarını geçersiz kılamaz.",
+  'models.form.pd.preview.reason.invalidGpuSelector':
+    'Geçersiz GPU seçici: {detail}',
+  'models.form.pd.preview.reason.invalidGpuSelectorGeneric':
+    'Geçersiz GPU seçici.',
+  'models.form.pd.preview.reason.epdRequiresTopology':
+    'Encoder rolü için E/P/D ayrıştırma rolleri gereklidir.',
+  'models.form.pd.preview.reason.epdRequiresEncoder':
+    'E/P/D için bir Encoder rolü gereklidir.',
+  'models.form.pd.preview.reason.epdRequiresRouter':
+    'E/P/D için bir Router rolü gereklidir.',
+  'models.form.pd.preview.reason.epdNoRecipe':
+    '"{mode}" aktarımı için yayımlanmış E/P/D tarifi yok.',
+  'models.form.pd.preview.reason.encoderUnsupportedFeatures':
+    'Encoder genişletilmiş KV önbelleği veya spekülatif kod çözmeyi desteklemez.',
+  'models.form.pd.preview.reason.disaggregationLoraUnsupported':
+    'Ayrıştırılmış bir dağıtım LoRA bağdaştırıcılarını sunamaz.',
+  'models.form.pd.preview.reason.disaggregationScheduledScalingUnsupported':
+    'Zamanlanmış ölçekleme ayrıştırılmış dağıtımlar için desteklenmez.',
+  'models.form.pd.preview.reason.sglangRouterFamilyPinUnsupported':
+    'Sürümü sabitlemek için somut bir SGLang Router bileşeni seçin.',
+  'models.form.pd.preview.reason.routerSingleReplica':
+    'Router rolü tam olarak bir kopya çalıştırmalıdır.',
+  'models.form.pd.preview.reason.conductorSingleReplica':
+    'KV Conductor tam olarak bir kopya çalıştırmalıdır.',
+  'models.form.pd.preview.reason.conductorCpuOnly':
+    'KV Conductor yalnızca CPU kullanır ve GPU veya model motoru ayarlarını kullanamaz.',
+  'models.form.pd.preview.reason.customCacheUnsupported':
+    'Özel PD modu, GPUStack tarafından yönetilen genişletilmiş KV önbelleği ile birlikte kullanılamaz.',
+  'models.form.pd.preview.reason.igwGlobalPolicy':
+    '--enable-igw kullanan vLLM Router genel bir yönlendirme politikası kullanır. {flags} yerine --policy kullanın.',
+  'models.form.pd.preview.reason.backendCannotDisaggregate':
+    '{backends} arka ucu PD ayrıştırmasını desteklemez.',
+  'models.form.pd.preview.reason.roleBackendModeMismatch':
+    '"{role}" rolü, "{mode}" PD modu ile uyumsuz "{backend}" arka ucunu kullanıyor.',
+  'models.form.roles.encoder': 'Encoder',
+  'models.form.pd.backendCommand': 'Arka uç komutu',
+  'models.form.pd.platformBinding': 'Platform bağlaması',
+  'models.form.pd.restoreDefault': '{key} varsayılanını geri yükle',
+  'models.form.pd.runnerImage': 'Runner ile birlikte gelir',
+  'models.form.pd.imageSource.runner': 'Runner',
+  'models.form.pd.imageSource.roleCatalog': 'Rol Kataloğu',
+  'models.form.pd.imageSource.standalone': 'Bağımsız',
+  'models.form.pd.imageSource.backendVersion': 'Arka Uç Sürümü',
+  'models.form.pd.imageSource.backendDefault': 'Arka Uç Varsayılanı',
+  'models.form.pd.imageSource.custom': 'Özel',
+  'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
+  'models.form.pd.preview.topology': 'Ayrıştırma Rolleri',
+  'models.form.pd.preview.kvEvents': 'KV Olayı Yönlendirme',
+  'models.form.pd.preview.epdUnavailable':
+    'Bu aktarım için yayımlanmış E/P/D tarifi yok.',
+  'models.form.pd.preview.epdImageUnsupported':
+    'Otomatik algılama, modelin E/P/D için gereken görüntü girişini desteklemeyebileceğini gösteriyor.',
+  'models.form.pd.preview.epdRequirements':
+    'Görüntü kabul eden bir model kullanın.',
+  'models.form.pd.preview.legacy':
+    'Bu sunucu yalnızca aktarım seçenekleri önerir.',
+  'models.form.pd.preview.failed':
+    'Uyumluluk denetimi başarısız oldu. Tekrar deneyin.',
+  'models.form.pd.preview.standaloneImage': 'Bağımsız imaj',
+  'models.form.roles.kvConductor': 'KV Conductor',
+  'models.form.roles.conductor.scheduletype':
+    'Bu CPU rolü için uyumlu bir işçi seçin. Otomatik modda işçi etiketleri kullanılabilir.',
+  'models.form.roles.conductor.description':
+    'GPUStack bu hizmeti CPU üzerinde çalıştırır ve MindIE-Motor için Prefill KV önbelleğinin konumlarını izler.',
+  'models.form.roles.conductor.imageSource': 'İmaj Kaynağı',
+  'models.form.roles.conductor.imageAuto':
+    'MindIE-Motor imajını kullan (Otomatik)',
+  'models.form.roles.conductor.imageAutoHint':
+    'MindIE-Motor imajını otomatik olarak paylaşır.',
+  'models.form.roles.conductor.customImage': 'Özel İmaj',
+  'models.form.roles.conductor.runCommand.placeholder':
+    "Varsayılan giriş noktasını kullanmak için boş bırakın; '{{'worker_ip'}}' ve '{{'port'}}' isteğe bağlıdır (belirtilmezse otomatik eklenir)",
+  'models.form.roles.conductor.runCommand.tips':
+    "İsteğe bağlı. Varsayılan KV Conductor komutunu kullanmak için boş bırakın. '{{'worker_ip'}}' ve '{{'port'}}' şablonlarını ekleyebilir veya GPUStack’in otomatik eklemesi için boş bırakabilirsiniz.",
+  'models.form.roles.router.type': 'Router Türü',
+  'models.form.roles.router.imageSource': 'İmaj Kaynağı',
+  'models.form.roles.router.imageAuto': 'Otomatik',
+  'models.form.roles.router.customImage': 'Özel İmaj',
+  'models.form.roles.router.imageAutoHint':
+    'Seçilen PD modundan imaj otomatik olarak çözümlenir.',
+  'models.form.roles.router.command.customImage.placeholder':
+    'Router varsayılan giriş noktasını kullanmak için boş bırakın veya geçersiz kılmak için bir komut girin',
+  'models.form.roles.router.command.customImage.tips':
+    'İsteğe bağlı. Bu Router türünün varsayılan giriş noktasını kullanmak için boş bırakın veya geçersiz kılmak için bir komut girin.',
+  'models.form.roles.router.command.motor.placeholder':
+    'python3 -m motor.coordinator.main çalıştırmak için boş bırakın',
+  'models.form.roles.router.command.motor.tips':
+    'İsteğe bağlı. Varsayılan MindIE-Motor Coordinator giriş noktasını kullanmak için boş bırakın; GPUStack coordinator.json dosyasını yönetmeye devam eder.',
   'models.instance.workloads.state.pending': 'Bekliyor',
   'models.instance.workloads.state.running': 'Çalışıyor',
   'models.instance.workloads.state.stopped': 'Durduruldu',
@@ -75,9 +427,15 @@ export default {
   'models.import.action.create': 'Oluştur',
   'models.import.action.update': 'Güncelle',
   'models.import.action.unchanged': 'Değişmedi',
+  'models.import.yaml.revalidate': 'Yeniden doğrula',
   'models.import.changes': '{count} değişiklik',
   'models.import.blocked':
     '{count} dağıtım içe aktarılamıyor. Devam etmek için bunları düzeltin.',
+  'models.import.pd.unresolved':
+    'İçe aktarmadan önce PD dağıtım planlarını çözümleyin.',
+  'models.import.pd.title': 'PD dağıtım planlarını onayla',
+  'models.import.pd.confirm':
+    'İçe aktarma, aşağıda incelenen planları kaydeder.',
   'models.import.overwrite.title': 'İçe aktarmayı onayla',
   'models.import.overwrite.confirm':
     'Aşağıdaki {count} mevcut dağıtım dosyadaki içerikle tümüyle değiştirilecek. Dosyada yer almayan ayarlar varsayılan değerlerine döner.',
@@ -158,6 +516,9 @@ export default {
   'models.table.acrossworker': 'İşçi Düğümler Arası Dağıtık',
   'models.table.cpuoffload': 'CPU Aktarımı',
   'models.table.layers': 'Katmanlar',
+  'models.form.backendSwitch.title': 'Çıkarım arka ucu değiştirilsin mi?',
+  'models.form.backendSwitch.description':
+    'Arka uç değiştirildiğinde parametreler, özel imaj ve başlatma komutu sıfırlanır. Ortam değişkenleri yeni arka ucun varsayılan değerleriyle değiştirilebilir.',
   'models.form.backend': 'Altyapı',
   'models.form.backend_parameters': 'Altyapı Parametreleri',
   'models.instance.params.configured': 'Kullanıcı Tarafından Yapılandırıldı',
@@ -258,6 +619,7 @@ export default {
   'models.form.restart.onerror.tips':
     'Hata oluştuğunda otomatik olarak yeniden başlatmayı dener.',
   'models.form.check.params': 'Yapılandırma kontrol ediliyor...',
+  'models.form.check.pdResourceEstimate': 'Kaynak Tahmini',
   'models.form.check.passed': 'Uyumluluk Kontrolü Başarılı',
   'models.form.check.claims':
     'Model yaklaşık {vram} VRAM ve {ram} RAM tüketecektir.',
@@ -516,7 +878,6 @@ export default {
     "Bu sürümle paketlenenin yanı sıra GPUStack'in yayınladığı kataloğu izler.",
 
   // --- Prefill/decode disaggregation ---
-  'models.form.pd.section': 'PD Ayrıştırma Ayarları',
   'models.form.pd.enable': 'Etkinleştir',
   // Why the server derived no transport. Keyed by `PDModeUnresolvedCode`;
   // the server also sends English prose, which is rendered only when this
@@ -532,19 +893,9 @@ export default {
   'models.form.pd.unresolved.no_preferred_recipe':
     'Birden fazla reçete uyuyor ancak hiçbiri tercih edilen olarak işaretlenmemiş.',
   'models.form.pd.unresolved.thisEngine': 'bu motor',
-  'models.form.pd.enable.off': 'Kapalı',
-  'models.form.pd.enable.on': 'PD Ayrıştırma',
   'models.form.pd.enable.tips':
     'Ön dolgu (prefill) ile kod çözmeyi (decode) ayrı örneklere böler; bedeli bir ek ağ atlaması ve bir KV aktarımıdır. Düşük eşzamanlılıkta, kısa istemlerde veya yüksek önek önbelleği isabetinde toplu dağıtım genellikle daha hızlıdır. Önce bir kıyaslama çalıştırın.',
-  'models.form.pd.shape.mono': 'Birleşik dağıtım',
-  'models.form.pd.shape.mono.tips':
-    'Tek bir örnek hem prefill hem decode işlemini yürütür.',
-  'models.form.pd.shape.pd': 'PD Ayrıştırma',
-  'models.form.pd.shape.pd.tips':
-    'Prefill ve decode ayrı roller olarak çalışır; her birinin motoru, parametreleri ve kopya sayısı bağımsızdır.',
-  'models.form.pd.shape.current': 'Mevcut',
   'models.form.pd.mode': 'Taşıma',
-  'models.form.pd.mode.holder': 'Bir taşıma seçin',
   'models.form.pd.mode.tips':
     'Bağlantı durumu parametrelerinin tümü - connector, portlar, karşı taraf adresleri - seçilen moddan türetilir; elle ayarlanmaz.',
   'models.form.pd.mode.custom.tips':
@@ -566,6 +917,8 @@ export default {
     'PD ayrıştırma yalnızca vLLM / SGLang motorlarını destekler. Diğer motorlar Özel mod ile kullanılabilir.',
   'models.form.pd.disabled.schedule':
     'PD dağıtımı için zamanlanmış ölçekleme kullanılamaz. Rol başına replika sayısıyla ölçekleyin.',
+  'models.form.pd.igwStagePolicy':
+    'IGW her iki aşamada da --policy kullanır. Mevcut --prefill-policy ve --decode-policy girdileri yok sayılır.',
   'models.form.pd.lora.cleared':
     'PD ayrıştırması ve LoRA şu anda birlikte kullanılamaz. LoRA bu yapılandırmada devre dışı bırakıldı; değişiklik kaydettiğinizde uygulanır.',
   'models.form.pd.scheduling.cleared':
@@ -587,29 +940,11 @@ export default {
   'models.form.roles.group.scheduling.tips':
     'Değiştirilmezse zamanlayıcı, yukarıda ayarlanan topoloji yakınlığına göre hangi kartlara yerleşeceğine karar verir.',
   'models.form.roles.group.cache': 'Paylaşılan KV önbelleği',
-  'models.form.roles.group.settings': 'Grup ayarları',
-  'models.form.roles.group.settings.tips': 'Tüm rollere uygulanır',
   'models.form.roles.replicas': 'Replikalar',
-  'models.form.roles.router.command.auto.placeholder':
-    'Boş bırakıldığında arka uç veya PD şeması komutu kullanılır',
   'models.form.roles.router.command.custom.placeholder':
     'Tam Router komutu girin veya arka uç tanımını kullanın',
-  'models.form.roles.router.command.managed.tips':
-    'Boş bırakıldığında belirtilen kaynak kullanılır. Tam komut arka uç entrypoint değerini geçersiz kılar.',
   'models.form.roles.router.command.custom.tips':
     'Tam komut girin veya seçilen arka ucun komutunu kullanın.',
-  'models.form.roles.router.command.manual.tips':
-    'Arka uç veya PD şeması komut sağlamıyorsa tam Router komutu girin.',
-  'models.form.roles.router.command.source.role':
-    'Komut kaynağı: bu Router için girilen komut',
-  'models.form.roles.router.command.source.backend_version':
-    'Komut kaynağı: {backend} · {version} sürüm komutu',
-  'models.form.roles.router.command.source.backend_default':
-    'Komut kaynağı: {backend} varsayılan komutu',
-  'models.form.roles.router.command.source.recipe':
-    'Komut kaynağı: PD şeması; üst çıkarım komutu devralınmaz',
-  'models.form.roles.router.command.source.missing':
-    'Router komutu yok. Bir komut girin veya komut tanımlı bir arka uç seçin.',
   'models.form.roles.router.command.priority':
     'Öncelik: rol → arka uç sürümü → arka uç varsayılanı → PD şeması. Üst çıkarım komutu devralınmaz.',
   'models.form.roles.router.command.help': 'Şablon açıklamaları ve örnekler',
@@ -651,7 +986,7 @@ export default {
     'P/D uç noktalarını kullanan komutlar üyeler değiştiğinde yeniden açılır ve Router yeniden başlar. Sabit adresler elle güncellenmelidir.',
   'models.form.roles.router.routeArgs': 'Yönlendirme argümanları',
   'models.form.roles.router.routeArgs.tips':
-    'Router sürecinin başlatıldığı komut satırı argümanları. Kilitli satırları GPUStack, grubun yerleştiği yere göre üretir ve düzenlenemez.',
+    'Yönlendirici başlatma argümanları. Önceden doldurulan değerler düzenlenebilir veya silinebilir. Yer tutucular başlatma sırasında çözülür.',
   'models.form.roles.router.locality':
     'Yalnızca CPU; bu grubun prefill ve decode üyelerine olabildiğince yakın bir Worker’a otomatik yerleştirilir',
   'models.form.roles.router.workerAllocation': 'Worker ataması',
@@ -660,13 +995,6 @@ export default {
     'Otomatik: seçicinin izin verdiği makineler arasında, bu grubun prefill veya decode’unu zaten çalıştıran biri tercih edilir. Elle: doğrudan bir Worker belirtin.',
   'models.form.roles.router.workerSelector.tips':
     'Adayları etikete göre daraltır. Eşleşenler arasında yine bu grubun prefill ve decode’una en yakın olan tercih edilir.',
-  'models.form.roles.router.order.tips':
-    'Router, Prefill ve Decode hazır olduktan sonra oluşturulur.',
-  'models.form.roles.router.custom.forced':
-    'Özel PD modu Router türetmez. İmajını ve başlatma komutunu verin.',
-  'models.form.roles.router.peers':
-    'Prefill / Decode örnek adresleri dağıtımdan sonra sistem tarafından eklenir.',
-  'models.form.roles.cache.holder': 'Kullanılmıyor',
   'models.form.roles.cache.tips':
     'Bağlantı yöntemi ve öncelik sırası sistem tarafından türetilir; ayar gerekmez.',
   'models.form.pd.mode.custom.confirm.title': 'Özel moda geçilsin mi?',
@@ -682,8 +1010,6 @@ export default {
   'models.form.pd.mode.custom.confirm.ok': 'Önbelleği Devre Dışı Bırak ve Geç',
   'models.form.roles.cache.custom.conflict':
     'Özel PD modunda motor parametrelerinde --kv-transfer-config gerekir; bu nedenle önbellek servisi de seçilemez.',
-  'models.form.roles.cache.param.conflict':
-    'Seçili PD modu ile çakışıyor. Özel moda geçin veya --kv-transfer-config parametresini kaldırın.',
   'models.state.pending': 'Bekliyor',
   'models.state.partial': 'Kısmen hazır',
   'models.state.running': 'Çalışıyor',
@@ -739,39 +1065,20 @@ export default {
   'models.restart.failed': 'Model yeniden başlatılamadı.',
   'models.stale.tag': 'Eski',
   'models.pd.group.id': 'Grup',
-  'models.form.pd.disabled.gpus':
-    'PD ayrıştırma en az 2 kullanılabilir GPU gerektirir (bir Prefill, bir Decode); seçili kümede {count} adet var.',
   'models.pd.ratio': 'Oran',
-  'models.form.roles.router.entrypoint': 'Çalıştırma komutu',
-  'models.form.roles.router.connectionArgs':
-    'Bağlantı parametreleri (GPUStack tarafından verilir)',
   'models.form.roles.managed': 'Sistem tarafından yönetilir',
   'models.form.roles.managed.tips':
-    'GPUStack tarafından PD moduna ve grubun zamanlandığı yere göre doldurulur. Salt okunurdur ve bunların hiçbirini yeniden belirtmeniz gerekmez. Çift süslü parantez içindeki değerler yer tutucudur; dağıtım sırasında gerçek adresler, portlar ve ağ arayüzü ile değiştirilir.',
-  'models.form.roles.managed.mounts': 'Ana makine bağlamaları',
-  'models.form.roles.managed.locked':
-    'Kilitli satırlar sistem tarafından eklenir ve düzenlenemez',
-  'models.form.roles.engine': 'Motor',
-  'models.form.roles.scheduling.managed':
-    'Yukarıda ayarlanan topoloji yakınlığına göre sistem tarafından yerleştirilir; ayrıca düğüm kısıtı uygulanmaz',
+    'Bu rolün başlatma argümanları ve ortam değişkenleri. Önceden doldurulan değerler düzenlenebilir veya silinebilir.',
   'models.form.roles.managed.params.tips':
-    'Bu rolün motorunun başlatıldığı argümanlar. Kilitli olanları GPUStack, PD moduna göre ekler; sizinkiler bunların ardına eklenir.',
+    'Bu rolün motorunu başlatan argümanlar. Önceden doldurulan değerler düzenlenebilir veya silinebilir.',
   'models.form.roles.managed.env.tips':
-    'Bu rolün kapsayıcısına ayarlanan ortam değişkenleri. Kilitli olanları GPUStack ekler; çoğu denetim düzlemi adresleri ve kullanılacak ağ arayüzüdür.',
+    'Bu rolün ortam değişkenleri. Önceden doldurulan değerler düzenlenebilir veya silinebilir.',
   'models.form.roles.env.mode': 'Rol ortam değişkeni modu',
   'models.form.roles.env.merge': 'Devral ve geçersiz kıl',
   'models.form.roles.env.replace': 'Yalnızca rol değişkenlerini kullan',
-  'models.form.roles.managed.mounts.tips':
-    'Ana makineden kapsayıcıya bağlanan yollar. Yalnızca GPUStack ekleyebilir: bunlar aktarımın okuması gereken, hızlandırıcı çalışma zamanının kendiliğinden getirmediği ana makine dosyalarıdır.',
   'models.form.roles.resources': 'Kaynaklar',
   'models.form.roles.resources.cpu': 'CPU (çekirdek)',
   'models.form.roles.resources.memory': 'Bellek (GiB)',
-  'models.form.roles.resources.tips':
-    'Router konteynerinin istediği kaynaklar. Varsayılan 2 çekirdek ve 2 GiB.',
-  'models.form.roles.router.health': 'Sağlık kontrolü',
-  'models.form.roles.router.peerslabel': 'Karşı taraflar',
-  'models.form.roles.router.image.tips':
-    'Seçilen PD modundan türetilen görüntüyü kullanmak için boş bırakın. Yalnızca o görüntüde router çalıştırılabiliri yoksa doldurun — başlatma komutu yine türetilir.',
   'models.form.roles.cpuonly': 'Yalnızca CPU',
 
   'models.form.gather.title': 'Topoloji Yakınlığı',

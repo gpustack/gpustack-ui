@@ -5,7 +5,7 @@ import {
   TopologyLayerView,
   TopologyView
 } from '@/pages/cluster-management/config/types';
-import { Select as SealSelect } from '@gpustack/core-ui';
+import { LabelInfo, Select as SealSelect } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Flex, Form, Segmented } from 'antd';
 import { createStyles } from 'antd-style';
@@ -70,6 +70,7 @@ const useStyles = createStyles(({ css }) => ({
  */
 const GatherLocality: React.FC = () => {
   const intl = useIntl();
+  const affinityLabel = intl.formatMessage({ id: 'models.form.gather.title' });
   const { styles } = useStyles();
   const form = Form.useFormInstance<FormData>();
   const clusterId = Form.useWatch('cluster_id', form);
@@ -285,20 +286,24 @@ const GatherLocality: React.FC = () => {
           a `MustGather` without a layer) are both payloads the backend
           refuses. */}
       <Form.Item style={{ marginBottom: 12 }}>
-        <div className={styles.affinity}>
-          <SealSelect
-            value={target}
-            onChange={handleTargetChange}
-            options={targetOptions}
-            optionRender={optionRender}
-            labelRender={labelRender}
-            label={intl.formatMessage({ id: 'models.form.gather.title' })}
+        <Flex vertical gap={4}>
+          <LabelInfo
+            label={affinityLabel}
             description={intl.formatMessage({
               id: 'models.form.gather.target.tips'
             })}
-          ></SealSelect>
+          />
+          <div className={styles.affinity}>
+            <SealSelect
+              value={target}
+              onChange={handleTargetChange}
+              options={targetOptions}
+              optionRender={optionRender}
+              labelRender={labelRender}
+              aria-label={affinityLabel}
+            ></SealSelect>
 
-          {/* Attached to the field above rather than stacked as a second select,
+            {/* Attached to the field above rather than stacked as a second select,
           because it is not a second question of equal weight — it qualifies
           the one already answered. A `Segmented` also puts both outcomes on
           screen at once, which matters here: the whole reason this control
@@ -308,33 +313,34 @@ const GatherLocality: React.FC = () => {
           Only once there is a target. «自动» has nothing to fall short of, so
           a posture control beside it would be asking what to do when a
           condition that does not exist is not met. */}
-          {target !== AUTO && (
-            <Flex align="center" gap={12} className="unmet-row">
-              <span className="unmet-label">
-                {intl.formatMessage({ id: 'models.form.gather.unmet' })}
-              </span>
-              <Segmented
-                size="small"
-                value={refuses ? 'must' : 'prefer'}
-                onChange={handleUnmetChange}
-                options={unmetOptions.map(({ value, label }) => ({
-                  value,
-                  label
-                }))}
-              />
-              {/* The selected option's consequence, in the same row. It is the
+            {target !== AUTO && (
+              <Flex align="center" gap={12} className="unmet-row">
+                <span className="unmet-label">
+                  {intl.formatMessage({ id: 'models.form.gather.unmet' })}
+                </span>
+                <Segmented
+                  size="small"
+                  value={refuses ? 'must' : 'prefer'}
+                  onChange={handleUnmetChange}
+                  options={unmetOptions.map(({ value, label }) => ({
+                    value,
+                    label
+                  }))}
+                />
+                {/* The selected option's consequence, in the same row. It is the
               half a two-word label cannot carry, and putting it inside the
               segments would make them wrap. */}
-              <span className={styles.explain}>
-                {
-                  unmetOptions.find(
-                    (option) => option.value === (refuses ? 'must' : 'prefer')
-                  )?.desc
-                }
-              </span>
-            </Flex>
-          )}
-        </div>
+                <span className={styles.explain}>
+                  {
+                    unmetOptions.find(
+                      (option) => option.value === (refuses ? 'must' : 'prefer')
+                    )?.desc
+                  }
+                </span>
+              </Flex>
+            )}
+          </div>
+        </Flex>
       </Form.Item>
 
       {/* 🔴 A hint used to sit here telling the reader to go fill racks in

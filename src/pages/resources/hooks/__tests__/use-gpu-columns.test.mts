@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import { createElement, Fragment } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const passChildren = ({ children }: any) =>
+  createElement(Fragment, null, children);
+
+// Mirrors @gpustack/core-ui's InfoColumn dereferencing data[field.key] directly
+// so any unguarded null/undefined memory object throws the real production error.
+const StrictInfoColumn = ({ fieldList, data }: any) =>
+  createElement(
+    'span',
+    { 'data-testid': 'info-column' },
+    fieldList.map((field: any) =>
+      createElement(
+        'span',
+        { key: field.key, 'data-field': field.key },
+        field.render ? field.render(data[field.key], data) : data[field.key]
+      )
+    )
+  );
+
+const TestProgressBar = ({ percent, label, defaultOpen }: any) => {
+  assert.equal(
+    typeof percent === 'number' && Number.isFinite(percent),
+    true,
+    `ProgressBar percent must be finite, received ${String(percent)}`
+  );
+  return createElement(
+    'span',
+    {
+      'data-testid': 'progress-bar',
+      'data-percent': String(percent),
+      'data-default-open': String(Boolean(defaultOpen))
+    },
+    `${percent}%`,
+    // Eagerly evaluate label to cover both defaultOpen on row 0 and hover paths.
+    label
+      ? createElement('span', { 'data-testid': 'tooltip-content' }, label)
+      : null
+  );
+};
+
+mock.module('@gpustack/core-ui', {
+  namedExports: {
+    AutoTooltip: passChildren,
+    InfoColumn: StrictInfoColumn,
+    ProgressBar: TestProgressBar
+  }
+});
+mock.module('@umijs/max', {
+  namedExports: {
+    useIntl: () => ({ formatMessage: ({ id }: any) => id })
+  }
+});
+mock.module(new URL('../../../../config/settings.ts', import.meta.url).href, {
+  namedExports: { tableSorter: () => false }
+});
+mock.module(
+  new URL('../../../../plugins/list-extra-columns.ts', import.meta.url).href,
+  {
+    namedExports: { usePluginListColumns: () => [] }
+  }
+);
+
+const { default: useGPUColumns } = await import('../use-gpu-columns.tsx');
+
+const renderColumn = (
+  dataIndex: string,
+  record: any,
+  opts: { loadend?: boolean; firstLoad?: boolean } = {}
+) => {
+  const Harness = () => {
+    const columns = useGPUColumns({
+      clusterList: [],
+      loadend: opts.loadend ?? true,
+      firstLoad: opts.firstLoad ?? true,
+      sortOrder: []
+    });
+    const col = columns.find((c) => c.dataIndex === dataIndex);
+    assert.ok(col?.render, `Expected column ${dataIndex}`);
+    return createElement(Fragment, null, col.render(undefined, record));
+  };
+  return renderToStaticMarkup(createElement(Harness));
+};
+
+test('GPUs VRAM column renders placeholder without crashing when memory is null or missing on row 0', () => {
+  for (const memory of [null, undefined]) {
+    const html = renderColumn(
+      'memory.utilization_rate',
+      { id: 'w1:0', rowIndex: 0, memory },
+      { loadend: true, firstLoad: true }
+    );
+    assert.equal(html, '<span class="flex-center flex-full">-</span>');
+    assert.doesNotMatch(html, /info-column|progress-bar|NaN|Infinity/);
+  }
+});
+
+test('GPUs VRAM column renders ProgressBar and InfoColumn for valid memory and avoids NaN on zero total', () => {
+  const validHtml = renderColumn('memory.utilization_rate', {
+    id: 'w1:0',
+    rowIndex: 0,
+    memory: {
+      total: 16 * 1024 ** 3,
+      used: 8 * 1024 ** 3,
+      allocated: 4 * 1024 ** 3,
+      utilization_rate: 50
+    }
+  });
+  assert.match(validHtml, /data-percent="50"/);
+  assert.match(validHtml, /data-default-open="true"/);
+  assert.match(validHtml, /data-testid="info-column"/);
+
+  const zeroTotalHtml = renderColumn('memory.utilization_rate', {
+    id: 'w1:1',
+    rowIndex: 1,
+    memory: { total: 0, used: 0, allocated: 512, utilization_rate: 0 }
+  });
+  assert.match(zeroTotalHtml, /data-percent="0"/);
+  assert.doesNotMatch(zeroTotalHtml, /NaN|Infinity/);
+});
+
+test('GPUs Core column renders placeholder for null or incomplete core and preserves 0%', () => {
+  assert.equal(
+    renderColumn('core.utilization_rate', { id: 'w1:0', core: null }),
+    '<span class="flex-center flex-full">-</span>'
+  );
+  assert.equal(
+    renderColumn('core.utilization_rate', { id: 'w1:0', core: {} }),
+    '<span class="flex-center flex-full">-</span>'
+  );
+  assert.match(
+    renderColumn('core.utilization_rate', {
+      id: 'w1:0',
+      core: { total: 100, utilization_rate: 0 }
+    }),
+    /data-percent="0"/
+  );
+});

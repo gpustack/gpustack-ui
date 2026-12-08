@@ -44,8 +44,14 @@ export const useClusterSystemLoad = () => {
       cacheKey: 'cluster-system-load',
       onSuccess: (response) => {
         setSystemLoad({
-          current: response.system_load?.current,
-          history: response.system_load?.history
+          current: {
+            cpu: 0,
+            ram: 0,
+            gpu: 0,
+            vram: 0,
+            ...response.system_load?.current
+          },
+          history: response.system_load?.history || {}
         });
       },
       onError: () => {

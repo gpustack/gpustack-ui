@@ -11,6 +11,10 @@ import { useIntl } from '@umijs/max';
 import _ from 'lodash';
 import { useMemo } from 'react';
 import { GPUDeviceItem } from '../config/types';
+import {
+  calcMemoryUtilization,
+  formatUtilizationPercent
+} from '../utils/utilization';
 const fieldList = [
   {
     label: 'resources.table.total',
@@ -121,12 +125,14 @@ const useGPUColumns = (props: {
         minWidth: 140,
         sorter: tableSorter(6),
         render: (text: number, record: GPUDeviceItem) => {
+          const percent = formatUtilizationPercent(
+            record.core?.utilization_rate,
+            2
+          );
           return (
             <span className="flex-center flex-full">
-              {record.core ? (
-                <ProgressBar
-                  percent={_.round(record.core?.utilization_rate, 2)}
-                ></ProgressBar>
+              {record.core && percent !== null ? (
+                <ProgressBar percent={percent}></ProgressBar>
               ) : (
                 '-'
               )}
@@ -144,25 +150,23 @@ const useGPUColumns = (props: {
           text: number,
           record: GPUDeviceItem & { rowIndex?: number }
         ) => {
+          const percent = calcMemoryUtilization(record.memory);
           return (
             <span className="flex-center flex-full">
-              <ProgressBar
-                defaultOpen={record.rowIndex === 0 && loadend && firstLoad}
-                percent={
-                  record.memory?.used
-                    ? _.round(record.memory?.utilization_rate, 0)
-                    : _.round(
-                        (record.memory?.allocated / record.memory?.total) * 100,
-                        0
-                      )
-                }
-                label={
-                  <InfoColumn
-                    fieldList={fieldList}
-                    data={record.memory}
-                  ></InfoColumn>
-                }
-              ></ProgressBar>
+              {record.memory && percent !== null ? (
+                <ProgressBar
+                  defaultOpen={record.rowIndex === 0 && loadend && firstLoad}
+                  percent={percent}
+                  label={
+                    <InfoColumn
+                      fieldList={fieldList}
+                      data={record.memory}
+                    ></InfoColumn>
+                  }
+                ></ProgressBar>
+              ) : (
+                '-'
+              )}
             </span>
           );
         }

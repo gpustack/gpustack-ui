@@ -25,6 +25,9 @@ const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
   const [loadingStatus, setLoadingStatus] = useState<Record<symbol, boolean>>(
     {}
   );
+  const [pendingToolsStatus, setPendingToolsStatus] = useState<
+    Record<symbol, boolean>
+  >({});
   const [modelSelections, setModelSelections] = useState<ModelSelectionItem[]>(
     []
   );
@@ -52,6 +55,13 @@ const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
     return modelRefList.some((instanceId: symbol) => loadingStatus[instanceId]);
   }, [loadingStatus]);
 
+  const hasPendingTools = useMemo(() => {
+    const modelRefList = Object.getOwnPropertySymbols(pendingToolsStatus);
+    return modelRefList.some(
+      (instanceId: symbol) => pendingToolsStatus[instanceId]
+    );
+  }, [pendingToolsStatus]);
+
   const setModelCounter = (model: string) => {
     modelsCounterMap.current[model] = _.add(modelsCounterMap.current[model], 1);
     return modelsCounterMap.current[model];
@@ -60,9 +70,18 @@ const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
   const pruneInstanceSymbol = (instanceId: symbol) => {
     modelRefs.current[instanceId] = null;
     loadingStatus[instanceId] = false;
+    setPendingToolsStatus((prev) => {
+      if (!prev[instanceId]) return prev;
+      const next = { ...prev };
+      delete next[instanceId];
+      return next;
+    });
   };
 
   const handleSubmit = (currentMessage: CurrentMessage) => {
+    if (hasPendingTools) {
+      return;
+    }
     const modelRefList = Object.getOwnPropertySymbols(modelRefs.current);
     modelRefList.forEach((instanceId: symbol) => {
       const ref = modelRefs.current[instanceId];
@@ -71,6 +90,9 @@ const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
   };
 
   const handleAddMessage = (message: CurrentMessage) => {
+    if (hasPendingTools) {
+      return;
+    }
     const modelRefList = Object.getOwnPropertySymbols(modelRefs.current);
     modelRefList.forEach((instanceId: symbol) => {
       const ref = modelRefs.current[instanceId];
@@ -97,6 +119,20 @@ const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
     setLoadingStatus((preStatus) => {
       const newState = { ...preStatus };
       newState[instanceId] = status;
+      return newState;
+    });
+  };
+
+  const handleSetPendingToolsStatus = (
+    instanceId: symbol,
+    pending: boolean
+  ) => {
+    setPendingToolsStatus((preStatus) => {
+      if (Boolean(preStatus[instanceId]) === pending) {
+        return preStatus;
+      }
+      const newState = { ...preStatus };
+      newState[instanceId] = pending;
       return newState;
     });
   };
@@ -267,6 +303,7 @@ const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
               handleApplySystemChangeToAll,
               setGlobalParams,
               setLoadingStatus: handleSetLoadingStatus,
+              setPendingToolsStatus: handleSetPendingToolsStatus,
               handleDeleteModel: handleDeleteModel
             }}
           >
@@ -290,7 +327,13 @@ const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
       <div>
         <MessageInput
           loading={isLoading}
-          disabled={isLoading || !modelSelections.length || !modelList.length}
+          disabled={
+            isLoading ||
+            hasPendingTools ||
+            !modelSelections.length ||
+            !modelList.length
+          }
+          addDisabled={hasPendingTools}
           handleSubmit={handleSubmit}
           addMessage={handleAddMessage}
           handleAbortFetch={handleAbortFetch}

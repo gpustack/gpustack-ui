@@ -31,14 +31,22 @@ const useStyles = createStyles(({ token, css }) => ({
   cardPending: css`
     border-color: ${token.colorWarningBorder};
   `,
-  header: css`
+  headerButton: css`
+    width: 100%;
+    border: 0;
     padding: 8px 12px;
     cursor: pointer;
     user-select: none;
+    text-align: left;
     background-color: ${token.colorFillTertiary};
 
     &:hover {
       background-color: ${token.colorFillSecondary};
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${token.colorPrimary};
+      outline-offset: -2px;
     }
   `,
   toolIcon: css`
@@ -229,38 +237,43 @@ const ToolCallsPanel: React.FC<ToolCallsPanelProps> = ({
             key={key}
             className={cx(styles.card, isPending && styles.cardPending)}
           >
-            <Flex
-              justify="space-between"
-              align="center"
-              gap={8}
-              className={styles.header}
-              onClick={() => toggleCard(key)}
+            <button
+              type="button"
+              className={styles.headerButton}
+              aria-expanded={!isCollapsed}
+              onClick={() => {
+                if (!isPending) {
+                  toggleCard(key);
+                }
+              }}
             >
-              <Flex align="center" gap={6} style={{ minWidth: 0 }}>
-                <ToolOutlined className={styles.toolIcon} />
-                <span className={styles.toolName}>
-                  {call.function.name || '...'}
-                </span>
-                {call.function.name && (
-                  <TextAttribute>
-                    {intl.formatMessage({
-                      id: isBuiltinTool(call.function.name)
-                        ? 'playground.tools.tag.builtin'
-                        : 'playground.tools.tag.custom'
-                    })}
-                  </TextAttribute>
-                )}
-              </Flex>
-              <Flex align="center" gap={10}>
-                {statusNode}
-                <DownOutlined
-                  className={cx(
-                    styles.chevron,
-                    !isCollapsed && styles.chevronExpanded
+              <Flex justify="space-between" align="center" gap={8}>
+                <Flex align="center" gap={6} style={{ minWidth: 0 }}>
+                  <ToolOutlined className={styles.toolIcon} />
+                  <span className={styles.toolName}>
+                    {call.function.name || '...'}
+                  </span>
+                  {call.function.name && (
+                    <TextAttribute>
+                      {intl.formatMessage({
+                        id: isBuiltinTool(call.function.name)
+                          ? 'playground.tools.tag.builtin'
+                          : 'playground.tools.tag.custom'
+                      })}
+                    </TextAttribute>
                   )}
-                />
+                </Flex>
+                <Flex align="center" gap={10}>
+                  {statusNode}
+                  <DownOutlined
+                    className={cx(
+                      styles.chevron,
+                      !isCollapsed && styles.chevronExpanded
+                    )}
+                  />
+                </Flex>
               </Flex>
-            </Flex>
+            </button>
 
             {!isCollapsed && (
               <Flex vertical gap={10} className={styles.body}>

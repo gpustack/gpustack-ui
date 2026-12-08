@@ -37,8 +37,13 @@ interface MessageProps {
 const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   const { modelList } = props;
   const [systemMessage, setSystemMessage] = useState('');
-  const [tools, setTools] = useState<PlaygroundToolItem[]>([]);
-  const [toolsEnabled, setToolsEnabled] = useState(false);
+  const [toolsState, setToolsState] = useState<{
+    tools: PlaygroundToolItem[];
+    toolsEnabled: boolean;
+  }>({
+    tools: [],
+    toolsEnabled: false
+  });
   const [show, setShow] = useState(false);
   const [collapse, setCollapse] = useState(false);
   const scroller = useRef<any>(null);
@@ -87,9 +92,9 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   const requestParameters = useMemo(() => {
     return {
       ...parameters,
-      ...buildRequestToolsParams(tools, toolsEnabled)
+      ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
     };
-  }, [parameters, tools, toolsEnabled]);
+  }, [parameters, toolsState]);
 
   const viewCodeContent = useMemo(() => {
     const resultList = systemMessage
@@ -192,6 +197,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             defaultChecked={false}
             loading={loading}
             disabled={!parameters.model || Boolean(pendingToolCalls)}
+            addDisabled={Boolean(pendingToolCalls)}
             isEmpty={!messageList.length}
             handleSubmit={handleSendMessage}
             addMessage={handleAddNewMessage}
@@ -211,10 +217,9 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
           modelList={modelList}
           extra={
             <ToolsConfig
-              tools={tools}
-              toolsEnabled={toolsEnabled}
-              onToolsChange={setTools}
-              onToolsEnabledChange={setToolsEnabled}
+              tools={toolsState.tools}
+              toolsEnabled={toolsState.toolsEnabled}
+              onChange={setToolsState}
             />
           }
         />

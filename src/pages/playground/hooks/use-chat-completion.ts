@@ -14,7 +14,8 @@ import {
   finalizeToolCalls,
   getPendingToolCalls,
   isBuiltinTool,
-  mergeToolCallDelta
+  mergeToolCallDelta,
+  mergeUsageMetrics
 } from '../config/tools';
 import { MessageItem, ToolCallItem } from '../config/types';
 
@@ -64,18 +65,23 @@ export default function useChatCompletion(
   };
 
   const handleAddNewMessage = (message?: { role: string; content: string }) => {
-    const newMessage = message || {
-      role:
-        _.last(messageList)?.role === Roles.User ? Roles.Assistant : Roles.User,
-      content: ''
-    };
-    setMessageList((preList) => [
-      ...preList,
-      {
-        ...newMessage,
-        uid: setMessageId()
+    setMessageList((preList) => {
+      if (getPendingToolCalls(preList)) {
+        return preList;
       }
-    ]);
+      const newMessage = message || {
+        role:
+          _.last(preList)?.role === Roles.User ? Roles.Assistant : Roles.User,
+        content: ''
+      };
+      return [
+        ...preList,
+        {
+          ...newMessage,
+          uid: setMessageId()
+        }
+      ];
+    });
   };
 
   const handleStopConversation = () => {
@@ -95,15 +101,18 @@ export default function useChatCompletion(
     system?: { role: string; content: string };
     parameters: any;
     signal: AbortSignal;
-  }) => {
+  }): Promise<{ receivedAnyAssistantChunk: boolean; hadError: boolean }> => {
     const { system, parameters, signal } = params;
     let workingMessages = [...params.initialMessages];
     let toolRound = 0;
+    let accumulatedUsage: Record<string, any> | null = null;
+    let receivedAnyAssistantChunk = false;
 
     while (!signal.aborted) {
       resetPerRequestCache();
       let streamError = false;
       let hasAssistantChunk = false;
+      let latestRoundUsage: Record<string, any> | null = null;
 
       const messageParams = [...(system ? [system] : []), ...workingMessages];
       const messages = generateMessagesByListContent(messageParams);
@@ -124,15 +133,17 @@ export default function useChatCompletion(
       });
 
       if (signal.aborted) {
-        return;
+        return { receivedAnyAssistantChunk, hadError: false };
       }
 
-      if (result?.error) {
+      if (!result || result.error || !result.reader) {
         setTokenResult({
           error: true,
-          errorMessage: extractErrorMessage(result)
+          errorMessage: result
+            ? extractErrorMessage(result)
+            : 'Failed to fetch data'
         });
-        return;
+        return { receivedAnyAssistantChunk, hadError: true };
       }
 
       const assistantUid = setMessageId();
@@ -151,9 +162,8 @@ export default function useChatCompletion(
         }
 
         if (chunk?.usage && !_.isEmpty(chunk.usage)) {
-          setTokenResult({
-            ...chunk.usage
-          });
+          latestRoundUsage = chunk.usage;
+          setTokenResult(mergeUsageMetrics(accumulatedUsage, chunk.usage));
         }
 
         if (!chunk || !_.get(chunk, 'choices', []).length) {
@@ -161,6 +171,7 @@ export default function useChatCompletion(
         }
 
         hasAssistantChunk = true;
+        receivedAnyAssistantChunk = true;
 
         const delta = _.get(chunk, 'choices.0.delta', {});
         const deltaReasoningContent =
@@ -197,8 +208,19 @@ export default function useChatCompletion(
         setMessageList([...workingMessages, assistantMessage]);
       });
 
-      if (signal.aborted || streamError || !hasAssistantChunk) {
-        return;
+      if (latestRoundUsage) {
+        accumulatedUsage = mergeUsageMetrics(
+          accumulatedUsage,
+          latestRoundUsage
+        );
+      }
+
+      if (signal.aborted) {
+        return { receivedAnyAssistantChunk, hadError: false };
+      }
+
+      if (streamError || !hasAssistantChunk) {
+        return { receivedAnyAssistantChunk, hadError: streamError };
       }
 
       const finalizedToolCalls = finalizeToolCalls(
@@ -222,7 +244,7 @@ export default function useChatCompletion(
 
       // No tool calls -> conversation turn is finished.
       if (!finalizedToolCalls.length) {
-        return;
+        return { receivedAnyAssistantChunk, hadError: false };
       }
 
       // Execute any built-in tools automatically; custom/unknown tools pause
@@ -255,19 +277,24 @@ export default function useChatCompletion(
 
       // Pause here if any tool call requires manual mock output from the user.
       if (hasPendingCustomTool) {
-        return;
+        return { receivedAnyAssistantChunk, hadError: false };
       }
 
-      if (toolRound >= MAX_TOOL_ROUNDS - 1) {
+      // Allow up to MAX_TOOL_ROUNDS tool executions (and a follow-up completion
+      // after the 5th tool result); only stop when the model requests a round
+      // beyond the cap.
+      if (toolRound >= MAX_TOOL_ROUNDS) {
         setTokenResult({
           error: true,
           errorMessage: `Reached maximum tool call rounds (${MAX_TOOL_ROUNDS}).`
         });
-        return;
+        return { receivedAnyAssistantChunk, hadError: true };
       }
 
       toolRound += 1;
     }
+
+    return { receivedAnyAssistantChunk, hadError: false };
   };
 
   const submitMessage = async (params: {
@@ -275,15 +302,15 @@ export default function useChatCompletion(
     system?: { role: string; content: string };
     parameters: any;
   }) => {
+    controllerRef.current?.abort?.('cancel');
+    controllerRef.current = new AbortController();
+    const signal = controllerRef.current.signal;
+
     try {
       setLoading(true);
       setTokenResult(null);
 
       const { current, parameters, system } = params;
-
-      controllerRef.current?.abort?.('cancel');
-      controllerRef.current = new AbortController();
-      const signal = controllerRef.current.signal;
 
       const appendedCurrent: MessageItem[] = current
         ? [
@@ -305,6 +332,12 @@ export default function useChatCompletion(
       });
     } catch (error) {
       console.log('error:', error);
+      if (!signal.aborted) {
+        setTokenResult({
+          error: true,
+          errorMessage: extractErrorMessage(error)
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -318,13 +351,14 @@ export default function useChatCompletion(
     const { outputs, system, parameters } = params;
     if (!outputs.length) return;
 
+    controllerRef.current?.abort?.('cancel');
+    controllerRef.current = new AbortController();
+    const signal = controllerRef.current.signal;
+    const previousMessages = messageList;
+
     try {
       setLoading(true);
       setTokenResult(null);
-
-      controllerRef.current?.abort?.('cancel');
-      controllerRef.current = new AbortController();
-      const signal = controllerRef.current.signal;
 
       const toolMessages: MessageItem[] = outputs.map((item) => ({
         uid: setMessageId(),
@@ -334,17 +368,34 @@ export default function useChatCompletion(
         content: item.content
       }));
 
-      const initialMessages = [...messageList, ...toolMessages];
+      const initialMessages = [...previousMessages, ...toolMessages];
       setMessageList(initialMessages);
 
-      await runCompletionLoop({
+      const outcome = await runCompletionLoop({
         initialMessages,
         system,
         parameters,
         signal
       });
+
+      // If the continuation failed before any assistant response arrived,
+      // restore the pending state so the user can retry submitting mock outputs.
+      if (
+        !signal.aborted &&
+        outcome.hadError &&
+        !outcome.receivedAnyAssistantChunk
+      ) {
+        setMessageList(previousMessages);
+      }
     } catch (error) {
       console.log('error:', error);
+      if (!signal.aborted) {
+        setMessageList(previousMessages);
+        setTokenResult({
+          error: true,
+          errorMessage: extractErrorMessage(error)
+        });
+      }
     } finally {
       setLoading(false);
     }

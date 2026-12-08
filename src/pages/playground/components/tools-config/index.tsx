@@ -54,15 +54,16 @@ const useStyles = createStyles(({ token, css }) => ({
 export interface ToolsConfigProps {
   tools: PlaygroundToolItem[];
   toolsEnabled: boolean;
-  onToolsChange: (tools: PlaygroundToolItem[]) => void;
-  onToolsEnabledChange: (enabled: boolean) => void;
+  onChange: (next: {
+    tools: PlaygroundToolItem[];
+    toolsEnabled: boolean;
+  }) => void;
 }
 
 const ToolsConfig: React.FC<ToolsConfigProps> = ({
   tools,
   toolsEnabled,
-  onToolsChange,
-  onToolsEnabledChange
+  onChange
 }) => {
   const intl = useIntl();
   const { styles, cx } = useStyles();
@@ -107,17 +108,17 @@ const ToolsConfig: React.FC<ToolsConfigProps> = ({
       handleOpenAddModal(true);
       return;
     }
-    onToolsEnabledChange(checked);
+    onChange({ tools, toolsEnabled: checked });
   };
 
   const handleDeleteTool = (e: React.MouseEvent, id: string) => {
     e.preventDefault();
     e.stopPropagation();
     const nextTools = tools.filter((item) => item.id !== id);
-    onToolsChange(nextTools);
-    if (nextTools.length === 0 && toolsEnabled) {
-      onToolsEnabledChange(false);
-    }
+    onChange({
+      tools: nextTools,
+      toolsEnabled: nextTools.length === 0 ? false : toolsEnabled
+    });
   };
 
   const handleSaveTool = (
@@ -125,8 +126,8 @@ const ToolsConfig: React.FC<ToolsConfigProps> = ({
     editingId?: string
   ) => {
     if (editingId) {
-      onToolsChange(
-        tools.map((item) =>
+      onChange({
+        tools: tools.map((item) =>
           item.id === editingId
             ? {
                 ...item,
@@ -135,8 +136,9 @@ const ToolsConfig: React.FC<ToolsConfigProps> = ({
                 definition
               }
             : item
-        )
-      );
+        ),
+        toolsEnabled
+      });
     } else {
       const newTool: PlaygroundToolItem = {
         id: `tool-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -144,10 +146,11 @@ const ToolsConfig: React.FC<ToolsConfigProps> = ({
         description: definition.function.description,
         definition
       };
-      onToolsChange([...tools, newTool]);
-      if (modalState.enableOnSave || tools.length === 0) {
-        onToolsEnabledChange(true);
-      }
+      onChange({
+        tools: [...tools, newTool],
+        toolsEnabled:
+          modalState.enableOnSave || tools.length === 0 ? true : toolsEnabled
+      });
     }
     handleCloseModal();
   };

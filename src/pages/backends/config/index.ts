@@ -311,6 +311,12 @@ export const frameworks = [
     tipLocale: true
   },
   {
+    label: 'oneAPI',
+    value: GPUDriverMap.INTEL,
+    tips: ManufacturerMap[GPUDriverMap.INTEL],
+    tipLocale: true
+  },
+  {
     label: 'CPU',
     value: 'cpu'
   }

@@ -2,6 +2,7 @@ import ascendLogo from '@/assets/logo/ascend.png';
 import CambriconPNG from '@/assets/logo/cambricon.png';
 import hyponPNG from '@/assets/logo/hygon.png';
 import iluvatarWEBP from '@/assets/logo/Iluvatar.png';
+import intelLogo from '@/assets/logo/intel.png';
 import metaxLogo from '@/assets/logo/metax.png';
 import mooreLogo from '@/assets/logo/moore-logo.png';
 import nvidiaLogo from '@/assets/logo/nvidia.png';
@@ -246,6 +247,17 @@ export const useSupportedGPUList = () => {
           height={22}
         />
       )
+    },
+    {
+      label: intl.formatMessage({ id: 'vendor.intel' }),
+      hiddenTitle: true,
+      extra: intl.formatMessage({ id: 'common.tag.experimental' }),
+      value: GPUDriverMap.INTEL,
+      key: GPUDriverMap.INTEL,
+      locale: false,
+      notes: AddWorkerDockerNotes[GPUDriverMap.INTEL],
+      link: 'installation/requirements/#intel-gpu',
+      icon: <ProviderImage src={intelLogo} height={24} />
     }
   ].map((item) => ({
     ...item,

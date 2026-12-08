@@ -2,6 +2,7 @@ import ascendLogo from '@/assets/logo/ascend.png';
 import CambriconPNG from '@/assets/logo/cambricon.png';
 import hyponPNG from '@/assets/logo/hygon.png';
 import iluvatarWEBP from '@/assets/logo/Iluvatar.png';
+import intelLogo from '@/assets/logo/intel.png';
 import jupyterLogo from '@/assets/logo/jupyter_logo.png';
 import metaxLogo from '@/assets/logo/metax.png';
 import mooreLogo from '@/assets/logo/moore-logo.png';
@@ -217,6 +218,8 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
         return <LogoImg src={iluvatarWEBP} height={22} />;
       case manfacturerValueMap.CAMBRICON:
         return <LogoImg src={CambriconPNG} height={22} />;
+      case manfacturerValueMap.INTEL:
+        return <LogoImg src={intelLogo} height={22} />;
       case manfacturerValueMap.THEAD:
         return (
           <LogoImg

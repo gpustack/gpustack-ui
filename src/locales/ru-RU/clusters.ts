@@ -172,6 +172,8 @@ export default {
     'Если каталог <span class="bold-text">/usr/local/PPU_SDK</span> отсутствует, создайте символическую ссылку на каталог установки T-Head PPU SDK: <span class="bold-text">ln -s /path/to/PPU_SDK /usr/local/PPU_SDK</span>.',
   'clusters.addworker.theadNotes-02':
     'T-Head PPU использует Container Device Interface (CDI) для подключения устройств; для генерации CDI должен быть доступен каталог <span class="bold-text">/var/run/cdi</span>.',
+  'clusters.addworker.intelNotes':
+    'Intel GPU использует Docker Container Device Interface (CDI) для подключения устройств. Убедитесь, что CDI включён в Docker и каталог <span class="bold-text">/var/run/cdi</span> доступен для генерации CDI.',
   'clusters.addworker.nvidiaNotes':
     'Встроенные бэкенды инференса GPUStack требуют <span class="bold-text">CUDA 12.8+</span>. Убедитесь, что версия драйвера NVIDIA — <span class="bold-text">570</span> или новее.',
   'clusters.volume.title': 'Монтирование томов',

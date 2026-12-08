@@ -1,6 +1,6 @@
 import { request } from '@umijs/max';
 import { MODELS_API } from '../../../../apis';
-import type { ListItem } from '../../../../config/types';
+import type { ListItem, PDCommitContext } from '../../../../config/types';
 import { REVISION_HISTORY_LIMIT } from '../config';
 import type {
   ModelRevisionDetail,
@@ -10,31 +10,54 @@ import type {
 
 export { restartModel } from '../../../../apis';
 
-export const getRevisionModel = (id: number) =>
-  request<ListItem>(`${MODELS_API}/${id}`, { skipErrorHandler: true });
+export const getRevisionModel = (id: number, signal?: AbortSignal) =>
+  request<ListItem>(`${MODELS_API}/${id}`, {
+    signal,
+    skipErrorHandler: true
+  });
 
-export const getRevisions = (id: number) =>
+export const getRevisions = (id: number, signal?: AbortSignal) =>
   request<RevisionPage>(`${MODELS_API}/${id}/revisions`, {
     params: { page: 1, perPage: REVISION_HISTORY_LIMIT },
+    signal,
     skipErrorHandler: true
   });
 
-export const getRevision = (id: number, revision: number) =>
+export const getRevision = (
+  id: number,
+  revision: number,
+  signal?: AbortSignal
+) =>
   request<ModelRevisionDetail>(`${MODELS_API}/${id}/revisions/${revision}`, {
+    signal,
     skipErrorHandler: true
   });
 
-export const previewRollback = (id: number, target_revision: number) =>
+export const previewRollback = (
+  id: number,
+  target_revision: number,
+  signal?: AbortSignal
+) =>
   request<RollbackPreview>(`${MODELS_API}/${id}/rollback-preview`, {
     method: 'POST',
     data: { target_revision },
+    signal,
     skipErrorHandler: true
   });
 
-export const rollbackRevision = (id: number, target_revision: number) =>
+export const rollbackRevision = (
+  id: number,
+  target_revision: number,
+  restart?: boolean,
+  expectations?: Partial<PDCommitContext>
+) =>
   request<ListItem>(`${MODELS_API}/${id}/rollback`, {
     method: 'POST',
-    data: { target_revision },
+    data: {
+      target_revision,
+      ...(restart === undefined ? {} : { restart }),
+      ...expectations
+    },
     skipErrorHandler: true
   });
 

@@ -65,13 +65,17 @@ const useTargetSourceModels = () => {
                 if (!loraName) {
                   return;
                 }
+                const prefix = `${model.name}:`;
+                const routeName = loraName.startsWith(prefix)
+                  ? loraName
+                  : `${prefix}${loraName}`;
                 items.push({
                   label: loraName,
-                  value: `${model.id}_lora_${loraName}`,
+                  value: `${model.id}_lora_${routeName}`,
                   data: {
                     model_id: model.id,
                     parentId: 'deployments',
-                    overridden_model_name: loraName
+                    overridden_model_name: routeName
                   },
                   source: 'deployment',
                   isLora: true

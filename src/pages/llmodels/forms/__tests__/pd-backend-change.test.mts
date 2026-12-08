@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
 import { act, createElement, forwardRef, Fragment, useContext } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { CascaderOption } from '../../config/types';
 
 const passChildren = ({ children }: any) =>
   createElement(Fragment, null, children);
@@ -97,12 +98,13 @@ mock.module(
     })
   }
 );
+let gpuInventory: CascaderOption[] = [];
 mock.module(
   new URL('../../hooks/use-form-initial-values.ts', import.meta.url).href,
   {
     namedExports: {
       useGenerateGPUOptions: () => ({
-        gpuOptions: [],
+        gpuOptions: gpuInventory,
         workerLabelOptions: [],
         getGPUOptionList: async () => {}
       })
@@ -190,9 +192,34 @@ mock.module(new URL('../advance-config.tsx', import.meta.url).href, {
           createElement(InputField)
         )
 });
+mock.module(new URL('../schedule-type.tsx', import.meta.url).href, {
+  defaultExport: () => {
+    const form = Form.useFormInstance();
+    const mode = Form.useWatch('manualGpuMode', form);
+    const { initialValues } = useContext(FormContext);
+    if (!initialValues?.gpu_selector?.docker_slice) return null;
+    const names = [
+      ['scheduleType'],
+      ['manualGpuMode'],
+      ['gpu_selector', 'gpu_ids'],
+      ...(mode === 'docker_slice'
+        ? [
+            ['gpu_selector', 'docker_slice', 'memory_percent'],
+            ['gpu_selector', 'docker_slice', 'compute_percent']
+          ]
+        : [])
+    ];
+    return names.map((name) =>
+      createElement(
+        Form.Item,
+        { key: name.join('.'), name, hidden: true },
+        createElement(InputField)
+      )
+    );
+  }
+});
 for (const path of [
   '../performance.tsx',
-  '../schedule-type.tsx',
   '../scheduled-scaling.tsx',
   '../gather-locality.tsx'
 ]) {
@@ -203,7 +230,8 @@ const { default: DataForm } = await import('../index.tsx');
 const renderForm = async (
   savedRoles = false,
   loraList: any[] = [],
-  backend = 'vLLM'
+  backend = 'vLLM',
+  extraValues = {}
 ) => {
   const root = createRoot(dom.window.document.getElementById('root')!);
   const ref: any = { current: null };
@@ -220,7 +248,8 @@ const renderForm = async (
     name: 'model',
     ...(savedRoles
       ? { roles: createDefaultRoles(), disaggregation: { mode: 'vllm-nixl' } }
-      : {})
+      : {}),
+    ...extraValues
   };
   await act(async () =>
     root.render(
@@ -232,6 +261,9 @@ const renderForm = async (
         formKey: 'deployment',
         isGGUF: false,
         clusterList: [],
+        onValuesChange(_changed: any, values: any) {
+          if ('gpu_selector' in extraValues) evaluated.push(values);
+        },
         onOk: submitted,
         onBackendChange() {
           const values = ref.current.form.getFieldsValue(true);
@@ -272,6 +304,77 @@ const renderForm = async (
   };
   return { root, ref, evaluated, toggle, changeBackend, submit };
 };
+
+test('editing a Docker slice submits and evaluates an explicit clear after the percentage fields unmount', async () => {
+  const gpuId = 'worker:cuda:0';
+  const { root, ref, evaluated, submit } = await renderForm(false, [], 'vLLM', {
+    scheduleType: 'manual',
+    manualGpuMode: 'docker_slice',
+    gpu_selector: {
+      gpu_ids: ['worker', gpuId],
+      gpus_per_replica: 1,
+      docker_slice: { memory_percent: 40, compute_percent: 25 }
+    }
+  });
+  try {
+    const form = ref.current.form;
+    await act(async () => {
+      form.setFieldValue('manualGpuMode', 'full_gpu');
+      form.setFieldValue('gpu_selector', { gpu_ids: [], docker_slice: null });
+    });
+    await act(async () => {
+      form.setFieldValue(['gpu_selector', 'gpu_ids'], [['worker', gpuId]]);
+      context.onValuesChange({}, form.getFieldsValue());
+    });
+    assert.equal((await submit()).gpu_selector.docker_slice, null);
+    assert.equal(evaluated.at(-1).gpu_selector.docker_slice, null);
+    assert.equal(ref.current.getFieldsValue().gpu_selector.docker_slice, null);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('saving after card re-enumeration keeps the selected physical UUID', async () => {
+  const storedId = 'worker:cuda:0';
+  const currentId = 'worker:cuda:1';
+  gpuInventory = [
+    {
+      value: 'worker',
+      label: 'Worker',
+      children: [
+        { value: storedId, label: 'Other GPU', uuid: 'GPU-other' },
+        { value: currentId, label: 'Original GPU', uuid: 'GPU-original' }
+      ]
+    }
+  ];
+  const { root, ref, evaluated, submit } = await renderForm(false, [], 'vLLM', {
+    scheduleType: 'manual',
+    manualGpuMode: 'docker_slice',
+    gpu_selector: {
+      gpu_ids: ['worker', storedId],
+      docker_slice: {
+        memory_percent: 40,
+        compute_percent: 25,
+        gpu_uuid: 'GPU-original'
+      }
+    }
+  });
+  try {
+    await act(async () =>
+      context.onValuesChange({}, ref.current.form.getFieldsValue())
+    );
+    const payload = await submit();
+    assert.deepEqual(payload.gpu_selector.gpu_ids, [currentId]);
+    assert.equal(payload.gpu_selector.docker_slice.gpu_uuid, 'GPU-original');
+    assert.equal(
+      evaluated.at(-1).gpu_selector.docker_slice.gpu_uuid,
+      'GPU-original'
+    );
+  } finally {
+    await act(async () => root.unmount());
+    gpuInventory = [];
+  }
+});
 
 for (const savedRoles of [false, true]) {
   test(`backend round trip clears PD and allows rebuilding named roles (${savedRoles ? 'edit' : 'create'})`, async () => {

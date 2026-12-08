@@ -1,17 +1,12 @@
 import { PageActionType } from '@/config/types';
 import React from 'react';
-import { BackendOption, ClusterOption, DeployFormKey, FormData } from './types';
-
-type EmptyObject = Record<never, never>;
-
-type CascaderOption<T extends object = EmptyObject> = {
-  label: string;
-  value: string | number;
-  parent?: boolean;
-  disabled?: boolean;
-  index?: number;
-  children?: CascaderOption<T>[];
-} & Partial<T>;
+import {
+  BackendOption,
+  CascaderOption,
+  ClusterOption,
+  DeployFormKey,
+  FormData
+} from './types';
 
 interface FormContextProps {
   isGGUF?: boolean;

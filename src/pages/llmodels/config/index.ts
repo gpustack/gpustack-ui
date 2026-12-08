@@ -255,7 +255,8 @@ export const ScheduleValueMap = {
 // UI-only field — the payload it maps to is one selector or the other.
 export const ManualGPUModeMap = {
   FullGPU: 'full_gpu',
-  VGPU: 'vgpu'
+  VGPU: 'vgpu',
+  DockerSlice: 'docker_slice'
 };
 
 export const scheduleList = [

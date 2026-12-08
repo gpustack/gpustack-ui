@@ -8,11 +8,11 @@ import {
 } from '@/pages/resources/config';
 import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { useAtom } from 'jotai';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { queryGPUList } from '../apis';
 import { ManualGPUModeMap, ScheduleValueMap } from '../config';
-import { GPUListItem, ListItem } from '../config/types';
+import { CascaderOption, GPUListItem, ListItem } from '../config/types';
 import { rolesSpecToForm } from '../forms/roles/transform';
 
 /**
@@ -47,22 +47,13 @@ const toWorkerOption = (item: WorkerListItem) => ({
   )
 });
 
-type EmptyObject = Record<never, never>;
-
-export type CascaderOption<T extends object = EmptyObject> = {
-  label: string;
-  value: string | number;
-  parent?: boolean;
-  disabled?: boolean;
-  index?: number;
-  children?: CascaderOption<T>[];
-} & Partial<T>;
-
 export const useGenerateGPUOptions = () => {
   const [gpuOptions, setGpuOptions] = useState<CascaderOption[]>([]);
   const [workerLabelOptions, setWorkerLabelOptions] = useState<
     CascaderOption[]
   >([]);
+  const gpuRequestId = useRef(0);
+  const gpuClusterId = useRef<number>();
 
   const generateCascaderGPUOptions = (
     gpuList: GPUListItem[],
@@ -88,8 +79,17 @@ export const useGenerateGPUOptions = () => {
     const gpuSelectorList = Array.from(workersMap.entries()).map(
       ([workerName, items]) => {
         const firstItem = items[0];
-        const currentState = workerDataMap.get(workerName)?.state || '';
+        const worker = workerDataMap.get(workerName);
+        const currentState = worker?.state || '';
         const disDisabled = WorkerStatusMap.ready !== currentState;
+        const sliceDevices = (
+          worker?.status?.docker_daemon_id
+            ? worker.status.gpu_devices || []
+            : []
+        ).filter(
+          (device) =>
+            device.type === 'cuda' && device.docker_slice_supported === true
+        );
         return {
           label: disDisabled
             ? `${workerName} [${WorkerStatusMapValue[currentState]}]`
@@ -104,7 +104,14 @@ export const useGenerateGPUOptions = () => {
               index: item.index,
               ...Object.fromEntries(
                 Object.entries(item).filter(([key]) => !workerFields.has(key))
-              )
+              ),
+              docker_slice_supported:
+                !!item.uuid &&
+                item.id === `${workerName}:cuda:${item.index}` &&
+                sliceDevices.some(
+                  (device) =>
+                    device.index === item.index && device.uuid === item.uuid
+                )
             }))
             .sort((a, b) => a.index - b.index),
           ...Object.fromEntries(
@@ -149,14 +156,25 @@ export const useGenerateGPUOptions = () => {
   const getGPUOptionList = async (params?: {
     clusterId: number;
     signal?: AbortSignal;
-  }): Promise<CascaderOption[]> => {
+  }): Promise<CascaderOption[] | undefined> => {
     const { clusterId, signal } = params || {};
+    const requestId = ++gpuRequestId.current;
+    if (gpuClusterId.current !== clusterId) {
+      gpuClusterId.current = clusterId;
+      setGpuOptions([]);
+    }
     const query = { page: -1, cluster_id: clusterId };
     const [gpuData, workerData] = await Promise.all([
-      queryGPUList(query, { signal }),
+      queryGPUList(
+        { ...query, include_docker_slice_capacity: true },
+        { signal }
+      ),
       queryWorkersList(query, { signal })
     ]);
     signal?.throwIfAborted();
+    if (requestId !== gpuRequestId.current) {
+      return undefined;
+    }
     const gpuList = generateCascaderGPUOptions(gpuData.items, workerData.items);
     const labelOptions = generateWorkerSelectorOptions(workerData.items);
     setGpuOptions(gpuList);
@@ -387,7 +405,11 @@ export default function useFormInitialValues() {
         isVGPU || data?.gpu_selector
           ? ScheduleValueMap.Manual
           : ScheduleValueMap.Auto,
-      manualGpuMode: isVGPU ? ManualGPUModeMap.VGPU : ManualGPUModeMap.FullGPU,
+      manualGpuMode: isVGPU
+        ? ManualGPUModeMap.VGPU
+        : data.gpu_selector?.docker_slice
+          ? ManualGPUModeMap.DockerSlice
+          : ManualGPUModeMap.FullGPU,
       // A stored group's roles arrive in wire shape: every field a role does
       // not override is null, which is what the backend reads as inherit. The
       // form needs the override switches derived back from those nulls, or a

@@ -1,6 +1,9 @@
 import type { ListItem } from '../config/types';
 
-type DeploymentLifecycle = Pick<ListItem, 'replicas' | 'scaling_schedule'>;
+type DeploymentLifecycle = Pick<
+  ListItem,
+  'replicas' | 'scaling_schedule' | 'deleted_at'
+>;
 
 export const isSchedulePaused = (record: DeploymentLifecycle) =>
   !!record.scaling_schedule?.enabled && !!record.scaling_schedule.paused;
@@ -11,10 +14,12 @@ export const isWaitingForSchedule = (record: DeploymentLifecycle) =>
   record.replicas === 0;
 
 export const canResumeDeployment = (record: DeploymentLifecycle) =>
-  isSchedulePaused(record) ||
-  (record.replicas === 0 && !record.scaling_schedule?.enabled);
+  !record.deleted_at &&
+  (isSchedulePaused(record) ||
+    (record.replicas === 0 && !record.scaling_schedule?.enabled));
 
 export const canPauseDeployment = (record: DeploymentLifecycle) =>
+  !record.deleted_at &&
   !isSchedulePaused(record) &&
   (record.replicas > 0 || !!record.scaling_schedule?.enabled);
 
@@ -26,16 +31,3 @@ export const getDeploymentFormReplicas = (
   }
   return record?.replicas ?? 1;
 };
-
-export const getStartUpdate = (record: DeploymentLifecycle) =>
-  record.scaling_schedule?.enabled
-    ? { scaling_schedule: { ...record.scaling_schedule, paused: false } }
-    : { replicas: record.replicas > 0 ? record.replicas : 1 };
-
-export const getStopUpdate = (record: DeploymentLifecycle) =>
-  record.scaling_schedule?.enabled
-    ? {
-        replicas: 0,
-        scaling_schedule: { ...record.scaling_schedule, paused: true }
-      }
-    : { replicas: 0 };

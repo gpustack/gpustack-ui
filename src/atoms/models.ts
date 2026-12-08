@@ -1,4 +1,3 @@
-import { BackendOption } from '@/pages/llmodels/config/types';
 import { atom, getDefaultStore } from 'jotai';
 
 // models expand keys: create, update , delete,
@@ -53,14 +52,5 @@ export const workerListAtom = atom<
     vendors?: string[];
   }[]
 >([]);
-
-export interface BackGroupOption {
-  label: string;
-  value: string;
-  title?: string;
-  options: BackendOption[];
-}
-
-export const backendOptionsAtom = atom<BackGroupOption[]>([]);
 
 export const resourceOverviewAtom = atom<Record<string, any>>({});

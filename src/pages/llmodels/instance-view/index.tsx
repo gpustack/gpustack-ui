@@ -81,7 +81,19 @@ const InstanceView = forwardRef((props, ref) => {
     fetchAPI: queryModelsInstances,
     deleteAPI: async (id: number) => {
       try {
-        return await deleteModelInstance(id);
+        const response = await deleteModelInstance(id);
+        if (response?.status === 202) {
+          message.info({
+            content: intl.formatMessage({ id: 'models.delete.pending' }),
+            key: 'model-instance-delete-pending'
+          });
+        } else {
+          message.success({
+            content: intl.formatMessage({ id: 'common.message.success' }),
+            key: 'model-instance-delete-completed'
+          });
+        }
+        return response;
       } catch (error: any) {
         if (!error?.response?.status) {
           message.error(
@@ -136,6 +148,7 @@ const InstanceView = forwardRef((props, ref) => {
         );
         handleDelete(row, {
           okText,
+          showSuccess: false,
           tips: tip ? intl.formatMessage({ id: tip }) : undefined
         });
       } catch (error: any) {
@@ -227,7 +240,7 @@ const InstanceView = forwardRef((props, ref) => {
           rowSelection={rowSelection}
           handleInputChange={handleNameChange}
           handleSearch={handleSearch}
-          handleDeleteByBatch={handleDeleteBatch}
+          handleDeleteByBatch={() => handleDeleteBatch({ showSuccess: false })}
           left={
             <LeftFilters
               handleNameChange={handleNameChange}

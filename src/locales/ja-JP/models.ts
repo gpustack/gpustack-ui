@@ -1,4 +1,24 @@
 export default {
+  'models.state.deleting': '削除中',
+  'models.form.dockerSlice.mode': 'ソフトウェアスライス',
+  'models.form.dockerSlice.memory': 'VRAM 上限（%）',
+  'models.form.dockerSlice.compute': 'SM 演算上限（%）',
+  'models.form.dockerSlice.capacity':
+    '取得時点の空き容量は、VRAM が {memory}、SM 演算が {compute} です。',
+  'models.form.dockerSlice.wholeCardBusy':
+    'GPU 全体が使用中です。解放後にスライスをスケジュールできます。',
+  'models.form.dockerSlice.duplicateRegistration':
+    '同じ物理 GPU が複数の Worker から報告されています。Worker の登録を確認してください。',
+  'models.form.dockerSlice.runtime':
+    'ソフトウェアスライスには、内蔵 vLLM の標準イメージと既定の起動コマンドが必要です。',
+  'models.form.dockerSlice.noGpu':
+    '選択したクラスターにはソフトウェアスライスに対応する NVIDIA GPU がありません。',
+  'models.form.dockerSlice.selectGpu':
+    'ソフトウェアスライスに対応する NVIDIA GPU を 1 台選択してください。',
+  'models.form.dockerSlice.percent':
+    '1 から 100 までの整数を入力してください。',
+  'models.delete.pending':
+    '削除要求を受け付けました。ワークロードの停止を待っています。',
   'models.instance.workloads.state.pending': '待機中',
   'models.instance.workloads.state.running': '実行中',
   'models.instance.workloads.state.stopped': '停止済み',

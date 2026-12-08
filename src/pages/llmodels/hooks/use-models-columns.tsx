@@ -41,7 +41,7 @@ import {
   MyModelsStatusValueMap
 } from '../config';
 import { generateSource } from '../config/button-actions';
-import { ListItem, RoleSpec } from '../config/types';
+import { ListItem } from '../config/types';
 import {
   canPauseDeployment,
   canResumeDeployment,
@@ -188,7 +188,10 @@ interface ModelsColumnsHookProps {
   >[];
   // Per-role scaling from the replica cell. Separate from the column's
   // `editable` hook, which is a single number and cannot express a shape.
-  onUpdateRoles: (record: ListItem, roles: RoleSpec[]) => Promise<void>;
+  onUpdateRoles: (
+    record: ListItem,
+    replicaCounts: Record<string, number>
+  ) => Promise<void>;
 }
 
 const useModelsColumns = ({
@@ -205,6 +208,7 @@ const useModelsColumns = ({
 
   const setModelActionList = useMemoizedFn((record: any) => {
     const filteredActions = _.filter(ActionList, (action: any) => {
+      if (record.deleted_at) return ['history', 'export'].includes(action.key);
       if (action.key === 'chat') {
         // `isModelServable` is the whole servability half of this gate: under
         // PD a running-instance count no longer implies the model can answer
@@ -414,6 +418,13 @@ const useModelsColumns = ({
           title: intl.formatMessage({ id: 'models.table.replicas.edit' })
         },
         render: (text: number, record: ListItem) => {
+          if (record.deleted_at) {
+            return (
+              <span className={styles.pdReplicas}>
+                {intl.formatMessage({ id: 'models.state.deleting' })}
+              </span>
+            );
+          }
           // Not `ready_replicas / replicas`: under PD `Model.replicas` is a
           // 0/1 deployment switch, so a 4P1D would render "5 / 1". The
           // declared size of a group is the sum of its roles' counts, which is
@@ -513,7 +524,7 @@ const useModelsColumns = ({
                 mode={record.disaggregation?.mode}
                 status={dotStatus.status}
                 statusMessage={dotStatus.message}
-                onSave={(roles) => onUpdateRoles(record, roles)}
+                onSave={(replicaCounts) => onUpdateRoles(record, replicaCounts)}
               ></PDReplicasCell>
             </Flex>
           );

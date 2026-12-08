@@ -43,7 +43,11 @@ import { useGenerateGPUOptions } from '../hooks/use-form-initial-values';
 import useQueryBackends from '../hooks/use-query-backends';
 import { knownCacheService } from '../services/use-query-cache-services';
 import { useQueryContextLength } from '../services/use-query-context-length';
-import { derivesNativeAnthropicApi, generateGPUIds } from '../utils';
+import {
+  derivesNativeAnthropicApi,
+  findDockerSliceGpu,
+  generateGPUIds
+} from '../utils';
 import { getDeploymentFormReplicas } from '../utils/deployment-lifecycle';
 import { SKIP_MODEL_EVALUATION_ENV } from '../utils/model-evaluation';
 import { clearUnsupportedPDCacheServices } from '../utils/pd-cache-services';
@@ -444,8 +448,22 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   };
 
   // voxbox is not support multi gpu
-  const updateGPUSelector = (backend: string) => {
+  const updateGPUSelector = (backend: string, option?: BackendOption) => {
     const gpuids = form.getFieldValue(['gpu_selector', 'gpu_ids']) || [];
+
+    if (
+      form.getFieldValue('manualGpuMode') === ManualGPUModeMap.DockerSlice &&
+      (backend !== backendOptionsMap.vllm || !option?.isBuiltIn)
+    ) {
+      return {
+        manualGpuMode: ManualGPUModeMap.FullGPU,
+        gpu_selector: {
+          gpu_ids: [],
+          gpus_per_replica: null,
+          docker_slice: null
+        }
+      };
+    }
 
     if (backend === backendOptionsMap.voxBox && gpuids.length > 0) {
       return {
@@ -549,15 +567,59 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       // answer, where translating it would have worked.
       native_anthropic_api: derivesNativeAnthropicApi(val, option),
       ...updateKVCacheConfig(val, option),
-      ...updateGPUSelector(val)
+      ...updateGPUSelector(val, option)
     });
 
     onBackendChange?.(val);
   };
 
+  // Form only submits registered fields. The slice percentages unmount on
+  // the whole-card tab, but the Server needs an explicit clear on a saved slice.
+  const withDockerGpuPolicy = (values: FormData): FormData => {
+    const selector = values.gpu_selector;
+    if (
+      values.manualGpuMode === ManualGPUModeMap.DockerSlice &&
+      selector?.docker_slice
+    ) {
+      // Only selecting a GPU sets its physical identity. Inventory refreshes
+      // can change the displayed index without changing that choice.
+      const uuid = form.getFieldValue([
+        'gpu_selector',
+        'docker_slice',
+        'gpu_uuid'
+      ]);
+      const binding = uuid
+        ? findDockerSliceGpu(selector.gpu_ids, gpuOptions, uuid)
+        : undefined;
+      const { memory_percent, compute_percent } = selector.docker_slice;
+      return {
+        ...values,
+        gpu_selector: {
+          ...selector,
+          gpu_ids: binding ? [binding.workerName, binding.gpuId] : [],
+          docker_slice: {
+            memory_percent,
+            compute_percent,
+            ...(uuid ? { gpu_uuid: uuid } : {})
+          }
+        }
+      };
+    }
+    if (
+      values.scheduleType !== ScheduleValueMap.Manual ||
+      values.manualGpuMode !== ManualGPUModeMap.FullGPU ||
+      !selector ||
+      (!initialValues?.gpu_selector?.docker_slice &&
+        form.getFieldValue(['gpu_selector', 'docker_slice']) === undefined)
+    ) {
+      return values;
+    }
+    return { ...values, gpu_selector: { ...selector, docker_slice: null } };
+  };
+
   // generate the data is available for the backend including the gpu_ids
   const handleOk = async (formdata: FormData) => {
-    const data = _.cloneDeep(formdata);
+    const data = _.cloneDeep(withDockerGpuPolicy(formdata));
     // Catalog metadata is stored without a visible Form.Item.
     data.meta = form.getFieldValue('meta');
     data.categories = data.categories ? [data.categories] : [];
@@ -625,9 +687,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   // Reset per-cluster GPU selections before loading options for the new scope.
   // The schedule mode itself is kept: switching cluster must not kick a
   // vGPU-mode form back to Auto (the auto-seed fires exactly on that path).
-  // The manual mode's GPU source is the exception — a Docker cluster publishes
-  // no InstanceTypes, so vGPU slicing has nothing to select there and the
-  // source falls back to whole cards (schedule-type hides the switch to match).
+  // The GPU allocation is cluster-specific. Reset Docker software slicing and
+  // avoid carrying a Kubernetes InstanceType selection into Docker.
   const applyClusterScopedOptions = (value: number) => {
     if (!catalogLoadsScopedOptions) {
       getGPUOptionList({ clusterId: value });
@@ -636,10 +697,14 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const isDocker =
       clusterList.find((item) => item.value === value)?.provider ===
       ProviderValueMap.Docker;
+    const dockerSlice =
+      form.getFieldValue('manualGpuMode') === ManualGPUModeMap.DockerSlice;
     form.setFieldsValue({
       gpu_selector: null,
       gpu_type_selector: null,
-      ...(isDocker ? { manualGpuMode: ManualGPUModeMap.FullGPU } : {})
+      ...(isDocker || dockerSlice
+        ? { manualGpuMode: ManualGPUModeMap.FullGPU }
+        : {})
     });
   };
 
@@ -652,7 +717,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     await new Promise((resolve) => {
       setTimeout(resolve, 150);
     });
-    onValuesChange?.({}, withRoles(form.getFieldsValue()));
+    onValuesChange?.({}, withRoles(withDockerGpuPolicy(form.getFieldsValue())));
   };
 
   // The basic form seeds a default cluster on open, before a model is picked.
@@ -756,7 +821,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       }
       rolesSignatureRef.current = signature;
     }
-    onValuesChange?.(changedValues, withRoles(allValues));
+    onValuesChange?.(changedValues, withRoles(withDockerGpuPolicy(allValues)));
   };
 
   const handleOnCollapseChange = (keys: string | string[]) => {
@@ -880,7 +945,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         return form.getFieldValue(name);
       },
       getFieldsValue: (all = false) => {
-        return all ? form.getFieldsValue(true) : form.getFieldsValue();
+        return withDockerGpuPolicy(
+          all ? form.getFieldsValue(true) : form.getFieldsValue()
+        );
       },
       getGPUOptionList,
       getBackendOptions

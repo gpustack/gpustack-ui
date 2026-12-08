@@ -1,4 +1,23 @@
 export default {
+  'models.state.deleting': 'Siliniyor',
+  'models.form.dockerSlice.mode': 'Yazılımsal dilimleme',
+  'models.form.dockerSlice.memory': 'VRAM sınırı (%)',
+  'models.form.dockerSlice.compute': 'SM işlem sınırı (%)',
+  'models.form.dockerSlice.capacity':
+    'Ölçüm anında {memory} VRAM ve {compute} SM işlem kapasitesi kullanılabilir.',
+  'models.form.dockerSlice.wholeCardBusy':
+    'GPU’nun tamamı kullanımda. GPU serbest kaldığında dilimler zamanlanabilir.',
+  'models.form.dockerSlice.duplicateRegistration':
+    'Birden fazla Worker aynı fiziksel GPU’yu bildiriyor. Önce Worker kayıtlarını kontrol edin.',
+  'models.form.dockerSlice.runtime':
+    'Yazılımsal dilimleme, yerleşik vLLM için standart imajı ve varsayılan başlatma komutunu gerektirir.',
+  'models.form.dockerSlice.noGpu':
+    'Seçilen kümede yazılımsal dilimlemeyi destekleyen NVIDIA GPU yok.',
+  'models.form.dockerSlice.selectGpu':
+    'Yazılımsal dilimlemeyi destekleyen bir NVIDIA GPU seçin.',
+  'models.form.dockerSlice.percent': '1 ile 100 arasında bir tam sayı girin.',
+  'models.delete.pending':
+    'Silme isteği kabul edildi. İş yüklerinin durması bekleniyor.',
   'models.instance.workloads.state.pending': 'Bekliyor',
   'models.instance.workloads.state.running': 'Çalışıyor',
   'models.instance.workloads.state.stopped': 'Durduruldu',

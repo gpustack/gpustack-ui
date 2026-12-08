@@ -1,4 +1,6 @@
+import NumberSelection from '@/pages/_components/number-selection';
 import { ProviderValueMap } from '@/pages/cluster-management/config';
+import { convertFileSize } from '@/utils';
 import {
   LabelInfo,
   LabelSelector,
@@ -25,6 +27,7 @@ import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import '../style/gpu-selector.less';
+import { findDockerSliceGpu, isDockerSlicePercent } from '../utils';
 import VGPUTypeForm from './vgpu-type';
 
 const InputWrapper = styled.div`
@@ -104,7 +107,9 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
     workerLabelOptions,
     clearCacheFormValues,
     initialValues,
-    clusterList
+    clusterList,
+    flatBackendOptions,
+    imageModePicked
   } = useFormContext();
   const { getRuleMessage } = useAppUtils();
   const form = Form.useFormInstance();
@@ -116,24 +121,58 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
   // just as handleOk strips the model-level pair.
   const scheduleType = Form.useWatch(path('scheduleType'), form);
   const manualGpuMode = Form.useWatch(path('manualGpuMode'), form);
+  const selectedGpu = Form.useWatch(path('gpu_selector', 'gpu_ids'), form);
+  const sliceUuidPath = path('gpu_selector', 'docker_slice', 'gpu_uuid');
+  const sliceUuid = Form.useWatch(sliceUuidPath, { form, preserve: true });
   // Deliberately NOT prefixed: one group deploys into one cluster, so the
   // cluster (and the GPU inventory it scopes) is model-level by construction.
   const clusterId = Form.useWatch('cluster_id', form);
+  const backend = Form.useWatch('backend', form);
+  const imageName = Form.useWatch('image_name', form);
+  const runCommand = Form.useWatch('run_command', form);
   const GPUsPerReplicas = Form.useWatch(
     path('gpu_selector', 'gpus_per_replica'),
     form
   );
 
-  // vGPU slicing requests an InstanceType out of the cluster's own catalog,
-  // and a Docker cluster publishes none — so whole cards are the only GPU
-  // source there: hide the switch and read the mode as Full GPU whatever the
-  // field carries. Committing the field itself belongs to the cluster handler
-  // (applyClusterScopedOptions); this keeps the section in step even for a
-  // stored selection that never went through it.
   const isDockerCluster =
     clusterList?.find((item) => item.value === clusterId)?.provider ===
     ProviderValueMap.Docker;
-  const gpuMode = isDockerCluster ? ManualGPUModeMap.FullGPU : manualGpuMode;
+  const isDockerSlice =
+    isDockerCluster &&
+    !namePrefix &&
+    manualGpuMode === ManualGPUModeMap.DockerSlice;
+  const builtInVllm =
+    backend === backendOptionsMap.vllm &&
+    !!flatBackendOptions?.some(
+      (option) => option.value === backend && option.isBuiltIn
+    );
+  const showDockerAllocation =
+    isDockerCluster && !namePrefix && (builtInVllm || isDockerSlice);
+  const dockerSliceOptions = showDockerAllocation
+    ? (gpuOptions || [])
+        .filter((worker) => !worker.disabled)
+        .map((worker) => ({
+          ...worker,
+          children: (worker.children || []).filter(
+            (gpu) => gpu.docker_slice_supported === true
+          )
+        }))
+        .filter((worker) => worker.children.length > 0)
+    : [];
+  const sliceBinding =
+    isDockerSlice && sliceUuid
+      ? findDockerSliceGpu(selectedGpu, dockerSliceOptions, sliceUuid)
+      : undefined;
+  const sliceCapacity = sliceBinding?.gpu.docker_slice_capacity;
+  const standardVllm =
+    builtInVllm && !imageModePicked && !imageName && !runCommand;
+  const canSelectDockerSlice = standardVllm && dockerSliceOptions.length > 0;
+  const gpuMode = isDockerSlice
+    ? ManualGPUModeMap.DockerSlice
+    : isDockerCluster || manualGpuMode === ManualGPUModeMap.DockerSlice
+      ? ManualGPUModeMap.FullGPU
+      : manualGpuMode;
 
   // Single commit path for the Full GPU / vGPU tab: the two GPU sources are
   // mutually exclusive, so seed the one the tab owns and null the other —
@@ -148,10 +187,19 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
         accelerator_sliced_cores_percentage: 0,
         accelerator_partitioned_profile: null
       });
-    } else {
+    } else if (mode === ManualGPUModeMap.DockerSlice) {
       form.setFieldValue(path('gpu_selector'), {
         gpu_ids: [],
-        gpus_per_replica: null
+        gpus_per_replica: 1,
+        docker_slice: {}
+      });
+      form.setFieldValue(path('gpu_type_selector'), null);
+    } else {
+      const previous = form.getFieldValue(path('gpu_selector'));
+      form.setFieldValue(path('gpu_selector'), {
+        gpu_ids: [],
+        gpus_per_replica: null,
+        ...(previous?.docker_slice !== undefined ? { docker_slice: null } : {})
       });
       form.setFieldValue(path('gpu_type_selector'), null);
     }
@@ -185,6 +233,9 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
     if (value === ScheduleValueMap.Auto) {
       form.setFieldValue(path('gpu_selector'), null);
       form.setFieldValue(path('gpu_type_selector'), null);
+      if (isDockerCluster) {
+        form.setFieldValue(path('manualGpuMode'), ManualGPUModeMap.FullGPU);
+      }
       onValuesChange?.({}, form.getFieldsValue());
     } else if (value === ScheduleValueMap.Manual) {
       // Entering manual seeds whichever source its tab currently points at —
@@ -208,8 +259,14 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
     onValuesChange?.({}, form.getFieldsValue());
   };
 
-  const handleGpuSelectorChange = (value: any[]) => {
-    if (value.length > 0) {
+  const handleGpuSelectorChange = (value?: unknown[]) => {
+    if (isDockerSlice) {
+      form.setFieldValue(
+        sliceUuidPath,
+        findDockerSliceGpu(value, dockerSliceOptions)?.uuid
+      );
+    }
+    if (isDockerSlice || value?.length) {
       onValuesChange?.({}, form.getFieldsValue());
     } else {
       clearCacheFormValues?.();
@@ -283,15 +340,11 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
               <LabelInfo
                 label={intl.formatMessage({ id: 'models.form.gpuallocation' })}
               ></LabelInfo>
-              {/* Hidden rather than unmounted on Docker: under preserve={false}
-                unmounting a field resets it to the form's initialValue, which
-                on an edit of a vGPU deployment is VGPU — the submit would then
-                take the vGPU path (dropping the whole cards the user picked)
-                for a cluster that cannot serve it. */}
+              {/* Keep the mode registered when a cluster cannot offer a switch. */}
               <Form.Item
                 name={path('manualGpuMode')}
                 noStyle
-                hidden={isDockerCluster}
+                hidden={isDockerCluster && !showDockerAllocation}
               >
                 <Segmented
                   size="middle"
@@ -307,14 +360,28 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                     },
                     {
                       label: intl.formatMessage({
-                        id: 'models.form.gpumode.slicing'
+                        id: isDockerCluster
+                          ? 'models.form.dockerSlice.mode'
+                          : 'models.form.gpumode.slicing'
                       }),
-                      value: ManualGPUModeMap.VGPU
+                      value: isDockerCluster
+                        ? ManualGPUModeMap.DockerSlice
+                        : ManualGPUModeMap.VGPU,
+                      disabled: isDockerCluster && !canSelectDockerSlice
                     }
                   ]}
                 />
               </Form.Item>
             </Flex>
+            {showDockerAllocation && !canSelectDockerSlice && (
+              <div className="text-tertiary" style={{ marginBottom: 12 }}>
+                {intl.formatMessage({
+                  id: standardVllm
+                    ? 'models.form.dockerSlice.noGpu'
+                    : 'models.form.dockerSlice.runtime'
+                })}
+              </div>
+            )}
             {gpuMode === ManualGPUModeMap.VGPU ? (
               <VGPUTypeForm namePrefix={namePrefix} />
             ) : (
@@ -322,6 +389,49 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                 <Form.Item
                   data-field={path('gpu_selector', 'gpu_ids').join('.')}
                   name={path('gpu_selector', 'gpu_ids')}
+                  getValueProps={
+                    isDockerSlice
+                      ? () => ({
+                          value: sliceBinding
+                            ? [sliceBinding.workerName, sliceBinding.gpuId]
+                            : []
+                        })
+                      : undefined
+                  }
+                  extra={
+                    sliceCapacity ? (
+                      <div role="status">
+                        {intl.formatMessage(
+                          { id: 'models.form.dockerSlice.capacity' },
+                          {
+                            memory:
+                              convertFileSize(sliceCapacity.memory_bytes) ||
+                              '0 MiB',
+                            compute: intl.formatNumber(
+                              sliceCapacity.compute_percent / 100,
+                              { style: 'percent' }
+                            )
+                          }
+                        )}
+                        {(sliceCapacity.whole_card_busy ||
+                          sliceCapacity.duplicate_registration) && (
+                          <div>
+                            {intl.formatMessage({
+                              id: sliceCapacity.duplicate_registration
+                                ? 'models.form.dockerSlice.duplicateRegistration'
+                                : 'models.form.dockerSlice.wholeCardBusy'
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ) : isDockerSlice && sliceUuid && !sliceBinding ? (
+                      <div role="status">
+                        {intl.formatMessage({
+                          id: 'models.form.dockerSlice.selectGpu'
+                        })}
+                      </div>
+                    ) : undefined
+                  }
                   style={{
                     marginBottom: 16
                   }}
@@ -332,7 +442,37 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                         'select',
                         'models.form.gpuselector'
                       )
-                    }
+                    },
+                    ...(isDockerSlice
+                      ? [
+                          {
+                            validator: async (_: unknown, value: unknown) => {
+                              if (!standardVllm) {
+                                throw new Error(
+                                  intl.formatMessage({
+                                    id: 'models.form.dockerSlice.runtime'
+                                  })
+                                );
+                              }
+                              const uuid = form.getFieldValue(sliceUuidPath);
+                              if (
+                                !uuid ||
+                                !findDockerSliceGpu(
+                                  value,
+                                  dockerSliceOptions,
+                                  uuid
+                                )
+                              ) {
+                                throw new Error(
+                                  intl.formatMessage({
+                                    id: 'models.form.dockerSlice.selectGpu'
+                                  })
+                                );
+                              }
+                            }
+                          }
+                        ]
+                      : [])
                   ]}
                 >
                   <SealCascader
@@ -344,9 +484,10 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                       // that overrides only its GPUs has no `backend` of its
                       // own and runs the model's. Without a prefix both reads
                       // hit the same field.
+                      !isDockerSlice &&
                       (form.getFieldValue(path('backend')) ??
                         form.getFieldValue('backend')) !==
-                      backendOptionsMap.voxBox
+                        backendOptionsMap.voxBox
                     }
                     classNames={{
                       popup: {
@@ -364,9 +505,8 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                     label={intl.formatMessage({
                       id: 'models.form.gpuselector'
                     })}
-                    options={gpuOptions}
+                    options={isDockerSlice ? dockerSliceOptions : gpuOptions}
                     showCheckedStrategy="SHOW_CHILD"
-                    value={form.getFieldValue(path('gpu_selector', 'gpu_ids'))}
                     optionNode={GPUCard}
                     getPopupContainer={(triggerNode) => triggerNode.parentNode}
                     notFoundContent={intl.formatMessage({
@@ -375,8 +515,48 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                     onChange={handleGpuSelectorChange}
                   ></SealCascader>
                 </Form.Item>
+                {isDockerSlice &&
+                  (['memory_percent', 'compute_percent'] as const).map(
+                    (field) => (
+                      <Form.Item
+                        key={field}
+                        name={path('gpu_selector', 'docker_slice', field)}
+                        rules={[
+                          {
+                            required: true,
+                            validator: async (_, value) => {
+                              if (!isDockerSlicePercent(value)) {
+                                throw new Error(
+                                  intl.formatMessage({
+                                    id: 'models.form.dockerSlice.percent'
+                                  })
+                                );
+                              }
+                            }
+                          }
+                        ]}
+                      >
+                        <NumberSelection
+                          min={1}
+                          max={100}
+                          step={1}
+                          maxCount={4}
+                          presetValues={[10, 20, 30, 50]}
+                          alwaysShowInput
+                          required
+                          label={intl.formatMessage({
+                            id:
+                              field === 'memory_percent'
+                                ? 'models.form.dockerSlice.memory'
+                                : 'models.form.dockerSlice.compute'
+                          })}
+                        />
+                      </Form.Item>
+                    )
+                  )}
                 <Form.Item
                   name={path('gpu_selector', 'gpus_per_replica')}
+                  hidden={isDockerSlice}
                   style={{ marginBottom: 12 }}
                 >
                   <SealSelect

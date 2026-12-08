@@ -216,6 +216,8 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
       if (!form) {
         return;
       }
+      const startingSelector = form.getFieldValue('gpu_selector');
+      const startingMode = form.getFieldValue('manualGpuMode');
       const gpuOptions = await form
         .getGPUOptionList({ clusterId: formData.cluster_id, signal })
         .catch((error: unknown) => {
@@ -233,8 +235,12 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
       if (!gpuOptions || signal.aborted) {
         return;
       }
-      const gpuSelector = generateGPUSelector(formData, gpuOptions);
-      form.setFieldsValue(gpuSelector);
+      if (
+        startingMode === form.getFieldValue('manualGpuMode') &&
+        _.isEqual(startingSelector, form.getFieldValue('gpu_selector'))
+      ) {
+        form.setFieldsValue(generateGPUSelector(formData, gpuOptions));
+      }
       // The roles need the same lift, and for the same reason: the drawer
       // opens before this fetch returns, so their ids are still flat and the
       // cascader has nothing to match them against. Only the model level was

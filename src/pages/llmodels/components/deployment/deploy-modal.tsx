@@ -9,7 +9,8 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { Button } from 'antd';
+import { Button, message } from 'antd';
+import { isAxiosError } from 'axios';
 import _ from 'lodash';
 import { FC, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
@@ -550,19 +551,24 @@ const AddModal: FC<AddModalProps> = (props) => {
     return cluster_id;
   };
 
-  const handleOnOpen = async () => {
-    await new Promise((resolve) => {
-      setTimeout(resolve, 100);
-    });
+  const handleOnOpen = async (signal: AbortSignal) => {
+    const selectedClusterId = form.current?.getFieldValue?.('cluster_id');
+    const clusterId = selectedClusterId ?? initClusterId();
+    const isCurrent = () => {
+      const current = form.current?.getFieldValue?.('cluster_id');
+      if (signal.aborted) return false;
+      if (current != null) return current === clusterId;
+      return selectedClusterId == null && initClusterId() === clusterId;
+    };
     const [backendOptions, gpuOptions] = await Promise.all([
-      form.current?.getBackendOptions?.({
-        cluster_id: initClusterId()
-      }),
+      form.current?.getBackendOptions?.({ cluster_id: clusterId }, isCurrent),
       form.current?.getGPUOptionList?.({
-        clusterId: initClusterId()
+        clusterId,
+        signal
       })
     ]);
 
+    if (!isCurrent() || !gpuOptions) return;
     flatBackendOptionsRef.current = backendOptions;
 
     if (props.deploymentType === 'modelFiles') {
@@ -599,7 +605,7 @@ const AddModal: FC<AddModalProps> = (props) => {
         },
         default_version: currentDefaultBackend?.default_version,
         backend_parameters: currentDefaultBackend?.default_backend_param || [],
-        cluster_id: initClusterId()
+        cluster_id: clusterId
       });
     }
   };
@@ -625,14 +631,29 @@ const AddModal: FC<AddModalProps> = (props) => {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
     if (open) {
       setIsGGUF(isGGUFProp || false);
-      handleOnOpen();
+      timer = setTimeout(() => {
+        handleOnOpen(controller.signal).catch((error: unknown) => {
+          if (
+            !controller.signal.aborted &&
+            !(isAxiosError(error) && error.response?.status)
+          ) {
+            message.error(
+              intl.formatMessage({ id: 'models.form.gpus.loadFailed' })
+            );
+          }
+        });
+      }, 100);
     } else {
       cancelEvaluate();
       clearCacheFormValues();
     }
     return () => {
+      clearTimeout(timer);
+      controller.abort();
       setSelectedModel({});
       setWarningStatus({
         show: false,

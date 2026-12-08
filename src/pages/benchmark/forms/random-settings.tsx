@@ -46,7 +46,8 @@ import {
   loadTypeOptions,
   profileAllowsSlo,
   sloFieldsFromTargets,
-  sloTargetKey
+  sloTargetKey,
+  validateBenchmarkEnv
 } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
@@ -1855,7 +1856,28 @@ const RandomSettingsForm: React.FC<{
   // ---- Group: Advanced ----
   const advancedContent = (
     <div id="benchmark_env">
-      <Form.Item<FormData> name="env">
+      <Form.Item<FormData>
+        name="env"
+        rules={[
+          {
+            validator: (_, value) => {
+              const error = validateBenchmarkEnv(value);
+              if (!error) return Promise.resolve();
+              const messageId =
+                error.type === 'reserved_key'
+                  ? 'benchmark.form.env.error.reservedKey'
+                  : error.type === 'nul_value'
+                    ? 'benchmark.form.env.error.nulValue'
+                    : 'benchmark.form.env.error.invalidKey';
+              return Promise.reject(
+                new Error(
+                  intl.formatMessage({ id: messageId }, { key: error.key })
+                )
+              );
+            }
+          }
+        ]}
+      >
         <LabelSelector
           label={intl.formatMessage({ id: 'models.form.env' })}
           btnText={intl.formatMessage({ id: 'common.button.vars' })}

@@ -406,11 +406,52 @@ export const sloFieldsFromTargets = (
   return out;
 };
 
+export const BENCHMARK_ENV_KEY_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export const BENCHMARK_RESERVED_ENV_KEYS = new Set([
+  'SSL_CERT_FILE',
+  'REQUESTS_CA_BUNDLE',
+  'CURL_CA_BUNDLE'
+]);
+
+export const BENCHMARK_RESERVED_ENV_PREFIXES = ['GPUSTACK_'];
+
+export const isReservedBenchmarkEnvKey = (key: string): boolean =>
+  BENCHMARK_RESERVED_ENV_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
+  BENCHMARK_RESERVED_ENV_KEYS.has(key);
+
+export type BenchmarkEnvValidationError =
+  | { type: 'invalid_key'; key: string }
+  | { type: 'reserved_key'; key: string }
+  | { type: 'nul_value'; key: string };
+
+export const validateBenchmarkEnv = (
+  env?: Record<string, string> | null
+): BenchmarkEnvValidationError | null => {
+  if (!env) return null;
+  for (const [rawKey, value] of Object.entries(env)) {
+    const key = rawKey.trim();
+    if (!key) continue;
+    if (!BENCHMARK_ENV_KEY_REGEX.test(key)) {
+      return { type: 'invalid_key', key };
+    }
+    if (isReservedBenchmarkEnvKey(key)) {
+      return { type: 'reserved_key', key };
+    }
+    if (typeof value === 'string' && value.includes('\0')) {
+      return { type: 'nul_value', key };
+    }
+  }
+  return null;
+};
+
 export const normalizeBenchmarkEnv = (
   env?: Record<string, string> | null
 ): Record<string, string> | undefined => {
   if (!env) return undefined;
-  const entries = Object.entries(env).filter(([key]) => key.trim() !== '');
+  const entries = Object.entries(env)
+    .map(([key, value]) => [key.trim(), value] as const)
+    .filter(([key]) => key !== '');
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 };
 
@@ -432,8 +473,8 @@ export const prepareBenchmarkSubmitParams = (
   return {
     ...rest,
     ...(normalizedEnv ? { env: normalizedEnv } : {}),
-    // Absent (the SLO section is not rendered for a fixed-rate load) => leave
-    // the fields out entirely rather than nulling them.
+    // Absent (when the SLO section is not rendered for the current profile)
+    // => leave the fields out entirely rather than nulling them.
     ...(sloTargets === undefined ? {} : sloFieldsFromTargets(sloTargets))
   };
 };

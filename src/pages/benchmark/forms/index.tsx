@@ -17,6 +17,7 @@ import {
   DatasetValueMap,
   genBenchmarkName,
   genDatasetSeed,
+  normalizeBenchmarkEnv,
   profileAllowsSlo,
   sloTargetsFromFields,
   TargetModeValueMap
@@ -83,7 +84,7 @@ const fractionToPercent = (v?: number | null): number | undefined | null =>
 const DEFAULT_GROUP_KEYS = ['dataset', 'slo', 'load', 'execution'];
 
 const hasEnvVars = (env?: Record<string, string> | null) =>
-  !!env && Object.keys(env).length > 0;
+  Boolean(normalizeBenchmarkEnv(env));
 
 const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   const {
@@ -246,6 +247,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     },
     resetFields: () => {
       form.resetFields();
+      setGroupKeys(DEFAULT_GROUP_KEYS);
     }
   }));
 
@@ -295,8 +297,9 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         ? { cooldown: currentData.cooldown }
         : {})
     };
+    const { env: currentEnv, ...restData } = currentData;
     form.setFieldsValue({
-      ...currentData,
+      ...restData,
       // Before Auto Tune existed an absent flag meant a manual/single run.
       // Do not inherit the plain-create default when cloning those records.
       auto_tune: currentData.auto_tune ?? false,
@@ -340,7 +343,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     });
     // Replace `env` via setFieldValue rather than setFieldsValue (which deep-merges
     // plain objects and would carry stale keys across reused drawer openings).
-    form.setFieldValue('env', currentData.env ? { ...currentData.env } : {});
+    form.setFieldValue('env', currentEnv ? { ...currentEnv } : {});
     // Treat a clone's generated name as "auto" so switching profile/model still
     // refreshes it; an edit's existing name is left as user-owned.
     lastAutoNameRef.current =

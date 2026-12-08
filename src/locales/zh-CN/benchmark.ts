@@ -733,5 +733,10 @@ export default {
   'benchmark.monitoring.directRouterObservation':
     '本次直连 PD Router，未经过 GPUStack 网关。当前未提供独立入口 TTFT／请求耗时指标；仍可查看客户端结果及 Router、P/D 观测。',
   'benchmark.monitoring.directInstanceObservation':
-    '本次直连实例，未经过 GPUStack 网关；仍可查看客户端结果及实例观测。'
+    '本次直连实例，未经过 GPUStack 网关；仍可查看客户端结果及实例观测。',
+  'benchmark.form.env.error.invalidKey':
+    '环境变量名 "{key}" 无效，仅允许字母、数字和下划线，且不能以数字开头。',
+  'benchmark.form.env.error.reservedKey':
+    '环境变量 "{key}" 为 GPUStack 保留变量，不能在基准测试中配置。',
+  'benchmark.form.env.error.nulValue': '环境变量 "{key}" 的值不能包含空字节。'
 };

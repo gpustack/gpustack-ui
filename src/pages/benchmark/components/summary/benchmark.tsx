@@ -1,4 +1,4 @@
-import { ThemeTag } from '@gpustack/core-ui';
+import { AutoTooltip, ThemeTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Descriptions, Flex } from 'antd';
 import { createStyles } from 'antd-style';
@@ -100,8 +100,8 @@ const Benchmark: React.FC = () => {
   const { detailData, profilesOptions } = useDetailContext();
   const t = (id?: string) => (id ? intl.formatMessage({ id }) : '');
 
-  const toItems = (rows: Row[]): DescriptionsItemType[] =>
-    rows
+  const toItems = (rows: Row[]): DescriptionsItemType[] => {
+    const items: DescriptionsItemType[] = rows
       .filter((row) => !('value' in row) || !isEmpty(row.value))
       .map((row) => ({
         key: row.key,
@@ -109,6 +109,26 @@ const Benchmark: React.FC = () => {
         children: row.children ?? (row.value as React.ReactNode),
         ...(row.span ? { span: row.span } : {})
       }));
+
+    // Ant Design Descriptions (column=3) warns and truncates a span=3 item if
+    // the current row already holds 1 or 2 columns. Pad the preceding item so
+    // wide items always begin cleanly on a new full-width row.
+    const COLUMNS = 3;
+    let col = 0;
+    for (let i = 0; i < items.length; i += 1) {
+      const rawSpan = items[i].span;
+      const span = typeof rawSpan === 'number' ? rawSpan : 1;
+      if (col !== 0 && col + span > COLUMNS) {
+        const prev = items[i - 1];
+        const prevRawSpan = prev.span;
+        const prevSpan = typeof prevRawSpan === 'number' ? prevRawSpan : 1;
+        prev.span = prevSpan + (COLUMNS - col);
+        col = 0;
+      }
+      col = (col + span) % COLUMNS;
+    }
+    return items;
+  };
 
   const isShareGPT = detailData?.dataset_name === DatasetValueMap.ShareGPT;
   // Stages = the measured load points, mirroring the config form's "Stages" card:
@@ -415,9 +435,11 @@ const Benchmark: React.FC = () => {
       span: 3,
       value: envEntries,
       children: (
-        <Flex gap={'4px 8px'} wrap="wrap">
+        <Flex gap={'4px 8px'} wrap="wrap" style={{ width: '100%' }}>
           {envEntries.map(([key, value]) => (
-            <ThemeTag key={key}>{`${key}=${value}`}</ThemeTag>
+            <ThemeTag key={key} style={{ maxWidth: '100%' }}>
+              <AutoTooltip ghost>{`${key}=${value}`}</AutoTooltip>
+            </ThemeTag>
           ))}
         </Flex>
       )

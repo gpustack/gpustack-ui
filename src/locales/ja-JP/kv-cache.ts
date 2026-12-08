@@ -42,8 +42,6 @@ export default {
     'セレクターに一致する Worker は {count} 台のみです。store レプリカは {replicas} 個必要です',
   'kvCache.check.store.exceedsFree':
     '条件に一致する Worker のうち、空きメモリが {size} GiB あるのは {count} 台のみです。レプリカは {replicas} 個必要です',
-  'kvCache.check.store.exceedsTotal':
-    '条件に一致する Worker のうち、総メモリ容量が各 {size} GiB の store レプリカを収容できるのは {count} 台のみです。レプリカは {replicas} 個必要です',
   'kvCache.check.unsupportedAccel':
     '対象の Worker {total} 台のうち {count} 台は、このバージョンのイメージがないアクセラレーター（{backends}）を使用しています。これらの Worker ではインスタンスを起動できません',
   'kvCache.check.noCpuImage':

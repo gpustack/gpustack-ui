@@ -5,6 +5,7 @@ import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 let context: any;
 let table: any;
+let colProps: any[] = [];
 const passthrough = ({ children }: any) =>
   createElement(Fragment, null, children);
 mock.module('@umijs/max', {
@@ -13,7 +14,10 @@ mock.module('@umijs/max', {
 mock.module('antd', {
   namedExports: {
     Row: passthrough,
-    Col: passthrough,
+    Col: (props: any) => {
+      colProps.push(props);
+      return createElement(Fragment, null, props.children);
+    },
     Flex: passthrough,
     Button: passthrough,
     Tooltip: ({ children, title }: any) =>
@@ -93,6 +97,7 @@ const latency = (scope: string, p99: number, role?: string) => ({
 });
 const prepare = () => {
   table = undefined;
+  colProps = [];
   context = {
     model: {
       data: {
@@ -394,4 +399,20 @@ test('compact monitoring topology avoids adding another association table', () =
   assert.equal(table, undefined);
   assert.ok(html.includes('Prefill'));
   assert.ok(html.includes('Decode'));
+});
+
+test('five-role topology avoids squishing cards at lg width while preserving single-row flow at xxl', () => {
+  prepare();
+  context.model.data.roles = [
+    { name: 'router', replicas: 1 },
+    { name: 'encoder', replicas: 1 },
+    { name: 'prefill', replicas: 1 },
+    { name: 'decode', replicas: 1 },
+    { name: 'kv-conductor', replicas: 1 }
+  ];
+  renderToStaticMarkup(createElement(PDRoleOverview));
+  const roleCols = colProps.filter((props) => props['data-pd-role']);
+  assert.equal(roleCols.length, 5);
+  assert.ok(roleCols.every((props) => props.sm === 12 && props.lg === 8));
+  assert.ok(roleCols.every((props) => props.xxl?.flex === '1 1 0px'));
 });

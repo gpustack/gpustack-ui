@@ -1,4 +1,50 @@
 export default {
+  'modelMonitoring.actualRunning': '実行中の構成',
+  'modelMonitoring.pdNoRunningPlan':
+    '現在、表示できる実行中の PD プランはありません。',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    '選択した期間の画像処理リクエストと工程ごとのレイテンシーを表示します。各工程のパーセンタイルは個別に集計されます。',
+  'modelMonitoring.encoder.noMetrics':
+    '選択した期間に利用可能な Encoder メトリクスがありません。',
+  'modelMonitoring.metric.encoder_requests': 'エンコードリクエスト率',
+  'modelMonitoring.metric.encoder_pending_requests':
+    '処理待ちのエンコードリクエスト',
+  'modelMonitoring.metric.encoder_queue_wait': 'Encoder キュー待ち時間',
+  'modelMonitoring.metric.encoder_preprocess': '画像の前処理時間',
+  'modelMonitoring.metric.encoder_forward': 'Encoder モデルの推論時間',
+  'modelMonitoring.metric.encoder_transfer': 'Encoder → Prefill 転送時間',
+  'modelMonitoring.metric.encoder_e2e': 'Encoder リクエストのレイテンシー',
+  'modelMonitoring.metric.encoder_cache_hit_rate': '画像キャッシュヒット率',
+  'modelMonitoring.pd.kvConductorResponsibility':
+    'Prefill が発行する KV イベントを索引化します',
+  'modelMonitoring.pd.routerInflight': '処理中のリクエスト',
+  'modelMonitoring.pd.dpRank': 'DP ランク',
+  'modelMonitoring.pd.routerLoad': '負荷スコア',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    'ヘルス状態と Prefill の登録は最新のスナップショットに基づきます。インデックスの推移には選択した期間が適用されます。',
+  'modelMonitoring.kvConductor.sampledAt': 'サンプル時刻',
+  'modelMonitoring.kvConductor.registeredPrefills':
+    '登録済み Prefill インスタンス数',
+  'modelMonitoring.kvConductor.registeredDP': '登録済み DP ランク数',
+  'modelMonitoring.kvConductor.indexBlocks': 'インデックス済み KV ブロック数',
+  'modelMonitoring.kvConductor.status.stale': '古いサンプル',
+  'modelMonitoring.kvConductor.status.unavailable': 'サンプルを取得できません',
+  'modelMonitoring.kvConductor.noInstances':
+    'KV Conductor インスタンスがありません。',
+  'modelMonitoring.kvConductor.indexHistory': 'KV インデックスのサイズ',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    '各サンプル時刻にインデックスに登録されていた KV ブロック数です。集約ビューでは各 Conductor インスタンスの取得可能な値を合計します。',
+  'modelMonitoring.kvConductor.publishers': 'Prefill パブリッシャー',
+  'modelMonitoring.kvConductor.prefillInstance': 'Prefill インスタンス',
+  'modelMonitoring.kvConductor.eventEndpoint': 'KV イベントエンドポイント',
+  'modelMonitoring.kvConductor.registration': '登録状態',
+  'modelMonitoring.kvConductor.registration.registered': '登録済み',
+  'modelMonitoring.kvConductor.registration.unregistered': '未登録',
+  'modelMonitoring.kvConductor.noPublishers':
+    'Prefill パブリッシャーの情報がありません。',
+  'modelMonitoring.pd.encoderResponsibility': '画像入力のエンコード',
   'modelMonitoring.latencyStatistics': 'レイテンシ統計',
   'modelMonitoring.latencyStatisticsHelp':
     '監視のすべてのレイテンシ図で統計量を複数選択できます。最低 1 項目を選択し、インスタンス別表示にも適用します。Avg のみ対応する指標は Avg を維持します。元データは変更しません。',
@@ -11,7 +57,6 @@ export default {
   'modelMonitoring.pd.timingPrefill': 'Prefill 段階',
   'modelMonitoring.pd.timingDecode': 'Decode 生成',
   'modelMonitoring.pd.timingRequest': 'ローカル全体',
-  'modelMonitoring.pd.timingStatistic': '時間比較の統計量',
   'modelMonitoring.pd.timingHelp':
     '同じ役割の待機、処理／生成段階、ローカル全体を同じ統計量で比較します。全体の時間はより広い区間を含み、曲線は加算できる内訳ではありません。分位数の差で待機を計算せず、非対応の段階は省略し、欠測は 0 にしません。',
   'modelMonitoring.pd.completionDuration': 'KV 転送完了時間',
@@ -35,6 +80,8 @@ export default {
     '分位値が計測範囲を超えているため、正確な曲線は表示できません。',
   'modelMonitoring.state.histogram_bounds_unavailable':
     '一部の分位値の範囲を検証できませんでした。再試行してください。',
+  'modelMonitoring.state.histogram_first_bucket_unresolved':
+    '分位値が最初のヒストグラムバケット内に収まっているため、正確な曲線は表示できません。',
 
   'modelMonitoring.state.no_gateway_samples':
     '選択期間にゲートウェイのリクエストサンプルがありません。',
@@ -163,6 +210,7 @@ export default {
   'modelMonitoring.device': 'GPU device',
   'modelMonitoring.scope': 'Scope',
   'modelMonitoring.source': 'Source',
+  'modelMonitoring.launchImage': '起動イメージ',
   'modelMonitoring.backend': 'Backend',
   'modelMonitoring.cluster': 'Cluster',
   'modelMonitoring.deploymentCluster': '所属クラスター',
@@ -338,7 +386,6 @@ export default {
   'modelMonitoring.segmentLoad': '目標負荷',
   'modelMonitoring.segmentMeasurement': '測定点',
   'modelMonitoring.segmentProgress': '時間 {seconds} 秒・進捗 {progress}%',
-  'modelMonitoring.pd.monitoringTitle': 'PD パフォーマンスと引き継ぎ',
   'modelMonitoring.pd.scopeHelp':
     'P と D は役割ごとに観測します。サービス入口、エンジン内部、コネクターの計測範囲は異なります。',
   'modelMonitoring.pd.performance': 'サービス品質とロールプール',
@@ -353,34 +400,19 @@ export default {
   'modelMonitoring.pd.poolHelp':
     'Router のリクエストレートと Prefill 入力・Decode 出力スループットを比較し、各役割のキュー、レイテンシ、KV を確認します。選択した統計量を適用し、P/D のリクエスト数や分位数は加算しません。',
   'modelMonitoring.pd.poolView': 'ロールプール表示',
-  'modelMonitoring.pd.prefillDuration': 'Prefill フェーズ時間',
-  'modelMonitoring.pd.decodeDuration': 'Decode フェーズ時間',
   'modelMonitoring.pd.inputThroughput': '入力スループット',
   'modelMonitoring.pd.outputThroughput': '出力スループット',
   'modelMonitoring.pd.input': 'Prefill · 入力スループット',
   'modelMonitoring.pd.output': 'Decode · 出力スループット',
   'modelMonitoring.pd.pWaiting': 'Prefill · 待機リクエスト',
   'modelMonitoring.pd.dWaiting': 'Decode · 待機リクエスト',
-  'modelMonitoring.pd.decodeTPOT': 'Decode · TPOT',
-  'modelMonitoring.pd.stageHelp':
-    'P エンジンの初回スケジュールから最初のローカルトークンまで。Prefill 中の中断を含み、初回待機時間は除外します。GPU の純計算時間やサービス TTFT ではありません。',
-  'modelMonitoring.pd.prefillFallbackHelp':
-    'このバックエンドでは Prefill 時間の定義が確認できません。P 側の入力トークン処理速度を表示し、Decode TTFT で代替しません。',
   'modelMonitoring.pd.queuesHelp':
     'この役割の実行中・待機中リクエストです。同じ要求が P と D に現れるため、クライアント同時実行数として加算しません。',
   'modelMonitoring.pd.kvHelp':
     '各線はエンジン内 KV プールです。最も混雑したプールを確認し、平均で満杯のエンジンを隠したり割合を合計しません。',
   'modelMonitoring.pd.roleDetails': 'キャッシュ観測',
-  'modelMonitoring.pd.localTTFT': 'エンジン内部 TTFT',
-  'modelMonitoring.pd.localTimingHelp':
-    'この役割がリクエストを受信してからエンジンの処理完了までの時間で、待機と実行を含みます。Decode が Prefill／KV を待つ場合もあります。クライアント全体の時間ではなく、役割ごとの分位数の加減算で分解できません。',
-  'modelMonitoring.pd.queueTimeHelp':
-    'この役割のエンジン内キュー時間です。引き継ぎ専用キューは別に表示します。',
-  'modelMonitoring.pd.decodeDurationHelp':
-    'D エンジンの最初のローカルトークンから最後まで。生成中断を含み、トークン単位の遅延ではありません。',
   'modelMonitoring.pd.prefixHelp':
     'エンジン内プレフィックスキャッシュの検索とヒットです。リモート KV 転送成功率ではありません。',
-  'modelMonitoring.pd.decodeMetric': 'Decode 遅延指標',
   'modelMonitoring.pd.poolCurrent': '役割内の現在サンプル',
   'modelMonitoring.pd.rolePoolHelp':
     'Ready 数はデプロイ状態です。Router メンバーの健全性は別の観測です。',
@@ -393,18 +425,12 @@ export default {
   'modelMonitoring.pd.handoffHelp':
     'PD モードごとにコネクターの観測範囲が異なります。重複する可能性があるため、時間を合計して TTFT にしません。',
   'modelMonitoring.pd.bootstrap': 'Bootstrap ハンドシェイク時間',
-  'modelMonitoring.pd.bootstrapHelp':
-    'D 側の Bootstrap ハンドシェイクです。KV データ転送時間ではありません。割当と転送キューも確認します。',
   'modelMonitoring.pd.allocation': 'KV 受信用割当時間',
-  'modelMonitoring.pd.allocationHelp':
-    'エンジンが報告する D 側 KV 受信の割当時間です。転送帯域や Prefill 計算時間ではありません。',
-  'modelMonitoring.pd.handoffDetails': 'コネクターキューと転送観測',
   'modelMonitoring.pd.bootstrapQueue': 'Bootstrap 待機リクエスト',
   'modelMonitoring.pd.inflightQueue': '引き継ぎ処理中リクエスト',
   'modelMonitoring.pd.preallocQueue': '事前割当待機リクエスト',
   'modelMonitoring.pd.handoffQueueHelp':
     'コネクター固有の段階別キューです。通常のエンジン待機とは別で、同じ要求が複数を通るため件数を加算しません。',
-  'modelMonitoring.pd.routerDetails': 'Router リクエストとメンバー健全性',
   'modelMonitoring.pd.routerRequests': 'Router · リクエストレート',
   'modelMonitoring.pd.requestRate': 'リクエストレート',
   'modelMonitoring.pd.routerRequestHelp':
@@ -415,18 +441,10 @@ export default {
   'modelMonitoring.pd.tokenHelp':
     '入力トークンは P、生成トークンは D から取得します。エンジン処理量で、クライアントの有効スループットではありません。',
   'modelMonitoring.pd.transferDuration': 'KV 転送時間',
-  'modelMonitoring.pd.transferHelp':
-    'Connector 固有の転送イベント時間です。NIXL は送信開始からバックエンドの完了通知までを計測し、同期送信処理とバックエンド待機を含みます。クライアント TTFT ではなく、送信処理時間を再加算しません。',
   'modelMonitoring.pd.transferPost': 'KV 転送投入時間',
-  'modelMonitoring.pd.transferPostHelp':
-    'NIXL 転送を開始してバックエンドへ送信する同期処理時間です。呼び出しの復帰はデータ転送完了を意味しません。転送全体の時間に含まれ、加算できません。',
   'modelMonitoring.pd.transferQueue': 'KV 転送待機リクエスト',
   'modelMonitoring.pd.transferSize': 'KV 転送サイズ',
-  'modelMonitoring.pd.transferSizeHelp':
-    'コネクターが報告する転送サイズ分布です。サンプル不足は観測なしであり、0 バイト転送ではありません。',
   'modelMonitoring.pd.transferSpeed': 'KV 転送の報告速度',
-  'modelMonitoring.pd.transferSpeedHelp':
-    'コネクターが直接報告する速度のみを使います。KV サイズをハンドシェイクや割当時間で割って帯域を作りません。',
   'modelMonitoring.pd.tpotHelp':
     'Decode 側の完了リクエストごとの、最初の Token 以降の出力 Token あたり平均時間です。継続的な生成速度を確認でき、Decode 段階全体の時間とは異なります。集計とインスタンス別の両方に選択した統計量を適用し、分位数を平均・加算しません。',
   'modelMonitoring.pd.itlHelp':
@@ -440,6 +458,5 @@ export default {
   'modelMonitoring.pd.engineObservation': 'エンジン内の観測',
   'modelMonitoring.pd.routerObservation': 'Router の観測',
   'modelMonitoring.pd.connectorObservation': 'Connector の観測',
-  'modelMonitoring.pd.serviceObservation': 'サービス入口の観測',
-  'modelMonitoring.pd.handoffQueues': '受け渡しと受信キュー'
+  'modelMonitoring.pd.serviceObservation': 'サービス入口の観測'
 };

@@ -116,9 +116,17 @@ mock.module(
 );
 const { createRoot } = await import('react-dom/client');
 const { default: ReadOnlyRevisions } = await import('../read-only-revisions');
-const mount = async () => {
+const { default: useReadOnlyRevisions } =
+  await import('../../hooks/use-read-only-revisions');
+const RevisionHistory = ({ model }: { model: any }) =>
+  createElement(ReadOnlyRevisions, {
+    model,
+    history: useReadOnlyRevisions(model)
+  });
+const mount = async (initialList?: (id: number) => Promise<any>) => {
   tenant = 'tenant-a';
-  listResponse = async (id) => ({ items: [item(id, 3), item(id, 2)] });
+  listResponse =
+    initialList || (async (id) => ({ items: [item(id, 3), item(id, 2)] }));
   detailResponse = async (id, revision) => ({
     ...item(id, revision),
     spec: { backend: `safe-config-${id}-v${revision}` }
@@ -127,7 +135,7 @@ const mount = async () => {
   const render = (id = 7) =>
     act(async () =>
       root.render(
-        createElement(ReadOnlyRevisions, {
+        createElement(RevisionHistory, {
           model: { id, name: `model-${id}` } as any
         })
       )
@@ -219,5 +227,27 @@ test('read-only refresh remains available in an opened drawer and labels retaine
     document
       .querySelector('[role="dialog"] pre')
       ?.textContent?.includes('safe-config-7-v3')
+  );
+});
+
+test('a failed initial history read explains how to retry and recovers without changing deployment state', async (t) => {
+  const view = await mount(async () => {
+    throw { response: { status: 503 }, message: 'private-error-body' };
+  });
+  t.after(view.unmount);
+  assert.ok(document.body.textContent?.includes('models.revisions.failed'));
+  assert.ok(!document.body.textContent?.includes('private-error-body'));
+  const refresh = [
+    ...document.querySelectorAll<HTMLButtonElement>('button')
+  ].find((button) => button.textContent === 'modelMonitoring.refresh');
+  assert.ok(refresh && !refresh.disabled);
+  listResponse = async (id) => ({ items: [item(id, 2)] });
+  await act(async () => refresh.click());
+  assert.ok(document.body.textContent?.includes('v2'));
+  await view.open();
+  assert.ok(
+    document
+      .querySelector('[role="dialog"] pre')
+      ?.textContent?.includes('safe-config-7-v2')
   );
 });

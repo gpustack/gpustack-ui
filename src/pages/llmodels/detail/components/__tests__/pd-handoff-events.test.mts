@@ -95,3 +95,37 @@ test('unsupported events are omitted while missing counts and failed queries nev
   assert.ok(!html.includes('0 events'));
   assert.ok(html.includes('—'));
 });
+
+test('event counts format Encoder and KV Conductor roles with the shared role helper', () => {
+  const html = renderToStaticMarkup(
+    createElement(PDHandoffEvents, {
+      metrics: {
+        pd_kv_transfer_failures: {
+          ...metric([]),
+          summaries: [
+            {
+              statistic: 'rate',
+              value: 0.1,
+              sample_count: 1,
+              dimensions: {
+                role: 'encoder',
+                model_instance_name: 'encoder-0'
+              }
+            },
+            {
+              statistic: 'rate',
+              value: 0.2,
+              sample_count: 2,
+              dimensions: {
+                role: 'kv-conductor',
+                model_instance_name: 'conductor-0'
+              }
+            }
+          ]
+        }
+      }
+    })
+  );
+  assert.ok(html.includes('Encoder · encoder-0'));
+  assert.ok(html.includes('KV Conductor · conductor-0'));
+});

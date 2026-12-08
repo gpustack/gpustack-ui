@@ -37,6 +37,13 @@ test('missing gateway samples explain the request population without masking fai
     }),
     'modelMonitoring.state.query_failed'
   );
+  assert.equal(
+    metricStateMessageId({
+      ...unavailable('no_data'),
+      reason: 'histogram_first_bucket_unresolved'
+    }),
+    'modelMonitoring.state.histogram_first_bucket_unresolved'
+  );
 });
 
 test('only explicit unsupported and not-applicable observations can be omitted', () => {

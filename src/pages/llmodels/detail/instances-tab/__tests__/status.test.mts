@@ -320,3 +320,58 @@ test('Prefill and Decode retain ordinary role/model backend inheritance and cust
     'reported-engine 2.0'
   );
 });
+
+test('instance launch image takes precedence over the current custom image setting', () => {
+  model = {
+    roles: [
+      { name: 'router', backend: 'Custom', image_name: 'example/configured:v2' }
+    ]
+  };
+  renderToStaticMarkup(createElement(InstancesTab));
+  const backend = table.columns.find(
+    (column: any) => column.dataIndex === 'backend'
+  );
+  const rendered = (instance: any) =>
+    renderToStaticMarkup(
+      createElement('div', null, backend.render(null, instance))
+    );
+  const actual = rendered({ role: 'router', image_name: 'example/running:v1' });
+  assert.match(actual, /example\/running:v1/);
+  assert.match(actual, /modelMonitoring\.launchImage/);
+  assert.doesNotMatch(actual, /example\/configured:v2/);
+  const configured = rendered({ role: 'router' });
+  assert.match(configured, /Custom \(example\/configured:v2\)/);
+});
+
+test('a running Router reports the backend and image of its bound revision', () => {
+  model = {
+    roles: [
+      {
+        name: 'router',
+        backend: 'next-router',
+        backend_version: '2.0',
+        image_name: 'example/next-router:2.0'
+      }
+    ]
+  };
+  renderToStaticMarkup(createElement(InstancesTab));
+  const backend = table.columns.find(
+    (column: any) => column.dataIndex === 'backend'
+  );
+  const rendered = renderToStaticMarkup(
+    createElement(
+      'div',
+      null,
+      backend.render(null, {
+        role: 'router',
+        pd_revision_id: 17,
+        backend: 'vLLM Router',
+        backend_version: '0.1.17',
+        image_name: 'example/running-router:0.1.17'
+      })
+    )
+  );
+  assert.match(rendered, /Router \(vLLM Router 0\.1\.17\)/);
+  assert.match(rendered, /example\/running-router:0\.1\.17/);
+  assert.doesNotMatch(rendered, /next-router/);
+});

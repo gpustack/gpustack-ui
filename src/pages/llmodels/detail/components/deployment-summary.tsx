@@ -32,6 +32,7 @@ import type { ModelResourceMetrics } from '../config/types';
 import type { DeploymentMetadata } from '../services/deployment-metadata';
 import type { HeaderMetadata } from '../services/header-metadata';
 import type { ResourceSnapshot } from '../services/scoped-resource';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import DeploymentCacheSummary from './deployment-cache-summary';
 
 interface DeploymentSummaryProps {
@@ -41,12 +42,6 @@ interface DeploymentSummaryProps {
   resources: ModelResourceMetrics | null;
   onResources: () => void;
 }
-
-const roleNames: Record<string, string> = {
-  prefill: 'Prefill',
-  decode: 'Decode',
-  router: 'Router'
-};
 
 const statusDotStyles = {
   root: { lineHeight: 'var(--ant-line-height)' },
@@ -106,7 +101,7 @@ export default function DeploymentSummary({
             key={role.name}
             statusValue={{
               status,
-              text: `${roleNames[role.name] || role.name} ${counts?.ready ?? '—'} / ${counts?.desired ?? role.replicas}`
+              text: `${monitoringRoleName(role.name)} ${counts?.ready ?? '—'} / ${counts?.desired ?? role.replicas}`
             }}
             styles={statusDotStyles}
           />

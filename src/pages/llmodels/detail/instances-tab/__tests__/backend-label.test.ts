@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { instanceBackendLabel } from '../backend-label';
+import { instanceBackendDisplay, instanceBackendLabel } from '../backend-label';
 
 test('inheriting router shows Router with effective backend and version', () => {
   const model = {
@@ -305,5 +305,163 @@ test('stale instances do not attach a mismatched declaration image or version', 
       }
     ),
     'vLLM'
+  );
+});
+
+test('worker-reported launch image and bound PD revision router take precedence over configured fields', () => {
+  assert.deepEqual(
+    instanceBackendDisplay(
+      { role: 'router', image_name: 'example/running:v1' },
+      {
+        roles: [
+          {
+            name: 'router',
+            replicas: 1,
+            backend: 'Custom',
+            image_name: 'example/configured:v2'
+          }
+        ]
+      }
+    ),
+    {
+      label: 'Custom',
+      launchImage: 'example/running:v1'
+    }
+  );
+  assert.deepEqual(
+    instanceBackendDisplay(
+      {
+        role: 'router',
+        pd_revision_id: 17,
+        backend: 'vLLM Router',
+        backend_version: '0.1.17',
+        image_name: 'example/running-router:0.1.17'
+      },
+      {
+        roles: [
+          {
+            name: 'router',
+            replicas: 1,
+            backend: 'next-router',
+            backend_version: '2.0',
+            image_name: 'example/next-router:2.0'
+          }
+        ]
+      }
+    ),
+    {
+      label: 'Router (vLLM Router 0.1.17)',
+      launchImage: 'example/running-router:0.1.17'
+    }
+  );
+  assert.deepEqual(
+    instanceBackendDisplay(
+      {
+        role: 'router',
+        backend: 'vLLM',
+        backend_version: '0.33.0',
+        image_name: 'repo/vllm:0.33.0'
+      },
+      {
+        backend: 'vLLM',
+        backend_version: '0.33.0',
+        image_name: 'repo/vllm:old',
+        roles: [{ name: 'router', replicas: 1, backend: null }]
+      }
+    ),
+    {
+      label: 'Router (vLLM 0.33.0)',
+      launchImage: 'repo/vllm:0.33.0'
+    }
+  );
+  assert.equal(
+    instanceBackendLabel(
+      { role: 'router', image_name: 'example/running:v1' },
+      {
+        backend: 'Custom',
+        image_name: 'example/configured:v2',
+        roles: [{ name: 'router', replicas: 1, backend: null }]
+      }
+    ),
+    'Router (example/running:v1)'
+  );
+});
+
+test('kv-conductor never inherits parent model backend, version, or image', () => {
+  const parentModel = {
+    backend: 'vLLM',
+    backend_version: '0.33.0',
+    image_name: 'repo/vllm:0.33.0',
+    roles: [
+      { name: 'prefill', replicas: 1, backend: null },
+      { name: 'decode', replicas: 1, backend: null }
+    ]
+  };
+
+  assert.deepEqual(
+    instanceBackendDisplay({ role: 'kv-conductor' }, parentModel),
+    { label: '—', launchImage: null }
+  );
+  assert.equal(
+    instanceBackendLabel({ role: 'kv-conductor' }, parentModel),
+    '—'
+  );
+  assert.equal(
+    instanceBackendLabel(
+      { role: 'kv-conductor' },
+      {
+        ...parentModel,
+        roles: [
+          ...parentModel.roles,
+          {
+            name: 'kv-conductor',
+            replicas: 1,
+            backend: null,
+            backend_version: null,
+            image_name: null
+          }
+        ]
+      }
+    ),
+    '—'
+  );
+  assert.equal(
+    instanceBackendLabel(
+      { role: 'kv-conductor' },
+      {
+        ...parentModel,
+        roles: [
+          ...parentModel.roles,
+          {
+            name: 'kv-conductor',
+            replicas: 1,
+            image_name: 'repo/kv-conductor:v1'
+          }
+        ]
+      }
+    ),
+    'repo/kv-conductor:v1'
+  );
+  assert.deepEqual(
+    instanceBackendDisplay(
+      {
+        role: 'kv-conductor',
+        backend: 'MindIE-Motor',
+        backend_version: '3.3.0',
+        image_name: 'repo/conductor:3.3.0'
+      },
+      parentModel
+    ),
+    {
+      label: 'MindIE-Motor 3.3.0',
+      launchImage: 'repo/conductor:3.3.0'
+    }
+  );
+  assert.equal(
+    instanceBackendLabel(
+      { role: 'kv-conductor', image_name: 'repo/conductor:run' },
+      parentModel
+    ),
+    'repo/conductor:run'
   );
 });

@@ -1,6 +1,7 @@
 import { request } from '@umijs/max';
 import { FALLBACK_MONITORING_CAPABILITIES } from '../config';
 import type {
+  KVConductorStatus,
   ModelMetrics,
   ModelResourceMetrics,
   MonitoringCapabilities,
@@ -69,6 +70,13 @@ const checkedRange = async <T extends { start: number; end: number }>(
   }
   return result;
 };
+
+export const queryKVConductorStatus = (id: number, signal: AbortSignal) =>
+  request<KVConductorStatus>(`/models/${id}/kv-conductor-status`, {
+    method: 'GET',
+    signal,
+    skipErrorHandler: true
+  });
 
 export const queryMonitoringCapabilities = async (
   id: number,

@@ -60,8 +60,17 @@ const DetailPage = ({
   const intl = useIntl();
   const { canSeeAdmin } = useAccess();
   const data = useMonitoringData(id, tenant, { initialTab: tab, preparing });
+  const changeTabScopeRef = useRef(data.changeTabScope);
+  changeTabScopeRef.current = data.changeTabScope;
+  const syncedTabRef = useRef(tab);
+  useLayoutEffect(() => {
+    if (syncedTabRef.current === tab) return;
+    syncedTabRef.current = tab;
+    changeTabScopeRef.current(tab);
+  }, [tab]);
   const setTab = (next: DetailTab) => {
     if (switching) return;
+    syncedTabRef.current = next;
     data.changeTabScope(next);
     onTabChange(next);
   };
@@ -148,7 +157,7 @@ const DetailPage = ({
     {
       key: 'configuration',
       label: t('configuration'),
-      children: <ConfigurationTab />
+      children: <ConfigurationTab deploymentMetadata={metadata.data} />
     }
   ];
 
@@ -224,15 +233,34 @@ const DetailPage = ({
 const DetailShell = ({
   id,
   tenant,
+  initialTab,
+  onSyncTabParam,
   replaceId
 }: {
   id: number;
   tenant: string;
+  initialTab: DetailTab;
+  onSyncTabParam: (next: DetailTab) => void;
   replaceId: (id: number) => void;
 }) => {
   const intl = useIntl();
   const { message } = App.useApp();
-  const [tab, setTab] = useState<DetailTab>('overview');
+  const [tab, setTab] = useState<DetailTab>(initialTab);
+  const syncedInitialTabRef = useRef<DetailTab>(initialTab);
+  useLayoutEffect(() => {
+    if (syncedInitialTabRef.current === initialTab) return;
+    syncedInitialTabRef.current = initialTab;
+    setTab(initialTab);
+  }, [initialTab]);
+  const handleTabChange = useCallback(
+    (next: DetailTab) => {
+      syncedInitialTabRef.current =
+        next === 'configuration' ? 'configuration' : 'overview';
+      setTab(next);
+      onSyncTabParam(next);
+    },
+    [onSyncTabParam]
+  );
   const [modelLabel, setModelLabel] = useState<ModelLabel | null>(null);
   const [selection, setSelection] = useState<{ from: number; to: number }>();
   if (selection && selection.from !== id) setSelection(undefined);
@@ -309,7 +337,7 @@ const DetailShell = ({
               id={modelId}
               tenant={tenant}
               tab={tab}
-              onTabChange={setTab}
+              onTabChange={handleTabChange}
               onModelLabel={setModelLabel}
               preparing={preparing}
               switching={retaining}
@@ -333,9 +361,29 @@ const ModelDetail = () => {
       key={tenant}
       id={id}
       tenant={tenant}
-      replaceId={(nextId) =>
-        setSearchParams({ id: String(nextId) }, { replace: true })
+      initialTab={
+        params.get('tab') === 'configuration' ? 'configuration' : 'overview'
       }
+      onSyncTabParam={(nextTab) => {
+        const current = params.get('tab');
+        if (nextTab === 'configuration') {
+          if (current === 'configuration') return;
+          const next = new URLSearchParams(params);
+          next.set('tab', 'configuration');
+          setSearchParams(next, { replace: true });
+          return;
+        }
+        if (!params.has('tab')) return;
+        const next = new URLSearchParams(params);
+        next.delete('tab');
+        setSearchParams(next, { replace: true });
+      }}
+      replaceId={(nextId) => {
+        const next = new URLSearchParams(params);
+        next.set('id', String(nextId));
+        if (next.get('tab') !== 'configuration') next.delete('tab');
+        setSearchParams(next, { replace: true });
+      }}
     />
   ) : (
     <Result

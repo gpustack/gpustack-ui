@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { MetricView, ModelMetric } from '../config/types';
 import { useMonitoringExpansion } from '../hooks/use-monitoring-expansion';
 import { canOmitMetric, canOmitMetricGroup } from '../utils/metric-state';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import {
   pdCacheHasObservations,
   type PDCacheFeatures
@@ -60,6 +61,8 @@ export interface PDMonitoringContentProps {
     handoff?: string;
     details?: string;
   };
+  afterPools?: ReactNode;
+  showRouterTiming?: boolean;
   expandedSections?: string[];
   onExpandedSectionsChange?: (keys: string[]) => void;
   expandedDetails?: string[];
@@ -89,6 +92,8 @@ export default function PDMonitoringContent({
   omitUnavailable = false,
   sectionComponent: Section = MonitoringSection,
   sectionIds,
+  afterPools,
+  showRouterTiming = false,
   expandedSections,
   onExpandedSectionsChange,
   expandedDetails,
@@ -128,9 +133,12 @@ export default function PDMonitoringContent({
     intl.formatMessage({ id: `modelMonitoring.pd.${key}` });
   const m = (key: string) =>
     intl.formatMessage({ id: `modelMonitoring.${key}` });
-  const roleLabel = (role: PDRole) =>
-    ({ prefill: 'Prefill', decode: 'Decode', router: 'Router' })[role];
-  const groups = pdObservationGroups(metrics, backend, cacheFeatures);
+  const groups = pdObservationGroups(
+    metrics,
+    backend,
+    cacheFeatures,
+    showRouterTiming
+  );
   const visible = (key: keyof typeof groups) =>
     groups[key].length > 0 &&
     (!omitUnavailable || !canOmitMetricGroup(groups[key], metrics));
@@ -213,13 +221,13 @@ export default function PDMonitoringContent({
         metricKey: key,
         title: ['prefill', 'decode'].includes(key)
           ? title
-          : `${roleLabel(role)} · ${title}`,
+          : `${monitoringRoleName(role)} · ${title}`,
         metric: local(key, role),
         help,
         source:
           role === 'router'
             ? t('routerObservation')
-            : `${roleLabel(role)} · ${t('engineObservation')}`,
+            : `${monitoringRoleName(role)} · ${t('engineObservation')}`,
         extra
       },
       span
@@ -229,14 +237,14 @@ export default function PDMonitoringContent({
     chart({
       key: `${role}-queues`,
       metricKey: 'requests',
-      title: `${roleLabel(role)} · ${m('requestQueues')}`,
+      title: `${monitoringRoleName(role)} · ${m('requestQueues')}`,
       metric: combineMetrics([
         [m('metric.running_requests'), local('running_requests', role)],
         [m('metric.waiting_requests'), local('waiting_requests', role)]
       ]),
       measures: [m('metric.running_requests'), m('metric.waiting_requests')],
       help: t('queuesHelp'),
-      source: `${roleLabel(role)} · ${t('engineObservation')}`
+      source: `${monitoringRoleName(role)} · ${t('engineObservation')}`
     });
   const generationMetrics = (['tpot', 'itl'] as const).filter(
     (key) =>
@@ -279,7 +287,7 @@ export default function PDMonitoringContent({
               .filter(Boolean)
           )
         ]
-          .map((role) => roleLabel(role as PDRole))
+          .map((role) => monitoringRoleName(role!))
           .concat(t('connectorObservation'))
           .join(' · ')
       },
@@ -304,11 +312,11 @@ export default function PDMonitoringContent({
     return chart({
       key: `${role}-request-timing`,
       metricKey: 'pd_request_timing',
-      title: `${roleLabel(role)} · ${t('requestTiming')}`,
+      title: `${monitoringRoleName(role)} · ${t('requestTiming')}`,
       metric: metric || pdUnsupportedMetric('seconds', 'engine_local'),
       measures: components.map(([label]) => label),
       help: t('timingHelp'),
-      source: `${roleLabel(role)} · ${t('engineObservation')}`
+      source: `${monitoringRoleName(role)} · ${t('engineObservation')}`
     });
   };
   const viewControl = showViewControl && (
@@ -369,7 +377,21 @@ export default function PDMonitoringContent({
             )}
             {roleChart('kv_usage', 'decode', m('metric.kv_usage'), t('kvHelp'))}
           </Row>
+          {showRouterTiming &&
+            metrics.router_request_duration &&
+            !canOmitMetric(local('router_request_duration', 'router')) && (
+              <Row gutter={[16, 16]}>
+                {roleChart(
+                  'router_request_duration',
+                  'router',
+                  t('routerDuration'),
+                  t('routerDurationHelp')
+                )}
+              </Row>
+            )}
           <PDRouterMembers
+            inflight={metrics.router_endpoint_inflight}
+            load={metrics.router_endpoint_load}
             metric={metrics.router_health}
             instances={instances}
             omitUnavailable={omitUnavailable}
@@ -405,6 +427,8 @@ export default function PDMonitoringContent({
           )}
         </Section>
       )}
+
+      {afterPools}
 
       {visible('service') && (
         <Section
@@ -496,9 +520,9 @@ export default function PDMonitoringContent({
                 return chart({
                   key: `${role}-handoff-backlog`,
                   metricKey: 'pd_handoff_backlog',
-                  title: `${roleLabel(role)} · ${t('handoffBacklog')}`,
+                  title: `${monitoringRoleName(role)} · ${t('handoffBacklog')}`,
                   help: t('handoffQueueHelp'),
-                  source: `${roleLabel(role)} · ${t('engineObservation')}`,
+                  source: `${monitoringRoleName(role)} · ${t('engineObservation')}`,
                   metric: combineMetrics(
                     entries.map(([label, metric]) => [label, metric])
                   ),

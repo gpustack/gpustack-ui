@@ -22,8 +22,9 @@ import useViewInstanceLogs from '../../hooks/use-view-instance-logs';
 import { RequestNotice } from '../components/metric-state';
 import ScopeToolbar from '../components/scope-toolbar';
 import { useDetail } from '../config/context';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import { gpuDeviceLabel, instanceGPUState } from '../utils/resources';
-import { instanceBackendLabel } from './backend-label';
+import { instanceBackendDisplay } from './backend-label';
 const InstancesTab = () => {
   const intl = useIntl();
   const { model, instances, resources, scope, inspectDevice } = useDetail();
@@ -99,7 +100,9 @@ const InstancesTab = () => {
       title: t('role'),
       minWidth: 128,
       render: (value: string) => (
-        <span style={{ whiteSpace: 'nowrap' }}>{value || t('inference')}</span>
+        <span style={{ whiteSpace: 'nowrap' }}>
+          {value ? monitoringRoleName(value) : t('inference')}
+        </span>
       )
     },
     {
@@ -166,11 +169,23 @@ const InstancesTab = () => {
       title: t('backend'),
       minWidth: 180,
       span: 2,
-      render: (_: unknown, instance: ModelInstanceListItem) => (
-        <AutoTooltip ghost>
-          {instanceBackendLabel(instance, model.data)}
-        </AutoTooltip>
-      )
+      render: (_: unknown, instance: ModelInstanceListItem) => {
+        const { label, launchImage } = instanceBackendDisplay(
+          instance,
+          model.data
+        );
+        return launchImage ? (
+          <Flex vertical gap={2} style={{ minWidth: 0, width: '100%' }}>
+            <AutoTooltip ghost>{label}</AutoTooltip>
+            <Typography.Text type="secondary">
+              {t('launchImage')}
+            </Typography.Text>
+            <AutoTooltip ghost>{launchImage}</AutoTooltip>
+          </Flex>
+        ) : (
+          <AutoTooltip ghost>{label}</AutoTooltip>
+        );
+      }
     },
     {
       dataIndex: 'restart_count',

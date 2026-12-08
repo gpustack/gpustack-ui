@@ -93,3 +93,19 @@ test('declared resource minimum permits short inspection without changing missin
       300
     );
 });
+
+test('applying a role patch together with cleared instanceIds preserves the requested role', () => {
+  const roleScoped = applyMonitoringScopePatch(base, {
+    role: 'prefill',
+    instanceIds: []
+  });
+  assert.equal(roleScoped.role, 'prefill');
+  assert.deepEqual(roleScoped.instanceIds, []);
+  assert.equal(roleScoped.deviceId, undefined);
+
+  const instanceScoped = applyMonitoringScopePatch(roleScoped, {
+    instanceIds: [9]
+  });
+  assert.equal(instanceScoped.role, 'all');
+  assert.deepEqual(instanceScoped.instanceIds, [9]);
+});

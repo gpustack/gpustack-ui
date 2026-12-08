@@ -49,11 +49,18 @@ const { default: useReadOnlyRevisions } =
 let history: ReturnType<typeof useReadOnlyRevisions>;
 const frames: { error: unknown; selected: number | null; detail: unknown }[] =
   [];
-const Probe = ({ updatedAt }: { updatedAt: string }) => {
+const Probe = ({
+  updatedAt,
+  savedRevision
+}: {
+  updatedAt: string;
+  savedRevision?: number;
+}) => {
   history = useReadOnlyRevisions({
     id: 7,
     name: 'model',
-    updated_at: updatedAt
+    updated_at: updatedAt,
+    pd_revision_status: { saved_revision: savedRevision }
   } as any);
   frames.push({
     error: history.list?.error,
@@ -67,7 +74,7 @@ const Probe = ({ updatedAt }: { updatedAt: string }) => {
     JSON.stringify(history.detail?.data?.spec)
   );
 };
-let renderModel: (updatedAt: string) => Promise<void>;
+let renderModel: (updatedAt: string, savedRevision?: number) => Promise<void>;
 const mount = async () => {
   listError = null;
   listItems = [revision(3), revision(2)];
@@ -77,13 +84,38 @@ const mount = async () => {
   });
   frames.length = 0;
   const root = createRoot(document.getElementById('root')!);
-  renderModel = (updatedAt) =>
-    act(async () => root.render(createElement(Probe, { updatedAt })));
+  renderModel = (updatedAt, savedRevision) =>
+    act(async () =>
+      root.render(createElement(Probe, { updatedAt, savedRevision }))
+    );
   await renderModel('2026-11-10T10:00:00Z');
   await act(async () => history.select(3));
   assert.ok(document.body.textContent?.includes('private-v3'));
   return () => act(async () => root.unmount());
 };
+
+test('only an authorized saved revision provides the resolved PD plan', async (t) => {
+  t.after(await mount());
+  await act(async () => history.clear());
+  const savedPlan = {
+    roles: { router: { backend_version: '3.3.0' } }
+  };
+  const detailRequests: number[] = [];
+  respondDetail = async (number) => {
+    detailRequests.push(number);
+    return { ...revision(number), spec: {}, plan: savedPlan };
+  };
+  await renderModel('2026-11-10T11:00:00Z', 2);
+  assert.deepEqual(detailRequests, [2]);
+  assert.deepEqual(history.savedPlan, savedPlan);
+  listError = 403;
+  await act(async () => history.reload());
+  assert.equal(history.savedPlan, null);
+  listError = null;
+  await renderModel('2026-11-10T12:00:00Z', 1);
+  assert.deepEqual(detailRequests, [2]);
+  assert.equal(history.savedPlan, null);
+});
 
 for (const status of [401, 403, 404]) {
   test(`an opened revision is synchronously hidden after list ${status} and does not revive on retry`, async (t) => {

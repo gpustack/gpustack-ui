@@ -3,6 +3,7 @@ import { Flex, Typography } from 'antd';
 import type { ModelMetric } from '../config/types';
 import { canOmitMetric } from '../utils/metric-state';
 import { finite } from '../utils/metrics';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import HelpTooltip from './help-tooltip';
 import { MetricNotice, MetricState } from './metric-state';
 
@@ -51,12 +52,7 @@ export default function PDHandoffEvents({
                 const count = finite(summary.sample_count);
                 const dimensions = summary.dimensions;
                 const role = dimensions.role
-                  ? (
-                      { prefill: 'Prefill', decode: 'Decode' } as Record<
-                        string,
-                        string
-                      >
-                    )[dimensions.role] || dimensions.role
+                  ? monitoringRoleName(dimensions.role)
                   : '';
                 const name = [role, dimensions.model_instance_name]
                   .filter(Boolean)

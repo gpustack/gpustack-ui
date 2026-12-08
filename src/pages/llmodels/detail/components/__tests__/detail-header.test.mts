@@ -470,3 +470,24 @@ test('shared header owns exactly one YAML action before serving actions', async 
   await header.render();
   assert.equal(document.querySelectorAll('[data-yaml-model]').length, 1);
 });
+
+test('PD header formats Encoder and KV Conductor role labels via shared helper', async (t) => {
+  const header = await mount({
+    roles: [
+      { name: 'encoder', replicas: 1 },
+      { name: 'prefill', replicas: 1 },
+      { name: 'decode', replicas: 1 },
+      { name: 'kv-conductor', replicas: 1 }
+    ],
+    role_status: {
+      encoder: { desired: 1, ready: 1 },
+      'kv-conductor': { desired: 1, ready: 1 }
+    }
+  });
+  t.after(header.unmount);
+  const texts = [...document.querySelectorAll('[data-status-dot]')].map(
+    (dot) => dot.textContent
+  );
+  assert.ok(texts.includes('Encoder 1 / 1'));
+  assert.ok(texts.includes('KV Conductor 1 / 1'));
+});

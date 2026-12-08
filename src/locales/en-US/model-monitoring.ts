@@ -1,4 +1,49 @@
 export default {
+  'modelMonitoring.actualRunning': 'Actual running',
+  'modelMonitoring.pdNoRunningPlan':
+    'No running PD plan is currently available.',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    'Image-processing requests and stage latencies for the selected time range. Stage percentiles represent separate observations.',
+  'modelMonitoring.encoder.noMetrics':
+    'No Encoder metrics are available for this time range.',
+  'modelMonitoring.metric.encoder_requests': 'Encoding requests',
+  'modelMonitoring.metric.encoder_pending_requests':
+    'Pending encoding requests',
+  'modelMonitoring.metric.encoder_queue_wait': 'Encoder queue wait',
+  'modelMonitoring.metric.encoder_preprocess': 'Image preprocessing',
+  'modelMonitoring.metric.encoder_forward': 'Encoder model forward',
+  'modelMonitoring.metric.encoder_transfer': 'Encoder → Prefill transfer',
+  'modelMonitoring.metric.encoder_e2e': 'Encoder request latency',
+  'modelMonitoring.metric.encoder_cache_hit_rate': 'Image cache hit rate',
+  'modelMonitoring.pd.kvConductorResponsibility':
+    'Indexes KV events from Prefill',
+  'modelMonitoring.pd.routerInflight': 'In-flight requests',
+  'modelMonitoring.pd.dpRank': 'DP rank',
+  'modelMonitoring.pd.routerLoad': 'Load score',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    'Health and Prefill registrations use the latest snapshot. The index trend follows the selected time range.',
+  'modelMonitoring.kvConductor.sampledAt': 'Sample time',
+  'modelMonitoring.kvConductor.registeredPrefills':
+    'Registered Prefill instances',
+  'modelMonitoring.kvConductor.registeredDP': 'Registered DP ranks',
+  'modelMonitoring.kvConductor.indexBlocks': 'Indexed KV blocks',
+  'modelMonitoring.kvConductor.status.stale': 'Stale sample',
+  'modelMonitoring.kvConductor.status.unavailable': 'Sample unavailable',
+  'modelMonitoring.kvConductor.noInstances': 'No KV Conductor instances.',
+  'modelMonitoring.kvConductor.indexHistory': 'KV index size',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    'Number of indexed KV blocks at each sample. Aggregate view sums the available observations across Conductor instances.',
+  'modelMonitoring.kvConductor.publishers': 'Prefill publishers',
+  'modelMonitoring.kvConductor.prefillInstance': 'Prefill instance',
+  'modelMonitoring.kvConductor.eventEndpoint': 'KV event endpoint',
+  'modelMonitoring.kvConductor.registration': 'Registration',
+  'modelMonitoring.kvConductor.registration.registered': 'Registered',
+  'modelMonitoring.kvConductor.registration.unregistered': 'Unregistered',
+  'modelMonitoring.kvConductor.noPublishers':
+    'No Prefill publisher information.',
+  'modelMonitoring.pd.encoderResponsibility': 'Encodes image inputs',
   'modelMonitoring.latencyStatistics': 'Latency statistics',
   'modelMonitoring.latencyStatisticsHelp':
     'Choose one or more statistics for all monitoring latency charts, including instance views. At least one remains selected. Avg-only metrics stay Avg. This changes charts and tables, not the recorded data.',
@@ -11,7 +56,6 @@ export default {
   'modelMonitoring.pd.timingPrefill': 'Prefill stage',
   'modelMonitoring.pd.timingDecode': 'Decode generation',
   'modelMonitoring.pd.timingRequest': 'Local full request',
-  'modelMonitoring.pd.timingStatistic': 'Timing comparison statistic',
   'modelMonitoring.pd.timingHelp':
     'Compare this role’s queueing, processing/generation stage and local full-request timing using the globally selected statistics. Full-request timing covers a larger interval: curves are not additive segments, and percentiles cannot be subtracted to calculate waiting. Unsupported phases are omitted; missing samples are not zero.',
   'modelMonitoring.pd.completionDuration': 'KV transfer completion duration',
@@ -35,6 +79,8 @@ export default {
     'Quantiles exceed the histogram range; an exact curve is unavailable.',
   'modelMonitoring.state.histogram_bounds_unavailable':
     'Some quantile bounds could not be verified. Retry the query.',
+  'modelMonitoring.state.histogram_first_bucket_unresolved':
+    'Quantiles fall within the first histogram bucket; an exact curve is unavailable.',
 
   'modelMonitoring.state.no_gateway_samples':
     'No gateway request samples in the selected interval.',
@@ -163,6 +209,7 @@ export default {
   'modelMonitoring.device': 'GPU device',
   'modelMonitoring.scope': 'Scope',
   'modelMonitoring.source': 'Source',
+  'modelMonitoring.launchImage': 'Launch image',
   'modelMonitoring.backend': 'Backend',
   'modelMonitoring.cluster': 'Cluster',
   'modelMonitoring.deploymentCluster': 'Deployment cluster',
@@ -339,7 +386,6 @@ export default {
   'modelMonitoring.segmentMeasurement': 'Measurement',
   'modelMonitoring.segmentProgress':
     'Duration {seconds}s · phase progress {progress}%',
-  'modelMonitoring.pd.monitoringTitle': 'PD performance and handoff',
   'modelMonitoring.pd.scopeHelp':
     'Read P and D as separate role pools. Service ingress, engine-local timing and connector timing have different boundaries.',
   'modelMonitoring.pd.performance': 'Service experience and role pools',
@@ -354,34 +400,19 @@ export default {
   'modelMonitoring.pd.poolHelp':
     'Compare Router request rate with Prefill input and Decode output throughput, then inspect role-local queues, latency and KV. Latency follows the selected statistics; never add P/D request counts or quantiles.',
   'modelMonitoring.pd.poolView': 'Role pool view',
-  'modelMonitoring.pd.prefillDuration': 'Prefill phase duration',
-  'modelMonitoring.pd.decodeDuration': 'Decode phase duration',
   'modelMonitoring.pd.inputThroughput': 'Input throughput',
   'modelMonitoring.pd.outputThroughput': 'Output throughput',
   'modelMonitoring.pd.input': 'Prefill · Input throughput',
   'modelMonitoring.pd.output': 'Decode · Output throughput',
   'modelMonitoring.pd.pWaiting': 'Prefill · Waiting requests',
   'modelMonitoring.pd.dWaiting': 'Decode · Waiting requests',
-  'modelMonitoring.pd.decodeTPOT': 'Decode · TPOT',
-  'modelMonitoring.pd.stageHelp':
-    'From first scheduling on the P engine to its first locally recorded token. Includes interruptions during prefill, excludes the initial queue, and is not pure GPU compute time or service TTFT.',
-  'modelMonitoring.pd.prefillFallbackHelp':
-    'This backend does not expose a confirmed Prefill phase duration. Show P-side processed prompt tokens per second instead; do not substitute Decode TTFT.',
   'modelMonitoring.pd.queuesHelp':
     'Running and waiting requests on this role only. The same user request can appear on P and D at different points, so do not sum the two pools as client concurrency.',
   'modelMonitoring.pd.kvHelp':
     'Each line is an engine-local KV pool. Compare the busiest pool; do not average away a full engine or sum percentages across P and D.',
   'modelMonitoring.pd.roleDetails': 'Cache observations',
-  'modelMonitoring.pd.localTTFT': 'Engine-local TTFT',
-  'modelMonitoring.pd.localTimingHelp':
-    'Time from this role receiving its request to engine completion, including local waiting and execution. Decode may also wait for Prefill/KV. This is not full client latency; role percentiles cannot be added or subtracted to decompose a request.',
-  'modelMonitoring.pd.queueTimeHelp':
-    'Engine-local queue duration for this role; handoff-specific queues are shown separately.',
-  'modelMonitoring.pd.decodeDurationHelp':
-    'From the first locally recorded token to the last on the D engine. Includes generation interruptions and is not per-token latency.',
   'modelMonitoring.pd.prefixHelp':
     'Engine-local prefix cache lookups and hits. This is not remote KV transfer success.',
-  'modelMonitoring.pd.decodeMetric': 'Decode latency metric',
   'modelMonitoring.pd.poolCurrent': 'Role-local current sample',
   'modelMonitoring.pd.rolePoolHelp':
     'Readiness is deployment state; Router member health is a separate observation.',
@@ -395,19 +426,12 @@ export default {
   'modelMonitoring.pd.handoffHelp':
     'Connector observations describe different phases depending on the PD mode. Observe them separately; timings can overlap and must not be summed into TTFT.',
   'modelMonitoring.pd.bootstrap': 'Bootstrap handshake duration',
-  'modelMonitoring.pd.bootstrapHelp':
-    'D-side bootstrap handshake, not KV payload transmission. Read allocation and transfer queues alongside it.',
   'modelMonitoring.pd.allocation': 'KV receive allocation duration',
-  'modelMonitoring.pd.allocationHelp':
-    'D-side allocation for receiving KV, reported by the engine. It is not transfer bandwidth or Prefill compute time.',
-  'modelMonitoring.pd.handoffDetails':
-    'Connector queues and transfer observations',
   'modelMonitoring.pd.bootstrapQueue': 'Bootstrap waiting requests',
   'modelMonitoring.pd.inflightQueue': 'In-flight handoff requests',
   'modelMonitoring.pd.preallocQueue': 'Preallocation waiting requests',
   'modelMonitoring.pd.handoffQueueHelp':
     'Connector-specific lifecycle queues, separate from general engine waiting requests. The same request may pass through multiple queues; do not add them as unique user requests.',
-  'modelMonitoring.pd.routerDetails': 'Router requests and member health',
   'modelMonitoring.pd.routerRequests': 'Router · Request rate',
   'modelMonitoring.pd.requestRate': 'Request rate',
   'modelMonitoring.pd.routerRequestHelp':
@@ -418,18 +442,10 @@ export default {
   'modelMonitoring.pd.tokenHelp':
     'Prompt tokens are read from P and generated tokens from D. These are engine-processed tokens, not client goodput.',
   'modelMonitoring.pd.transferDuration': 'KV transfer duration',
-  'modelMonitoring.pd.transferHelp':
-    'Native Connector transfer events. NIXL measures from posting until the backend reports completion, including synchronous submission and backend waiting. This is not client TTFT; do not add submission time again.',
   'modelMonitoring.pd.transferPost': 'KV transfer submission duration',
-  'modelMonitoring.pd.transferPostHelp':
-    'The synchronous time to initiate and submit a NIXL transfer. Returning from this call does not imply completed data movement. It is included in total transfer time and must not be added to it.',
   'modelMonitoring.pd.transferQueue': 'KV transfer waiting requests',
   'modelMonitoring.pd.transferSize': 'KV transfer size',
-  'modelMonitoring.pd.transferSizeHelp':
-    'Connector-reported transfer-size distribution. Missing samples mean unavailable observations, not zero-byte transfer.',
   'modelMonitoring.pd.transferSpeed': 'Reported KV transfer speed',
-  'modelMonitoring.pd.transferSpeedHelp':
-    "Use only the connector's reported speed. Do not divide KV bytes by bootstrap or allocation duration to manufacture bandwidth.",
   'modelMonitoring.pd.tpotHelp':
     'Decode-side average time per output token after the first token, recorded per completed request. Use it to assess sustained generation speed; it is not the total Decode-stage duration. Aggregate and instance curves follow the selected statistics; quantiles are never averaged or added.',
   'modelMonitoring.pd.itlHelp':
@@ -443,6 +459,5 @@ export default {
   'modelMonitoring.pd.engineObservation': 'Engine observations',
   'modelMonitoring.pd.routerObservation': 'Router observations',
   'modelMonitoring.pd.connectorObservation': 'Connector observations',
-  'modelMonitoring.pd.serviceObservation': 'Service-ingress observations',
-  'modelMonitoring.pd.handoffQueues': 'Handoff and receive queues'
+  'modelMonitoring.pd.serviceObservation': 'Service-ingress observations'
 };

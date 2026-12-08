@@ -29,10 +29,12 @@ export const orderMonitoringSections = <T extends { key: string }>(
   const order = [
     'llm',
     'pools',
+    'encoder',
     'service',
     'stages',
     'cache',
     'pd',
+    'kv-conductor',
     'gpu',
     'host'
   ];

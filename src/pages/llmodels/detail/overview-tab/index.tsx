@@ -12,6 +12,7 @@ import PerformanceStats from '../components/performance-stats';
 import ResourceTable from '../components/resource-table';
 import { useDetail } from '../config/context';
 import { hasMetricSamples, selectRoleMetric } from '../utils/metrics';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import { pdIngressMetric, pdRoleMetric } from '../utils/pd-metrics';
 import { effectiveRequestRole } from '../utils/request-role';
 import { scopeTimeLabel } from '../utils/time-range';
@@ -28,14 +29,14 @@ const OverviewTab = () => {
   const requestRole = effectiveRequestRole(scope, instances.data || []);
   const ingress = pdIngressMetric(metrics.ingress_ttft);
   const showIngress = hasMetricSamples(ingress);
-  const role = requestRole[0].toUpperCase() + requestRole.slice(1);
+  const role = monitoringRoleName(requestRole);
   const scopeCount = scope.instanceIds.length
     ? intl.formatMessage(
         { id: 'modelMonitoring.instanceCount' },
         { count: scope.instanceIds.length }
       )
     : t('allInstances');
-  const contextNote = `${t('currentScope')}: ${scopeTimeLabel(scope)} · ${pd || scope.role === 'all' ? t('allRoles') : scope.role} · ${pd ? t('allInstances') : scopeCount}. ${t(runtime.data?.history_scope === 'current_instances_with_observed_source_history' ? 'runtimeHistory' : 'historyScope')}`;
+  const contextNote = `${t('currentScope')}: ${scopeTimeLabel(scope)} · ${pd || scope.role === 'all' ? t('allRoles') : monitoringRoleName(scope.role)} · ${pd ? t('allInstances') : scopeCount}. ${t(runtime.data?.history_scope === 'current_instances_with_observed_source_history' ? 'runtimeHistory' : 'historyScope')}`;
   return (
     <Flex vertical gap={16} aria-busy={runtime.loading}>
       {pd && <PDRoleOverview />}
@@ -54,7 +55,9 @@ const OverviewTab = () => {
               : ''}
           </Typography.Text>
           {!pd && scope.role !== 'all' && (
-            <TextAttribute variant="outlined">{scope.role}</TextAttribute>
+            <TextAttribute variant="outlined">
+              {monitoringRoleName(scope.role)}
+            </TextAttribute>
           )}
           {!pd && !!scope.instanceIds.length && (
             <TextAttribute variant="outlined">{scopeCount}</TextAttribute>

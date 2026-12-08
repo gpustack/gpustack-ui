@@ -1,4 +1,48 @@
 export default {
+  'modelMonitoring.actualRunning': 'Çalışan yapılandırma',
+  'modelMonitoring.pdNoRunningPlan':
+    'Şu anda görüntülenebilecek çalışan bir PD planı yok.',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    'Seçilen zaman aralığındaki görüntü işleme isteklerini ve aşama gecikmelerini gösterir. Her aşamanın yüzdelikleri ayrı hesaplanır.',
+  'modelMonitoring.encoder.noMetrics':
+    'Seçilen zaman aralığında Encoder metriği yok.',
+  'modelMonitoring.metric.encoder_requests': 'Kodlama isteği hızı',
+  'modelMonitoring.metric.encoder_pending_requests':
+    'Bekleyen kodlama istekleri',
+  'modelMonitoring.metric.encoder_queue_wait': 'Encoder kuyruk bekleme süresi',
+  'modelMonitoring.metric.encoder_preprocess': 'Görüntü ön işleme süresi',
+  'modelMonitoring.metric.encoder_forward': 'Encoder model hesaplama süresi',
+  'modelMonitoring.metric.encoder_transfer': 'Encoder → Prefill aktarım süresi',
+  'modelMonitoring.metric.encoder_e2e': 'Encoder istek gecikmesi',
+  'modelMonitoring.metric.encoder_cache_hit_rate':
+    'Görüntü önbelleği isabet oranı',
+  'modelMonitoring.pd.kvConductorResponsibility':
+    'Prefill tarafından yayımlanan KV olaylarını dizine ekler',
+  'modelMonitoring.pd.routerInflight': 'İşlemdeki istekler',
+  'modelMonitoring.pd.dpRank': 'DP sırası',
+  'modelMonitoring.pd.routerLoad': 'Yük puanı',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    'Sağlık durumu ve Prefill kayıtları en son anlık görüntüden alınır. Dizin grafiği seçilen zaman aralığını kullanır.',
+  'modelMonitoring.kvConductor.sampledAt': 'Ölçüm zamanı',
+  'modelMonitoring.kvConductor.registeredPrefills': 'Kayıtlı Prefill örnekleri',
+  'modelMonitoring.kvConductor.registeredDP': 'Kayıtlı DP sıraları',
+  'modelMonitoring.kvConductor.indexBlocks': 'Dizine eklenen KV blokları',
+  'modelMonitoring.kvConductor.status.stale': 'Eski ölçüm',
+  'modelMonitoring.kvConductor.status.unavailable': 'Ölçüm kullanılamıyor',
+  'modelMonitoring.kvConductor.noInstances': 'KV Conductor örneği yok.',
+  'modelMonitoring.kvConductor.indexHistory': 'KV dizininin boyutu',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    'Her ölçümde dizine eklenmiş KV bloklarının sayısıdır. Toplu görünüm, Conductor örneklerinden alınan değerleri toplar.',
+  'modelMonitoring.kvConductor.publishers': 'Prefill yayıncıları',
+  'modelMonitoring.kvConductor.prefillInstance': 'Prefill örneği',
+  'modelMonitoring.kvConductor.eventEndpoint': 'KV olay uç noktası',
+  'modelMonitoring.kvConductor.registration': 'Kayıt durumu',
+  'modelMonitoring.kvConductor.registration.registered': 'Kayıtlı',
+  'modelMonitoring.kvConductor.registration.unregistered': 'Kayıtlı değil',
+  'modelMonitoring.kvConductor.noPublishers': 'Prefill yayıncısı bilgisi yok.',
+  'modelMonitoring.pd.encoderResponsibility': 'Görüntü girdilerini kodlar',
   'modelMonitoring.latencyStatistics': 'Gecikme istatistikleri',
   'modelMonitoring.latencyStatisticsHelp':
     'Tüm izleme gecikme grafikleri için bir veya daha fazla istatistik seçin; örnek görünümüne de uygulanır. En az biri seçili kalır. Yalnızca Avg destekleyen ölçümler Avg olarak kalır. Kaydedilen veri değişmez.',
@@ -11,7 +55,6 @@ export default {
   'modelMonitoring.pd.timingPrefill': 'Prefill aşaması',
   'modelMonitoring.pd.timingDecode': 'Decode üretimi',
   'modelMonitoring.pd.timingRequest': 'Yerel tam istek',
-  'modelMonitoring.pd.timingStatistic': 'Süre karşılaştırma istatistiği',
   'modelMonitoring.pd.timingHelp':
     'Aynı rolün kuyruk, işleme/üretim ve yerel tam istek sürelerini aynı istatistikle karşılaştırır. Tam süre daha geniş bir aralıktır; eğriler toplanabilen parçalar değildir ve bekleme için yüzdelikler çıkarılmaz. Desteklenmeyen aşamalar atlanır; eksik örnekler sıfır değildir.',
   'modelMonitoring.pd.completionDuration': 'KV aktarım tamamlanma süresi',
@@ -35,6 +78,8 @@ export default {
     'Yüzdelikler histogram aralığını aşıyor; kesin eğri kullanılamıyor.',
   'modelMonitoring.state.histogram_bounds_unavailable':
     'Bazı yüzdelik sınırları doğrulanamadı. Sorguyu yeniden deneyin.',
+  'modelMonitoring.state.histogram_first_bucket_unresolved':
+    'Yüzdelikler ilk histogram kovasına düşüyor; kesin eğri kullanılamıyor.',
 
   'modelMonitoring.state.no_gateway_samples':
     'Seçilen aralıkta ağ geçidi istek örneği yok.',
@@ -162,6 +207,7 @@ export default {
   'modelMonitoring.device': 'GPU device',
   'modelMonitoring.scope': 'Scope',
   'modelMonitoring.source': 'Source',
+  'modelMonitoring.launchImage': 'Başlatma imajı',
   'modelMonitoring.backend': 'Backend',
   'modelMonitoring.cluster': 'Cluster',
   'modelMonitoring.deploymentCluster': 'Dağıtım kümesi',
@@ -338,7 +384,6 @@ export default {
   'modelMonitoring.segmentMeasurement': 'Ölçüm',
   'modelMonitoring.segmentProgress':
     'Süre {seconds}s · aşama ilerlemesi %{progress}',
-  'modelMonitoring.pd.monitoringTitle': 'PD performansı ve aktarım',
   'modelMonitoring.pd.scopeHelp':
     'P ve D ayrı rol havuzlarıdır. Servis girişi, motor ve bağlayıcı süreleri farklı sınırları ölçer.',
   'modelMonitoring.pd.performance': 'Servis deneyimi ve rol havuzları',
@@ -353,34 +398,19 @@ export default {
   'modelMonitoring.pd.poolHelp':
     'Router istek hızını Prefill girdi ve Decode çıktı aktarımıyla karşılaştırın; ardından her rolün kuyruğunu, gecikmesini ve KV durumunu inceleyin. Gecikme seçilen istatistikleri kullanır; P/D istek sayıları veya yüzdelikler toplanmaz.',
   'modelMonitoring.pd.poolView': 'Rol havuzu görünümü',
-  'modelMonitoring.pd.prefillDuration': 'Prefill aşaması süresi',
-  'modelMonitoring.pd.decodeDuration': 'Decode aşaması süresi',
   'modelMonitoring.pd.inputThroughput': 'Girdi işleme hızı',
   'modelMonitoring.pd.outputThroughput': 'Çıktı işleme hızı',
   'modelMonitoring.pd.input': 'Prefill · Girdi işleme hızı',
   'modelMonitoring.pd.output': 'Decode · Çıktı işleme hızı',
   'modelMonitoring.pd.pWaiting': 'Prefill · Bekleyen istekler',
   'modelMonitoring.pd.dWaiting': 'Decode · Bekleyen istekler',
-  'modelMonitoring.pd.decodeTPOT': 'Decode · TPOT',
-  'modelMonitoring.pd.stageHelp':
-    'P motorunda ilk zamanlamadan ilk yerel token kaydına kadar. Prefill kesintilerini içerir, ilk kuyruk beklemesini dışlar. Saf GPU hesaplama süresi veya servis TTFT değildir.',
-  'modelMonitoring.pd.prefillFallbackHelp':
-    'Bu arka uç doğrulanmış Prefill süresi sağlamaz. Yerine P girdi token hızı gösterilir; Decode TTFT kullanılmaz.',
   'modelMonitoring.pd.queuesHelp':
     'Yalnızca bu roldeki çalışan ve bekleyen istekler. Aynı kullanıcı isteği P ve D üzerinde görülebilir; havuzları istemci eşzamanlılığı olarak toplamayın.',
   'modelMonitoring.pd.kvHelp':
     'Her çizgi bir motorun yerel KV havuzudur. En yoğun havuzu karşılaştırın; dolu motoru ortalamayla gizlemeyin ve P/D yüzdelerini toplamayın.',
   'modelMonitoring.pd.roleDetails': 'Önbellek gözlemleri',
-  'modelMonitoring.pd.localTTFT': 'Motor TTFT',
-  'modelMonitoring.pd.localTimingHelp':
-    'Bu rolün isteği almasından motorun tamamlamasına kadar geçen, bekleme ve yürütmeyi içeren süredir. Decode, Prefill/KV bekliyor olabilir. Tam istemci gecikmesi değildir; rol yüzdelikleri toplanarak veya çıkarılarak istek ayrıştırılamaz.',
-  'modelMonitoring.pd.queueTimeHelp':
-    'Bu rolün motor içi kuyruk süresi; aktarıma özel kuyruklar ayrı gösterilir.',
-  'modelMonitoring.pd.decodeDurationHelp':
-    'D motorundaki ilk yerel tokendan son tokena kadar; üretim kesintilerini içerir ve token başına gecikme değildir.',
   'modelMonitoring.pd.prefixHelp':
     'Motor içi önek önbellek aramaları ve isabetleri; uzak KV aktarım başarısı değildir.',
-  'modelMonitoring.pd.decodeMetric': 'Decode gecikme metriği',
   'modelMonitoring.pd.poolCurrent': 'Rol içi güncel örnek',
   'modelMonitoring.pd.rolePoolHelp':
     'Hazırlık dağıtım durumudur; Router üye sağlığı ayrı bir gözlemdir.',
@@ -393,19 +423,12 @@ export default {
   'modelMonitoring.pd.handoffHelp':
     'Bağlayıcı ölçümleri PD moduna göre farklı aşamalardır. Süreler çakışabilir; TTFT üretmek için toplanmaz.',
   'modelMonitoring.pd.bootstrap': 'Bootstrap el sıkışma süresi',
-  'modelMonitoring.pd.bootstrapHelp':
-    'D tarafı Bootstrap el sıkışmasıdır, KV veri iletim süresi değildir. Ayırma ve aktarım kuyruklarıyla birlikte inceleyin.',
   'modelMonitoring.pd.allocation': 'KV alım ayırma süresi',
-  'modelMonitoring.pd.allocationHelp':
-    'Motorun bildirdiği D tarafı KV alım ayırma süresidir; aktarım bant genişliği veya Prefill hesaplama süresi değildir.',
-  'modelMonitoring.pd.handoffDetails':
-    'Bağlayıcı kuyrukları ve aktarım ölçümleri',
   'modelMonitoring.pd.bootstrapQueue': 'Bootstrap bekleyen istekler',
   'modelMonitoring.pd.inflightQueue': 'Aktarımda işlenen istekler',
   'modelMonitoring.pd.preallocQueue': 'Ön ayırma bekleyen istekler',
   'modelMonitoring.pd.handoffQueueHelp':
     'Genel motor kuyruğundan ayrı bağlayıcı yaşam döngüsü kuyruklarıdır. Aynı istek birden fazla kuyruktan geçebilir; benzersiz istek olarak toplamayın.',
-  'modelMonitoring.pd.routerDetails': 'Router istekleri ve üye sağlığı',
   'modelMonitoring.pd.routerRequests': 'Router · İstek hızı',
   'modelMonitoring.pd.requestRate': 'İstek hızı',
   'modelMonitoring.pd.routerRequestHelp':
@@ -416,18 +439,10 @@ export default {
   'modelMonitoring.pd.tokenHelp':
     'Girdi tokenları P, üretilen tokenlar D üzerinden okunur. Motor işleme hızıdır, istemci yararlı işleme hızı değildir.',
   'modelMonitoring.pd.transferDuration': 'KV aktarım süresi',
-  'modelMonitoring.pd.transferHelp':
-    'Connector aktarım olaylarının yerel süresidir. NIXL, gönderimin başlatılmasından arka ucun tamamlanma bildirimine kadar ölçer; eşzamanlı gönderim ve arka uç beklemesi dahildir. İstemci TTFT değildir; gönderim süresi tekrar eklenmez.',
   'modelMonitoring.pd.transferPost': 'KV aktarım gönderim süresi',
-  'modelMonitoring.pd.transferPostHelp':
-    'NIXL aktarımını başlatıp arka uca gönderme işleminin eşzamanlı süresidir. Çağrının dönmesi veri taşımanın tamamlandığı anlamına gelmez. Toplam aktarım süresine dahildir ve toplamla toplanmaz.',
   'modelMonitoring.pd.transferQueue': 'KV aktarımı bekleyen istekler',
   'modelMonitoring.pd.transferSize': 'KV aktarım boyutu',
-  'modelMonitoring.pd.transferSizeHelp':
-    'Bağlayıcının bildirdiği aktarım boyutu dağılımı. Eksik örnek sıfır bayt aktarım anlamına gelmez.',
   'modelMonitoring.pd.transferSpeed': 'Bildirilen KV aktarım hızı',
-  'modelMonitoring.pd.transferSpeedHelp':
-    'Yalnızca bağlayıcının bildirdiği hız kullanılır. Bant genişliği üretmek için KV baytlarını el sıkışma veya ayırma süresine bölmeyin.',
   'modelMonitoring.pd.tpotHelp':
     'Tamamlanan her Decode isteğinde ilk Token sonrasındaki çıktı Token başına ortalama süredir. Sürekli üretim hızını gösterir; Decode aşamasının toplam süresi değildir. Özet ve örnek eğrileri seçilen istatistikleri kullanır; yüzdelikler ortalanmaz veya toplanmaz.',
   'modelMonitoring.pd.itlHelp':
@@ -441,6 +456,5 @@ export default {
   'modelMonitoring.pd.engineObservation': 'Motor gözlemleri',
   'modelMonitoring.pd.routerObservation': 'Router gözlemleri',
   'modelMonitoring.pd.connectorObservation': 'Connector gözlemleri',
-  'modelMonitoring.pd.serviceObservation': 'Hizmet girişi gözlemleri',
-  'modelMonitoring.pd.handoffQueues': 'Aktarım ve alma kuyrukları'
+  'modelMonitoring.pd.serviceObservation': 'Hizmet girişi gözlemleri'
 };

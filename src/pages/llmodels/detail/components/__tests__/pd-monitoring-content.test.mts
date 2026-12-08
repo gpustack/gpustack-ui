@@ -86,10 +86,34 @@ mock.module(new URL('../help-tooltip.tsx', import.meta.url).href, {
   defaultExport: ({ label, content }: any) =>
     createElement('button', { 'aria-label': label, title: content }, '?')
 });
+let noticeProps: any[] = [];
 mock.module(new URL('../metric-state.tsx', import.meta.url).href, {
   namedExports: {
-    MetricNotice: () => null,
-    MetricState: () => createElement('span', {}, 'No observations')
+    hasMetricNotice: (metric?: any) =>
+      !!metric &&
+      (!!metric.componentWarnings?.length ||
+        ['stale', 'query_error', 'restricted'].includes(metric.status) ||
+        (metric.status === 'available' &&
+          !!metric.reason &&
+          metric.reason !== 'no_samples')),
+    MetricNotice: ({ metric }: any) => {
+      noticeProps.push(metric);
+      return metric?.componentWarnings?.length
+        ? createElement(
+            'div',
+            { 'data-metric-notice': true },
+            metric.componentWarnings
+              .map((warning: any) => `${warning.label}:${warning.status}`)
+              .join(',')
+          )
+        : null;
+    },
+    MetricState: ({ metric }: any) =>
+      createElement(
+        'span',
+        { 'data-metric-state': metric?.status || 'none' },
+        'No observations'
+      )
   }
 });
 const { default: PDMonitoringContent } =
@@ -177,6 +201,7 @@ function render(overrides: Partial<PDMonitoringContentProps> = {}) {
   const specs: PDChartSpec[] = [];
   tableRows = [];
   detailControls = [];
+  noticeProps = [];
   const props: PDMonitoringContentProps = {
     metrics,
     instances,
@@ -1027,4 +1052,47 @@ test('SGLang native unsupported processing phases are omitted without substituti
       )
     );
   }
+});
+
+test('Router duration is scoped to Router and does not replace service experience', () => {
+  const { specs } = render({ showRouterTiming: true });
+  const timing = specs.find(
+    (spec) => spec.key === 'router-router_request_duration'
+  );
+  assert.ok(timing);
+  assert.ok(
+    timing.metric?.series.every((series) => series.dimensions.role === 'router')
+  );
+  assert.ok(!specs.some((spec) => spec.key === 'prefill-ttft'));
+});
+
+test('PDRouterMembers preserves and surfaces query_error and restricted alerts for inflight and load metrics', () => {
+  const unsupported = {
+    ...metric('gauge'),
+    status: 'unsupported' as const,
+    reason: 'metric_not_provided',
+    series: [],
+    summaries: []
+  };
+  const { html } = render({
+    omitUnavailable: true,
+    metrics: {
+      ...metrics,
+      router_health: unsupported,
+      router_endpoint_inflight: {
+        ...unsupported,
+        status: 'query_error',
+        reason: 'query_failed'
+      },
+      router_endpoint_load: {
+        ...unsupported,
+        status: 'restricted',
+        reason: 'resource_not_visible'
+      }
+    }
+  });
+  assert.ok(html.includes('data-router-members'));
+  assert.ok(html.includes('In-flight requests:query_error'));
+  assert.ok(html.includes('Load score:restricted'));
+  assert.ok(html.includes('data-metric-state="query_error"'));
 });

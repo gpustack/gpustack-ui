@@ -78,6 +78,28 @@ export interface ModelMetrics extends MetricsResponse {
   source: 'engine';
   rate_window_seconds: number;
 }
+export interface KVConductorPublisher {
+  upstream_instance_id: number;
+  instance_name: string;
+  dp_rank: number;
+  event_endpoint: string | null;
+  registration: 'registered' | 'unregistered' | 'unknown';
+}
+export interface KVConductorInstanceStatus {
+  instance_id: number;
+  instance_name: string;
+  health: 'healthy' | 'unhealthy' | 'unknown';
+  status: 'available' | 'unavailable' | 'stale';
+  sampled_at: number | null;
+  registered_prefills: number | null;
+  registered_dp: number | null;
+  index_blocks: number | null;
+  publishers: KVConductorPublisher[];
+}
+export interface KVConductorStatus {
+  model_id: number;
+  instances: KVConductorInstanceStatus[];
+}
 export interface MonitoringCapabilities {
   min_query_seconds: number;
   max_query_seconds: number;
@@ -117,7 +139,7 @@ export interface MonitoringScope {
   start?: number;
   end?: number;
   instanceIds: number[];
-  role: 'all' | 'prefill' | 'decode' | 'router';
+  role: 'all' | 'encoder' | 'prefill' | 'decode' | 'router' | 'kv-conductor';
   view: 'aggregate' | 'instances';
   deviceId?: string;
 }

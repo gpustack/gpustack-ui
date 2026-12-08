@@ -46,7 +46,10 @@ export default function ObservationNotes({
     pd_decode_transfer_queue: 'pd.transferQueue',
     router_requests: 'pd.routerRequests',
     router_request_duration: 'pd.routerDuration',
-    router_health: 'routerMembers'
+    router_endpoint_inflight: 'pd.routerInflight',
+    router_endpoint_load: 'pd.routerLoad',
+    router_health: 'routerMembers',
+    kv_conductor_index_blocks: 'kvConductor.indexBlocks'
   };
   const keys = [...new Set(Object.values(groups).flat())].filter((key) =>
     canOmitMetric(metrics[key])

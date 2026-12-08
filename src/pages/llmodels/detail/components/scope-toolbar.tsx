@@ -8,6 +8,11 @@ import dayjs from 'dayjs';
 import { useMemo, type ReactNode } from 'react';
 import { isPDModel } from '../../config';
 import { useDetail } from '../config/context';
+import type { MonitoringScope } from '../config/types';
+import {
+  hasMonitoringRole,
+  monitoringRoleName
+} from '../utils/monitoring-roles';
 import { LatencyStatisticsControl } from './latency-statistics';
 import MonitoringViewControl from './monitoring-view-control';
 import TimeRangeFilter from './time-range-filter';
@@ -58,6 +63,7 @@ const ScopeToolbar = ({
   const {
     model,
     instances,
+    kvConductor,
     scope,
     changeScope,
     runtime,
@@ -67,12 +73,26 @@ const ScopeToolbar = ({
   } = useDetail();
   const t = (key: string) =>
     intl.formatMessage({ id: `modelMonitoring.${key}` });
-  const pairedPools =
-    isPDModel(model.data || {}) && (tab === 'overview' || tab === 'monitoring');
+  const isDashboardRole = (
+    role?: string | null
+  ): role is 'prefill' | 'decode' | 'router' =>
+    role === 'prefill' || role === 'decode' || role === 'router';
+  const pdModel = isPDModel(model.data || {});
+  const pairedPools = pdModel && (tab === 'overview' || tab === 'monitoring');
   const wholeModel = tab === 'monitoring' || pairedPools;
+  const dashboardScope = isDashboardRole(scope.role) ? scope.role : 'all';
+  const selectedInstances = (instances.data || []).filter((instance) =>
+    scope.instanceIds.includes(instance.id)
+  );
+  const selectedUnsupportedOnly =
+    pdModel &&
+    scope.instanceIds.length > 0 &&
+    !selectedInstances.some((instance) => isDashboardRole(instance.role));
+  const dashboardWholeModel =
+    wholeModel || dashboardScope !== scope.role || selectedUnsupportedOnly;
   const refreshed = tab === 'gpu' ? resources : runtime;
-  const refreshing = [model, instances, runtime, resources].some(
-    (state) => state.loading
+  const refreshing = [model, instances, kvConductor, runtime, resources].some(
+    (state) => state?.loading
   );
   const instanceOptions = useMemo(
     () =>
@@ -82,6 +102,16 @@ const ScopeToolbar = ({
       })),
     [instances.data]
   );
+  const roles: MonitoringScope['role'][] = [
+    'all',
+    'prefill',
+    'decode',
+    'router'
+  ];
+  if (hasMonitoringRole('encoder', model.data, instances.data))
+    roles.splice(1, 0, 'encoder');
+  if (hasMonitoringRole('kv-conductor', model.data, instances.data))
+    roles.push('kv-conductor');
   const effectiveSize = embedded
     ? 'middle'
     : componentSize === 'large' || componentSize === 'small'
@@ -137,19 +167,12 @@ const ScopeToolbar = ({
         <BaseSelect
           aria-label={t('role')}
           value={scope.role}
-          options={['all', 'prefill', 'decode', 'router'].map((value) => ({
+          options={roles.map((value) => ({
             value,
-            label:
-              value === 'all'
-                ? t('allRoles')
-                : value === 'prefill'
-                  ? 'Prefill'
-                  : value === 'decode'
-                    ? 'Decode'
-                    : 'Router'
+            label: value === 'all' ? t('allRoles') : monitoringRoleName(value)
           }))}
           onChange={(role) => changeScope({ role })}
-          style={{ minWidth: 110 }}
+          style={{ minWidth: 140 }}
         />
       )}
       {tab === 'monitoring' && showViewControl && (
@@ -202,7 +225,9 @@ const ScopeToolbar = ({
         {showMonitoring && model.data && (
           <Tooltip
             title={
-              isPDModel(model.data) && !wholeModel && scope.instanceIds.length
+              isPDModel(model.data) &&
+              !wholeModel &&
+              (dashboardWholeModel || scope.instanceIds.length)
                 ? t('pdGrafanaScope')
                 : undefined
             }
@@ -221,8 +246,8 @@ const ScopeToolbar = ({
                     ...(scope.start != null && scope.end != null
                       ? { start: scope.start, end: scope.end }
                       : {}),
-                    instanceIds: wholeModel ? [] : scope.instanceIds,
-                    role: wholeModel ? 'all' : scope.role
+                    instanceIds: dashboardWholeModel ? [] : scope.instanceIds,
+                    role: dashboardWholeModel ? 'all' : dashboardScope
                   }
                 )
               }

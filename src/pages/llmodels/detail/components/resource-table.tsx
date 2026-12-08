@@ -12,6 +12,7 @@ import { useState, type CSSProperties } from 'react';
 import { useDetail } from '../config/context';
 import type { ResourceDevice } from '../config/types';
 import { displayCapacityValue, displayMetricValue } from '../utils/metrics';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import { gpuDeviceLabel, sortResourceDevices } from '../utils/resources';
 import HelpTooltip from './help-tooltip';
 import { AvailabilityNotice, RequestNotice } from './metric-state';
@@ -34,7 +35,7 @@ const ResourceTable = ({
   const instanceLabels = (ids: number[]) =>
     ids.map((id) => {
       const instance = instances.data?.find((item) => item.id === id);
-      return `${instance?.name || `#${id}`} · ${instance ? instance.role || t('inference') : t('unknown')}`;
+      return `${instance?.name || `#${id}`} · ${instance ? (instance.role ? monitoringRoleName(instance.role) : t('inference')) : t('unknown')}`;
     });
   const compactText = (value: string, tooltip: string = value) => (
     <Typography.Text
@@ -115,7 +116,9 @@ const ResourceTable = ({
                           {' '}
                           ·{' '}
                           {instance
-                            ? instance.role || t('inference')
+                            ? instance.role
+                              ? monitoringRoleName(instance.role)
+                              : t('inference')
                             : t('unknown')}
                         </Typography.Text>
                       </div>

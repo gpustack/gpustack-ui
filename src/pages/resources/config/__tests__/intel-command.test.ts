@@ -56,26 +56,36 @@ test('Intel Kubernetes env check looks for NFD-labelled Intel GPU nodes, not a R
   assert.ok(!cmd.includes('runtimeclass'));
 });
 
-const runKubernetesEnvCheck = (kubectlOutput: string) =>
+const runKubernetesEnvCheck = (kubectlBody: string) =>
   spawnSync(
     'bash',
     [
       '-c',
-      `kubectl() { printf '%s' '${kubectlOutput}'; }\n${generateKubernetesEnvCommand(GPUDriverMap.INTEL)}`
+      `kubectl() { ${kubectlBody}; }\n${generateKubernetesEnvCommand(GPUDriverMap.INTEL)}`
     ],
     { encoding: 'utf8' }
   );
 
 test('Intel Kubernetes env check passes when a node is labelled as an Intel GPU node', () => {
-  const result = runKubernetesEnvCheck('node/gpu-0');
+  const result = runKubernetesEnvCheck("printf '%s' node/gpu-0");
   assert.equal(result.status, 0);
   assert.ok(result.stdout.includes('GPU nodes found'));
 });
 
 test('Intel Kubernetes env check fails when no node is labelled', () => {
-  const result = runKubernetesEnvCheck('');
+  const result = runKubernetesEnvCheck('true');
   assert.notEqual(result.status, 0);
   assert.ok(result.stdout.includes('Node Feature Discovery'));
+  assert.ok(result.stdout.includes('worker.intel.nodeSelector'));
+});
+
+test('Intel Kubernetes env check tells a kubectl failure from missing labels', () => {
+  const result = runKubernetesEnvCheck(
+    "echo 'error: You must be logged in to the server' >&2; return 1"
+  );
+  assert.notEqual(result.status, 0);
+  assert.ok(result.stdout.includes('check the cluster access'));
+  assert.ok(!result.stdout.includes('Node Feature Discovery'));
 });
 
 test('Intel Docker worker notes include CDI guidance', () => {

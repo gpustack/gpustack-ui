@@ -177,6 +177,9 @@ moduleMock('../hooks/use-no-resource-result.tsx', {
   defaultExport: () => ({})
 });
 moduleMock('../hooks/use-models-columns.tsx', { defaultExport: () => [] });
+moduleMock('../components/recipe-management/use-save-as-recipe.tsx', {
+  defaultExport: () => ({ open: () => {}, drawer: null })
+});
 moduleMock('../instance-view/use-instance-columns.tsx', {
   defaultExport: ({ handleSelect, modelList }: any) => {
     instanceAction = handleSelect;

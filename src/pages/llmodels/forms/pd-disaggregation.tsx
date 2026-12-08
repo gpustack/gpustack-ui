@@ -203,6 +203,12 @@ interface PDDisaggregationProps {
    */
   onModeChange?: (mode: string | null, data?: PDMode) => void;
   /**
+   * The switch's own action, for the toggle mount point: turning PD on or
+   * off from outside the switch, as a recipe applying a group does, takes
+   * the same path as the user's click, notices and stashed fields included.
+   */
+  toggleRef?: React.MutableRefObject<((next: boolean) => Promise<void>) | null>;
+  /**
    * Notices held by the parent form about configuration removed by PD.
    * They arrive as props because the body does not handle the enable action.
    */
@@ -217,6 +223,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     disabledReason,
     onEffectsChange,
     onModeChange,
+    toggleRef,
     variant = 'toggle'
   } = props;
   const intl = useIntl();
@@ -1249,6 +1256,12 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
    * the form in the off state.
    */
   if (variant === 'toggle') {
+    if (toggleRef) {
+      toggleRef.current = (next: boolean) =>
+        handleEnableChange(
+          next ? PDEnableValueMap.Disaggregated : PDEnableValueMap.Off
+        );
+    }
     const toggle = (
       // A row of its own, label left and switch right, like every other
       // full-width field around it. It used to be an inline pair overlaid on

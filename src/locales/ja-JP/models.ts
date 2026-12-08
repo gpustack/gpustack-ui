@@ -463,7 +463,11 @@ export default {
   'models.form.draftModel.placeholder':
     'ドラフトモデルを選択または入力してください',
   'models.form.draftModel.tips':
-    'ローカルパス（例：/path/to/model）を入力するか、Hugging Face または ModelScope のモデル（例：Tengyunw/qwen3_8b_eagle3）を選択できます。システムはメインモデルのソースに基づいて自動的に照合します。',
+    'ローカルパス（例：/path/to/model）を入力するか、Hugging Face または ModelScope のモデル（例：Tengyunw/qwen3_8b_eagle3）を選択できます。システムはメインモデルのソースに基づいて自動的に照合します。メインモデルがローカルパスの場合は、モデルカタログが使うハブを使用します。vLLM の model（--spec-model）、SGLang の --speculative-draft-model-path に対応します。',
+  'models.form.algorithm.tips':
+    'vLLM の method（--spec-method）、SGLang の --speculative-algorithm に対応します。その他のアルゴリズムはバックエンドの名称のまま渡されます（例：dflash）。ドラフトモデルを指定した場合、vLLM はその設定からアルゴリズムを読み取れます。',
+  'models.form.numDraftTokens.tips':
+    'vLLM の num_speculative_tokens（--spec-tokens）、SGLang の --speculative-num-draft-tokens に対応します。空欄の場合はバックエンドが決めます。',
   'models.form.quantization': '量子化',
   'models.form.backend.custom': 'ユーザー定義',
   'models.form.rules.nameWithRoute':
@@ -518,6 +522,8 @@ export default {
   'models.form.lora.rule.duplicate': 'LoRA 名は重複できません',
   // Model catalog source configuration
   'models.catalog.source.title': 'カタログのソース',
+  'models.catalog.source.empty.hint':
+    '独自の URL は公式モデルカタログを完全に置き換えます。ドキュメントに include_platform_entries: true を指定すると、公式の内容に追加されます。',
   'models.catalog.source.official':
     'このリリースに同梱されたカタログに加え、GPUStack が公開するカタログを使用します。',
 

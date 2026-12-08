@@ -14,16 +14,16 @@ import {
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
 import { useEffect, useMemo } from 'react';
+import RecipeEntry from '../components/recipe/recipe-entry';
 import { DeployFormKeyMap, sourceOptions } from '../config';
 import { useFormContext } from '../config/form-context';
 import { ClusterOption, FormData } from '../config/types';
 import styles from '../style/cluster-option.module.less';
 import BackendForm from './backend';
-import CatalogFrom from './catalog';
 import CustomBackend from './custom-backend';
 import LocalPathSource from './local-path-source';
-import ModeField from './mode-field';
 import OnlineSource from './online-source';
+import RecipeConfigField from './recipe-config-field';
 
 interface BasicFormProps {
   /**
@@ -289,8 +289,10 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
           ></SealSelect>
         }
       </Form.Item>
-      <ModeField></ModeField>
-      <CatalogFrom></CatalogFrom>
+      <RecipeConfigField></RecipeConfigField>
+      {/* Offered while a deployment is being created, and not under PD: a
+          recipe configures one engine, and a group's engines live per role. */}
+      {isCreate && !props.pdActive && <RecipeEntry></RecipeEntry>}
       <BackendForm></BackendForm>
       <CustomBackend></CustomBackend>
       {/* 🔴 The PD switch used to sit here, between the backend fields and the

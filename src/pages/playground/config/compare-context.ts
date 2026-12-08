@@ -16,6 +16,7 @@ interface CompareContextProps {
   setSystemMessage?: (message: string) => void;
   setGlobalParams: (value: Record<string, any>) => void;
   setLoadingStatus: (instanceId: symbol, status: boolean) => void;
+  setPendingToolsStatus?: (instanceId: symbol, pending: boolean) => void;
 }
 const CompareContext = React.createContext<CompareContextProps>(
   {} as CompareContextProps

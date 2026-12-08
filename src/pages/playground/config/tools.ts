@@ -417,7 +417,7 @@ export const evaluateMathExpression = (expression: string): number => {
   };
 
   const parseMulDiv = (): number => {
-    let left = parsePower();
+    let left = parseUnary();
     while (true) {
       const token = peek();
       if (
@@ -427,7 +427,7 @@ export const evaluateMathExpression = (expression: string): number => {
         break;
       }
       consume();
-      const right = parsePower();
+      const right = parseUnary();
       if (token.value === '*') {
         left *= right;
       } else if (token.value === '/') {
@@ -441,17 +441,6 @@ export const evaluateMathExpression = (expression: string): number => {
     return left;
   };
 
-  const parsePower = (): number => {
-    const base = parseUnary();
-    const token = peek();
-    if (token?.type === 'op' && token.value === '^') {
-      consume();
-      const exponent = parsePower(); // right-associative
-      return Math.pow(base, exponent);
-    }
-    return base;
-  };
-
   const parseUnary = (): number => {
     const token = peek();
     if (token?.type === 'op' && (token.value === '+' || token.value === '-')) {
@@ -459,7 +448,18 @@ export const evaluateMathExpression = (expression: string): number => {
       const val = parseUnary();
       return token.value === '-' ? -val : val;
     }
-    return parsePrimary();
+    return parsePower();
+  };
+
+  const parsePower = (): number => {
+    const base = parsePrimary();
+    const token = peek();
+    if (token?.type === 'op' && token.value === '^') {
+      consume();
+      const exponent = parseUnary(); // right-associative, supports negative exponents like 2^-3
+      return Math.pow(base, exponent);
+    }
+    return base;
   };
 
   const parsePrimary = (): number => {
@@ -526,8 +526,19 @@ export const evaluateMathExpression = (expression: string): number => {
   if (!Number.isFinite(result)) {
     throw new Error('Result is not a finite number');
   }
-  // Avoid floating point noise like 0.1 + 0.2 = 0.30000000000000004
-  return Number(result.toPrecision(12));
+  if (Number.isInteger(result)) {
+    return result;
+  }
+  // Clean up IEEE-754 floating point noise (e.g. 0.1 + 0.2 -> 0.3) without
+  // truncating meaningful precision on large or repeating decimals.
+  const rounded = Number(result.toPrecision(12));
+  if (
+    Math.abs(rounded - result) <=
+    Number.EPSILON * 64 * Math.max(1, Math.abs(result))
+  ) {
+    return rounded;
+  }
+  return result;
 };
 
 // ============================================================================
@@ -563,8 +574,8 @@ const runMockWeather = (args: Record<string, any>) => {
   const temperature =
     unit === 'fahrenheit' ? Math.round((tempC * 9) / 5 + 32) : tempC;
   const condition = MOCK_WEATHER_CONDITIONS[h % MOCK_WEATHER_CONDITIONS.length];
-  const humidity = 35 + ((h >> 3) % 50); // 35% .. 84%
-  const windKph = 5 + ((h >> 6) % 24); // 5 .. 28 km/h
+  const humidity = 35 + ((h >>> 3) % 50); // 35% .. 84%
+  const windKph = 5 + ((h >>> 6) % 24); // 5 .. 28 km/h
 
   return {
     location,
@@ -882,4 +893,40 @@ export const formatJsonDisplay = (raw?: string): string => {
   } catch {
     return raw;
   }
+};
+
+export const mergeUsageMetrics = (
+  accumulated: Record<string, any> | null,
+  roundUsage: Record<string, any>
+): Record<string, any> => {
+  if (!accumulated) {
+    return { ...roundUsage };
+  }
+
+  const merged: Record<string, any> = {
+    ...accumulated,
+    ...roundUsage,
+    prompt_tokens:
+      (accumulated.prompt_tokens || 0) + (roundUsage.prompt_tokens || 0),
+    completion_tokens:
+      (accumulated.completion_tokens || 0) +
+      (roundUsage.completion_tokens || 0),
+    total_tokens:
+      (accumulated.total_tokens || 0) + (roundUsage.total_tokens || 0)
+  };
+
+  if (accumulated.prompt_tokens_details || roundUsage.prompt_tokens_details) {
+    merged.prompt_tokens_details = {
+      ...accumulated.prompt_tokens_details,
+      ...roundUsage.prompt_tokens_details,
+      cached_tokens:
+        (accumulated.prompt_tokens_details?.cached_tokens || 0) +
+        (roundUsage.prompt_tokens_details?.cached_tokens || 0),
+      created_cache_tokens:
+        (accumulated.prompt_tokens_details?.created_cache_tokens || 0) +
+        (roundUsage.prompt_tokens_details?.created_cache_tokens || 0)
+    };
+  }
+
+  return merged;
 };

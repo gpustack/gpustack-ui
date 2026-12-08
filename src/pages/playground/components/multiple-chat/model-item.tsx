@@ -61,6 +61,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     globalParams,
     setGlobalParams,
     setLoadingStatus,
+    setPendingToolsStatus,
     handleDeleteModel,
     handleApplySystemChangeToAll,
     modelFullList,
@@ -88,8 +89,13 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   const intl = useIntl();
   const isApplyToAllModels = useRef(false);
   const [systemMessage, setSystemMessage] = useState<string>('');
-  const [tools, setTools] = useState<PlaygroundToolItem[]>([]);
-  const [toolsEnabled, setToolsEnabled] = useState(false);
+  const [toolsState, setToolsState] = useState<{
+    tools: PlaygroundToolItem[];
+    toolsEnabled: boolean;
+  }>({
+    tools: [],
+    toolsEnabled: false
+  });
   const [show, setShow] = useState(false);
   const scroller = useRef<any>(null);
 
@@ -109,9 +115,9 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   const requestParameters = useMemo(() => {
     return {
       ...parameters,
-      ...buildRequestToolsParams(tools, toolsEnabled)
+      ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
     };
-  }, [parameters, tools, toolsEnabled]);
+  }, [parameters, toolsState]);
 
   const viewCodeContent = useMemo(() => {
     const resultList = systemMessage
@@ -174,27 +180,20 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     if (e.target.checked) {
       setGlobalParams({
         ..._.omit(parameters, 'model'),
-        __toolsConfig: { tools, toolsEnabled }
+        __toolsConfig: toolsState
       });
     }
   };
 
-  const handleToolsChange = (nextTools: PlaygroundToolItem[]) => {
-    setTools(nextTools);
+  const handleToolsStateChange = (nextState: {
+    tools: PlaygroundToolItem[];
+    toolsEnabled: boolean;
+  }) => {
+    setToolsState(nextState);
     if (isApplyToAllModels.current) {
       setGlobalParams({
         ..._.omit(parameters, 'model'),
-        __toolsConfig: { tools: nextTools, toolsEnabled }
-      });
-    }
-  };
-
-  const handleToolsEnabledChange = (nextEnabled: boolean) => {
-    setToolsEnabled(nextEnabled);
-    if (isApplyToAllModels.current) {
-      setGlobalParams({
-        ..._.omit(parameters, 'model'),
-        __toolsConfig: { tools, toolsEnabled: nextEnabled }
+        __toolsConfig: nextState
       });
     }
   };
@@ -208,11 +207,11 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
       if (isApplyToAllModels.current) {
         setGlobalParams({
           ...allValues,
-          __toolsConfig: { tools, toolsEnabled }
+          __toolsConfig: toolsState
         });
       }
     },
-    [parameters, tools, toolsEnabled]
+    [parameters, toolsState]
   );
 
   const handleCloseViewCode = () => {
@@ -272,8 +271,10 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
       ...restGlobalParams
     });
     if (__toolsConfig) {
-      setTools(__toolsConfig.tools);
-      setToolsEnabled(__toolsConfig.toolsEnabled);
+      setToolsState({
+        tools: __toolsConfig.tools,
+        toolsEnabled: __toolsConfig.toolsEnabled
+      });
     }
   }, [globalParams]);
 
@@ -283,6 +284,14 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
       setLoadingStatus(instanceId, false);
     };
   }, [loading]);
+
+  useEffect(() => {
+    const hasPending = Boolean(pendingToolCalls);
+    setPendingToolsStatus?.(instanceId, hasPending);
+    return () => {
+      setPendingToolsStatus?.(instanceId, false);
+    };
+  }, [Boolean(pendingToolCalls)]);
 
   useImperativeHandle(ref, () => {
     return {
@@ -386,10 +395,9 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
                   }
                   extra={
                     <ToolsConfig
-                      tools={tools}
-                      toolsEnabled={toolsEnabled}
-                      onToolsChange={handleToolsChange}
-                      onToolsEnabledChange={handleToolsEnabledChange}
+                      tools={toolsState.tools}
+                      toolsEnabled={toolsState.toolsEnabled}
+                      onChange={handleToolsStateChange}
                     />
                   }
                 />

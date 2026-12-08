@@ -8,6 +8,7 @@ import {
   finalizeToolCalls,
   getPendingToolCalls,
   mergeToolCallDelta,
+  mergeUsageMetrics,
   parseCustomToolJson,
   removeMessageWithToolIntegrity
 } from '../tools';
@@ -18,12 +19,20 @@ test('evaluateMathExpression evaluates arithmetic, precedence, powers, and funct
   assert.equal(evaluateMathExpression('(12.5 + 7.5) * 3'), 60);
   assert.equal(evaluateMathExpression('0.1 + 0.2'), 0.3);
   assert.equal(evaluateMathExpression('2 ^ 3 ^ 2'), 512);
+  assert.equal(evaluateMathExpression('-2 ^ 2'), -4);
+  assert.equal(evaluateMathExpression('(-2) ^ 2'), 4);
+  assert.equal(evaluateMathExpression('2 ^ -3'), 0.125);
+  assert.equal(evaluateMathExpression('-2 ^ 3 ^ 2'), -512);
   assert.equal(evaluateMathExpression('2 ** 10'), 1024);
   assert.equal(evaluateMathExpression('-5 + 12 % 5'), -3);
   assert.equal(evaluateMathExpression('sqrt(144) + pow(2, 3)'), 20);
   assert.equal(evaluateMathExpression('max(3, 9, 2) + min(4, 1)'), 10);
   assert.equal(evaluateMathExpression('round(pi * 100) / 100'), 3.14);
   assert.equal(evaluateMathExpression('1e3 + 2.5e2'), 1250);
+  // Preserves exact large integers & non-noise decimals without truncation
+  assert.equal(evaluateMathExpression('1234567890123'), 1234567890123);
+  assert.equal(evaluateMathExpression('1234567890123 + 0.5'), 1234567890123.5);
+  assert.equal(evaluateMathExpression('1 / 3'), 1 / 3);
 });
 
 test('evaluateMathExpression rejects invalid expressions, division by zero, and code injection', () => {
@@ -93,6 +102,71 @@ test('executeBuiltinTool runs calculator, deterministic mock weather, and curren
   const custom = executeBuiltinTool('my_custom_fn', '{}');
   assert.equal(custom.isBuiltin, false);
   assert.equal(custom.ok, false);
+
+  // Humidity and wind speed must always stay within non-negative bounds
+  // regardless of the hash sign bit (bit 31).
+  const cities = [
+    'Beijing',
+    'San Francisco',
+    'New York',
+    'London',
+    'Paris',
+    'Shanghai',
+    'Sydney',
+    'Berlin',
+    'Seattle',
+    'Singapore'
+  ];
+  for (const city of cities) {
+    const res = JSON.parse(
+      executeBuiltinTool('get_weather', JSON.stringify({ location: city }))
+        .output
+    );
+    assert.ok(
+      res.humidity_percent >= 35 && res.humidity_percent <= 84,
+      `humidity out of range for ${city}: ${res.humidity_percent}`
+    );
+    assert.ok(
+      res.wind_kph >= 5 && res.wind_kph <= 28,
+      `wind out of range for ${city}: ${res.wind_kph}`
+    );
+  }
+});
+
+test('mergeUsageMetrics accumulates token counts across tool rounds while keeping latest rates', () => {
+  const round1 = {
+    prompt_tokens: 100,
+    completion_tokens: 20,
+    total_tokens: 120,
+    tokens_per_second: 40,
+    time_to_first_token_ms: 110,
+    prompt_tokens_details: {
+      cached_tokens: 10,
+      created_cache_tokens: 5
+    }
+  };
+  const round2 = {
+    prompt_tokens: 150,
+    completion_tokens: 35,
+    total_tokens: 185,
+    tokens_per_second: 52,
+    time_to_first_token_ms: 95,
+    prompt_tokens_details: {
+      cached_tokens: 80,
+      created_cache_tokens: 2
+    }
+  };
+
+  const merged = mergeUsageMetrics(mergeUsageMetrics(null, round1), round2);
+  assert.equal(merged.prompt_tokens, 250);
+  assert.equal(merged.completion_tokens, 55);
+  assert.equal(merged.total_tokens, 305);
+  assert.equal(merged.tokens_per_second, 52);
+  assert.equal(merged.time_to_first_token_ms, 95);
+  assert.deepEqual(merged.prompt_tokens_details, {
+    cached_tokens: 90,
+    created_cache_tokens: 7
+  });
 });
 
 test('parseCustomToolJson validates OpenAI format, shorthand format, and rejects invalid schemas', () => {

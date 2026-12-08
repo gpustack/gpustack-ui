@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { mock, test } from 'node:test';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+const { default: monitoringEnglish } = createRequire(import.meta.url)(
+  '@/locales/en-US/model-monitoring'
+) as typeof import('@/locales/en-US/model-monitoring');
 const antd = await import('antd');
 const { useMonitoringExpansion } =
   await import('../../hooks/use-monitoring-expansion');
@@ -26,6 +30,7 @@ mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: passthrough,
     SectionTitle: passthrough,
+    StatusDot: passthrough,
     CardWrapper: passthrough,
     CollapseContainer: ({ title, right, children }: any) =>
       createElement(Fragment, null, title, right, children),
@@ -125,7 +130,11 @@ mock.module(
   {
     defaultExport: (props: any) => {
       pdProps = props;
-      return createElement('div', { 'data-pd-content': true });
+      return createElement(
+        'div',
+        { 'data-pd-content': true },
+        props.afterPools
+      );
     }
   }
 );
@@ -196,6 +205,7 @@ const prepare = (pd = false) => {
       }
     },
     instances: { data: [] },
+    kvConductor: { loading: false, data: null },
     scope: {
       window: '1h',
       instanceIds: [],
@@ -559,4 +569,253 @@ test('PD deployment adopts the same omission policy and navigation as Benchmark 
     metric: absent('no_observations', 'zero_observations')
   });
   assert.equal(chart.props.compactEmpty, true);
+});
+
+test('Encoder monitoring is conditional and plots only Encoder observations', () => {
+  prepare(true);
+  const encoder = metric('seconds', 'encoder');
+  const decode = metric('seconds', 'decode');
+  context.runtime.data.metrics.encoder_queue_wait = {
+    ...encoder,
+    series: [...encoder.series, ...decode.series]
+  };
+  assert.doesNotMatch(
+    renderToStaticMarkup(createElement(MonitoringTab)),
+    /id="model-monitor-encoder"/
+  );
+
+  context.model.data.roles.push({ name: 'encoder', replicas: 1 });
+  context.runtime.data.metrics.encoder_transfer = {
+    ...encoder,
+    status: 'unsupported',
+    series: []
+  };
+  openSections = ['encoder'];
+  const html = renderToStaticMarkup(createElement(MonitoringTab));
+  assert.match(html, /id="model-monitor-encoder"/);
+  const queue = charts.find(
+    (chart) => chart.metricKey === 'encoder_queue_wait'
+  );
+  assert.deepEqual(queue.metric.series, encoder.series);
+  assert.ok(!charts.some((chart) => chart.metricKey === 'encoder_transfer'));
+});
+
+test('a running plan exposes KV Conductor even when it is absent from the editable roles', () => {
+  prepare(true);
+  context.model.data.pd_running_plan = {
+    roles: { router: { backend: 'MindIE-Motor' }, 'kv-conductor': {} }
+  };
+  context.runtime.data.step = 10;
+  context.runtime.data.metrics.kv_conductor_index_blocks = {
+    ...metric('blocks', 'kv-conductor'),
+    measurement_scope: 'kv_conductor_index',
+    series: [
+      {
+        ...metric('blocks', 'kv-conductor').series[0],
+        points: [
+          [110, 4],
+          [130, 8]
+        ]
+      }
+    ]
+  };
+  context.kvConductor.data = {
+    model_id: 1,
+    instances: [
+      {
+        instance_id: 8,
+        instance_name: 'conductor-a',
+        health: 'healthy',
+        status: 'stale',
+        sampled_at: 130,
+        registered_prefills: 1,
+        registered_dp: 2,
+        index_blocks: 8,
+        publishers: [
+          {
+            instance_name: 'prefill-a',
+            upstream_instance_id: 3,
+            dp_rank: 0,
+            event_endpoint: null,
+            registration: 'registered'
+          }
+        ]
+      }
+    ]
+  };
+  context.kvConductor.error = new Error('status request failed');
+  openSections = ['kv-conductor'];
+  const html = renderToStaticMarkup(createElement(MonitoringTab));
+  assert.equal(pdProps.showRouterTiming, false);
+  assert.match(html, /id="model-monitor-kv-conductor"/);
+  assert.match(html, /conductor-a/);
+  const history = charts.find(
+    (chart) => chart.metricKey === 'kv_conductor_index_blocks'
+  );
+  assert.deepEqual(history.metric.series[0].points, [
+    [110, 4],
+    [120, null],
+    [130, 8]
+  ]);
+  const publishers = tables.find((table) => table.rowKey === 'key');
+  assert.equal(publishers.dataSource[0].instance_name, 'prefill-a');
+  const dpRankLabel = publishers.columns.find(
+    (column: any) => column.dataIndex === 'dp_rank'
+  )?.title as keyof typeof monitoringEnglish;
+  assert.equal(monitoringEnglish[dpRankLabel], 'DP rank');
+});
+
+test('non-MindIE-Motor routers enable router timing while KV Conductor sampled_at 0 renders unknown and observation notes localize new metrics', () => {
+  prepare(true);
+  context.model.data.pd_running_plan = {
+    roles: { router: { backend: 'vLLM Router' }, 'kv-conductor': {} }
+  };
+  Object.assign(context.runtime.data.metrics, {
+    router_endpoint_inflight: absent(),
+    router_endpoint_load: absent(),
+    kv_conductor_index_blocks: absent()
+  });
+  context.kvConductor.data = {
+    model_id: 1,
+    instances: [
+      {
+        instance_id: 8,
+        instance_name: 'conductor-zero',
+        health: 'unknown',
+        status: 'unavailable',
+        sampled_at: 0,
+        registered_prefills: null,
+        registered_dp: null,
+        index_blocks: null,
+        publishers: []
+      }
+    ]
+  };
+  openSections = ['kv-conductor'];
+  const html = renderToStaticMarkup(createElement(MonitoringTab));
+  assert.equal(pdProps.showRouterTiming, true);
+  assert.match(html, /modelMonitoring\.unknown/);
+  assert.doesNotMatch(html, /1970/);
+  const notes = popovers.find((props) => props['data-observation-notes']);
+  assert.ok(notes);
+  const content = renderToStaticMarkup(notes.content);
+  assert.match(content, /modelMonitoring\.pd\.routerInflight/);
+  assert.match(content, /modelMonitoring\.pd\.routerLoad/);
+  assert.match(content, /modelMonitoring\.kvConductor\.indexBlocks/);
+  assert.doesNotMatch(
+    content,
+    /modelMonitoring\.metric\.(router_endpoint_inflight|router_endpoint_load|kv_conductor_index_blocks)/
+  );
+});
+
+test('Encoder section never claims metrics are unavailable while runtime metrics are loading or failed', () => {
+  prepare(true);
+  context.model.data.roles.push({ name: 'encoder', replicas: 1 });
+  openSections = ['encoder'];
+
+  context.runtime = { loading: true, data: null, stale: false, error: null };
+  const loadingHtml = renderToStaticMarkup(createElement(MonitoringTab));
+  assert.doesNotMatch(loadingHtml, /id="model-monitor-encoder"/);
+  assert.doesNotMatch(loadingHtml, /aria-controls="model-monitor-encoder"/);
+  assert.doesNotMatch(loadingHtml, /modelMonitoring\.encoder\.noMetrics/);
+
+  context.runtime = {
+    loading: false,
+    data: null,
+    stale: false,
+    error: { response: { status: 500 } }
+  };
+  const errorHtml = renderToStaticMarkup(createElement(MonitoringTab));
+  assert.doesNotMatch(errorHtml, /id="model-monitor-encoder"/);
+  assert.doesNotMatch(errorHtml, /aria-controls="model-monitor-encoder"/);
+  assert.doesNotMatch(errorHtml, /modelMonitoring\.encoder\.noMetrics/);
+});
+
+test('MindIE-Motor router detection is case-insensitive and inspects pd_running_plan.router', () => {
+  prepare(true);
+  context.model.data.pd_running_plan = {
+    roles: { router: { backend: 'mindie-motor' } }
+  };
+  renderToStaticMarkup(createElement(MonitoringTab));
+  assert.equal(pdProps.showRouterTiming, false);
+
+  prepare(true);
+  context.model.data.pd_running_plan = {
+    router: 'MindIE-Motor',
+    roles: {}
+  };
+  renderToStaticMarkup(createElement(MonitoringTab));
+  assert.equal(pdProps.showRouterTiming, false);
+});
+
+test('KVConductorMonitoring tolerates missing publishers, null dp_rank, duplicate publisher keys, and unknown enum values', () => {
+  prepare(true);
+  context.model.data.pd_running_plan = {
+    roles: { router: { backend: 'MindIE-Motor' }, 'kv-conductor': {} }
+  };
+  context.kvConductor.data = {
+    model_id: 1,
+    instances: [
+      {
+        instance_id: 8,
+        instance_name: 'conductor-missing-publishers',
+        health: 'toString' as any,
+        status: 'degraded' as any,
+        sampled_at: null,
+        registered_prefills: null,
+        registered_dp: null,
+        index_blocks: null,
+        publishers: null as any
+      },
+      {
+        instance_id: 9,
+        instance_name: 'conductor-edge-publishers',
+        health: 'unrecognized' as any,
+        status: 'available',
+        sampled_at: 130,
+        registered_prefills: 1,
+        registered_dp: 1,
+        index_blocks: 2,
+        publishers: [
+          {
+            instance_name: 'prefill-a',
+            upstream_instance_id: 3,
+            dp_rank: null as any,
+            event_endpoint: null,
+            registration: 'pending' as any
+          },
+          {
+            instance_name: 'prefill-a',
+            upstream_instance_id: 3,
+            dp_rank: null as any,
+            event_endpoint: 'tcp://10.0.0.1:5555',
+            registration: 'registered'
+          }
+        ]
+      }
+    ]
+  };
+  openSections = ['kv-conductor'];
+  const html = renderToStaticMarkup(createElement(MonitoringTab));
+  assert.doesNotMatch(html, /modelMonitoring\.toString/);
+  assert.doesNotMatch(html, /modelMonitoring\.unrecognized/);
+  assert.doesNotMatch(html, /modelMonitoring\.kvConductor\.status\.degraded/);
+  assert.doesNotMatch(
+    html,
+    /modelMonitoring\.kvConductor\.registration\.pending/
+  );
+  const publishers = tables.find((table) => table.rowKey === 'key');
+  assert.equal(publishers.dataSource.length, 2);
+  assert.notEqual(publishers.dataSource[0].key, publishers.dataSource[1].key);
+  const dpRankCol = publishers.columns.find(
+    (column: any) => column.dataIndex === 'dp_rank'
+  );
+  assert.equal(dpRankCol.render(null), 'modelMonitoring.unknown');
+  assert.equal(dpRankCol.render(undefined), 'modelMonitoring.unknown');
+  const registrationCol = publishers.columns.find(
+    (column: any) => column.dataIndex === 'registration'
+  );
+  assert.doesNotThrow(() =>
+    renderToStaticMarkup(registrationCol.render('pending'))
+  );
 });

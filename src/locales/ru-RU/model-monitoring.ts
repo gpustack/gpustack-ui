@@ -1,4 +1,50 @@
 export default {
+  'modelMonitoring.actualRunning': 'Рабочая конфигурация',
+  'modelMonitoring.pdNoRunningPlan':
+    'Сейчас нет доступного плана работающего PD-развёртывания.',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    'Запросы на обработку изображений и задержки этапов за выбранный период. Перцентили каждого этапа рассчитываются отдельно.',
+  'modelMonitoring.encoder.noMetrics':
+    'За выбранный период нет доступных метрик Encoder.',
+  'modelMonitoring.metric.encoder_requests': 'Частота запросов на кодирование',
+  'modelMonitoring.metric.encoder_pending_requests':
+    'Ожидающие запросы на кодирование',
+  'modelMonitoring.metric.encoder_queue_wait': 'Ожидание в очереди Encoder',
+  'modelMonitoring.metric.encoder_preprocess': 'Предобработка изображений',
+  'modelMonitoring.metric.encoder_forward': 'Вычисления модели Encoder',
+  'modelMonitoring.metric.encoder_transfer': 'Передача Encoder → Prefill',
+  'modelMonitoring.metric.encoder_e2e': 'Задержка запроса Encoder',
+  'modelMonitoring.metric.encoder_cache_hit_rate':
+    'Доля попаданий в кэш изображений',
+  'modelMonitoring.pd.kvConductorResponsibility':
+    'Индексирует события KV от Prefill',
+  'modelMonitoring.pd.routerInflight': 'Активные запросы',
+  'modelMonitoring.pd.dpRank': 'Ранг DP',
+  'modelMonitoring.pd.routerLoad': 'Оценка нагрузки',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    'Состояние и регистрации Prefill берутся из последнего снимка. График индекса использует выбранный период.',
+  'modelMonitoring.kvConductor.sampledAt': 'Время измерения',
+  'modelMonitoring.kvConductor.registeredPrefills':
+    'Зарегистрированные экземпляры Prefill',
+  'modelMonitoring.kvConductor.registeredDP': 'Зарегистрированные ранги DP',
+  'modelMonitoring.kvConductor.indexBlocks': 'Проиндексированные блоки KV',
+  'modelMonitoring.kvConductor.status.stale': 'Данные устарели',
+  'modelMonitoring.kvConductor.status.unavailable': 'Данные недоступны',
+  'modelMonitoring.kvConductor.noInstances': 'Нет экземпляров KV Conductor.',
+  'modelMonitoring.kvConductor.indexHistory': 'Размер индекса KV',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    'Число блоков KV в индексе на момент каждого измерения. Сводный график суммирует доступные значения экземпляров Conductor.',
+  'modelMonitoring.kvConductor.publishers': 'Источники событий Prefill',
+  'modelMonitoring.kvConductor.prefillInstance': 'Экземпляр Prefill',
+  'modelMonitoring.kvConductor.eventEndpoint': 'Адрес событий KV',
+  'modelMonitoring.kvConductor.registration': 'Регистрация',
+  'modelMonitoring.kvConductor.registration.registered': 'Зарегистрирован',
+  'modelMonitoring.kvConductor.registration.unregistered': 'Не зарегистрирован',
+  'modelMonitoring.kvConductor.noPublishers':
+    'Нет данных об источниках событий Prefill.',
+  'modelMonitoring.pd.encoderResponsibility': 'Кодирование входных изображений',
   'modelMonitoring.latencyStatistics': 'Статистика задержки',
   'modelMonitoring.latencyStatisticsHelp':
     'Выберите одну или несколько статистик для всех графиков задержки, включая экземпляры. Хотя бы одна остаётся выбранной. Метрики только со средним сохраняют Avg. Исходные данные не меняются.',
@@ -11,7 +57,6 @@ export default {
   'modelMonitoring.pd.timingPrefill': 'Этап Prefill',
   'modelMonitoring.pd.timingDecode': 'Генерация Decode',
   'modelMonitoring.pd.timingRequest': 'Локальный полный запрос',
-  'modelMonitoring.pd.timingStatistic': 'Статистика сравнения времени',
   'modelMonitoring.pd.timingHelp':
     'Сравнение очереди, обработки/генерации и локального полного запроса одной роли по одинаковой статистике. Полное время охватывает более широкий интервал: кривые нельзя складывать, а квантили — вычитать для расчёта ожидания. Неподдерживаемые этапы пропущены; отсутствие данных не означает ноль.',
   'modelMonitoring.pd.completionDuration': 'Время завершения передачи KV',
@@ -35,6 +80,8 @@ export default {
     'Квантили превышают диапазон гистограммы; точная кривая недоступна.',
   'modelMonitoring.state.histogram_bounds_unavailable':
     'Не удалось проверить границы некоторых квантилей. Повторите запрос.',
+  'modelMonitoring.state.histogram_first_bucket_unresolved':
+    'Квантили попадают в первую корзину гистограммы; точная кривая недоступна.',
 
   'modelMonitoring.state.no_gateway_samples':
     'За выбранный интервал нет образцов запросов шлюза.',
@@ -163,6 +210,7 @@ export default {
   'modelMonitoring.device': 'GPU device',
   'modelMonitoring.scope': 'Scope',
   'modelMonitoring.source': 'Source',
+  'modelMonitoring.launchImage': 'Образ запуска',
   'modelMonitoring.backend': 'Backend',
   'modelMonitoring.cluster': 'Cluster',
   'modelMonitoring.deploymentCluster': 'Кластер развёртывания',
@@ -339,7 +387,6 @@ export default {
   'modelMonitoring.segmentMeasurement': 'Измерение',
   'modelMonitoring.segmentProgress':
     'Длительность {seconds} с · прогресс {progress}%',
-  'modelMonitoring.pd.monitoringTitle': 'Производительность PD и передача',
   'modelMonitoring.pd.scopeHelp':
     'Пулы P и D наблюдаются отдельно. Вход сервиса, движок и коннектор имеют разные границы измерения.',
   'modelMonitoring.pd.performance': 'Качество сервиса и пулы ролей',
@@ -354,34 +401,19 @@ export default {
   'modelMonitoring.pd.poolHelp':
     'Сопоставляйте частоту запросов Router с входной пропускной способностью Prefill и выходной Decode, затем проверяйте очереди, задержку и KV каждой роли. Задержка использует выбранную статистику; не складывайте число запросов P/D или квантили.',
   'modelMonitoring.pd.poolView': 'Вид пулов ролей',
-  'modelMonitoring.pd.prefillDuration': 'Длительность фазы Prefill',
-  'modelMonitoring.pd.decodeDuration': 'Длительность фазы Decode',
   'modelMonitoring.pd.inputThroughput': 'Входная пропускная способность',
   'modelMonitoring.pd.outputThroughput': 'Выходная пропускная способность',
   'modelMonitoring.pd.input': 'Prefill · Входная пропускная способность',
   'modelMonitoring.pd.output': 'Decode · Выходная пропускная способность',
   'modelMonitoring.pd.pWaiting': 'Prefill · Ожидающие запросы',
   'modelMonitoring.pd.dWaiting': 'Decode · Ожидающие запросы',
-  'modelMonitoring.pd.decodeTPOT': 'Decode · TPOT',
-  'modelMonitoring.pd.stageHelp':
-    'От первого планирования в P до первого локально зарегистрированного токена. Включает прерывания Prefill, исключает начальную очередь. Это не чистое время GPU и не TTFT сервиса.',
-  'modelMonitoring.pd.prefillFallbackHelp':
-    'Бэкенд не предоставляет подтверждённую длительность Prefill. Вместо неё показывается скорость обработки входных токенов P, без подстановки TTFT Decode.',
   'modelMonitoring.pd.queuesHelp':
     'Только выполняемые и ожидающие запросы этой роли. Один пользовательский запрос может присутствовать в P и D; сумма пулов не равна клиентской конкурентности.',
   'modelMonitoring.pd.kvHelp':
     'Каждая линия — локальный KV-пул движка. Сравнивайте самый загруженный пул; не скрывайте заполнение средним и не суммируйте проценты P и D.',
   'modelMonitoring.pd.roleDetails': 'Наблюдение кэша',
-  'modelMonitoring.pd.localTTFT': 'TTFT движка',
-  'modelMonitoring.pd.localTimingHelp':
-    'Время от получения запроса этой ролью до завершения движком, включая ожидание и выполнение. Decode также может ждать Prefill/KV. Это не полная клиентская задержка; квантили ролей нельзя складывать или вычитать для разложения запроса.',
-  'modelMonitoring.pd.queueTimeHelp':
-    'Время локальной очереди этой роли; очереди передачи показаны отдельно.',
-  'modelMonitoring.pd.decodeDurationHelp':
-    'От первого до последнего локального токена в D. Включает прерывания генерации; это не задержка на токен.',
   'modelMonitoring.pd.prefixHelp':
     'Попадания при поиске префиксов в локальном кэше; это не успешность удалённой передачи KV.',
-  'modelMonitoring.pd.decodeMetric': 'Метрика задержки Decode',
   'modelMonitoring.pd.poolCurrent': 'Текущая выборка роли',
   'modelMonitoring.pd.rolePoolHelp':
     'Готовность — состояние развёртывания; здоровье участников Router наблюдается отдельно.',
@@ -395,19 +427,13 @@ export default {
   'modelMonitoring.pd.handoffHelp':
     'Границы наблюдений коннектора зависят от режима PD. Интервалы могут пересекаться; их нельзя суммировать в TTFT.',
   'modelMonitoring.pd.bootstrap': 'Длительность рукопожатия Bootstrap',
-  'modelMonitoring.pd.bootstrapHelp':
-    'Рукопожатие Bootstrap на D, не передача данных KV. Сопоставляйте с выделением и очередями передачи.',
   'modelMonitoring.pd.allocation': 'Время выделения для приёма KV',
-  'modelMonitoring.pd.allocationHelp':
-    'Выделение для приёма KV на D по данным движка. Это не полоса передачи и не время вычислений Prefill.',
-  'modelMonitoring.pd.handoffDetails': 'Очереди коннектора и передача',
   'modelMonitoring.pd.bootstrapQueue': 'Запросы в очереди Bootstrap',
   'modelMonitoring.pd.inflightQueue': 'Запросы в процессе передачи',
   'modelMonitoring.pd.preallocQueue':
     'Запросы в очереди предварительного выделения',
   'modelMonitoring.pd.handoffQueueHelp':
     'Очереди жизненного цикла коннектора, отдельно от общей очереди движка. Один запрос может проходить несколько очередей; их нельзя суммировать как уникальные запросы.',
-  'modelMonitoring.pd.routerDetails': 'Запросы Router и здоровье участников',
   'modelMonitoring.pd.routerRequests': 'Router · Частота запросов',
   'modelMonitoring.pd.requestRate': 'Частота запросов',
   'modelMonitoring.pd.routerRequestHelp':
@@ -418,18 +444,10 @@ export default {
   'modelMonitoring.pd.tokenHelp':
     'Входные токены берутся из P, выходные — из D. Это обработка движком, не клиентская полезная пропускная способность.',
   'modelMonitoring.pd.transferDuration': 'Длительность передачи KV',
-  'modelMonitoring.pd.transferHelp':
-    'Время нативных событий передачи Connector. NIXL измеряет от отправки до сообщения бэкенда о завершении, включая синхронную отправку и ожидание бэкенда. Это не клиентский TTFT; время отправки повторно не прибавляется.',
   'modelMonitoring.pd.transferPost': 'Время отправки передачи KV',
-  'modelMonitoring.pd.transferPostHelp':
-    'Синхронное время запуска и отправки передачи NIXL. Возврат вызова не означает завершение перемещения данных. Оно включено в общее время передачи и не суммируется с ним.',
   'modelMonitoring.pd.transferQueue': 'Запросы в очереди передачи KV',
   'modelMonitoring.pd.transferSize': 'Объём передачи KV',
-  'modelMonitoring.pd.transferSizeHelp':
-    'Распределение объёма передачи по данным коннектора. Отсутствие выборок не означает передачу нуля байт.',
   'modelMonitoring.pd.transferSpeed': 'Скорость передачи KV по отчёту',
-  'modelMonitoring.pd.transferSpeedHelp':
-    'Используется только скорость, сообщённая коннектором. Не делите объём KV на время рукопожатия или выделения для вычисления полосы.',
   'modelMonitoring.pd.tpotHelp':
     'Среднее время на выходной токен после первого для каждого завершённого запроса Decode. Показывает устойчивую скорость генерации, а не полную длительность этапа Decode. Агрегированные и поэкземплярные кривые используют выбранную статистику; квантили не усредняются и не складываются.',
   'modelMonitoring.pd.itlHelp':
@@ -443,6 +461,5 @@ export default {
   'modelMonitoring.pd.engineObservation': 'Наблюдения движка',
   'modelMonitoring.pd.routerObservation': 'Наблюдения Router',
   'modelMonitoring.pd.connectorObservation': 'Наблюдения Connector',
-  'modelMonitoring.pd.serviceObservation': 'Наблюдения на входе сервиса',
-  'modelMonitoring.pd.handoffQueues': 'Очереди передачи и приёма'
+  'modelMonitoring.pd.serviceObservation': 'Наблюдения на входе сервиса'
 };

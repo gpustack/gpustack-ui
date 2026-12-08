@@ -89,6 +89,10 @@ mock.module(
   new URL('../components/monitoring-section-card.tsx', import.meta.url).href,
   { defaultExport: () => null }
 );
+mock.module(
+  new URL('../components/kv-conductor-monitoring.tsx', import.meta.url).href,
+  { defaultExport: () => null }
+);
 const { createRoot } = await import('react-dom/client');
 const { default: PDMonitoringTab } =
   await import('../components/pd-monitoring');

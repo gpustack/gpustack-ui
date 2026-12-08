@@ -100,7 +100,7 @@ export const applyMonitoringScopePatch = (
     next.end = undefined;
   }
   if ('role' in patch) next.instanceIds = [];
-  if ('instanceIds' in patch) next.role = 'all';
+  if ('instanceIds' in patch && !('role' in patch)) next.role = 'all';
   if ('role' in patch || 'instanceIds' in patch) next.deviceId = undefined;
   return next;
 };

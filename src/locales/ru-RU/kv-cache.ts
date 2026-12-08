@@ -42,8 +42,6 @@ export default {
     'Селектору соответствуют только {count} Worker; требуется {replicas} реплик store',
   'kvCache.check.store.exceedsFree':
     'Только у {count} подходящих Worker есть {size} GiB свободной памяти; требуется {replicas} реплик',
-  'kvCache.check.store.exceedsTotal':
-    'Только у {count} подходящих Worker общий объём памяти достаточен для размещения реплики store размером {size} GiB; требуется {replicas} реплик',
   'kvCache.check.unsupportedAccel':
     'Из {total} целевых Worker {count} используют ускорители ({backends}), для которых у этой версии нет образа; экземпляры на этих Worker не запустятся',
   'kvCache.check.noCpuImage':

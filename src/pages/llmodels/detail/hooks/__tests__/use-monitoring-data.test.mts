@@ -28,12 +28,15 @@ mock.module(
 );
 let modelRecord: any = { id: 7 };
 let modelPromise: Promise<any> | null = null;
+const queryModelInstancesList = mock.fn(
+  async (_params: any, _options?: any) => ({
+    items: [{ id: 12, name: 'Instance 12' }]
+  })
+);
 mock.module(new URL('../../../apis/index.ts', import.meta.url).href, {
   namedExports: {
     queryModelDetail: async () => modelPromise || modelRecord,
-    queryModelInstancesList: async () => ({
-      items: [{ id: 12, name: 'Instance 12' }]
-    })
+    queryModelInstancesList
   }
 });
 const request = mock.fn(async (path: string, options: any) =>
@@ -213,6 +216,54 @@ test('ordinary monitoring requests every instance while instance and GPU tabs re
     }
     await act(async () => state.changeTabScope('gpu'));
     assert.equal(last('/resource-metrics').instance_ids, '12');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('Conductor status fetches only in Monitoring for a derived running role', async () => {
+  modelRecord = {
+    id: 7,
+    roles: [{ name: 'prefill' }, { name: 'decode' }, { name: 'router' }],
+    pd_running_plan: { roles: { 'kv-conductor': {} } }
+  };
+  request.mock.resetCalls();
+  const root = createRoot(document.getElementById('root')!);
+  const calls = () =>
+    request.mock.calls.filter((call) =>
+      call.arguments[0].endsWith('/kv-conductor-status')
+    );
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.equal(calls().length, 0);
+    await act(async () => state.changeTabScope('monitoring'));
+    assert.equal(calls().length, 1);
+    await act(async () => state.changeScope({ window: '6h' }));
+    assert.equal(
+      calls().length,
+      1,
+      'current status does not follow the historical time range'
+    );
+    modelRecord = { ...modelRecord, pd_running_plan: null };
+    await act(async () => state.refresh());
+    assert.equal(state.kvConductor.data, null);
+    assert.equal(calls().length, 1);
+  } finally {
+    modelRecord = { id: 7 };
+    await act(async () => root.unmount());
+  }
+});
+
+test('queryModelInstancesList receives an AbortSignal and skipErrorHandler: true', async () => {
+  queryModelInstancesList.mock.resetCalls();
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.equal(queryModelInstancesList.mock.callCount(), 1);
+    const [params, options] = queryModelInstancesList.mock.calls[0].arguments;
+    assert.deepEqual(params, { id: 7, page: -1 });
+    assert.equal(options?.skipErrorHandler, true);
+    assert.ok(options?.signal instanceof AbortSignal);
   } finally {
     await act(async () => root.unmount());
   }

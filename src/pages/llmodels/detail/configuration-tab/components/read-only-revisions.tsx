@@ -7,12 +7,17 @@ import dayjs from 'dayjs';
 import { useEffect, useRef } from 'react';
 import type { ListItem } from '../../../config/types';
 import { dumpDeploymentConfig } from '../../../utils/deployment-yaml';
-import useReadOnlyRevisions from '../hooks/use-read-only-revisions';
+import type useReadOnlyRevisions from '../hooks/use-read-only-revisions';
 
-export default function ReadOnlyRevisions({ model }: { model: ListItem }) {
+export default function ReadOnlyRevisions({
+  model,
+  history
+}: {
+  model: ListItem;
+  history: ReturnType<typeof useReadOnlyRevisions>;
+}) {
   const intl = useIntl();
   const { isDarkTheme } = useUserSettings();
-  const history = useReadOnlyRevisions(model);
   const { saveScrollHeight, restoreScrollHeight } = useBodyScroll();
   const drawerOpen = history.selected != null;
   const scrollSavedRef = useRef(false);
@@ -36,6 +41,20 @@ export default function ReadOnlyRevisions({ model }: { model: ListItem }) {
   const latest = history.list?.data?.items[0];
   const pending = !history.list || history.list.loading;
   const unavailable = t('metadataUnavailable');
+  const errorStatus = (
+    history.list?.error as { response?: { status?: number } } | null
+  )?.response?.status;
+  const unavailableReason =
+    !pending && !latest
+      ? intl.formatMessage({
+          id:
+            errorStatus === 401 || errorStatus === 403
+              ? 'models.revisions.readDenied'
+              : history.list?.error
+                ? 'models.revisions.failed'
+                : 'models.revisions.empty'
+        })
+      : null;
   const revisionLabel = (revision: number) =>
     intl.formatMessage({ id: 'models.revisions.target' }, { revision });
   const snapshotYaml = history.detail?.data
@@ -85,6 +104,11 @@ export default function ReadOnlyRevisions({ model }: { model: ListItem }) {
       />
       {history.list?.stale && (
         <Typography.Text type="warning">{t('stale')}</Typography.Text>
+      )}
+      {unavailableReason && (
+        <Typography.Text type="secondary" role="status">
+          {unavailableReason}
+        </Typography.Text>
       )}
       <Flex gap={8} wrap style={{ marginTop: 8 }}>
         <Button

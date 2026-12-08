@@ -58,6 +58,7 @@ const reasonKeys = new Set([
   'incompatible_histogram_buckets',
   'histogram_quantile_out_of_range',
   'histogram_bounds_unavailable',
+  'histogram_first_bucket_unresolved',
   'partial_source_observations'
 ]);
 

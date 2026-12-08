@@ -4,6 +4,7 @@ import type {
   ModelMetric,
   Statistic
 } from '../config/types';
+import { monitoringRoleName } from './monitoring-roles';
 export const INTERVAL_STATISTICS = ['avg', 'p50', 'p95', 'p99'] as const;
 export const finite = (value: number | null | undefined) =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -201,14 +202,7 @@ export const metricDimensionsLabel = (dimensions: Dimensions) => {
   const separateRanks =
     endpoint != null && engine != null && String(endpoint) !== String(engine);
   return uniqueLabel([
-    role
-      ? (
-          { prefill: 'Prefill', decode: 'Decode', router: 'Router' } as Record<
-            string,
-            string
-          >
-        )[role] || role
-      : undefined,
+    role ? monitoringRoleName(role) : undefined,
     dimensions.model_instance_name ||
       (dimensions.model_instance_id != null
         ? `#${dimensions.model_instance_id}`

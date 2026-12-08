@@ -286,3 +286,15 @@ test('headline P99 preserves a trusted quantile lower bound with its unit', () =
   assert.equal(stats[0].value, '> 5,000ms');
   assert.equal(stats[1].value, '> 5,000ms/token');
 });
+
+test('performance summary formats Encoder and KV Conductor role labels consistently', () => {
+  prepare([]);
+  context.instances.data.push(
+    { id: 4, role: 'encoder' },
+    { id: 5, role: 'kv-conductor' }
+  );
+  context.scope.instanceIds = [4];
+  assert.equal(cards()[0].label, 'Encoder · TTFT');
+  context.scope.instanceIds = [5];
+  assert.equal(cards()[0].label, 'KV Conductor · TTFT');
+});

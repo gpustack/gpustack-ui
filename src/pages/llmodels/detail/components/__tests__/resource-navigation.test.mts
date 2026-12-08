@@ -127,12 +127,28 @@ mock.module(
     defaultExport: () => null
   }
 );
+let savedPlan: any;
+mock.module(
+  new URL(
+    '../../configuration-tab/hooks/use-read-only-revisions.ts',
+    import.meta.url
+  ).href,
+  { defaultExport: () => ({ savedPlan }) }
+);
 mock.module(new URL('../../../config/index.ts', import.meta.url).href, {
   namedExports: {
     isPDModel: (model: any) => !!model.roles?.length,
     modelReplicaCounts: () => ({ ready: 2, total: 2 }),
     ModelStateMap: {},
-    ModelStateLabelMap: {}
+    ModelStateLabelMap: {},
+    RoleLabelMap: {
+      encoder: 'models.form.roles.encoder',
+      prefill: 'models.form.roles.prefill',
+      decode: 'models.form.roles.decode',
+      router: 'models.form.roles.router',
+      'kv-conductor': 'models.form.roles.kvConductor'
+    },
+    RoleOrder: ['encoder', 'prefill', 'decode', 'router', 'kv-conductor']
   }
 });
 
@@ -299,7 +315,9 @@ test('resource table retains authorized device rows and renders current zero uti
   const association = table.columns.find(
     (column: any) => column.dataIndex === 'model_instance_ids'
   );
-  assert.ok(renderToStaticMarkup(association.render([7])).includes('decode-a'));
+  const associationHtml = renderToStaticMarkup(association.render([7]));
+  assert.ok(associationHtml.includes('decode-a'));
+  assert.ok(associationHtml.includes('Decode'));
   const actions = table.columns.find(
     (column: any) => column.dataIndex === 'id'
   );
@@ -429,6 +447,70 @@ test('configuration groups actual fields, preserves role parameter inheritance, 
   assert.ok(!html.includes('modelMonitoring.viewYaml'));
 });
 
+test('stopped PD configuration shows the authorized Router identity and only its own parameters', () => {
+  prepare();
+  metadata.data.clusterName = '';
+  Object.assign(context.model.data, {
+    backend: 'vLLM',
+    backend_version: '0.30.0',
+    backend_parameters: ['--engine-only=1'],
+    roles: [
+      { name: 'prefill', backend_parameters: null },
+      { name: 'router', backend: 'MindIE-Motor', backend_parameters: null }
+    ],
+    pd_revision_status: { saved_revision: 2, running_revision: null },
+    pd_running_plan: null
+  });
+  savedPlan = {
+    roles: { router: { backend: 'MindIE-Motor', backend_version: '3.3.0' } }
+  };
+  try {
+    const html = renderToStaticMarkup(
+      createElement(ConfigurationTab, {
+        deploymentMetadata: { ...metadata.data, clusterName: 'Ascend image QA' }
+      })
+    );
+    assert.ok(html.includes('MindIE-Motor 3.3.0'));
+    assert.ok(!html.includes('MindIE-Motor 0.30.0'));
+    assert.equal(html.match(/--engine-only=1/g)?.length, 2);
+    assert.ok(html.includes('Ascend image QA'));
+
+    savedPlan = null;
+    const fallback = renderToStaticMarkup(createElement(ConfigurationTab));
+    assert.ok(fallback.includes('MindIE-Motor'));
+    assert.ok(!fallback.includes('MindIE-Motor 0.30.0'));
+  } finally {
+    savedPlan = null;
+    metadata.data.clusterName = 'Readable cluster';
+  }
+});
+
+test('actual running is a separate card and describes the running plan before the saved configuration', () => {
+  prepare();
+  Object.assign(context.model.data, {
+    disaggregation: { mode: 'vllm-nixl' },
+    pd_revision_status: { running_revision: 2, saved_revision: 3 },
+    pd_running_plan: {
+      mode: 'vllm-nixl',
+      topology: 'pd',
+      router: 'vLLM Router',
+      roles: { router: { image_name: 'example.org/running-router:1' } }
+    }
+  });
+  const html = renderToStaticMarkup(createElement(ConfigurationTab));
+  const actual = html.indexOf('modelMonitoring.actualRunning');
+  const runningImage = html.indexOf('example.org/running-router:1');
+  const modelCard = html.indexOf('modelMonitoring.modelAndBackend');
+  assert.ok(actual >= 0 && runningImage > actual && modelCard > runningImage);
+  assert.equal(html.match(/example\.org\/running-router:1/g)?.length, 1);
+
+  context.model.data.pd_running_plan = null;
+  context.model.data.pd_revision_status.running_revision = null;
+  const stopped = renderToStaticMarkup(createElement(ConfigurationTab));
+  assert.match(stopped, /modelMonitoring\.pdNoRunningPlan/);
+  assert.doesNotMatch(stopped, /example\.org\/running-router:1/);
+});
+
 test('hardware charts show all associated resources without a GPU selector or a host-follow-GPU restriction', () => {
   prepare();
   const host = renderToStaticMarkup(
@@ -554,4 +636,40 @@ test('device drawer restricts all-device history to the clicked opaque identity'
   assert.equal(charts[0].metric.series[0].dimensions.device_id, 'gpu-a');
   assert.equal(charts[0].metric.summaries[0].value, 0);
   assert.equal(charts[0].metric.status, 'available');
+});
+
+test('configuration does not inherit parent backend_version when a role overrides backend and uses unified role labels', () => {
+  prepare();
+  Object.assign(context.model.data, {
+    backend: 'vLLM',
+    backend_version: '0.33.0',
+    roles: [
+      {
+        name: 'encoder',
+        replicas: 1,
+        backend: null,
+        backend_version: null
+      },
+      {
+        name: 'decode',
+        replicas: 2,
+        backend: 'SGLang',
+        backend_version: null
+      },
+      {
+        name: 'kv-conductor',
+        replicas: 1,
+        backend: null,
+        backend_version: null
+      }
+    ]
+  });
+  const html = renderToStaticMarkup(createElement(ConfigurationTab));
+  assert.ok(html.includes('Encoder: 1'));
+  assert.ok(html.includes('Decode: 2'));
+  assert.ok(html.includes('KV Conductor: 1'));
+  assert.ok(html.includes('Encoder · vLLM 0.33.0'));
+  assert.ok(html.includes('Decode · SGLang'));
+  assert.ok(!html.includes('SGLang 0.33.0'));
+  assert.ok(!html.includes('KV Conductor · vLLM'));
 });

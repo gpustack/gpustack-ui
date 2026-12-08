@@ -1,4 +1,44 @@
 export default {
+  'modelMonitoring.actualRunning': '实际运行',
+  'modelMonitoring.pdNoRunningPlan': '当前没有可展示的运行中 PD 计划。',
+  'modelMonitoring.encoder.title': 'Encoder',
+  'modelMonitoring.encoder.help':
+    '查看所选时间范围内 Encoder 的图像处理请求和各阶段耗时。各阶段的分位数独立统计。',
+  'modelMonitoring.encoder.noMetrics':
+    '当前时间范围内没有可用的 Encoder 指标。',
+  'modelMonitoring.metric.encoder_requests': '编码请求速率',
+  'modelMonitoring.metric.encoder_pending_requests': '待处理的编码请求',
+  'modelMonitoring.metric.encoder_queue_wait': 'Encoder 排队耗时',
+  'modelMonitoring.metric.encoder_preprocess': '图像预处理耗时',
+  'modelMonitoring.metric.encoder_forward': 'Encoder 模型计算耗时',
+  'modelMonitoring.metric.encoder_transfer': 'Encoder → Prefill 传输耗时',
+  'modelMonitoring.metric.encoder_e2e': 'Encoder 请求耗时',
+  'modelMonitoring.metric.encoder_cache_hit_rate': '图像缓存命中率',
+  'modelMonitoring.pd.kvConductorResponsibility': '索引 Prefill 发布的 KV 事件',
+  'modelMonitoring.pd.routerInflight': '在途请求',
+  'modelMonitoring.pd.dpRank': 'DP Rank',
+  'modelMonitoring.pd.routerLoad': '负载评分',
+  'modelMonitoring.kvConductor.title': 'KV Conductor',
+  'modelMonitoring.kvConductor.help':
+    '健康状态和 Prefill 注册信息来自最新快照，索引趋势使用所选时间范围。',
+  'modelMonitoring.kvConductor.sampledAt': '采样时间',
+  'modelMonitoring.kvConductor.registeredPrefills': '已注册的 Prefill 实例数',
+  'modelMonitoring.kvConductor.registeredDP': '已注册的 DP Rank 数',
+  'modelMonitoring.kvConductor.indexBlocks': '已索引的 KV 块数',
+  'modelMonitoring.kvConductor.status.stale': '样本已过期',
+  'modelMonitoring.kvConductor.status.unavailable': '样本不可用',
+  'modelMonitoring.kvConductor.noInstances': '暂无 KV Conductor 实例。',
+  'modelMonitoring.kvConductor.indexHistory': 'KV 索引大小',
+  'modelMonitoring.kvConductor.indexHistoryHelp':
+    '各采样时刻已索引的 KV 块数。聚合视图会汇总该时刻各 Conductor 实例的可用观测值。',
+  'modelMonitoring.kvConductor.publishers': 'Prefill 发布源',
+  'modelMonitoring.kvConductor.prefillInstance': 'Prefill 实例',
+  'modelMonitoring.kvConductor.eventEndpoint': 'KV 事件端点',
+  'modelMonitoring.kvConductor.registration': '注册状态',
+  'modelMonitoring.kvConductor.registration.registered': '已注册',
+  'modelMonitoring.kvConductor.registration.unregistered': '未注册',
+  'modelMonitoring.kvConductor.noPublishers': '暂无 Prefill 发布源信息。',
+  'modelMonitoring.pd.encoderResponsibility': '编码图像输入',
   'modelMonitoring.latencyStatistics': '时延统计',
   'modelMonitoring.latencyStatisticsHelp':
     '统一控制监控区内的时延图，可多选，至少保留一项。按实例同样生效；仅支持 Avg 的指标固定显示 Avg。选择只影响曲线与表格展示，不改变原始数据。',
@@ -10,7 +50,6 @@ export default {
   'modelMonitoring.pd.timingPrefill': '输入处理阶段',
   'modelMonitoring.pd.timingDecode': '输出生成阶段',
   'modelMonitoring.pd.timingRequest': '本地完整请求',
-  'modelMonitoring.pd.timingStatistic': '耗时对照统计量',
   'modelMonitoring.pd.timingHelp':
     '对照同一角色的排队、处理／生成阶段、本地完整请求耗时，采用同一统计口径。完整请求覆盖更大范围，各曲线不是可相加的分段，不能用分位数相减推算等待。未支持的阶段曲线不显示，缺少样本不补零。',
   'modelMonitoring.pd.completionDuration': 'KV 传输完成耗时',
@@ -34,6 +73,8 @@ export default {
     '分位数超出采样量程，精确曲线不可用。',
   'modelMonitoring.state.histogram_bounds_unavailable':
     '部分分位数暂时无法验证量程，请重试查询。',
+  'modelMonitoring.state.histogram_first_bucket_unresolved':
+    '分位数落在首个直方图桶内，精确曲线不可用。',
 
   'modelMonitoring.state.no_gateway_samples': '所选时段暂无网关请求样本。',
   'modelMonitoring.state.gateway_bypassed':
@@ -157,6 +198,7 @@ export default {
   'modelMonitoring.device': 'GPU 设备',
   'modelMonitoring.scope': '范围',
   'modelMonitoring.source': '来源',
+  'modelMonitoring.launchImage': '启动镜像',
   'modelMonitoring.backend': '推理后端',
   'modelMonitoring.cluster': '集群',
   'modelMonitoring.deploymentCluster': '所属集群',
@@ -318,7 +360,6 @@ export default {
   'modelMonitoring.segmentLoad': '目标负载',
   'modelMonitoring.segmentMeasurement': '测点',
   'modelMonitoring.segmentProgress': '时长 {seconds} 秒 · 阶段进度 {progress}%',
-  'modelMonitoring.pd.monitoringTitle': 'PD 性能与交接',
   'modelMonitoring.pd.scopeHelp':
     'P 与 D 按角色分别观察。服务入口、引擎本地和连接器的计时边界不同。',
   'modelMonitoring.pd.performance': '服务体验与角色池',
@@ -333,34 +374,19 @@ export default {
   'modelMonitoring.pd.poolHelp':
     '结合 Router 请求速率、P 输入和 D 输出吞吐观察运行状态，再对照各角色队列、时延和 KV。时延按全局所选统计量展示，不相加 P/D 请求数或分位数。',
   'modelMonitoring.pd.poolView': '角色池视图',
-  'modelMonitoring.pd.prefillDuration': 'Prefill 阶段耗时',
-  'modelMonitoring.pd.decodeDuration': 'Decode 阶段耗时',
   'modelMonitoring.pd.inputThroughput': '输入处理吞吐',
   'modelMonitoring.pd.outputThroughput': '输出吞吐',
   'modelMonitoring.pd.input': 'Prefill · 输入吞吐',
   'modelMonitoring.pd.output': 'Decode · 输出吞吐',
   'modelMonitoring.pd.pWaiting': 'Prefill · 等待请求',
   'modelMonitoring.pd.dWaiting': 'Decode · 等待请求',
-  'modelMonitoring.pd.decodeTPOT': 'Decode · TPOT',
-  'modelMonitoring.pd.stageHelp':
-    '从 P 引擎首次调度到引擎记录首个本地 Token，包含 Prefill 中的中断，排除首次调度前的排队。它不是纯 GPU 计算时间，也不是服务 TTFT。',
-  'modelMonitoring.pd.prefillFallbackHelp':
-    '此后端未提供已确认口径的 Prefill 阶段耗时，改为展示 P 侧输入 Token 处理速率，不使用 Decode TTFT 替代。',
   'modelMonitoring.pd.queuesHelp':
     '仅统计此角色的运行与等待请求。同一个用户请求可能先后出现在 P 与 D，不把两个池相加当作客户端并发。',
   'modelMonitoring.pd.kvHelp':
     '每条线对应引擎本地 KV 池。观察压力最高的池，避免平均掩盖已满引擎，不相加 P 与 D 的百分比。',
   'modelMonitoring.pd.roleDetails': '缓存观测',
-  'modelMonitoring.pd.localTTFT': '引擎本地 TTFT',
-  'modelMonitoring.pd.localTimingHelp':
-    '从此角色收到自身请求到引擎处理结束，包含本地等待和执行；D 提前收到请求时也可能在等 P／KV。这不是客户端整条 PD 请求耗时，不能用各角色的分位数相加或相减来分解一次请求。',
-  'modelMonitoring.pd.queueTimeHelp':
-    '此角色的引擎本地排队耗时，交接专用队列单独展示。',
-  'modelMonitoring.pd.decodeDurationHelp':
-    'D 引擎从首个本地 Token 到最后一个 Token 的时间，包含生成中的中断，不是单 Token 延迟。',
   'modelMonitoring.pd.prefixHelp':
     '引擎本地前缀缓存查询与命中，不代表远端 KV 传输成功率。',
-  'modelMonitoring.pd.decodeMetric': 'Decode 时延指标',
   'modelMonitoring.pd.poolCurrent': '角色本地当前采样',
   'modelMonitoring.pd.rolePoolHelp':
     '就绪数量来自部署状态；Router 成员健康是另一项观测。',
@@ -373,18 +399,12 @@ export default {
   'modelMonitoring.pd.handoffHelp':
     '不同 PD 模式的连接器观测覆盖不同阶段。分别观察各项耗时，它们可能重叠，不能相加拼成 TTFT。',
   'modelMonitoring.pd.bootstrap': 'Bootstrap 握手耗时',
-  'modelMonitoring.pd.bootstrapHelp':
-    'D 侧 Bootstrap 握手时间，不是 KV 数据传输耗时，需结合分配和传输等待队列观察。',
   'modelMonitoring.pd.allocation': 'KV 接收分配耗时',
-  'modelMonitoring.pd.allocationHelp':
-    '引擎报告的 D 侧接收 KV 的分配耗时，不是传输带宽或 Prefill 计算时间。',
-  'modelMonitoring.pd.handoffDetails': '连接器队列与传输观测',
   'modelMonitoring.pd.bootstrapQueue': 'Bootstrap 等待请求',
   'modelMonitoring.pd.inflightQueue': '交接处理中请求',
   'modelMonitoring.pd.preallocQueue': '预分配等待请求',
   'modelMonitoring.pd.handoffQueueHelp':
     '连接器生命周期中的专用队列，与普通引擎等待请求分开。同一请求可能经过多个队列，不相加当作独立用户请求数。',
-  'modelMonitoring.pd.routerDetails': 'Router 请求与成员健康',
   'modelMonitoring.pd.routerRequests': 'Router · 请求速率',
   'modelMonitoring.pd.requestRate': '请求速率',
   'modelMonitoring.pd.routerRequestHelp':
@@ -395,18 +415,10 @@ export default {
   'modelMonitoring.pd.tokenHelp':
     '输入 Token 取自 P，生成 Token 取自 D。这是引擎处理 Token，不是客户端有效吞吐。',
   'modelMonitoring.pd.transferDuration': 'KV 传输耗时',
-  'modelMonitoring.pd.transferHelp':
-    '连接器原生传输事件耗时。NIXL 从发起提交计时，直到后端报告完成，包含同步提交及后端等待；不是客户端 TTFT，不能再加上提交耗时。',
   'modelMonitoring.pd.transferPost': 'KV 传输提交耗时',
-  'modelMonitoring.pd.transferPostHelp':
-    'NIXL 同步发起并提交传输请求的耗时；调用返回时数据未必已搬运完成。它包含在传输总耗时内，不能与总耗时相加。',
   'modelMonitoring.pd.transferQueue': 'KV 传输等待请求',
   'modelMonitoring.pd.transferSize': 'KV 传输量',
-  'modelMonitoring.pd.transferSizeHelp':
-    '连接器报告的单次传输量分布。缺少样本表示没有可用观测，不代表零字节传输。',
   'modelMonitoring.pd.transferSpeed': 'KV 传输观测速率',
-  'modelMonitoring.pd.transferSpeedHelp':
-    '仅使用连接器直接报告的速率，不用 KV 字节数除以握手或分配时间来推算带宽。',
   'modelMonitoring.pd.tpotHelp':
     'D 侧每个已完成请求在首 Token 之后，每个输出 Token 的平均耗时，用于观察持续生成速度；不是 Decode 阶段总耗时。汇总与按实例都遵循全局所选统计量，分位数不平均或相加。',
   'modelMonitoring.pd.itlHelp':
@@ -420,6 +432,5 @@ export default {
   'modelMonitoring.pd.engineObservation': '引擎本地观测',
   'modelMonitoring.pd.routerObservation': 'Router 观测',
   'modelMonitoring.pd.connectorObservation': 'Connector 观测',
-  'modelMonitoring.pd.serviceObservation': '服务入口观测',
-  'modelMonitoring.pd.handoffQueues': '交接与接收队列'
+  'modelMonitoring.pd.serviceObservation': '服务入口观测'
 };

@@ -15,6 +15,7 @@ import {
   metricValue,
   selectRoleMetric
 } from '../utils/metrics';
+import { monitoringRoleName } from '../utils/monitoring-roles';
 import { effectiveRequestRole } from '../utils/request-role';
 import HelpTooltip from './help-tooltip';
 import useStyles from './performance-stat-styles';
@@ -37,7 +38,7 @@ const PerformanceStats = () => {
     selectRoleMetric(metrics[key], pd, requestRole);
   const timingKey = scope.latencyMetric;
   const timing = selectRoleMetric(metrics[timingKey], pd, 'decode');
-  const role = requestRole[0].toUpperCase() + requestRole.slice(1);
+  const role = monitoringRoleName(requestRole);
   const kv = (metrics.kv_usage?.summaries || [])
     .filter((item) => finite(item.value) != null)
     .sort((a, b) => b.value! - a.value!)[0];

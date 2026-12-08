@@ -59,7 +59,11 @@ mock.module('antd', {
 });
 mock.module('@umijs/max', {
   namedExports: {
-    useIntl: () => ({ formatMessage: ({ id }: any) => id })
+    useIntl: () => ({
+      formatMessage: ({ id }: any) => id,
+      formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
+        Intl.NumberFormat('en-US', options).format(value)
+    })
   }
 });
 mock.module(new URL('../../../../../config/index.ts', import.meta.url).href, {
@@ -240,3 +244,60 @@ for (const scenario of [
     assert.equal(col, 0);
   });
 }
+
+test('displays zero text tokens and omits incomplete dataset_image fields without NaN or undefined', () => {
+  const incomplete = renderSummary({
+    dataset_name: 'SyntheticImageText',
+    dataset_input_tokens: 0,
+    dataset_output_tokens: 128,
+    dataset_image: {
+      images_per_request: 2
+    },
+    profile: 'Custom'
+  });
+
+  assert.equal(
+    incomplete.querySelector('[data-key="tokenLen"] dd')?.textContent,
+    '0 / 128'
+  );
+  assert.equal(incomplete.querySelector('[data-key="imageShare"]'), null);
+  assert.equal(incomplete.querySelector('[data-key="imageResolution"]'), null);
+  assert.equal(incomplete.querySelector('[data-key="imageFormat"]'), null);
+  assert.equal(
+    incomplete.querySelector('[data-key="imageCount"] dd')?.textContent,
+    '2'
+  );
+  const text = incomplete.body.textContent || '';
+  assert.doesNotMatch(text, /NaN|undefined/);
+
+  const complete = renderSummary({
+    dataset_name: 'SyntheticImageText',
+    dataset_input_tokens: 0,
+    dataset_output_tokens: 0,
+    dataset_image: {
+      image_request_percent: 50,
+      images_per_request: 1,
+      width: 1280,
+      height: 720,
+      format: 'png'
+    },
+    profile: 'Custom'
+  });
+
+  assert.equal(
+    complete.querySelector('[data-key="tokenLen"] dd')?.textContent,
+    '0 / 0'
+  );
+  assert.equal(
+    complete.querySelector('[data-key="imageShare"] dd')?.textContent,
+    '50%'
+  );
+  assert.equal(
+    complete.querySelector('[data-key="imageResolution"] dd')?.textContent,
+    '1280 × 720'
+  );
+  assert.equal(
+    complete.querySelector('[data-key="imageFormat"] dd')?.textContent,
+    'PNG'
+  );
+});

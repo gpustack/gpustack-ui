@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
 import { act, createElement, forwardRef, Fragment, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const empty = () => null;
 let handoff: any = {};
@@ -317,6 +318,46 @@ const renderForm = async (currentData?: any, options: any = {}) => {
   };
 };
 
+test('Benchmark accepts an unclassified serving E/P/D group and an LLM listed after another category', async () => {
+  const visionPD = {
+    ...pdModel,
+    categories: [],
+    roles: [{ name: 'encoder' }, ...pdModel.roles]
+  };
+  const declaredEmbedding = {
+    ...plainModel,
+    categories: ['embedding']
+  };
+  const multiCategoryLLM = {
+    ...sourceModel,
+    id: 33,
+    name: 'multi-category-llm',
+    categories: ['embedding', 'llm']
+  };
+  models = [declaredEmbedding, visionPD, multiCategoryLLM];
+  members = new Map([[multiCategoryLLM.id, instances(multiCategoryLLM)]]);
+  const view = await renderForm();
+  try {
+    expectTarget(visionPD);
+    assert.deepEqual(
+      selectors
+        .get('benchmark.form.target')
+        .options.map(({ id, disabled }: { id: number; disabled: boolean }) => [
+          id,
+          disabled
+        ]),
+      [
+        [declaredEmbedding.id, true],
+        [visionPD.id, false],
+        [multiCategoryLLM.id, false]
+      ]
+    );
+    assert.equal(instanceRequests.mock.callCount(), 0);
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('a PD clone retains its deployment when an ordinary deployment is first', async () => {
   models = [plainModel, pdModel];
   members = new Map([[plainModel.id, instances(plainModel)]]);
@@ -330,6 +371,33 @@ test('a PD clone retains its deployment when an ordinary deployment is first', a
         .options.find((model: any) => model.id === pdModel.id).children,
       []
     );
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('the benchmark picker labels groups with an Encoder as EPD', async () => {
+  const epdModel = {
+    ...pdModel,
+    id: 33,
+    name: 'source-epd',
+    roles: [{ name: 'encoder' }, ...pdModel.roles]
+  };
+  models = [epdModel, pdModel, plainModel];
+  const view = await renderForm();
+  try {
+    const { optionNode, options } = selectors.get('benchmark.form.target');
+    const labels = options.map(
+      (data: any) =>
+        JSDOM.fragment(
+          renderToStaticMarkup(createElement(optionNode, { data }))
+        ).textContent
+    );
+    assert.deepEqual(labels, [
+      'source-epdEPD',
+      'source-pdPD',
+      'ordinary-first'
+    ]);
   } finally {
     await view.unmount();
   }
@@ -384,6 +452,10 @@ const warningVisible = () =>
   !!dom.window.document
     .querySelector('.ant-alert-warning')
     ?.textContent?.includes(warningId);
+const unavailableCloneTargetVisible = () =>
+  dom.window.document.body.textContent?.includes(
+    'benchmark.form.clone.targetUnavailable'
+  );
 
 test('a default multi-endpoint target warns without blocking submission or changing the payload', async () => {
   models = [plainModel];
@@ -629,6 +701,31 @@ test('PD model-level selection does not show the multi-endpoint warning', async 
   }
 });
 
+test('cloning an offline PD target prompts for a replacement and keeps the image workload', async () => {
+  models = [{ ...pdModel, replicas: 0 }];
+  members = new Map();
+  const image = {
+    image_request_percent: 50,
+    images_per_request: 2,
+    format: 'png',
+    width: 128,
+    height: 128
+  };
+  const view = await renderForm({
+    ...source(pdModel),
+    dataset_name: 'SyntheticImageText',
+    dataset_image: image
+  });
+  try {
+    assert.equal(unavailableCloneTargetVisible(), true);
+    await act(async () => expectEmptyTarget());
+    assert.equal(form.getFieldValue('dataset_name'), 'SyntheticImageText');
+    assert.deepEqual(form.getFieldValue('dataset_image'), image);
+  } finally {
+    await view.unmount();
+  }
+});
+
 for (const scenario of [
   'missing model',
   'unavailable model',
@@ -655,6 +752,17 @@ for (const scenario of [
     );
     try {
       await act(async () => expectEmptyTarget());
+      assert.equal(unavailableCloneTargetVisible(), true);
+      await act(async () =>
+        selectors
+          .get('benchmark.form.target')
+          .onChange(
+            [plainModel.name, instances(plainModel)[0].name],
+            [{ id: plainModel.id }, instances(plainModel)[0]]
+          )
+      );
+      expectTarget(plainModel, instances(plainModel)[0]);
+      assert.equal(unavailableCloneTargetVisible(), false);
     } finally {
       await view.unmount();
     }
@@ -773,6 +881,7 @@ test('a missing cloned route stays empty even when another route is available', 
   });
   try {
     assert.ok(!form.getFieldValue('route_name'));
+    assert.equal(unavailableCloneTargetVisible(), true);
     await act(async () => assert.rejects(form.validateFields(['route_name'])));
   } finally {
     await view.unmount();
@@ -1185,6 +1294,73 @@ test('closing the drawer prevents a late model request from selecting a target',
     await act(async () => pending.resolve(clone([pdModel])));
     assert.deepEqual(target(), before);
     assert.deepEqual(selectors.get('benchmark.form.target').options, []);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('image dataset on a text-only model blocks submission without duplicating the unsupported warning', async () => {
+  const textOnlyModel = {
+    ...plainModel,
+    id: 51,
+    name: 'text-only-llm',
+    meta: { input_modalities: ['text'] }
+  };
+  const visionModel = {
+    ...sourceModel,
+    id: 52,
+    name: 'vision-llm',
+    meta: { input_modalities: ['text', 'image'] }
+  };
+  models = [textOnlyModel, visionModel];
+  members = new Map([
+    [textOnlyModel.id, instances(textOnlyModel)],
+    [visionModel.id, instances(visionModel)]
+  ]);
+  const view = await renderForm();
+  const unsupportedCount = () =>
+    (
+      dom.window.document.body.textContent?.match(
+        /benchmark\.form\.image\.targetUnsupported/g
+      ) || []
+    ).length;
+  try {
+    expectTarget(textOnlyModel, instances(textOnlyModel)[0]);
+    await act(async () =>
+      form.setFieldValue('dataset_name', 'SyntheticImageText')
+    );
+    assert.equal(unsupportedCount(), 1);
+    const alert = dom.window.document.querySelector(
+      '.ant-alert-warning'
+    ) as HTMLElement | null;
+    assert.ok(alert);
+    assert.equal(alert.style.marginBottom, '16px');
+
+    await view.submit();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 40)));
+    assert.equal(view.submitted.mock.callCount(), 0);
+    assert.equal(view.rejected.mock.callCount(), 1);
+    assert.deepEqual(form.getFieldError('model_instance'), [
+      'benchmark.form.image.targetUnsupported'
+    ]);
+    assert.equal(unsupportedCount(), 1);
+    assert.equal(dom.window.document.querySelector('.ant-alert-warning'), null);
+
+    const selector = selectors.get('benchmark.form.target');
+    const visionOption = selector.options.find(
+      (model: any) => model.id === visionModel.id
+    );
+    await act(async () =>
+      selector.onChange(
+        [visionModel.name, instances(visionModel)[0].name],
+        [visionOption, instances(visionModel)[0]]
+      )
+    );
+    await act(async () => form.validateFields(['model_instance']));
+    assert.deepEqual(form.getFieldError('model_instance'), []);
+    assert.equal(dom.window.document.querySelector('.ant-alert-warning'), null);
+    await view.submit();
+    assert.equal(view.submitted.mock.callCount(), 1);
   } finally {
     await view.unmount();
   }

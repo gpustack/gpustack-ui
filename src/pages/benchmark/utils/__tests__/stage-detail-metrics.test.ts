@@ -367,3 +367,36 @@ test('empty raw rate distributions do not invalidate measured flat zero rates', 
   assert.equal(rateValue(data, 'requests', 'mean'), 0);
   assert.equal(rateValue(data, 'total', 'mean'), 0);
 });
+
+test('modality latency returns null when request_successful is 0 even if flat zeros are serialized', () => {
+  const zeroSuccess = {
+    request_total: 5,
+    request_successful: 0,
+    request_errored: 5,
+    time_to_first_token_mean: 0,
+    time_to_first_token_p50: 0,
+    time_to_first_token_p95: 0,
+    time_to_first_token_p99: 0,
+    request_latency_mean: 0,
+    request_latency_p50: 0
+  };
+  for (const stat of ['mean', 'p50', 'p95', 'p99'] as const) {
+    assert.equal(
+      metrics.stageLatencyValue(zeroSuccess, 'ttft', stat, true),
+      null
+    );
+    assert.equal(
+      metrics.stageLatencyValue(zeroSuccess, 'latency', stat, true),
+      null
+    );
+  }
+  assert.equal(
+    metrics.stageLatencyValue(
+      { ...zeroSuccess, request_successful: 3, time_to_first_token_p50: 42 },
+      'ttft',
+      'p50',
+      true
+    ),
+    42
+  );
+});

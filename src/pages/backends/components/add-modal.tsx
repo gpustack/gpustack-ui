@@ -19,9 +19,14 @@ import {
   BackendSourceValueMap,
   builtInBackendFields,
   customBackendFields,
-  json2Yaml
+  json2Yaml,
+  yaml2Json
 } from '../config';
-import { FormData, ListItem } from '../config/types';
+import { FormData, ListItem, VersionConfigs } from '../config/types';
+import {
+  backendDefaultVersion,
+  backendVersionFields
+} from '../config/version-fields';
 import BackendForm from '../forms';
 import ImportYAML from './import-yaml';
 
@@ -46,13 +51,14 @@ interface AddModalProps {
   title?: string;
 }
 
-const versionFields = [
-  'image_name',
-  'run_command',
-  'custom_framework',
-  'entrypoint',
-  'env'
-];
+const toVersionMapping = (versions: FormData['version_configs']) =>
+  Object.fromEntries(
+    (versions || []).flatMap((version) =>
+      version.version_no
+        ? [[version.version_no, backendVersionFields(version)]]
+        : []
+    )
+  );
 
 const AddModal: React.FC<AddModalProps> = (props) => {
   const { action, currentData, onClose, onSubmit, onSubmitYaml, open, title } =
@@ -60,10 +66,13 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   const uid = useId();
   const formRef = useRef<any>(null);
   const editorRef = useRef<any>(null);
+  const generatedYaml = useRef<string>();
   const intl = useIntl();
   const [activeKey, setActiveKey] = useState<string>('form');
-  const [yamlContent, setYamlContent] = useState<string>('');
-  const [formContent, setFormContent] = useState<FormData>({} as FormData);
+  const [syncedYamlContent, setSyncedYamlContent] = useState<string | null>(
+    null
+  );
+  const [syncedFormData, setSyncedFormData] = useState<FormData | null>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const { loading, guard, run, release } = useSubmitLock();
 
@@ -81,14 +90,13 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     const data = { ...values };
 
     if (showVersionCustomSuffix) {
-      data.version_configs = Object.entries(data.version_configs || {}).reduce(
-        (acc, [key, value]) => {
-          const version = key.replace(/-custom$/, '');
-          acc[version] = { ...value, backend_source: data.backend_source };
-          return acc;
-        },
-        {} as any
-      );
+      data.version_configs = Object.entries<VersionConfigs>(
+        data.version_configs || {}
+      ).reduce((acc, [key, value]) => {
+        const version = key.replace(/-custom$/, '');
+        acc[version] = { ...value, backend_source: data.backend_source };
+        return acc;
+      }, {} as any);
     }
 
     return data;
@@ -110,103 +118,218 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     });
   };
 
-  const onFinish = async (values: FormData) => {
-    const versionConfigs = values.version_configs?.reduce(
-      (acc: Record<string, any>, curr) => {
-        if (curr.version_no) {
-          acc[curr.version_no] = {
-            ..._.pick(curr, versionFields)
-          };
-        }
-        return acc;
-      },
-      {}
+  const initFormContent = (data: ListItem) => {
+    const values: any = genertateCurrentVersionData(data);
+
+    // custom versions
+    const versionConfigs = Object.keys(values.version_configs || {}).map(
+      (key: string) => ({
+        version_no: key,
+        is_default: showVersionCustomSuffix
+          ? `${key}-custom` === values.default_version
+          : key === values.default_version,
+        ...backendVersionFields(values.version_configs?.[key])
+      })
     );
 
-    const defaultVersion = values.version_configs?.find((v) => v.is_default);
+    // built-in versions
+    const builtInVersions = Object.fromEntries(
+      Object.keys(values.built_in_version_configs || {}).map((key) => [
+        key,
+        {
+          version_no: key,
+          is_default: key === values.default_version,
+          built_in_frameworks:
+            values.built_in_version_configs?.[key]?.built_in_frameworks || [],
+          is_built_in:
+            data.is_built_in &&
+            data.backend_source === BackendSourceValueMap.BUILTIN,
+          ...backendVersionFields(values.built_in_version_configs?.[key])
+        }
+      ])
+    );
+
+    return {
+      ...values,
+      backend_name: (values.backend_name || '').replace(/-custom$/, ''),
+      default_version: values.default_version || undefined,
+      version_configs: versionConfigs,
+      built_in_version_configs: builtInVersions
+    };
+  };
+
+  // built-in backend does not allow to edit default_version
+  const initYamlContent = (values: any) => {
+    const copyValues = structuredClone(values);
+    copyValues.version_configs = _.mapValues(
+      copyValues.version_configs || {},
+      (v: any) => {
+        return _.omit(v, ['built_in_frameworks']);
+      }
+    );
+
+    if (currentData?.is_built_in) {
+      return json2Yaml(_.pick(copyValues, builtInBackendFields));
+    }
+    return json2Yaml(
+      _.pick(copyValues, [...customBackendFields, 'default_version'])
+    );
+  };
+
+  const initialFormData = useMemo<FormData>(
+    () =>
+      open && action === PageAction.EDIT && currentData
+        ? initFormContent(currentData)
+        : ({} as FormData),
+    [open, action, currentData]
+  );
+
+  const initialYaml = useMemo<string>(
+    () =>
+      open && action === PageAction.EDIT && currentData
+        ? initYamlContent(currentData)
+        : '',
+    [open, action, currentData]
+  );
+
+  const formContent = syncedFormData ?? initialFormData;
+  const yamlContent = syncedYamlContent ?? initialYaml;
+
+  const getPreservedBuiltInFields = (draft: FormData) => {
+    if (
+      action !== PageAction.EDIT ||
+      backendSource !== BackendSourceValueMap.BUILTIN
+    ) {
+      return {};
+    }
+    const preserved: Partial<FormData> = {};
+    for (const key of [
+      'default_entrypoint',
+      'health_check_path',
+      'default_run_command'
+    ] as const) {
+      if (draft[key] === undefined) {
+        const value =
+          formContent[key] !== undefined
+            ? formContent[key]
+            : currentData?.[key];
+        if (value !== undefined) {
+          preserved[key] = value;
+        }
+      }
+    }
+    return preserved;
+  };
+
+  const onFinish = async (values: FormData) => {
+    const defaultVersion = backendDefaultVersion(
+      values.version_configs,
+      values.default_version,
+      currentData?.built_in_version_configs
+    );
+    const preservedBuiltInFields = getPreservedBuiltInFields(values);
 
     await run(() =>
       onSubmit({
         ...values,
+        ...preservedBuiltInFields,
         parameter_format: values.parameter_format || null,
-        default_version: defaultVersion?.version_no || '',
+        default_version: defaultVersion,
         // @ts-ignore
-        version_configs: versionConfigs
+        version_configs: toVersionMapping(values.version_configs)
       })
     );
   };
 
-  useEffect(() => {
-    const iniFormContent = (data: ListItem) => {
-      const values: any = genertateCurrentVersionData(data);
-
-      // custom versions
-      const versionConfigs = Object.keys(values.version_configs || {}).map(
-        (key: string) => ({
-          version_no: key,
-          is_default: key === values.default_version,
-          ..._.pick(values.version_configs?.[key], versionFields)
-        })
-      );
-
-      // built-in versions
-      const builtInVersions = Object.keys(
-        values.built_in_version_configs || {}
-      ).map((key) => ({
-        version_no: key,
-        is_default: key === values.default_version,
-        built_in_frameworks:
-          values.built_in_version_configs?.[key]?.built_in_frameworks || [],
-        is_built_in:
-          data.is_built_in &&
-          data.backend_source === BackendSourceValueMap.BUILTIN,
-        ..._.pick(values.built_in_version_configs?.[key], versionFields)
-      }));
-
-      return {
-        ...values,
-        backend_name: values.backend_name.replace(/-custom$/, ''),
-        parameter_format: values.parameter_format,
-        version_configs: versionConfigs,
-        built_in_version_configs: builtInVersions
-      };
-    };
-
-    // built-in backend does not allow to edit default_version
-    const initYamlContent = (values: any) => {
-      const copyValues = structuredClone(values);
-      copyValues.version_configs = _.mapValues(
-        copyValues.version_configs || {},
-        (v: any) => {
-          return _.omit(v, ['built_in_frameworks']);
-        }
-      );
-
-      if (currentData?.is_built_in) {
-        return json2Yaml(_.pick(copyValues, builtInBackendFields));
+  const changeTab = (value: string) => {
+    if (value === activeKey) return;
+    if (value === 'yaml') {
+      const draft: FormData | undefined = formRef.current?.getDraft();
+      if (
+        draft &&
+        (action === PageAction.EDIT ||
+          (draft.backend_name && draft.backend_name !== '-custom') ||
+          draft.version_configs?.some(
+            (version) => version.version_no || version.image_name
+          ))
+      ) {
+        const versions = toVersionMapping(draft.version_configs);
+        const defaultVersion = backendDefaultVersion(
+          draft.version_configs,
+          draft.default_version,
+          currentData?.built_in_version_configs
+        );
+        const yaml =
+          action === PageAction.CREATE
+            ? json2Yaml(
+                _.pick(
+                  {
+                    ...draft,
+                    version_configs: versions,
+                    default_version: defaultVersion
+                  },
+                  ['backend_name', 'default_version', ...customBackendFields]
+                )
+              )
+            : initYamlContent({
+                ...draft,
+                ...getPreservedBuiltInFields(draft),
+                version_configs: versions,
+                default_version: defaultVersion
+              });
+        setSyncedYamlContent(yaml);
+        editorRef.current?.setContent(yaml);
+        generatedYaml.current = yaml;
       }
-      return json2Yaml(
-        _.pick(copyValues, [...customBackendFields, 'default_version'])
+    } else {
+      if (
+        generatedYaml.current !== undefined &&
+        editorRef.current?.getValue() === generatedYaml.current
+      ) {
+        setActiveKey(value);
+        return;
+      }
+      const content = editorRef.current?.getContent();
+      if (!content || !editorRef.current?.validate()) return;
+      const yaml = yaml2Json(content);
+      const previous = formRef.current?.getDraft();
+      const clearedOptionalFields = Object.fromEntries(
+        [...customBackendFields, 'default_version'].map((field) => [
+          field,
+          undefined
+        ])
       );
-    };
-
-    if (action === PageAction.EDIT && open) {
-      const yaml = initYamlContent(currentData || {});
-      const formData = iniFormContent(currentData || ({} as ListItem));
-      setYamlContent(yaml);
-      setFormContent(formData);
-      formRef.current?.setFieldsValue?.(formData);
-      editorRef.current?.setContent?.(yaml);
+      const data = {
+        ...clearedOptionalFields,
+        ...initFormContent({
+          ..._.omit(previous, [...customBackendFields, 'default_version']),
+          ...(backendSource === BackendSourceValueMap.BUILTIN
+            ? { default_version: currentData?.default_version }
+            : {}),
+          built_in_version_configs: currentData?.built_in_version_configs,
+          ...yaml,
+          backend_name:
+            action === PageAction.EDIT
+              ? currentData?.backend_name
+              : yaml.backend_name,
+          backend_source: backendSource
+        })
+      };
+      generatedYaml.current = undefined;
+      setSyncedFormData(data);
+      formRef.current?.setFieldsValue(data);
     }
+    setActiveKey(value);
+  };
 
+  useEffect(() => {
     if (!open) {
-      formRef.current?.resetFields?.();
-      editorRef.current?.setContent?.('');
-      setFormContent({} as FormData);
-      setYamlContent('');
+      generatedYaml.current = undefined;
+      setSyncedFormData(null);
+      setSyncedYamlContent(null);
       setActiveKey('form');
     }
-  }, [action, currentData, open]);
+  }, [open]);
 
   // The modal opens on the form tab, so monaco is not needed yet — but the
   // YAML tab is one click away, and that click would otherwise wait out the
@@ -255,7 +378,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       <SegmentedHeader>
         <SegmentLine
           theme="light"
-          onChange={(value) => setActiveKey(value as string)}
+          value={activeKey}
+          onChange={(value) => changeTab(value as string)}
           options={[
             {
               label: intl.formatMessage({ id: 'backend.mode.form' }),

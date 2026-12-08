@@ -48,7 +48,7 @@ export default {
   'menu.models.userModels': 'モデル',
   'menu.resources.clusterDetail': 'クラスターの詳細',
   'menu.resources.clusterCreate': 'クラスターを作成',
-  'menu.models.backendsList': '推論バックエンド',
+  'menu.models.backendsList': 'バックエンド',
   'menu.models.kvCache': 'KV キャッシュ',
   'menu.models.kvCacheDetail': 'KV キャッシュの詳細',
   'menu.gpuService': 'GPU サービス',

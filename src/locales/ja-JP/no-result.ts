@@ -19,10 +19,9 @@ export default {
   'noresult.modelfiles.subTitle': 'モデルファイルはまだ追加されていません。',
   'noresult.modelfiles.nofound':
     '条件に一致するモデルファイルが見つかりません。',
-  'noresult.backend.title': '推論バックエンドがありません',
-  'noresult.backend.subTitle': '推論バックエンドはまだ追加されていません。',
-  'noresult.backend.nofound':
-    '条件に一致する推論バックエンドが見つかりません。',
+  'noresult.backend.title': 'バックエンドがありません',
+  'noresult.backend.subTitle': 'バックエンドはまだ追加されていません。',
+  'noresult.backend.nofound': '条件に一致するバックエンドが見つかりません。',
   'noresult.cluster.title': 'クラスターがありません',
   'noresult.cluster.subTitle': 'クラスターはまだ追加されていません。',
   'noresult.cluster.nofound': '条件に一致するクラスターが見つかりません。',

@@ -46,7 +46,7 @@ export default {
   'menu.resources.credentials': 'Bulut Kimlik Bilgileri',
   'menu.resources.clusterDetail': 'Küme Detayı',
   'menu.resources.clusterCreate': 'Küme Oluştur',
-  'menu.models.backendsList': 'Çıkarım Altyapıları',
+  'menu.models.backendsList': 'Altyapılar',
   'menu.models.kvCache': 'KV Önbelleği',
   'menu.models.kvCacheDetail': 'KV Önbelleği Ayrıntıları',
   'menu.models.instances': 'Örnekler',

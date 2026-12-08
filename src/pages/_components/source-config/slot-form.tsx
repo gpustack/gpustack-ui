@@ -28,6 +28,7 @@ import type {
   SourceConfig,
   SourceConfigUpsert,
   SourceKindStatus,
+  SourceSiblingSuggestion,
   SourceSlotConfig,
   SourceType
 } from './types';
@@ -66,6 +67,9 @@ const useStyles = createStyles(({ css }) => ({
     .ant-btn {
       padding-inline: 0;
     }
+  `,
+  siblingHint: css`
+    word-break: break-word;
   `
 }));
 
@@ -143,6 +147,13 @@ interface SourceSlotFormProps {
   status?: SourceKindStatus;
   // The directory the official files are published under.
   otaServerUrl: string;
+  // Optional one-click URL suggestion derived from a sibling slot (e.g.
+  // suggesting `{dir}/router.py.json` when `built-in-backend` uses a custom
+  // `{dir}/runner.py.json` URL).
+  siblingSuggestion?: SourceSiblingSuggestion;
+  // Notifies the parent drawer whenever this slot's stored config is loaded,
+  // saved, or reloaded.
+  onConfigChange?: (config: SourceConfig) => void;
   // A write landed, so the probe and the list behind the drawer are stale.
   onSaved: () => void;
   // Only successful source writes and reloads notify shared catalog caches.
@@ -185,6 +196,8 @@ const SourceSlotForm: React.FC<SourceSlotFormProps> = ({
   slot,
   status,
   otaServerUrl,
+  siblingSuggestion,
+  onConfigChange,
   onSaved,
   onSourceSaved,
   onCancel,
@@ -235,6 +248,7 @@ const SourceSlotForm: React.FC<SourceSlotFormProps> = ({
   // state rather than an `alert` string: editing a field clears `alert`, and
   // this has to outlive that — the form stays unwritable until a read succeeds.
   const [loadFailed, setLoadFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const isFileMode =
     slot.allowFile && formState.sourceType === SourceTypeValueMap.FILE;
@@ -332,7 +346,9 @@ const SourceSlotForm: React.FC<SourceSlotFormProps> = ({
     const init = async () => {
       const data = await load();
       setLoadFailed(!data);
+      setLoaded(true);
       if (data) {
+        onConfigChange?.(data);
         seedForm(data);
       }
     };
@@ -417,6 +433,28 @@ const SourceSlotForm: React.FC<SourceSlotFormProps> = ({
     setFormState({ ...formState, content: slot.contentTemplate || '' });
     setFileHasContent(false);
   };
+
+  const handleApplySiblingSuggestion = () => {
+    if (!siblingSuggestion) {
+      return;
+    }
+    setAlert('');
+    setRemoteEnabled(true);
+    setFormState((prev) => ({
+      ...prev,
+      sourceType: SourceTypeValueMap.URL
+    }));
+    form.setFieldsValue({ url: siblingSuggestion.url });
+  };
+
+  const showSiblingSuggestion =
+    !!siblingSuggestion &&
+    loaded &&
+    !loadFailed &&
+    remoteEnabled &&
+    isUrlMode &&
+    !customConfigured &&
+    siblingSuggestion.url !== officialFileUrl;
 
   // Unsaved edits to *which* source serves. The refetch button acts on what is
   // stored, so it is blocked while these differ — Save is what applies an edit,
@@ -545,6 +583,7 @@ const SourceSlotForm: React.FC<SourceSlotFormProps> = ({
         try {
           setAlert('');
           const saved = await save(payload);
+          onConfigChange?.(saved);
           onSourceSaved?.();
           seedForm(saved);
           revealDocumentStart();
@@ -575,12 +614,13 @@ const SourceSlotForm: React.FC<SourceSlotFormProps> = ({
       // or the official slot. Neither reaches the other two kinds, and a failure
       // in either arrives as a rejected request rather than a per-kind entry in
       // a round's report.
-      const { changed } = await reload();
+      const reloaded = await reload();
+      onConfigChange?.(reloaded);
       onSourceSaved?.();
       onSaved();
-      message[changed ? 'success' : 'info'](
+      message[reloaded.changed ? 'success' : 'info'](
         intl.formatMessage({
-          id: changed
+          id: reloaded.changed
             ? 'common.message.success'
             : 'common.source.sync.unchanged'
         })
@@ -722,6 +762,27 @@ const SourceSlotForm: React.FC<SourceSlotFormProps> = ({
             ></CInput.Input>
           </Form.Item>
         </Form>
+
+        {showSiblingSuggestion && (
+          <Alert
+            type="info"
+            showIcon
+            className={styles.siblingHint}
+            title={intl.formatMessage(
+              { id: siblingSuggestion.hintKey },
+              { url: siblingSuggestion.url }
+            )}
+            action={
+              <Button
+                size="small"
+                type="link"
+                onClick={handleApplySiblingSuggestion}
+              >
+                {intl.formatMessage({ id: siblingSuggestion.fillLabelKey })}
+              </Button>
+            }
+          />
+        )}
 
         {remoteEnabled && isFileMode && (
           <YamlEditor

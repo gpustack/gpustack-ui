@@ -3,11 +3,12 @@ import { querySourceProbe } from '@/pages/_components/source-config/probe';
 import type { SourceScopeConfig } from '@/pages/_components/source-config/types';
 import React from 'react';
 
-// Two URL-only kinds of content, each with its own official source and its own
-// configuration: the built-in backend versions and the community backend
-// library. They sit behind a tab bar — configuring one says nothing about the
-// other. Built-in is the tab that opens.
-const backendSourceScope: SourceScopeConfig = {
+// Three URL-only kinds of content, each with its own official source and its
+// own configuration: the built-in backend versions, the community backend
+// library, and the built-in PD router versions. They sit behind a tab bar —
+// configuring one does not overwrite the others. Built-in backend is the tab
+// that opens.
+export const backendSourceScope: SourceScopeConfig = {
   titleKey: 'backend.source.title',
   probe: querySourceProbe,
   slots: [
@@ -27,6 +28,15 @@ const backendSourceScope: SourceScopeConfig = {
       iconType: 'icon-public',
       allowFile: false,
       officialDescriptionKey: 'backend.source.community.official'
+    },
+    {
+      kind: 'router',
+      titleKey: 'backend.source.router.title',
+      // Matches the PD routing tab icon in the deployment form.
+      iconType: 'icon-alt-route',
+      allowFile: false,
+      emptyHintKey: 'backend.source.router.empty.hint',
+      officialDescriptionKey: 'backend.source.router.official'
     }
   ]
 };

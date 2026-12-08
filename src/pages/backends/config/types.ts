@@ -1,10 +1,15 @@
-export interface VersionConfigs {
-  image_name: string;
-  run_command: string;
+export interface BackendVersionDefinition {
+  image_name?: string | null;
+  run_command?: string | null;
+  entrypoint?: string | null;
+  source_name?: string | null;
+  source_type?: string | null;
+}
+
+export interface VersionConfigs extends BackendVersionDefinition {
   is_default: boolean;
   built_in_frameworks?: string[];
   custom_framework?: string;
-  entrypoint?: string;
   version_no?: string;
   is_built_in?: boolean;
   backend_source?: string;
@@ -19,8 +24,9 @@ export interface FormData {
   backend_name: string;
   description?: string;
   version_configs?: VersionConfigs[];
-  default_run_command?: string;
-  health_check_path?: string;
+  default_run_command?: string | null;
+  default_entrypoint?: string | null;
+  health_check_path?: string | null;
   default_version?: string;
   default_backend_param?: string[];
   allowed_proxy_uris?: string[];

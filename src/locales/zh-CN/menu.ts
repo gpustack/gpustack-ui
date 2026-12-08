@@ -48,7 +48,7 @@ export default {
   'menu.resources.credentials': '云凭证',
   'menu.resources.clusterDetail': '集群详情',
   'menu.resources.clusterCreate': '创建集群',
-  'menu.models.backendsList': '推理后端',
+  'menu.models.backendsList': '后端',
   'menu.models.kvCache': '缓存加速',
   'menu.models.kvCacheDetail': '缓存加速详情',
   'menu.gpuService': 'GPU 服务',

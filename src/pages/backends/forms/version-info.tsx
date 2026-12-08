@@ -87,7 +87,6 @@ export const VersionItem: React.FC<VersionItemProps> = ({ data }) => {
   const intl = useIntl();
 
   const renderSource = () => {
-    console.log('data.is_built_in', data.is_built_in);
     const source = data.is_built_in
       ? BackendSourceLabelMap[BackendSourceValueMap.BUILTIN] || ''
       : BackendSourceLabelMap[data.backend_source || ''] || '';
@@ -188,22 +187,16 @@ export const VersionItem: React.FC<VersionItemProps> = ({ data }) => {
   );
 };
 
-const VersionList: React.FC<{ versionConfigs: VersionListItem[] }> = ({
-  versionConfigs
-}) => {
+const VersionList: React.FC<{
+  versionConfigs: VersionListItem[];
+}> = ({ versionConfigs }) => {
   const intl = useIntl();
-  const [dataList, setDataList] = useState<VersionListItem[]>(versionConfigs);
-
-  const handleChange = (value: string) => {
-    if (value) {
-      const filtered = versionConfigs.filter((item) =>
-        item.availableFrameworks?.includes(value)
-      );
-      setDataList(filtered);
-    } else {
-      setDataList(versionConfigs);
-    }
-  };
+  const [framework, setFramework] = useState<string>();
+  const visibleVersions = framework
+    ? versionConfigs.filter((item) =>
+        item.availableFrameworks?.includes(framework)
+      )
+    : versionConfigs;
 
   const optionRender = (option: any) => {
     const { data } = option;
@@ -228,14 +221,15 @@ const VersionList: React.FC<{ versionConfigs: VersionListItem[] }> = ({
           allowClear
           placeholder={intl.formatMessage({ id: 'backend.filter.framework' })}
           options={frameworks}
+          value={framework}
           style={{ width: '100%' }}
           optionRender={optionRender}
-          onChange={handleChange}
+          onChange={setFramework}
         />
       </FilterBox>
       <ListWrapper>
-        {dataList.length ? (
-          dataList.map((version: VersionListItem, index: number) => {
+        {visibleVersions.length ? (
+          visibleVersions.map((version: VersionListItem, index: number) => {
             return <VersionItem key={index} data={version} />;
           })
         ) : (

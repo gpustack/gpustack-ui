@@ -1,5 +1,5 @@
 export default {
-  'backends.title': 'Бэкенды инференса',
+  'backends.title': 'Бэкенды',
   'backend.button.add': 'Добавить бэкенд',
   'backend.button.marketplace': 'Маркетплейс',
   'backend.button.browseMarketplace': 'Открыть маркетплейс',
@@ -57,12 +57,20 @@ export default {
   'backend.community.title': 'Каталог бэкендов сообщества',
   'backend.form.add.hint':
     'Чтобы использовать другую версию встроенного бэкенда (например, vLLM, SGLang или MindIE), добавьте версию к существующему бэкенду вместо создания пользовательского бэкенда.',
-  // Backend source configuration (built-in backend versions + community library)
+  // Backend source configuration (built-in backend versions + community library + built-in routers)
   'backend.source.title': 'Источник бэкендов',
   'backend.source.builtin.title': 'Встроенный бэкенд',
   'backend.source.builtin.official':
     'Использует версии образов, которые GPUStack публикует для встроенных бэкендов (vLLM, SGLang, MindIE, VoxBox).',
   'backend.source.community.title': 'Бэкенд сообщества',
   'backend.source.community.official':
-    'Использует публикуемый GPUStack список бэкендов сообщества в дополнение к списку, включённому в этот выпуск.'
+    'Использует публикуемый GPUStack список бэкендов сообщества в дополнение к списку, включённому в этот выпуск.',
+  'backend.source.router.title': 'Встроенный Router',
+  'backend.source.router.official':
+    'Использует официальные версии образов vLLM Router, SGLang Router и MindIE-Motor, публикуемые GPUStack для PD-развёртываний. Настраивайте собственный URL только для переопределения самого каталога версий Router — для использования зеркала приватного реестра образов это не требуется.',
+  'backend.source.router.empty.hint':
+    'Собственный URL полностью заменяет официальный каталог версий Router. Если нужно лишь загружать образы из зеркала приватного реестра, используйте переопределение реестра или пространства имён.',
+  'backend.source.router.siblingHint':
+    'Для встроенного бэкенда указан собственный URL runner.py.json. Можно заполнить соседний URL каталога Router из того же каталога: {url}',
+  'backend.source.router.siblingHint.fill': 'Заполнить'
 };

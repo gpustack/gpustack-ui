@@ -33,6 +33,12 @@ import {
   yaml2Json
 } from './config';
 import { FormData, ListItem } from './config/types';
+import {
+  buildBackendExportData,
+  buildBackendUpdatePayload,
+  buildBackendUpdateYamlObject,
+  normalizeHealthCheckPath
+} from './config/version-fields';
 import useCreateBackend from './hooks/use-create-backend';
 import useExportYAML from './hooks/use-export-yaml';
 import useEnableBackend from './services/use-enable-backend';
@@ -78,25 +84,20 @@ const BackendList = () => {
   const handleOnSubmit = async (values: FormData) => {
     try {
       if (openBackendModalStatus.action === 'create') {
-        await createBackend({ data: values });
-      } else {
-        console.log(
-          'openBackendModalStatus.currentData',
-          openBackendModalStatus
-        );
-        const omitFields =
-          openBackendModalStatus.currentData?.backend_source ===
-          BackendSourceValueMap.BUILTIN
-            ? ['built_in_version_configs', 'default_version']
-            : ['built_in_version_configs'];
-
-        await updateBackend(openBackendModalStatus.currentData!.id!, {
+        await createBackend({
           data: {
-            built_in_version_configs:
-              openBackendModalStatus.currentData?.built_in_version_configs,
-            ..._.omit(values, omitFields),
-            health_check_path: values.health_check_path || null
+            ...values,
+            health_check_path: normalizeHealthCheckPath(
+              values.health_check_path
+            )
           }
+        });
+      } else {
+        await updateBackend(openBackendModalStatus.currentData!.id!, {
+          data: buildBackendUpdatePayload(
+            values,
+            openBackendModalStatus.currentData
+          )
         });
       }
       closeBackendModal('custom');
@@ -111,13 +112,12 @@ const BackendList = () => {
         await createBackendFromYAML({ data: values });
       } else {
         const jsonData = yaml2Json(values.content);
-        const yamlContent = json2Yaml({
-          backend_name: openBackendModalStatus.currentData?.backend_name,
-          default_version: openBackendModalStatus.currentData?.default_version,
-          built_in_version_configs:
-            openBackendModalStatus.currentData?.built_in_version_configs,
-          ...jsonData
-        });
+        const yamlContent = json2Yaml(
+          buildBackendUpdateYamlObject(
+            jsonData,
+            openBackendModalStatus.currentData
+          )
+        );
         await updateBackendFromYAML(openBackendModalStatus.currentData!.id!, {
           data: {
             content: yamlContent
@@ -157,14 +157,21 @@ const BackendList = () => {
     handleSearch();
   };
 
-  const handleOnSelect = async (item: any) => {
+  const handleOnSelect = async (item: { action: string; data: ListItem }) => {
     // ================ Edit ================
     if (item.action === 'edit') {
       editBackend(PageAction.EDIT, '', item.data);
       return;
     }
+
     // ================ Delete ================
     if (item.action === 'delete') {
+      if (
+        item.data.id == null ||
+        (item.data.is_built_in && item.data.owner_principal_id == null)
+      ) {
+        return;
+      }
       // Platform community rows aren't actually deletable — the
       // "delete" action there is a soft-disable on the admin-curated
       // catalog. An org-scoped row of any source (including an org's
@@ -183,25 +190,22 @@ const BackendList = () => {
           }
         });
       } else {
-        handleDelete(item.data, {
-          name: item.data.backend_name
-        });
+        handleDelete(
+          {
+            ...item.data,
+            name: item.data.backend_name
+          },
+          {
+            name: item.data.backend_name
+          }
+        );
       }
       return;
     }
 
     // ================ Export YAML ================
     if (item.action === 'export') {
-      const currentData = structuredClone(item.data);
-
-      currentData.version_configs = _.mapValues(
-        currentData.version_configs,
-        (v: any) => {
-          return _.omit(v, ['built_in_frameworks']);
-        }
-      );
-
-      exportYAML(_.omit(currentData, ['id', 'created_at', 'updated_at']));
+      exportYAML(buildBackendExportData(item.data));
       return;
     }
 
@@ -219,11 +223,9 @@ const BackendList = () => {
       open: false,
       currentData: undefined
     });
-    editBackend(
-      PageAction.EDIT,
-      '',
-      openVersionInfoModal.currentData as ListItem
-    );
+    if (openVersionInfoModal.currentData) {
+      editBackend(PageAction.EDIT, '', openVersionInfoModal.currentData);
+    }
   };
 
   const loadMore = useMemoizedFn((nextPage: number) => {
@@ -239,6 +241,11 @@ const BackendList = () => {
   const handleRefresh = () => {
     fetchData({ query: { ...queryParams, page: 1 } });
   };
+
+  const modalTitle =
+    openBackendModalStatus.action === PageAction.CREATE
+      ? intl.formatMessage({ id: 'backend.button.add' })
+      : intl.formatMessage({ id: 'backend.button.edit' });
 
   return (
     <PageBox>
@@ -311,11 +318,7 @@ const BackendList = () => {
         onSubmitYaml={handleOnSubmitYaml}
         currentData={openBackendModalStatus.currentData as ListItem}
         open={openBackendModalStatus.open}
-        title={
-          openBackendModalStatus.action === PageAction.CREATE
-            ? intl.formatMessage({ id: 'backend.button.add' })
-            : intl.formatMessage({ id: 'backend.button.edit' })
-        }
+        title={modalTitle}
       ></AddModal>
       <AddCommunityModal
         open={openCommunityModalStatus.open}

@@ -1,5 +1,5 @@
 export default {
-  'backends.title': 'Çıkarım Altyapıları',
+  'backends.title': 'Altyapılar',
   'backend.button.add': 'Altyapı Ekle',
   'backend.button.marketplace': 'Pazaryeri',
   'backend.button.browseMarketplace': 'Pazaryerini Keşfet',
@@ -55,12 +55,20 @@ export default {
   'backend.community.title': 'Topluluk Altyapı Pazaryeri',
   'backend.form.add.hint':
     'Yerleşik bir altyapının (örn., vLLM, SGLang, MindIE) farklı sürümünü kullanmak için özel altyapı eklemek yerine mevcut altyapıya yeni sürüm ekleyin.',
-  // Backend source configuration (built-in backend versions + community library)
+  // Backend source configuration (built-in backend versions + community library + built-in routers)
   'backend.source.title': 'Altyapı Kaynağı',
   'backend.source.builtin.title': 'Yerleşik Altyapı',
   'backend.source.builtin.official':
     "GPUStack'in yerleşik altyapılar (vLLM, SGLang, MindIE, VoxBox) için yayınladığı imaj sürümlerini izler.",
   'backend.source.community.title': 'Topluluk Altyapısı',
   'backend.source.community.official':
-    "Bu sürümle paketlenenin yanı sıra GPUStack'in yayınladığı topluluk altyapı listesini izler."
+    "Bu sürümle paketlenenin yanı sıra GPUStack'in yayınladığı topluluk altyapı listesini izler.",
+  'backend.source.router.title': 'Yerleşik Router',
+  'backend.source.router.official':
+    "GPUStack'in PD dağıtımları için yayınladığı resmi vLLM Router, SGLang Router ve MindIE-Motor imaj sürümlerini izler. Özel URL'yi yalnızca router sürüm kataloğunun kendisini özelleştirirken yapılandırın; yalnızca özel bir imaj kayıt defteri yansısı kullanırken gerekli değildir.",
+  'backend.source.router.empty.hint':
+    'Kendi URL adresiniz resmi router sürüm kataloğunu tamamen değiştirir. Yalnızca özel bir kayıt defteri yansısından imaj çekmek için bunun yerine kayıt defteri veya ad alanı geçersiz kılmalarını kullanın.',
+  'backend.source.router.siblingHint':
+    'Yerleşik Altyapı özel bir runner.py.json URL adresi kullanıyor. Aynı dizindeki kardeş router kataloğu URL adresini doldurabilirsiniz: {url}',
+  'backend.source.router.siblingHint.fill': 'Doldur'
 };

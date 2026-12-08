@@ -7,6 +7,8 @@ import { act, createElement, forwardRef } from 'react';
 const require = createRequire(import.meta.url);
 const { default: en } = require('../../../locales/en-US/backends.ts');
 const { default: zh } = require('../../../locales/zh-CN/backends.ts');
+const { default: enNoResult } = require('../../../locales/en-US/no-result.ts');
+const { default: zhNoResult } = require('../../../locales/zh-CN/no-result.ts');
 
 const empty = () => null;
 const childrenOnly = ({ children }: any) => children;
@@ -14,22 +16,35 @@ let isAdmin = true;
 let language: 'en' | 'zh' = 'en';
 let filterProps: any;
 let emptyProps: any;
-const queryParams = { page: 2, name: 'llama', backend_source: 'community' };
+let capturedTableFetchOptions: any;
+let capturedOnSelect: ((item: any) => Promise<void>) | undefined;
+const queryParams = {
+  page: 2,
+  name: 'llama',
+  backend_source: 'community'
+};
 const refresh = mock.fn();
 const changeQuery = mock.fn();
 const fetchData = mock.fn();
+const handleDeleteMock = mock.fn();
+const modalShowMock = mock.fn();
+const queryBackendsListMock = mock.fn(async () => ({ items: [] }));
 const saveScroll = mock.fn();
 const restoreScroll = mock.fn();
 mock.module('@umijs/max', {
   namedExports: {
     useIntl: () => ({
       formatMessage: ({ id }: { id: string }) =>
-        (language === 'en' ? en : zh)[id] || id
+        (language === 'en'
+          ? { ...en, ...enNoResult }
+          : { ...zh, ...zhNoResult })[id] || id
     })
   }
 });
 mock.module('@ant-design/icons', {
-  namedExports: { PlusOutlined: empty }
+  namedExports: {
+    PlusOutlined: () => createElement('svg', { 'data-icon': 'plus' })
+  }
 });
 mock.module('antd', {
   namedExports: {
@@ -69,21 +84,24 @@ moduleMock('../components/backend-source-entry.tsx', {
     createElement('button', { onClick: onSaved }, 'sources')
 });
 moduleMock('../../../hooks/use-table-fetch.ts', {
-  defaultExport: () => ({
-    dataSource: { dataList: [], loading: false, loadend: true },
-    queryParams,
-    modalRef: { current: null },
-    handleQueryChange: changeQuery,
-    fetchData,
-    handleDelete: empty,
-    handleSearch: refresh,
-    handleNameChange: empty
-  })
+  defaultExport: (options: any) => {
+    capturedTableFetchOptions = options;
+    return {
+      dataSource: { dataList: [], loading: false, loadend: true },
+      queryParams,
+      modalRef: { current: { show: modalShowMock } },
+      handleQueryChange: changeQuery,
+      fetchData,
+      handleDelete: handleDeleteMock,
+      handleSearch: refresh,
+      handleNameChange: empty
+    };
+  }
 });
 moduleMock('../apis/index.ts', {
   namedExports: {
     INFERENCE_BACKEND_API: '/inference-backends',
-    queryBackendsList: empty,
+    queryBackendsList: queryBackendsListMock,
     createBackend: empty,
     createBackendFromYAML: empty,
     deleteBackend: empty,
@@ -106,7 +124,12 @@ moduleMock('../services/use-enable-backend.ts', {
   defaultExport: () => ({ handleEnableBackend: empty })
 });
 moduleMock('../../_components/page-box.tsx', { defaultExport: childrenOnly });
-moduleMock('../components/backend-list.tsx', { defaultExport: empty });
+moduleMock('../components/backend-list.tsx', {
+  defaultExport: ({ onSelect }: any) => {
+    capturedOnSelect = onSelect;
+    return null;
+  }
+});
 moduleMock('../components/version-info-modal.tsx', { defaultExport: empty });
 moduleMock('../components/add-modal.tsx', {
   defaultExport: ({ open, title, onClose, action }: any) =>
@@ -158,6 +181,9 @@ async function mount(t: any) {
   refresh.mock.resetCalls();
   changeQuery.mock.resetCalls();
   fetchData.mock.resetCalls();
+  handleDeleteMock.mock.resetCalls();
+  modalShowMock.mock.resetCalls();
+  queryBackendsListMock.mock.resetCalls();
   const root = createRoot(document.getElementById('root')!);
   t.after(async () => {
     await act(async () => root.unmount());
@@ -166,16 +192,17 @@ async function mount(t: any) {
   return root;
 }
 
-for (const [locale, marketplace, add, browse] of [
+for (const [locale, marketplace, addBackend, browse] of [
   ['en', 'Marketplace', 'Add Backend', 'Browse Marketplace'],
   ['zh', '社区市场', '添加后端', '浏览社区市场']
 ] as const) {
-  test(`${locale}: marketplace and add open their drawers in one click`, async (t) => {
+  test(`${locale}: marketplace and add open their drawers in one click without router tabs`, async (t) => {
     language = locale;
     isAdmin = true;
     await mount(t);
+    assert.equal(document.querySelector('[role="tablist"]'), null);
     assert.equal(button(marketplace).dataset.type, undefined);
-    assert.equal(button(add).dataset.type, 'primary');
+    assert.equal(button(addBackend).dataset.type, 'primary');
     assert.ok(button(marketplace).querySelector('[data-icon="icon-public"]'));
     assert.equal(document.querySelector('[data-community]'), null);
     assert.equal(document.querySelector('[data-custom]'), null);
@@ -187,10 +214,10 @@ for (const [locale, marketplace, add, browse] of [
     await click('close market');
     assert.equal(restoreScroll.mock.callCount(), 1);
 
-    await click(add);
+    await click(addBackend);
     assert.ok(document.querySelector('[data-custom="create"]'));
     assert.ok(
-      document.querySelector('[data-custom]')!.textContent!.includes(add)
+      document.querySelector('[data-custom]')!.textContent!.includes(addBackend)
     );
     assert.equal(document.querySelector('[data-community]'), null);
     assert.equal(saveScroll.mock.callCount(), 2);
@@ -201,8 +228,80 @@ for (const [locale, marketplace, add, browse] of [
     assert.equal(emptyProps.buttonIcon.props.type, 'icon-public');
     await act(async () => emptyProps.onClick());
     assert.ok(document.querySelector('[data-community]'));
+    await click('close market');
   });
 }
+
+test('fetches backends with default pagination options', async (t) => {
+  language = 'en';
+  isAdmin = true;
+  await mount(t);
+  assert.deepEqual(capturedTableFetchOptions.defaultQueryParams, {
+    perPage: 24
+  });
+  assert.equal(capturedTableFetchOptions.fetchAPI, queryBackendsListMock);
+});
+
+test('delete handles platform built-in, org override, and community rows cleanly', async (t) => {
+  language = 'en';
+  isAdmin = true;
+  await mount(t);
+  assert.ok(capturedOnSelect);
+
+  // Global built-in is ignored
+  await capturedOnSelect({
+    action: 'delete',
+    data: {
+      id: 1,
+      backend_name: 'vLLM',
+      is_built_in: true,
+      backend_source: 'built_in',
+      owner_principal_id: null
+    }
+  });
+  assert.equal(handleDeleteMock.mock.callCount(), 0);
+  assert.equal(modalShowMock.mock.callCount(), 0);
+
+  // Org override of built-in deletes directly
+  const orgBuiltIn = {
+    id: 51,
+    backend_name: 'vLLM',
+    is_built_in: true,
+    backend_source: 'built_in',
+    owner_principal_id: 5
+  };
+  await capturedOnSelect({ action: 'delete', data: orgBuiltIn });
+  assert.equal(handleDeleteMock.mock.callCount(), 1);
+  assert.equal(handleDeleteMock.mock.calls[0].arguments[0].id, 51);
+
+  // Platform community backend uses soft-disable confirm modal
+  await capturedOnSelect({
+    action: 'delete',
+    data: {
+      id: 20,
+      backend_name: 'Kokoro',
+      is_built_in: false,
+      backend_source: 'community',
+      owner_principal_id: null
+    }
+  });
+  assert.equal(modalShowMock.mock.callCount(), 1);
+  assert.equal(handleDeleteMock.mock.callCount(), 1);
+
+  // Org-scoped community override deletes directly
+  await capturedOnSelect({
+    action: 'delete',
+    data: {
+      id: 21,
+      backend_name: 'Kokoro',
+      is_built_in: false,
+      backend_source: 'community',
+      owner_principal_id: 5
+    }
+  });
+  assert.equal(handleDeleteMock.mock.callCount(), 2);
+  assert.equal(handleDeleteMock.mock.calls[1].arguments[0].id, 21);
+});
 
 test('source settings remain admin-only and both direct actions stay visible', async (t) => {
   language = 'en';

@@ -288,7 +288,7 @@ export default {
   'playground.tools.modal.addTitle': 'Добавить функцию',
   'playground.tools.modal.editTitle': 'Редактировать функцию',
   'playground.tools.modal.customHint':
-    'Укажите JSON Schema функции ({ name, description, parameters }) или выберите пример.',
+    "Укажите JSON Schema функции ('{' name, description, parameters '}') или выберите пример.",
   'playground.tools.error.empty':
     'JSON определения инструмента не может быть пустым.',
   'playground.tools.error.invalidJson': 'Некорректный JSON: {message}',

@@ -267,7 +267,7 @@ export default {
   'playground.tools.modal.addTitle': '添加函数',
   'playground.tools.modal.editTitle': '编辑函数',
   'playground.tools.modal.customHint':
-    '编写 OpenAI 函数 JSON Schema（{ name, description, parameters }），或从右侧选择示例修改。',
+    "编写 OpenAI 函数 JSON Schema（'{' name, description, parameters '}'），或从右侧选择示例修改。",
   'playground.tools.error.empty': '工具定义 JSON 不能为空。',
   'playground.tools.error.invalidJson': 'JSON 格式错误：{message}',
   'playground.tools.error.mustBeObject': '工具定义必须是一个 JSON 对象。',

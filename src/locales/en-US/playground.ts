@@ -287,7 +287,7 @@ export default {
   'playground.tools.modal.addTitle': 'Add Function',
   'playground.tools.modal.editTitle': 'Edit Function',
   'playground.tools.modal.customHint':
-    'Define an OpenAI function schema ({ name, description, parameters }) or pick an example.',
+    "Define an OpenAI function schema ('{' name, description, parameters '}') or pick an example.",
   'playground.tools.error.empty': 'Tool definition JSON cannot be empty.',
   'playground.tools.error.invalidJson': 'Invalid JSON: {message}',
   'playground.tools.error.mustBeObject':

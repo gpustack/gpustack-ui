@@ -1,35 +1,34 @@
 import { throttle } from 'lodash';
 import qs from 'query-string';
 
-const extractStreamRegx = /(data|error):\s*({.*?})(?=\n|$)/g;
+const tryParseJSON = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
 
-const extractJSON = (
-  dataStr: string
-): { results: any[]; remaining: string } => {
-  const results: any[] = [];
-  if (!dataStr) return { results, remaining: '' };
-
-  const parts = dataStr.split(/\n\n/);
-  let remaining = '';
-
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i].trim();
-    if (!part) continue;
-    if (!part.startsWith('data:') && !part.startsWith('error:')) {
-      remaining += part;
-      continue;
-    }
-
-    const jsonStr = part.slice(5).trim();
-    try {
-      const parsed = JSON.parse(jsonStr);
-      results.push(parsed);
-    } catch {
-      remaining += part;
+const parseStreamEvent = (frame: string) => {
+  const data: string[] = [];
+  let isError = false;
+  for (const line of frame.split('\n')) {
+    const colon = line.indexOf(':');
+    const field = colon < 0 ? line : line.slice(0, colon);
+    const value = colon < 0 ? '' : line.slice(colon + 1).replace(/^ /, '');
+    if (field === 'event') {
+      isError = value === 'error';
+    } else if (field === 'data' || field === 'error') {
+      data.push(value);
+      if (field === 'error') isError = true;
     }
   }
 
-  return { results, remaining };
+  const payload = data.join('\n').trim();
+  if (!payload || payload === '[DONE]') return;
+  const parsed = tryParseJSON(payload);
+  if (parsed === undefined) return;
+  return isError ? { error: parsed } : parsed;
 };
 
 export const errorHandler = async (res: any) => {
@@ -143,85 +142,71 @@ export const fetchChunkedDataPostFormData = async (params: {
 export const readStreamData = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
   decoder: TextDecoder,
-  callback: (data: any[]) => void,
+  callback: (data: any) => void,
   throttleDelay = 200
 ) => {
-  class BufferManager {
-    private buffer: any[] = [];
+  const pending: unknown[] = [];
+  const flush = () => {
+    for (const event of pending.splice(0)) callback(event);
+  };
+  const throttledFlush = throttle(flush, throttleDelay);
+  const queueFrame = (frame: string) => {
+    const event = parseStreamEvent(frame);
+    if (event !== undefined) pending.push(event);
+  };
 
-    public add(data: any) {
-      this.buffer.push(data);
-    }
-
-    public flush() {
-      if (this.buffer.length > 0) {
-        const currentBuffer = [...this.buffer];
-        this.buffer = [];
-        currentBuffer.forEach((item) => callback(item));
+  let buffer = '';
+  let previousCR = false;
+  let jsonBody: boolean | undefined;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      const text = decoder.decode(value, { stream: !done });
+      if (jsonBody === undefined) {
+        const first = text.trimStart()[0];
+        if (first) jsonBody = first === '{' || first === '[' || first === '"';
       }
-    }
 
-    public getBuffer() {
-      return this.buffer;
-    }
-  }
+      if (jsonBody) {
+        // A plain JSON error can itself contain blank lines.
+        buffer += text;
+        if (/[}\]"]\s*$/.test(text)) {
+          const error = tryParseJSON(buffer);
+          if (error !== undefined) {
+            pending.push({ error });
+            buffer = '';
+            jsonBody = undefined;
+          }
+        }
+      } else if (text) {
+        const start = Math.max(0, buffer.length - 1);
+        // A CR already ended its line even if the LF arrives in the next read.
+        const chunk = previousCR && text[0] === '\n' ? text.slice(1) : text;
+        previousCR = text.endsWith('\r');
+        buffer += chunk.replace(/\r\n?/g, '\n');
 
-  const bufferManager = new BufferManager();
-
-  const throttledCallback = throttle(() => {
-    bufferManager.flush();
-  }, throttleDelay);
-
-  let isReading = true;
-  let textBuffer = ''; // cache incomplete line
-
-  while (isReading) {
-    const { done, value } = await reader.read();
-
-    try {
-      textBuffer += decoder.decode(value, { stream: true });
-
-      // Check if it's a pure JSON error response (not SSE format)
-      if (!textBuffer.startsWith('data:') && !textBuffer.startsWith('error:')) {
-        try {
-          const jsonData = JSON.parse(textBuffer);
-          bufferManager.add({ error: jsonData });
-          textBuffer = '';
-          throttledCallback();
-          continue;
-        } catch {
-          // Not a complete JSON yet, might be SSE format or incomplete data
+        let end = buffer.indexOf('\n\n', start);
+        while (end !== -1) {
+          queueFrame(buffer.slice(0, end));
+          buffer = buffer.slice(end + 2);
+          end = buffer.indexOf('\n\n');
         }
       }
 
-      if (textBuffer.startsWith('error:')) {
-        const errorStr = textBuffer.slice(7).trim();
-        const jsonData = JSON.parse(errorStr);
-        bufferManager.add({ error: jsonData });
-        textBuffer = ''; // Clear buffer after processing error
-      } else {
-        const { results, remaining } = extractJSON(textBuffer);
-        results.forEach((data) => {
-          bufferManager.add(data);
-        });
-        textBuffer = remaining; // Clear buffer after processing
+      if (done) {
+        if (buffer) {
+          const error = tryParseJSON(buffer);
+          if (error !== undefined) pending.push({ error });
+          // Some runners omit the final blank line on their last data event.
+          else if (!jsonBody) queueFrame(buffer);
+        }
+        break;
       }
-
-      throttledCallback();
-    } catch (error) {
-      bufferManager.add({ error });
+      if (pending.length) throttledFlush();
     }
-
-    if (done) {
-      textBuffer += decoder.decode();
-      if (textBuffer) {
-        const { results, remaining } = extractJSON(textBuffer);
-        results.forEach((data) => bufferManager.add(data));
-      }
-      bufferManager.flush();
-      isReading = false;
-      break;
-    }
+  } finally {
+    throttledFlush.cancel();
+    flush();
   }
 };
 

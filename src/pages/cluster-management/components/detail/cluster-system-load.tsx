@@ -100,10 +100,10 @@ const ClusterSystemLoad: React.FC<{ clusterId: number }> = ({ clusterId }) => {
             </div>
             <div className="value-wrapper">
               <div className="value">
-                <span>{`${round(systemLoad.current.gpu, 1)}%`}</span>
+                <span>{`${round(systemLoad.current?.gpu ?? 0, 1)}%`}</span>
               </div>
               <div className="chart">
-                {renderStepsProgress(round(systemLoad.current.gpu, 1), {
+                {renderStepsProgress(round(systemLoad.current?.gpu ?? 0, 1), {
                   color: 'magenta',
                   text: 'GPU'
                 })}
@@ -121,9 +121,9 @@ const ClusterSystemLoad: React.FC<{ clusterId: number }> = ({ clusterId }) => {
               </span>
             </div>
             <div className="value-wrapper">
-              <div className="value">{`${round(systemLoad.current.vram, 1)}%`}</div>
+              <div className="value">{`${round(systemLoad.current?.vram ?? 0, 1)}%`}</div>
               <div className="chart">
-                {renderStepsProgress(round(systemLoad.current.vram, 1), {
+                {renderStepsProgress(round(systemLoad.current?.vram ?? 0, 1), {
                   color: 'purple',
                   text: intl.formatMessage({ id: 'dashboard.vram' })
                 })}
@@ -142,10 +142,10 @@ const ClusterSystemLoad: React.FC<{ clusterId: number }> = ({ clusterId }) => {
             </div>
             <div className="value-wrapper">
               <div className="value">
-                <span>{`${round(systemLoad.current.cpu, 1)}%`}</span>
+                <span>{`${round(systemLoad.current?.cpu ?? 0, 1)}%`}</span>
               </div>
               <div className="chart">
-                {renderStepsProgress(round(systemLoad.current.cpu, 1), {
+                {renderStepsProgress(round(systemLoad.current?.cpu ?? 0, 1), {
                   color: 'cyan',
                   text: 'CPU'
                 })}
@@ -164,10 +164,10 @@ const ClusterSystemLoad: React.FC<{ clusterId: number }> = ({ clusterId }) => {
             </div>
             <div className="value-wrapper">
               <div className="value">
-                <span>{`${round(systemLoad.current.ram, 1)}%`}</span>
+                <span>{`${round(systemLoad.current?.ram ?? 0, 1)}%`}</span>
               </div>
               <div className="chart">
-                {renderStepsProgress(round(systemLoad.current.ram, 1), {
+                {renderStepsProgress(round(systemLoad.current?.ram ?? 0, 1), {
                   color: 'green',
                   text: intl.formatMessage({ id: 'dashboard.memory' })
                 })}

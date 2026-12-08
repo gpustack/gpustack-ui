@@ -237,14 +237,16 @@ export const recreationAvailableRam = (
 
   let unifiedVram = 0;
   if (memory.is_unified_memory) {
-    if (!Array.isArray(worker.status.gpu_devices)) {
+    const gpuDevices = worker.status?.gpu_devices;
+    if (!Array.isArray(gpuDevices)) {
       return undefined;
     }
-    for (const gpu of worker.status.gpu_devices) {
-      if (!nonnegative(gpu.memory?.allocated)) {
+    for (const gpu of gpuDevices) {
+      const allocated = gpu?.memory?.allocated;
+      if (!nonnegative(allocated)) {
         return undefined;
       }
-      unifiedVram += gpu.memory.allocated;
+      unifiedVram += allocated;
     }
     unifiedVram += reservedVram;
   }

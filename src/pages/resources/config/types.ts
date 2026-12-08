@@ -30,18 +30,18 @@ export interface GPUDeviceItem {
   // device runtime backend, e.g. cuda / rocm / cann
   type?: string;
   index: number;
-  core: {
-    total: number;
-    utilization_rate: number;
-  };
-  memory: {
-    total: number;
-    utilization_rate: number;
-    is_unified_memory: boolean;
-    used: number;
-    allocated: number;
-  };
-  temperature: number;
+  core?: {
+    total?: number | null;
+    utilization_rate?: number | null;
+  } | null;
+  memory?: {
+    total?: number | null;
+    utilization_rate?: number | null;
+    is_unified_memory?: boolean | null;
+    used?: number | null;
+    allocated?: number | null;
+  } | null;
+  temperature?: number | null;
   id: string;
   worker_id: number;
   worker_name: string;
@@ -107,37 +107,37 @@ export interface ListItem {
     enabled: boolean;
     message: string;
   };
-  status: {
-    cpu: {
-      total: number;
-      allocated: number;
-      utilization_rate: number;
-    };
-    memory: {
-      total: number;
-      used: number;
-      allocated: number;
-      is_unified_memory?: boolean;
-    };
-    gpu_devices: GPUDeviceItem[];
-    swap: {
-      total: number;
-      used: number;
-    };
-    filesystem: Filesystem[];
-    os: {
+  status?: {
+    cpu?: {
+      total?: number | null;
+      allocated?: number | null;
+      utilization_rate?: number | null;
+    } | null;
+    memory?: {
+      total?: number | null;
+      used?: number | null;
+      allocated?: number | null;
+      is_unified_memory?: boolean | null;
+    } | null;
+    gpu_devices?: GPUDeviceItem[] | null;
+    swap?: {
+      total?: number | null;
+      used?: number | null;
+    } | null;
+    filesystem?: Filesystem[] | null;
+    os?: {
       name: string;
       version: string;
-    };
-    kernel: Kernel;
+    } | null;
+    kernel?: Kernel | null;
     // Location facts the runtime read off the hardware (today: the NVIDIA
     // NVLink clique), keyed like labels. A label with the same key wins.
     topology_facts?: Record<string, string> | null;
-    uptime: {
+    uptime?: {
       uptime: number;
       boot_time: string;
-    };
-  };
+    } | null;
+  } | null;
   id: number;
   created_at: string;
   updated_at: string;

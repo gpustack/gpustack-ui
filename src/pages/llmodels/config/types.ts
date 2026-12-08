@@ -742,18 +742,18 @@ export interface GPUListItem {
   uuid: string;
   vendor: string;
   index: number;
-  core: {
-    total: number;
-    utilization_rate: number;
-  };
-  memory: {
-    total: number;
-    utilization_rate: number;
-    is_unified_memory: boolean;
-    used: number;
-    allocated: number;
-  };
-  temperature: number;
+  core?: {
+    total?: number | null;
+    utilization_rate?: number | null;
+  } | null;
+  memory?: {
+    total?: number | null;
+    utilization_rate?: number | null;
+    is_unified_memory?: boolean | null;
+    used?: number | null;
+    allocated?: number | null;
+  } | null;
+  temperature?: number | null;
   id: string;
   worker_id: number;
   worker_name: string;

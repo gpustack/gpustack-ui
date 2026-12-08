@@ -29,6 +29,11 @@ import WorkerLabelCell from '../components/worker-label-cell';
 import { status, WorkerStatusMap, WorkerStatusMapValue } from '../config';
 import { Filesystem, GPUDeviceItem, ListItem } from '../config/types';
 import workerCss from '../styles/worker.less';
+import {
+  calcMemoryUtilization,
+  formatRatioPercent,
+  formatUtilizationPercent
+} from '../utils/utilization';
 const ActionList = [
   { label: 'common.button.edit', key: 'edit', icon: <EditOutlined /> },
   {
@@ -109,42 +114,49 @@ const showUpgrade = (
   );
 };
 
-const formateUtilization = (val1: number, val2: number): number =>
-  val1 && val2 ? _.round((val1 / val2) * 100, 0) : 0;
-
-const calcStorage = (files: Filesystem[]) => {
+const calcStorage = (files?: (Filesystem | null)[] | null) => {
   const mountRoot = _.find(
     files,
-    (item: Filesystem) => item.mount_point === '/'
+    (item?: Filesystem | null) => item?.mount_point === '/'
   );
-  return mountRoot ? formateUtilization(mountRoot.used, mountRoot.total) : 0;
+  return mountRoot ? formatRatioPercent(mountRoot.used, mountRoot.total, 0) : 0;
 };
 
-const GPUCell = ({ devices }: { devices: GPUDeviceItem[] }) => (
+const GPUCell = ({
+  devices
+}: {
+  devices?: (GPUDeviceItem | null)[] | null;
+}) => (
   <Flex orientation="vertical" gap={3} style={{ width: '100%' }}>
     {_.map(
-      _.sortBy(devices || [], ['index']),
-      (item: GPUDeviceItem, index: number) => (
-        <span className="flex-center" key={index} style={{ height: 18 }}>
-          <span
-            className="m-r-5"
-            style={{
-              display: 'flex',
-              fontSize: 12,
-              width: 40,
-              lineHeight: 1,
-              justifyContent: 'flex-end'
-            }}
-          >
-            [{item.index}]
+      _.sortBy((devices || []).filter(Boolean) as GPUDeviceItem[], ['index']),
+      (item: GPUDeviceItem, index: number) => {
+        const percent = formatUtilizationPercent(
+          item.core?.utilization_rate,
+          0
+        );
+        return (
+          <span className="flex-center" key={index} style={{ height: 18 }}>
+            <span
+              className="m-r-5"
+              style={{
+                display: 'flex',
+                fontSize: 12,
+                width: 40,
+                lineHeight: 1,
+                justifyContent: 'flex-end'
+              }}
+            >
+              [{item.index}]
+            </span>
+            {item.core && percent !== null ? (
+              <ProgressBar percent={percent} />
+            ) : (
+              '-'
+            )}
           </span>
-          {item.core ? (
-            <ProgressBar percent={_.round(item.core?.utilization_rate, 0)} />
-          ) : (
-            '-'
-          )}
-        </span>
-      )
+        );
+      }
     )}
   </Flex>
 );
@@ -158,14 +170,31 @@ const VRAMItem = ({
   autoOpen: boolean;
 }) => {
   const [open, setOpen] = useState(false);
+  const percent = calcMemoryUtilization(item.memory);
 
   useEffect(() => {
-    setOpen(autoOpen);
-  }, [autoOpen]);
+    setOpen(item.memory ? autoOpen : false);
+  }, [autoOpen, item.memory]);
 
-  const percent = item.memory?.used
-    ? _.round(item.memory?.utilization_rate, 0)
-    : _.round((item.memory?.allocated / item.memory?.total) * 100, 0);
+  if (!item.memory || percent === null) {
+    return (
+      <span className="flex-center" style={{ height: 18 }}>
+        <span
+          className="m-r-5"
+          style={{
+            display: 'flex',
+            fontSize: 12,
+            width: 40,
+            lineHeight: 1,
+            justifyContent: 'flex-end'
+          }}
+        >
+          [{item.index}]
+        </span>
+        -
+      </span>
+    );
+  }
 
   return (
     <Tooltip
@@ -202,14 +231,14 @@ const VRAMCell = ({
   loadend,
   firstLoad
 }: {
-  devices: GPUDeviceItem[];
+  devices?: (GPUDeviceItem | null)[] | null;
   rIndex: number;
   loadend: boolean;
   firstLoad: boolean;
 }) => (
   <Flex orientation="vertical" gap={5} style={{ width: '100%' }}>
     {_.map(
-      _.sortBy(devices || [], ['index']),
+      _.sortBy((devices || []).filter(Boolean) as GPUDeviceItem[], ['index']),
       (item: GPUDeviceItem, index: number) => (
         <VRAMItem
           key={index}
@@ -221,10 +250,10 @@ const VRAMCell = ({
   </Flex>
 );
 
-const StorageCell = ({ files }: { files: Filesystem[] }) => {
+const StorageCell = ({ files }: { files?: (Filesystem | null)[] | null }) => {
   const mountRoot = _.find(
     files,
-    (item: Filesystem) => item.mount_point === '/'
+    (item?: Filesystem | null) => item?.mount_point === '/'
   );
   return (
     <ProgressBar
@@ -517,17 +546,25 @@ const useWorkerColumns = ({
         dataIndex: 'status.cpu.utilization_rate',
         minWidth: 110,
         sorter: tableSorter(4),
-        render: (_text: any, record: ListItem) => (
-          <span className="flex-center flex-full">
-            {statusAvailable(record) ? (
-              <ProgressBar
-                percent={_.round(record?.status?.cpu?.utilization_rate, 0)}
-              />
-            ) : (
-              <HolderStatus />
-            )}
-          </span>
-        )
+        render: (_text: any, record: ListItem) => {
+          const cpuPercent = formatUtilizationPercent(
+            record?.status?.cpu?.utilization_rate,
+            0
+          );
+          return (
+            <span className="flex-center flex-full">
+              {statusAvailable(record) ? (
+                record?.status?.cpu && cpuPercent !== null ? (
+                  <ProgressBar percent={cpuPercent} />
+                ) : (
+                  '-'
+                )
+              ) : (
+                <HolderStatus />
+              )}
+            </span>
+          );
+        }
       },
       {
         title: intl.formatMessage({ id: 'resources.table.memory' }),
@@ -537,18 +574,23 @@ const useWorkerColumns = ({
         render: (_text: any, record: ListItem) => (
           <span className="flex-center flex-full">
             {statusAvailable(record) ? (
-              <ProgressBar
-                percent={formateUtilization(
-                  record?.status?.memory?.used,
-                  record?.status?.memory?.total
-                )}
-                label={
-                  <InfoColumn
-                    fieldList={fieldList}
-                    data={record.status.memory}
-                  />
-                }
-              />
+              record?.status?.memory ? (
+                <ProgressBar
+                  percent={formatRatioPercent(
+                    record.status.memory.used,
+                    record.status.memory.total,
+                    0
+                  )}
+                  label={
+                    <InfoColumn
+                      fieldList={fieldList}
+                      data={record.status.memory}
+                    />
+                  }
+                />
+              ) : (
+                '-'
+              )
             ) : (
               <HolderStatus />
             )}

@@ -122,7 +122,7 @@ const AddWorker: React.FC<AddWorkerProps> = (props) => {
       registeredGPUs: getDriverKeysByVendors(
         workers.flatMap(
           (worker) =>
-            worker.status?.gpu_devices?.map((device) => device.vendor) || []
+            worker.status?.gpu_devices?.map((device) => device?.vendor) || []
         )
       )
     });

@@ -7,6 +7,15 @@ import {
 import { RoleFormItem } from '../../config/types';
 import { rolesFormToPayload } from '../../forms/roles/transform';
 
+const DISAGGREGATION_EDITABLE_FIELDS = ['mode', 'vendor'];
+
+const ROLE_STRUCTURED_OBJECT_FIELDS = [
+  'extended_kv_cache',
+  'gpu_selector',
+  'gpu_type_selector',
+  'resources'
+] as const;
+
 const PD_MODEL_LEVEL_OMIT_FIELDS = [
   ...DO_NOT_NOTIFY_RECREATE,
   'roles',
@@ -18,6 +27,41 @@ const PD_MODEL_LEVEL_OMIT_FIELDS = [
   'worker_selector',
   'placement_strategy'
 ];
+
+/**
+ * Whether a Form `onValuesChange` patch modifies only per-role fields listed
+ * in `DO_NOT_NOTIFY_RECREATE_ROLE_FIELDS` (e.g. `{ roles: [{ replicas: 2 }] }`).
+ * Mirrors the top-level `DO_NOT_NOTIFY_RECREATE` early return in `DataForm`.
+ */
+export const isRoleNonRecreateOnlyChange = (
+  changedValues?: Record<string, any> | null
+): boolean => {
+  if (!_.isPlainObject(changedValues)) {
+    return false;
+  }
+  const topKeys = Object.keys(changedValues!);
+  if (topKeys.length !== 1 || topKeys[0] !== 'roles') {
+    return false;
+  }
+  const roles = changedValues!.roles;
+  if (!Array.isArray(roles)) {
+    return false;
+  }
+  const entries = roles.filter((entry) => entry !== undefined);
+  if (!entries.length) {
+    return false;
+  }
+  return entries.every((entry) => {
+    if (!_.isPlainObject(entry)) {
+      return false;
+    }
+    const keys = Object.keys(entry);
+    return (
+      keys.length > 0 &&
+      keys.every((key) => DO_NOT_NOTIFY_RECREATE_ROLE_FIELDS.includes(key))
+    );
+  });
+};
 
 const recreateCompareCustomizer = (val1: any, val2: any) => {
   if (
@@ -55,11 +99,55 @@ const stripUndefined = (value: any): any => {
   return value;
 };
 
+// Recursively drops null/undefined/empty-string/empty-object entries from
+// fixed-schema config structs (disaggregation, gather, role selectors/cache)
+// so `{ vendor: null }` from the API and `{ vendor: undefined }` from antd
+// normalize to the same key set before lodash's key-count check runs.
+const pruneNilEmptyFields = (value: any): any => {
+  if (Array.isArray(value)) {
+    return value.map(pruneNilEmptyFields);
+  }
+  if (_.isPlainObject(value)) {
+    return Object.entries(value).reduce<Record<string, any>>(
+      (acc, [key, entry]) => {
+        if (entry === undefined || entry === null || entry === '') {
+          return acc;
+        }
+        const cleaned = pruneNilEmptyFields(entry);
+        if (!isNilOrEmpty(cleaned)) {
+          acc[key] = cleaned;
+        }
+        return acc;
+      },
+      {}
+    );
+  }
+  return value;
+};
+
+const normalizeStructuredObject = (
+  value: Record<string, any> | null | undefined,
+  allowedKeys?: string[]
+): Record<string, any> | null => {
+  if (!_.isPlainObject(value)) {
+    return null;
+  }
+  const source = allowedKeys ? _.pick(value, allowedKeys) : value;
+  const cleaned = pruneNilEmptyFields(source);
+  return _.isEmpty(cleaned) ? null : cleaned;
+};
+
 const normalizeModelLevelForPDCompare = (
-  values: Record<string, any>
+  values: Record<string, any>,
+  disaggregationKeys: string[]
 ): Record<string, any> =>
   Object.entries(values).reduce<Record<string, any>>((acc, [key, value]) => {
-    const cleaned = stripUndefined(value);
+    const cleaned =
+      key === 'disaggregation'
+        ? normalizeStructuredObject(value, disaggregationKeys)
+        : key === 'gather'
+          ? normalizeStructuredObject(value)
+          : stripUndefined(value);
     if (!isNilOrEmpty(cleaned)) {
       acc[key] = cleaned;
     }
@@ -111,6 +199,11 @@ const normalizeRolesForRecreateCheck = (
     if (normalized.extended_kv_cache && !normalized.extended_kv_cache.enabled) {
       normalized.extended_kv_cache = null;
     }
+    ROLE_STRUCTURED_OBJECT_FIELDS.forEach((field) => {
+      if (normalized[field] !== undefined) {
+        normalized[field] = normalizeStructuredObject(normalized[field]);
+      }
+    });
     return stripUndefined(normalized);
   });
 };
@@ -166,10 +259,23 @@ export const hasRecreateRelevantChanges = ({
       _.pick(original, Object.keys(currentModelFields)),
       PD_MODEL_LEVEL_OMIT_FIELDS
     );
+    // `original.disaggregation` carries server-defaulted keys (`readiness`,
+    // `kv_load_failure_policy`) that have no Form.Item under PDDisaggregation,
+    // so compare only the registered/editable keys.
+    const disaggregationKeys = Array.from(
+      new Set([
+        ...DISAGGREGATION_EDITABLE_FIELDS,
+        ...Object.keys(
+          _.isPlainObject(currentModelFields.disaggregation)
+            ? currentModelFields.disaggregation
+            : {}
+        )
+      ])
+    );
 
     const modelEqual = _.isEqualWith(
-      normalizeModelLevelForPDCompare(currentModelFields),
-      normalizeModelLevelForPDCompare(originalModelFields),
+      normalizeModelLevelForPDCompare(currentModelFields, disaggregationKeys),
+      normalizeModelLevelForPDCompare(originalModelFields, disaggregationKeys),
       recreateCompareCustomizer
     );
     if (!modelEqual) {

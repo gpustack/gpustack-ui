@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rolesSpecToForm } from '../../../forms/roles/transform';
-import { hasRecreateRelevantChanges } from '../recreate-check';
+import {
+  hasRecreateRelevantChanges,
+  isRoleNonRecreateOnlyChange
+} from '../recreate-check';
 
 const injectedPrefill = {
   params: [
@@ -28,7 +31,12 @@ const basePDOriginal = () => ({
   description: 'initial',
   categories: 'llm',
   env: { COMMON: '1' },
-  disaggregation: { mode: 'vllm-nixl', vendor: 'nvidia' },
+  disaggregation: {
+    mode: 'vllm-nixl',
+    vendor: 'nvidia',
+    readiness: 'any_per_role',
+    kv_load_failure_policy: 'fail'
+  },
   gather: null,
   roles: rolesSpecToForm([
     {
@@ -75,10 +83,14 @@ const livePDForm = (
         env: { ...injectedPrefill.env },
         __injected: injectedPrefill,
         overrides: { ...role.overrides, parameters: true, scheduling: true },
-        gpu_selector: {
-          ...role.gpu_selector,
-          gpu_ids: overrides.prefillGpuIds ?? [['worker-a', 'gpu-0']]
-        }
+        ...(role.gpu_selector || overrides.prefillGpuIds
+          ? {
+              gpu_selector: {
+                ...role.gpu_selector,
+                gpu_ids: overrides.prefillGpuIds ?? [['worker-a', 'gpu-0']]
+              }
+            }
+          : {})
       };
     }
     if (role.name === 'decode') {
@@ -86,10 +98,14 @@ const livePDForm = (
         ...role,
         replicas: overrides.decodeReplicas ?? role.replicas,
         overrides: { ...role.overrides, parameters: true, scheduling: true },
-        gpu_selector: {
-          ...role.gpu_selector,
-          gpu_ids: [['worker-a', 'gpu-1']]
-        }
+        ...(role.gpu_selector
+          ? {
+              gpu_selector: {
+                ...role.gpu_selector,
+                gpu_ids: [['worker-a', 'gpu-1']]
+              }
+            }
+          : {})
       };
     }
     return {
@@ -112,9 +128,18 @@ const livePDForm = (
     roles
   };
 
-  // Registered fields omit `__injected` and router's unregistered `replicas`.
+  // Registered fields omit `__injected`, router's unregistered `replicas`, and
+  // backend-defaulted `disaggregation` fields (`readiness`,
+  // `kv_load_failure_policy`) that have no Form.Item.
+  const registeredDisaggregation = allStoreValues.disaggregation
+    ? {
+        mode: allStoreValues.disaggregation.mode,
+        vendor: allStoreValues.disaggregation.vendor
+      }
+    : allStoreValues.disaggregation;
   const currentValues = {
     ...allStoreValues,
+    disaggregation: registeredDisaggregation,
     roles: roles.map(({ __injected: _injected, ...role }: any) =>
       role.name === 'router'
         ? (({ replicas: _replicas, ...rest }) => rest)(role)
@@ -353,4 +378,99 @@ test('explicitly clearing env or worker_selector to null is detected while omitt
     }),
     true
   );
+});
+
+test('backend-defaulted disaggregation and null-vs-undefined nested fields do not false-positive on scale', () => {
+  const original = {
+    ...basePDOriginal(),
+    disaggregation: {
+      mode: 'vllm-nixl',
+      vendor: null,
+      readiness: 'any_per_role',
+      kv_load_failure_policy: 'fail'
+    },
+    gather: { strategy: 'PreferGather', layer: null },
+    roles: rolesSpecToForm([
+      {
+        name: 'prefill',
+        replicas: 1,
+        extended_kv_cache: {
+          enabled: true,
+          mode: 'shared',
+          cache_service_id: 5,
+          ram_ratio: null,
+          ram_size: null,
+          chunk_size: null
+        }
+      },
+      { name: 'decode', replicas: 1 },
+      { name: 'router', replicas: 1 }
+    ])
+  };
+
+  const live = livePDForm(original, {
+    prefillReplicas: 2,
+    decodeReplicas: 2,
+    disaggregation: { mode: 'vllm-nixl', vendor: undefined },
+    gather: { strategy: 'PreferGather', layer: undefined }
+  });
+  live.allStoreValues.roles[0].extended_kv_cache = {
+    enabled: true,
+    mode: 'shared',
+    cache_service_id: 5
+  };
+
+  assert.equal(
+    hasRecreateRelevantChanges({
+      ...live,
+      originalValues: original
+    }),
+    false
+  );
+
+  // Clearing a previously set vendor must still require recreation.
+  const withVendor = basePDOriginal();
+  const clearedVendor = livePDForm(withVendor, {
+    prefillReplicas: 2,
+    disaggregation: { mode: 'vllm-nixl', vendor: null }
+  });
+  assert.equal(
+    hasRecreateRelevantChanges({
+      ...clearedVendor,
+      originalValues: withVendor
+    }),
+    true
+  );
+});
+
+test('isRoleNonRecreateOnlyChange matches only role replica patches', () => {
+  assert.equal(isRoleNonRecreateOnlyChange({ roles: [{ replicas: 2 }] }), true);
+  assert.equal(
+    isRoleNonRecreateOnlyChange({ roles: [undefined, { replicas: 3 }] }),
+    true
+  );
+  assert.equal(
+    isRoleNonRecreateOnlyChange({
+      roles: [{ replicas: 2 }, { replicas: 3 }]
+    }),
+    true
+  );
+  assert.equal(
+    isRoleNonRecreateOnlyChange({
+      roles: [{ replicas: 2, backend_parameters: ['--foo'] }]
+    }),
+    false
+  );
+  assert.equal(
+    isRoleNonRecreateOnlyChange({
+      roles: [{ backend_parameters: ['--foo'] }]
+    }),
+    false
+  );
+  assert.equal(
+    isRoleNonRecreateOnlyChange({ roles: [{ replicas: 2 }], name: 'other' }),
+    false
+  );
+  assert.equal(isRoleNonRecreateOnlyChange({}), false);
+  assert.equal(isRoleNonRecreateOnlyChange({ roles: [] }), false);
 });

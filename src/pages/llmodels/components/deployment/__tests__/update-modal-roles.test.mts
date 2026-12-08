@@ -119,6 +119,14 @@ const DataForm = forwardRef((props: any, ref: any) => {
         ? store
         : {
             ...store,
+            ...(store.disaggregation
+              ? {
+                  disaggregation: {
+                    mode: store.disaggregation.mode,
+                    vendor: store.disaggregation.vendor
+                  }
+                }
+              : {}),
             roles: store.roles?.map(
               ({ __injected: _injected, ...role }: any) => role
             )
@@ -210,12 +218,13 @@ const mountModal = (t: TestContext) => {
     );
   };
   return {
-    async open(roles: any[], clusterId = 1) {
+    async open(roles: any[], clusterId = 1, extra: Record<string, any> = {}) {
       store = {
         backend: 'vLLM',
         cluster_id: clusterId,
         source: 'local_path',
-        roles
+        roles,
+        ...extra
       };
       await render(true, store);
     },
@@ -395,15 +404,27 @@ test('closing cancels the inventory timer before it can use a new drawer', async
 test('scaling PD role replicas does not trigger recreation warning while role param edits do', async (t) => {
   const modal = mountModal(t);
   try {
-    await modal.open([
-      role({ name: 'prefill', replicas: 1 }),
-      role({
-        name: 'decode',
-        replicas: 1,
-        gpu_selector: { gpu_ids: ['gpu-2'], gpus_per_replica: 1 }
-      }),
-      { name: 'router', replicas: 1 }
-    ]);
+    await modal.open(
+      [
+        role({ name: 'prefill', replicas: 1 }),
+        role({
+          name: 'decode',
+          replicas: 1,
+          gpu_selector: { gpu_ids: ['gpu-2'], gpus_per_replica: 1 }
+        }),
+        { name: 'router', replicas: 1 }
+      ],
+      1,
+      {
+        disaggregation: {
+          mode: 'vllm-nixl',
+          vendor: null,
+          readiness: 'any_per_role',
+          kv_load_failure_policy: 'fail'
+        },
+        gather: null
+      }
+    );
     await modal.startInventory();
     store = {
       ...store,

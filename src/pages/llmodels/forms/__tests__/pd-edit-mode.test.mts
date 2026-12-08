@@ -376,6 +376,8 @@ mock.module(new URL('../router-command-help.tsx', import.meta.url).href, {
   defaultExport: empty
 });
 const { default: DataForm } = await import('../index.tsx');
+const { hasRecreateRelevantChanges } =
+  await import('../../components/deployment/recreate-check.ts');
 
 const clone = (value: any) => JSON.parse(JSON.stringify(value));
 const savedRoles = () =>
@@ -396,7 +398,8 @@ const renderForm = async ({
   backendVersion = '0.29.0',
   imageName = null,
   env,
-  extraInitialValues = {}
+  extraInitialValues = {},
+  onValuesChange
 }: {
   mode?: string;
   vendor?: string;
@@ -408,6 +411,7 @@ const renderForm = async ({
   imageName?: string | null;
   env?: Record<string, string>;
   extraInitialValues?: Record<string, any>;
+  onValuesChange?: (changedValues: any, allValues: any) => void;
 } = {}) => {
   getDefaultStore().set(workerListAtom, workers);
   const root = createRoot(dom.window.document.getElementById('root')!);
@@ -441,7 +445,8 @@ const renderForm = async ({
         isGGUF: false,
         clusterList: [],
         onOk: submitted,
-        onBackendChange() {}
+        onBackendChange() {},
+        onValuesChange
       })
     )
   );
@@ -1570,6 +1575,93 @@ test('opening a legacy PD deployment retains model-level scheduling migration on
       gpus_per_replica: 1
     });
     assert.equal(payload.roles[2].gpu_selector, null);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('scaling PD role replicas in DataForm edit mode skips recreate notification and passes recreate check with full backend disaggregation fields', async () => {
+  const onValuesChange = mock.fn();
+  const savedApiDisaggregation = {
+    mode: 'vllm-nixl',
+    vendor: null,
+    readiness: 'any_per_role',
+    kv_load_failure_policy: 'fail'
+  };
+  const { root, ref, initialValues } = await renderForm({
+    action: 'edit',
+    pd: true,
+    mode: 'vllm-nixl',
+    roles: rolesSpecToForm([
+      { name: 'prefill', replicas: 1 },
+      { name: 'decode', replicas: 1 },
+      { name: 'router', replicas: 1 }
+    ]),
+    extraInitialValues: {
+      disaggregation: savedApiDisaggregation,
+      gather: null,
+      env: {}
+    },
+    onValuesChange
+  });
+  try {
+    onValuesChange.mock.resetCalls();
+
+    // Editing prefill or decode replicas alone must not trigger UpdateModal's
+    // recreate check in edit mode.
+    await act(async () => {
+      ref.current.form.setFieldValue(['roles', 0, 'replicas'], 2);
+      context.onValuesChange(
+        { roles: [{ replicas: 2 }] },
+        ref.current.form.getFieldsValue()
+      );
+    });
+    assert.equal(onValuesChange.mock.callCount(), 0);
+
+    await act(async () => {
+      ref.current.form.setFieldValue(['roles', 1, 'replicas'], 3);
+      context.onValuesChange(
+        { roles: [undefined, { replicas: 3 }] },
+        ref.current.form.getFieldsValue()
+      );
+    });
+    assert.equal(onValuesChange.mock.callCount(), 0);
+
+    // Even when a full-form check runs (e.g. after blur on another field),
+    // realistic backend disaggregation defaults must not false-positive.
+    assert.equal(
+      hasRecreateRelevantChanges({
+        currentValues: ref.current.getFieldsValue(),
+        allStoreValues: ref.current.getFieldsValue(true),
+        originalValues: initialValues
+      }),
+      false
+    );
+
+    // Genuine role parameter edits still notify UpdateModal and require recreation.
+    await act(async () => {
+      const currentParams =
+        ref.current.form.getFieldValue(['roles', 0, 'backend_parameters']) ||
+        [];
+      const nextParams = [...currentParams, '--max-model-len=4096'];
+      ref.current.form.setFieldValue(
+        ['roles', 0, 'backend_parameters'],
+        nextParams
+      );
+      context.onValuesChange(
+        { roles: [{ backend_parameters: nextParams }] },
+        ref.current.form.getFieldsValue()
+      );
+    });
+    assert.equal(onValuesChange.mock.callCount(), 1);
+    assert.equal(
+      hasRecreateRelevantChanges({
+        currentValues: ref.current.getFieldsValue(),
+        allStoreValues: ref.current.getFieldsValue(true),
+        originalValues: initialValues
+      }),
+      true
+    );
   } finally {
     await act(async () => root.unmount());
   }

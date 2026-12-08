@@ -1,5 +1,5 @@
 export default {
-  'backends.title': '推理后端',
+  'backends.title': '后端',
   'backend.button.add': '添加后端',
   'backend.button.marketplace': '社区市场',
   'backend.button.browseMarketplace': '浏览社区市场',
@@ -52,12 +52,20 @@ export default {
   'backend.community.title': '社区后端市场',
   'backend.form.add.hint':
     '如果需要使用内置后端（如 vLLM、SGLang、MindIE）的其他版本，请在对应后端中添加新版本，而不是添加自定义后端。',
-  // Backend source configuration (built-in backend versions + community library)
+  // Backend source configuration (built-in backend versions + community library + built-in routers)
   'backend.source.title': '后端来源',
   'backend.source.builtin.title': '内置后端',
   'backend.source.builtin.official':
     '跟随 GPUStack 发布的内置后端（vLLM、SGLang、MindIE、VoxBox）镜像版本。',
   'backend.source.community.title': '社区后端',
   'backend.source.community.official':
-    '在随本版本打包的社区后端清单之上，跟随 GPUStack 发布的官方清单。'
+    '在随本版本打包的社区后端清单之上，跟随 GPUStack 发布的官方清单。',
+  'backend.source.router.title': '内置 Router',
+  'backend.source.router.official':
+    '跟随 GPUStack 为 PD 分离部署发布的官方 vLLM Router、SGLang Router 与 MindIE-Motor 镜像版本。仅在自定义 Router 版本目录本身时才需配置自定义 URL，仅使用私有镜像仓库镜像时无需配置。',
+  'backend.source.router.empty.hint':
+    '填入自定义 URL 会完整替换官方 Router 版本目录。仅需从私有镜像仓库拉取时，使用镜像仓库或命名空间覆盖即可。',
+  'backend.source.router.siblingHint':
+    '内置后端已配置自定义 runner.py.json 地址，可填入同目录下的 Router 目录地址：{url}',
+  'backend.source.router.siblingHint.fill': '填入'
 };

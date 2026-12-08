@@ -6,7 +6,7 @@
       "description": "backend description"
     },
     "default_backend_param": {
-      "type": "array",
+      "type": ["array", "null"],
       "items": {
         "type": "string"
       },
@@ -33,7 +33,7 @@
       "description": "health check path"
     },
     "default_env": {
-      "type": "object",
+      "type": ["object", "null"],
       "additionalProperties": {
         "type": "string"
       },
@@ -42,7 +42,7 @@
     "version_configs": {
       "type": "object",
       "patternProperties": {
-        "-custom$": {
+        "^.+-custom$": {
           "type": "object",
           "properties": {
             "image_name": {
@@ -62,7 +62,7 @@
               "description": "custom framework"
             },
             "env": {
-              "type": "object",
+              "type": ["object", "null"],
               "additionalProperties": {
                 "type": "string"
               },

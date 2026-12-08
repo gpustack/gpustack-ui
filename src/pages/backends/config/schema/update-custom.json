@@ -6,11 +6,11 @@
       "description": "backend description"
     },
     "default_version": {
-      "type": "string",
+      "type": ["string", "null"],
       "description": "default backend version"
     },
     "default_backend_param": {
-      "type": "array",
+      "type": ["array", "null"],
       "items": {
         "type": "string"
       },
@@ -37,7 +37,7 @@
       "description": "health check path"
     },
     "default_env": {
-      "type": "object",
+      "type": ["object", "null"],
       "additionalProperties": {
         "type": "string"
       },
@@ -66,7 +66,7 @@
               "description": "custom framework"
             },
             "env": {
-              "type": "object",
+              "type": ["object", "null"],
               "additionalProperties": {
                 "type": "string"
               },
@@ -81,6 +81,6 @@
       "description": "multiple backend versions"
     }
   },
-  "required": ["default_version", "version_configs"],
+  "required": ["version_configs"],
   "additionalProperties": false
 }

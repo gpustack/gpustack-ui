@@ -88,6 +88,13 @@ const BasicForm = () => {
               label={intl.formatMessage({ id: 'backend.form.healthCheckPath' })}
             ></CInput.Input>
           </Form.Item>
+          <Form.Item name="default_entrypoint">
+            <CInput.Input
+              label={intl.formatMessage({
+                id: 'backend.form.defaultEntrypoint'
+              })}
+            />
+          </Form.Item>
           <Form.Item name="default_run_command">
             <SealTextArea
               scaleSize={false}

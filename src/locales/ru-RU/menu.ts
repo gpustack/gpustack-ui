@@ -47,7 +47,7 @@ export default {
   'menu.models.userModels': 'Модели',
   'menu.resources.clusterDetail': 'Детали кластера',
   'menu.resources.clusterCreate': 'Создать кластер',
-  'menu.models.backendsList': 'Бэкенды инференса',
+  'menu.models.backendsList': 'Бэкенды',
   'menu.models.kvCache': 'KV-кеш',
   'menu.models.kvCacheDetail': 'Подробности KV-кеша',
   'menu.settings': 'Настройки',

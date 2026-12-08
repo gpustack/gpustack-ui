@@ -48,7 +48,7 @@ export default {
   'menu.resources.credentials': 'Cloud Credentials',
   'menu.resources.clusterDetail': 'Cluster Detail',
   'menu.resources.clusterCreate': 'Create Cluster',
-  'menu.models.backendsList': 'Inference Backends',
+  'menu.models.backendsList': 'Backends',
   'menu.models.kvCache': 'KV Cache',
   'menu.models.kvCacheDetail': 'KV Cache Details',
   'menu.gpuService': 'GPU Service',

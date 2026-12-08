@@ -10,9 +10,22 @@ import React, {
   useState
 } from 'react';
 import { BackendSourceValueMap, yaml2Json, yamlTemplate } from '../config';
+import {
+  backendYamlSchema,
+  communityYamlSchema
+} from '../config/schema/backend-yaml';
 import createSchema from '../config/schema/create.json';
 import updateBuiltinSchema from '../config/schema/update-builtin.json';
 import udpateCustomSchema from '../config/schema/update-custom.json';
+
+const builtinSchema = backendYamlSchema(updateBuiltinSchema);
+const customSchema = backendYamlSchema(udpateCustomSchema);
+const schemas = {
+  create: backendYamlSchema(createSchema),
+  builtin: builtinSchema,
+  community: communityYamlSchema(customSchema, builtinSchema),
+  custom: customSchema
+};
 
 interface ImportYAMLProps {
   ref?: any;
@@ -31,11 +44,12 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
     const { isDarkTheme } = useUserSettings();
     const editorRef = useRef<any>(null);
     const [fileContent, setFileContent] = useState<string>(
-      actionStatus.action === PageAction.CREATE ? yamlTemplate : content
+      content || (actionStatus.action === PageAction.CREATE ? yamlTemplate : '')
     );
     const [error, setError] = useState<string>('');
 
     const setContent = (val: string) => {
+      setFileContent(val);
       editorRef.current?.setValue?.(val);
     };
 
@@ -43,21 +57,29 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
       const markers = editorRef.current?.validate();
       if (markers && markers.length > 0) {
         setError(markers[0].message);
+      } else if (markers && markers.length === 0) {
+        setError('');
       }
-      return markers.length === 0;
+      return !!markers && markers.length === 0;
     };
 
     const getContent = () => {
       try {
         const content = editorRef.current?.getValue();
+        if (!validate()) {
+          return false;
+        }
 
         const jsonData = yaml2Json(content);
+        if (!Object.keys(jsonData).length) {
+          return false;
+        }
         const exsistingVersions = Object.keys(jsonData.version_configs || {});
-        console.log('exsistingVersions', jsonData);
         // Check backend version rules
         if (
-          actionStatus.backendSource === BackendSourceValueMap.BUILTIN &&
-          exsistingVersions.find((v) => !v?.endsWith('-custom'))
+          (actionStatus.backendSource === BackendSourceValueMap.BUILTIN ||
+            actionStatus.backendSource === BackendSourceValueMap.COMMUNITY) &&
+          exsistingVersions.some((version) => !version.endsWith('-custom'))
         ) {
           setError(intl.formatMessage({ id: 'backend.version.no.tips' }));
           return false;
@@ -99,6 +121,7 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
     };
 
     useImperativeHandle(ref, () => ({
+      getValue: () => editorRef.current?.getValue?.(),
       getContent: () => {
         return getContent();
       },
@@ -121,10 +144,12 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
         isDarkTheme={isDarkTheme}
         schema={
           actionStatus.action === PageAction.CREATE
-            ? createSchema
+            ? schemas.create
             : actionStatus.backendSource === BackendSourceValueMap.BUILTIN
-              ? updateBuiltinSchema
-              : udpateCustomSchema
+              ? schemas.builtin
+              : actionStatus.backendSource === BackendSourceValueMap.COMMUNITY
+                ? schemas.community
+                : schemas.custom
         }
       ></YamlEditor>
     );

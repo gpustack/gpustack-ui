@@ -1,5 +1,5 @@
 export default {
-  'backends.title': 'Inference Backends',
+  'backends.title': 'Backends',
   'backend.button.add': 'Add Backend',
   'backend.button.marketplace': 'Marketplace',
   'backend.button.browseMarketplace': 'Browse Marketplace',
@@ -56,12 +56,20 @@ export default {
   'backend.community.title': 'Community Backend Marketplace',
   'backend.form.add.hint':
     'To use a different version of a built-in backend (e.g., vLLM, SGLang, MindIE), please add a new version to the existing backend instead of adding a custom backend.',
-  // Backend source configuration (built-in backend versions + community library)
+  // Backend source configuration (built-in backend versions + community library + built-in routers)
   'backend.source.title': 'Backend Source',
   'backend.source.builtin.title': 'Built-in Backend',
   'backend.source.builtin.official':
     'Follows the image versions GPUStack publishes for the built-in backends (vLLM, SGLang, MindIE, VoxBox).',
   'backend.source.community.title': 'Community Backend',
   'backend.source.community.official':
-    'Follows the community backend list GPUStack publishes, on top of the one packaged with this release.'
+    'Follows the community backend list GPUStack publishes, on top of the one packaged with this release.',
+  'backend.source.router.title': 'Built-in Router',
+  'backend.source.router.official':
+    'Follows the official vLLM Router, SGLang Router, and MindIE-Motor image versions GPUStack publishes for PD deployments. Only configure a custom URL when customizing the router version catalog itself—not when merely using a private image registry mirror.',
+  'backend.source.router.empty.hint':
+    'Your own URL replaces the official router version catalog entirely. To pull images from a private registry mirror only, use registry or namespace overrides instead.',
+  'backend.source.router.siblingHint':
+    'Built-in Backend uses a custom runner.py.json URL. Fill the sibling router catalog URL from the same directory: {url}',
+  'backend.source.router.siblingHint.fill': 'Fill'
 };

@@ -1,5 +1,5 @@
 export default {
-  'backends.title': '推論バックエンド',
+  'backends.title': 'バックエンド',
   'backend.button.add': 'バックエンドを追加',
   'backend.button.marketplace': 'マーケットプレイス',
   'backend.button.browseMarketplace': 'マーケットプレイスを見る',
@@ -58,12 +58,20 @@ export default {
   'backend.community.title': 'コミュニティバックエンドのマーケットプレイス',
   'backend.form.add.hint':
     '内蔵バックエンド（vLLM、SGLang、MindIE など）の別バージョンを使用するには、カスタムバックエンドを追加せずに、既存のバックエンドに新しいバージョンを追加してください。',
-  // Backend source configuration (built-in backend versions + community library)
+  // Backend source configuration (built-in backend versions + community library + built-in routers)
   'backend.source.title': 'バックエンドのソース',
   'backend.source.builtin.title': '内蔵バックエンド',
   'backend.source.builtin.official':
     '内蔵バックエンド（vLLM、SGLang、MindIE、VoxBox）向けに GPUStack が公開するイメージのバージョンを使用します。',
   'backend.source.community.title': 'コミュニティバックエンド',
   'backend.source.community.official':
-    'このリリースに同梱された一覧に加え、GPUStack が公開するコミュニティバックエンドの一覧を使用します。'
+    'このリリースに同梱された一覧に加え、GPUStack が公開するコミュニティバックエンドの一覧を使用します。',
+  'backend.source.router.title': '内蔵 Router',
+  'backend.source.router.official':
+    'PD デプロイ向けに GPUStack が公開する公式の vLLM Router、SGLang Router、MindIE-Motor イメージバージョンを使用します。カスタム URL はルーターバージョンカタログ自体をカスタマイズする場合にのみ設定してください（プライベートイメージレジストリミラーの利用のみの場合は不要です）。',
+  'backend.source.router.empty.hint':
+    '独自の URL を指定すると公式のルーターバージョンカタログが完全に置き換わります。プライベートレジストリミラーから取得するだけの場合は、レジストリまたは名前空間の上書きを使用してください。',
+  'backend.source.router.siblingHint':
+    '内蔵バックエンドでカスタムの runner.py.json URL が設定されています。同じディレクトリのルーターカタログ URL を入力できます: {url}',
+  'backend.source.router.siblingHint.fill': '入力'
 };

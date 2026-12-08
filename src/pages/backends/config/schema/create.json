@@ -12,7 +12,7 @@
       "description": "backend description"
     },
     "default_version": {
-      "type": "string",
+      "type": ["string", "null"],
       "description": "default backend version"
     },
     "is_built_in": {
@@ -20,7 +20,7 @@
       "description": "is built-in backend"
     },
     "default_backend_param": {
-      "type": "array",
+      "type": ["array", "null"],
       "items": {
         "type": "string"
       },
@@ -43,7 +43,7 @@
       "description": "default start command"
     },
     "default_env": {
-      "type": "object",
+      "type": ["object", "null"],
       "additionalProperties": {
         "type": "string"
       },
@@ -76,7 +76,7 @@
               "description": "custom framework"
             },
             "env": {
-              "type": "object",
+              "type": ["object", "null"],
               "additionalProperties": {
                 "type": "string"
               },
@@ -141,6 +141,6 @@
       "description": "framework to version mapping"
     }
   },
-  "required": ["backend_name", "default_version", "version_configs"],
+  "required": ["backend_name", "version_configs"],
   "additionalProperties": false
 }

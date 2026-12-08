@@ -8,13 +8,86 @@ import { useIntl } from '@umijs/max';
 import { Tabs } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useEffect, useRef, useState } from 'react';
+import { SourceTypeValueMap } from './config';
 import SourceSlotForm from './slot-form';
 import type {
+  SourceConfig,
+  SourceKindStatus,
   SourceProbeKind,
   SourceScopeConfig,
+  SourceSiblingSuggestion,
   SourceSlotConfig
 } from './types';
 import { useProbeStatus } from './use-source-config';
+
+const RUNNER_CATALOG_SUFFIX = '/runner.py.json';
+const ROUTER_CATALOG_FILENAME = 'router.py.json';
+
+/**
+ * Derives `{same_directory}/router.py.json` when `built-in-backend` points at a
+ * custom `.../runner.py.json` URL (stripping any trailing query/hash). Returns
+ * `null` for non-HTTP(S) URLs, URLs with embedded credentials, or paths that do
+ * not end with `/runner.py.json`.
+ */
+export const deriveSiblingRouterUrl = (
+  builtinCustomUrl?: string | null
+): string | null => {
+  const trimmed = builtinCustomUrl?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (
+    (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+    !parsed.hostname ||
+    parsed.username ||
+    parsed.password
+  ) {
+    return null;
+  }
+  if (!parsed.pathname.endsWith(RUNNER_CATALOG_SUFFIX)) {
+    return null;
+  }
+  parsed.pathname = `${parsed.pathname.slice(0, -RUNNER_CATALOG_SUFFIX.length)}/${ROUTER_CATALOG_FILENAME}`;
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.toString();
+};
+
+/**
+ * Resolves the active custom URL of a slot, preferring the live `SourceConfig`
+ * loaded/saved by the slot form and falling back to `/source-probe` before the
+ * slot's own read completes.
+ */
+export const resolveSlotCustomUrl = (
+  slotConfig?: SourceConfig,
+  probeEntry?: SourceKindStatus
+): string | null => {
+  if (slotConfig) {
+    if (
+      slotConfig.remote_enabled &&
+      slotConfig.custom?.source_type === SourceTypeValueMap.URL &&
+      slotConfig.custom.url?.trim()
+    ) {
+      return slotConfig.custom.url.trim();
+    }
+    return null;
+  }
+  if (
+    probeEntry?.remote_enabled &&
+    probeEntry.official_masked &&
+    probeEntry.source_type === SourceTypeValueMap.URL &&
+    probeEntry.url?.trim()
+  ) {
+    return probeEntry.url.trim();
+  }
+  return null;
+};
 
 const useStyles = createStyles(({ css }) => ({
   // The rule under the labels is what makes them read as a tab bar rather than
@@ -45,9 +118,9 @@ interface SourceConfigDrawerProps {
  * Configures the source of every kind of content a scope owns.
  *
  * The catalog scope owns one kind and shows its form directly; the backend
- * scope owns two — the built-in backend versions and the community library —
- * and puts them behind a tab bar, because they are two separate configurations
- * rather than two settings of one.
+ * scope owns three — built-in backend versions, the community library, and
+ * built-in router versions — and puts them behind a tab bar, because they are
+ * separate configurations rather than settings of one.
  *
  * Each tab saves itself: a kind's whole configuration is one object on the
  * server, so one tab is one request, and its Save sits at the end of the form it
@@ -69,6 +142,12 @@ const SourceConfigDrawer: React.FC<SourceConfigDrawerProps> = ({
   const { probeStatus, loadProbe } = useProbeStatus(scope.probe);
   const slots = scope.slots;
   const [activeKind, setActiveKind] = useState<SourceProbeKind>(slots[0].kind);
+  // Tracks each mounted slot's latest stored SourceConfig so cross-slot helpers
+  // (such as suggesting a sibling `router.py.json` URL from `built-in-backend`)
+  // react immediately after load or save without extra requests.
+  const [slotConfigs, setSlotConfigs] = useState<
+    Partial<Record<SourceProbeKind, SourceConfig>>
+  >({});
   // The fixed bottom bar, as an element rather than a ref: the form rendering
   // into it has to re-render once it exists, and a ref's `.current` does not
   // say when that is.
@@ -82,6 +161,7 @@ const SourceConfigDrawer: React.FC<SourceConfigDrawerProps> = ({
 
   useEffect(() => {
     if (!open) {
+      setSlotConfigs({});
       return;
     }
     setActiveKind(slots[0].kind);
@@ -102,19 +182,48 @@ const SourceConfigDrawer: React.FC<SourceConfigDrawerProps> = ({
     );
   };
 
-  const renderSlot = (slot: SourceSlotConfig) => (
-    <SourceSlotForm
-      slot={slot}
-      status={probeStatus?.kinds?.[slot.kind]}
-      otaServerUrl={probeStatus?.ota_server_url || ''}
-      onSaved={handleSlotSaved}
-      onSourceSaved={onSourceSaved}
-      onCancel={onCancel}
-      // Every tab stays mounted, so the bar goes to the one on screen — the
-      // others render no buttons at all.
-      footerContainer={slot.kind === activeKind ? footerEl : null}
-    ></SourceSlotForm>
+  const handleSlotConfigChange = (kind: SourceProbeKind, cfg: SourceConfig) => {
+    setSlotConfigs((prev) => ({ ...prev, [kind]: cfg }));
+  };
+
+  const hasBuiltinBackendSlot = slots.some(
+    (slot) => slot.kind === 'built-in-backend'
   );
+  const routerSiblingUrl = hasBuiltinBackendSlot
+    ? deriveSiblingRouterUrl(
+        resolveSlotCustomUrl(
+          slotConfigs['built-in-backend'],
+          probeStatus?.kinds?.['built-in-backend']
+        )
+      )
+    : null;
+
+  const renderSlot = (slot: SourceSlotConfig) => {
+    const siblingSuggestion: SourceSiblingSuggestion | undefined =
+      slot.kind === 'router' && routerSiblingUrl
+        ? {
+            url: routerSiblingUrl,
+            hintKey: 'backend.source.router.siblingHint',
+            fillLabelKey: 'backend.source.router.siblingHint.fill'
+          }
+        : undefined;
+
+    return (
+      <SourceSlotForm
+        slot={slot}
+        status={probeStatus?.kinds?.[slot.kind]}
+        otaServerUrl={probeStatus?.ota_server_url || ''}
+        siblingSuggestion={siblingSuggestion}
+        onConfigChange={(cfg) => handleSlotConfigChange(slot.kind, cfg)}
+        onSaved={handleSlotSaved}
+        onSourceSaved={onSourceSaved}
+        onCancel={onCancel}
+        // Every tab stays mounted, so the bar goes to the one on screen — the
+        // others render no buttons at all.
+        footerContainer={slot.kind === activeKind ? footerEl : null}
+      ></SourceSlotForm>
+    );
+  };
 
   // Only what departs from the default is worth marking — following the official
   // source is the default, so tagging it too is noise on every tab. That leaves

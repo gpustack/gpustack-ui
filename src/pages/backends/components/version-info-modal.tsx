@@ -3,14 +3,14 @@ import { ScrollerModal } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button } from 'antd';
 import _ from 'lodash';
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { BackendSourceValueMap } from '../config';
-import { VersionListItem } from '../config/types';
+import { ListItem, VersionListItem } from '../config/types';
 import VersionInfo from '../forms/version-info';
 
 interface VersionInfoModalProps {
   open?: boolean;
-  currentData?: any;
+  currentData?: ListItem;
   addVersion?: () => void;
   onClose?: () => void;
 }
@@ -22,45 +22,42 @@ const VersionInfoModal: React.FC<VersionInfoModalProps> = ({
   onClose
 }) => {
   const intl = useIntl();
-  const [versionConfigs, setVersionConfigs] = useState<VersionListItem[]>([]);
 
-  useEffect(() => {
-    if (open && currentData) {
-      // add is_built_in field to built_in_version_configs
-      const builtInVersions = currentData.built_in_version_configs || {};
-      for (const key in builtInVersions) {
-        if (builtInVersions?.hasOwnProperty(key)) {
-          builtInVersions[key].is_built_in =
-            currentData.backend_source === BackendSourceValueMap.BUILTIN &&
-            currentData.is_built_in;
-        }
-      }
-
-      const versions = {
-        ...builtInVersions,
-        ...currentData.version_configs
-      };
-      const versionList: VersionListItem[] = Object.entries(versions).map(
-        ([key, value]: [string, any]) => ({
-          version_no: key,
-          ..._.pick(value, [
-            'image_name',
-            'run_command',
-            'entrypoint',
-            'env',
-            'backend_source'
-          ]),
-          is_default: key === currentData.default_version,
-          availableFrameworks: [
-            ...(value.built_in_frameworks || []),
-            ...(value.custom_framework ? [value.custom_framework] : [])
-          ],
-          is_built_in: value.is_built_in || false
-        })
-      );
-
-      setVersionConfigs(versionList);
+  const versionConfigs = useMemo<VersionListItem[]>(() => {
+    if (!open || !currentData) {
+      return [];
     }
+
+    const isBuiltInSource = Boolean(
+      currentData.backend_source === BackendSourceValueMap.BUILTIN &&
+      currentData.is_built_in
+    );
+    const builtInVersions = Object.fromEntries(
+      Object.entries(currentData.built_in_version_configs || {}).map(
+        ([key, value]) => [key, { ...value, is_built_in: isBuiltInSource }]
+      )
+    );
+
+    const versions = {
+      ...builtInVersions,
+      ...currentData.version_configs
+    };
+    return Object.entries(versions).map(([key, value]: [string, any]) => ({
+      version_no: key,
+      ..._.pick(value, [
+        'image_name',
+        'run_command',
+        'entrypoint',
+        'env',
+        'backend_source'
+      ]),
+      is_default: key === currentData.default_version,
+      availableFrameworks: [
+        ...(value.built_in_frameworks || []),
+        ...(value.custom_framework ? [value.custom_framework] : [])
+      ],
+      is_built_in: value.is_built_in || false
+    }));
   }, [open, currentData]);
 
   return (
@@ -71,8 +68,13 @@ const VersionInfoModal: React.FC<VersionInfoModalProps> = ({
           <span style={{ fontSize: 14 }}>
             {intl.formatMessage({ id: 'backend.versions' })}
           </span>
-          <Button onClick={addVersion} type="link" size="small">
-            <PlusOutlined /> {intl.formatMessage({ id: 'backend.addVersion' })}
+          <Button
+            onClick={addVersion}
+            type="link"
+            size="small"
+            icon={<PlusOutlined />}
+          >
+            {intl.formatMessage({ id: 'backend.addVersion' })}
           </Button>
         </div>
       }

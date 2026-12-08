@@ -9,7 +9,7 @@ import {
   ThemeTag
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Tag } from 'antd';
+import { Button, Flex, Tag } from 'antd';
 import _ from 'lodash';
 import { useMemo } from 'react';
 import styled from 'styled-components';
@@ -167,7 +167,7 @@ const BackendCard: React.FC<BackendCardProps> = ({
   const intl = useIntl();
 
   const handleOnSelect = (item: any) => {
-    onSelect?.({ action: item.key, data: data });
+    onSelect?.({ action: item.key, data });
   };
 
   const handleClick = () => {
@@ -180,12 +180,7 @@ const BackendCard: React.FC<BackendCardProps> = ({
   };
 
   const actions = useMemo(() => {
-    return backendActions.filter((item) => {
-      if (item.show) {
-        return item.show(data);
-      }
-      return true;
-    });
+    return backendActions.filter((item) => !item.show || item.show(data));
   }, [data]);
 
   const handleonClickAction = (e: React.MouseEvent) => {
@@ -199,8 +194,10 @@ const BackendCard: React.FC<BackendCardProps> = ({
         minWidth={20}
         showTitle
         title={
-          _.join(data.framework_index_map?.[item].sort(sortVersions), ', ') ||
-          false
+          _.join(
+            [...(data.framework_index_map?.[item] || [])].sort(sortVersions),
+            ', '
+          ) || false
         }
       >
         <ThemeTag
@@ -251,8 +248,8 @@ const BackendCard: React.FC<BackendCardProps> = ({
       return ownerTag;
     }
     return (
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-        <Tag
+      <Flex gap={6} align="center">
+        <ThemeTag
           color={
             TagColorMap[
               data.is_built_in
@@ -271,16 +268,16 @@ const BackendCard: React.FC<BackendCardProps> = ({
           {intl.formatMessage({
             id: source
           })}
-        </Tag>
+        </ThemeTag>
         {ownerTag}
-      </div>
+      </Flex>
     );
   };
 
   const renderActions = () => {
     return actionsRenderer ? (
       actionsRenderer(data)
-    ) : (
+    ) : actions.length ? (
       <span onClick={handleonClickAction} className="operations">
         <DropdownActions
           menu={{
@@ -298,7 +295,7 @@ const BackendCard: React.FC<BackendCardProps> = ({
           ></Button>
         </DropdownActions>
       </span>
-    );
+    ) : null;
   };
 
   return (

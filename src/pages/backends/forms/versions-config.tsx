@@ -12,11 +12,15 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, Form, Tag } from 'antd';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect } from 'react';
 import styled from 'styled-components';
 import { BackendSourceValueMap, frameworks } from '../config';
 import { useFormContext } from '../config/form-context';
-import { ListItem } from '../config/types';
+import { ListItem, VersionConfigs } from '../config/types';
+import {
+  newBackendVersion,
+  shiftCollapseKeysOnRemove
+} from '../config/version-fields';
 // version must be endwith '-custom'
 
 const Box = styled.div`
@@ -76,38 +80,25 @@ const VersionsForm: React.FC<AddModalProps> = ({
 }) => {
   const intl = useIntl();
   const { getRuleMessage } = useAppUtils();
-  const [defaultVersion, setDefaultVersion] = React.useState<string | null>(
-    null
-  );
   const defaultCollapseKey =
     action === 'edit' ? new Set<number>() : new Set([0]);
   const form = Form.useFormInstance();
   const { backendSource, showCustomSuffix } = useFormContext();
-  const version_configs = Form.useWatch('version_configs', form);
+  const version_configs: VersionConfigs[] =
+    Form.useWatch('version_configs', form) || [];
   const [collapseKey, setCollapseKey] =
     React.useState<Set<number | string>>(defaultCollapseKey);
-  const versionList = [
-    {
-      version_no: '',
-      image_name: '',
-      run_command: '',
-      entrypoint: '',
-      isBuiltin: false,
-      is_default: false,
-      env: {}
-    }
-  ];
+  const editableVersionName = (name: string) =>
+    showCustomSuffix ? `${name}-custom` : name;
 
-  const validVersions = useMemo(() => {
-    return (version_configs || [])
-      .filter((v: any) => v.version_no)
-      ?.map((v: any) => {
-        return {
-          label: v.version_no,
-          value: v.version_no
-        };
-      });
-  }, [version_configs]);
+  const validVersions = [
+    ...Object.entries(currentData?.built_in_version_configs || {}).map(
+      ([key, version]) => version.version_no || key
+    ),
+    ...version_configs.map(
+      (version) => version.version_no && editableVersionName(version.version_no)
+    )
+  ].flatMap((name) => (name ? [{ label: name, value: name }] : []));
 
   const onToggle = (open: boolean, key: number) => {
     setCollapseKey(open ? new Set([key]) : new Set());
@@ -115,16 +106,7 @@ const VersionsForm: React.FC<AddModalProps> = ({
 
   const add = () => {
     const versions = form.getFieldValue('version_configs') || [];
-    const newVersion = {
-      version_no: '',
-      image_name: '',
-      run_command: '',
-      entrypoint: '',
-      isBuiltin: false,
-      is_default: false,
-      env: {}
-    };
-    form.setFieldValue('version_configs', [...versions, newVersion]);
+    form.setFieldValue('version_configs', [...versions, newBackendVersion()]);
   };
 
   const handleAdd = async () => {
@@ -133,9 +115,10 @@ const VersionsForm: React.FC<AddModalProps> = ({
         recursive: true
       });
       if (isValid) {
+        const nextIndex = (form.getFieldValue('version_configs') || []).length;
         add();
         setTimeout(() => {
-          setCollapseKey(new Set([version_configs?.length]));
+          setCollapseKey(new Set([nextIndex]));
         }, 100);
       }
     } catch (error) {
@@ -146,14 +129,52 @@ const VersionsForm: React.FC<AddModalProps> = ({
     }
   };
 
-  const handleDefaultChange = (value: string) => {
-    const versions = form.getFieldValue('version_configs') || [];
-    const updatedVersions = versions.map((version: any, idx: number) => ({
-      ...version,
-      is_default: version.version_no === value
-    }));
-    form.setFieldValue('version_configs', updatedVersions);
-    setDefaultVersion(value);
+  const handleDefaultChange = (value?: string) => {
+    const versions: VersionConfigs[] =
+      form.getFieldValue('version_configs') || [];
+    form.setFieldValue(
+      'version_configs',
+      versions.map((version) => ({
+        ...version,
+        is_default: Boolean(
+          version.version_no &&
+          editableVersionName(version.version_no) === value
+        )
+      }))
+    );
+  };
+
+  const handleVersionNameChange = (index: number, rawValue: string) => {
+    if (isBuiltin) return;
+    const versions: VersionConfigs[] =
+      form.getFieldValue('version_configs') || [];
+    const current = versions[index];
+    if (!current?.is_default) return;
+    const trimmed = rawValue.trim();
+    form.setFieldValue(
+      'default_version',
+      trimmed ? editableVersionName(trimmed) : undefined
+    );
+  };
+
+  const handleRemoveVersion = (
+    index: number,
+    remove: (index: number | number[]) => void
+  ) => {
+    const versions: VersionConfigs[] =
+      form.getFieldValue('version_configs') || [];
+    const removed = versions[index];
+    const currentDefault = form.getFieldValue('default_version');
+    if (
+      !isBuiltin &&
+      (removed?.is_default ||
+        (removed?.version_no &&
+          editableVersionName(removed.version_no) === currentDefault))
+    ) {
+      form.setFieldValue('default_version', undefined);
+    }
+    setCollapseKey((prev) => shiftCollapseKeysOnRemove(prev, index));
+    remove(index);
   };
 
   const getDefaultHolder = (content: string) => {
@@ -170,7 +191,7 @@ const VersionsForm: React.FC<AddModalProps> = ({
     const versions = form.getFieldValue('version_configs') || [];
 
     if (Array.isArray(versions) && versions.length === 0) {
-      form.setFieldValue('version_configs', versionList);
+      form.setFieldValue('version_configs', [newBackendVersion()]);
     }
   }, []);
 
@@ -179,16 +200,6 @@ const VersionsForm: React.FC<AddModalProps> = ({
       setCollapseKey(new Set(activeKey));
     }
   }, [activeKey]);
-
-  useEffect(() => {
-    if (currentData?.default_version) {
-      setDefaultVersion(currentData.default_version);
-    }
-  }, [currentData?.default_version]);
-
-  const handleVersionChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    console.log('Version changed:', e.target.value);
-  };
 
   const optionRender = (option: any) => {
     const { data } = option;
@@ -222,29 +233,30 @@ const VersionsForm: React.FC<AddModalProps> = ({
           </Button>
         </span>
         {!isBuiltin && (
-          <BaseSelect
-            prefix={
-              <span style={{ color: 'var(--ant-color-text-tertiary)' }}>
-                {intl.formatMessage({ id: 'backend.isDefault' })}:
-              </span>
-            }
-            value={defaultVersion}
-            notFoundContent={
-              <div
-                className="justify-center"
-                style={{ paddingBlock: '8px 7px' }}
-              >
-                {intl.formatMessage({
-                  id: 'backend.form.noVersion'
-                })}
-              </div>
-            }
-            placeholder={intl.formatMessage({ id: 'backend.version' })}
-            options={validVersions}
-            style={{ width: 200, fontWeight: 400 }}
-            allowClear
-            onChange={handleDefaultChange}
-          />
+          <Form.Item name="default_version" noStyle>
+            <BaseSelect
+              prefix={
+                <span style={{ color: 'var(--ant-color-text-tertiary)' }}>
+                  {intl.formatMessage({ id: 'backend.isDefault' })}:
+                </span>
+              }
+              notFoundContent={
+                <div
+                  className="justify-center"
+                  style={{ paddingBlock: '8px 7px' }}
+                >
+                  {intl.formatMessage({
+                    id: 'backend.form.noVersion'
+                  })}
+                </div>
+              }
+              placeholder={intl.formatMessage({ id: 'backend.version' })}
+              options={validVersions}
+              style={{ width: 200, fontWeight: 400 }}
+              allowClear
+              onChange={handleDefaultChange}
+            />
+          </Form.Item>
         )}
       </Title>
       <div
@@ -261,187 +273,211 @@ const VersionsForm: React.FC<AddModalProps> = ({
             { add, remove }
           ) => {
             const versionConfigs = form.getFieldValue('version_configs');
-            console.log('versionConfigs', versionConfigs);
-            return fields?.map(({ key, name }) => (
-              <div
-                key={name}
-                style={{
-                  borderRadius: 'var(--ant-border-radius-lg)'
-                }}
-              >
-                <CollapseContainer
-                  collapsible={true}
-                  showExpandIcon={true}
-                  key={name}
-                  defaultOpen
-                  styles={{
-                    body: collapseKey.has(name)
-                      ? {
-                          paddingInline: 16,
-                          paddingBlock: '16px 0',
-                          marginTop: 1,
-                          backgroundColor: 'var(--ant-color-bg-elevated)'
-                        }
-                      : { backgroundColor: 'var(--ant-color-bg-elevated)' },
-                    content: { paddingTop: 0 },
-                    header: {
-                      backgroundColor: 'unset'
-                    }
-                  }}
-                  open={collapseKey.has(name)}
-                  title={
-                    <Label>
-                      <span>
-                        {intl.formatMessage({ id: 'backend.version' })}:
-                      </span>
-                      <span>{versionConfigs[name]?.version_no}</span>
-                      {versionConfigs[name]?.is_default && (
-                        <DefaultTag>
-                          {intl.formatMessage({ id: 'backend.isDefault' })}
-                        </DefaultTag>
-                      )}
-                    </Label>
-                  }
-                  onToggle={(open: boolean) => onToggle(open, name)}
-                  deleteBtn={false}
-                  right={
-                    <div className="flex-center gap-8">
-                      <span
-                        className="flex-center"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {!isBuiltin && (
-                          <Form.Item
-                            name={[name, 'is_default']}
-                            valuePropName="checked"
-                            initialValue={false}
-                            noStyle
-                          ></Form.Item>
-                        )}
-                      </span>
-                      {(fields.length > 1 || isBuiltin || isCommunity) && (
-                        <Button
-                          size="small"
-                          shape="circle"
-                          onClick={(e: any) => remove(name)}
-                        >
-                          <MinusOutlined />
-                        </Button>
-                      )}
-                    </div>
-                  }
-                >
-                  <Box>
-                    <Form.Item
-                      name={[name, 'version_no']}
-                      rules={[
-                        {
-                          required: true,
-                          message: getRuleMessage(`input`, 'backend.version')
-                        }
-                      ]}
-                    >
-                      <CInput.Input
-                        trim
-                        addAfter={showCustomSuffix ? '-custom' : null}
-                        onChange={handleVersionChange}
-                        label={intl.formatMessage({ id: 'backend.version' })}
-                        required
-                      ></CInput.Input>
-                    </Form.Item>
-                    <Form.Item
-                      name={[name, 'image_name']}
-                      rules={[
-                        {
-                          required: true,
-                          message: getRuleMessage(`input`, 'backend.imageName')
-                        }
-                      ]}
-                    >
-                      <CInput.Input
-                        trim
-                        required
-                        placeholder={intl.formatMessage(
-                          { id: 'common.help.eg' },
-                          { content: 'vllm/vllm-openai:v0.12.0' }
-                        )}
-                        label={intl.formatMessage({ id: 'backend.imageName' })}
-                      ></CInput.Input>
-                    </Form.Item>
-                  </Box>
-                  <Form.Item
-                    name={[name, 'custom_framework']}
-                    rules={[
-                      {
-                        required: true,
-                        message: getRuleMessage('select', 'backend.framework')
-                      }
-                    ]}
+            return (
+              <>
+                {fields?.map(({ key, name }) => (
+                  <div
+                    key={key}
+                    style={{
+                      borderRadius: 'var(--ant-border-radius-lg)'
+                    }}
                   >
-                    <SealSelect
-                      listHeight={288}
-                      label={intl.formatMessage({ id: 'backend.framework' })}
-                      options={frameworks}
-                      optionRender={optionRender}
-                      required
-                    />
-                  </Form.Item>
-                  <Form.Item name={[name, 'entrypoint']}>
-                    <CInput.TextArea
-                      allowClear
-                      alwaysFocus={true}
-                      description={intl.formatMessage({
-                        id: 'backend.entrypoint.tips'
-                      })}
-                      label={intl.formatMessage({
-                        id: 'backend.replaceEntrypoint'
-                      })}
-                      placeholder={
-                        getDefaultHolder(
-                          backendHolder[backend as string]?.defaultEntry
-                        ) ||
-                        intl.formatMessage(
-                          { id: 'common.help.eg' },
-                          {
-                            content: 'vllm serve'
-                          }
-                        )
+                    <CollapseContainer
+                      collapsible={true}
+                      showExpandIcon={true}
+                      defaultOpen
+                      styles={{
+                        body: collapseKey.has(name)
+                          ? {
+                              paddingInline: 16,
+                              paddingBlock: '16px 0',
+                              marginTop: 1,
+                              backgroundColor: 'var(--ant-color-bg-elevated)'
+                            }
+                          : { backgroundColor: 'var(--ant-color-bg-elevated)' },
+                        content: { paddingTop: 0 },
+                        header: {
+                          backgroundColor: 'unset'
+                        }
+                      }}
+                      open={collapseKey.has(name)}
+                      title={
+                        <Label>
+                          <span>
+                            {intl.formatMessage({ id: 'backend.version' })}:
+                          </span>
+                          <span>{versionConfigs?.[name]?.version_no}</span>
+                          {versionConfigs?.[name]?.is_default && (
+                            <DefaultTag>
+                              {intl.formatMessage({ id: 'backend.isDefault' })}
+                            </DefaultTag>
+                          )}
+                        </Label>
                       }
-                    ></CInput.TextArea>
-                  </Form.Item>
-                  <Form.Item name={[name, 'run_command']}>
-                    <SealTextArea
-                      allowClear
-                      alwaysFocus={true}
-                      description={intl.formatMessage({
-                        id: 'backend.form.defaultExecuteCommand.tips'
-                      })}
-                      placeholder={
-                        getDefaultHolder(
-                          backendHolder[backend as string]?.defaultCommand
-                        ) ||
-                        intl.formatMessage(
-                          { id: 'common.help.eg' },
-                          {
-                            content:
-                              '{{model_path}} --port {{port}} --host {{worker_ip}} --served-model-name {{model_name}}'
-                          }
-                        )
+                      onToggle={(open: boolean) => onToggle(open, name)}
+                      deleteBtn={false}
+                      right={
+                        <div className="flex-center gap-8">
+                          <span
+                            className="flex-center"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {!isBuiltin && (
+                              <Form.Item
+                                name={[name, 'is_default']}
+                                valuePropName="checked"
+                                initialValue={false}
+                                noStyle
+                              ></Form.Item>
+                            )}
+                          </span>
+                          {(fields.length > 1 || isBuiltin || isCommunity) && (
+                            <Button
+                              size="small"
+                              shape="circle"
+                              onClick={(e: any) => {
+                                e.stopPropagation();
+                                handleRemoveVersion(name, remove);
+                              }}
+                            >
+                              <MinusOutlined />
+                            </Button>
+                          )}
+                        </div>
                       }
-                      label={intl.formatMessage({ id: 'backend.runCommand' })}
-                    ></SealTextArea>
-                  </Form.Item>
-                  <Form.Item name={[name, 'env']}>
-                    <LabelSelector
-                      label={intl.formatMessage({
-                        id: 'models.form.env'
-                      })}
-                      btnText={intl.formatMessage({ id: 'common.button.vars' })}
-                    ></LabelSelector>
-                  </Form.Item>
-                </CollapseContainer>
-              </div>
-            ));
+                    >
+                      <Box>
+                        <Form.Item
+                          name={[name, 'version_no']}
+                          rules={[
+                            {
+                              required: true,
+                              message: getRuleMessage(
+                                `input`,
+                                'backend.version'
+                              )
+                            }
+                          ]}
+                        >
+                          <CInput.Input
+                            trim
+                            addAfter={showCustomSuffix ? '-custom' : null}
+                            label={intl.formatMessage({
+                              id: 'backend.version'
+                            })}
+                            onChange={(
+                              e: React.ChangeEvent<HTMLInputElement>
+                            ) => handleVersionNameChange(name, e.target.value)}
+                            required
+                          ></CInput.Input>
+                        </Form.Item>
+                        <Form.Item
+                          name={[name, 'image_name']}
+                          rules={[
+                            {
+                              required: true,
+                              message: getRuleMessage(
+                                `input`,
+                                'backend.imageName'
+                              )
+                            }
+                          ]}
+                        >
+                          <CInput.Input
+                            trim
+                            required
+                            placeholder={intl.formatMessage(
+                              { id: 'common.help.eg' },
+                              { content: 'vllm/vllm-openai:v0.12.0' }
+                            )}
+                            label={intl.formatMessage({
+                              id: 'backend.imageName'
+                            })}
+                          ></CInput.Input>
+                        </Form.Item>
+                      </Box>
+                      <Form.Item
+                        name={[name, 'custom_framework']}
+                        rules={[
+                          {
+                            required: true,
+                            message: getRuleMessage(
+                              'select',
+                              'backend.framework'
+                            )
+                          }
+                        ]}
+                      >
+                        <SealSelect
+                          listHeight={288}
+                          label={intl.formatMessage({
+                            id: 'backend.framework'
+                          })}
+                          options={frameworks}
+                          optionRender={optionRender}
+                          required
+                        />
+                      </Form.Item>
+                      <Form.Item name={[name, 'entrypoint']}>
+                        <CInput.TextArea
+                          allowClear
+                          alwaysFocus={true}
+                          description={intl.formatMessage({
+                            id: 'backend.entrypoint.tips'
+                          })}
+                          label={intl.formatMessage({
+                            id: 'backend.replaceEntrypoint'
+                          })}
+                          placeholder={
+                            getDefaultHolder(
+                              backendHolder[backend as string]?.defaultEntry
+                            ) ||
+                            intl.formatMessage(
+                              { id: 'common.help.eg' },
+                              { content: 'vllm serve' }
+                            )
+                          }
+                        ></CInput.TextArea>
+                      </Form.Item>
+                      <Form.Item name={[name, 'run_command']}>
+                        <SealTextArea
+                          allowClear
+                          alwaysFocus={true}
+                          description={intl.formatMessage({
+                            id: 'backend.form.defaultExecuteCommand.tips'
+                          })}
+                          placeholder={
+                            getDefaultHolder(
+                              backendHolder[backend as string]?.defaultCommand
+                            ) ||
+                            intl.formatMessage(
+                              { id: 'common.help.eg' },
+                              {
+                                content:
+                                  '{{model_path}} --port {{port}} --host {{worker_ip}} --served-model-name {{model_name}}'
+                              }
+                            )
+                          }
+                          label={intl.formatMessage({
+                            id: 'backend.runCommand'
+                          })}
+                        ></SealTextArea>
+                      </Form.Item>
+                      <Form.Item name={[name, 'env']}>
+                        <LabelSelector
+                          label={intl.formatMessage({
+                            id: 'models.form.env'
+                          })}
+                          btnText={intl.formatMessage({
+                            id: 'common.button.vars'
+                          })}
+                        ></LabelSelector>
+                      </Form.Item>
+                    </CollapseContainer>
+                  </div>
+                ))}
+              </>
+            );
           }}
         </Form.List>
       </div>

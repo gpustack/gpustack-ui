@@ -1,7 +1,8 @@
-// Types for the source configuration UI. One endpoint family serves all three
-// kinds of content — `/ota-sources/{kind}` for the model catalog, the community
-// backend library and the built-in backend versions — so these types are shared
-// rather than per-feed.
+// Types for the source configuration UI. One endpoint family serves every kind
+// of content — `/ota-sources/{kind}` for the model catalog, the community
+// backend library, the built-in backend versions, the built-in router catalog,
+// and the cache-provider catalog — so these types are shared rather than
+// per-feed.
 
 // The two configurable members of `SourceTypeValueMap` (see `./config`): the
 // platform writes `builtin` / `official` itself, so neither is ever sent.
@@ -16,6 +17,7 @@ export type SourceProbeKind =
   | 'catalog'
   | 'community-backend'
   | 'built-in-backend'
+  | 'router'
   | 'cache-provider';
 
 // The admin's own source. Setting one *replaces* both the packaged baseline
@@ -119,9 +121,18 @@ export interface SourceProbeStatus {
   kinds: Partial<Record<SourceProbeKind, SourceKindStatus>>;
 }
 
+// Optional inline suggestion for a slot derived from a sibling slot's custom
+// URL (for example suggesting `{dir}/router.py.json` when `built-in-backend`
+// points at `{dir}/runner.py.json`).
+export interface SourceSiblingSuggestion {
+  url: string;
+  hintKey: string;
+  fillLabelKey: string;
+}
+
 // One kind of content the drawer can configure. A scope has one slot (catalog)
-// or two (the backend drawer stacks the built-in and community sources as
-// independently expandable panels).
+// or multiple (the backend drawer places the built-in backend, community
+// library, and built-in router sources behind a tab bar).
 export interface SourceSlotConfig {
   // Probe kind, panel key, and the path segment its own endpoints sit under —
   // which is why a slot needs no API wiring of its own.

@@ -224,8 +224,10 @@ export const generateKubernetesEnvCommand = (gpu: string) => {
     // the worker and its model pods run privileged and see the host's /dev/dri.
     // Check instead that NFD labelled a node as an Intel GPU node: either the
     // class-scoped label published by the chart's NodeFeatureRule, or Intel's
-    // own label (see `worker.intel.nodeSelector`).
-    return `[ -n "$(kubectl get nodes -l feature.node.kubernetes.io/pci-03_8086.present=true -o name 2>/dev/null)$(kubectl get nodes -l intel.feature.node.kubernetes.io/gpu=true -o name 2>/dev/null)" ] && echo "${config.label} GPU nodes found (no RuntimeClass required)" || (echo "${config.label} no node is labelled as an Intel GPU node, is Node Feature Discovery installed?"; exit 1)`;
+    // own label. A cluster that selects its Intel nodes with other labels
+    // (`worker.intel.nodeSelector`) does not match either, hence the hint.
+    // A kubectl failure is reported as such, not as missing labels.
+    return `(nodes="$(kubectl get nodes -l feature.node.kubernetes.io/pci-03_8086.present=true -o name && kubectl get nodes -l intel.feature.node.kubernetes.io/gpu=true -o name)" || { echo "${config.label} kubectl cannot list the nodes, please check the cluster access"; exit 1; }; [ -n "$nodes" ] || { echo "${config.label} no node is labelled as an Intel GPU node, is Node Feature Discovery installed? A cluster that uses its own node labels sets worker.intel.nodeSelector instead"; exit 1; }; echo "${config.label} GPU nodes found (no RuntimeClass required)")`;
   }
   return `kubectl get runtimeclass ${config.runtime} > /dev/null 2>&1  && echo "${config.label} runtimeclass registered" || (echo "${config.label} runtimeclass issue"; exit 1)`;
 };

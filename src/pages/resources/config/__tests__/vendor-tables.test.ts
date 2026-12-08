@@ -44,6 +44,14 @@ test('every vendor value resolves to a driver', () => {
   assert.deepEqual(broken, []);
 });
 
+test('every driver has a vendor value that maps back to it', () => {
+  const values: Record<string, string> = manfacturerValueMap;
+  const broken = Object.entries(GPUDriverMap)
+    .filter(([vendor, driver]) => VendorDriverKeyMap[values[vendor]] !== driver)
+    .map(([vendor]) => vendor);
+  assert.deepEqual(broken, []);
+});
+
 // These files cannot be imported by the test runner (assets, UI library), so
 // they are checked by reference.
 test('every vendor is referenced where it is drawn or listed', () => {

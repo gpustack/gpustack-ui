@@ -195,10 +195,13 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
 
   const handleStopConversation = () => {
     requestToken.current?.cancel?.();
+    requestToken.current = null;
+    terminateWorker();
     setLoading(false);
   };
 
   const submitMessage = async (current?: { role: string; content: string }) => {
+    let currentToken: ReturnType<typeof requestSource> | null = null;
     try {
       await formRef.current?.form.validateFields();
       if (!parameters.model) return;
@@ -222,9 +225,10 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
       setTokenResult(null);
 
       requestToken.current?.cancel?.();
-      requestToken.current = requestSource();
+      currentToken = requestSource();
+      requestToken.current = currentToken;
       const requestOptions = {
-        cancelToken: requestToken.current.token
+        cancelToken: currentToken.token
       };
 
       contentRef.current = current?.content || '';
@@ -273,8 +277,14 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
             requestOptions
           );
         } catch (batchError: any) {
+          if (requestToken.current !== currentToken) {
+            return;
+          }
           if (isMultimodal && shouldFallbackEmbeddingBatch(batchError)) {
             result = await runVllmSingleFallback();
+            if (requestToken.current !== currentToken) {
+              return;
+            }
             setModelProtocolMap((prev) => ({
               ...prev,
               [parameters.model]: 'vllm-single'
@@ -284,6 +294,9 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
             shouldFallbackEmbeddingToSGLang(batchError)
           ) {
             result = await runSglangRequest();
+            if (requestToken.current !== currentToken) {
+              return;
+            }
             setModelProtocolMap((prev) => ({
               ...prev,
               [parameters.model]: 'sglang'
@@ -294,6 +307,10 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
         }
       }
 
+      if (requestToken.current !== currentToken) {
+        return;
+      }
+
       setTokenResult(result.usage);
 
       const embeddingsList = result.data || [];
@@ -301,6 +318,9 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
       createWorker();
 
       workerRef.current!.onmessage = (event: MessageEvent) => {
+        if (requestToken.current !== currentToken) {
+          return;
+        }
         const { scatterData, embeddingData } = event.data;
 
         setScatterData(scatterData);
@@ -313,6 +333,12 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
         textList: validTextList
       });
     } catch (error: any) {
+      if (error?.errorFields) {
+        return;
+      }
+      if (currentToken && requestToken.current !== currentToken) {
+        return;
+      }
       if (
         error?.code === 'ERR_CANCELED' ||
         error?.name === 'CanceledError' ||
@@ -444,7 +470,11 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
               role: 'user'
             };
           });
-        dataLlist[0].content = `${selectionTextRef.current?.beforeText || ''}${dataLlist[0].content}${selectionTextRef.current?.afterText || ''}`;
+        const selection =
+          selectionTextRef.current?.index === index
+            ? selectionTextRef.current
+            : null;
+        dataLlist[0].content = `${selection?.beforeText || ''}${dataLlist[0].content}${selection?.afterText || ''}`;
         const result = [
           ...textList.slice(0, index),
           ...dataLlist,

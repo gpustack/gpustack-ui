@@ -185,7 +185,7 @@ export default {
     'Voices are unavailable. The model may still be initializing. Please refresh after a brief wait.',
   'playground.params.size.description':
     'The maximum size of the generated image is controlled by the deployment parameters of the model. <a href="https://github.com/gpustack/llama-box" target="_blank">Refer to this link</a>',
-  'playground.documents.verify.embedding': 'At least add two documents.',
+  'playground.documents.verify.embedding': 'Add at least two documents.',
   'playground.documents.verify.rerank': 'The documents cannot be empty.',
   'playground.image.guidance.tip':
     'Guidance scale, affecting the quality and diversity of the image.',

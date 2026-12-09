@@ -172,6 +172,23 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
     }));
   };
 
+  const clearRankMetricsIfNeeded = <T extends Record<string, any>>(
+    list: T[]
+  ): T[] => {
+    if (
+      !list.some(
+        (item) =>
+          item.showExtra ||
+          item.rank !== undefined ||
+          item.score !== undefined ||
+          item.percent !== undefined
+      )
+    ) {
+      return list;
+    }
+    return clearRankMetrics(list);
+  };
+
   const viewCodeContent = useMemo(() => {
     const useSglang =
       parameters.model && modelProtocolMap[parameters.model] === 'sglang';
@@ -239,10 +256,12 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
 
   const handleStopRequest = () => {
     requestToken.current?.cancel?.();
+    requestToken.current = null;
     setLoading(false);
   };
 
   const submitMessage = async () => {
+    let currentToken: ReturnType<typeof requestSource> | null = null;
     try {
       const queryValid = hasMultimodalContent({
         content: queryValue,
@@ -270,9 +289,10 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
       setMessageId();
 
       requestToken.current?.cancel?.();
-      requestToken.current = requestSource();
+      currentToken = requestSource();
+      requestToken.current = currentToken;
       const requestOptions = {
-        cancelToken: requestToken.current.token
+        cancelToken: currentToken.token
       };
 
       setTextList(filledList);
@@ -307,8 +327,14 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
             requestOptions
           );
         } catch (rerankError: any) {
+          if (requestToken.current !== currentToken) {
+            return;
+          }
           if (isMultimodal && shouldFallbackRerankToSGLang(rerankError)) {
             res = await runSglangRerank();
+            if (requestToken.current !== currentToken) {
+              return;
+            }
             setModelProtocolMap((prev) => ({
               ...prev,
               [parameters.model]: 'sglang'
@@ -317,6 +343,10 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
             throw rerankError;
           }
         }
+      }
+
+      if (requestToken.current !== currentToken) {
+        return;
       }
 
       // detect response type
@@ -355,6 +385,12 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
 
       setTextList(newTextList);
     } catch (error: any) {
+      if (error?.errorFields) {
+        return;
+      }
+      if (currentToken && requestToken.current !== currentToken) {
+        return;
+      }
       if (
         error?.code === 'ERR_CANCELED' ||
         error?.name === 'CanceledError' ||
@@ -367,13 +403,16 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
         errorMessage: extractErrorMessage(error.response || error)
       });
     } finally {
-      setLoading(false);
+      if (currentToken && requestToken.current === currentToken) {
+        setLoading(false);
+      }
     }
   };
 
   const handleQueryChange = (val: string) => {
     setQueryValue(val);
     setIsEmptyQuery(!hasMultimodalContent({ content: val, imgs: queryImgs }));
+    setTextList((prev) => clearRankMetricsIfNeeded(prev));
   };
 
   const handleUploadQueryImages = (list: MultimodalImageItem[]) => {
@@ -384,6 +423,7 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
     if (!nextImgs.length) return;
     setQueryImgs(nextImgs);
     setIsEmptyQuery(false);
+    setTextList((prev) => clearRankMetricsIfNeeded(prev));
   };
 
   const handleDeleteQueryImage = (updatedImgs: MultimodalImageItem[]) => {
@@ -391,12 +431,14 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
     setIsEmptyQuery(
       !hasMultimodalContent({ content: queryValue, imgs: updatedImgs })
     );
+    setTextList((prev) => clearRankMetricsIfNeeded(prev));
   };
 
   const handleClearQuery = () => {
     setQueryValue('');
     setQueryImgs([]);
     setIsEmptyQuery(false);
+    setTextList((prev) => clearRankMetricsIfNeeded(prev));
   };
 
   const handleCloseViewCode = () => {
@@ -490,7 +532,11 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
             rank: undefined
           };
         });
-      dataLlist[0].content = `${selectionTextRef.current?.beforeText || ''}${dataLlist[0].content}${selectionTextRef.current?.afterText || ''}`;
+      const selection =
+        selectionTextRef.current?.index === index
+          ? selectionTextRef.current
+          : null;
+      dataLlist[0].content = `${selection?.beforeText || ''}${dataLlist[0].content}${selection?.afterText || ''}`;
       const result = clearRankMetrics([
         ...textList.slice(0, index),
         ...dataLlist,

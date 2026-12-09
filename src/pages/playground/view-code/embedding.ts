@@ -21,7 +21,7 @@ export const generateEmbeddingCurlCode = ({
   const curlCode = `
 curl ${host}${api} \\
 -H "Content-Type: application/json" \\
--H "Authorization: Bearer $\{YOUR_GPUSTACK_API_KEY}" \\
+-H "Authorization: Bearer \${YOUR_GPUSTACK_API_KEY}" \\
 ${formatCurlArgs(sanitizedParams, false)}`.trim();
 
   return curlCode;
@@ -57,7 +57,7 @@ import requests
 url = "${host}${url}"
 headers = {
   "Content-Type": "application/json",
-  "Authorization": "Bearer $\{YOUR_GPUSTACK_API_KEY}"
+  "Authorization": "Bearer \${YOUR_GPUSTACK_API_KEY}"
 }
 data = ${formatPyObject(sanitizedParams)}
 
@@ -85,7 +85,7 @@ const axios = require("axios");
 const url = "${host}${url}";
 const headers = {
   "Content-Type": "application/json",
-  "Authorization": "Bearer $\{YOUR_GPUSTACK_API_KEY}"
+  "Authorization": "Bearer \${YOUR_GPUSTACK_API_KEY}"
 };
 const data = ${JSON.stringify(sanitizedParams, null, 2)};
 

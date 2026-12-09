@@ -29,7 +29,7 @@ export interface MultimodalRowInputProps {
   showUpload?: boolean;
   hasExtra?: boolean;
   disabled?: boolean;
-  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  onChange: (value: string) => void;
   onPaste?: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   onSelect?: (data: {
     start: number;
@@ -104,15 +104,14 @@ const MultimodalRowInput: React.FC<MultimodalRowInputProps> = ({
 
   const handleUrlEscape = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
+      e.stopPropagation();
       handleCloseUrlInput();
     }
   };
 
   const handleClear = (e?: any) => {
     e?.stopPropagation?.();
-    onChange({
-      target: { value: '' }
-    } as React.ChangeEvent<HTMLTextAreaElement>);
+    onChange('');
     onDeleteImage?.([]);
   };
 
@@ -200,7 +199,7 @@ const MultimodalRowInput: React.FC<MultimodalRowInputProps> = ({
             }
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            onChange={onChange}
+            onChange={(e) => onChange(e.target.value)}
             onSelect={handleSelect}
             onPaste={handlePaste}
           />

@@ -96,6 +96,7 @@ const RerankQueryInput: React.FC<RerankQueryInputProps> = ({
 
   const handleUrlEscape = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
+      e.stopPropagation();
       handleCloseUrlInput();
     }
   };

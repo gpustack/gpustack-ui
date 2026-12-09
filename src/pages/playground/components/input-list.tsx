@@ -121,7 +121,7 @@ const InputList: React.FC<InputListProps> = forwardRef(
                   placeholder={intl.formatMessage({
                     id: 'playground.embedding.inputyourtext'
                   })}
-                  onChange={(e) => handleTextChange(e.target.value, item)}
+                  onChange={(value) => handleTextChange(value, item)}
                   onPaste={(e) => onPaste?.(e, index)}
                   onSelect={(data) => onSelect?.({ ...data, index })}
                   onUploadImage={(list) => onUploadImage?.(list, index)}

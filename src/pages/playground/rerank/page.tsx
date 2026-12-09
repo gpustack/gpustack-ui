@@ -1,8 +1,7 @@
 import {
   ClearOutlined,
   PlusOutlined,
-  QuestionCircleOutlined,
-  SendOutlined
+  QuestionCircleOutlined
 } from '@ant-design/icons';
 import {
   AlertInfo,
@@ -10,7 +9,7 @@ import {
   useRequestToken
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Checkbox, Input, Spin, Tag, Tooltip, Typography } from 'antd';
+import { Button, Checkbox, Spin, Tag, Tooltip } from 'antd';
 import _ from 'lodash';
 import React, {
   forwardRef,
@@ -21,36 +20,33 @@ import React, {
   useRef,
   useState
 } from 'react';
-import styled from 'styled-components';
 import { RERANKER_API, rerankerQuery } from '../apis';
 import InputList from '../components/input-list';
 import RightContainer from '../components/right-container';
 import TokenUsage from '../components/token-usage';
 import ViewCommonCode from '../components/view-common-code';
-import { extractErrorMessage, generateMessagesByListContent } from '../config';
+import { extractErrorMessage } from '../config';
 import { rerankerSamples } from '../config/samples';
 import { LLM_METAKEYS } from '../hooks/config';
 import { useInitLLmMeta } from '../hooks/use-init-llm';
 import '../style/ground-llm.less';
 import '../style/rerank.less';
 import '../style/system-message-wrap.less';
+import {
+  MultimodalImageItem,
+  buildRerankDocumentsPayload,
+  buildRerankQueryPayload,
+  buildSGLangRerankDocumentsPayload,
+  buildSGLangRerankQueryPayload,
+  hasMultimodalContent,
+  replaceSingleImage,
+  shouldFallbackRerankToSGLang
+} from '../utils/multimodal-input';
 import { generateRerankCode } from '../view-code/rerank';
+import RerankQueryInput from './components/rerank-query-input';
 import DataForm from './forms';
 import useRerankerResponse from './hooks/use-reranker-response';
 import { fieldConfig } from './params-config';
-
-const { Text } = Typography;
-
-const SearchInputWrapper = styled.div`
-  margin: 16px var(--layout-content-inlinepadding) 10px;
-  position: relative;
-`;
-
-const ValidText = styled(Text)`
-  position: absolute;
-  bottom: -20px;
-  left: 0;
-`;
 
 interface MessageProps {
   modelList: Global.BaseOption<string>[];
@@ -102,6 +98,10 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
     }
   ]);
   const [queryValue, setQueryValue] = useState<string>('');
+  const [queryImgs, setQueryImgs] = useState<MultimodalImageItem[]>([]);
+  const [modelProtocolMap, setModelProtocolMap] = useState<
+    Record<string, 'vllm' | 'sglang'>
+  >({});
   const selectionTextRef = useRef<any>(null);
 
   const { initialize, updateScrollerPosition: updateDocumentScrollerPosition } =
@@ -162,40 +162,33 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
     }
   }, []);
 
-  const formatDocuments = (
-    list: {
-      content: string;
-      imgs?: { uid: number | string; dataUrl: string }[];
-      uid: number | string;
-      name: string;
-      role?: string;
-    }[]
-  ) => {
-    const validTextList = list.filter(
-      (item) => item.content || item.imgs?.length
-    );
-
-    const hasImages = validTextList.some((item) => item.imgs?.length);
-
-    if (hasImages) {
-      return generateMessagesByListContent(validTextList, true).map(
-        (msg: any) => ({ content: msg.content })
-      );
-    }
-
-    return validTextList.map((item) => item.content || '');
+  const clearRankMetrics = <T extends Record<string, any>>(list: T[]): T[] => {
+    return list.map((item) => ({
+      ...item,
+      percent: undefined,
+      score: undefined,
+      rank: undefined,
+      showExtra: false
+    }));
   };
 
   const viewCodeContent = useMemo(() => {
+    const useSglang =
+      parameters.model && modelProtocolMap[parameters.model] === 'sglang';
     return generateRerankCode({
       api: RERANKER_API,
       parameters: {
         ...parameters,
-        query: queryValue,
-        documents: formatDocuments(textList as any)
+        ...(useSglang ? { return_documents: false } : {}),
+        query: useSglang
+          ? buildSGLangRerankQueryPayload(queryValue, queryImgs)
+          : buildRerankQueryPayload(queryValue, queryImgs),
+        documents: useSglang
+          ? buildSGLangRerankDocumentsPayload(textList)
+          : buildRerankDocumentsPayload(textList).documents
       }
     });
-  }, [parameters, queryValue, textList]);
+  }, [parameters, queryValue, queryImgs, textList, modelProtocolMap]);
 
   // [0.1, 1.0]
   const normalizValue = (data: { min: number; max: number; value: number }) => {
@@ -244,20 +237,31 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
     );
   };
 
-  const submitMessage = async (query: string) => {
+  const handleStopRequest = () => {
+    requestToken.current?.cancel?.();
+    setLoading(false);
+  };
+
+  const submitMessage = async () => {
     try {
-      setIsEmptyQuery(!queryValue);
+      const queryValid = hasMultimodalContent({
+        content: queryValue,
+        imgs: queryImgs
+      });
+      setIsEmptyQuery(!queryValid);
       setTokenResult(null);
       await formRef.current?.form.validateFields();
 
-      if (!parameters.model || !queryValue) return;
-      const documentList: any[] = [...textList];
+      if (!parameters.model || !queryValid) return;
 
-      const validDocus = documentList.filter(
-        (item) => item.content || item.imgs?.length
-      );
+      const {
+        isMultimodal: hasDocImages,
+        validItems: filledList,
+        documents
+      } = buildRerankDocumentsPayload(textList);
+      const isMultimodal = hasDocImages || queryImgs.length > 0;
 
-      if (!validDocus.length) {
+      if (!filledList.length) {
         setIsEmptyText(true);
         return;
       }
@@ -267,83 +271,132 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
 
       requestToken.current?.cancel?.();
       requestToken.current = requestSource();
-
-      const filledList = textList.filter(
-        (item) => item.content || item.imgs?.length
-      );
+      const requestOptions = {
+        cancelToken: requestToken.current.token
+      };
 
       setTextList(filledList);
 
-      const res: any = await rerankerQuery(
-        {
-          model: parameters.model,
-          top_n: parameters.top_n,
-          query: query,
-          documents: formatDocuments(filledList)
-        },
-        {
-          token: requestToken.current.token
+      const runSglangRerank = () =>
+        rerankerQuery(
+          {
+            model: parameters.model,
+            top_n: parameters.top_n,
+            // Some SGLang versions type `RerankResponse.document` as `str` only,
+            // which fails serialization when returning multimodal content lists.
+            // The UI maps results by `index`, so returning documents is unnecessary.
+            return_documents: false,
+            query: buildSGLangRerankQueryPayload(queryValue, queryImgs),
+            documents: buildSGLangRerankDocumentsPayload(filledList)
+          },
+          requestOptions
+        );
+
+      let res: any;
+      if (isMultimodal && modelProtocolMap[parameters.model] === 'sglang') {
+        res = await runSglangRerank();
+      } else {
+        try {
+          res = await rerankerQuery(
+            {
+              model: parameters.model,
+              top_n: parameters.top_n,
+              query: buildRerankQueryPayload(queryValue, queryImgs),
+              documents
+            },
+            requestOptions
+          );
+        } catch (rerankError: any) {
+          if (isMultimodal && shouldFallbackRerankToSGLang(rerankError)) {
+            res = await runSglangRerank();
+            setModelProtocolMap((prev) => ({
+              ...prev,
+              [parameters.model]: 'sglang'
+            }));
+          } else {
+            throw rerankError;
+          }
         }
-      );
+      }
 
       // detect response type
       const result = Array.isArray(res) ? handleSGlangResponse(res) : res;
 
       setMessageId();
-      setTokenResult(result.usage);
+      setTokenResult(result?.usage || null);
 
-      const sortList = _.sortBy(
-        result.results || [],
-        (item: any) => item.relevance_score
-      );
-      const maxValue = sortList[sortList.length - 1].relevance_score;
-      const minValue = sortList[0].relevance_score;
+      const results = result?.results || [];
+      let newTextList = clearRankMetrics(filledList);
 
-      // reset state
-      let newTextList = filledList.map((item) => {
-        item.percent = undefined;
-        item.score = undefined;
-        item.rank = undefined;
-        return item;
-      });
+      if (results.length > 0) {
+        const sortList = _.sortBy(results, (item: any) => item.relevance_score);
+        const maxValue = sortList[sortList.length - 1].relevance_score;
+        const minValue = sortList[0].relevance_score;
 
-      result.results?.forEach((item: any, sIndex: number) => {
-        newTextList[item.index] = {
-          ...newTextList[item.index],
-          uid: setMessageId(),
-          rank: sIndex + 1,
-          score: item.relevance_score,
-          showExtra: true,
-          percent: normalizValue({
-            min: minValue,
-            max: maxValue,
-            value: item.relevance_score
-          })
-        };
-      });
+        results.forEach((item: any, sIndex: number) => {
+          if (item.index >= 0 && item.index < newTextList.length) {
+            newTextList[item.index] = {
+              ...newTextList[item.index],
+              uid: setMessageId(),
+              rank: sIndex + 1,
+              score: item.relevance_score,
+              showExtra: true,
+              percent: normalizValue({
+                min: minValue,
+                max: maxValue,
+                value: item.relevance_score
+              })
+            };
+          }
+        });
 
-      newTextList = _.sortBy(newTextList, 'rank');
+        newTextList = _.sortBy(newTextList, 'rank');
+      }
+
       setTextList(newTextList);
     } catch (error: any) {
+      if (
+        error?.code === 'ERR_CANCELED' ||
+        error?.name === 'CanceledError' ||
+        error?.__CANCEL__
+      ) {
+        return;
+      }
       setTokenResult({
         error: true,
-        errorMessage: extractErrorMessage(error.response)
+        errorMessage: extractErrorMessage(error.response || error)
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSearch = (val: string, event: any, action: any) => {
-    if (action.source === 'clear') {
-      return;
-    }
-    submitMessage(val);
+  const handleQueryChange = (val: string) => {
+    setQueryValue(val);
+    setIsEmptyQuery(!hasMultimodalContent({ content: val, imgs: queryImgs }));
   };
 
-  const handleQueryChange = (e: any) => {
-    setQueryValue(e.target.value);
-    setIsEmptyQuery(!e.target.value);
+  const handleUploadQueryImages = (list: MultimodalImageItem[]) => {
+    const nextImgs = replaceSingleImage(list, {
+      width: 40,
+      height: 40
+    });
+    if (!nextImgs.length) return;
+    setQueryImgs(nextImgs);
+    setIsEmptyQuery(false);
+  };
+
+  const handleDeleteQueryImage = (updatedImgs: MultimodalImageItem[]) => {
+    setQueryImgs(updatedImgs);
+    setIsEmptyQuery(
+      !hasMultimodalContent({ content: queryValue, imgs: updatedImgs })
+    );
+  };
+
+  const handleClearQuery = () => {
+    setQueryValue('');
+    setQueryImgs([]);
+    setIsEmptyQuery(false);
   };
 
   const handleCloseViewCode = () => {
@@ -355,15 +408,19 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
   };
 
   const handleTextListChange = (
-    list: { content: string; uid: number | string; name: string }[]
+    list: {
+      content: string;
+      imgs?: MultimodalImageItem[];
+      uid: number | string;
+      name: string;
+      role: string;
+    }[]
   ) => {
-    const newList = list?.map((item: any) => {
-      item.percent = undefined;
-      item.score = undefined;
-      item.rank = undefined;
-      return item;
-    });
-    setTextList(newList);
+    const nextList = clearRankMetrics(list);
+    setTextList(nextList);
+    if (isEmptyText && nextList.some(hasMultimodalContent)) {
+      setIsEmptyText(false);
+    }
   };
 
   const handleonSelect = (data: {
@@ -376,63 +433,69 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
     selectionTextRef.current = data;
   };
 
-  const handleOnUploadImage = (
-    list: { uid: number | string; dataUrl: string }[],
-    index: number
-  ) => {
+  const handleOnUploadImage = (list: MultimodalImageItem[], index: number) => {
+    const nextImgs = replaceSingleImage(list, {
+      width: 40,
+      height: 40
+    });
+    if (!nextImgs.length) return;
     setTextList((preList) => {
-      const newList = [...preList];
-      const current = newList[index];
+      const nextList = clearRankMetrics(preList);
+      const current = nextList[index];
       if (current) {
-        newList[index] = {
+        nextList[index] = {
           ...current,
-          content: '',
-          imgs: list.map((item) => ({
-            ...item,
-            width: 32,
-            height: 32
-          }))
+          imgs: nextImgs
         };
       }
-      return newList;
+      if (isEmptyText && nextList.some(hasMultimodalContent)) {
+        setIsEmptyText(false);
+      }
+      return nextList;
     });
   };
 
   const handleOnDeleteImage = (
     itemUid: number | string,
-    updatedImgs: { uid: number | string; dataUrl: string }[]
+    updatedImgs: MultimodalImageItem[]
   ) => {
-    setTextList((preList) => {
-      const newList = [...preList];
-      const current = newList.find((i) => i.uid === itemUid);
-      if (current) {
-        current.imgs = updatedImgs;
-      }
-      return newList;
-    });
+    setTextList((preList) =>
+      clearRankMetrics(
+        preList.map((item) =>
+          item.uid === itemUid ? { ...item, imgs: updatedImgs } : item
+        )
+      )
+    );
   };
 
   const handleOnPaste = (e: any, index: number) => {
     if (!multiplePasteEnable.current) return;
-    const text = e.clipboardData.getData('text');
-    if (text) {
-      const dataLlist = text.split('\n').map((item: string) => {
-        return {
-          content: item?.trim(),
-          name: '',
-          uid: setMessageId(),
-          role: 'user',
-          percent: undefined,
-          score: undefined,
-          rank: undefined
-        };
-      });
+    const text = e.clipboardData?.getData('text');
+    if (text && text.includes('\n')) {
+      e.preventDefault();
+      const currentImgs = textList[index]?.imgs;
+      const dataLlist = text
+        .split('\n')
+        .map((item: string, lineIdx: number) => {
+          return {
+            content: item?.trim(),
+            ...(lineIdx === 0 && currentImgs?.length
+              ? { imgs: currentImgs }
+              : {}),
+            name: '',
+            uid: setMessageId(),
+            role: 'user',
+            percent: undefined,
+            score: undefined,
+            rank: undefined
+          };
+        });
       dataLlist[0].content = `${selectionTextRef.current?.beforeText || ''}${dataLlist[0].content}${selectionTextRef.current?.afterText || ''}`;
-      const result = [
+      const result = clearRankMetrics([
         ...textList.slice(0, index),
         ...dataLlist,
         ...textList.slice(index + 1)
-      ].filter((item) => item.content || item.imgs?.length);
+      ]).filter((item) => item.content || item.imgs?.length);
 
       setTextList(result);
     }
@@ -490,35 +553,21 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
           >
             <span>{intl.formatMessage({ id: 'playground.rerank.query' })}</span>
           </h3>
-          <SearchInputWrapper>
-            <Input.Search
-              allowClear
-              value={queryValue}
-              onSearch={handleSearch}
-              onChange={handleQueryChange}
-              enterButton={
-                <Tooltip
-                  title={
-                    <span>
-                      {intl.formatMessage({ id: 'common.button.submit' })}
-                    </span>
-                  }
-                >
-                  <span className="full-wrap">
-                    <SendOutlined rotate={0} className="font-size-14" />
-                  </span>
-                </Tooltip>
-              }
-              placeholder={intl.formatMessage({
-                id: 'playground.rerank.query.holder'
-              })}
-            ></Input.Search>
-            {isEmptyQuery && (
-              <ValidText type="danger">
-                {intl.formatMessage({ id: 'playground.rerank.query.validate' })}
-              </ValidText>
-            )}
-          </SearchInputWrapper>
+          <RerankQueryInput
+            value={queryValue}
+            imgs={queryImgs}
+            loading={loading}
+            isEmpty={isEmptyQuery}
+            placeholder={intl.formatMessage({
+              id: 'playground.rerank.query.holder'
+            })}
+            onChange={handleQueryChange}
+            onUploadImages={handleUploadQueryImages}
+            onDeleteImage={handleDeleteQueryImage}
+            onClear={handleClearQuery}
+            onSubmit={submitMessage}
+            onStop={handleStopRequest}
+          />
         </div>
         <div className="center" ref={scroller} style={{ marginTop: 16 }}>
           <div className="documents">
@@ -550,7 +599,11 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
                     <QuestionCircleOutlined className="m-l-4" />
                   </Checkbox>
                 </Tooltip>
-                <Button size="middle" onClick={handleAddText}>
+                <Button
+                  size="middle"
+                  onClick={handleAddText}
+                  disabled={loading}
+                >
                   <PlusOutlined />
                   {intl.formatMessage({ id: 'playground.embedding.addtext' })}
                 </Button>
@@ -569,6 +622,7 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
                 ref={inputListRef}
                 textList={textList}
                 showLabel={false}
+                disabled={loading}
                 height={46}
                 onChange={handleTextListChange}
                 extra={renderPercent}
@@ -584,6 +638,14 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
                     message={intl.formatMessage({
                       id: 'playground.documents.verify.rerank'
                     })}
+                  ></AlertInfo>
+                </div>
+              )}
+              {tokenResult?.errorMessage && (
+                <div className="m-t-16">
+                  <AlertInfo
+                    type="danger"
+                    message={tokenResult.errorMessage}
                   ></AlertInfo>
                 </div>
               )}

@@ -1,16 +1,19 @@
-import { RowTextarea } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import React, { forwardRef, useImperativeHandle, useRef } from 'react';
 import '../style/input-list.less';
+import { MultimodalImageItem } from '../utils/multimodal-input';
+import MultimodalRowInput from './multimodal-row-input';
 
 interface InputListProps {
   ref?: any;
   height?: number;
+  showUpload?: boolean;
+  disabled?: boolean;
   extra?: (data: any) => React.ReactNode;
   showLabel?: boolean;
   textList: {
     content: string;
-    imgs?: { uid: number | string; dataUrl: string }[];
+    imgs?: MultimodalImageItem[];
     uid: number | string;
     name: string;
     role: string;
@@ -18,7 +21,7 @@ interface InputListProps {
   onChange?: (
     textList: {
       content: string;
-      imgs?: { uid: number | string; dataUrl: string }[];
+      imgs?: MultimodalImageItem[];
       uid: number | string;
       name: string;
       role: string;
@@ -27,12 +30,9 @@ interface InputListProps {
   onPaste?: (e: any, index: number) => void;
   onDeleteImage?: (
     itemUid: number | string,
-    updatedImgs: { uid: number | string; dataUrl: string }[]
+    updatedImgs: MultimodalImageItem[]
   ) => void;
-  onUploadImage?: (
-    list: { uid: number | string; dataUrl: string }[],
-    index: number
-  ) => void;
+  onUploadImage?: (list: MultimodalImageItem[], index: number) => void;
   onSelect?: (data: {
     start: number;
     end: number;
@@ -47,7 +47,8 @@ const InputList: React.FC<InputListProps> = forwardRef(
     {
       textList,
       showLabel = true,
-      height,
+      showUpload = true,
+      disabled = false,
       onUploadImage,
       onDeleteImage,
       onChange,
@@ -72,7 +73,7 @@ const InputList: React.FC<InputListProps> = forwardRef(
       dataList.push({
         content: '',
         uid: messageId.current,
-        name: `Text ${dataList.length + 1}`,
+        name: `Document ${dataList.length + 1}`,
         role: 'user'
       });
       onChange?.(dataList);
@@ -81,17 +82,19 @@ const InputList: React.FC<InputListProps> = forwardRef(
     const handleDelete = (dataItem: { uid: number | string }) => {
       const dataList = [...textList];
       const index = dataList.findIndex((item) => item.uid === dataItem.uid);
-      dataList.splice(index, 1);
-      onChange?.(dataList);
+      if (index !== -1) {
+        dataList.splice(index, 1);
+        onChange?.(dataList);
+      }
     };
 
     const handleTextChange = (
       value: string,
       dataItem: { uid: number | string }
     ) => {
-      const dataList = [...textList];
-      const index = dataList.findIndex((item) => item.uid === dataItem.uid);
-      dataList[index].content = value;
+      const dataList = textList.map((item) =>
+        item.uid === dataItem.uid ? { ...item, content: value } : item
+      );
       onChange?.(dataList);
     };
 
@@ -105,12 +108,14 @@ const InputList: React.FC<InputListProps> = forwardRef(
     return (
       <div className="input-list" ref={containerRef}>
         {textList.map((item, index) => {
+          const extraNode = extra?.(item);
           return (
             <div key={item.uid} className="input-item" data-uid={item.uid}>
               <div className="input-wrap">
-                <RowTextarea
-                  showUpload={false}
-                  height={height}
+                <MultimodalRowInput
+                  showUpload={showUpload}
+                  disabled={disabled}
+                  hasExtra={Boolean(extraNode)}
                   label={showLabel ? `${index + 1}` : null}
                   data={item}
                   placeholder={intl.formatMessage({
@@ -124,9 +129,9 @@ const InputList: React.FC<InputListProps> = forwardRef(
                     onDeleteImage?.(item.uid, updatedImgs)
                   }
                   onDelete={() => handleDelete(item)}
-                ></RowTextarea>
+                />
               </div>
-              {extra?.(item)}
+              {extraNode}
             </div>
           );
         })}

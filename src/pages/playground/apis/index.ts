@@ -44,8 +44,9 @@ export const queryModelsList = async (params: any) => {
 export const rerankerQuery = async (
   params: {
     model: string;
-    query: string;
-    top_n: number;
+    query: string | { content: any[] } | any[];
+    top_n?: number;
+    return_documents?: boolean;
     documents: any[];
   },
   options?: any
@@ -53,7 +54,8 @@ export const rerankerQuery = async (
   return request(`${RERANKER_API}`, {
     method: 'POST',
     data: params,
-    cancelToken: options?.cancelToken
+    cancelToken: options?.cancelToken,
+    skipErrorHandler: options?.skipErrorHandler ?? true
   });
 };
 
@@ -85,23 +87,35 @@ export const handleEmbedding = async (
     encoding_format?: string;
     dimensions?: number;
     input?: any[];
-    messages?: {
-      role: string;
-      content: Array<{
-        type: string;
-        text?: string;
-        image_url?: {
-          url: string;
-        };
-      }>;
-    }[];
+    messages?:
+      | {
+          role: string;
+          content: Array<{
+            type: string;
+            text?: string;
+            image_url?: {
+              url: string;
+            };
+          }>;
+        }[]
+      | {
+          role: string;
+          content: Array<{
+            type: string;
+            text?: string;
+            image_url?: {
+              url: string;
+            };
+          }>;
+        }[][];
   },
   options?: any
 ) => {
   return request(`${EMBEDDING_API}`, {
     method: 'POST',
     data: params,
-    cancelToken: options?.cancelToken
+    cancelToken: options?.cancelToken,
+    skipErrorHandler: options?.skipErrorHandler ?? true
   });
 };
 

@@ -130,8 +130,8 @@ export default {
   'playground.params.style.vivid': 'Canlı',
   'playground.params.style.natural': 'Doğal',
   'playground.embedding.documents': 'Dokümanlar',
-  'playground.embedding.addtext': 'Metin Ekle',
-  'playground.embedding.inputyourtext': 'Metninizi girin',
+  'playground.embedding.addtext': 'Doküman Ekle',
+  'playground.embedding.inputyourtext': 'Metin girin veya görsel ekleyin',
   'playground.embedding.output': 'Çıktı',
   'playground.embedding.chart': 'Grafik',
   'playground.rerank.query': 'Sorgu',
@@ -185,7 +185,7 @@ export default {
     'Sesler kullanılamıyor. Model hâlâ başlatılıyor olabilir. Lütfen kısa bir süre bekledikten sonra yenileyin.',
   'playground.params.size.description':
     'Üretilen görselin maksimum boyutu modelin dağıtım parametreleri tarafından kontrol edilir. <a href="https://github.com/gpustack/llama-box" target="_blank">Bu bağlantıya bakın</a>',
-  'playground.documents.verify.embedding': 'En az iki metin parçası ekleyin.',
+  'playground.documents.verify.embedding': 'En az iki doküman ekleyin.',
   'playground.documents.verify.rerank': 'Dokümanlar boş olamaz.',
   'playground.image.guidance.tip':
     'Rehberlik ölçeği, görselin kalitesini ve çeşitliliğini etkiler.',

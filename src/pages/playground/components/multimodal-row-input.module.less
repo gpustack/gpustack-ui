@@ -1,0 +1,70 @@
+.wrapper {
+  position: relative;
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--border-radius-base);
+  background-color: var(--ant-color-bg-container);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+
+  &:hover {
+    border-color: var(--ant-color-primary-border-hover);
+  }
+
+  &:focus-within {
+    border-color: var(--ant-color-primary);
+  }
+}
+
+.withExtra {
+  padding-bottom: 18px;
+}
+
+.body {
+  padding: 6px 10px 6px 14px;
+  min-height: 44px;
+}
+
+.label {
+  flex: none;
+  min-width: 18px;
+  line-height: 30px;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--font-size-middle);
+  user-select: none;
+}
+
+.contentCol {
+  flex: 1;
+  min-width: 0;
+}
+
+.thumbStrip {
+  padding-top: 2px;
+  padding-bottom: 4px;
+}
+
+.textarea {
+  padding: 4px 0 !important;
+  resize: none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  line-height: 22px;
+}
+
+.actions {
+  flex: none;
+  padding-top: 2px;
+  opacity: 0.72;
+  transition: opacity 0.15s ease;
+}
+
+.wrapper:hover .actions,
+.wrapper:focus-within .actions,
+.actionsVisible {
+  opacity: 1;
+}
+
+.urlRow {
+  padding: 0 10px 8px 14px;
+}

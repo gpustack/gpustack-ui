@@ -132,8 +132,8 @@ export default {
   'playground.params.style.vivid': '鮮やか',
   'playground.params.style.natural': '自然',
   'playground.embedding.documents': 'ドキュメント',
-  'playground.embedding.addtext': 'テキストを追加',
-  'playground.embedding.inputyourtext': 'テキストを入力してください',
+  'playground.embedding.addtext': 'ドキュメントを追加',
+  'playground.embedding.inputyourtext': 'テキストを入力または画像を追加',
   'playground.embedding.output': '出力',
   'playground.embedding.chart': 'チャート',
   'playground.rerank.query': 'クエリ',
@@ -189,7 +189,7 @@ export default {
   'playground.params.size.description':
     '生成される画像の最大サイズは、モデルのデプロイパラメータによって制御されます。<a href="https://github.com/gpustack/llama-box" target="_blank">このリンクを参照してください</a>',
   'playground.documents.verify.embedding':
-    '少なくとも2つのテキストを追加してください。',
+    '少なくとも2つのドキュメントを追加してください。',
   'playground.documents.verify.rerank': 'ドキュメントは空にできません。',
   'playground.image.guidance.tip':
     'ガイダンススケールは、画像の品質と多様性に影響を与えます。',

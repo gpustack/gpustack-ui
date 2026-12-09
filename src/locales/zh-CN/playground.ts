@@ -121,8 +121,8 @@ export default {
   'playground.params.refImage.tips': '输入图片链接，或上传 PNG 或 JPEG 图片。',
   'playground.params.refImage.invalid': '请输入有效的 HTTP 或 HTTPS 图片链接。',
   'playground.embedding.documents': '文档',
-  'playground.embedding.addtext': '添加文本',
-  'playground.embedding.inputyourtext': '输入你的文本',
+  'playground.embedding.addtext': '添加文档',
+  'playground.embedding.inputyourtext': '输入文本或添加图片',
   'playground.embedding.output': '输出',
   'playground.embedding.chart': '图表',
   'playground.rerank.query': '查询',
@@ -173,7 +173,7 @@ export default {
     '声音无法使用。该模型可能仍在初始化。请稍候后刷新。',
   'playground.params.size.description':
     '图片生成的最大尺寸受控于模型的部署参数。<a href="https://github.com/gpustack/llama-box" target="_blank">参考文档</a>',
-  'playground.documents.verify.embedding': '至少输入两条文本',
+  'playground.documents.verify.embedding': '至少输入两条文档',
   'playground.documents.verify.rerank': '文档不能为空',
   'playground.image.guidance.tip': '引导比例，影响图片的质量和多样性。',
   'playground.image.cfg_scale.tip':

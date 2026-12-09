@@ -148,10 +148,13 @@ const normalizeGPUSelector = (value: unknown) => {
         .filter((id: unknown): id is string => Boolean(id))
     : [];
   const gpusPerReplica = selector.gpus_per_replica ?? null;
-  if (!gpuIds.length && gpusPerReplica == null) return null;
+  const labelSelector = normalizeRecord(selector.label_selector);
+  const hasLabels = Object.keys(labelSelector).length > 0;
+  if (!gpuIds.length && gpusPerReplica == null && !hasLabels) return null;
   return {
     gpu_ids: gpuIds,
-    gpus_per_replica: gpusPerReplica
+    gpus_per_replica: gpusPerReplica,
+    ...(hasLabels ? { label_selector: labelSelector } : {})
   };
 };
 

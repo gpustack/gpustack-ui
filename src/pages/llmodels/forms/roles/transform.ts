@@ -171,16 +171,21 @@ export const rolesSpecToForm = (
     );
 
     const isVGPU = !!role.gpu_type_selector?.type;
-    const hasGPUSelection = isVGPU || !!role.gpu_selector;
+    const hasManualGPUIds = Boolean(role.gpu_selector?.gpu_ids?.length);
+    const hasManualGPUCountOnly =
+      Boolean(role.gpu_selector?.gpus_per_replica) &&
+      _.isEmpty(role.gpu_selector?.label_selector);
+    const hasGPUSelection = isVGPU || hasManualGPUIds || hasManualGPUCountOnly;
     const defaults = cpuRoleDefaults(role.name);
-    const gpuSelector = gpuOptions?.length
-      ? {
-          ...generateGPUSelector(role, gpuOptions).gpu_selector,
-          // `generateGPUSelector` only rebuilds the ids; keep the replica
-          // width beside them or an edit would silently drop it.
-          gpus_per_replica: role.gpu_selector?.gpus_per_replica ?? null
-        }
-      : role.gpu_selector;
+    const gpuSelector =
+      hasManualGPUIds && gpuOptions?.length
+        ? {
+            ...generateGPUSelector(role, gpuOptions).gpu_selector,
+            // `generateGPUSelector` only rebuilds the ids; keep the replica
+            // width beside them or an edit would silently drop it.
+            gpus_per_replica: role.gpu_selector?.gpus_per_replica ?? null
+          }
+        : role.gpu_selector;
 
     return {
       ...role,

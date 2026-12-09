@@ -5,6 +5,8 @@ import { message } from 'antd';
 import qs from 'query-string';
 import {
   GPUDeviceItem,
+  GPUDeviceLabelsUpdate,
+  GPUDeviceUpdate,
   ListItem,
   ModelFile,
   WorkerLabelOption,
@@ -87,20 +89,57 @@ export async function queryWorkerLabelOptions(
   });
 }
 
-export async function queryGpuDevicesList(
-  params: Global.SearchParams,
-  options?: { token: any }
+export async function queryGpuDevicesList<T extends Record<string, any>>(
+  params: Global.SearchParams & T,
+  options?: { token?: any; signal?: AbortSignal; skipErrorHandler?: boolean }
 ) {
   return request<Global.PageResponse<GPUDeviceItem>>(`${GPU_DEVICES_API}`, {
     method: 'GET',
     params,
-    cancelToken: options?.token
+    paramsSerializer: (query) => qs.stringify(query),
+    signal: options?.signal,
+    cancelToken: options?.token,
+    skipErrorHandler: options?.skipErrorHandler
   });
 }
 
 export async function queryGPUDeviceItem(id: string) {
-  return request<GPUDeviceItem>(`${GPU_DEVICES_API}/${id}`, {
-    method: 'GET'
+  return request<GPUDeviceItem>(
+    `${GPU_DEVICES_API}/${encodeURIComponent(id)}`,
+    {
+      method: 'GET'
+    }
+  );
+}
+
+export async function updateGPUDevice(id: string, data: GPUDeviceUpdate) {
+  return request<GPUDeviceItem>(
+    `${GPU_DEVICES_API}/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      data
+    }
+  );
+}
+
+export async function updateGPUDeviceLabels(
+  data: GPUDeviceLabelsUpdate
+): Promise<void> {
+  return request<void>(`${GPU_DEVICES_API}/labels`, {
+    method: 'POST',
+    data
+  });
+}
+
+export async function queryGPULabelOptions(
+  params: { cluster_id?: number },
+  options?: { token?: any; skipErrorHandler?: boolean }
+) {
+  return request<WorkerLabelOption[]>(`${GPU_DEVICES_API}/label-options`, {
+    method: 'GET',
+    params,
+    cancelToken: options?.token,
+    skipErrorHandler: options?.skipErrorHandler
   });
 }
 

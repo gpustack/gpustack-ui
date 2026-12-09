@@ -56,7 +56,7 @@ const dropFieldsFromForm = [
   'huggingface_repo_id',
   'backend'
 ];
-const resetFields = ['worker_selector', 'env'];
+const resetFields = ['worker_selector', 'gpu_selector', 'env'];
 
 const ModalFooterStyle = {
   padding: '16px 24px 8px',

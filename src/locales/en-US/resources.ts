@@ -137,5 +137,20 @@ export default {
   'resources.worker.setLabels': 'Set Labels',
   'resources.worker.setLabels.count': '{count} workers selected',
   'resources.worker.setLabels.hint':
-    'Adds new labels and updates matching keys on all selected workers. Other labels are preserved. To remove labels, edit a worker individually.'
+    'Adds new labels and updates matching keys on all selected workers. Other labels are preserved. To remove labels, edit a worker individually.',
+  'resources.worker.maintenance.tag': 'Maintenance',
+  'resources.gpu.edit': 'Edit GPU',
+  'resources.gpu.maintenance.title': 'GPU Maintenance',
+  'resources.gpu.maintenance.tips':
+    'When entering maintenance mode, this GPU will stop receiving new model deployment tasks. Other healthy GPUs on the same worker and running instances will not be affected.',
+  'resources.gpu.setLabels': 'Set Labels',
+  'resources.gpu.setLabels.count': '{count} GPUs selected',
+  'resources.gpu.setLabels.hint':
+    'Adds new labels and updates matching keys on all selected GPUs. Other labels are preserved. To remove labels, edit a GPU individually.',
+  'resources.gpu.filter.maintenance': 'Filter by maintenance',
+  'resources.gpu.filter.maintenance.enabled': 'In Maintenance',
+  'resources.gpu.filter.maintenance.disabled': 'Schedulable',
+  'resources.form.gpuLabelSelector': 'GPU Label Selector',
+  'resources.form.gpuLabelSelector.description':
+    'Schedule model instances onto GPUs matching all specified GPU labels. GPU labels are independent from worker labels.'
 };

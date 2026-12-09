@@ -17,6 +17,11 @@ export interface Gpu {
   temperature: number;
 }
 
+export interface GPUMaintenance {
+  enabled: boolean;
+  message?: string | null;
+}
+
 export interface GPUDeviceItem {
   device_index?: number;
   device_chip_index?: number;
@@ -42,6 +47,8 @@ export interface GPUDeviceItem {
     allocated?: number | null;
   } | null;
   temperature?: number | null;
+  labels?: Record<string, string>;
+  maintenance?: GPUMaintenance | null;
   id: string;
   worker_id: number;
   worker_name: string;
@@ -189,5 +196,15 @@ export interface WorkerLabelsFormData extends WorkerLabelsFormPayload {
 
 export interface WorkerLabelsUpdate {
   worker_ids: number[];
+  labels: Record<string, string>;
+}
+
+export interface GPUDeviceUpdate {
+  labels?: Record<string, string>;
+  maintenance?: GPUMaintenance | null;
+}
+
+export interface GPUDeviceLabelsUpdate {
+  gpu_ids: string[];
   labels: Record<string, string>;
 }

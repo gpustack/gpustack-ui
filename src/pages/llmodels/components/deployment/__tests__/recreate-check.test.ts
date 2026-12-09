@@ -474,3 +474,62 @@ test('isRoleNonRecreateOnlyChange matches only role replica patches', () => {
   assert.equal(isRoleNonRecreateOnlyChange({}), false);
   assert.equal(isRoleNonRecreateOnlyChange({ roles: [] }), false);
 });
+
+test('editing Auto gpu_selector.label_selector triggers recreation warning while empty forms stay equivalent', () => {
+  const originalEmpty = {
+    name: 'qwen3-0.6b',
+    backend: 'vLLM',
+    replicas: 1,
+    scheduleType: 'auto',
+    worker_selector: null,
+    gpu_selector: null,
+    env: null
+  };
+
+  for (const emptySelector of [null, undefined, {}, { label_selector: {} }]) {
+    assert.equal(
+      hasRecreateRelevantChanges({
+        currentValues: { ...originalEmpty, gpu_selector: emptySelector },
+        originalValues: originalEmpty
+      }),
+      false
+    );
+  }
+
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        ...originalEmpty,
+        gpu_selector: { label_selector: { tier: 'prod' } }
+      },
+      originalValues: originalEmpty
+    }),
+    true
+  );
+
+  const originalLabeled = {
+    ...originalEmpty,
+    gpu_selector: { label_selector: { tier: 'prod' } }
+  };
+
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        ...originalLabeled,
+        gpu_selector: { label_selector: { tier: 'staging' } }
+      },
+      originalValues: originalLabeled
+    }),
+    true
+  );
+
+  for (const cleared of [null, {}, { label_selector: {} }]) {
+    assert.equal(
+      hasRecreateRelevantChanges({
+        currentValues: { ...originalLabeled, gpu_selector: cleared },
+        originalValues: originalLabeled
+      }),
+      true
+    );
+  }
+});

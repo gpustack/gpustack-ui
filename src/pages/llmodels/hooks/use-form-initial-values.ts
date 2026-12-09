@@ -63,6 +63,7 @@ export const useGenerateGPUOptions = () => {
   const [workerLabelOptions, setWorkerLabelOptions] = useState<
     CascaderOption[]
   >([]);
+  const [gpuLabelOptions, setGpuLabelOptions] = useState<CascaderOption[]>([]);
 
   const generateCascaderGPUOptions = (
     gpuList: GPUListItem[],
@@ -102,6 +103,7 @@ export const useGenerateGPUOptions = () => {
               label: item.name,
               value: item.id,
               index: item.index,
+              disabled: Boolean(item.maintenance?.enabled),
               ...Object.fromEntries(
                 Object.entries(item).filter(([key]) => !workerFields.has(key))
               )
@@ -146,6 +148,29 @@ export const useGenerateGPUOptions = () => {
     return labelOptions;
   };
 
+  const generateGPULabelSelectorOptions = (gpuList: GPUListItem[]) => {
+    const labelMap = new Map<string, Set<string>>();
+    gpuList.forEach((gpu) => {
+      const labels = gpu.labels || {};
+      Object.entries(labels).forEach(([key, value]) => {
+        if (!labelMap.has(key)) {
+          labelMap.set(key, new Set());
+        }
+        labelMap.get(key)!.add(value);
+      });
+    });
+
+    return Array.from(labelMap.entries()).map(([key, values]) => ({
+      label: key,
+      value: key,
+      parent: true,
+      children: Array.from(values).map((value) => ({
+        label: value,
+        value: value
+      }))
+    }));
+  };
+
   const getGPUOptionList = async (params?: {
     clusterId: number;
     signal?: AbortSignal;
@@ -159,15 +184,18 @@ export const useGenerateGPUOptions = () => {
     signal?.throwIfAborted();
     const gpuList = generateCascaderGPUOptions(gpuData.items, workerData.items);
     const labelOptions = generateWorkerSelectorOptions(workerData.items);
+    const gpuLabels = generateGPULabelSelectorOptions(gpuData.items);
     setGpuOptions(gpuList);
     setWorkerLabelOptions(labelOptions);
+    setGpuLabelOptions(gpuLabels);
     return gpuList;
   };
 
   return {
     getGPUOptionList,
     gpuOptions,
-    workerLabelOptions
+    workerLabelOptions,
+    gpuLabelOptions
   };
 };
 
@@ -389,11 +417,15 @@ export default function useFormInitialValues() {
     // Either selector means the GPUs were picked by hand, so both hydrate the
     // manual mode; which one was used selects its tab.
     const isVGPU = !!data?.gpu_type_selector?.type;
+    const hasManualGPUIds = Boolean(data?.gpu_selector?.gpu_ids?.length);
+    const hasManualGPUCountOnly =
+      Boolean(data?.gpu_selector?.gpus_per_replica) &&
+      Object.keys(data?.gpu_selector?.label_selector || {}).length === 0;
     const formData = {
       ...data,
       categories: data?.categories?.length ? data.categories[0] : null,
       scheduleType:
-        isVGPU || data?.gpu_selector
+        isVGPU || hasManualGPUIds || hasManualGPUCountOnly
           ? ScheduleValueMap.Manual
           : ScheduleValueMap.Auto,
       manualGpuMode: isVGPU ? ManualGPUModeMap.VGPU : ManualGPUModeMap.FullGPU,

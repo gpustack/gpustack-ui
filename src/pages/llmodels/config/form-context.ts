@@ -21,6 +21,7 @@ interface FormContextProps {
   realAction?: PageActionType;
   gpuOptions: CascaderOption[];
   workerLabelOptions: CascaderOption[];
+  gpuLabelOptions?: CascaderOption[];
   // The cluster dropdown's own options: fields deeper in the form read the
   // selected cluster's `provider` off this list to gate what it can offer.
   clusterList: ClusterOption[];

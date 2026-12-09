@@ -11,7 +11,6 @@ export const REFRESH_DEFAULT_BACKEND_PARAM_KEYS = new Set([
   'worker_selector',
   'scheduleType',
   'manualGpuMode',
-  'roles',
   'distributed_inference_across_workers',
   'gpus_per_replica',
   'replicas'
@@ -19,6 +18,9 @@ export const REFRESH_DEFAULT_BACKEND_PARAM_KEYS = new Set([
 
 const normalizeParams = (params?: string[] | null): string[] =>
   Array.isArray(params) ? params : [];
+
+export const isPDEnabled = (allValues?: Record<string, any>): boolean =>
+  Array.isArray(allValues?.roles) && allValues.roles.length > 0;
 
 export const hasUserEditedBackendParams = (options: {
   changedValues?: Record<string, any>;
@@ -32,7 +34,7 @@ export const hasUserEditedBackendParams = (options: {
     seededBackendParams,
     forceRefresh = false
   } = options;
-  if (forceRefresh) {
+  if (forceRefresh || isPDEnabled(allValues)) {
     return false;
   }
   if ('backend_parameters' in changedValues) {
@@ -57,7 +59,7 @@ export const shouldRequestServerDefaultBackendParams = (options: {
     forceRefresh = false
   } = options;
 
-  if (userEditedBackendParams) {
+  if (userEditedBackendParams || isPDEnabled(allValues)) {
     return false;
   }
 

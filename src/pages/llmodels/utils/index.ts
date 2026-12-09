@@ -1,14 +1,27 @@
 import _ from 'lodash';
 import { ManualGPUModeMap, ScheduleValueMap } from '../config';
-import { FormData } from '../config/types';
+import { FormData, ListItem } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
+
+// A replica count alone does not constrain automatic placement.
+export const getGPULabelSelector = (selector: ListItem['gpu_selector']) => {
+  if (!selector?.label_selector || _.isEmpty(selector.label_selector)) {
+    return null;
+  }
+  return {
+    label_selector: selector.label_selector,
+    ...(selector.gpus_per_replica
+      ? { gpus_per_replica: selector.gpus_per_replica }
+      : {})
+  };
+};
 
 // generate the gpu_selector field for form initial values, when eidting a model
 export const generateGPUSelector = (data: any, gpuOptions: any[]) => {
   const gpu_ids = data?.gpu_selector?.gpu_ids;
   if (!gpu_ids?.length) {
     return {
-      gpu_selector: null
+      gpu_selector: getGPULabelSelector(data?.gpu_selector)
     };
   }
 
@@ -90,7 +103,10 @@ export const generateGPUIds = (data: FormData) => {
 
   if (!gpu_ids?.length) {
     return {
-      gpu_selector: null,
+      gpu_selector:
+        data.scheduleType === ScheduleValueMap.Manual
+          ? null
+          : getGPULabelSelector(data.gpu_selector),
       gpu_type_selector: null
     };
   }

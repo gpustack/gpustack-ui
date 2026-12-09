@@ -569,6 +569,7 @@ export interface FormData {
     gpu_type?: string;
     gpu_count?: number;
     gpus_per_replica?: number | null;
+    label_selector?: Record<string, string> | null;
   } | null;
   gpu_type_selector?: GPUTypeSelector | null;
   placement_strategy?: string;
@@ -830,6 +831,11 @@ export interface GPUListItem {
   worker_id: number;
   worker_name: string;
   worker_ip: string;
+  labels?: Record<string, string>;
+  maintenance?: {
+    enabled: boolean;
+    message?: string | null;
+  } | null;
 }
 
 export interface CatalogItem {
@@ -875,8 +881,9 @@ export interface CatalogSpec {
   distributed_inference_across_workers: boolean;
   worker_selector: Record<string, any>;
   gpu_selector: {
-    gpu_ids: string[];
-    gpus_per_replica: number;
+    gpu_ids?: string[];
+    gpus_per_replica?: number | null;
+    label_selector?: Record<string, string> | null;
   };
   extended_kv_cache: {
     enabled: boolean;
@@ -925,8 +932,9 @@ export interface EvaluateSpec {
   distributed_inference_across_workers?: boolean;
   worker_selector?: Record<string, any>;
   gpu_selector?: {
-    gpu_ids: string[];
-    gpus_per_replica: number;
+    gpu_ids?: string[];
+    gpus_per_replica?: number | null;
+    label_selector?: Record<string, string> | null;
   };
   backend?: string;
   backend_version?: string | null;

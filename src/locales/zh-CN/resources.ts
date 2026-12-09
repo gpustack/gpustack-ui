@@ -133,5 +133,20 @@ export default {
   'resources.worker.setLabels': '设置标签',
   'resources.worker.setLabels.count': '已选 {count} 台 worker',
   'resources.worker.setLabels.hint':
-    '为所有选中的 worker 添加新标签，并更新同名标签的值，其他标签保持不变。如需删除标签，请单独编辑 worker。'
+    '为所有选中的 worker 添加新标签，并更新同名标签的值，其他标签保持不变。如需删除标签，请单独编辑 worker。',
+  'resources.worker.maintenance.tag': '维护中',
+  'resources.gpu.edit': '编辑 GPU',
+  'resources.gpu.maintenance.title': 'GPU 维护',
+  'resources.gpu.maintenance.tips':
+    '进入维护模式后，该 GPU 将停止调度新的模型部署任务。同一节点上其余健康 GPU 及已运行实例不受影响。',
+  'resources.gpu.setLabels': '设置标签',
+  'resources.gpu.setLabels.count': '已选 {count} 张 GPU',
+  'resources.gpu.setLabels.hint':
+    '为所有选中的 GPU 添加新标签，并更新同名标签的值，其他标签保持不变。如需删除标签，请单独编辑 GPU。',
+  'resources.gpu.filter.maintenance': '按维护状态筛选',
+  'resources.gpu.filter.maintenance.enabled': '维护中',
+  'resources.gpu.filter.maintenance.disabled': '可调度',
+  'resources.form.gpuLabelSelector': 'GPU 标签选择器',
+  'resources.form.gpuLabelSelector.description':
+    '将模型实例调度到匹配所有指定 GPU 标签的 GPU 上。GPU 标签与节点标签相互独立。'
 };

@@ -22,7 +22,11 @@ import {
   RoleFormItem,
   RoleSpec
 } from '../../config/types';
-import { generateGPUIds, generateGPUSelector } from '../../utils';
+import {
+  generateGPUIds,
+  generateGPUSelector,
+  getGPULabelSelector
+} from '../../utils';
 import { SKIP_MODEL_EVALUATION_ENV } from '../../utils/model-evaluation';
 import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
 import { flagLines } from './reseed-injection';
@@ -207,7 +211,9 @@ export const rolesSpecToForm = (
   ).map((role: RoleSpec) => {
     const isVGPU = !!role.gpu_type_selector?.type;
     const hasGPUIds = !!role.gpu_selector?.gpu_ids?.length;
-    const normalizedRole = hasGPUIds ? role : { ...role, gpu_selector: null };
+    const normalizedRole = hasGPUIds
+      ? role
+      : { ...role, gpu_selector: getGPULabelSelector(role.gpu_selector) };
     const overrides = Object.values(OverrideGroupMap).reduce(
       (acc: Record<string, boolean>, group) => {
         // The cache group has no switch, so its flag is never read back; keep
@@ -231,7 +237,7 @@ export const rolesSpecToForm = (
             gpus_per_replica: role.gpu_selector?.gpus_per_replica ?? null
           }
         : role.gpu_selector
-      : null;
+      : normalizedRole.gpu_selector;
 
     return {
       ...role,

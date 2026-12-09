@@ -1,7 +1,8 @@
 import { convertFileSize } from '@/utils';
+import { InfoCircleOutlined } from '@ant-design/icons';
 import { AutoTooltip } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Flex } from 'antd';
+import { Flex, Tooltip } from 'antd';
 import React from 'react';
 import styled from 'styled-components';
 import '../style/gpu-card.less';
@@ -59,10 +60,34 @@ const GPUCard: React.FC<{
     <CardContainer
       header={
         header || (
-          <AutoTooltip ghost>
-            <span className="font-600">[{data.index}] </span>
-            {data.label}
-          </AutoTooltip>
+          <Flex align="center" gap={6} style={{ minWidth: 0 }}>
+            <AutoTooltip ghost>
+              <span className="font-600">[{data.index}] </span>
+              {data.label}
+            </AutoTooltip>
+            {data?.maintenance?.enabled && (
+              <Tooltip
+                title={
+                  data.maintenance.message
+                    ? `${intl.formatMessage({ id: 'resources.worker.maintenance.tag' })}: ${data.maintenance.message}`
+                    : intl.formatMessage({
+                        id: 'resources.worker.maintenance.tag'
+                      })
+                }
+              >
+                <InfoCircleOutlined
+                  aria-label={intl.formatMessage({
+                    id: 'resources.worker.maintenance.tag'
+                  })}
+                  style={{
+                    color: 'var(--color-status-warning-outline)',
+                    fontSize: 13,
+                    flexShrink: 0
+                  }}
+                />
+              </Tooltip>
+            )}
+          </Flex>
         )
       }
       description={

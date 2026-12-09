@@ -137,5 +137,20 @@ export default {
   'resources.worker.setLabels': 'Задать метки',
   'resources.worker.setLabels.count': 'Выбрано Worker: {count}',
   'resources.worker.setLabels.hint':
-    'Добавляет новые метки и обновляет значения совпадающих ключей у всех выбранных Worker. Остальные метки сохраняются. Для удаления меток редактируйте Worker по отдельности.'
+    'Добавляет новые метки и обновляет значения совпадающих ключей у всех выбранных Worker. Остальные метки сохраняются. Для удаления меток редактируйте Worker по отдельности.',
+  'resources.worker.maintenance.tag': 'Обслуживание',
+  'resources.gpu.edit': 'Редактировать GPU',
+  'resources.gpu.maintenance.title': 'Обслуживание GPU',
+  'resources.gpu.maintenance.tips':
+    'При включении режима обслуживания на эту GPU перестанут назначаться новые задачи развёртывания моделей. Остальные исправные GPU того же Worker и запущенные экземпляры не затрагиваются.',
+  'resources.gpu.setLabels': 'Задать метки',
+  'resources.gpu.setLabels.count': 'Выбрано GPU: {count}',
+  'resources.gpu.setLabels.hint':
+    'Добавляет новые метки и обновляет значения совпадающих ключей у всех выбранных GPU. Остальные метки сохраняются. Для удаления меток редактируйте GPU по отдельности.',
+  'resources.gpu.filter.maintenance': 'Фильтр по обслуживанию',
+  'resources.gpu.filter.maintenance.enabled': 'На обслуживании',
+  'resources.gpu.filter.maintenance.disabled': 'Доступно для планирования',
+  'resources.form.gpuLabelSelector': 'Селектор меток GPU',
+  'resources.form.gpuLabelSelector.description':
+    'Назначает экземпляры моделей на GPU, соответствующие всем указанным меткам GPU. Метки GPU независимы от меток Worker.'
 };

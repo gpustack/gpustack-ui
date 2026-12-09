@@ -140,5 +140,20 @@ export default {
   'resources.worker.setLabels': 'ラベルを設定',
   'resources.worker.setLabels.count': '{count} 台の Worker を選択中',
   'resources.worker.setLabels.hint':
-    '選択したすべての Worker にラベルを追加し、同じキーの値を更新します。他のラベルは保持されます。ラベルを削除するには、Worker を個別に編集してください。'
+    '選択したすべての Worker にラベルを追加し、同じキーの値を更新します。他のラベルは保持されます。ラベルを削除するには、Worker を個別に編集してください。',
+  'resources.worker.maintenance.tag': 'メンテナンス中',
+  'resources.gpu.edit': 'GPU を編集',
+  'resources.gpu.maintenance.title': 'GPU メンテナンス',
+  'resources.gpu.maintenance.tips':
+    'メンテナンスモードを有効にすると、この GPU には新しいモデルのデプロイタスクが割り当てられなくなります。同じ Worker 上の他の正常な GPU や稼働中のインスタンスには影響しません。',
+  'resources.gpu.setLabels': 'ラベルを設定',
+  'resources.gpu.setLabels.count': '{count} 基の GPU を選択中',
+  'resources.gpu.setLabels.hint':
+    '選択したすべての GPU にラベルを追加し、同じキーの値を更新します。他のラベルは保持されます。ラベルを削除するには、GPU を個別に編集してください。',
+  'resources.gpu.filter.maintenance': 'メンテナンス状態で絞り込み',
+  'resources.gpu.filter.maintenance.enabled': 'メンテナンス中',
+  'resources.gpu.filter.maintenance.disabled': 'スケジュール可能',
+  'resources.form.gpuLabelSelector': 'GPU ラベルセレクター',
+  'resources.form.gpuLabelSelector.description':
+    '指定したすべての GPU ラベルに一致する GPU にモデルインスタンスをスケジュールします。GPU ラベルは Worker ラベルとは独立しています。'
 };

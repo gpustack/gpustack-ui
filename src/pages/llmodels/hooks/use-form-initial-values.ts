@@ -14,6 +14,7 @@ import { queryGPUList } from '../apis';
 import { ManualGPUModeMap, ScheduleValueMap } from '../config';
 import { GPUListItem, ListItem } from '../config/types';
 import { rolesSpecToForm } from '../forms/roles/transform';
+import { getGPULabelSelector } from '../utils';
 
 /**
  * The one shape of a worker option, shared by both writers of
@@ -63,6 +64,7 @@ export const useGenerateGPUOptions = () => {
   const [workerLabelOptions, setWorkerLabelOptions] = useState<
     CascaderOption[]
   >([]);
+  const [gpuLabelOptions, setGpuLabelOptions] = useState<CascaderOption[]>([]);
 
   const generateCascaderGPUOptions = (
     gpuList: GPUListItem[],
@@ -102,6 +104,7 @@ export const useGenerateGPUOptions = () => {
               label: item.name,
               value: item.id,
               index: item.index,
+              disabled: Boolean(item.maintenance?.enabled),
               ...Object.fromEntries(
                 Object.entries(item).filter(([key]) => !workerFields.has(key))
               )
@@ -146,6 +149,29 @@ export const useGenerateGPUOptions = () => {
     return labelOptions;
   };
 
+  const generateGPULabelSelectorOptions = (gpuList: GPUListItem[]) => {
+    const labelMap = new Map<string, Set<string>>();
+    gpuList.forEach((gpu) => {
+      const labels = gpu.labels || {};
+      Object.entries(labels).forEach(([key, value]) => {
+        if (!labelMap.has(key)) {
+          labelMap.set(key, new Set());
+        }
+        labelMap.get(key)!.add(value);
+      });
+    });
+
+    return Array.from(labelMap.entries()).map(([key, values]) => ({
+      label: key,
+      value: key,
+      parent: true,
+      children: Array.from(values).map((value) => ({
+        label: value,
+        value: value
+      }))
+    }));
+  };
+
   const getGPUOptionList = async (params?: {
     clusterId: number;
     signal?: AbortSignal;
@@ -159,15 +185,18 @@ export const useGenerateGPUOptions = () => {
     signal?.throwIfAborted();
     const gpuList = generateCascaderGPUOptions(gpuData.items, workerData.items);
     const labelOptions = generateWorkerSelectorOptions(workerData.items);
+    const gpuLabels = generateGPULabelSelectorOptions(gpuData.items);
     setGpuOptions(gpuList);
     setWorkerLabelOptions(labelOptions);
+    setGpuLabelOptions(gpuLabels);
     return gpuList;
   };
 
   return {
     getGPUOptionList,
     gpuOptions,
-    workerLabelOptions
+    workerLabelOptions,
+    gpuLabelOptions
   };
 };
 
@@ -386,13 +415,14 @@ export default function useFormInitialValues() {
    * @returns
    */
   const generateFormValues = (data: ListItem, gpuOptions: any[]) => {
-    // Either selector means the GPUs were picked by hand, so both hydrate the
-    // manual mode; which one was used selects its tab.
+    // Explicit GPU IDs and vGPU types select manual mode. Labels filter automatic placement.
     const isVGPU = !!data?.gpu_type_selector?.type;
     const hasGPUIds = !!data?.gpu_selector?.gpu_ids?.length;
     const formData = {
       ...data,
-      gpu_selector: hasGPUIds ? data.gpu_selector : null,
+      gpu_selector: hasGPUIds
+        ? data.gpu_selector
+        : getGPULabelSelector(data.gpu_selector),
       categories: data?.categories?.length ? data.categories[0] : null,
       scheduleType:
         isVGPU || hasGPUIds ? ScheduleValueMap.Manual : ScheduleValueMap.Auto,

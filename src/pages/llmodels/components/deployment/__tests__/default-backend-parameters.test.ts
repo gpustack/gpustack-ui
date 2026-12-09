@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   hasUserEditedBackendParams,
+  isPDEnabled,
   prepareEvaluationValuesForDefaultParams,
   resolveAutoSeededBackendParams,
   shouldRequestServerDefaultBackendParams
@@ -95,8 +96,8 @@ test('merges server default_spec params with backend base params and clears stal
     resolveAutoSeededBackendParams({
       evaluateResult: {
         compatible: true,
-        default_spec: { backend_parameters: ['--context-length=65536'] } as any
-      },
+        default_spec: { backend_parameters: ['--context-length=65536'] }
+      } as any,
       fallbackParams: []
     }),
     ['--context-length=65536']
@@ -105,7 +106,7 @@ test('merges server default_spec params with backend base params and clears stal
   // Switching to a backend or model with no server default_spec drops stale auto-seeded context length.
   assert.deepEqual(
     resolveAutoSeededBackendParams({
-      evaluateResult: { compatible: true },
+      evaluateResult: { compatible: true } as any,
       fallbackParams: ['--custom-flag=1']
     }),
     ['--custom-flag=1']
@@ -138,6 +139,37 @@ test('supports committed section notifications with empty changedValues ({})', (
       changedValues: {},
       allValues: { backend_parameters: ['--max-model-len=40960'] },
       seededBackendParams: ['--max-model-len=40960']
+    }),
+    false
+  );
+});
+
+test('skips model-level edit tracking and default requests while PD roles are active', () => {
+  const pdValues = {
+    roles: [{ name: 'prefill', replicas: 1 }],
+    backend_parameters: []
+  };
+  assert.equal(isPDEnabled(pdValues), true);
+  assert.equal(isPDEnabled({ roles: [] }), false);
+  assert.equal(isPDEnabled({ roles: null }), false);
+
+  // Enabling PD clears model-level backend_parameters to []; must not flag manual edit.
+  assert.equal(
+    hasUserEditedBackendParams({
+      changedValues: {},
+      allValues: pdValues,
+      seededBackendParams: ['--max-model-len=131072']
+    }),
+    false
+  );
+  // While PD is active, never request or write model-level default backend_parameters.
+  assert.equal(
+    shouldRequestServerDefaultBackendParams({
+      changedValues: { cluster_id: 2 },
+      allValues: { ...pdValues, cluster_id: 2 },
+      userEditedBackendParams: false,
+      seededBackendParams: ['--max-model-len=131072'],
+      forceRefresh: true
     }),
     false
   );

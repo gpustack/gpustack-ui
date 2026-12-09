@@ -137,7 +137,22 @@ export default {
   'resources.worker.setLabels': 'Etiketleri ayarla',
   'resources.worker.setLabels.count': '{count} worker seçildi',
   'resources.worker.setLabels.hint':
-    'Seçili tüm worker’lara yeni etiketler ekler ve eşleşen anahtarların değerlerini günceller. Diğer etiketler korunur. Etiketleri silmek için worker’ları tek tek düzenleyin.'
+    'Seçili tüm worker’lara yeni etiketler ekler ve eşleşen anahtarların değerlerini günceller. Diğer etiketler korunur. Etiketleri silmek için worker’ları tek tek düzenleyin.',
+  'resources.worker.maintenance.tag': 'Bakım',
+  'resources.gpu.edit': 'GPU Düzenle',
+  'resources.gpu.maintenance.title': 'GPU Bakımı',
+  'resources.gpu.maintenance.tips':
+    'Bakım moduna girildiğinde, bu GPU yeni model dağıtım görevlerini almayı durdurur. Aynı düğümdeki diğer sağlıklı GPU’lar ve çalışan örnekler etkilenmez.',
+  'resources.gpu.setLabels': 'Etiketleri ayarla',
+  'resources.gpu.setLabels.count': '{count} GPU seçildi',
+  'resources.gpu.setLabels.hint':
+    'Seçili tüm GPU’lara yeni etiketler ekler ve eşleşen anahtarların değerlerini günceller. Diğer etiketler korunur. Etiketleri silmek için GPU’ları tek tek düzenleyin.',
+  'resources.gpu.filter.maintenance': 'Bakım durumuna göre filtrele',
+  'resources.gpu.filter.maintenance.enabled': 'Bakımda',
+  'resources.gpu.filter.maintenance.disabled': 'Zamanlanabilir',
+  'resources.form.gpuLabelSelector': 'GPU Etiket Seçici',
+  'resources.form.gpuLabelSelector.description':
+    'Model örneklerini belirtilen tüm GPU etiketleriyle eşleşen GPU’lara zamanlar. GPU etiketleri worker etiketlerinden bağımsızdır.'
 };
 
 // ========== To-Do: Translate Keys (Remove After Translation) ==========

@@ -11,9 +11,12 @@ interface WorkerFiltersProps {
   labelOptionsLoading?: boolean;
   showCluster: boolean;
   clusterOptions: Global.BaseOption<number>[];
+  showMaintenance?: boolean;
+  maintenance?: boolean;
   onNameChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onLabelChange: (value: string[]) => void;
   onClusterChange: (value: number) => void;
+  onMaintenanceChange?: (value?: boolean) => void;
   onRefresh: () => void;
 }
 
@@ -23,9 +26,12 @@ export default function WorkerFilters({
   labelOptionsLoading,
   showCluster,
   clusterOptions,
+  showMaintenance,
+  maintenance,
   onNameChange,
   onLabelChange,
   onClusterChange,
+  onMaintenanceChange,
   onRefresh
 }: WorkerFiltersProps) {
   const intl = useIntl();
@@ -86,6 +92,35 @@ export default function WorkerFilters({
           options={clusterOptions}
           onChange={onClusterChange}
           style={{ width: 200 }}
+        />
+      ) : null}
+      {showMaintenance ? (
+        <BaseSelect
+          allowClear
+          value={maintenance === undefined ? undefined : String(maintenance)}
+          placeholder={intl.formatMessage({
+            id: 'resources.gpu.filter.maintenance'
+          })}
+          options={[
+            {
+              label: intl.formatMessage({
+                id: 'resources.gpu.filter.maintenance.enabled'
+              }),
+              value: 'true'
+            },
+            {
+              label: intl.formatMessage({
+                id: 'resources.gpu.filter.maintenance.disabled'
+              }),
+              value: 'false'
+            }
+          ]}
+          onChange={(val) =>
+            onMaintenanceChange?.(
+              val === undefined ? undefined : val === 'true'
+            )
+          }
+          style={{ width: 180 }}
         />
       ) : null}
       <Button

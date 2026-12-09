@@ -308,6 +308,11 @@ export const hasRecreateRelevantChanges = ({
     );
   }
 
+  const normalizeAutoGpuSelector = (value: any) => {
+    const cleaned = pruneNilEmptyFields(value);
+    return isNilOrEmpty(cleaned) ? null : cleaned;
+  };
+
   let alldata: Record<string, any> = {};
   if (current.scheduleType === ScheduleValueMap.Manual) {
     alldata = {
@@ -319,7 +324,10 @@ export const hasRecreateRelevantChanges = ({
     alldata = {
       ..._.omit(current, ['gpu_selector']),
       env: resolveFieldValue(current, original, 'env'),
-      worker_selector: resolveFieldValue(current, original, 'worker_selector')
+      worker_selector: resolveFieldValue(current, original, 'worker_selector'),
+      gpu_selector: normalizeAutoGpuSelector(
+        resolveFieldValue(current, original, 'gpu_selector')
+      )
     };
   }
 
@@ -344,6 +352,11 @@ export const hasRecreateRelevantChanges = ({
       originalData[field] = normalizeMonolithicToggleObject(original[field]);
     }
   });
+  if (current.scheduleType !== ScheduleValueMap.Manual) {
+    originalData.gpu_selector = normalizeAutoGpuSelector(
+      originalData.gpu_selector
+    );
+  }
 
   return !_.isEqualWith(
     _.omit(alldata, DO_NOT_NOTIFY_RECREATE),

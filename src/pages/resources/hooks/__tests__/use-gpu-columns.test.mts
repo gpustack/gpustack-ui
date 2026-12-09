@@ -42,9 +42,20 @@ const TestProgressBar = ({ percent, label, defaultOpen }: any) => {
   );
 };
 
+const TestDropdownButtons = ({ items }: any) =>
+  createElement(
+    'span',
+    {
+      'data-testid': 'dropdown-buttons',
+      'data-keys': (items || []).map((i: any) => i.key).join(',')
+    },
+    null
+  );
+
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: passChildren,
+    DropdownButtons: TestDropdownButtons,
     InfoColumn: StrictInfoColumn,
     ProgressBar: TestProgressBar
   }
@@ -58,6 +69,19 @@ mock.module(new URL('../../../../config/settings.ts', import.meta.url).href, {
   namedExports: { tableSorter: () => false }
 });
 mock.module(
+  new URL('../../components/worker-label-cell.tsx', import.meta.url).href,
+  {
+    defaultExport: ({ labels }: any) =>
+      createElement(
+        'span',
+        { 'data-testid': 'gpu-label-cell' },
+        Object.entries(labels || {})
+          .map(([k, v]) => `${k}:${v}`)
+          .join(',')
+      )
+  }
+);
+mock.module(
   new URL('../../../../plugins/list-extra-columns.ts', import.meta.url).href,
   {
     namedExports: { usePluginListColumns: () => [] }
@@ -69,18 +93,25 @@ const { default: useGPUColumns } = await import('../use-gpu-columns.tsx');
 const renderColumn = (
   dataIndex: string,
   record: any,
-  opts: { loadend?: boolean; firstLoad?: boolean } = {}
+  opts: {
+    loadend?: boolean;
+    firstLoad?: boolean;
+    handleSelect?: (val: string, record: any) => void;
+    onLabelFilter?: (label: string) => void;
+  } = {}
 ) => {
   const Harness = () => {
     const columns = useGPUColumns({
       clusterList: [],
       loadend: opts.loadend ?? true,
       firstLoad: opts.firstLoad ?? true,
-      sortOrder: []
+      sortOrder: [],
+      handleSelect: opts.handleSelect,
+      onLabelFilter: opts.onLabelFilter
     });
     const col = columns.find((c) => c.dataIndex === dataIndex);
     assert.ok(col?.render, `Expected column ${dataIndex}`);
-    return createElement(Fragment, null, col.render(undefined, record));
+    return createElement(Fragment, null, col.render(record[dataIndex], record));
   };
   return renderToStaticMarkup(createElement(Harness));
 };
@@ -137,4 +168,37 @@ test('GPUs Core column renders placeholder for null or incomplete core and prese
     }),
     /data-percent="0"/
   );
+});
+
+test('GPUs Name column shows maintenance info icon when maintenance is enabled', () => {
+  const maintHtml = renderColumn('name', {
+    id: 'w1:cuda:0',
+    name: 'NVIDIA A100',
+    maintenance: { enabled: true, message: 'Xid 79' }
+  });
+  assert.match(maintHtml, /aria-label="resources\.worker\.maintenance\.tag"/);
+  assert.match(maintHtml, /anticon-info-circle/);
+
+  const healthyHtml = renderColumn('name', {
+    id: 'w1:cuda:1',
+    name: 'NVIDIA A100',
+    maintenance: null
+  });
+  assert.doesNotMatch(healthyHtml, /anticon-info-circle/);
+});
+
+test('GPUs Operations column toggles start/stop maintenance action by state', () => {
+  const healthyOps = renderColumn(
+    'operations',
+    { id: 'w1:cuda:0', maintenance: null },
+    { handleSelect: () => {} }
+  );
+  assert.match(healthyOps, /data-keys="edit,start_maintenance"/);
+
+  const maintOps = renderColumn(
+    'operations',
+    { id: 'w1:cuda:0', maintenance: { enabled: true, message: 'ECC' } },
+    { handleSelect: () => {} }
+  );
+  assert.match(maintOps, /data-keys="edit,stop_maintenance"/);
 });

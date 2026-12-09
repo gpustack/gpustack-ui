@@ -106,7 +106,8 @@ const RouteItem: React.FC<TargetItemProps> = ({
         <ProviderLogo provider={model.providerType}></ProviderLogo>
         <AutoTooltip ghost minWidth={20}>
           {data.model_id
-            ? modelList?.find((m) => m.value === data.model_id)?.label
+            ? data.overridden_model_name ||
+              modelList?.find((m) => m.value === data.model_id)?.label
             : data.overridden_model_name}
         </AutoTooltip>
       </span>

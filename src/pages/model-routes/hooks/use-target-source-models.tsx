@@ -27,6 +27,24 @@ type CascaderOption<T extends object = EmptyObject> = {
   children?: CascaderOption<T>[];
 } & Partial<T>;
 
+// Mirror backend `lora_route_name_for`: `GET /v2/models` strips the `<base>:`
+// prefix from `lora_list[].lora_name`, while `ModelRouteTarget.overridden_model_name`
+// requires `<base_model_name>:<lora_name>` (both for validation and edit
+// re-hydration). Idempotent when `loraName` already carries the prefix.
+export const formatLoraRouteName = (
+  baseModelName: string,
+  loraName: string
+): string => {
+  const trimmedName = loraName.trim();
+  if (!trimmedName || !baseModelName) {
+    return trimmedName;
+  }
+  const prefix = `${baseModelName}:`;
+  return trimmedName.startsWith(prefix)
+    ? trimmedName
+    : `${prefix}${trimmedName}`;
+};
+
 const useTargetSourceModels = () => {
   const intl = useIntl();
   const [sourceModels, setSourceModels] = useState<CascaderOption[]>([]);
@@ -61,17 +79,22 @@ const useTargetSourceModels = () => {
                 }
               ];
               model.lora_list?.forEach?.((lora) => {
-                const loraName = lora.lora_name || lora.lora_repo_name;
-                if (!loraName) {
+                const rawLoraName =
+                  lora.lora_name?.trim() || lora.lora_repo_name?.trim() || '';
+                if (!rawLoraName) {
                   return;
                 }
+                const loraRouteName = formatLoraRouteName(
+                  model.name,
+                  rawLoraName
+                );
                 items.push({
-                  label: loraName,
-                  value: `${model.id}_lora_${loraName}`,
+                  label: loraRouteName,
+                  value: `${model.id}_lora_${loraRouteName}`,
                   data: {
                     model_id: model.id,
                     parentId: 'deployments',
-                    overridden_model_name: loraName
+                    overridden_model_name: loraRouteName
                   },
                   source: 'deployment',
                   isLora: true

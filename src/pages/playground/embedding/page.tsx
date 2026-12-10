@@ -35,6 +35,7 @@ import ViewCommonCode from '../components/view-common-code';
 import { extractErrorMessage, generateMessagesByListContent } from '../config';
 import { embeddingSamples } from '../config/samples';
 import { LLM_METAKEYS } from '../hooks/config';
+import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import useEmbeddingWorker from '../hooks/use-embedding-worker';
 import { useInitLLmMeta } from '../hooks/use-init-llm';
 import '../style/ground-llm.less';
@@ -124,6 +125,8 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
       metaKeys: LLM_METAKEYS
     }
   );
+
+  usePlaygroundAssistantContext('embedding', 'embedding', parameters.model);
 
   useImperativeHandle(ref, () => {
     return {

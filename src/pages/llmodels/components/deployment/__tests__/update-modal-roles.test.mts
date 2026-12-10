@@ -1,4 +1,5 @@
 import { AxiosError } from 'axios';
+import { atom } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
@@ -23,11 +24,16 @@ let fieldsValueOverride: { active: boolean; value: any } = {
   value: undefined
 };
 
+mock.module('../../../../../atoms/user.ts', {
+  namedExports: { currentOrganizationIdAtom: atom(null) }
+});
 mock.module('@umijs/max', {
   namedExports: {
+    useModel: () => ({ initialState: { currentUser: { id: 1 } } }),
     useIntl: () => ({
       formatMessage: ({ id }: any) => id
     }),
+    useLocation: () => ({ pathname: '/models/deployments', search: '' }),
     request: (url: string, options: InventoryRequestOptions) =>
       requestInventory(url, options)
   }
@@ -229,7 +235,8 @@ const mountModal = (t: TestContext) => {
           clusterList: [],
           currentData: {
             data,
-            isGGUF: false
+            isGGUF: false,
+            row: { id: 1, name: 'deployment' }
           },
           onCancel: () => {},
           onOk: () => {},

@@ -32,6 +32,9 @@ const fromRoot = (path: string) =>
   new URL(`../../../../${path}`, import.meta.url).href;
 
 // --- module mocks (registered before the page import) ----------------------
+mock.module('../../hooks/use-assistant-context.ts', {
+  defaultExport: () => undefined
+});
 mock.module('@umijs/max', {
   namedExports: {
     useIntl: () => ({

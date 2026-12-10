@@ -8,6 +8,7 @@ import {
   MessageItemAction,
   ModelSelectionItem
 } from '../../config/types';
+import usePlaygroundAssistantContext from '../../hooks/use-assistant-context';
 import '../../style/multiple-chat.less';
 import EmptyModels from '../empty-models';
 import MessageInput from '../message-input';
@@ -16,11 +17,16 @@ import ActiveModels from './active-models';
 type CurrentMessage = Omit<MessageItem, 'uid'>;
 
 interface MultiCompareProps {
+  active: boolean;
   modelList: (Global.BaseOption<string> & { type?: string })[];
   loaded?: boolean;
 }
 
-const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
+const MultiCompare: React.FC<MultiCompareProps> = ({
+  modelList,
+  loaded,
+  active
+}) => {
   const { initialize } = useOverlayScroller();
   const [loadingStatus, setLoadingStatus] = useState<Record<symbol, boolean>>(
     {}
@@ -31,6 +37,13 @@ const MultiCompare: React.FC<MultiCompareProps> = ({ modelList, loaded }) => {
   const [modelSelections, setModelSelections] = useState<ModelSelectionItem[]>(
     []
   );
+  usePlaygroundAssistantContext(
+    'chat',
+    'compare',
+    modelSelections.map(({ value }) => value),
+    active
+  );
+
   const [globalParams, setGlobalParams] = useState<Record<string, any>>({});
   const [spans, setSpans] = useState<{
     span: number;

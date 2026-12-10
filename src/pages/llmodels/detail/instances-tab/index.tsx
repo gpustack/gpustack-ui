@@ -270,6 +270,7 @@ const InstancesTab = () => {
         url={openViewLogsModalStatus.currentData.url}
         tail={openViewLogsModalStatus.currentData.tail}
         id={openViewLogsModalStatus.currentData.id}
+        name={openViewLogsModalStatus.currentData.name}
         modelId={openViewLogsModalStatus.currentData.modelId}
         open={openViewLogsModalStatus.open}
         onCancel={closeViewLogsModal}

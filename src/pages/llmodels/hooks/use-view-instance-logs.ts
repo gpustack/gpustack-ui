@@ -11,6 +11,7 @@ const useViewInstanceLogs = () => {
     currentData: {
       url: string;
       status: string;
+      name?: string;
       id?: number;
       modelId?: number;
       tail?: number;
@@ -30,6 +31,7 @@ const useViewInstanceLogs = () => {
         url: `${MODEL_INSTANCE_API}/${row.id}/logs`,
         status: row.state,
         id: row.id,
+        name: row.name,
         modelId: row.model_id,
         tail: InstanceRealtimeLogStatus.includes(row.state)
           ? undefined

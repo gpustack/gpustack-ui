@@ -23,6 +23,9 @@ mock.module('ahooks', {
   }
 });
 
+mock.module('../hooks/use-assistant-context.ts', {
+  defaultExport: () => undefined
+});
 mock.module('@umijs/max', {
   namedExports: {
     useIntl: () => ({

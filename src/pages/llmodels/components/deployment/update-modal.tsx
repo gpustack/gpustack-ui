@@ -1,3 +1,4 @@
+import { usePublishAssistantContext } from '@/components/assistant/page-context';
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import { ColumnWrapper, GSDrawer, ModalFooter } from '@gpustack/core-ui';
@@ -25,7 +26,9 @@ type AddModalProps = {
   open: boolean;
   currentData: {
     data: FormData;
-    row?: Partial<Pick<ListItem, 'id' | 'pd_revision_status' | 'replicas'>>;
+    row?: Partial<
+      Pick<ListItem, 'id' | 'name' | 'pd_revision_status' | 'replicas'>
+    >;
     isGGUF: boolean;
     realAction?: PageActionType;
   };
@@ -50,6 +53,16 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
     clusterList,
     currentData: { isGGUF, data: formData, realAction, row }
   } = props || {};
+  usePublishAssistantContext(
+    open && realAction === PageAction.EDIT && row?.id
+      ? {
+          resource: 'model',
+          resource_id: row.id,
+          model_id: row.id,
+          name: row.name?.slice(0, 160)
+        }
+      : undefined
+  );
   const intl = useIntl();
   const expectedSavedRevision =
     realAction === PageAction.EDIT

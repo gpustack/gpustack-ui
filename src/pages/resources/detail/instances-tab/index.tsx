@@ -273,6 +273,7 @@ export default function InstancesTab({
             open
             url={logs.currentData.url}
             id={logs.currentData.id}
+            name={logs.currentData.name}
             modelId={logs.currentData.modelId}
             tail={logs.currentData.tail}
             status={logs.currentData.status}

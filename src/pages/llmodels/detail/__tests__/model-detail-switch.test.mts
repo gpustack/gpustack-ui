@@ -1,3 +1,4 @@
+import { atom } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, beforeEach, mock, test } from 'node:test';
@@ -49,10 +50,18 @@ beforeEach(() => {
   finishMetrics = undefined;
 });
 
+mock.module('../../../../atoms/user.ts', {
+  namedExports: { currentOrganizationIdAtom: atom(null) }
+});
 mock.module('@umijs/max', {
   namedExports: {
+    useModel: () => ({ initialState: { currentUser: { id: 1 } } }),
     useAccess: () => ({ canSeeAdmin }),
     useIntl: () => ({ formatMessage: ({ id }: any) => id }),
+    useLocation: () => ({
+      pathname: '/models/deployments/detail',
+      search: `?id=${selectedId}`
+    }),
     useSearchParams: () => {
       const [, setRevision] = useState(0);
       return [

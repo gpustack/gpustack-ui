@@ -67,17 +67,27 @@ const Playground: React.FC = () => {
         label: 'Chat',
         icon: <MessageOutlined />,
         children: (
-          <SingleChat ref={groundLeftRef} modelList={modelList}></SingleChat>
+          <SingleChat
+            active={activeKey === 'chat'}
+            ref={groundLeftRef}
+            modelList={modelList}
+          ></SingleChat>
         )
       },
       {
         key: 'compare',
         label: 'Compare',
         icon: <OneToOneOutlined />,
-        children: <MultipleChat modelList={modelList} loaded={loaded} />
+        children: (
+          <MultipleChat
+            active={activeKey === 'compare'}
+            modelList={modelList}
+            loaded={loaded}
+          />
+        )
       }
     ];
-  }, [modelList, loaded]);
+  }, [modelList, loaded, activeKey]);
 
   useEffect(() => {
     if (size.width < breakpoints.lg && !groundLeftRef.current?.collapse) {

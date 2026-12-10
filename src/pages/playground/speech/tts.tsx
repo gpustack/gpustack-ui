@@ -16,6 +16,7 @@ import MessageInput from '../components/message-input';
 import RightContainer from '../components/right-container';
 import ViewCommonCode from '../components/view-common-code';
 import { MessageItem } from '../config/types';
+import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import '../style/ground-llm.less';
 import '../style/system-message-wrap.less';
 import { TextToSpeechCode } from '../view-code/audio';
@@ -23,13 +24,14 @@ import TTSDataForm from './forms/tts-form';
 import { useNonStreamTTS, useStreamTTS } from './hooks';
 
 interface MessageProps {
+  active: boolean;
   modelList: Global.BaseOption<string>[];
   loaded?: boolean;
   ref?: any;
 }
 
 const GroundTTS: React.FC<MessageProps> = forwardRef((props, ref) => {
-  const { modelList } = props;
+  const { modelList, active } = props;
   const messageId = useRef<number>(0);
   const [messageList, setMessageList] = useState<
     {
@@ -48,6 +50,8 @@ const GroundTTS: React.FC<MessageProps> = forwardRef((props, ref) => {
     voice: '',
     response_format: 'mp3'
   });
+  usePlaygroundAssistantContext('speech', 'tts', parameters.model, active);
+
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [tokenResult, setTokenResult] = useState<any>(null);

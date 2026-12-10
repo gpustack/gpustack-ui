@@ -1,3 +1,4 @@
+import { usePublishAssistantContext } from '@/components/assistant/page-context';
 import { HeaderLeft, PageBreadcrumb } from '@gpustack/core-ui';
 import { useAccess, useIntl, useSearchParams } from '@umijs/max';
 import { App, Button, Flex, Result, Tabs } from 'antd';
@@ -102,6 +103,28 @@ const DetailPage = ({
   }, [deviceId, data.resources.data, data.resources.loading]);
   const model = data.model.data;
   const modelName = model?.name;
+  const selectedInstance =
+    data.scope.instanceIds.length === 1
+      ? data.instances.data?.find(
+          (item) => item.id === data.scope.instanceIds[0]
+        )
+      : undefined;
+  usePublishAssistantContext(
+    !preparing && model && tenantKey() === tenant
+      ? {
+          resource: selectedInstance ? 'instance' : 'model',
+          resource_id: selectedInstance?.id ?? id,
+          name: (selectedInstance?.name ?? modelName)?.slice(0, 160),
+          model_id: id,
+          tab,
+          selected:
+            data.scope.deviceId?.slice(0, 160) ??
+            (data.scope.instanceIds.length > 1
+              ? data.scope.instanceIds.join(', ').slice(0, 160)
+              : undefined)
+        }
+      : undefined
+  );
   const metadata = useDeploymentMetadata(model);
   const pending = !model && (data.model.loading || !data.model.key);
   const initialDataPending =

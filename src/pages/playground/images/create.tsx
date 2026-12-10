@@ -15,6 +15,7 @@ import { CREAT_IMAGE_API } from '../apis';
 import MessageInput from '../components/message-input';
 import RightContainer from '../components/right-container';
 import ViewCommonCode from '../components/view-common-code';
+import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import useImageRouteCache from '../hooks/use-image-route-cache';
 import { useInitImageMeta } from '../hooks/use-init-image';
 import useTextImage from '../hooks/use-text-image';
@@ -24,13 +25,14 @@ import { generateImageCode } from '../view-code/image';
 import DataForm from './forms';
 import { buildImageParameters, normalizeImageParameters } from './parameters';
 interface MessageProps {
+  active: boolean;
   modelList: Global.BaseOption<string>[];
   loaded?: boolean;
   ref?: any;
 }
 
 const GroundImages: React.FC<MessageProps> = forwardRef((props, ref) => {
-  const { modelList } = props;
+  const { modelList, active } = props;
 
   const intl = useIntl();
   const setRunning = useImageRouteCache();
@@ -49,6 +51,13 @@ const GroundImages: React.FC<MessageProps> = forwardRef((props, ref) => {
   } = useInitImageMeta(props, {
     type: 'create'
   });
+  usePlaygroundAssistantContext(
+    'text-to-image',
+    'images',
+    parameters.model,
+    active
+  );
+
   const {
     loading,
     tokenResult,

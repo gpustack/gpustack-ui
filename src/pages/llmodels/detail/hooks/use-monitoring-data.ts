@@ -1,8 +1,8 @@
-import { getTenantHeaders } from '@/request.extensions';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { queryModelDetail, queryModelInstancesList } from '../../apis';
 import { isPDModel } from '../../config';
 import type { ListItem, ModelInstanceListItem } from '../../config/types';
+import { modelTenantKey, subscribeModelChanges } from '../../model-changes';
 import type {
   DetailTab,
   KVConductorStatus,
@@ -30,8 +30,7 @@ const defaultScope: MonitoringScope = {
   role: 'all',
   view: 'aggregate'
 };
-export const tenantKey = () =>
-  JSON.stringify(Object.entries(getTenantHeaders('GET')).sort());
+export const tenantKey = modelTenantKey;
 const subscribeTenant = (listener: () => void) => {
   // Host extensions own the tenant headers; observing their value also covers
   // same-tab switches, which do not emit the browser storage event.
@@ -231,6 +230,9 @@ export const useMonitoringData = (
   useEffect(() => {
     activeRef.current = true;
     refresh();
+    const unsubscribe = subscribeModelChanges((change) => {
+      if (change.id === id && change.tenant === tenant) void refreshData();
+    });
     const timer = setInterval(() => {
       if (tenantKey() !== tenant) {
         Object.values(stores).forEach((store) => store.reset());
@@ -240,6 +242,7 @@ export const useMonitoringData = (
     }, 60000);
     return () => {
       activeRef.current = false;
+      unsubscribe();
       clearInterval(timer);
       Object.values(stores).forEach((store) => store.reset());
     };

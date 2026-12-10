@@ -21,6 +21,9 @@ const fromRoot = (path: string) =>
   new URL(`../../../../${path}`, import.meta.url).href;
 
 // --- module mocks (registered before the page import) ----------------------
+mock.module('../../hooks/use-assistant-context.ts', {
+  defaultExport: () => undefined
+});
 mock.module('@umijs/max', {
   namedExports: {
     useIntl: () => ({
@@ -693,10 +696,7 @@ test('View Code samples for an assets-only engine drop the images array', async 
     for (const key of ['curlCode', 'pythonCode', 'nodeJsCode'] as const) {
       const code = samples[key];
       assert.ok(typeof code === 'string' && code.length > 0, `${key} exists`);
-      assert.ok(
-        code.includes('assets'),
-        `${key} carries the assets map`
-      );
+      assert.ok(code.includes('assets'), `${key} carries the assets map`);
       assert.ok(
         code.includes('<base64-image-data>'),
         `${key} stubs the base64 payload`

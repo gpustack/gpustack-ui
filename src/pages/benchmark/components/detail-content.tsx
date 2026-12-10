@@ -1,18 +1,19 @@
 import { IconFont } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Tabs, TabsProps } from 'antd';
-import React, { useState } from 'react';
+import React from 'react';
 import Configuration from './configuration';
 import Environment from './environment';
 import Summary from './summary';
 
 const Details: React.FC<{
+  activeKey?: string;
+  onChange?: (key: string) => void;
   tabBarExtraContent?: {
     right: React.ReactNode;
   };
-}> = ({ tabBarExtraContent }) => {
+}> = ({ activeKey, onChange, tabBarExtraContent }) => {
   const intl = useIntl();
-  const [activeKey, setActiveKey] = useState('summary');
 
   const items: TabsProps['items'] = [
     {
@@ -35,15 +36,12 @@ const Details: React.FC<{
     }
   ];
 
-  const handleChangeTab = (key: string) => {
-    setActiveKey(key);
-  };
-
   return (
     <Tabs
       size="small"
       activeKey={activeKey}
-      onChange={handleChangeTab}
+      defaultActiveKey="summary"
+      onChange={onChange}
       items={items}
       type="card"
       tabBarExtraContent={tabBarExtraContent}

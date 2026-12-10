@@ -1,3 +1,4 @@
+import { usePublishAssistantContext } from '@/components/assistant/page-context';
 import {
   AutoTooltip,
   BaseSelect,
@@ -54,6 +55,18 @@ const Details: React.FC = () => {
   const [searchParams] = useSearchParams();
   const id = searchParams.get('id');
   const hasCurrentDetail = id != null && detailData?.id === Number(id);
+  const [activeTab, setActiveTab] = useState('summary');
+  usePublishAssistantContext(
+    hasCurrentDetail && detailData
+      ? {
+          resource: 'benchmark',
+          resource_id: detailData.id,
+          name: detailData.name?.slice(0, 160),
+          model_id: detailData.model_id || undefined,
+          tab: activeTab
+        }
+      : undefined
+  );
   const requestedName = searchParams.get('name');
   const name = hasCurrentDetail
     ? detailData.name
@@ -223,6 +236,8 @@ const Details: React.FC = () => {
         }}
       >
         <DetailContent
+          activeKey={activeTab}
+          onChange={setActiveTab}
           tabBarExtraContent={{
             right: hasCurrentDetail ? (
               <FadeIn>
@@ -249,6 +264,7 @@ const Details: React.FC = () => {
       </DetailContext.Provider>
       <ViewLogsModal
         open={openViewLogsModalStatus.open}
+        benchmark={openViewLogsModalStatus.benchmark}
         url={openViewLogsModalStatus.url}
         tail={openViewLogsModalStatus.tail}
         onCancel={closeViewLogsModal}

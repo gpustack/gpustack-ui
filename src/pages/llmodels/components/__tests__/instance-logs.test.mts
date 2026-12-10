@@ -1,3 +1,4 @@
+import { atom, createStore, Provider } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
@@ -39,9 +40,18 @@ const request = async (url: string, options: any) => {
   if (url.endsWith('/logs')) return readLogs(options);
   throw new Error(`Unexpected request: ${url}`);
 };
+mock.module('../../../../atoms/user.ts', {
+  namedExports: { currentOrganizationIdAtom: atom(null) }
+});
 mock.module('@umijs/max', {
   namedExports: {
+    useModel: () => ({ initialState: { currentUser: { id: 1 } } }),
     request,
+    useLocation: () => ({
+      pathname: '/models/deployments/detail',
+      search: '?id=7',
+      key: 'fixture'
+    }),
     useIntl: () => ({
       formatMessage: ({ id }: any, values: any = {}) =>
         `${id}${Object.values(values).length ? ` ${Object.values(values).join(' ')}` : ''}`
@@ -59,10 +69,22 @@ mock.module('antd', {
   namedExports: {
     Alert: ({ title, message, description }: any) =>
       createElement('div', { role: 'alert' }, title || message, description),
-    Flex: pass,
+    Flex: ({ children, role, onKeyDown }: any) =>
+      createElement('div', { role, onKeyDown }, children),
     Tooltip: pass,
-    Button: ({ children, onClick, disabled, title }: any) =>
-      createElement('button', { onClick, disabled, title }, children),
+    Button: ({
+      children,
+      onClick,
+      onMouseDown,
+      disabled,
+      title,
+      'aria-label': label
+    }: any) =>
+      createElement(
+        'button',
+        { onClick, onMouseDown, disabled, title, 'aria-label': label },
+        children
+      ),
     Checkbox: ({ children, onChange, checked }: any) =>
       createElement(
         'label',
@@ -70,15 +92,6 @@ mock.module('antd', {
         createElement('input', { type: 'checkbox', onChange, checked }),
         children
       ),
-    Modal: ({ open, children, title }: any) =>
-      open
-        ? createElement(
-            'div',
-            null,
-            createElement('header', { 'data-modal-title': true }, title),
-            children
-          )
-        : null,
     App: {
       useApp: () => ({
         notification: {
@@ -94,29 +107,59 @@ mock.module('antd', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    BaseSelect: ({ value, options, onChange, placeholder }: any) =>
-      createElement(
-        'select',
-        {
-          value: value || '',
-          onChange: (event: any) =>
-            onChange(
-              event.target.value,
-              options.find((option: any) => option.value === event.target.value)
-            )
-        },
-        createElement('option', { value: '' }, placeholder),
-        ...options.map((option: any) =>
+    IconFont: () => null,
+    BaseSelect: ({
+      value,
+      options,
+      onChange,
+      placeholder,
+      labelRender
+    }: any) => {
+      const selected = options.find((option: any) => option.value === value);
+      return createElement(
+        Fragment,
+        null,
+        selected &&
+          labelRender &&
           createElement(
-            'option',
-            { key: option.value, value: option.value },
-            option.label
+            'div',
+            { 'data-selected-label': true },
+            labelRender({
+              value,
+              label: selected.label,
+              key: value,
+              disabled: selected.disabled,
+              title: selected.title
+            })
+          ),
+        createElement(
+          'select',
+          {
+            value: value || '',
+            onChange: (event: any) =>
+              onChange(
+                event.target.value,
+                options.find(
+                  (option: any) => option.value === event.target.value
+                )
+              )
+          },
+          createElement('option', { value: '' }, placeholder),
+          ...options.map((option: any) =>
+            createElement(
+              'option',
+              { key: option.value, value: option.value },
+              option.label
+            )
           )
         )
-      ),
+      );
+    },
     LogsViewer: forwardRef((props: any, ref) => {
-      viewer = props;
       useImperativeHandle(ref, () => ({ abort: abortViewer }));
+      useEffect(() => {
+        viewer = props;
+      }, [props]);
       useEffect(() => {
         viewerMounts.push(props);
         return () => {
@@ -124,7 +167,11 @@ mock.module('@gpustack/core-ui', {
           abortViewer();
         };
       }, []);
-      return createElement('div', { 'data-viewer': true });
+      return createElement(
+        'div',
+        { 'data-viewer': true },
+        createElement('button', { 'data-log-pagination': true }, 'Next page')
+      );
     }),
     useChunkRequest: () => ({
       setChunkRequest: () => ({ current: { cancel: cancelWatch } })
@@ -143,11 +190,16 @@ mock.module(new URL('../../config/index.ts', import.meta.url).href, {
     InstanceStatusMap: { Downloading: 'downloading' }
   }
 });
+mock.module(new URL('../view-logs-modal.module.less', import.meta.url).href, {
+  defaultExport: {}
+});
 
 const { default: ViewLogsModal } = await import('../view-logs-modal.tsx');
 const { default: useDownloadInstanceLogs } =
   await import('../../hooks/use-download-instance-logs.tsx');
 const api = await import('../../apis/index.ts');
+const { useAssistantPageContext } =
+  await import('../../../../components/assistant/page-context.ts');
 const source = (overrides: any = {}) => ({
   id: 'opaque /+?identity',
   worker_id: 7,
@@ -194,11 +246,11 @@ const defer = () => {
   return { promise, resolve, reject };
 };
 let root: ReturnType<typeof createRoot> | undefined;
-let container: HTMLDivElement;
+const container = document.body;
 const mount = async (element: any) => {
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  const mountPoint = document.createElement('div');
+  container.append(mountPoint);
+  root = createRoot(mountPoint);
   await act(async () => {
     root!.render(element);
   });
@@ -243,10 +295,17 @@ test('a single container opens combined logs without exposing source categories'
   ]);
   const close = mock.fn();
   await mount(modal({ onCancel: close }));
-  const header = container.querySelector('[data-modal-title]')!;
-  assert.equal(header.querySelectorAll('button').length, 1);
-  assert.equal(header.querySelector('input[type="checkbox"]'), null);
-  assert.equal(header.querySelector('select'), null);
+  const overlay = container.querySelector('[role="dialog"]')!;
+  const buttons = [
+    ...overlay.querySelectorAll('button:not([data-log-pagination])')
+  ];
+  assert.equal(buttons.length, 2);
+  const [analyzeLog, closeLog] = buttons;
+  assert.equal(analyzeLog.getAttribute('aria-label'), 'assistant.analyzeLogs');
+  assert.equal(analyzeLog.textContent, '');
+  assert.ok(closeLog);
+  assert.equal(overlay.querySelector('input[type="checkbox"]'), null);
+  assert.equal(overlay.querySelector('select'), null);
   assert.deepEqual(viewer.params, {
     follow: true,
     watch: true,
@@ -257,7 +316,7 @@ test('a single container opens combined logs without exposing source categories'
   assert.equal(calls.filter(([url]) => url.endsWith('/logs')).length, 0);
   assert.equal(container.querySelector('[role="alert"]'), null);
   await act(async () => {
-    header.querySelector('button')!.click();
+    closeLog.click();
   });
   assert.equal(close.mock.callCount(), 1);
 });
@@ -319,6 +378,87 @@ test('previous run automatically selects the matching container and toggles back
   assert.equal(viewer.params.follow, true);
 });
 
+for (const withSelection of [false, true]) {
+  test(
+    'assistant handoff preserves the previous log run ' +
+      (withSelection ? 'and selected text' : 'without forcing an excerpt'),
+    async () => {
+      optionsResponse = response();
+      optionsResponse.workers[0].restarts.push({
+        previous: true,
+        started_at: null,
+        containers: ['default'],
+        sources: []
+      });
+      let assistantContext:
+        | ReturnType<typeof useAssistantPageContext>
+        | undefined;
+      const ReadContext = () => {
+        const context = useAssistantPageContext();
+        useEffect(() => {
+          assistantContext = context;
+        }, [context]);
+        return null;
+      };
+      const close = mock.fn();
+      await mount(
+        createElement(
+          Provider,
+          { store: createStore() },
+          modal({ onCancel: close }),
+          createElement(ReadContext)
+        )
+      );
+      await act(async () =>
+        container
+          .querySelector('input[type="checkbox"]')!
+          .dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      );
+      if (withSelection) {
+        const viewerElement = container.querySelector('[data-viewer]')!;
+        viewerElement.textContent = 'Selected error excerpt';
+        const range = document.createRange();
+        range.selectNodeContents(viewerElement);
+        window.getSelection()!.removeAllRanges();
+        window.getSelection()!.addRange(range);
+      }
+      const button = [...container.querySelectorAll('button')].find(
+        (button) =>
+          button.getAttribute('aria-label') === 'assistant.analyzeLogs'
+      )!;
+      await act(async () => {
+        assert.equal(
+          button.dispatchEvent(
+            new dom.window.MouseEvent('mousedown', {
+              bubbles: true,
+              cancelable: true
+            })
+          ),
+          false
+        );
+        button.click();
+      });
+      assert.equal(close.mock.callCount(), 0);
+      assert.equal(viewerMounts.length, 1);
+      assert.equal(abortViewer.mock.callCount(), 0);
+      assert.equal(viewer.params.previous, true);
+      assert.ok(assistantContext?.openRequest);
+      assert.equal(assistantContext.context.resource, 'instance');
+      assert.equal(assistantContext.context.resource_id, 42);
+      assert.equal(assistantContext.context.selected, 'default:worker:seven');
+      assert.equal(assistantContext.context.restart, 'previous');
+      assert.equal(
+        assistantContext.context.excerpt,
+        withSelection ? 'Selected error excerpt' : undefined
+      );
+      assert.equal(
+        Boolean(assistantContext.context.captured_at),
+        withSelection
+      );
+      window.getSelection()?.removeAllRanges();
+    }
+  );
+}
 test('SMG has a distinct source option when Engine uses the same default container', async () => {
   optionsResponse = response([
     source({ kind: 'workload', component_kind: 'sglang_engine', id: 'engine' }),
@@ -535,7 +675,10 @@ test('default download has no selector and selected source download sends only s
 
 let hookDownload: any;
 function DownloadHarness() {
-  hookDownload = useDownloadInstanceLogs().downloadLogs;
+  const { downloadLogs } = useDownloadInstanceLogs();
+  useEffect(() => {
+    hookDownload = downloadLogs;
+  }, [downloadLogs]);
   return null;
 }
 test('download guard survives row remount; progress, cancellation and cleanup retain their semantics', async (t) => {
@@ -633,7 +776,7 @@ test('opening a mounted modal initializes download mode from the selected instan
   assert.equal(viewer.enableScorllLoad, true);
 });
 
-for (const mainContainer of ['default', 'MindIE', 'vLLM']) {
+for (const mainContainer of ['default', 'MindIE', 'vLLM', 'engine:custom']) {
   for (const withSources of [true, false]) {
     test(`download mode scopes combined logs for ${mainContainer}, sources=${withSources}`, async () => {
       optionsResponse = response(
@@ -651,7 +794,11 @@ for (const mainContainer of ['default', 'MindIE', 'vLLM']) {
         containers: [mainContainer],
         sources: []
       });
+      const selectedLabel = () =>
+        container.querySelector('[data-selected-label] span[title]')
+          ?.textContent;
       await mount(modal({ status: 'downloading' }));
+      assert.equal(selectedLabel(), `${mainContainer} [worker:seven]`);
       assert.equal(viewer.isDownloading, true);
       assert.equal(viewer.params.container_name, 'default');
       assert.equal(
@@ -662,6 +809,7 @@ for (const mainContainer of ['default', 'MindIE', 'vLLM']) {
         container.querySelector('input[type="checkbox"]')!.click();
       });
       assert.equal(viewer.isDownloading, false);
+      assert.equal(selectedLabel(), `${mainContainer} [worker:seven]`);
       await act(async () => {
         container.querySelector('input[type="checkbox"]')!.click();
       });
@@ -669,9 +817,111 @@ for (const mainContainer of ['default', 'MindIE', 'vLLM']) {
       await select('7:sidecar');
       assert.equal(viewer.isDownloading, false);
       assert.equal(viewer.params.container_name, 'sidecar');
+      assert.equal(selectedLabel(), 'sidecar [worker:seven]');
       await select(`7:${mainContainer}`);
+      assert.equal(selectedLabel(), `${mainContainer} [worker:seven]`);
       assert.equal(viewer.isDownloading, true);
       assert.equal(viewer.params.container_name, 'default');
     });
   }
 }
+
+const pressEscape = (target: Element) =>
+  act(async () => {
+    target.dispatchEvent(
+      new window.KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true
+      })
+    );
+  });
+
+test('handles Escape outside the log body and restores the focus that opened it', async () => {
+  optionsResponse = response();
+  const trigger = document.createElement('button');
+  const drawer = document.createElement('div');
+  drawer.className = 'gpustack-assistant-drawer';
+  const assistantInput = document.createElement('input');
+  drawer.append(assistantInput);
+  document.body.append(trigger, drawer);
+  trigger.focus();
+  const close = mock.fn();
+  await mount(modal({ onCancel: close }));
+  const overlay = container.querySelector('[role="dialog"]')!;
+  assert.equal(overlay.hasAttribute('aria-modal'), false);
+  assert.equal(document.activeElement, overlay.querySelector('[tabindex="0"]'));
+  assistantInput.focus();
+  await pressEscape(assistantInput);
+  assert.equal(close.mock.callCount(), 0);
+  const header = overlay.querySelector<HTMLButtonElement>(
+    '[aria-label="common.button.close"]'
+  )!;
+  header.focus();
+  header.setAttribute('aria-expanded', 'true');
+  await pressEscape(header);
+  assert.equal(close.mock.callCount(), 0);
+  header.removeAttribute('aria-expanded');
+  await pressEscape(header);
+  assert.equal(close.mock.callCount(), 1);
+  await act(async () => root!.render(modal({ open: false })));
+  assert.equal(document.activeElement, trigger);
+});
+
+for (const className of ['ant-modal-wrap', 'ant-popover', 'ant-dropdown']) {
+  test(`Escape from inside a portal .${className} keeps the log viewer open`, async () => {
+    optionsResponse = response();
+    const close = mock.fn();
+    await mount(modal({ onCancel: close }));
+
+    const portal = document.createElement('div');
+    portal.className = className;
+    const button = document.createElement('button');
+    portal.append(button);
+    document.body.append(portal);
+    button.focus();
+    await pressEscape(button);
+
+    assert.equal(close.mock.callCount(), 0);
+  });
+}
+
+for (const hidden of [false, true]) {
+  test(`Escape on the body with a ${hidden ? 'hidden' : 'visible'} Ant modal`, async () => {
+    optionsResponse = response();
+    const close = mock.fn();
+    await mount(modal({ onCancel: close }));
+
+    const portal = document.createElement('div');
+    portal.className = 'ant-modal-wrap';
+    if (hidden) portal.style.display = 'none';
+    document.body.append(portal);
+    (document.activeElement as HTMLElement).blur();
+    assert.equal(document.activeElement, document.body);
+    await pressEscape(document.body);
+
+    assert.equal(close.mock.callCount(), hidden ? 1 : 0);
+  });
+}
+
+test('selects only log viewer contents when Ctrl+A starts in pagination', async () => {
+  optionsResponse = response();
+  await mount(modal());
+  const pagination = document.querySelector<HTMLButtonElement>(
+    '[data-log-pagination]'
+  )!;
+  pagination.focus();
+  const event = new window.KeyboardEvent('keydown', {
+    key: 'A',
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true
+  });
+  pagination.dispatchEvent(event);
+  assert.ok(event.defaultPrevented);
+  const selection = window.getSelection()!;
+  assert.equal(
+    selection.getRangeAt(0).commonAncestorContainer,
+    pagination.closest('[tabindex="0"]')
+  );
+});

@@ -914,7 +914,23 @@ export interface EvaluateSpec {
   size?: number;
 }
 
+export interface PlacementPreview {
+  requested_replicas: number;
+  placeable_replicas: number;
+  instances: {
+    role?: string | null;
+    workers: {
+      worker_name: string;
+      gpu_indexes: number[];
+      gpu_type?: string | null;
+    }[];
+    parallelism?: Record<string, number> | null;
+    vram: number;
+  }[];
+}
+
 export interface EvaluateResult {
+  placement_preview?: PlacementPreview | null;
   compatible: boolean;
   compatibility_messages: string[];
   scheduling_messages: string[];

@@ -30,6 +30,7 @@ import ViewCommonCode from '../components/view-common-code';
 import { extractErrorMessage, generateMessagesByListContent } from '../config';
 import { rerankerSamples } from '../config/samples';
 import { LLM_METAKEYS } from '../hooks/config';
+import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import { useInitLLmMeta } from '../hooks/use-init-llm';
 import '../style/ground-llm.less';
 import '../style/rerank.less';
@@ -124,6 +125,8 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
       metaKeys: LLM_METAKEYS
     }
   );
+
+  usePlaygroundAssistantContext('rerank', 'rerank', parameters.model);
 
   useImperativeHandle(ref, () => {
     return {

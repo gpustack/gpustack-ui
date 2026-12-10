@@ -149,8 +149,13 @@ const CustomItem = styled.div`
   background-color: var(--ant-color-bg-elevated);
 `;
 
-export const ExtraContent = (props: { isDarkTheme?: boolean }) => {
-  const { isDarkTheme } = props;
+export const ExtraContent = ({
+  isDarkTheme,
+  assistantActionRef
+}: {
+  isDarkTheme?: boolean;
+  assistantActionRef?: (element: HTMLSpanElement | null) => void;
+}) => {
   const plugin = getGPUStackPlugin();
   const { saveScrollHeight, restoreScrollHeight } = useBodyScroll();
   const [modal, contextHolder] = Modal.useModal();
@@ -353,6 +358,9 @@ export const ExtraContent = (props: { isDarkTheme?: boolean }) => {
   return (
     <Wrapper className={styles.actions}>
       {contextHolder}
+      {assistantActionRef && (
+        <span ref={assistantActionRef} className={styles.assistantActionSlot} />
+      )}
       <PluginExtraField name="OrgSwitcher" isDarkTheme={isDarkTheme} />
       {process.env.ENABLE_ENTERPRISE !== 'true' && (
         <span className={styles.secondary}>

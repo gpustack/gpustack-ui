@@ -1,0 +1,148 @@
+.group {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius);
+
+  &[data-status='failed'],
+  &[data-status='warning'] {
+    border-color: var(--ant-color-warning-border);
+
+    .toggle {
+      background-color: var(--ant-color-warning-bg);
+      color: var(--ant-color-warning-text);
+    }
+  }
+
+  &[data-status='running'] .toggle,
+  &[data-status='retrying'] .toggle {
+    background-color: var(--ant-color-primary-bg);
+    color: var(--ant-color-primary-text);
+  }
+}
+
+.toggle.toggle {
+  justify-content: flex-start;
+  height: var(--ant-control-height-lg);
+  min-width: 0;
+  padding-inline: var(--ant-padding-sm);
+  background-color: var(--ant-color-fill-quaternary);
+  font-weight: 500;
+
+  &:hover {
+    background-color: var(--ant-color-fill-secondary);
+  }
+}
+
+.toggle .headline {
+  min-width: 0;
+  margin-inline-end: auto;
+  white-space: nowrap;
+}
+
+.topic,
+.progress,
+.suffix {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suffix {
+  flex-shrink: 0;
+  max-width: 60%;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  flex-shrink: 2;
+  white-space: pre;
+}
+
+.hint,
+.result,
+.toolName,
+.note {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: normal;
+}
+
+@container (max-width: 365px) {
+  .hint {
+    display: none;
+  }
+  .toggle.toggle {
+    padding-inline: var(--ant-padding-xs);
+  }
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thinking {
+  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.steps .step {
+  border-block-start: 1px solid var(--ant-color-split);
+  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+
+  .marker {
+    margin-block-start: 0.25em;
+  }
+
+  &[data-status='warning'] .result,
+  &[data-status='failed'] .result {
+    color: var(--ant-color-warning-text);
+  }
+}
+
+.marker {
+  display: inline-flex;
+  justify-content: center;
+  flex: 0 0 var(--ant-font-size);
+
+  [data-status='succeeded'] & {
+    color: var(--ant-color-success);
+  }
+
+  [data-status='warning'] &,
+  [data-status='failed'] & {
+    color: var(--ant-color-warning);
+  }
+
+  [data-status='unfinished'] &,
+  [data-status='retried'] & {
+    color: var(--ant-color-text-tertiary);
+  }
+}
+
+.body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.line strong {
+  font-weight: 550;
+}
+
+.toolName {
+  display: block;
+  margin-block-start: calc(var(--ant-margin-xxs) / 2);
+  font-family: var(--ant-font-family-code, monospace);
+  white-space: normal;
+  user-select: all;
+}
+
+.note {
+  margin-block-start: var(--ant-margin-xxs);
+  padding-inline-start: var(--ant-padding-xs);
+  border-inline-start: 2px solid var(--ant-color-border-secondary);
+}

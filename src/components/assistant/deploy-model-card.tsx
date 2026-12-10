@@ -2,9 +2,9 @@
 
 import { roleLabel } from '@/pages/llmodels/components/pd/role-status';
 import { announceModelChange } from '@/pages/llmodels/model-changes';
-import { Link, useIntl } from '@umijs/max';
+import { useIntl } from '@umijs/max';
 import { Button, Typography } from 'antd';
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import {
   deployEditableConfig,
   evaluateDeployment,
@@ -32,6 +32,8 @@ import {
   type DeployAction,
   type OperationReceipt
 } from './api';
+import AssistantLink from './assistant-link';
+import type { CardHandoff } from './handoff';
 import { deployAssistantModel } from './model-action';
 
 import type {
@@ -44,18 +46,19 @@ export const MODEL_DETAIL_PATH = '/models/deployments/detail';
 
 export default function DeployModelCard({
   action,
+  handoff,
   entryMessage,
   canDeploy,
-  onNavigate,
   onReceipt,
   onCreated,
+  onAdjust,
   superseded = false,
   active = true
 }: {
   action: DeployAction;
+  handoff?: CardHandoff;
   entryMessage: string;
   canDeploy: boolean;
-  onNavigate: () => void;
   onReceipt?: (text: string, receipt?: OperationReceipt) => void;
   onCreated?: (target: DeploymentTarget) => void;
   onAdjust?: () => void;
@@ -66,12 +69,14 @@ export default function DeployModelCard({
   const t = (id: string) => intl.formatMessage({ id });
   const submitted = useRef(false);
   const [deploying, setDeploying] = useState(false);
-  const [target, setTarget] = useState<DeploymentTarget>();
-  const [cancelled, setCancelled] = useState(false);
+  const initial = handoff?.initial?.deployment;
+  const [target, setTarget] = useState(initial?.target);
+  const [cancelled, setCancelled] = useState(initial?.cancelled ?? false);
   const [error, setError] = useState('');
   const pending = !target && !cancelled && !superseded;
   const original = deployEditableConfig(action.payload);
   const editor = useActionEditor({
+    initialText: handoff?.initial?.editedConfig,
     initial: action.payload,
     initialPlacement: action.placement_preview,
     config: original,
@@ -83,6 +88,10 @@ export default function DeployModelCard({
     }),
     evaluate: evaluateDeployment
   });
+  useImperativeHandle(handoff?.capture, () => ({
+    editedConfig: editor.noDraft ? undefined : editor.text,
+    deployment: { target, cancelled }
+  }));
   const payload = redactActionConfig(editor.preview);
   const explanation = entryMessage.trim();
   const description =
@@ -99,6 +108,7 @@ export default function DeployModelCard({
     const confirmed = editor.confirmed();
     if (!canDeploy || !pending || submitted.current || !confirmed) return;
     submitted.current = true;
+    handoff?.onBusyChange?.(true);
     setDeploying(true);
     setError('');
     const { tenant } = editor;
@@ -135,6 +145,7 @@ export default function DeployModelCard({
       if (editor.reviewPD(error)) return;
       setError(getRequestError(error, t('assistant.deploy.error')));
     } finally {
+      handoff?.onBusyChange?.(false);
       setDeploying(false);
     }
   };
@@ -158,12 +169,9 @@ export default function DeployModelCard({
       tone={tone}
       footer={
         target ? (
-          <Link
-            to={`${MODEL_DETAIL_PATH}?id=${target.id}`}
-            onClick={onNavigate}
-          >
+          <AssistantLink to={`${MODEL_DETAIL_PATH}?id=${target.id}`}>
             {t('assistant.deploy.view')}
-          </Link>
+          </AssistantLink>
         ) : (
           pending &&
           canDeploy && (
@@ -182,11 +190,13 @@ export default function DeployModelCard({
               >
                 {t('assistant.action.cancel')}
               </Button>
-              {!initialFailure && (
+              {(!initialFailure || onAdjust) && (
                 <Button
                   size="large"
-                  disabled={!editor.editable}
-                  onClick={() => editor.setOpen(true)}
+                  disabled={initialFailure ? deploying : !editor.editable}
+                  onClick={() =>
+                    initialFailure ? onAdjust?.() : editor.setOpen(true)
+                  }
                 >
                   {t('assistant.action.adjust')}
                 </Button>

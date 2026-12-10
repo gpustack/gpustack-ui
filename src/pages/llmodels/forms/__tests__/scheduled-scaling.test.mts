@@ -7,15 +7,22 @@ import { createRoot } from 'react-dom/client';
 
 const numberInputs = new Map<string, any>();
 const textInputs = new Map<string, any>();
+const textInputInstances: any[] = [];
 const selectInputs = new Map<string, any>();
+const selectInputInstances: any[] = [];
 let useRealTimePicker = false;
-const Field = ({ label, value }: any) =>
-  createElement('span', { 'data-field': label }, String(value ?? ''));
+const Field = ({ label, value, status }: any) =>
+  createElement(
+    'span',
+    { 'data-field': label, 'data-status': status ?? '' },
+    String(value ?? '')
+  );
 mock.module('@gpustack/core-ui', {
   namedExports: {
     Input: {
       Input: (props: any) => {
         textInputs.set(props.label, props);
+        textInputInstances.push(props);
         return createElement(Field, props);
       }
     },
@@ -27,6 +34,7 @@ mock.module('@gpustack/core-ui', {
     MultipleSelect: Field,
     Select: (props: any) => {
       selectInputs.set(props.label, props);
+      selectInputInstances.push(props);
       return createElement(Field, props);
     },
     TimePicker: ({ label, value, ...props }: any) =>
@@ -455,13 +463,18 @@ for (const cron of ['0 9 * * * 30', '0 9 * * L5', '@daily']) {
       await view.toggle();
       assert.equal(textInputs.get('models.form.scaling.cron').value, cron);
       assert.equal(
+        textInputs.get('models.form.scaling.cron').status,
+        undefined
+      );
+      assert.equal(view.container.querySelector('.field-error'), null);
+      assert.equal(
         view.container.textContent?.includes(
           'models.form.scaling.preview.unavailable'
         ),
-        cron === '@daily'
+        cron === '@daily' || cron === '0 9 * * * 30'
       );
       if (cron.endsWith(' 30'))
-        assert.ok(view.container.textContent?.includes('09:00:30'));
+        assert.equal(view.container.querySelector('.next-item'), null);
       assert.deepEqual((await view.payload())?.rules, original.rules);
       await view.toggle();
       assert.deepEqual(await view.payload(), original);
@@ -477,34 +490,183 @@ for (const cron of ['0 9 * * * 30', '0 9 * * L5', '@daily']) {
   });
 }
 
-for (const seconds of [0, 30]) {
-  test(`conflict detection uses backend trailing seconds without rewriting rules (${seconds})`, async () => {
-    const original = savedSchedule('0 9 * * *');
-    original.rules.push({
-      ...original.rules[0],
-      start_cron: `0 9 * * * ${seconds}`,
-      replicas: 4
+test('conflict detection normalizes equivalent 5-field expressions without rewriting rules', async () => {
+  const original = savedSchedule('0 9 * * *');
+  original.rules.push({
+    ...original.rules[0],
+    start_cron: '0 9 ? * *',
+    replicas: 4
+  });
+  const view = await renderSchedule({
+    replicas: 5,
+    scaling_schedule: original
+  });
+  try {
+    await view.toggle();
+    await act(async () => {
+      await assert.rejects(view.form.validateFields());
     });
-    const view = await renderSchedule({
-      replicas: 5,
-      scaling_schedule: original
-    });
+    await view.toggle();
+    assert.deepEqual(await view.payload(), original);
+  } finally {
+    await view.close();
+  }
+});
+
+for (const { expr, expectedError } of [
+  { expr: '0 9 * * * *', expectedError: 'models.form.scaling.cron.fiveFields' },
+  { expr: '0 0 8 * * *', expectedError: 'models.form.scaling.cron.fiveFields' },
+  {
+    expr: '0 9 * * * * *',
+    expectedError: 'models.form.scaling.cron.fiveFields'
+  },
+  { expr: 'invalid cron', expectedError: 'models.form.scaling.cron.invalid' },
+  { expr: '0 9 * *', expectedError: 'models.form.scaling.cron.invalid' },
+  { expr: 'H 9 * * *', expectedError: 'models.form.scaling.cron.invalid' },
+  { expr: '0 0 30 2 *', expectedError: 'models.form.scaling.cron.invalid' },
+  { expr: '0 9 * * 5L', expectedError: 'models.form.scaling.cron.invalid' },
+  { expr: '? 9 * * *', expectedError: 'models.form.scaling.cron.invalid' }
+]) {
+  test(`unsupported cron marks the field inline, silences preview, and blocks submit (${expr})`, async () => {
+    const view = await renderSchedule(
+      { replicas: 5, scaling_schedule: null },
+      'create'
+    );
     try {
       await view.toggle();
-      if (seconds === 0) {
-        await act(async () => {
-          await assert.rejects(view.form.validateFields());
-        });
-      } else {
-        assert.deepEqual((await view.payload())?.rules, original.rules);
-      }
-      await view.toggle();
-      assert.deepEqual(await view.payload(), original);
+      await act(async () =>
+        selectInputs.get('models.form.scaling.repeat').onChange('cron')
+      );
+      await act(async () =>
+        textInputs
+          .get('models.form.scaling.cron')
+          .onChange({ target: { value: expr } })
+      );
+      assert.equal(textInputs.get('models.form.scaling.cron').status, 'error');
+      assert.equal(
+        view.container.querySelector('.field-error')?.textContent,
+        expectedError
+      );
+      assert.equal(view.container.querySelector('.meaning'), null);
+      assert.equal(view.container.querySelector('.next-item'), null);
+      assert.equal(
+        view.container.textContent?.includes(
+          'models.form.scaling.preview.unavailable'
+        ),
+        false
+      );
+      await act(async () => {
+        await assert.rejects(view.form.validateFields());
+      });
+
+      await act(async () =>
+        textInputs
+          .get('models.form.scaling.cron')
+          .onChange({ target: { value: '0 9 * * *' } })
+      );
+      assert.equal(
+        textInputs.get('models.form.scaling.cron').status,
+        undefined
+      );
+      assert.equal(view.container.querySelector('.field-error'), null);
+      assert.ok(view.container.querySelector('.meaning'));
+      assert.ok(view.container.querySelector('.next-item'));
+      assert.equal((await view.payload())?.rules[0].start_cron, '0 9 * * *');
     } finally {
       await view.close();
     }
   });
 }
+
+test('empty cron shows inline required error on blur or submit and blocks submit', async () => {
+  const view = await renderSchedule(
+    { replicas: 5, scaling_schedule: null },
+    'create'
+  );
+  try {
+    await view.toggle();
+    await act(async () =>
+      selectInputs.get('models.form.scaling.repeat').onChange('cron')
+    );
+    await act(async () =>
+      textInputs
+        .get('models.form.scaling.cron')
+        .onChange({ target: { value: '' } })
+    );
+    assert.equal(textInputs.get('models.form.scaling.cron').status, undefined);
+    assert.equal(view.container.querySelector('.field-error'), null);
+    await act(async () => {
+      await assert.rejects(view.form.validateFields());
+    });
+    assert.equal(textInputs.get('models.form.scaling.cron').status, 'error');
+    assert.equal(
+      view.container.querySelector('.field-error')?.textContent,
+      'models.form.scaling.cron.required'
+    );
+  } finally {
+    await view.close();
+  }
+});
+
+test('copy rejects a legacy 6-field cron inline because copy submits to create', async () => {
+  const legacy = { ...savedSchedule('0 9 * * * 30'), enabled: true };
+  const view = await renderSchedule(
+    { replicas: 5, scaling_schedule: legacy },
+    'copy'
+  );
+  try {
+    assert.equal(textInputs.get('models.form.scaling.cron').status, 'error');
+    assert.equal(
+      view.container.querySelector('.field-error')?.textContent,
+      'models.form.scaling.cron.fiveFields'
+    );
+    assert.equal(view.container.querySelector('.meaning'), null);
+    assert.equal(view.container.querySelector('.next-item'), null);
+    await act(async () => {
+      await assert.rejects(view.form.validateFields());
+    });
+  } finally {
+    await view.close();
+  }
+});
+
+test('multi-rule form blocks submit when any rule has an unsupported cron while preserving valid rule previews', async () => {
+  const twoRules = {
+    enabled: true,
+    baseline_replicas: 2,
+    rules: [
+      { start_cron: '0 9 * * *', duration_seconds: 28800, replicas: 3 },
+      { start_cron: '0 18 * * *', duration_seconds: 14400, replicas: 4 }
+    ]
+  };
+  const view = await renderSchedule(
+    { replicas: 2, scaling_schedule: twoRules },
+    'edit'
+  );
+  try {
+    const repeatSelects = selectInputInstances.filter(
+      (item) => item.label === 'models.form.scaling.repeat'
+    );
+    const secondRepeat = repeatSelects[repeatSelects.length - 1];
+    textInputInstances.length = 0;
+    await act(async () => secondRepeat.onChange('cron'));
+    const secondCronInput = textInputInstances[textInputInstances.length - 1];
+    await act(async () =>
+      secondCronInput.onChange({ target: { value: '0 18 * * * *' } })
+    );
+    assert.equal(view.container.querySelectorAll('.field-error').length, 1);
+    assert.equal(
+      view.container.querySelector('.field-error')?.textContent,
+      'models.form.scaling.cron.fiveFields'
+    );
+    assert.equal(view.container.querySelectorAll('.meaning').length, 1);
+    await act(async () => {
+      await assert.rejects(view.form.validateFields());
+    });
+  } finally {
+    await view.close();
+  }
+});
 
 for (const original of [null, savedSchedule('@daily')]) {
   for (const invalid of ['cron', 'hashedCron', 'replicas']) {

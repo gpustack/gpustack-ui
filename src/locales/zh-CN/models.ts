@@ -738,6 +738,8 @@ export default {
   'models.form.scaling.draft.discard':
     '无法确认草稿有效。请继续编辑，或放弃更改并关闭计划。放弃后将恢复原配置；没有原配置时不保存计划。',
   'models.form.scaling.draft.edit': '继续编辑',
+  'models.form.scaling.cron.required': '请输入 cron 表达式',
+  'models.form.scaling.cron.fiveFields': '仅支持 5 段：分 时 日 月 周',
   'models.form.scaling.cron.invalid': '无效的 cron 表达式',
   'models.form.scaling.meaning': '摘要',
   'models.form.scaling.summary.monthDays': '{days} 号',

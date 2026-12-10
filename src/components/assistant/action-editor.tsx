@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionEditError, redactActionConfig } from './action-edit';
 import { ActionCode, ActionDetails, ActionNotice } from './action-summary';
 import {
+  isStaleModelAction,
   PDReviewRequired,
   StaleModelAction,
   type ActionPDPreview
@@ -32,6 +33,7 @@ type Draft<T> = {
 export function useActionEditor<T>({
   initial,
   initialPlacement,
+  initialText,
   config,
   parse,
   evaluate,
@@ -40,6 +42,7 @@ export function useActionEditor<T>({
 }: {
   initial: T;
   initialPlacement?: PlacementPreview | null;
+  initialText?: string;
   config: Record<string, unknown>;
   parse: (text: string) => T;
   evaluate: (
@@ -57,17 +60,38 @@ export function useActionEditor<T>({
     tenant: modelTenantKey(),
     proposal: initial
   }));
-  const [draft, setDraft] = useState<Draft<T>>();
-  const [open, setOpen] = useState(false);
-  const latest = useRef<Draft<T>>();
+  const parseDraft = (next: string, preview: T): Draft<T> => {
+    try {
+      const candidate = parse(next);
+      return { text: next, preview: candidate, candidate, state: 'dirty' };
+    } catch (error) {
+      return {
+        text: next,
+        preview,
+        state: 'invalid',
+        error:
+          error instanceof ActionEditError
+            ? error
+            : new ActionEditError('editInvalidJson')
+      };
+    }
+  };
+  // Restore only the text. A proposal must be checked in the new tab before confirmation.
+  const [draft, setDraft] = useState<Draft<T> | undefined>(() =>
+    initialText === undefined ? undefined : parseDraft(initialText, initial)
+  );
+  const [open, setOpen] = useState(initialText !== undefined && enabled);
   const [review, setReview] = useState<ActionPDPreview | 'conflict'>();
   const pdPreview = review === 'conflict' ? undefined : review;
+  const latest = useRef(draft);
   const request = useRef<AbortController>();
   const currentProposal = proposal === initial && modelTenantKey() === tenant;
   const editable = enabled && currentProposal && !initiallyBlocked;
   const original = JSON.stringify(redactActionConfig(config), null, 2);
   const text = draft?.text ?? original;
+  const committable = !pdPreview || !!commitFromPDPreview(pdPreview.resolution);
   const ready =
+    committable &&
     currentProposal &&
     !initiallyBlocked &&
     (!draft || draft.state === 'checked');
@@ -81,12 +105,15 @@ export function useActionEditor<T>({
     request.current?.abort();
     request.current = undefined;
   };
-  useEffect(
-    () => () => {
-      request.current?.abort();
-    },
-    [initial, currentProposal]
-  );
+  useEffect(() => {
+    if (request.current?.signal.aborted) {
+      request.current = undefined;
+      const current = latest.current;
+      if (current?.state === 'checking')
+        publish({ ...current, state: 'dirty' });
+    }
+    return () => request.current?.abort();
+  }, [initial, currentProposal, editable]);
 
   const onChange = (value?: string) => {
     if (!editable || modelTenantKey() !== tenant) return;
@@ -97,20 +124,7 @@ export function useActionEditor<T>({
       publish();
       return;
     }
-    try {
-      const candidate = parse(next);
-      publish({ text: next, preview: candidate, candidate, state: 'dirty' });
-    } catch (error) {
-      publish({
-        text: next,
-        preview: latest.current?.preview ?? initial,
-        state: 'invalid',
-        error:
-          error instanceof ActionEditError
-            ? error
-            : new ActionEditError('editInvalidJson')
-      });
-    }
+    publish(parseDraft(next, latest.current?.preview ?? initial));
   };
 
   const check = async () => {
@@ -167,21 +181,41 @@ export function useActionEditor<T>({
   };
 
   const confirmed = () => {
-    if (!currentProposal || modelTenantKey() !== tenant || initiallyBlocked)
-      return undefined;
+    if (!ready || modelTenantKey() !== tenant) return undefined;
     const current = latest.current;
     if (!current) return initial;
     return current.state === 'checked' ? current.candidate : undefined;
+  };
+
+  const markDraftForCheck = () => {
+    const current = latest.current;
+    if (current?.state === 'checked') {
+      publish({ ...current, state: 'failed', placement: undefined });
+    }
   };
 
   const reviewPD = (error: unknown) => {
     if (modelTenantKey() !== tenant) return false;
     if (error instanceof PDReviewRequired) {
       setReview(error.preview);
+      if (!commitFromPDPreview(error.preview.resolution)) markDraftForCheck();
       return true;
     }
-    if (pdPreview && isAxiosError(error) && error.response?.status === 409) {
+    if (
+      pdPreview &&
+      !isStaleModelAction(error) &&
+      isAxiosError<{ message?: string; detail?: string }>(error) &&
+      error.response?.status === 409 &&
+      [error.response.data?.message, error.response.data?.detail].some(
+        (message) =>
+          typeof message === 'string' &&
+          /^(?:The PD preview expired|The deployment revision changed\. Refresh the PD preview|The PD execution requirements must be confirmed)\b/i.test(
+            message
+          )
+      )
+    ) {
       setReview('conflict');
+      markDraftForCheck();
       return true;
     }
     return false;

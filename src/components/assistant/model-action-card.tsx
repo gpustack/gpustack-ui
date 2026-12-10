@@ -5,9 +5,9 @@ import {
   announceModelChange,
   modelTenantKey
 } from '@/pages/llmodels/model-changes';
-import { Link, useIntl } from '@umijs/max';
+import { useIntl } from '@umijs/max';
 import { Button, Typography } from 'antd';
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import {
   editedModelAction,
   evaluateModelAction,
@@ -32,6 +32,7 @@ import {
   type ModelAction,
   type OperationReceipt
 } from './api';
+import AssistantLink from './assistant-link';
 import { MODEL_DETAIL_PATH } from './deploy-model-card';
 import {
   useDeploymentObservation,
@@ -39,6 +40,7 @@ import {
   type DeploymentTarget
 } from './deployment-observation';
 import DeploymentProgress from './deployment-progress';
+import type { CardHandoff } from './handoff';
 import {
   applyModelAction,
   isStaleModelAction,
@@ -50,29 +52,8 @@ import {
 } from './model-action';
 import { ActionChanges, modelActionChanges } from './model-action-changes';
 
-export default function ModelActionCard({
-  action: proposal,
-  canDeploy,
-  onNavigate,
-  onReceipt,
-  onAdjust,
-  superseded = false,
-  active = true
-}: {
-  action: ModelAction;
-  canDeploy: boolean;
-  onNavigate: () => void;
-  onReceipt: (message: string, receipt: OperationReceipt) => void;
-  onAdjust?: () => void;
-  superseded?: boolean;
-  active?: boolean;
-}) {
-  const intl = useIntl();
-  const t = (id: string) =>
-    intl.formatMessage({ id: `assistant.action.${id}` });
-  const operation = proposal.type;
-  const resume = proposal.resume_replicas != null;
-  const [status, setStatus] = useState<
+export type ModelActionState = {
+  status:
     | 'pending'
     | 'working'
     | 'workingRestart'
@@ -84,20 +65,44 @@ export default function ModelActionCard({
     | 'changed'
     | 'failed'
     | 'deleting'
-    | 'removed'
-  >('pending');
-  const [deletion, setDeletion] = useState<{
-    id: number;
-    tenant: string;
-    mode: 'deletion';
-  }>();
-  const [target, setTarget] = useState<DeploymentTarget>();
-  const [pendingRestart, setPendingRestart] = useState<{
-    version: SavedModelVersion;
-    tenant: string;
-  }>();
+    | 'removed';
+  deletion?: { id: number; tenant: string; mode: 'deletion' };
+  target?: DeploymentTarget;
+  pendingRestart?: { version: SavedModelVersion; tenant: string };
+  detail: string;
+};
+
+export default function ModelActionCard({
+  action: proposal,
+  handoff,
+  canDeploy,
+  onReceipt,
+  onAdjust,
+  superseded = false,
+  active = true
+}: {
+  action: ModelAction;
+  handoff?: CardHandoff;
+  canDeploy: boolean;
+  onReceipt: (message: string, receipt: OperationReceipt) => void;
+  onAdjust?: () => void;
+  superseded?: boolean;
+  active?: boolean;
+}) {
+  const intl = useIntl();
+  const t = (id: string) =>
+    intl.formatMessage({ id: `assistant.action.${id}` });
+  const operation = proposal.type;
+  const resume = proposal.resume_replicas != null;
+  const initial = handoff?.initial?.model;
+  const [status, setStatus] = useState<ModelActionState['status']>(
+    initial?.status ?? 'pending'
+  );
+  const [deletion, setDeletion] = useState(initial?.deletion);
+  const [target, setTarget] = useState(initial?.target);
+  const [pendingRestart, setPendingRestart] = useState(initial?.pendingRestart);
   const [retrying, setRetrying] = useState(false);
-  const [detail, setDetail] = useState('');
+  const [detail, setDetail] = useState(initial?.detail ?? '');
   const submitted = useRef(false);
   const retryLock = useRef(false);
   const source = proposal.patch ?? proposal.after;
@@ -106,6 +111,7 @@ export default function ModelActionCard({
     !!proposal.expected_updated_at &&
     !!Object.keys(proposal.patch ?? {}).length;
   const editor = useActionEditor({
+    initialText: handoff?.initial?.editedConfig,
     initial: proposal,
     initialPlacement: proposal.placement_preview,
     config: source,
@@ -114,6 +120,10 @@ export default function ModelActionCard({
       editedModelAction(proposal, parseActionConfig(source, text, false)),
     evaluate: evaluateModelAction
   });
+  useImperativeHandle(handoff?.capture, () => ({
+    editedConfig: editor.noDraft ? undefined : editor.text,
+    model: { status, deletion, target, pendingRestart, detail }
+  }));
   const action = editor.preview;
   const name = `${action.model_name} (#${action.model_id})`;
   const changes = modelActionChanges(action, intl);
@@ -171,6 +181,7 @@ export default function ModelActionCard({
     if (!canDeploy || superseded || !pendingRestart || retryLock.current)
       return;
     retryLock.current = true;
+    handoff?.onBusyChange?.(true);
     setRetrying(true);
     const { version, tenant } = pendingRestart;
     try {
@@ -190,6 +201,7 @@ export default function ModelActionCard({
       report('restartFailedAfterSave', 'restart_model');
     } finally {
       retryLock.current = false;
+      handoff?.onBusyChange?.(false);
       setRetrying(false);
     }
   };
@@ -198,6 +210,7 @@ export default function ModelActionCard({
     const confirmed = editor.confirmed();
     if (!canConfirm || submitted.current || !confirmed) return;
     submitted.current = true;
+    handoff?.onBusyChange?.(true);
     setDetail('');
     setStatus(restart ? 'workingRestart' : 'working');
     const { tenant } = editor;
@@ -248,18 +261,24 @@ export default function ModelActionCard({
           report('submitted', restart ? 'restart_model' : operation, observed);
       }
     } catch (error) {
-      if (!saved && editor.reviewPD(error)) {
+      const stale = isStaleModelAction(error);
+      if (!stale && !saved && editor.reviewPD(error)) {
         submitted.current = false;
         setStatus('pending');
         return;
       }
-      const stale = isStaleModelAction(error);
       const reason = stale ? t('changed') : getRequestError(error, t('failed'));
       if (saved && restart) {
         setStatus('restartOutcomeUnknown');
         setDetail(reason);
         if (!stale && saved.updated_at)
-          setPendingRestart({ version: saved, tenant });
+          setPendingRestart({
+            version: {
+              updated_at: saved.updated_at,
+              configuration_fingerprint: saved.configuration_fingerprint
+            },
+            tenant
+          });
         report('restartFailedAfterSave');
       } else if (saved) {
         setStatus('failed');
@@ -273,6 +292,8 @@ export default function ModelActionCard({
         setStatus('pending');
         setDetail(reason);
       }
+    } finally {
+      handoff?.onBusyChange?.(false);
     }
   };
   const saving = status === 'working' || status === 'workingRestart';
@@ -328,12 +349,9 @@ export default function ModelActionCard({
       footer={
         status !== 'removed' && (
           <>
-            <Link
-              to={MODEL_DETAIL_PATH + '?id=' + action.model_id}
-              onClick={onNavigate}
-            >
+            <AssistantLink to={MODEL_DETAIL_PATH + '?id=' + action.model_id}>
               {t('details')}
-            </Link>
+            </AssistantLink>
             {status === 'deleting' && (
               <Button size="large" onClick={observation.refresh}>
                 {t('refreshOutcome')}
@@ -470,7 +488,7 @@ export default function ModelActionCard({
         />
       )}
       {pending && <ActionPDReview editor={editor} />}
-      {notice && <ActionNotice {...notice} />}
+      {notice && !superseded && <ActionNotice {...notice} />}
       {status === 'pending' && superseded && (
         <Typography.Text type="secondary">{t('superseded')}</Typography.Text>
       )}

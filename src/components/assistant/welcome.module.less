@@ -1,0 +1,97 @@
+.title {
+  margin: 0;
+  color: var(--ant-color-text-heading);
+  font-weight: var(--ant-font-weight-strong);
+  font-size: var(--ant-font-size-heading-4);
+  line-height: var(--ant-line-height-heading-4);
+}
+
+.welcome .scenario {
+  padding: var(--ant-padding-sm);
+  border-color: var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+  overflow: visible;
+
+  :global(.template-card-inner) {
+    gap: var(--ant-margin-xxs);
+  }
+}
+
+.welcome .scenario:global(.template-card-wrapper):global(.clickable) {
+  &:hover,
+  &:focus-visible {
+    border-color: var(--ant-color-primary-border-hover);
+    background: var(--ant-color-primary-bg);
+  }
+
+  &:hover .example,
+  &:focus-visible .example {
+    color: var(--ant-color-primary);
+  }
+}
+
+.scenarioTitle {
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.scenarioIcon {
+  display: grid;
+  flex: none;
+  width: var(--ant-control-height-sm);
+  height: var(--ant-control-height-sm);
+  place-items: center;
+  color: var(--ant-color-primary);
+  font-size: var(--ant-font-size-lg);
+  background: var(--ant-color-primary-bg);
+  border-radius: var(--ant-border-radius);
+}
+
+.description,
+.example,
+.moreContent :global(.ant-typography) {
+  font-size: var(--ant-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.example {
+  color: var(--ant-color-text);
+}
+
+.example :global(.anticon),
+.moreContent :global(.anticon) {
+  flex: none;
+  margin-top: var(--ant-margin-xxs);
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.welcome .moreButton {
+  padding-inline: 0 var(--ant-padding-xs);
+}
+
+.moreList {
+  margin-top: var(--ant-margin-xxs);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.moreList .moreRow {
+  height: auto;
+  min-height: var(--ant-control-height);
+  padding: var(--ant-padding-xs) var(--ant-padding-xxs);
+  text-align: start;
+  white-space: normal;
+
+  & + & {
+    border-top-color: var(--ant-color-border-secondary);
+  }
+}
+
+.moreContent {
+  width: 100%;
+}
+
+.moreExample {
+  flex: 1;
+  min-width: 0;
+}

@@ -1,0 +1,45 @@
+.headerAction {
+  svg {
+    color: var(--ant-color-text-secondary);
+  }
+
+  &:hover svg,
+  &[aria-pressed='true'] svg {
+    color: var(--ant-color-primary);
+  }
+}
+
+.drawerAction:not(:hover, :focus-visible, :active) svg {
+  color: var(--ant-color-text-secondary);
+}
+
+.onboarding {
+  box-sizing: border-box;
+  flex: none;
+  width: 100%;
+  max-width: 28rem;
+  margin: auto;
+  padding: var(--ant-padding-lg);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-fill-quaternary);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  width: var(--ant-control-height-lg);
+  height: var(--ant-control-height-lg);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+  font-size: var(--ant-font-size-heading-4);
+}
+
+.title {
+  margin: 0;
+  color: var(--ant-color-text-heading);
+  font-size: var(--ant-font-size-heading-4);
+  line-height: var(--ant-line-height-heading-4);
+  font-weight: var(--ant-font-weight-strong);
+}

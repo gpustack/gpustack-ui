@@ -6,9 +6,10 @@ import {
   TargetModeValueMap,
   targetModeOptions
 } from '@/pages/benchmark/config';
-import { Link, useIntl } from '@umijs/max';
+import { modelTenantKey } from '@/pages/llmodels/model-changes';
+import { useIntl } from '@umijs/max';
 import { Button, Typography } from 'antd';
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import { ActionConfiguration } from './action-editor';
 import {
   ActionCard,
@@ -24,8 +25,10 @@ import {
   type BenchmarkAction,
   type OperationReceipt
 } from './api';
+import AssistantLink from './assistant-link';
+import type { CardHandoff } from './handoff';
 
-type BenchmarkStatus =
+export type BenchmarkStatus =
   | { state: 'pending'; error?: string }
   | { state: 'submitting' }
   | { state: 'cancelled' }
@@ -33,15 +36,15 @@ type BenchmarkStatus =
 
 export default function BenchmarkActionCard({
   action,
+  handoff,
   canDeploy,
-  onNavigate,
   onReceipt,
   onAdjust,
   superseded = false
 }: {
   action: BenchmarkAction;
+  handoff?: CardHandoff;
   canDeploy: boolean;
-  onNavigate: () => void;
   onReceipt: (message: string, receipt: OperationReceipt) => void;
   onAdjust?: () => void;
   superseded?: boolean;
@@ -49,15 +52,23 @@ export default function BenchmarkActionCard({
   const intl = useIntl();
   const t = (id: string, values?: Record<string, number>) =>
     intl.formatMessage({ id: `assistant.benchmark.${id}` }, values);
-  const [status, setStatus] = useState<BenchmarkStatus>({ state: 'pending' });
+  const [status, setStatus] = useState<BenchmarkStatus>(
+    handoff?.initial?.benchmark ?? { state: 'pending' }
+  );
+  useImperativeHandle(handoff?.capture, () => ({ benchmark: status }));
   const locked = useRef(false);
+  const [tenant] = useState(() => modelTenantKey());
   const { payload } = action;
   const isConcurrency = payload.load_type === LoadTypeValueMap.Concurrency;
   const targetMode = targetModeOptions.find(
     (item) => item.value === payload.target_mode
   );
   const cancelled = intl.formatMessage({ id: 'assistant.action.cancelled' });
-  const canRespond = canDeploy && !superseded && status.state === 'pending';
+  const canRespond =
+    canDeploy &&
+    !superseded &&
+    modelTenantKey() === tenant &&
+    status.state === 'pending';
 
   const report = (state: 'submitted' | 'cancelled', message: string) =>
     onReceipt(`${message} · ${payload.name}`, {
@@ -76,9 +87,11 @@ export default function BenchmarkActionCard({
   const confirm = async () => {
     if (!canRespond || locked.current) return;
     locked.current = true;
+    handoff?.onBusyChange?.(true);
     setStatus({ state: 'submitting' });
     let created;
     try {
+      if (modelTenantKey() !== tenant) throw new Error();
       created = await createAssistantBenchmark(payload);
     } catch (error) {
       locked.current = false;
@@ -87,6 +100,8 @@ export default function BenchmarkActionCard({
         error: getRequestError(error, t('error'))
       });
       return;
+    } finally {
+      handoff?.onBusyChange?.(false);
     }
     setStatus({ state: 'submitted', created });
     report('submitted', t('created'));
@@ -186,17 +201,16 @@ export default function BenchmarkActionCard({
       tone={tone}
       footer={
         status.state === 'submitted' ? (
-          <Link
+          <AssistantLink
             to={
               '/models/benchmark/detail?id=' +
               status.created.id +
               '&name=' +
               encodeURIComponent(status.created.name)
             }
-            onClick={onNavigate}
           >
             {t('view')}
-          </Link>
+          </AssistantLink>
         ) : (
           canDeploy &&
           pending && (
@@ -221,6 +235,7 @@ export default function BenchmarkActionCard({
                 type="primary"
                 size="large"
                 loading={status.state === 'submitting'}
+                disabled={!canRespond}
                 onClick={confirm}
               >
                 {t('confirm')}

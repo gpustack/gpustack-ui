@@ -532,6 +532,13 @@ const baseRoutes = [
     component: './api-keys'
   },
   {
+    name: 'assistant',
+    path: '/assistant',
+    key: 'assistant',
+    hideInMenu: true,
+    component: './assistant'
+  },
+  {
     name: 'profile',
     path: '/preferences',
     key: 'preferences',

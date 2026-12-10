@@ -9,7 +9,7 @@ export const fieldConfig: ParamsSchema[] = [
       isLocalized: false
     },
     attrs: {
-      min: 1
+      min: 0
     },
     rules: [
       {

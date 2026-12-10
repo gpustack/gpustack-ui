@@ -1,3 +1,4 @@
+import { usePublishAssistantContext } from '@/components/assistant/page-context';
 import { RequestNotice } from '@/pages/_components/monitoring';
 import PageBreadcrumb from '@/pages/_components/page-breadcrumb';
 import breadcrumbStyles from '@/pages/_components/page-breadcrumb/index.module.less';
@@ -37,8 +38,18 @@ const DetailPage = ({
   const data = useResourceDetail(target, tenant, initialScope);
   const [tab, setTab] = useState(initialTab);
   const t = useResourceIntl();
-  if (tenant !== tenantKey()) return <Skeleton active />;
   const current = data.detail.data;
+  usePublishAssistantContext(
+    target.kind === 'worker' && current && tenant === tenantKey()
+      ? {
+          resource: 'worker',
+          resource_id: current.worker.id,
+          name: current.worker.name.slice(0, 160),
+          tab
+        }
+      : undefined
+  );
+  if (tenant !== tenantKey()) return <Skeleton active />;
   const selectedDevice = current?.selected_device_id
     ? current.devices.find((d) => d.id === current.selected_device_id)
     : undefined;

@@ -1,3 +1,4 @@
+import type { AssistantModel } from '@/components/assistant/api';
 import { COLOR_PRIMARY } from '@/config/theme';
 import { nsLocal, nsLocalJSONStorage } from '@gpustack/core-ui/utils';
 import { atom } from 'jotai';
@@ -65,3 +66,18 @@ export const collapsedMenuGroupsAtom = atomWithStorage<string[]>(
   nsLocalJSONStorage,
   { getOnInit: true }
 );
+
+export const assistantModelsAtom = atomWithStorage<
+  Record<string, AssistantModel>
+>('assistantModels', {}, nsLocalJSONStorage, { getOnInit: true });
+
+export const assistantToolRoundsAtom = atomWithStorage<Record<string, unknown>>(
+  'assistantToolRounds',
+  {},
+  nsLocalJSONStorage,
+  { getOnInit: true }
+);
+
+export const assistantContextMessagesAtom = atomWithStorage<
+  Record<string, number>
+>('assistantContextMessages', {}, nsLocalJSONStorage, { getOnInit: true });

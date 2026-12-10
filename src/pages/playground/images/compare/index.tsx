@@ -2,6 +2,7 @@ import { AlertInfo } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import _ from 'lodash';
 import { useRef, useState } from 'react';
+import usePlaygroundAssistantContext from '../../hooks/use-assistant-context';
 import useImageRouteCache from '../../hooks/use-image-route-cache';
 import ComparisonWorkspace from './components/comparison-workspace';
 import ImageCompareInput from './components/image-compare-input';
@@ -11,11 +12,16 @@ import { ImageComparisonHandle } from './config/types';
 import useImageComparison from './hooks/use-image-comparison';
 
 interface ImageCompareProps {
+  active: boolean;
   modelList: Global.BaseOption<string>[];
   loaded: boolean;
 }
 
-export default function ImageCompare({ modelList, loaded }: ImageCompareProps) {
+export default function ImageCompare({
+  modelList,
+  loaded,
+  active
+}: ImageCompareProps) {
   const intl = useIntl();
   const setRunning = useImageRouteCache();
   const running = useRef(false);
@@ -28,6 +34,13 @@ export default function ImageCompare({ modelList, loaded }: ImageCompareProps) {
     running.current = loading;
     setRunning(loading);
   });
+
+  usePlaygroundAssistantContext(
+    'text-to-image',
+    'compare',
+    comparison.modelSelections.map(({ value }) => value),
+    active
+  );
 
   const handleSubmit = async (content: string) => {
     if (preparing.current || running.current || !content.trim()) return;

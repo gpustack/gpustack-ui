@@ -11,6 +11,7 @@ import {
 import ModelView from './deployments';
 import useFormInitialValues from './hooks/use-form-initial-values';
 import InstanceView from './instance-view';
+import { subscribeModelChanges } from './model-changes';
 
 const TabsValueMap = {
   ModelView: 'modelView',
@@ -109,6 +110,7 @@ const LLModels: React.FC = () => {
   useEffect(() => {
     const handleVisibilityChange = async () => {
       if (document.visibilityState === 'visible') {
+        if (document.querySelector('[data-paused-model-watch]')) return;
         if (activeKey === TabsValueMap.ModelView) {
           modelViewRef.current?.resumeRequestsOnPageActive();
         }
@@ -131,6 +133,21 @@ const LLModels: React.FC = () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [activeKey]);
+
+  useEffect(
+    () =>
+      subscribeModelChanges(() => {
+        if (
+          document.visibilityState !== 'visible' ||
+          document.querySelector('[data-paused-model-watch]')
+        )
+          return;
+        const view =
+          activeKey === TabsValueMap.ModelView ? modelViewRef : instanceViewRef;
+        view.current?.resumeRequestsOnPageActive();
+      }),
+    [activeKey]
+  );
 
   usePageContentStyle({ padding: 0 });
 
@@ -157,7 +174,12 @@ const LLModels: React.FC = () => {
             {
               key: TabsValueMap.InstanceView,
               label: intl.formatMessage({ id: 'models.table.instanceView' }),
-              children: <InstanceView ref={instanceViewRef}></InstanceView>
+              children: (
+                <InstanceView
+                  ref={instanceViewRef}
+                  active={activeKey === TabsValueMap.InstanceView}
+                />
+              )
             }
           ]}
           activeKey={activeKey}

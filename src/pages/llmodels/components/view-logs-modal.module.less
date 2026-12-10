@@ -1,0 +1,37 @@
+.overlay {
+  position: fixed;
+  inset: 0 var(--assistant-dock-inset, 0) 0 0;
+  z-index: 500;
+  padding: var(--ant-padding-sm) var(--ant-padding-lg) var(--ant-padding-lg)
+    20px;
+  background: var(--ant-color-bg-elevated, var(--color-bg-page));
+  color: var(--ant-color-text);
+}
+
+.header {
+  min-height: 40px;
+}
+
+.containerLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+
+  :global(.logs-viewer-wrap-w2),
+  :global(.logs-viewer-wrap-w2 > .wrap),
+  :global(.logs-viewer-wrap-w2 > .wrap > div:first-child) {
+    height: 100%;
+  }
+
+  // Fill the remaining height when the controls wrap above the viewer.
+  :global(.logs-wrap) {
+    height: 100% !important;
+  }
+}

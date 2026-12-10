@@ -143,10 +143,18 @@ export const importBenchmark = (data: BenchmarkImport) =>
     data
   });
 
-export async function createBenchmark(params: { data: FormData }) {
-  return request(`${BENCHMARKS_API}`, {
+export type BenchmarkCreate = Pick<FormData, 'name'> & {
+  [K in keyof FormData]?: FormData[K] | null;
+};
+
+export async function createBenchmark(
+  params: { data: BenchmarkCreate },
+  options?: { skipErrorHandler?: boolean; headers?: Record<string, string> }
+) {
+  return request<Pick<BenchmarkListItem, 'id' | 'name'>>(BENCHMARKS_API, {
     method: 'POST',
-    data: params.data
+    data: params.data,
+    ...options
   });
 }
 

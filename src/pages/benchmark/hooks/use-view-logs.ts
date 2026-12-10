@@ -6,6 +6,7 @@ const useViewLogs = () => {
   const [openModalStatus, setOpenModalStatus] = useState<{
     open: boolean;
     url: string;
+    benchmark?: Pick<ListItem, 'id' | 'name'>;
     tail?: number;
     status?: string;
   }>({
@@ -19,6 +20,7 @@ const useViewLogs = () => {
     setOpenModalStatus({
       open: true,
       url: `${BENCHMARKS_API}/${row?.id}/logs`,
+      benchmark: row && { id: row.id, name: row.name },
       tail: 1000,
       status: row?.state || undefined
     });

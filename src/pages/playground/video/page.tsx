@@ -17,6 +17,7 @@ import MessageInput from '../components/message-input';
 import RightContainer from '../components/right-container';
 import ViewCommonCode from '../components/view-common-code';
 import { videoPromptList } from '../config';
+import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import { useInitVideoMeta } from '../hooks/use-init-video-meta';
 import useTextVideo from '../hooks/use-text-video';
 import '../style/ground-llm.less';
@@ -84,6 +85,8 @@ const VideoSession = forwardRef<any, MessageProps & { userId?: string }>(
       { ...props, initialParameters: restoredParameters },
       { type: 'create' }
     );
+
+    usePlaygroundAssistantContext('video', 'video', parameters.model);
 
     useEffect(() => {
       if (restoredParameters)

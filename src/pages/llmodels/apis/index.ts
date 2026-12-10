@@ -99,18 +99,31 @@ export async function queryGPUList<T extends Record<string, any>>(
   });
 }
 
-export async function createModel(params: { data: FormData }) {
+type ModelWriteOptions = {
+  skipErrorHandler?: boolean;
+  headers?: Record<string, string>;
+};
+
+export async function createModel(
+  params: { data: FormData },
+  options?: ModelWriteOptions
+) {
   assertPDWrite(params.data);
   return request(`${MODELS_API}`, {
     method: 'POST',
-    data: params.data
+    data: params.data,
+    ...options
   });
 }
 
-export async function deleteModel(id: number): Promise<{ status: number }> {
+export async function deleteModel(
+  id: number,
+  options?: ModelWriteOptions
+): Promise<{ status: number }> {
   return request(`${MODELS_API}/${id}`, {
     method: 'DELETE',
-    getResponse: true
+    getResponse: true,
+    ...options
   });
 }
 
@@ -136,12 +149,24 @@ export async function queryModelSpanningRoles(
 
 export async function updateModel(
   params: { id: number; data: FormData },
-  options?: { replicaStateOnly?: boolean }
+  options?: ModelWriteOptions & {
+    replicaStateOnly?: boolean;
+    expectedUpdatedAt?: string | null;
+  }
 ) {
-  if (!options?.replicaStateOnly) assertPDWrite(params.data);
+  const { replicaStateOnly, expectedUpdatedAt, ...requestOptions } =
+    options ?? {};
+  if (!replicaStateOnly) assertPDWrite(params.data);
   return request(`${MODELS_API}/${params.id}`, {
     method: 'PUT',
-    data: params.data
+    data: params.data,
+    ...requestOptions,
+    ...(expectedUpdatedAt && {
+      headers: {
+        ...requestOptions.headers,
+        'X-GPUStack-Expected-Updated-At': expectedUpdatedAt
+      }
+    })
   });
 }
 
@@ -153,16 +178,21 @@ export async function updateModel(
 // `skipErrorHandler` because the one error this reliably returns is 409 "a
 // restart is already in flight", which is a wait rather than a fault and reads
 // wrong as a red toast. Every caller therefore owns its own error reporting.
-export async function restartModel(id: number) {
+export async function restartModel(id: number, options?: ModelWriteOptions) {
   return request<ModelRestartResult>(`${MODELS_API}/${id}/restart`, {
     method: 'POST',
-    skipErrorHandler: true
+    skipErrorHandler: true,
+    ...options
   });
 }
 
 export async function queryModelDetail(
   id: number,
-  options?: { signal?: AbortSignal; skipErrorHandler?: boolean }
+  options?: {
+    signal?: AbortSignal;
+    skipErrorHandler?: boolean;
+    timeout?: number;
+  }
 ) {
   return request(`${MODELS_API}/${id}`, {
     method: 'GET',
@@ -218,6 +248,7 @@ export async function queryModelInstancesList(
   options?: {
     token?: any;
     signal?: AbortSignal;
+    timeout?: number;
     skipErrorHandler?: boolean;
   }
 ) {
@@ -228,6 +259,7 @@ export async function queryModelInstancesList(
       params,
       cancelToken: options?.token,
       signal: options?.signal,
+      timeout: options?.timeout,
       skipErrorHandler: options?.skipErrorHandler
     }
   );
@@ -638,15 +670,23 @@ export async function evaluationsModelSpec(
   data: {
     cluster_id: number;
     model_specs: EvaluateSpec[];
+    include_placement?: boolean;
+    replacement_model_id?: number;
   },
-  options: { token: any }
+  options: {
+    token?: any;
+    signal?: AbortSignal;
+    skipErrorHandler?: boolean;
+  } = {}
 ) {
   const result = await request<{ results: EvaluateResult[] }>(
     `${MODEL_EVALUATIONS}`,
     {
       method: 'POST',
       data,
-      cancelToken: options?.token
+      cancelToken: options.token,
+      signal: options.signal,
+      skipErrorHandler: options.skipErrorHandler
     }
   );
 

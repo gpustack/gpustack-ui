@@ -33,6 +33,7 @@ import UploadImg from '../components/upload-img';
 import ViewCommonCode from '../components/view-common-code';
 import { extractErrorMessage } from '../config';
 import { decisionSamples } from '../config/samples';
+import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import '../style/decision.less';
 import '../style/ground-llm.less';
 import { generateDecisionCode } from '../view-code/decision';
@@ -355,6 +356,8 @@ const GroundDecision: React.FC<MessageProps> = forwardRef((props, ref) => {
       selectedModel ??
       (searchParams.get('model') || modelList?.[0]?.value || '')
   };
+  usePlaygroundAssistantContext('decision', 'decision', parameters.model);
+
   // Uploaded images: base64 payloads + their referencing placeholders. They
   // ride the request as `assets` (and a top-level `images` array for
   // upstream vLLM — see buildImageRequest), never stored server-side.

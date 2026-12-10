@@ -36,11 +36,12 @@ const paddingInlinePageContainerContent = 24;
 
 export const PageContainerInner: React.FC<
   PageContainerProps & {
+    assistantActionRef?: (element: HTMLSpanElement | null) => void;
     styles?: {
       containerWrapper?: React.CSSProperties;
     };
   }
-> = ({ children, styles, title, ...rest }) => {
+> = ({ children, styles, title, assistantActionRef, ...rest }) => {
   const { initialize: initialize } = useOverlayScroller({
     defer: false
   });
@@ -125,7 +126,7 @@ export const PageContainerInner: React.FC<
                 orientation="vertical"
                 style={{ margin: '0 16px' }}
               />
-              <ExtraContent />
+              <ExtraContent assistantActionRef={assistantActionRef} />
             </div>
           </div>
           <div

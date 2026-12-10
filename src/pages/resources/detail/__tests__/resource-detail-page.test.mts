@@ -1,3 +1,4 @@
+import { atom } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
@@ -18,8 +19,12 @@ const requestNotice = ({ state }: any) =>
     ? createElement('p', {}, `Request failed: ${state.error.response.status}`)
     : null;
 mock.module('@gpustack/core-ui', { namedExports: { HeaderLeft: wrap } });
+mock.module('../../../../atoms/user.ts', {
+  namedExports: { currentOrganizationIdAtom: atom(null) }
+});
 mock.module('@umijs/max', {
   namedExports: {
+    useModel: () => ({ initialState: { currentUser: { id: 1 } } }),
     useSearchParams: () => [new URLSearchParams({ id: '7' })],
     useLocation: () => ({ pathname: '/resources/workers/detail' }),
     useIntl: () => ({ formatMessage: ({ id }: any) => id })
@@ -65,8 +70,10 @@ mock.module(new URL('../components/detail.module.less', import.meta.url).href, {
   defaultExport: {}
 });
 mock.module(
-  new URL('../../../_components/page-breadcrumb/index.module.less', import.meta.url)
-    .href,
+  new URL(
+    '../../../_components/page-breadcrumb/index.module.less',
+    import.meta.url
+  ).href,
   { defaultExport: {} }
 );
 mock.module(new URL('../components/gpu-switcher.tsx', import.meta.url).href, {

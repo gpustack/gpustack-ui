@@ -6,6 +6,7 @@ import React, { useCallback, useEffect } from 'react';
 type ViewModalProps = {
   open: boolean;
   url: string;
+  benchmark?: { id: number; name: string };
   tail?: number;
   status?: string;
   onCancel: () => void;

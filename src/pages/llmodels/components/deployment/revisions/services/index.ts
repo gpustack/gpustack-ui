@@ -49,7 +49,8 @@ export const rollbackRevision = (
   id: number,
   target_revision: number,
   restart?: boolean,
-  expectations?: Partial<PDCommitContext>
+  expectations?: Partial<PDCommitContext>,
+  options?: { headers?: Record<string, string> }
 ) =>
   request<ListItem>(`${MODELS_API}/${id}/rollback`, {
     method: 'POST',
@@ -58,7 +59,8 @@ export const rollbackRevision = (
       ...(restart === undefined ? {} : { restart }),
       ...expectations
     },
-    skipErrorHandler: true
+    skipErrorHandler: true,
+    ...options
   });
 
 export const deleteRevision = (id: number, revision: number) =>

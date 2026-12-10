@@ -35,6 +35,9 @@ mock.module('@gpustack/core-ui', {
     IconFont: empty
   }
 });
+mock.module('../../hooks/use-assistant-context.ts', {
+  defaultExport: () => undefined
+});
 mock.module('@umijs/max', {
   namedExports: { useIntl: () => ({ formatMessage: () => '' }) }
 });

@@ -18,6 +18,7 @@ import { Roles, generateMessagesByListContent } from '../config';
 import { buildRequestToolsParams } from '../config/tools';
 import { MessageItem, PlaygroundToolItem } from '../config/types';
 import { LLM_METAKEYS, llmInitialValues } from '../hooks/config';
+import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import useChatCompletion, {
   ToolOutputSubmission
 } from '../hooks/use-chat-completion';
@@ -29,13 +30,14 @@ import DataForm from './forms';
 import { ChatParamsConfig } from './params-config';
 
 interface MessageProps {
+  active: boolean;
   modelList: Global.BaseOption<string>[];
   loaded?: boolean;
   ref?: any;
 }
 
 const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
-  const { modelList } = props;
+  const { modelList, active } = props;
   const [systemMessage, setSystemMessage] = useState('');
   const [toolsState, setToolsState] = useState<{
     tools: PlaygroundToolItem[];
@@ -76,6 +78,8 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
       metaKeys: LLM_METAKEYS
     }
   );
+  usePlaygroundAssistantContext('chat', 'chat', parameters.model, active);
+
   console.log('parameters', parameters);
   useImperativeHandle(ref, () => {
     return {

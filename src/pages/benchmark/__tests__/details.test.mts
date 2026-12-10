@@ -16,6 +16,13 @@ let params = new URLSearchParams('id=58'),
 let options: any[] = [],
   select: any;
 const navigate = mock.fn();
+const publishContext = mock.fn();
+const renderDetailContent = mock.fn(
+  (_props: { onChange: (tab: string) => void }) => null
+);
+mock.module('../../../components/assistant/page-context.ts', {
+  namedExports: { usePublishAssistantContext: publishContext }
+});
 const pass = ({ children }: any) => createElement('div', {}, children);
 mock.module('@umijs/max', {
   namedExports: {
@@ -85,7 +92,12 @@ for (const file of [
   'components/view-logs-modal.tsx'
 ])
   mock.module(new URL('../' + file, import.meta.url).href, {
-    defaultExport: file.includes('fade-in') ? pass : () => null
+    defaultExport:
+      file === 'components/detail-content.tsx'
+        ? renderDetailContent
+        : file.includes('fade-in')
+          ? pass
+          : () => null
   });
 mock.module(new URL('../hooks/use-clone-benchmark.ts', import.meta.url).href, {
   defaultExport: () => ({ cloneBenchmarkOnList() {} })
@@ -154,6 +166,22 @@ test('id-only detail derives its selected label and page title from the matching
     record.name
   );
   assert.equal(document.title, 'Benchmarks - Authoritative API name');
+  assert.deepEqual(publishContext.mock.calls.at(-1)?.arguments[0], {
+    resource: 'benchmark',
+    resource_id: 58,
+    name: record.name,
+    tab: 'summary',
+    model_id: undefined
+  });
+  await act(async () =>
+    renderDetailContent.mock.calls
+      .at(-1)!
+      .arguments[0].onChange('configuration')
+  );
+  assert.equal(
+    publishContext.mock.calls.at(-1)?.arguments[0]?.tab,
+    'configuration'
+  );
   assert.equal(
     document.querySelector('a')?.getAttribute('href'),
     '/models/benchmark'
@@ -179,6 +207,7 @@ test('a different pending run cannot borrow the previous record name, and select
   record = { id: 58, name: 'Previous run' };
   await act(async () => root.render(createElement(Details)));
   assert.equal(select.value, 59);
+  assert.equal(publishContext.mock.calls.at(-1)?.arguments[0], undefined);
   assert.ok(!select['aria-label'].includes('Previous run'));
   const label = 'PD & name #中文';
   select.onChange(60, { value: 60, label });

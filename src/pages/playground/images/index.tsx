@@ -82,21 +82,37 @@ const TextToImages: React.FC = () => {
         key: TabsValueMap.Tab1,
         label: 'Generate',
         children: (
-          <ImageCreate ref={groundTabRef1} modelList={modelList}></ImageCreate>
+          <ImageCreate
+            active={activeKey === TabsValueMap.Tab1}
+            ref={groundTabRef1}
+            modelList={modelList}
+          ></ImageCreate>
         )
       },
       {
         key: TabsValueMap.Tab2,
         label: 'Edit',
-        children: <ImageEdit modelList={modelList} ref={groundTabRef2} />
+        children: (
+          <ImageEdit
+            active={activeKey === TabsValueMap.Tab2}
+            modelList={modelList}
+            ref={groundTabRef2}
+          />
+        )
       },
       {
         key: TabsValueMap.Compare,
         label: 'Compare',
-        children: <ImageCompare modelList={modelList} loaded={loaded} />
+        children: (
+          <ImageCompare
+            active={activeKey === TabsValueMap.Compare}
+            modelList={modelList}
+            loaded={loaded}
+          />
+        )
       }
     ];
-  }, [modelList, loaded]);
+  }, [modelList, loaded, activeKey]);
 
   useEffect(() => {
     if (size.width < breakpoints.lg) {

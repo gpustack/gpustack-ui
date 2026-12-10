@@ -30,6 +30,7 @@ import AudioInput from '../components/audio-input';
 import RightContainer from '../components/right-container';
 import ViewCommonCode from '../components/view-common-code';
 import { SpeechToTextFormat } from '../config';
+import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import '../style/ground-llm.less';
 import '../style/speech-to-text.less';
 import '../style/system-message-wrap.less';
@@ -38,13 +39,14 @@ import STTForm from './forms/stt-form';
 import { useNonStreamSTT, useStreamSTT } from './hooks';
 
 interface MessageProps {
+  active: boolean;
   modelList: Global.BaseOption<string>[];
   ref?: any;
 }
 
 const GroundSTT: React.FC<MessageProps> = forwardRef((props, ref) => {
   const intl = useIntl();
-  const { modelList } = props;
+  const { modelList, active } = props;
   const messageId = useRef<number>(0);
   const [messageList, setMessageList] = useState<
     { uid: number; content: string }[]
@@ -53,6 +55,8 @@ const GroundSTT: React.FC<MessageProps> = forwardRef((props, ref) => {
     model: '',
     language: 'auto'
   });
+  usePlaygroundAssistantContext('speech', 'stt', parameters.model, active);
+
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [tokenResult, setTokenResult] = useState<any>(null);

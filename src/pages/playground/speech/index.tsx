@@ -80,6 +80,7 @@ const Playground: React.FC = () => {
         label: 'TTS',
         children: (
           <GroundTTS
+            active={activeKey === TabsValueMap.Tab1}
             ref={groundTabRef1}
             modelList={textToSpeechModels}
           ></GroundTTS>
@@ -88,10 +89,16 @@ const Playground: React.FC = () => {
       {
         key: 'stt',
         label: 'Realtime',
-        children: <GroundSTT modelList={speechModelList} ref={groundTabRef2} />
+        children: (
+          <GroundSTT
+            active={activeKey === TabsValueMap.Tab2}
+            modelList={speechModelList}
+            ref={groundTabRef2}
+          />
+        )
       }
     ];
-  }, [textToSpeechModels, speechModelList]);
+  }, [textToSpeechModels, speechModelList, activeKey]);
 
   useEffect(() => {
     if (size.width < breakpoints.lg) {

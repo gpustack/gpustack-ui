@@ -29,6 +29,8 @@ mock.module('@umijs/max', {
       locale: 'en-US',
       formatMessage: ({ id }: { id: string }) => id
     }),
+    useLocation: () => ({ pathname: '/playground/rerank' }),
+    useModel: () => ({ initialState: { currentUser: { id: 1 } } }),
     useSearchParams: () => [new URLSearchParams('')],
     request: async (url: string, options: any) => {
       requests.push({ url, method: options.method, data: options.data });

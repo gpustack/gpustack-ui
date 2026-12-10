@@ -927,10 +927,12 @@ const Models: React.FC<ModelsProps> = ({
         onOk={handleImportOk}
       ></ImportYamlModal>
       <ViewLogsModal
+        pausesModelWatch
         status={openViewLogsModalStatus.currentData.status}
         url={openViewLogsModalStatus.currentData.url}
         tail={openViewLogsModalStatus.currentData.tail}
         id={openViewLogsModalStatus.currentData.id}
+        name={openViewLogsModalStatus.currentData.name}
         modelId={openViewLogsModalStatus.currentData.modelId}
         open={openViewLogsModalStatus.open}
         onCancel={handleLogModalCancel}

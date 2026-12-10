@@ -963,6 +963,7 @@ export default {
   'models.form.roles.cache.custom.conflict':
     '自定义 PD 模式下需在引擎参数中自行提供 --kv-transfer-config，不能同时选择缓存服务。',
   'models.state.pending': '等待中',
+  'models.state.pending.noReadyInstances': '目前没有就绪的实例。请查看各实例的状态以了解详情。',
   'models.state.partial': '部分就绪',
   'models.state.running': '运行中',
   'models.state.error': '异常',

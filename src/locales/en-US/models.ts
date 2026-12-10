@@ -1005,6 +1005,8 @@ export default {
   'models.form.roles.cache.custom.conflict':
     'The Custom PD mode needs --kv-transfer-config in the engine parameters, so a cache service cannot also be selected.',
   'models.state.pending': 'Pending',
+  'models.state.pending.noReadyInstances':
+    'No instances are ready. Check the instance statuses for details.',
   'models.state.partial': 'Partially ready',
   'models.state.running': 'Running',
   'models.state.error': 'Error',

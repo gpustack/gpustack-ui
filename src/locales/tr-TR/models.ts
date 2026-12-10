@@ -1013,6 +1013,8 @@ export default {
   'models.form.roles.cache.custom.conflict':
     'Özel PD modunda motor parametrelerinde --kv-transfer-config gerekir; bu nedenle önbellek servisi de seçilemez.',
   'models.state.pending': 'Bekliyor',
+  'models.state.pending.noReadyInstances':
+    'Hazır örnek yok. Ayrıntılar için örneklerin durumunu kontrol edin.',
   'models.state.partial': 'Kısmen hazır',
   'models.state.running': 'Çalışıyor',
   'models.state.error': 'Hata',

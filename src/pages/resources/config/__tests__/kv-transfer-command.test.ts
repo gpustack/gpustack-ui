@@ -17,7 +17,7 @@ const renderCommand = (kvTransferIfname?: string) =>
     kvTransferIfname
   });
 
-const runCommand = (kvTransferIfname?: string, hasRdmaDevice = false) => {
+const runCommand = (kvTransferIfname?: string) => {
   const command = renderCommand(kvTransferIfname)
     .trim()
     .replace(/\s+$/gm, '')
@@ -27,12 +27,6 @@ const runCommand = (kvTransferIfname?: string, hasRdmaDevice = false) => {
     [
       '-c',
       `set -e
-function [ {
-  case "$*" in
-    "-d /dev/infiniband ]") return ${hasRdmaDevice ? 0 : 1} ;;
-    *) builtin [ "$@" ;;
-  esac
-}
 sudo() { printf '%s\\0' "$@"; }
 ${command}`
     ],
@@ -67,20 +61,22 @@ test('shell metacharacters stay in one literal environment argument', () => {
   assert.equal(args[args.indexOf(environment) - 1], '-e');
 });
 
-test('an explicit value mounts InfiniBand only when the host has the device directory', () => {
+test('an explicit value passes GPUSTACK_KV_TRANSFER_IFNAME without adding --device=/dev/infiniband', () => {
   const value = 'all';
-  const withoutDevice = runCommand(value);
-  const withDevice = runCommand(value, true);
+  const command = renderCommand(value);
+  const args = runCommand(value);
 
-  assert.ok(!withoutDevice.includes('--device=/dev/infiniband'));
-  assert.ok(withDevice.includes('--device=/dev/infiniband'));
-  assert.ok(withDevice.includes(`${envKey}=${value}`));
+  assert.ok(!command.includes('/dev/infiniband'));
+  assert.ok(args.includes(`${envKey}=${value}`));
+  assert.ok(!args.some((arg) => arg.includes('/dev/infiniband')));
 });
 
 test('omitted and blank selections contribute no KV registration arguments', () => {
   for (const value of [undefined, '', ' \t ']) {
-    const args = runCommand(value, true);
+    const command = renderCommand(value);
+    const args = runCommand(value);
+    assert.ok(!command.includes('/dev/infiniband'));
     assert.ok(!args.some((arg) => arg.startsWith(envKey + '=')));
-    assert.ok(!args.includes('--device=/dev/infiniband'));
+    assert.ok(!args.some((arg) => arg.includes('/dev/infiniband')));
   }
 });

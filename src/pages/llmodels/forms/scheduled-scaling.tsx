@@ -36,8 +36,17 @@ import { FormData, ScalingSchedule } from '../config/types';
 import { getScalingSchedulePreviewCron } from './scaling-schedule-preview';
 import {
   canSaveDisabledScalingSchedule,
-  canSubmitEnabledScalingSchedule
+  canSubmitEnabledScalingSchedule,
+  getSavedScalingScheduleCrons,
+  getScalingScheduleCronError,
+  type ScalingScheduleCronError
 } from './scaling-schedule-validation';
+
+const CRON_ERROR_MESSAGE_MAP: Record<ScalingScheduleCronError, string> = {
+  empty: 'models.form.scaling.cron.required',
+  fiveFields: 'models.form.scaling.cron.fiveFields',
+  invalid: 'models.form.scaling.cron.invalid'
+};
 
 // Map the app locale to a cronstrue locale id (falls back to English).
 const cronstrueLocaleMap: Record<string, string> = {
@@ -517,8 +526,9 @@ const useStyles = createStyles(({ css }) => ({
       cursor: help;
     }
     .field-error {
-      margin: 4px 0 8px;
+      margin: 4px 0 0;
       font-size: 12px;
+      line-height: 1.4;
       color: var(--color-status-error-text);
     }
   `
@@ -531,9 +541,18 @@ const useStyles = createStyles(({ css }) => ({
 const RuleEditor: React.FC<{
   name: number;
   serverTimezone?: string;
+  savedCrons?: ReadonlySet<string>;
+  showRequiredError?: boolean;
   onRemove: () => void;
   onChanged: () => void;
-}> = ({ name, serverTimezone, onRemove, onChanged }) => {
+}> = ({
+  name,
+  serverTimezone,
+  savedCrons,
+  showRequiredError = false,
+  onRemove,
+  onChanged
+}) => {
   const intl = useIntl();
   const uiLocale = getLocale();
   const cronLocale = cronstrueLocaleMap[uiLocale] || 'en';
@@ -599,6 +618,7 @@ const RuleEditor: React.FC<{
   // nested list field doesn't reliably re-render). We still write to the form
   // on every change for submission.
   const [cronText, setCronText] = useState<string>(initialCron);
+  const [cronBlurred, setCronBlurred] = useState<boolean>(false);
   const [replicasVal, setReplicasVal] = useState<number | null>(
     form.getFieldValue(path('replicas')) ?? null
   );
@@ -643,6 +663,7 @@ const RuleEditor: React.FC<{
       const split = splitDuration(seconds);
       setDurationValue(split.value);
       setDurationUnit(split.unit);
+      setCronBlurred(false);
       setRepeat('cron');
       writeDurationSeconds(seconds);
       return;
@@ -693,6 +714,24 @@ const RuleEditor: React.FC<{
     writeDuration(durationValue, u);
   };
 
+  const rawCronError =
+    repeat === 'cron'
+      ? getScalingScheduleCronError(cronText, {
+          allowEmpty: false,
+          savedCrons
+        })
+      : null;
+  const visibleCronError =
+    rawCronError === 'empty'
+      ? cronBlurred || showRequiredError
+        ? rawCronError
+        : null
+      : rawCronError;
+  const cronErrorMessage = visibleCronError
+    ? intl.formatMessage({ id: CRON_ERROR_MESSAGE_MAP[visibleCronError] })
+    : null;
+  const isCronValid = repeat !== 'cron' || rawCronError === null;
+
   const durationSeconds: number | null =
     repeat === 'cron'
       ? durationValue
@@ -700,13 +739,13 @@ const RuleEditor: React.FC<{
         : null
       : durationFromTimes(timeText, endTimeText);
   const meaning = useMemo(
-    () => readableMeaning(cronText, cronLocale, intl),
-    [cronText, cronLocale, intl]
+    () => (isCronValid ? readableMeaning(cronText, cronLocale, intl) : null),
+    [cronText, cronLocale, intl, isCronValid]
   );
   const tz = serverTimezone || getBrowserTimezone();
   const win = useMemo(
-    () => previewWindow(cronText, durationSeconds, tz),
-    [cronText, durationSeconds, tz]
+    () => (isCronValid ? previewWindow(cronText, durationSeconds, tz) : null),
+    [cronText, durationSeconds, tz, isCronValid]
   );
   // TimePicker only yields valid HH:mm, so no invalid-input state to track.
   const showCrossDay =
@@ -743,7 +782,7 @@ const RuleEditor: React.FC<{
     return `${dayPhrase}, ${timeText} → ${endTimeText}${suffix}`;
   })();
   const showPreviewUnavailable =
-    repeat === 'cron' && !!cronText?.trim() && !win;
+    repeat === 'cron' && !!cronText?.trim() && isCronValid && !win;
 
   const unitOptions = (['minutes', 'hours', 'days'] as DurationUnit[]).map(
     (u) => ({
@@ -853,9 +892,16 @@ const RuleEditor: React.FC<{
                 label={intl.formatMessage({ id: 'models.form.scaling.cron' })}
                 value={cronText}
                 placeholder="0 9 * * 1-5"
+                status={cronErrorMessage ? 'error' : undefined}
                 trim={false}
+                onBlur={() => setCronBlurred(true)}
                 onChange={(e: any) => setStartCron(e.target.value)}
               />
+              {cronErrorMessage && (
+                <div className="field-error" role="alert">
+                  {cronErrorMessage}
+                </div>
+              )}
             </div>
             <div className="grid2">
               <CInputNumber
@@ -984,18 +1030,24 @@ const RuleEditor: React.FC<{
 // Return the start crons shared by two or more rules that ask for different
 // replica counts — a genuine conflict since which one wins is order-dependent,
 // unlike a plain overlap (resolved by "most recently started wins").
-const startConflicts = (rules: any[]): string[] => {
+const startConflicts = (
+  rules: any[],
+  savedCrons?: ReadonlySet<string>
+): string[] => {
   const byCron = new Map<string, { cron: string; replicas: Set<number> }>();
   for (const r of rules || []) {
-    const cron = (r?.start_cron || '').trim();
+    const rawCron = r?.start_cron || '';
+    const cron = rawCron.trim();
     if (!cron) continue;
+    // Skip invalid expressions so they do not surface misleading conflicts.
+    if (getScalingScheduleCronError(rawCron, { savedCrons }) !== null) continue;
     // Skip rules whose replicas isn't a number yet (e.g. mid-edit): a
     // null/undefined would count as a distinct value and falsely flag a
     // same-start conflict.
     if (typeof r?.replicas !== 'number') continue;
     let key = cron;
     try {
-      key = getScalingSchedulePreviewCron(cron);
+      key = getScalingSchedulePreviewCron(rawCron).replace(/\?/g, '*');
     } catch {
       // Identical expressions still conflict when preview is unavailable.
     }
@@ -1108,12 +1160,24 @@ const ScheduledScalingForm: React.FC = () => {
     useFormContext();
   const [modal, modalContext] = Modal.useModal();
   const [ruleEditorsVersion, setRuleEditorsVersion] = useState(0);
-  const originalSchedule = useRef<ScalingSchedule | null>(
-    ['edit', 'copy'].includes(realAction ?? action) &&
-      initialValues?.scaling_schedule
+  const isEditAction = (realAction ?? action) === 'edit';
+  // Only edit submits to PUT /models/{id} where the server preserves unchanged
+  // stored crons; copy submits to POST /models (ModelCreate) with no exemption.
+  const savedSchedule = useRef<ScalingSchedule | null>(
+    isEditAction && initialValues?.scaling_schedule
       ? structuredClone(initialValues.scaling_schedule)
       : null
   );
+  const originalSchedule = useRef<ScalingSchedule | null>(
+    isEditAction
+      ? savedSchedule.current
+      : (realAction ?? action) === 'copy' &&
+          initialValues?.scaling_schedule &&
+          canSaveDisabledScalingSchedule(initialValues.scaling_schedule, null)
+        ? structuredClone(initialValues.scaling_schedule)
+        : null
+  );
+  const savedCrons = getSavedScalingScheduleCrons(savedSchedule.current);
   const serverTimezone = useAtomValue(systemConfigAtom)?.timezone;
   const cronLocale = cronstrueLocaleMap[getLocale()] || 'en';
   const tz = serverTimezone || getBrowserTimezone();
@@ -1125,7 +1189,7 @@ const ScheduledScalingForm: React.FC = () => {
   const manualReplicas = useRef<number | undefined>(initialValues?.replicas);
   // While scheduling is on, the top Replicas field holds the baseline value.
   const baselineReplicas = Form.useWatch('replicas', form);
-  const conflictCrons = enabled ? startConflicts(rules) : [];
+  const conflictCrons = enabled ? startConflicts(rules, savedCrons) : [];
   // Informational overlap (different start times, intersecting windows).
   const overlapCrons = useMemo(
     () => (enabled ? overlappingCrons(rules, tz) : []),
@@ -1178,7 +1242,7 @@ const ScheduledScalingForm: React.FC = () => {
       });
       void form.validateFields([['scaling_schedule', 'rules']]).catch(() => {});
     } else if (
-      !canSaveDisabledScalingSchedule(current, originalSchedule.current)
+      !canSaveDisabledScalingSchedule(current, savedSchedule.current)
     ) {
       form.setFieldValue(['scaling_schedule', 'enabled'], true);
       confirmDiscardDraft();
@@ -1227,7 +1291,7 @@ const ScheduledScalingForm: React.FC = () => {
 
       {!enabled &&
         schedule &&
-        !canSaveDisabledScalingSchedule(schedule, originalSchedule.current) && (
+        !canSaveDisabledScalingSchedule(schedule, savedSchedule.current) && (
           <Alert
             type="warning"
             title={intl.formatMessage({
@@ -1283,7 +1347,7 @@ const ScheduledScalingForm: React.FC = () => {
                     if (
                       !canSaveDisabledScalingSchedule(
                         { ...current, rules: value || [] },
-                        originalSchedule.current
+                        savedSchedule.current
                       )
                     ) {
                       throw new Error(
@@ -1302,11 +1366,14 @@ const ScheduledScalingForm: React.FC = () => {
                     );
                   }
                   if (
-                    !canSubmitEnabledScalingSchedule({
-                      ...current,
-                      baseline_replicas: form.getFieldValue('replicas'),
-                      rules: value
-                    })
+                    !canSubmitEnabledScalingSchedule(
+                      {
+                        ...current,
+                        baseline_replicas: form.getFieldValue('replicas'),
+                        rules: value
+                      },
+                      savedSchedule.current
+                    )
                   ) {
                     throw new Error(
                       intl.formatMessage({
@@ -1314,7 +1381,7 @@ const ScheduledScalingForm: React.FC = () => {
                       })
                     );
                   }
-                  const conflicts = startConflicts(value);
+                  const conflicts = startConflicts(value, savedCrons);
                   if (conflicts.length) {
                     throw new Error(
                       intl.formatMessage(
@@ -1354,6 +1421,8 @@ const ScheduledScalingForm: React.FC = () => {
                     <RuleEditor
                       name={field.name}
                       serverTimezone={serverTimezone}
+                      savedCrons={savedCrons}
+                      showRequiredError={errors.length > 0}
                       onRemove={() => {
                         remove(field.name);
                         notifyChange();

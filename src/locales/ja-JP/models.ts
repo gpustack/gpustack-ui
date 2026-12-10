@@ -777,6 +777,8 @@ export default {
   'models.form.scaling.draft.discard':
     '下書きが無効、または未対応の可能性があります。編集を続けるか、変更を破棄してスケジュールを無効にしてください。破棄すると元の設定に戻ります。元の設定がない場合、スケジュールは保存されません。',
   'models.form.scaling.draft.edit': '編集を続ける',
+  'models.form.scaling.cron.required': 'cron 式を入力してください',
+  'models.form.scaling.cron.fiveFields': '5 項目で入力：分 時 日 月 曜',
   'models.form.scaling.cron.invalid': '無効な cron 式です',
   'models.form.scaling.meaning': '概要',
   'models.form.scaling.summary.monthDays': '{days} 日',

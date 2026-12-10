@@ -773,6 +773,8 @@ export default {
   'models.form.scaling.draft.discard':
     'Taslak geçersiz veya desteklenmiyor olabilir. Düzenlemeye devam edin ya da değişiklikleri iptal edip zamanlamayı kapatın. İptal edildiğinde ilk yapılandırma geri yüklenir; ilk yapılandırma yoksa zamanlama kaydedilmez.',
   'models.form.scaling.draft.edit': 'Düzenlemeye devam et',
+  'models.form.scaling.cron.required': 'Bir cron ifadesi girin',
+  'models.form.scaling.cron.fiveFields': '5 alan girin: dk sa gün ay haftagünü',
   'models.form.scaling.cron.invalid': 'Geçersiz cron ifadesi',
   'models.form.scaling.meaning': 'Özet',
   'models.form.scaling.summary.monthDays': 'Gün {days}',

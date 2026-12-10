@@ -779,6 +779,8 @@ export default {
   'models.form.scaling.draft.discard':
     'Черновик может быть недействительным или неподдерживаемым. Продолжите редактирование либо отмените изменения и отключите расписание. Будет восстановлен исходный план; если его не было, расписание не будет сохранено.',
   'models.form.scaling.draft.edit': 'Продолжить редактирование',
+  'models.form.scaling.cron.required': 'Введите выражение cron',
+  'models.form.scaling.cron.fiveFields': 'Нужны 5 полей: мин час день мес дн',
   'models.form.scaling.cron.invalid': 'Недопустимое выражение cron',
   'models.form.scaling.meaning': 'Сводка',
   'models.form.scaling.summary.monthDays': 'День {days}',

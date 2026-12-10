@@ -766,6 +766,9 @@ export default {
   'models.form.scaling.draft.discard':
     'The draft may be invalid or unsupported. Continue editing, or discard changes and disable scheduling. Discarding restores the original plan; if none existed, no plan will be saved.',
   'models.form.scaling.draft.edit': 'Continue editing',
+  'models.form.scaling.cron.required': 'Enter a cron expression',
+  'models.form.scaling.cron.fiveFields':
+    'Use 5 fields: min hour day month weekday',
   'models.form.scaling.cron.invalid': 'Invalid cron expression',
   'models.form.scaling.meaning': 'Summary',
   'models.form.scaling.summary.monthDays': 'Day {days}',

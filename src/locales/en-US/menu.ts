@@ -57,5 +57,11 @@ export default {
   'menu.gpuService.templates': 'Instance Templates',
   'menu.gpuService.storage': 'Storage',
   'menu.gpuService.storageTypes': 'Storage Types',
-  'menu.gpuService.publicKeys': 'SSH Public Keys'
+  'menu.gpuService.publicKeys': 'SSH Public Keys',
+  'menu.gateway': 'Gateway',
+  'menu.gateway.routes': 'Routes',
+  'menu.gateway.providers': 'Providers',
+  'menu.gateway.audit': 'Audit',
+  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.plugins': 'Plugins'
 };

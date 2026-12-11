@@ -57,7 +57,13 @@ export default {
   'menu.gpuService.templates': 'Örnek Şablonları',
   'menu.gpuService.storage': 'Depolama',
   'menu.gpuService.storageTypes': 'Depolama Türleri',
-  'menu.gpuService.publicKeys': 'SSH Ortak Anahtarları'
+  'menu.gpuService.publicKeys': 'SSH Ortak Anahtarları',
+  'menu.gateway': 'Ağ Geçidi',
+  'menu.gateway.routes': 'Yollar',
+  'menu.gateway.providers': 'Sağlayıcılar',
+  'menu.gateway.audit': 'Denetim',
+  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.plugins': 'Eklentiler'
 };
 
 // ========== To-Do: Translate Keys (Remove After Translation) ==========

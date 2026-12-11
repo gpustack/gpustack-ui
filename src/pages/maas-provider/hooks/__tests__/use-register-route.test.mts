@@ -68,7 +68,9 @@ test('a decision service seeds a decision-category route', () => {
       ]
     }
   });
-  assert.deepEqual(navigated, ['/models/routes']);
+  // The seeded route is reviewed on the routes page, which lives under
+  // the Gateway group.
+  assert.deepEqual(navigated, ['/gateway/routes']);
 });
 
 test('an inference provider keeps its model category', () => {

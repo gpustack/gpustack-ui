@@ -169,3 +169,10 @@ export function groupToOptions<T, TChild>(
 
   return Array.from(groupedMap.values());
 }
+
+// --- Request details ---
+
+// The gateway reports one success code; every other code (``500`` covers
+// a non-2xx answer and an interrupted request alike) is a failure. Ingest
+// folds a 2xx to this one value, so it is all the row's tag has to test.
+export const USAGE_DETAILS_STATUS_OK = 200;

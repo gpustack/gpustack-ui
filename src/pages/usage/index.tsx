@@ -7,11 +7,17 @@
  * - Storage: PV capacity usage
  * - Resource Events: lifecycle event list (created / metered / deleted / ...)
  *
+ * The per-request rows behind the Tokens rollups are not a tab here: they
+ * live under Gateway > Audit, and the Tokens tab links there with its date
+ * range.
+ *
  * Resource Events is kept as a tab (not a separate route) so the page filter
  * set stays consistent across all views.
  *
- * The previous implementation lived in this file; it now lives in
- * ``components/token-tab.tsx`` so we can host it as a tab pane.
+ * The Tokens tab's implementation lives in ``token-tab/``; this file only
+ * hosts the tab panes. Resource tabs are gated on GPU service, and a caller
+ * with none of them sees the remaining tabs without a tab bar when only one
+ * is left.
  */
 import { useAccess, useIntl } from '@umijs/max';
 import { Tabs, TabsProps } from 'antd';
@@ -26,7 +32,6 @@ const Usage: React.FC = () => {
   const access = useAccess();
   const intl = useIntl();
 
-  const canSeeGpuService = !!access?.canSeeGpuService;
   const [activeKey, setActiveKey] = useState<string>('summary');
 
   const items: TabsProps['items'] = useMemo(() => {
@@ -70,15 +75,17 @@ const Usage: React.FC = () => {
     });
   }, [intl, access.canSeeGpuService]);
 
-  // Only the Tokens tab is available — render it on its own without the
-  // single-item tab bar.
-  if (!canSeeGpuService) {
-    return <TokenTab />;
+  // A lone tab is rendered on its own — a single-item tab bar is chrome
+  // that says nothing.
+  if (items.length === 1) {
+    return <>{items[0].children}</>;
   }
 
   return (
     <Tabs
-      activeKey={activeKey}
+      activeKey={
+        items.some((item) => item.key === activeKey) ? activeKey : items[0].key
+      }
       onChange={setActiveKey}
       items={items}
       // The content area adds 24px top padding; on table pages that space is

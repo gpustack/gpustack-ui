@@ -57,5 +57,11 @@ export default {
   'menu.gpuService.templates': 'テンプレート',
   'menu.gpuService.storage': 'ストレージ',
   'menu.gpuService.storageTypes': 'ストレージタイプ',
-  'menu.gpuService.publicKeys': 'SSH 公開鍵'
+  'menu.gpuService.publicKeys': 'SSH 公開鍵',
+  'menu.gateway': 'ゲートウェイ',
+  'menu.gateway.routes': 'ルート',
+  'menu.gateway.providers': 'プロバイダー',
+  'menu.gateway.audit': '監査',
+  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.plugins': 'プラグイン'
 };

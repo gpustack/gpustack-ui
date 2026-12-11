@@ -19,6 +19,8 @@ import {
 } from '../apis';
 import type { ArtifactStorageCapacity } from '../config/artifact-storage-types';
 import {
+  MAX_CAPACITY_GIB,
+  MIN_CAPACITY_GIB,
   capacityGiBValue,
   capacityLimitBytes,
   formatCapacityBytes
@@ -235,8 +237,8 @@ export default function ArchiveStorageSettings() {
                     stringMode
                     changeOnBlur={false}
                     value={state.limit}
-                    min="0.000000000931322574615478515625"
-                    max="8388607.999999999068677425384521484375"
+                    min={MIN_CAPACITY_GIB}
+                    max={MAX_CAPACITY_GIB}
                     step="1"
                     suffix="GiB"
                     disabled={saving || state.error === 'permission'}

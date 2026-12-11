@@ -228,6 +228,10 @@ test('existing byte-level limits remain unchanged and can be made unlimited', as
   });
   const root = await mount();
   await open();
+  assert.equal(
+    document.querySelector<HTMLInputElement>('#benchmark-storage-limit')!.value,
+    '0.000000034'
+  );
   assert.match(
     body(),
     /Storage capacity reached\. New archive writes are paused\./
@@ -243,6 +247,34 @@ test('existing byte-level limits remain unchanged and can be made unlimited', as
   );
   await act(async () => button('Save').click());
   assert.equal(writes.at(-1), 0);
+  read = async () => unlimited;
+  await act(async () => root.unmount());
+});
+
+test('reopening echoes shortest round-trippable GiB strings without drifting saved bytes', async () => {
+  const cases: Array<[number, string]> = [
+    [107374182, '0.1'],
+    [1181116006, '1.1'],
+    [1073741832, '1.000000007']
+  ];
+  const root = await mount();
+  for (const [bytes, expected] of cases) {
+    read = async () => ({
+      ...unlimited,
+      max_bytes: bytes,
+      unlimited: false,
+      remaining_bytes: Math.max(0, bytes - unlimited.used_bytes),
+      state: 'normal'
+    });
+    await open();
+    assert.equal(
+      document.querySelector<HTMLInputElement>('#benchmark-storage-limit')!
+        .value,
+      expected
+    );
+    await act(async () => button('Save').click());
+    assert.equal(writes.at(-1), bytes);
+  }
   read = async () => unlimited;
   await act(async () => root.unmount());
 });

@@ -1,16 +1,39 @@
 const GIB = 1073741824n;
+const HALF_GIB = GIB / 2n;
 const DECIMAL_SCALE = BigInt('1000000000000000000000000000000');
+const MAX_SHORT_DECIMALS = 10;
 
-/** Preserve an existing byte limit exactly when editing it in GiB. */
-export function capacityGiBValue(bytes: number): string {
-  const value = (BigInt(bytes) * DECIMAL_SCALE) / GIB;
-  const whole = value / DECIMAL_SCALE;
-  const fraction = (value % DECIMAL_SCALE)
+function formatScaledDecimal(
+  value: bigint,
+  scale: bigint,
+  digits: number
+): string {
+  if (digits === 0) return value.toString();
+  const whole = value / scale;
+  const fraction = (value % scale)
     .toString()
-    .padStart(30, '0')
+    .padStart(digits, '0')
     .replace(/0+$/, '');
   return fraction ? `${whole}.${fraction}` : `${whole}`;
 }
+
+/** Echo the shortest decimal GiB value that round-trips to the exact byte limit. */
+export function capacityGiBValue(bytes: number): string {
+  const target = BigInt(bytes);
+  if (target === 0n) return '0';
+  let scale = 1n;
+  for (let digits = 0; digits <= MAX_SHORT_DECIMALS; digits++) {
+    const rounded = (target * scale + HALF_GIB) / GIB;
+    if ((rounded * GIB + scale / 2n) / scale === target) {
+      return formatScaledDecimal(rounded, scale, digits);
+    }
+    scale *= 10n;
+  }
+  return formatScaledDecimal((target * DECIMAL_SCALE) / GIB, DECIMAL_SCALE, 30);
+}
+
+export const MIN_CAPACITY_GIB = capacityGiBValue(1);
+export const MAX_CAPACITY_GIB = capacityGiBValue(Number.MAX_SAFE_INTEGER);
 
 /** Convert a decimal GiB input to the nearest whole byte without float drift. */
 export function capacityLimitBytes(

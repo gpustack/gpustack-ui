@@ -52,11 +52,12 @@ export const auditQueryString = (
     'route_id',
     onlyId(filters.routes, (current) => current?.route_id)
   );
-  set(
-    'api_key_id',
-    onlyId(filters.api_keys, (current) => current?.api_key_id)
-  );
-  if (scope === 'all') {
+  // One caller control on the audit page: a key and its user are not both
+  // carried. The key is the narrower filter (and may belong to a user other
+  // than the one selected here), so it wins and the user id is left out.
+  const apiKeyId = onlyId(filters.api_keys, (current) => current?.api_key_id);
+  set('api_key_id', apiKeyId);
+  if (scope === 'all' && apiKeyId === undefined) {
     set(
       'user_id',
       onlyId(filters.users, (current) => current?.user_id)

@@ -13,6 +13,8 @@ export default {
   'gateway.audit.filter.uri': 'URI; * ve ? joker karakterlerdir',
   'gateway.audit.filter.tagValue': 'Değer; * ve ? joker karakterlerdir',
   'gateway.audit.filter.tag': 'Etikete göre filtrele',
+  'gateway.audit.filter.tagTruncated':
+    'Aralıktaki etiketlerin yalnızca bir kısmı listelendi. Filtrelemek için yine de herhangi bir değer yazılabilir.',
   'gateway.audit.requestId': 'İstek ID',
   'gateway.audit.col.tags': 'Etiketler',
   'gateway.audit.col.request': 'İstek',

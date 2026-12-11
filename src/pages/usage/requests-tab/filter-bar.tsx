@@ -21,7 +21,7 @@ import { useIntl } from '@umijs/max';
 import { AutoComplete, Button, DatePicker, Flex, Input } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
-import Css from './styles/requests.less';
+import Css from './styles/requests.module.less';
 
 const DefaultDateConfig = {
   maxRange: 90,
@@ -40,6 +40,10 @@ const HTTP_METHODS = [
   'HEAD',
   'OPTIONS'
 ];
+
+// The option value of the "only some tags are listed" note. Not a header
+// name: a header name has no whitespace in it.
+const TRUNCATED_NOTE = 'not a tag key: truncated';
 
 // core-ui's SimpleSelect reports every change as an array, whatever the mode
 // (its "select all" checkbox needs one). These filters are single-valued, so
@@ -96,6 +100,9 @@ interface FilterBarProps {
   apiKeyOptions: RequestKeyOption[];
   modelOptions: string[];
   tagOptions: RequestTagOption[];
+  // ``tagOptions`` is a subset of the pairs in range (the server bounds what
+  // it reads); the key dropdown then says so in a row that cannot be picked.
+  tagsTruncated: boolean;
   onChange: (patch: RequestsPatch) => void;
   onRequestIdChange: (value: string) => void;
   onRequestPathChange: (value: string) => void;
@@ -121,6 +128,7 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
     apiKeyOptions,
     modelOptions,
     tagOptions,
+    tagsTruncated,
     onChange,
     onRequestIdChange,
     onRequestPathChange,
@@ -178,6 +186,23 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
   const tagValueOptions = tagOptions
     .filter((option) => option.key === tagKey)
     .map((option) => option.value);
+  // The note closes the list when the server left pairs out. A key is a tag
+  // key, so a value no header can carry cannot be picked by mistake even if
+  // the row were enabled; a value may still be typed.
+  const tagKeyOptions = [
+    ...tagKeys.map((key) => ({ value: key, label: key })),
+    ...(tagsTruncated
+      ? [
+          {
+            value: TRUNCATED_NOTE,
+            label: intl.formatMessage({
+              id: 'gateway.audit.filter.tagTruncated'
+            }),
+            disabled: true
+          }
+        ]
+      : [])
+  ];
 
   // Used in the dropdown rows: a deleted key is dimmed and led by the
   // delete icon, the same mark the table puts before a deleted name.
@@ -237,7 +262,7 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
           placeholder={intl.formatMessage({ id: 'usage.filter.apikey' })}
           styles={tint(apiKeyId != null)}
           value={apiKeyId}
-          optionRender={keyOptionRender}
+          optionLabelRender={keyOptionRender}
           onChange={(value) => onChange({ apiKeyId: single<number>(value) })}
         />
         <SimpleSelect
@@ -268,29 +293,34 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
         <Flex
           align="center"
           gap={4}
-          style={{ gridRow: '1', gridColumn: '7', justifySelf: 'end' }}
+          style={{ gridRow: '1', gridColumn: '6', justifySelf: 'end' }}
         >
           <Button
             type="text"
             style={{ color: 'var(--ant-color-text-tertiary)' }}
             onClick={onRefresh}
             icon={<SyncOutlined />}
+            // An icon-only button: the name is what a screen reader announces
+            // and what a keyboard user sees on focus.
+            title={intl.formatMessage({ id: 'common.button.refresh' })}
+            aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
           />
           <Button
             icon={<DownloadOutlined />}
             loading={exporting}
             onClick={onExport}
             title={intl.formatMessage({ id: 'usage.export.table' })}
+            aria-label={intl.formatMessage({ id: 'usage.export.table' })}
           />
         </Flex>
         {/* The second row, on the first row's columns: the request id under
-            the date range and the status, the URI under the key and the
-            model, the tag key under the method, the tag value under the
-            method's column and the actions'. */}
+            the date range, the URI under the status and the key, the tag key
+            under the model, the tag value under the method. The actions'
+            auto-width column is left empty: it is sized by two icon buttons,
+            which is no width for a text input. */}
         <Input
           allowClear
           size="large"
-          className={Css.span2}
           placeholder={intl.formatMessage({ id: 'gateway.audit.requestId' })}
           value={requestId}
           onChange={(e) => onRequestIdChange(e.target.value)}
@@ -307,8 +337,12 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
           allowClear
           showSearch
           optionFilterProp="label"
-          options={tagKeys.map((key) => ({ value: key, label: key }))}
+          options={tagKeyOptions}
           placeholder={intl.formatMessage({ id: 'gateway.audit.filter.tag' })}
+          // The note that only some tags are listed is a sentence, not a
+          // key: at the select's own width it would be cut to its first
+          // words. The popup is let grow to fit it instead.
+          popupMatchSelectWidth={false}
           styles={tint(tagKey != null)}
           value={tagKey}
           onChange={(value) =>
@@ -318,7 +352,6 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
         <AutoComplete
           allowClear
           size="large"
-          className={Css.span2}
           disabled={!tagKey}
           options={tagValueOptions.map((value) => ({ value }))}
           placeholder={intl.formatMessage({

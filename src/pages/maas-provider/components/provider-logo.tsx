@@ -74,6 +74,12 @@ const ProviderLogoMap: Record<string, string> = {
   ['deployments']: GPUStackLogo
 };
 
+// Whether a logo exists for this provider type. Callers that name a type
+// from a row's own data (which may be absent or newer than this build) check
+// first, instead of rendering an ``img`` with an empty source.
+export const hasProviderLogo = (provider: string): boolean =>
+  Object.prototype.hasOwnProperty.call(ProviderLogoMap, provider);
+
 // The TypeSafe mark is a light-colored PNG drawn for dark backgrounds; invert
 // it on light themes so it stays visible (alpha channel is unaffected by
 // invert, so the shape is preserved). Dark themes render it as-is.

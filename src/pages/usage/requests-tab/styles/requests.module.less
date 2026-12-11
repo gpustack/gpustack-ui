@@ -1,10 +1,13 @@
 // The grid the requests bar lays out on: the date range's column is fixed
-// (two dates and their separator need about 215px to show whole), five
-// selects share what is left, and the actions take a trailing auto-width
-// column. The text filters take the second row on the same columns.
+// (two dates and their separator need about 215px to show whole), the four
+// selects (status, key, model, method) share what is left, and the actions
+// take a trailing auto-width column. The text filters take the second row on
+// the same columns: the request id takes the date range's column, the URI
+// spans the status and the key's, and the tag key and the tag value take one
+// each. The actions' column is left empty on this row.
 .filters {
   display: grid;
-  grid-template-columns: 240px repeat(5, minmax(0, 1fr)) auto;
+  grid-template-columns: 240px repeat(4, minmax(0, 1fr)) auto;
   gap: 8px;
   flex: 1;
   align-items: center;

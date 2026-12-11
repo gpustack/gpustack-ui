@@ -12,6 +12,8 @@ export default {
   'gateway.audit.filter.uri': 'URI，支持 * 和 ? 通配符',
   'gateway.audit.filter.tagValue': '值，支持 * 和 ? 通配符',
   'gateway.audit.filter.tag': '按标签筛选',
+  'gateway.audit.filter.tagTruncated':
+    '仅列出了范围内的部分标签，仍可输入任意值进行筛选。',
   'gateway.audit.requestId': 'Request ID',
   'gateway.audit.col.tags': '标签',
   'gateway.audit.col.request': '请求',

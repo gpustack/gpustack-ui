@@ -13,6 +13,8 @@ export default {
   'gateway.audit.filter.uri': 'URI; подстановочные знаки: * и ?',
   'gateway.audit.filter.tagValue': 'Значение; подстановочные знаки: * и ?',
   'gateway.audit.filter.tag': 'Фильтр по тегу',
+  'gateway.audit.filter.tagTruncated':
+    'Показаны не все теги за период. Можно ввести любое значение для фильтра.',
   'gateway.audit.requestId': 'ID запроса',
   'gateway.audit.col.tags': 'Теги',
   'gateway.audit.col.request': 'Запрос',

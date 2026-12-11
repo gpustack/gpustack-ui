@@ -13,6 +13,8 @@ export default {
   'gateway.audit.filter.uri': 'URI (* and ? are wildcards)',
   'gateway.audit.filter.tagValue': 'Value (* and ? are wildcards)',
   'gateway.audit.filter.tag': 'Filter by tag',
+  'gateway.audit.filter.tagTruncated':
+    'Only some of the tags in range are listed. Any value can still be typed to filter on.',
   'gateway.audit.requestId': 'Request ID',
   'gateway.audit.col.tags': 'Tags',
   'gateway.audit.col.request': 'Request',

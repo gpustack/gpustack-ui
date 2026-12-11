@@ -14,7 +14,9 @@
  * Every column carries a `minWidth` floor and the table scrolls with
  * `scroll={{ x: true }}`.
  */
-import ProviderLogo from '@/pages/maas-provider/components/provider-logo';
+import ProviderLogo, {
+  hasProviderLogo
+} from '@/pages/maas-provider/components/provider-logo';
 import { USAGE_DETAILS_STATUS_OK } from '@/pages/usage/config';
 import type {
   UsageDetailsEntity,
@@ -31,6 +33,12 @@ import { Flex, Tag, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import React, { useMemo } from 'react';
 import DeletedMark from '../components/deleted-mark';
+// The token cell and the clickable tag label take their layout and colours
+// from a CSS Module of their own (``cells.module.less``), which travels with
+// the primitives rather than with the Audit page: the My requests tab
+// imports this module and never loads that page, and a cell rendered
+// without the rules has no bar and no colour.
+import CellsCss from '../styles/cells.module.less';
 
 export const SECONDARY_COLOR = 'var(--ant-color-text-description)';
 
@@ -228,11 +236,15 @@ export const TokenCell: React.FC<{ record: TokenUsage }> = ({ record }) => {
     );
     return (
       <Tooltip title={title} styles={{ root: { maxWidth: 'none' } }}>
-        <div className="auditTokenCell">
-          <div className="numbers">
-            <span className="in">{formatNumber(record.image_count)}</span>
-            <span className="separator">/</span>
-            <span className="out">{formatNumber(record.image_pixels)}</span>
+        <div className={CellsCss.tokenCell}>
+          <div className={CellsCss.numbers}>
+            <span className={CellsCss.in}>
+              {formatNumber(record.image_count)}
+            </span>
+            <span className={CellsCss.separator}>/</span>
+            <span className={CellsCss.out}>
+              {formatNumber(record.image_pixels)}
+            </span>
           </div>
         </div>
       </Tooltip>
@@ -260,8 +272,8 @@ export const TokenCell: React.FC<{ record: TokenUsage }> = ({ record }) => {
     }
   );
   return (
-    <div className="auditTokenCell">
-      <div className="numbers">
+    <div className={CellsCss.tokenCell}>
+      <div className={CellsCss.numbers}>
         {/* Each count wears its bar segment's colour, so the numbers and the
             bar are read as one thing and no dot is needed to tie them, one
             palette step darker than the bar so they hold up as text. The
@@ -269,21 +281,21 @@ export const TokenCell: React.FC<{ record: TokenUsage }> = ({ record }) => {
             parentheses right after input is the part of input that hit the
             cache. Shown even when 0 — an absent parenthesis would read as
             "unknown". */}
-        <span className="in">{formatNumber(record.input_tokens)}</span>
-        <span className="paren">
-          (<span className="cached">{formatNumber(cached)}</span>)
+        <span className={CellsCss.in}>{formatNumber(record.input_tokens)}</span>
+        <span className={CellsCss.paren}>
+          (<span className={CellsCss.cached}>{formatNumber(cached)}</span>)
         </span>
-        <span className="separator">/</span>
-        <span className="out">{formatNumber(output)}</span>
+        <span className={CellsCss.separator}>/</span>
+        <span className={CellsCss.out}>{formatNumber(output)}</span>
       </div>
       <Tooltip title={title} styles={{ root: { maxWidth: 'none' } }}>
-        <div className="bar">
+        <div className={CellsCss.bar}>
           {segments.map(
             ([kind, count]) =>
               count > 0 && (
                 <div
                   key={kind}
-                  className={`segment ${kind}`}
+                  className={`${CellsCss.segment} ${CellsCss[kind]}`}
                   style={{ width: `${share(count)}%` }}
                 />
               )
@@ -302,6 +314,9 @@ const CallerCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
   const intl = useIntl();
   const { user, api_key: key } = record;
   if (!user && !key) return <span>-</span>;
+  // A deleted caller is dimmed, like every other deleted entity's name.
+  const deletedLabelStyle = (deleted?: boolean) =>
+    deleted ? { color: 'var(--ant-color-text-tertiary)' } : undefined;
   return (
     <Cell
       primary={
@@ -309,26 +324,34 @@ const CallerCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
           // The caller's name as a tinted tag, one hue per name, so one
           // caller's rows group together at a glance down a long list. A
           // deleted caller loses its hue: the icon and the grey carry it.
-          <AutoTooltip ghost style={{ maxWidth: 130 }}>
-            <Tag
-              color={
-                user.deleted
-                  ? undefined
-                  : callerColor(user.name || String(user.id))
-              }
-              className={user.deleted ? 'text-tertiary' : undefined}
-              style={{
-                ...TAG_STYLE,
-                maxWidth: 130,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap'
-              }}
+          // The overflow is measured inside the tag (the tooltip wraps the
+          // text, not the other way round): a tag that clips its own text
+          // never reports an overflow to a tooltip wrapped around it.
+          <Tag
+            color={
+              user.deleted
+                ? undefined
+                : callerColor(user.name || String(user.id))
+            }
+            className={user.deleted ? 'text-tertiary' : undefined}
+            // Shrink to the name: the subtitle slot stretches its child to
+            // the cell's width, which would draw the colour across the column.
+            style={{
+              ...TAG_STYLE,
+              alignSelf: 'flex-start',
+              width: 'fit-content'
+            }}
+          >
+            <AutoTooltip
+              ghost
+              maxWidth={130}
+              title={user.name || `#${user.id}`}
+              style={deletedLabelStyle(user.deleted)}
             >
               {user.deleted && <DeletedMark style={{ marginRight: 4 }} />}
               {user.name || `#${user.id}`}
-            </Tag>
-          </AutoTooltip>
+            </AutoTooltip>
+          </Tag>
         ) : (
           <span>-</span>
         )
@@ -420,19 +443,24 @@ const SourceCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
   // lines rather than with the first one. The arrow is always shown, so a
   // row reads the same whether or not the route is named after its target.
   const isProvider = !!record.provider_name;
-  const routeName = record.route?.name;
+  // The logo of what served the request. A provider type with no logo on
+  // file (none recorded, or one this build does not ship) renders nothing:
+  // an ``img`` with an empty source would show as a broken image.
+  const logoType = isProvider ? record.provider_type || '' : 'deployments';
+  const hasLogo = hasProviderLogo(logoType);
   return (
     // The cell is split into two equal halves with the arrow fixed between
     // them: the arrow is in the middle of the cell whatever the two names
     // weigh, and a long name gives up its own half (ellipsised, the full
     // text on hover) rather than pushing the arrow aside.
     <Flex align="center" gap={6} style={{ minWidth: 0, width: '100%' }}>
+      {/* Nothing on the left for a direct call: the arrow then leads from
+          the caller to what answered. A route deleted before the row was
+          written keeps its id, so it is named ``#id`` and marked like every
+          other deleted entity — not left blank, which would read as a call
+          that was never routed. */}
       <Flex style={{ flex: '1 1 0', minWidth: 0 }}>
-        {routeName && (
-          <AutoTooltip ghost style={{ maxWidth: '100%' }}>
-            <span>{routeName}</span>
-          </AutoTooltip>
-        )}
+        {record.route && <EntityText entity={record.route} maxWidth={200} />}
       </Flex>
       {/* The route leads to what answered: the brand colour on the arrow
           is the one accent the cell gets. */}
@@ -450,9 +478,7 @@ const SourceCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
         style={{ flex: '1 1 0', minWidth: 0 }}
       >
         <Flex align="center" gap={6} style={{ minWidth: 0 }}>
-          <ProviderLogo
-            provider={isProvider ? record.provider_type || '' : 'deployments'}
-          />
+          {hasLogo && <ProviderLogo provider={logoType} />}
           {/* Both kinds of target name their line the same way: the model
               that answered, under the logo of what served it. */}
           <Text value={record.model_name} maxWidth={200} />
@@ -513,6 +539,9 @@ const useColumns = (
         title: intl.formatMessage({ id: 'gateway.audit.col.request' }),
         dataIndex: 'request_id',
         key: 'request_id',
+        // The row's identity: the one column the settings cannot hide, or
+        // every column could be switched off and the table left empty.
+        hideable: false,
         // The id is what gets quoted, but the copy button copies the whole
         // of it and the tooltip shows it, so the column need not hold all 36
         // characters at once.
@@ -666,7 +695,7 @@ const useColumns = (
         // answered on the right.
         title: (
           <Flex
-            className="auditSourceTitle"
+            className={CellsCss.sourceTitle}
             justify="space-between"
             style={{ flex: 1, minWidth: 0 }}
           >
@@ -813,7 +842,7 @@ const useColumns = (
                     key={key}
                     maxWidth={240}
                     title={text}
-                    className={clickable ? 'auditTagLabel' : undefined}
+                    className={clickable ? CellsCss.tagLabel : undefined}
                     role={clickable ? 'button' : undefined}
                     tabIndex={clickable ? 0 : undefined}
                     onClick={

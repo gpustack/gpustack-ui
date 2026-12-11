@@ -13,6 +13,8 @@ export default {
   'gateway.audit.filter.uri': 'URI（* と ? はワイルドカード）',
   'gateway.audit.filter.tagValue': '値（* と ? はワイルドカード）',
   'gateway.audit.filter.tag': 'タグで絞り込み',
+  'gateway.audit.filter.tagTruncated':
+    '期間内のタグの一部のみ表示されています。任意の値を入力して絞り込むこともできます。',
   'gateway.audit.requestId': 'リクエスト ID',
   'gateway.audit.col.tags': 'タグ',
   'gateway.audit.col.request': 'リクエスト',

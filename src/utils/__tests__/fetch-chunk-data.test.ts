@@ -137,3 +137,76 @@ test('EOF preserves a complete last JSON event and discards an incomplete one', 
   );
   assert.deepEqual(await replay([encoder.encode('data: {"choices":')]), []);
 });
+
+test('plain-text error events are preserved instead of silently dropped', async () => {
+  assert.deepEqual(
+    await replay([
+      encoder.encode('data: {broken}\n\n'),
+      encoder.encode('event: error\ndata: upstream timeout\n\n'),
+      encoder.encode('error: Internal Server Error\n\n'),
+      encoder.encode(`data: ${JSON.stringify(usage)}\n\n`)
+    ]),
+    [{ error: 'upstream timeout' }, { error: 'Internal Server Error' }, usage]
+  );
+});
+
+test('aborting mid-stream cancels pending throttled flushes without invoking the callback', async () => {
+  const first = delta('first');
+  const second = delta('second');
+  const received: unknown[] = [];
+  let reads = 0;
+  const abortError = Object.assign(new Error('Stream aborted'), {
+    name: 'AbortError'
+  });
+
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (reads === 0) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(first)}\n\n`)
+          );
+        } else if (reads === 1) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(second)}\n\n`)
+          );
+        } else {
+          controller.error(abortError);
+        }
+      }
+    },
+    { highWaterMark: 0 }
+  );
+
+  await assert.rejects(
+    readStreamData(
+      stream.getReader(),
+      new TextDecoder('utf-8', { fatal: true }),
+      (event) => received.push(event),
+      50
+    ),
+    abortError
+  );
+
+  // Leading flush delivered `first`; `second` was queued for the trailing
+  // throttle window and must neither flush synchronously on abort nor fire
+  // later when the throttle timer would have elapsed.
+  assert.deepEqual(received, [first]);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.deepEqual(received, [first]);
+});
+
+test('leading UTF-8 BOM, empty streams, and heartbeat-only streams are handled cleanly', async () => {
+  const bom = new Uint8Array([0xef, 0xbb, 0xbf]);
+  const event = delta('hello');
+  const sseWithBom = new Uint8Array([
+    ...bom,
+    ...encoder.encode(`data: ${JSON.stringify(event)}\n\n`)
+  ]);
+
+  assert.deepEqual(await replay([sseWithBom]), [event]);
+  assert.deepEqual(await replay([]), []);
+  assert.deepEqual(await replay([encoder.encode(': keep-alive\n\n')]), []);
+});

@@ -74,6 +74,8 @@ export const useStreamSTT = (params?: UseStreamSTTParams) => {
           reader,
           decoder,
           (chunk: any) => {
+            if (signal.aborted) return;
+
             if (chunk.error) {
               const errorMessage = extractErrorMessage(chunk.error);
               setError({

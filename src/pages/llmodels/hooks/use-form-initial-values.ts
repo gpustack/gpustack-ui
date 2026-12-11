@@ -380,13 +380,13 @@ export default function useFormInitialValues() {
     // Either selector means the GPUs were picked by hand, so both hydrate the
     // manual mode; which one was used selects its tab.
     const isVGPU = !!data?.gpu_type_selector?.type;
+    const hasGPUIds = !!data?.gpu_selector?.gpu_ids?.length;
     const formData = {
       ...data,
+      gpu_selector: hasGPUIds ? data.gpu_selector : null,
       categories: data?.categories?.length ? data.categories[0] : null,
       scheduleType:
-        isVGPU || data?.gpu_selector
-          ? ScheduleValueMap.Manual
-          : ScheduleValueMap.Auto,
+        isVGPU || hasGPUIds ? ScheduleValueMap.Manual : ScheduleValueMap.Auto,
       manualGpuMode: isVGPU ? ManualGPUModeMap.VGPU : ManualGPUModeMap.FullGPU,
       // A stored group's roles arrive in wire shape: every field a role does
       // not override is null, which is what the backend reads as inherit. The

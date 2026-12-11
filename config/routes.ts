@@ -112,6 +112,10 @@ const baseRoutes = [
     icon: 'icon-captive_portal',
     selectedIcon: 'icon-captive_portal',
     defaultIcon: 'icon-captive_portal',
+    // Every page in this group is a management page, so the group itself is
+    // one: without this a user who can open none of its pages still sees the
+    // heading in the menu, and following it only bounces them back.
+    access: 'canSeeOrgAdmin',
     routes: [
       {
         path: '/gateway',

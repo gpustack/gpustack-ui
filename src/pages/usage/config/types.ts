@@ -211,8 +211,6 @@ export interface UsageDetailsEntity {
   name: string | null;
   user_id?: number | null;
   user_name?: string | null;
-  // API keys only: the key's public identifier. Never the secret.
-  access_key?: string | null;
   deleted: boolean;
 }
 
@@ -309,6 +307,10 @@ export interface UsageDetailsMeta {
   status_codes: number[];
   // One entry per distinct ``key: value`` pair in the visible rows.
   tags: UsageDetailsTagOption[];
+  // The server bounds the pairs it reads (the values are caller-supplied, so
+  // one client can make every pair distinct). True when ``tags`` is a subset:
+  // a value that is not offered can still be typed and still matches rows.
+  tags_truncated: boolean;
 }
 
 export interface UsageDetailsTagOption {
@@ -414,6 +416,8 @@ export interface UsageRequestsMeta {
   models: string[];
   status_codes: number[];
   tags: UsageDetailsTagOption[];
+  // ``tags`` is a bounded subset; see ``UsageDetailsMeta.tags_truncated``.
+  tags_truncated: boolean;
 }
 
 // What a user narrows their own requests with. The server refuses the

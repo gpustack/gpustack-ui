@@ -47,7 +47,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import FilterBar, { type RequestsPatch } from './filter-bar';
 import useQuery from './services/use-query';
 import useQueryMeta from './services/use-query-meta';
-import Css from './styles/requests.less';
+import Css from './styles/requests.module.less';
 
 const TEXT_FILTER_DEBOUNCE_MS = 400;
 const DEFAULT_DATE_RANGE_DAYS = 29;
@@ -101,12 +101,17 @@ const defaultDateRange = (): [dayjs.Dayjs, dayjs.Dayjs] => [
 
 // The key the table rows are known by. A request has no id of its own on
 // the wire, and its request id may repeat (a gateway fallback reports twice
-// under one), so the row's position in the page is the key.
+// under one), so the row's position is the key — with the page in front, so
+// the first row of one page is not the "same" row as the first of the next
+// and a row's transient state (a copy button's tick) stays with its page.
 const ROW_KEY = '_rowKey';
 type Row = UsageRequestItem & { _rowKey: string };
 
-const toRows = (items: UsageRequestItem[] | undefined): Row[] =>
-  (items ?? []).map((item, index) => ({ ...item, [ROW_KEY]: String(index) }));
+const toRows = (items: UsageRequestItem[] | undefined, page: number): Row[] =>
+  (items ?? []).map((item, index) => ({
+    ...item,
+    [ROW_KEY]: `${page}-${index}`
+  }));
 
 const RequestsTab: React.FC = () => {
   const intl = useIntl();
@@ -128,7 +133,7 @@ const RequestsTab: React.FC = () => {
 
   const { detailData: data, loading, fetchData } = useQuery();
   const { detailData: meta, fetchData: fetchMeta } = useQueryMeta();
-  const { exporting, exportWithPreflight } = useExportUsage({
+  const { exporting, estimating, exportWithPreflight } = useExportUsage({
     exportUrl: USAGE_REQUESTS_EXPORT,
     estimateUrl: USAGE_REQUESTS_EXPORT_ESTIMATE
   });
@@ -137,6 +142,9 @@ const RequestsTab: React.FC = () => {
   // persist them, then request — one request per user action.
   const fetchRequests = useMemoizedFn((patch: Partial<RequestsParams>) => {
     const next = { ...paramsRef.current, ...patch };
+    // Synced here as well as in the render: a second update in the same
+    // tick would otherwise merge into the previous params.
+    paramsRef.current = next;
     setParams(next);
     return fetchData({
       ...toFilters(next),
@@ -167,7 +175,10 @@ const RequestsTab: React.FC = () => {
     }
     if ('tagKey' in patch) {
       // Picking a key keeps it and clears the value typed for the old one;
-      // clearing the key drops the pair. Everything else is untouched.
+      // clearing the key drops the pair. Everything else is untouched. A
+      // typed value still inside the debounce window is cancelled too, or
+      // it would arrive after this and be matched against the new key.
+      tagValueSearch.cancel();
       setInputs((prev) => ({ ...prev, tagValue: '' }));
       fetchRequests({
         ...rest,
@@ -222,6 +233,9 @@ const RequestsTab: React.FC = () => {
   // A tag clicked in the table applies the tag filter at once: the value is
   // a known exact one, so there is nothing to debounce.
   const handleTagFilter = useMemoizedFn((key: string, value: string) => {
+    // The clicked value replaces whatever was typed; a typed one still
+    // pending would otherwise arrive after it.
+    tagValueSearch.cancel();
     setInputs((prev) => ({ ...prev, tagValue: value }));
     fetchRequests({ tagKey: key, tagValue: value, page: 1 });
   });
@@ -248,6 +262,10 @@ const RequestsTab: React.FC = () => {
       {
         title: intl.formatMessage({ id: 'gateway.audit.col.request' }),
         dataIndex: 'request_id',
+        key: 'request_id',
+        // The row's identity: the one column the settings cannot hide, or
+        // every column could be switched off and the table left empty.
+        hideable: false,
         // The id is what gets quoted; the copy button copies the whole of
         // it and the tooltip shows it, so the column need not hold all of
         // its characters at once.
@@ -273,11 +291,15 @@ const RequestsTab: React.FC = () => {
             // without a column of its own.
             secondary={
               <Flex align="center" gap={8} style={{ minWidth: 0 }}>
-                <Text
-                  value={dayjs(record.time).format('YYYY-MM-DD HH:mm:ss')}
-                  maxWidth={180}
-                  secondary
-                />
+                {/* Absent on a row recorded without a stamp: an unchecked
+                    ``dayjs`` would render it as ``Invalid Date``. */}
+                {record.time && (
+                  <Text
+                    value={dayjs(record.time).format('YYYY-MM-DD HH:mm:ss')}
+                    maxWidth={180}
+                    secondary
+                  />
+                )}
                 <Tag
                   color={
                     record.status_code === USAGE_DETAILS_STATUS_OK
@@ -296,6 +318,7 @@ const RequestsTab: React.FC = () => {
       {
         title: intl.formatMessage({ id: 'usage.requests.col.apiKey' }),
         dataIndex: 'api_key',
+        key: 'api_key',
         minWidth: 140,
         render: (_: unknown, record: UsageRequestItem) =>
           // The key's own name, dimmed and marked once the key is gone. Not
@@ -309,6 +332,7 @@ const RequestsTab: React.FC = () => {
       {
         title: intl.formatMessage({ id: 'usage.requests.col.model' }),
         dataIndex: 'model',
+        key: 'model',
         minWidth: 140,
         render: (_: unknown, record: UsageRequestItem) => (
           <Text value={record.model} maxWidth={220} />
@@ -317,6 +341,7 @@ const RequestsTab: React.FC = () => {
       {
         title: intl.formatMessage({ id: 'gateway.audit.col.uri' }),
         dataIndex: 'request_path',
+        key: 'request_path',
         minWidth: 250,
         maxWidth: 340,
         // The method sits beneath the path; absent on rows recorded before
@@ -342,6 +367,7 @@ const RequestsTab: React.FC = () => {
           />
         ),
         dataIndex: 'input_tokens',
+        key: 'input_tokens',
         minWidth: 140,
         maxWidth: 240,
         align: 'center',
@@ -360,6 +386,7 @@ const RequestsTab: React.FC = () => {
           />
         ),
         dataIndex: 'duration_ms',
+        key: 'duration_ms',
         minWidth: 130,
         maxWidth: 150,
         render: (_: unknown, record: UsageRequestItem) => {
@@ -373,6 +400,7 @@ const RequestsTab: React.FC = () => {
                     <>
                       <span style={{ color: SECONDARY_COLOR }}>/</span>
                       <Tooltip
+                        trigger={['hover', 'focus']}
                         title={ttftTip}
                         styles={{ root: { maxWidth: 'none' } }}
                       >
@@ -408,6 +436,7 @@ const RequestsTab: React.FC = () => {
       {
         title: intl.formatMessage({ id: 'gateway.audit.col.tags' }),
         dataIndex: 'tags',
+        key: 'tags',
         minWidth: 260,
         render: (_: unknown, record: UsageRequestItem) => {
           const entries = Object.keys(record.tags || {}).sort();
@@ -447,12 +476,20 @@ const RequestsTab: React.FC = () => {
 
   // Same predicate as the list, minus pagination: the server streams the
   // whole filtered set, after a pre-flight sizes it.
-  const handleExport = () => exportWithPreflight(toFilters(paramsRef.current));
+  // Guarded on both phases: the button shows a spinner for each, but state
+  // lags a click, and a second pre-flight would open a second dialog.
+  const handleExport = () => {
+    if (estimating || exporting) return;
+    exportWithPreflight(toFilters(paramsRef.current));
+  };
 
   const handlePageChange = (page: number, pageSize: number) =>
     fetchRequests({ page, perPage: pageSize });
 
-  const rows = useMemo(() => toRows(data?.items), [data?.items]);
+  const rows = useMemo(
+    () => toRows(data?.items, params.page),
+    [data?.items, params.page]
+  );
 
   return (
     <div>
@@ -473,6 +510,7 @@ const RequestsTab: React.FC = () => {
         }))}
         modelOptions={meta?.models ?? []}
         tagOptions={meta?.tags ?? []}
+        tagsTruncated={!!meta?.tags_truncated}
         onChange={handleFilterChange}
         onRequestIdChange={(value) => {
           setInputs((prev) => ({ ...prev, requestId: value }));
@@ -491,7 +529,7 @@ const RequestsTab: React.FC = () => {
           loadMeta(paramsRef.current.dateRange);
         }}
         onExport={handleExport}
-        exporting={exporting}
+        exporting={estimating || exporting}
       />
       {/* The gap the other Usage tabs leave between their filter bar and
           their content. */}
@@ -512,6 +550,7 @@ const RequestsTab: React.FC = () => {
               pageSize: params.perPage,
               current: params.page,
               total: data?.pagination?.total ?? 0,
+              hideOnSinglePage: params.perPage === DEFAULT_PER_PAGE,
               onChange: handlePageChange
             }}
           />

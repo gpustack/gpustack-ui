@@ -30,13 +30,7 @@ import { useMemoizedFn } from 'ahooks';
 import { ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import _ from 'lodash';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PageBox from '../../_components/page-box';
 import FilterBar, {
   DetailsSelectOption,
@@ -50,7 +44,6 @@ import {
 import useColumns from './hooks/use-columns';
 import useQuery from './services/use-query';
 import useQueryMeta from './services/use-query-meta';
-import './styles/audit.less';
 
 const REQUEST_ID_DEBOUNCE_MS = 400;
 const DEFAULT_DATE_RANGE_DAYS = 29;
@@ -72,7 +65,9 @@ const toFilters = (
   provider_id: params.providerId,
   cluster_id: params.clusterId,
   api_key_id: params.apiKeyId,
-  user_id: params.userId,
+  // One caller control: a key is picked or its user is, never both. A key
+  // is the narrower of the two, so it wins.
+  user_id: params.apiKeyId != null ? undefined : params.userId,
   status: params.status,
   status_code: params.statusCode,
   // A glob (``*`` / ``?``) or an exact path; a cleared box is no filter.
@@ -112,7 +107,10 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 // or malformed leaves that filter at its default rather than failing the
 // page, and the date range is only taken when both ends are real dates in
 // order. The user id is honoured for managers only — the backend refuses
-// another user's id in self scope.
+// another user's id in self scope — and not alongside an API key id: the
+// caller control shows one of the two, and a user id kept behind a key would
+// be a filter the page displays no trace of (and, for a key that belongs to
+// another user, a list that is empty with nothing to say why).
 const fromQuery = (
   search: URLSearchParams,
   canManageUsers: boolean
@@ -131,12 +129,13 @@ const fromQuery = (
   };
   const start = queryDate('start_date');
   const end = queryDate('end_date');
+  const apiKeyId = queryId('api_key_id');
   return {
     dateRange:
       start && end && !start.isAfter(end) ? [start, end] : defaultDateRange(),
     routeId: queryId('route_id'),
-    apiKeyId: queryId('api_key_id'),
-    userId: canManageUsers ? queryId('user_id') : undefined
+    apiKeyId,
+    userId: canManageUsers && apiKeyId == null ? queryId('user_id') : undefined
   };
 };
 
@@ -169,7 +168,7 @@ const Audit: React.FC = () => {
 
   const { detailData: data, loading, fetchData } = useQuery();
   const { detailData: meta, fetchData: fetchMeta } = useQueryMeta();
-  const { exporting, exportWithPreflight } = useExportUsage({
+  const { exporting, estimating, exportWithPreflight } = useExportUsage({
     exportUrl: USAGE_DETAILS_EXPORT,
     estimateUrl: USAGE_DETAILS_EXPORT_ESTIMATE
   });
@@ -179,6 +178,9 @@ const Audit: React.FC = () => {
   // from effect dependencies, so there's exactly one request per user action.
   const fetchDetails = useMemoizedFn((patch: Partial<AuditQueryParams>) => {
     const params = { ...queryRef.current, ...patch };
+    // Synced here as well as in the render: a second update in the same
+    // tick would otherwise merge into the previous params.
+    queryRef.current = params;
     setQueryParams(params);
     return fetchData({
       ...toFilters(params, scope),
@@ -212,6 +214,10 @@ const Audit: React.FC = () => {
     // what keeps a change to one filter from dropping another.
     const next = applyFilterPatch(queryRef.current, patch);
     if (patchTouchesTag(patch)) {
+      // A value typed for the old key may still be inside the debounce
+      // window: left pending, it would fire after this and be matched
+      // against the new key (or none) while the box shows nothing.
+      tagValueSearch.cancel();
       setTagValueInput('');
     }
     fetchDetails({ ...next, page: 1 });
@@ -259,22 +265,37 @@ const Audit: React.FC = () => {
     tagValueSearch(value);
   };
 
+  // A keystroke still inside the debounce window must not fire a request
+  // for a page that has been left.
+  useEffect(
+    () => () => {
+      requestIdSearch.cancel();
+      requestPathSearch.cancel();
+      tagValueSearch.cancel();
+    },
+    [requestIdSearch, requestPathSearch, tagValueSearch]
+  );
+
   // A tag clicked in the table applies the tag filter at once: the value is
   // a known exact one, so there is nothing to debounce.
-  const handleTagFilter = useCallback(
-    (key: string, value: string) => {
-      setTagValueInput(value);
-      fetchDetails({ tagKey: key, tagValue: value, page: 1 });
-    },
-    [fetchDetails]
-  );
+  const handleTagFilter = useMemoizedFn((key: string, value: string) => {
+    // The clicked value replaces whatever was typed; a typed one still
+    // pending would otherwise arrive after it.
+    tagValueSearch.cancel();
+    setTagValueInput(value);
+    fetchDetails({ tagKey: key, tagValue: value, page: 1 });
+  });
   const columns = useColumns(handleTagFilter);
 
   // Same predicate as the list, minus pagination: the server streams the
   // whole filtered set. The pre-flight sizes it first and offers the split
   // remedy when it is over the limit.
-  const handleExport = () =>
+  // Guarded on both phases: the button shows a spinner for each, but state
+  // lags a click, and a second pre-flight would open a second dialog.
+  const handleExport = () => {
+    if (estimating || exporting) return;
     exportWithPreflight(toFilters(queryRef.current, scope));
+  };
 
   const handlePageChange = (page: number, pageSize: number) => {
     fetchDetails({ page, perPage: pageSize });
@@ -299,6 +320,7 @@ const Audit: React.FC = () => {
           tagKey={queryParams.tagKey}
           tagValue={tagValueInput}
           tagOptions={meta?.tags ?? []}
+          tagsTruncated={!!meta?.tags_truncated}
           onTagKeyChange={(key) => handleFilterChange({ tagKey: key ?? null })}
           onTagValueChange={handleTagValueChange}
           requestId={requestIdInput}
@@ -317,7 +339,7 @@ const Audit: React.FC = () => {
             loadMeta(queryRef.current.dateRange);
           }}
           onExport={handleExport}
-          exporting={exporting}
+          exporting={estimating || exporting}
         />
         {/* The same 8px inline cell padding the Request Traces table uses: with
           two-line cells the rows are taller than usual, and the default

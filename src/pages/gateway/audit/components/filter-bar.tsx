@@ -21,7 +21,7 @@ import { useIntl } from '@umijs/max';
 import { AutoComplete, Button, DatePicker, Flex, Input } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
-import AuditCss from '../styles/audit.less';
+import AuditCss from '../styles/filter-bar.module.less';
 import DeletedMark from './deleted-mark';
 
 const DefaultDateConfig = {
@@ -73,6 +73,10 @@ const HTTP_METHODS = [
   'OPTIONS'
 ];
 
+// The option value of the "only some tags are listed" note. Not a header
+// name: a header name has no whitespace in it.
+const TRUNCATED_NOTE = 'not a tag key: truncated';
+
 // One change from the bar. Every field is optional: the bar reports what the
 // user touched and the tab merges it into its query.
 export interface FilterPatch {
@@ -119,6 +123,9 @@ interface FilterBarProps {
   // What the value input shows; the applied value lags by the debounce.
   tagValue: string;
   tagOptions: DetailsTagOption[];
+  // ``tagOptions`` is a subset of the pairs in range (the server bounds what
+  // it reads); the key dropdown then says so in a row that cannot be picked.
+  tagsTruncated: boolean;
   requestId: string;
   routeOptions: DetailsSelectOption[];
   modelOptions: string[];
@@ -166,6 +173,7 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
     tagKey,
     tagValue,
     tagOptions,
+    tagsTruncated,
     requestId,
     apiKeyOptions,
     userOptions,
@@ -230,8 +238,11 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
   const deletedLabelStyle = (deleted?: boolean) =>
     deleted ? { color: 'var(--ant-color-text-tertiary)' } : undefined;
 
-  // Used for both the selected label and the dropdown rows. The description
-  // only shows in the dropdown: the selected tag should stay short.
+  // A dropdown row. core-ui's SimpleSelect draws its rows from
+  // ``optionLabelRender`` and overrides ``optionRender`` with its own, so a
+  // render passed as ``optionRender`` never runs. The selected value is not
+  // drawn from it (it shows the option's plain label), so a picked entry
+  // stays short while the row beneath carries the description.
   const entityOptionRender = (option: any) => {
     const { data } = option;
     if (!data) return null;
@@ -253,27 +264,29 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
     );
   };
 
-  // The selected value's tag: name and deletion marker only, so a picked
-  // entry stays short next to the other filters.
-  const selectedOptionRender = (option: any) => {
-    const { data } = option;
-    if (!data) return null;
-    return (
-      <span className="flex-center gap-4">
-        {data.deleted && <DeletedMark style={{ marginRight: 4 }} />}
-        <AutoTooltip ghost style={deletedLabelStyle(data.deleted)}>
-          {data.label}
-        </AutoTooltip>
-      </span>
-    );
-  };
-
   // The keys on offer are whatever the configured attribution headers have
   // produced; the values are typed, with the ones seen so far as completions.
   const tagKeys = [...new Set(tagOptions.map((option) => option.key))];
   const tagValueOptions = tagOptions
     .filter((option) => option.key === tagKey)
     .map((option) => option.value);
+  // The note closes the list when the server left pairs out. A key is a tag
+  // key, so a value no header can carry cannot be picked by mistake even if
+  // the row were enabled; a value may still be typed.
+  const tagKeyOptions = [
+    ...tagKeys.map((key) => ({ value: key, label: key })),
+    ...(tagsTruncated
+      ? [
+          {
+            value: TRUNCATED_NOTE,
+            label: intl.formatMessage({
+              id: 'gateway.audit.filter.tagTruncated'
+            }),
+            disabled: true
+          }
+        ]
+      : [])
+  ];
 
   // The three entity selects differ only in option source, value and
   // placeholder; one builder keeps their widths and renderers in step.
@@ -294,8 +307,7 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
         }
       }}
       value={props[key]}
-      optionRender={entityOptionRender}
-      optionLabelRender={selectedOptionRender}
+      optionLabelRender={entityOptionRender}
       onChange={(value) => onChange({ [key]: single<number>(value) })}
     />
   );
@@ -384,39 +396,43 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
     {
       value: string;
       label: string;
-      selectable: boolean;
-      disabled: boolean;
+      // A user who no longer exists: marked like a deleted key.
+      deleted?: boolean;
       children: DetailsSelectOption[];
     }
   >();
   const callerGroup = (
     parentId?: number | null,
-    parentLabel?: string | null
+    parentLabel?: string | null,
+    deleted?: boolean
   ) => {
     const id =
       parentId != null ? `user:${parentId}` : `owner:${parentLabel ?? ''}`;
     if (!callerGroups.has(id)) {
       // A key whose owner did not resolve gets a heading that cannot itself
-      // be picked: the user filter is by id, and there is none to send.
+      // be picked: the user filter is by id, and there is none to send. It
+      // is left enabled — a disabled option would disable its children too,
+      // and the keys under the heading are exactly what can be picked — and
+      // ``onChange`` below is where the pick is ignored instead.
       callerGroups.set(id, {
         value: id,
         label: parentLabel || '#',
-        selectable: parentId != null,
-        disabled: parentId == null,
+        deleted,
         children: []
       });
     }
     return callerGroups.get(id)!;
   };
-  userOptions.forEach((user) => callerGroup(user.value, user.label));
+  userOptions.forEach((user) =>
+    callerGroup(user.value, user.label, user.deleted)
+  );
   apiKeyOptions.forEach((key) =>
     callerGroup(key.parentId, key.parentLabel).children.push(key)
   );
   const callerTree = [...callerGroups.values()].map((group) => ({
     value: group.value,
     label: group.label,
-    selectable: group.selectable,
-    disabled: group.disabled,
+    deleted: group.deleted,
     children: group.children.map((key) => ({
       value: `key:${key.value}`,
       label: key.label,
@@ -483,7 +499,7 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
         />
         {canManageUsers ? (
           <div
-            className="auditCallerField"
+            className={AuditCss.callerField}
             style={{
               ...(userId != null || apiKeyId != null ? activeFilterStyle : {})
             }}
@@ -505,13 +521,20 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
               expandTrigger="hover"
               // Not the global ``cascader-popup-wrapper``: that one pins the
               // popup into a field-anchored container, and this popup is
-              // rendered to the body.
+              // rendered to the body. The class is this bar's own (hashed by
+              // the CSS Module), set beside antd's on the popup's root.
               classNames={{
-                popup: { root: 'auditCallerCascader' }
+                popup: { root: AuditCss.callerCascader }
               }}
               optionNode={callerOptionNode}
               onChange={(value: (string | number | null)[] | undefined) => {
                 const leaf = String(value?.[value.length - 1] ?? '');
+                // An unresolved owner's heading is no filter: it stands for
+                // keys whose user is unknown, not for a user id to send.
+                // Ignored here, since a cascader option cannot be made
+                // unselectable without disabling the keys beneath it —
+                // reporting it would clear the caller filter in effect.
+                if (leaf.startsWith('owner:')) return;
                 onChange({
                   userId: leaf.startsWith('user:')
                     ? Number(leaf.slice(5))
@@ -550,12 +573,17 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
             style={{ color: 'var(--ant-color-text-tertiary)' }}
             onClick={onRefresh}
             icon={<SyncOutlined />}
+            // An icon-only button: the name is what a screen reader announces
+            // and what a keyboard user sees on focus.
+            title={intl.formatMessage({ id: 'common.button.refresh' })}
+            aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
           />
           <Button
             icon={<DownloadOutlined />}
             loading={exporting}
             onClick={onExport}
             title={intl.formatMessage({ id: 'usage.export.table' })}
+            aria-label={intl.formatMessage({ id: 'usage.export.table' })}
           />
         </Flex>
         {/* The text filters take the second row on the first row's grid:
@@ -604,10 +632,17 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
           allowClear
           showSearch
           optionFilterProp="label"
-          options={tagKeys.map((key) => ({ value: key, label: key }))}
+          options={tagKeyOptions}
           placeholder={intl.formatMessage({ id: 'gateway.audit.filter.tag' })}
+          // The note that only some tags are listed is a sentence, not a
+          // key: at the select's own width it would be cut to its first
+          // words. The popup is let grow to fit it instead.
+          popupMatchSelectWidth={false}
           styles={{
-            wrapper: { flex: 'unset' }
+            wrapper: {
+              flex: 'unset',
+              ...(tagKey != null ? activeFilterStyle : {})
+            }
           }}
           value={tagKey}
           onChange={(value) => onTagKeyChange(single<string>(value))}

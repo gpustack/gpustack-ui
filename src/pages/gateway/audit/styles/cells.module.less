@@ -1,0 +1,128 @@
+// Styles for the table cells that `use-columns.tsx` exports, shared by the
+// Audit table and the My requests tab. A CSS Module, so the generic names
+// here (`numbers`, `bar`) stay inside these cells.
+
+// The SealTable header (`table-header` is core-ui class) wraps a
+// column's title in a block that hugs its content, and does not forward
+// `onHeaderCell`. A title laid out across the full column width (the
+// source column route/model-provider pair) marks itself with this class
+// so the wrapper around it can be made to fill the cell instead.
+:global(.table-header):has(.sourceTitle) > div {
+  flex: 1;
+  min-width: 0;
+}
+
+// --- Token cell: numbers with a stacked share bar ---
+// The three token counts share one bar under the numbers, so the shape of
+// a request (long prompt, heavy cache, long answer) is seen without reading.
+// Colours are antd preset hues, the cool set the usage charts use: input
+// the brand blue, cached purple (where the input came from), output green
+// (what the request produced). Deliberately no
+// orange or red — those are reserved for warnings and failures on this
+// page, and a long answer is not a failure. The counts above the bar wear
+// the same three hues, one palette step darker than the bar so they hold
+// up as text; the dark theme takes the lighter step, as antd does for its
+// own preset-coloured text.
+// A segment with a share too small to
+// draw still gets two pixels, or the reader cannot tell it from zero.
+.tokenCell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  // Fill the cell: the bar is the point of this cell and its length is the
+  // cell's width, not the width of the numbers above it.
+  width: 100%;
+  min-width: 0;
+
+  .numbers {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    // The counts in their bar segments' colours, one step darker than the
+    // bar so they hold up as text: the ``-text`` tokens are what antd itself
+    // uses for coloured text.
+    .in {
+      color: var(--ant-color-primary-text);
+    }
+
+    .cached {
+      color: var(--ant-purple-7);
+    }
+
+    .out {
+      color: var(--ant-color-success-text);
+    }
+
+    .separator {
+      color: var(--ant-color-text-quaternary);
+      font-size: 11px;
+    }
+
+    // The parentheses and the slash are punctuation, not data: dim, so the
+    // three coloured counts are what the eye lands on. The parenthesis hugs
+    // the count it qualifies.
+    .paren {
+      color: var(--ant-color-text-quaternary);
+      margin-left: -4px;
+    }
+  }
+
+  .bar {
+    display: flex;
+    width: 100%;
+    height: 5px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--ant-color-fill-tertiary);
+
+    .segment {
+      height: 100%;
+      min-width: 2px;
+
+      &.in {
+        background: var(--ant-color-primary);
+      }
+
+      &.cached {
+        background: var(--ant-purple-5);
+      }
+
+      &.out {
+        background: var(--ant-color-success);
+      }
+    }
+  }
+}
+
+// A tag in the Tags column that applies the tag filter on click, in the
+// worker table's label hover: the brand colour, so it reads as a link and
+// not as plain text.
+.tagLabel {
+  cursor: pointer;
+  border-radius: 4px;
+  transition:
+    background-color 150ms,
+    color 150ms;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--ant-color-primary-text);
+    background-color: var(--ant-color-primary-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+// The purple palette does not shift with the theme; in the dark theme the
+// dark text step would sink into the background, so the count takes the
+// bar's own step instead.
+:global(html[data-theme='realDark']) .tokenCell .numbers .cached {
+  color: var(--ant-purple-5);
+}

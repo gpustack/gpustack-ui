@@ -1,0 +1,80 @@
+// The Audit filter bar's layout, as a CSS Module: the generic names below
+// (``filters``, ``span2``) must not leak into the global scope, where other
+// pages and plugins may use the same ones.
+//
+// A block, not a row with an actions button beside it: the grid spans the
+// full width and the actions are a grid item. The wrapper class is the one
+// every Usage filter bar uses; this grid is what the audit bar lays out on
+// top of it, so the other bars' flex row is left alone.
+//
+// A seven-column grid, one column per select, with an auto-width column at
+// the end for the actions. The date range's column is fixed: two dates and
+// their separator need about 215px to show whole (a share of the row width
+// cuts them at every size but the widest), and the same 240px the other
+// filter bars give it. The rest share what is left equally. The text filters
+// take the second row on the same columns, each spanning the columns of the
+// selects above it, so every edge in the second row lines up with one in the
+// first.
+.filters {
+  display: grid;
+  grid-template-columns: 240px repeat(6, minmax(0, 1fr)) auto;
+  gap: 8px;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+// Two grid columns wide: the second-row inputs under a pair of selects.
+.span2 {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+// The method select and the URI input share the two columns the URI used to
+// have alone: the method is a short fixed share and the URI keeps the rest,
+// so only the URI gets narrower and the row's edges stay put.
+.methodAndUri {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+// --- The caller cascader ---
+// core-ui wraps the Cascader in a select wrapper sized for antd's "large"
+// (54px); the bar's other controls are 40px, so the wrapper is pinned to
+// match and the dropdown is placed from the right edge. ``seal-select-wrapper``
+// and ``__wrapper__`` are core-ui's own class names, hence global here.
+.callerField > div,
+.callerField [class*='seal-select-wrapper'] {
+  height: 40px;
+}
+
+// core-ui squares the cascader field off at the bottom while its dropdown
+// is open — bottom border and corners removed, a split line drawn instead —
+// for a popup that attaches flush beneath it. This bar's popup floats to
+// the body with a gap, so the field keeps its outline while open. The
+// properties core-ui marks ``!important`` are answered in kind.
+.callerField
+  :global(.seal-select-wrapper.dropdown-visible)
+  :global(.__wrapper__)
+  :global(.ant-cascader.ant-select.ant-select-outlined) {
+  border-radius: 4px;
+  border-bottom: 1px solid var(--ant-input-active-border-color) !important;
+
+  &::before {
+    display: none;
+  }
+}
+
+// antd gives every cascader column a fixed height (240px) whatever it
+// holds; with one user and one key the rest of the panel is blank and reads
+// as though something were covering its lower half. Size it to the items
+// instead, with a ceiling for long lists. The class is put on the popup's
+// root, next to antd's own, so the selector out-ranks antd's rule of the
+// same shape.
+:global(.ant-cascader-dropdown).callerCascader :global(.ant-cascader-menu) {
+  height: auto;
+  max-height: 320px;
+}

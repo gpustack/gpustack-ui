@@ -315,7 +315,6 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const schedulingCleared =
       !!next.clearModelScheduling &&
       (!!gpuSelection?.gpu_ids?.length ||
-        !!gpuSelection?.gpus_per_replica ||
         !!form.getFieldValue('gpu_type_selector')?.type ||
         !_.isEmpty(form.getFieldValue('worker_selector')));
     setPDEffects((previous) => ({

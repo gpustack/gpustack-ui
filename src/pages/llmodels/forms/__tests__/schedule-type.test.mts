@@ -76,7 +76,7 @@ dom.window.matchMedia = (media) => ({
 const { Form } = await import('antd');
 const { default: ScheduleTypeForm } = await import('../schedule-type.tsx');
 
-test('a role can save a GPU count without selecting specific devices', async () => {
+test('manual scheduling requires specific GPU devices even when gpus_per_replica is set', async () => {
   const prefix = ['roles', 0];
   const selectorPath = [...prefix, 'gpu_selector'];
   const root = createRoot(document.getElementById('root')!);
@@ -114,16 +114,6 @@ test('a role can save a GPU count without selecting specific devices', async () 
           createElement(ScheduleTypeForm, { namePrefix: prefix })
         )
       )
-    );
-    assert.equal(await validate(), undefined);
-    assert.deepEqual(form.getFieldValue(selectorPath), {
-      gpu_ids: null,
-      gpus_per_replica: 8
-    });
-    assert.equal(document.querySelector('[data-gpu-selector][required]'), null);
-
-    await act(async () =>
-      form.setFieldValue([...selectorPath, 'gpus_per_replica'], null)
     );
     assert.deepEqual((await validate()).errorFields[0].errors, [missingGPU]);
     assert.ok(document.querySelector('[data-gpu-selector][required]'));

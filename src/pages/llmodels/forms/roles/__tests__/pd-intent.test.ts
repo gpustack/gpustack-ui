@@ -194,10 +194,19 @@ test('a role speculative decoding override persists including disabled versus in
   );
 });
 
-test('a selector with null IDs keeps its per-replica GPU count', () => {
-  const data = { gpu_selector: { gpu_ids: null, gpus_per_replica: 2 } };
-  assert.deepEqual(generateGPUSelector(data, []), data);
-  assert.deepEqual(generateGPUIds(data as any).gpu_selector, data.gpu_selector);
+test('a selector without GPU IDs does not crash and normalizes to automatic scheduling', () => {
+  for (const gpu_ids of [null, []]) {
+    const data = { gpu_selector: { gpu_ids, gpus_per_replica: 8 } };
+    assert.deepEqual(generateGPUSelector(data, []), { gpu_selector: null });
+    assert.equal(generateGPUIds(data as any).gpu_selector, null);
+
+    const [role] = rolesSpecToForm([
+      { name: 'prefill', replicas: 1, gpu_selector: data.gpu_selector as any }
+    ]);
+    assert.equal((role as any).scheduleType, 'auto');
+    assert.equal(role.gpu_selector, null);
+    assert.equal(rolesFormToPayload([role])?.[0].gpu_selector, null);
+  }
 });
 
 test('saving a role before GPU inventory loads keeps its flat GPU IDs', () => {

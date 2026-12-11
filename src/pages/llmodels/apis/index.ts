@@ -30,6 +30,7 @@ import {
   PDPlanCommit,
   SpanningPreview
 } from '../config/types';
+import type { CatalogBackend } from '../utils/accelerator-frameworks';
 import {
   canPauseDeployment,
   canResumeDeployment,
@@ -45,6 +46,8 @@ export const MODEL_INSTANCE_API = '/model-instances';
 export const MODEL_EVALUATIONS = '/model-evaluations';
 
 export const BACKEND_LIST_API = '/inference-backends/list';
+
+export const BACKEND_CATALOG_API = '/inference-backends';
 
 export const MY_MODELS_API = '/my-models';
 
@@ -708,6 +711,18 @@ export async function queryBackendList(params?: { cluster_id?: number }) {
   }>(BACKEND_LIST_API, {
     method: 'GET',
     params
+  });
+}
+
+// The backend catalog, read only for the frameworks each version targets.
+// Optional for the deploy form, so a failure stays quiet.
+export async function queryBackendFrameworkCatalog() {
+  return request<{
+    items: CatalogBackend[];
+  }>(BACKEND_CATALOG_API, {
+    method: 'GET',
+    params: { page: 1, perPage: 1000, include_deprecated: true },
+    skipErrorHandler: true
   });
 }
 

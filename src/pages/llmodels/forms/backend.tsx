@@ -28,6 +28,11 @@ import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useCompareEnvs from '../hooks/use-compare-envs';
+import {
+  filterRunnableVersions,
+  hasRunnableVersion,
+  visibleFrameworks
+} from '../utils/accelerator-frameworks';
 import { shouldConfirmBackendSwitch } from './backend-switch-confirm';
 import EnvsOverridePopover from './envs-override-popover';
 import { findBackendOption } from './find-backend-option';
@@ -101,7 +106,8 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     onBackendChange,
     getBackendSwitchBaseline,
     imageModePicked: modelImageModePicked,
-    setImageModePicked: setModelImageModePicked
+    setImageModePicked: setModelImageModePicked,
+    gpuOptions
   } = useFormContext();
   const [roleImageModePicked, setRoleImageModePicked] = React.useState(false);
   const imageModePicked = namePrefix
@@ -147,6 +153,11 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
   const showBackendDetails =
     !isInherited && backendOptionsMap.custom !== backend;
   const legacyOverride = canInherit && !isInherited && ownBackend == null;
+  // Frameworks of the GPUs this user can deploy onto in the selected cluster;
+  // null (nothing to go on) leaves every backend and version listed.
+  const availableFrameworks = visibleFrameworks(
+    (gpuOptions || []).flatMap((worker: any) => worker.children || [])
+  );
   const [showDeprecated, setShowDeprecated] = React.useState<boolean>(false);
   const [versionOpen, setVersionOpen] = React.useState<boolean>(false);
   const imageEntryRef = React.useRef<HTMLButtonElement>(null);
@@ -255,7 +266,13 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
 
     const selectedBackend = findBackendOption(flatBackendOptions, backend);
 
-    const versions = selectedBackend?.versions || [];
+    // Versions built for other accelerators are left out; the stored one
+    // stays so an existing deployment still shows what it runs.
+    const versions = filterRunnableVersions(
+      selectedBackend?.versions || [],
+      availableFrameworks,
+      backendVersion
+    );
 
     // if it's a custom backend,
     if (selectedBackend && !selectedBackend.isBuiltIn) {
@@ -285,7 +302,7 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
       custom: customVersions,
       deprecated: deprecatedVersions
     };
-  }, [backend, flatBackendOptions]);
+  }, [backend, backendVersion, flatBackendOptions, gpuOptions]);
 
   const backendVersionLabelRender = (option: any) => {
     return option.title;
@@ -468,10 +485,23 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
   };
 
   const backendGroupList = useMemo(() => {
-    const options =
+    // A backend whose versions all target accelerators missing here cannot
+    // be deployed, unless it is the one already stored. `title` is what the
+    // select shows as the option name, so only disable.
+    const lockUnrunnable = (option: any) =>
+      option.value !== backend &&
+      !hasRunnableVersion(option.versions, availableFrameworks)
+        ? { ...option, disabled: true }
+        : option;
+    const options = (
       backendOptions.length === 1
         ? [...backendOptions[0].options]
-        : backendOptions;
+        : backendOptions
+    ).map((item: any) =>
+      item.options
+        ? { ...item, options: item.options.map(lockUnrunnable) }
+        : lockUnrunnable(item)
+    );
     return canInherit
       ? [
           {
@@ -482,7 +512,7 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
           ...options
         ]
       : options;
-  }, [backendOptions, canInherit, inheritLabel]);
+  }, [backend, backendOptions, canInherit, gpuOptions, inheritLabel]);
 
   return (
     <>

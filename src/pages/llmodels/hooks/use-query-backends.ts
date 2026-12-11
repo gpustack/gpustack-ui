@@ -7,9 +7,13 @@ import { useIntl } from '@umijs/max';
 import { useAtom } from 'jotai';
 import _ from 'lodash';
 import { useState } from 'react';
-import { queryBackendList } from '../apis';
+import { queryBackendFrameworkCatalog, queryBackendList } from '../apis';
 import { BackendOption } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
+import {
+  buildVersionFrameworkMap,
+  VersionFrameworkMap
+} from '../utils/accelerator-frameworks';
 
 interface BackendGroup {
   label: string;
@@ -52,12 +56,26 @@ export default function useQueryBackends() {
     });
   };
 
+  const queryVersionFrameworks = async (): Promise<VersionFrameworkMap> => {
+    try {
+      const res = await queryBackendFrameworkCatalog();
+      return buildVersionFrameworkMap(res?.items || []);
+    } catch {
+      return {};
+    }
+  };
+
   const getBackendOptions = async (
     params?: { cluster_id: number },
     isCurrent?: () => boolean
   ) => {
     try {
-      const res = await queryBackendList(params);
+      // The deploy list does not say which accelerators a version is built
+      // for; the backend catalog does. Without it nothing is filtered.
+      const [res, frameworkMap] = await Promise.all([
+        queryBackendList(params),
+        queryVersionFrameworks()
+      ]);
       const list: BackendOption[] = res?.items?.map((item) => {
         const name = item.backend_name;
         return {
@@ -96,7 +114,8 @@ export default function useQueryBackends() {
             is_deprecated: vItem.is_deprecated,
             env: vItem.env || {},
             run_command: vItem.run_command,
-            title: vItem.version.replace(/-custom$/, '')
+            title: vItem.version.replace(/-custom$/, ''),
+            frameworks: frameworkMap[item.backend_name]?.[vItem.version]
           }))
         };
       });

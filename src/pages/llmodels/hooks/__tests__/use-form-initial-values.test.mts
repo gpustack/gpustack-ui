@@ -5,31 +5,37 @@ import { mock, test } from 'node:test';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
-mock.module(new URL('../../../atoms/models.ts', import.meta.url).href, {
+mock.module(new URL('../../../../atoms/models.ts', import.meta.url).href, {
   namedExports: {
     clusterListAtom: atom([]),
     workerListAtom: atom([])
   }
 });
 mock.module(
-  new URL('../../cluster-management/apis/index.ts', import.meta.url).href,
+  new URL('../../../cluster-management/apis/index.ts', import.meta.url).href,
   {
     namedExports: {
       queryClusterList: async () => ({ items: [] })
     }
   }
 );
-mock.module(new URL('../../resources/apis/index.ts', import.meta.url).href, {
-  namedExports: {
-    queryWorkersList: async () => ({ items: [] })
+mock.module(
+  new URL('../../../resources/apis/index.ts', import.meta.url).href,
+  {
+    namedExports: {
+      queryWorkersList: async () => ({ items: [] })
+    }
   }
-});
-mock.module(new URL('../../resources/config/index.ts', import.meta.url).href, {
-  namedExports: {
-    WorkerStatusMap: {}
+);
+mock.module(
+  new URL('../../../resources/config/index.ts', import.meta.url).href,
+  {
+    namedExports: {
+      WorkerStatusMap: {}
+    }
   }
-});
-mock.module(new URL('../apis/index.ts', import.meta.url).href, {
+);
+mock.module(new URL('../../apis/index.ts', import.meta.url).href, {
   namedExports: {
     queryGPUList: async () => ({ items: [] })
   }
@@ -44,7 +50,7 @@ Object.defineProperties(globalThis, {
 });
 
 const { default: useFormInitialValues } = await import(
-  './use-form-initial-values.ts'
+  '../use-form-initial-values.ts'
 );
 
 test('generateFormValues normalizes count-only gpu_selector to auto scheduling for non-PD and PD models', async () => {

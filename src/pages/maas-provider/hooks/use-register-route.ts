@@ -33,7 +33,7 @@ const useRegisterRoute = () => {
       initialValues,
       create: true
     });
-    navigate('/models/routes');
+    navigate('/gateway/routes');
   };
 
   return {

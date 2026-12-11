@@ -202,6 +202,156 @@ export type UsageExportEstimate = {
   effective_format?: 'csv' | 'xlsx';
 };
 
+// --- Request details: one row per request (the per-request audit list) ---
+
+// One referenced entity on a detail row. ``id`` is the stable key and
+// survives the entity's deletion; ``name`` is the row's display snapshot.
+export interface UsageDetailsEntity {
+  id: number;
+  name: string | null;
+  user_id?: number | null;
+  user_name?: string | null;
+  // API keys only: the key's public identifier. Never the secret.
+  access_key?: string | null;
+  deleted: boolean;
+}
+
+export type UsageDetailsOperation =
+  | 'completion'
+  | 'chat_completion'
+  | 'embedding'
+  | 'rerank'
+  | 'image_generation'
+  | 'audio_speech'
+  | 'audio_transcription';
+
+export interface UsageDetailsItem {
+  id: number;
+  // When the request finished, or when the row was written.
+  time: string;
+  started_at: string | null;
+  completed_at: string | null;
+  // ``completed_at - started_at`` in ms; null when either stamp is missing.
+  duration_ms: number | null;
+  // Two values only: 200 succeeded, 500 failed / interrupted.
+  status_code: number;
+  completed: boolean;
+  request_id: string | null;
+  upstream_response_id: string | null;
+  operation: UsageDetailsOperation | null;
+  // The endpoint that was called; present even when ``operation`` is not.
+  request_path: string | null;
+  // The HTTP method (``POST``), upper-cased at the gateway; null on rows
+  // recorded before it was captured.
+  request_method: string | null;
+  // Caller-supplied attribution (the configured attributionHeaders), e.g.
+  // ``{ user-agent: 'curl/8.4.0' }``. Empty when the request carried none.
+  tags: Record<string, string>;
+  model_id: number | null;
+  // The deployment that served the request.
+  model_name: string;
+  route: UsageDetailsEntity | null;
+  api_key: UsageDetailsEntity | null;
+  user: UsageDetailsEntity | null;
+  // The consumer tenant (the API key's owner); null for keyless traffic.
+  organization: UsageDetailsEntity | null;
+  provider_name: string | null;
+  provider_type: string | null;
+  cluster_name: string | null;
+  input_tokens: number;
+  input_cached_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  // Image generation carries no tokens: it is metered in the images it
+  // produced and the pixels they cover. Zero on every other request.
+  image_count: number;
+  image_pixels: number;
+  // Streaming only; null on the non-streaming path.
+  ttft_ms: number | null;
+  // Read from the archive table — past the hot-table retention window.
+  archived: boolean;
+}
+
+// Totals over the whole filtered set, not the current page.
+export interface UsageDetailsSummary {
+  requests: number;
+  failed_requests: number;
+  input_tokens: number;
+  input_cached_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  image_count: number;
+  image_pixels: number;
+}
+
+export interface UsageDetailsResponse {
+  pagination: {
+    page: number;
+    perPage: number;
+    total: number;
+    totalPage: number;
+  };
+  summary: UsageDetailsSummary;
+  items: UsageDetailsItem[];
+}
+
+// Filter options derived from the rows the caller can see in the date range.
+// ``users`` is empty in self scope (backend-gated).
+export interface UsageDetailsMeta {
+  routes: UsageDetailsEntity[];
+  api_keys: UsageDetailsEntity[];
+  users: UsageDetailsEntity[];
+  // Deployment names, external providers and clusters seen in the rows.
+  models: string[];
+  providers: UsageDetailsEntity[];
+  clusters: UsageDetailsEntity[];
+  // The codes that actually appear, for the status filter's captions.
+  status_codes: number[];
+  // One entry per distinct ``key: value`` pair in the visible rows.
+  tags: UsageDetailsTagOption[];
+}
+
+export interface UsageDetailsTagOption {
+  key: string;
+  value: string;
+}
+
+// The filters every details endpoint shares. A detail row IS the entity, so
+// these are plain single-valued ids — unlike the breakdown's identity
+// snapshots. ``scope`` is always sent: the export treats an explicit ``all``
+// from a non-manager as a refusal rather than downgrading it.
+export type UsageDetailsFilters = {
+  start_date: string;
+  end_date: string;
+  scope: string;
+  route_id?: number;
+  // The deployment by name: the id is optional on the row, the name is not.
+  model_name?: string;
+  provider_id?: number;
+  cluster_id?: number;
+  api_key_id?: number;
+  user_id?: number;
+  request_id?: string;
+  operation?: UsageDetailsOperation;
+  request_path?: string;
+  // Exact, folded to upper case server-side.
+  request_method?: string;
+  // One tag to match; the value may be a glob. Both or neither.
+  tag_key?: string;
+  tag_value?: string;
+  // ``success`` is 2xx, ``failure`` 4xx and up; ``status_code`` is one
+  // exact code instead.
+  status?: UsageDetailsStatus;
+  status_code?: number;
+};
+
+export type UsageDetailsStatus = 'success' | 'failure';
+
+export type UsageDetailsListParams = UsageDetailsFilters & {
+  page: number;
+  perPage: number;
+};
+
 // Structured payload on an over-limit / unsupported-format error, carried in
 // `ErrorResponse.details`. The suggestions are what make the error actionable
 // — "narrow the range" alone is true and useless.

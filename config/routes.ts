@@ -101,6 +101,80 @@ const baseRoutes = [
     ]
   },
   {
+    // The AI gateway: what traffic enters through (routes / providers), what
+    // it carried (audit details) and what is attached to it (MCP servers,
+    // plugins). Routes and providers live here rather than under Models
+    // because they are gateway concerns — they decide where a request goes,
+    // not what a deployment runs.
+    name: 'gateway',
+    path: '/gateway',
+    key: 'gateway',
+    icon: 'icon-captive_portal',
+    selectedIcon: 'icon-captive_portal',
+    defaultIcon: 'icon-captive_portal',
+    routes: [
+      {
+        path: '/gateway',
+        redirect: '/gateway/routes'
+      },
+      {
+        name: 'routes',
+        path: '/gateway/routes',
+        key: 'routes',
+        icon: 'icon-captive_portal',
+        selectedIcon: 'icon-captive_portal',
+        defaultIcon: 'icon-captive_portal',
+        access: 'canSeeOrgAdmin',
+        component: './model-routes/index'
+      },
+      {
+        name: 'providers',
+        path: '/gateway/providers',
+        key: 'modelProviders',
+        icon: 'icon-extension-outline',
+        selectedIcon: 'icon-extension-filled',
+        defaultIcon: 'icon-extension-outline',
+        access: 'canSeeOrgAdmin',
+        component: './maas-provider/index'
+      },
+      {
+        // The per-request audit list. The Usage page's Tokens tab links here
+        // with its date range; the list lives under Gateway because it is a
+        // gateway concern — what traffic passed through it.
+        name: 'audit',
+        path: '/gateway/audit',
+        key: 'gatewayAudit',
+        icon: 'icon-logs',
+        selectedIcon: 'icon-logs',
+        defaultIcon: 'icon-logs',
+        // The per-request trail names an API key on every row, so it is a
+        // management view; the server refuses anyone else (403).
+        access: 'canSeeOrgAdmin',
+        component: './gateway/audit'
+      },
+      {
+        name: 'mcp',
+        path: '/gateway/mcp',
+        key: 'gatewayMcp',
+        icon: 'icon-connection',
+        selectedIcon: 'icon-connection',
+        defaultIcon: 'icon-connection',
+        access: 'canSeeOrgAdmin',
+        component: './gateway/mcp'
+      },
+      {
+        name: 'plugins',
+        path: '/gateway/plugins',
+        key: 'gatewayPlugins',
+        icon: 'icon-cube',
+        selectedIcon: 'icon-cube',
+        defaultIcon: 'icon-cube',
+        access: 'canSeeOrgAdmin',
+        component: './gateway/plugins'
+      }
+    ]
+  },
+  {
     name: 'models',
     path: '/models',
     key: 'models',
@@ -147,24 +221,13 @@ const baseRoutes = [
         component: './llmodels/detail'
       },
       {
-        name: 'routes',
+        // The page moved to the Gateway group; the old URL stays reachable.
         path: '/models/routes',
-        key: 'routes',
-        icon: 'icon-captive_portal',
-        selectedIcon: 'icon-captive_portal',
-        defaultIcon: 'icon-captive_portal',
-        access: 'canSeeOrgAdmin',
-        component: './model-routes/index'
+        redirect: '/gateway/routes'
       },
       {
-        name: 'providers',
         path: '/models/providers',
-        key: 'modelProviders',
-        icon: 'icon-extension-outline',
-        selectedIcon: 'icon-extension-filled',
-        defaultIcon: 'icon-extension-outline',
-        access: 'canSeeOrgAdmin',
-        component: './maas-provider/index'
+        redirect: '/gateway/providers'
       },
       {
         name: 'benchmark',

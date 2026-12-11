@@ -34,7 +34,16 @@ const BreakdownTabs: React.FC<{
   pageResetKey?: number;
   refreshKey?: number;
   filters: BreakdownFilters;
-}> = ({ filters, dateRange, scope, pageResetKey = 0, refreshKey = 0 }) => {
+  // Rendered at the right end of the tab bar (the link to the audit list).
+  extraContent?: React.ReactNode;
+}> = ({
+  filters,
+  dateRange,
+  scope,
+  pageResetKey = 0,
+  refreshKey = 0,
+  extraContent
+}) => {
   const intl = useIntl();
 
   const extraTabs: BreakdownExtraTab[] =
@@ -120,7 +129,11 @@ const BreakdownTabs: React.FC<{
 
   return (
     <div style={{ marginTop: 16 }}>
-      <Tabs defaultActiveKey="models" items={items} />
+      <Tabs
+        defaultActiveKey="models"
+        items={items}
+        tabBarExtraContent={extraContent ? { right: extraContent } : undefined}
+      />
     </div>
   );
 };

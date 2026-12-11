@@ -57,5 +57,11 @@ export default {
   'menu.gpuService.templates': 'Шаблоны экземпляров',
   'menu.gpuService.storage': 'Хранилище',
   'menu.gpuService.storageTypes': 'Типы хранилищ',
-  'menu.gpuService.publicKeys': 'Открытые ключи SSH'
+  'menu.gpuService.publicKeys': 'Открытые ключи SSH',
+  'menu.gateway': 'Шлюз',
+  'menu.gateway.routes': 'Маршруты',
+  'menu.gateway.providers': 'Провайдеры',
+  'menu.gateway.audit': 'Аудит',
+  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.plugins': 'Плагины'
 };

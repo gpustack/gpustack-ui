@@ -57,5 +57,11 @@ export default {
   'menu.gpuService.templates': '实例模板',
   'menu.gpuService.storage': '存储',
   'menu.gpuService.storageTypes': '存储类型',
-  'menu.gpuService.publicKeys': 'SSH 公钥'
+  'menu.gpuService.publicKeys': 'SSH 公钥',
+  'menu.gateway': '网关',
+  'menu.gateway.routes': '路由',
+  'menu.gateway.providers': '服务商',
+  'menu.gateway.audit': '审计',
+  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.plugins': '插件'
 };

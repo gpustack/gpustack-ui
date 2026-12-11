@@ -9,6 +9,7 @@ import FilterBar from '../components/filter-bar';
 import useExportTable from '../hooks/use-export-table';
 import { useUsageFilters } from '../hooks/use-usage-filters';
 import useQueryUsageMetaData from '../services/use-query-meta-data';
+import AuditLink from './components/audit-link';
 import BreakdownTabs from './components/breakdown-tabs';
 
 type DateType = 'date' | 'week' | 'month' | 'quarter' | 'year';
@@ -235,6 +236,13 @@ const TokenTab: React.FC = () => {
         scope={commonFilters.scope}
         pageResetKey={breakdownPageResetKey}
         refreshKey={breakdownRefreshKey}
+        extraContent={
+          <AuditLink
+            filters={filters}
+            dateRange={breakdownDateRange}
+            scope={commonFilters.scope}
+          />
+        }
       ></BreakdownTabs>
       <ExportData
         metaData={metaData}

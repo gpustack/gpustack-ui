@@ -1,0 +1,200 @@
+// --- Filter bar layout ---
+// A block, not a row with an actions button beside it: the grid spans the
+// full width and the actions are a grid item. The wrapper class is the one
+// every Usage filter bar uses; this grid is what the audit bar lays out on
+// top of it, so the other bars' flex row is left alone.
+//
+// A seven-column grid, one column per select, with an auto-width column at
+// the end for the actions. The date range's column is fixed: two dates and
+// their separator need about 215px to show whole (a share of the row width
+// cuts them at every size but the widest), and the same 240px the other
+// filter bars give it. The rest share what is left equally. The text filters
+// take the second row on the same columns, each spanning the columns of the
+// selects above it, so every edge in the second row lines up with one in the
+// first.
+.filters {
+  display: grid;
+  grid-template-columns: 240px repeat(6, minmax(0, 1fr)) auto;
+  gap: 8px;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+// Two grid columns wide: the second-row inputs under a pair of selects.
+.span2 {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+// The method select and the URI input share the two columns the URI used to
+// have alone: the method is a short fixed share and the URI keeps the rest,
+// so only the URI gets narrower and the row's edges stay put.
+.methodAndUri {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+// The SealTable header wraps a column's title in a block that hugs its
+// content, and does not forward ``onHeaderCell``. A title laid out across
+// the full column width (the source column's "route ... model / provider")
+// marks itself with this class so the wrapper around it can be made to fill
+// the cell instead.
+.table-header:has(.auditSourceTitle) > div {
+  flex: 1;
+  min-width: 0;
+}
+
+// --- Filter bar: the caller cascader ---
+// core-ui wraps the Cascader in a select wrapper sized for antd's "large"
+// (54px); the bar's other controls are 40px, so the wrapper is pinned to
+// match and the dropdown is placed from the right edge.
+.auditCallerField > div,
+.auditCallerField [class*='seal-select-wrapper'] {
+  height: 40px;
+}
+
+// antd gives every cascader column a fixed height (240px) whatever it
+// holds; with one user and one key the rest of the panel is blank and reads
+// as though something were covering its lower half. Size it to the items
+// instead, with a ceiling for long lists. The dropdown's own class is part
+// of the selector to out-rank antd's rule of the same shape.
+.ant-cascader-dropdown.auditCallerCascader .ant-cascader-menu {
+  height: auto;
+  max-height: 320px;
+}
+
+// core-ui squares the cascader field off at the bottom while its dropdown
+// is open — bottom border and corners removed, a split line drawn instead —
+// for a popup that attaches flush beneath it. This bar's popup floats to
+// the body with a gap, so the field keeps its outline while open. The
+// properties core-ui marks ``!important`` are answered in kind.
+.auditCallerField
+  .seal-select-wrapper.dropdown-visible
+  .__wrapper__
+  .ant-cascader.ant-select.ant-select-outlined {
+  border-radius: 4px;
+  border-bottom: 1px solid var(--ant-input-active-border-color) !important;
+
+  &::before {
+    display: none;
+  }
+}
+
+// --- Token cell: numbers with a stacked share bar ---
+// The three token counts share one bar under the numbers, so the shape of
+// a request (long prompt, heavy cache, long answer) is seen without reading.
+// Colours are antd preset hues, the cool set the usage charts use: input
+// the brand blue, cached purple (where the input came from), output green
+// (what the request produced). Deliberately no
+// orange or red — those are reserved for warnings and failures on this
+// page, and a long answer is not a failure. The counts above the bar wear
+// the same three hues, one palette step darker than the bar so they hold
+// up as text; the dark theme takes the lighter step, as antd does for its
+// own preset-coloured text.
+// A segment with a share too small to
+// draw still gets two pixels, or the reader cannot tell it from zero.
+.auditTokenCell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  // Fill the cell: the bar is the point of this cell and its length is the
+  // cell's width, not the width of the numbers above it.
+  width: 100%;
+  min-width: 0;
+
+  .numbers {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    // The counts in their bar segments' colours, one step darker than the
+    // bar so they hold up as text: the ``-text`` tokens are what antd itself
+    // uses for coloured text.
+    .in {
+      color: var(--ant-color-primary-text);
+    }
+
+    .cached {
+      color: var(--ant-purple-7);
+    }
+
+    .out {
+      color: var(--ant-color-success-text);
+    }
+
+    .separator {
+      color: var(--ant-color-text-quaternary);
+      font-size: 11px;
+    }
+
+    // The parentheses and the slash are punctuation, not data: dim, so the
+    // three coloured counts are what the eye lands on. The parenthesis hugs
+    // the count it qualifies.
+    .paren {
+      color: var(--ant-color-text-quaternary);
+      margin-left: -4px;
+    }
+  }
+
+  .bar {
+    display: flex;
+    width: 100%;
+    height: 5px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--ant-color-fill-tertiary);
+
+    .segment {
+      height: 100%;
+      min-width: 2px;
+
+      &.in {
+        background: var(--ant-color-primary);
+      }
+
+      &.cached {
+        background: var(--ant-purple-5);
+      }
+
+      &.out {
+        background: var(--ant-color-success);
+      }
+    }
+  }
+}
+
+// A tag in the Tags column that applies the tag filter on click, in the
+// worker table's label hover: the brand colour, so it reads as a link and
+// not as plain text.
+.auditTagLabel {
+  cursor: pointer;
+  border-radius: 4px;
+  transition:
+    background-color 150ms,
+    color 150ms;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--ant-color-primary-text);
+    background-color: var(--ant-color-primary-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+// The purple palette does not shift with the theme; in the dark theme the
+// dark text step would sink into the background, so the count takes the
+// bar's own step instead.
+html[data-theme='realDark'] .auditTokenCell .numbers .cached {
+  color: var(--ant-purple-5);
+}

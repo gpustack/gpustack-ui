@@ -24,6 +24,7 @@ import { Tabs, TabsProps } from 'antd';
 import React, { useMemo, useState } from 'react';
 import ResourceEvents from './events-tab';
 import GpuInstancesTab from './instances-tab';
+import RequestsTab from './requests-tab';
 import StorageTab from './storage-tab';
 import SummaryTab from './summary-tab';
 import TokenTab from './token-tab';
@@ -37,6 +38,8 @@ const Usage: React.FC = () => {
   const items: TabsProps['items'] = useMemo(() => {
     type AccessTab = NonNullable<TabsProps['items']>[number] & {
       access?: string;
+      // Shown to everyone the named access is false for.
+      hideFor?: string;
     };
     const tabs: AccessTab[] = [
       {
@@ -49,6 +52,15 @@ const Usage: React.FC = () => {
         key: 'tokens',
         label: intl.formatMessage({ id: 'usage.tabs.tokens' }),
         children: <TokenTab />
+      },
+      {
+        key: 'requests',
+        label: intl.formatMessage({ id: 'usage.tabs.requests' }),
+        // Whoever can see an Org's usage has Gateway > Audit for this, with
+        // the serving side beside each request. The tab is for everyone
+        // else: their own requests, and only those.
+        hideFor: 'canSeeOrgAdmin',
+        children: <RequestsTab />
       },
       {
         key: 'gpu-instances',
@@ -70,10 +82,13 @@ const Usage: React.FC = () => {
       }
     ];
     return tabs.filter((item) => {
+      if (item.hideFor && (access as Record<string, boolean>)[item.hideFor]) {
+        return false;
+      }
       if (!item.access) return true;
       return (access as Record<string, boolean>)[item.access];
     });
-  }, [intl, access.canSeeGpuService]);
+  }, [intl, access.canSeeGpuService, access.canSeeOrgAdmin]);
 
   // A lone tab is rendered on its own — a single-item tab bar is chrome
   // that says nothing.

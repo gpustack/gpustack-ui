@@ -27,7 +27,7 @@ const parseStreamEvent = (frame: string) => {
   const payload = data.join('\n').trim();
   if (!payload || payload === '[DONE]') return;
   const parsed = tryParseJSON(payload);
-  if (parsed === undefined) return;
+  if (parsed === undefined) return isError ? { error: payload } : undefined;
   return isError ? { error: parsed } : parsed;
 };
 
@@ -200,13 +200,14 @@ export const readStreamData = async (
           // Some runners omit the final blank line on their last data event.
           else if (!jsonBody) queueFrame(buffer);
         }
+        throttledFlush.cancel();
+        flush();
         break;
       }
       if (pending.length) throttledFlush();
     }
   } finally {
     throttledFlush.cancel();
-    flush();
   }
 };
 

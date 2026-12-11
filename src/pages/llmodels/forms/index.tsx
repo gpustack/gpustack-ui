@@ -65,6 +65,7 @@ import {
   requiresPDBinding
 } from '../utils/pd-write-intent';
 import AdvanceConfig from './advance-config';
+import type { BackendSwitchBaseline } from './backend-switch-confirm';
 import BasicForm from './basic';
 import PDDeploymentPreview, {
   type PDPlanReview
@@ -127,6 +128,7 @@ interface DataFormProps {
   onSourceChange?: (value: string) => void;
   onOk: (values: FormData) => void;
   onBackendChange?: (value: string) => void;
+  getBackendSwitchBaseline?: () => BackendSwitchBaseline;
   onClusterChange?: (value: number) => void;
   onFinishFailed?: (errorInfo: any) => void;
 }
@@ -157,6 +159,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     clusterList = [],
     clearCacheFormValues,
     onBackendChange,
+    getBackendSwitchBaseline,
     onSourceChange,
     onValuesChange,
     onClusterChange,
@@ -1177,7 +1180,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
          * gets both by doing nothing.
          */
         onValuesChange: handleOnValuesChange,
-        onBackendChange: handleBackendChange
+        onBackendChange: handleBackendChange,
+        getBackendSwitchBaseline
       }}
     >
       <ScrollSpyTabs

@@ -755,3 +755,87 @@ test('closing and quickly reopening drawer invalidates in-flight evaluation and 
     await unmount();
   }
 });
+
+test('DeployModal exposes synced backend_parameters and env baselines across open, model selection, evaluation, and backend switch', async () => {
+  resetHarness({
+    source: 'huggingface',
+    cluster_id: 1,
+    backend: 'vLLM',
+    backend_parameters: [],
+    env: {}
+  });
+  backendOptionsLoader = async () => [
+    {
+      value: 'vLLM',
+      default_backend_param: ['--vllm-default'],
+      default_env: { VLLM_ENV: '1' }
+    },
+    {
+      value: 'SGLang',
+      default_backend_param: ['--sglang-default'],
+      default_env: { SGLANG_ENV: '1' }
+    }
+  ];
+
+  const { unmount } = await mount({
+    title: 'Deploy Baseline Sync',
+    open: true,
+    action: 'create',
+    source: 'huggingface',
+    deploymentType: 'modelList',
+    clusterList: baseClusterList,
+    onOk: empty,
+    onCancel: empty
+  });
+
+  try {
+    assert.deepEqual(childProps.getBackendSwitchBaseline(), {
+      backend_parameters: ['--vllm-default'],
+      env: { VLLM_ENV: '1' }
+    });
+
+    // Scenario 1: selecting a model updates both seeded backend_parameters and env.
+    nextEvaluateResult = {
+      compatible: true,
+      default_spec: { backend_parameters: ['--max-model-len=40960'] }
+    };
+    await act(async () => {
+      await searchModelProps.onSelectModelAfterEvaluate(
+        {
+          name: 'Qwen/Qwen3-8B',
+          isGGUF: false,
+          evaluated: true,
+          evaluateResult: {
+            compatible: true,
+            default_spec: {
+              env: { MODEL_DEFAULT_ENV: 'yes' }
+            }
+          }
+        },
+        true
+      );
+    });
+    assert.deepEqual(childProps.getBackendSwitchBaseline(), {
+      backend_parameters: ['--max-model-len=40960'],
+      env: { MODEL_DEFAULT_ENV: 'yes' }
+    });
+
+    // Scenario 2: after confirming a backend switch, baseline resets to the new backend defaults + new eval defaults.
+    nextEvaluateResult = {
+      compatible: true,
+      default_spec: { backend_parameters: ['--context-length=65536'] }
+    };
+    store.backend = 'SGLang';
+    store.backend_parameters = ['--sglang-default'];
+    store.env = { SGLANG_ENV: '1' };
+    await act(async () => {
+      await childProps.onBackendChange('SGLang');
+    });
+    assert.deepEqual(childProps.getBackendSwitchBaseline(), {
+      backend_parameters: ['--sglang-default', '--context-length=65536'],
+      env: { SGLANG_ENV: '1' }
+    });
+  } finally {
+    await unmount();
+  }
+});

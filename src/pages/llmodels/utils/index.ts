@@ -5,12 +5,10 @@ import { backendOptionsMap } from '../constants/backend-parameters';
 
 // generate the gpu_selector field for form initial values, when eidting a model
 export const generateGPUSelector = (data: any, gpuOptions: any[]) => {
-  const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []);
+  const gpu_ids = data?.gpu_selector?.gpu_ids;
   if (!gpu_ids?.length) {
     return {
-      gpu_selector: data.gpu_selector?.gpus_per_replica
-        ? data.gpu_selector
-        : null
+      gpu_selector: null
     };
   }
 
@@ -88,13 +86,11 @@ export const generateGPUIds = (data: FormData) => {
     };
   }
 
-  const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []);
+  const gpu_ids = data?.gpu_selector?.gpu_ids;
 
   if (!gpu_ids?.length) {
     return {
-      gpu_selector: data.gpu_selector?.gpus_per_replica
-        ? data.gpu_selector
-        : null,
+      gpu_selector: null,
       gpu_type_selector: null
     };
   }

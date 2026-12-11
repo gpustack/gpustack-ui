@@ -158,29 +158,33 @@ export const rolesSpecToForm = (
     roles,
     (role: RoleSpec) => role.name === RoleValueMap.Encoder
   ).map((role: RoleSpec) => {
+    const isVGPU = !!role.gpu_type_selector?.type;
+    const hasGPUIds = !!role.gpu_selector?.gpu_ids?.length;
+    const normalizedRole = hasGPUIds ? role : { ...role, gpu_selector: null };
     const overrides = Object.values(OverrideGroupMap).reduce(
       (acc: Record<string, boolean>, group) => {
         // The cache group has no switch, so its flag is never read back; keep
         // it out rather than seeding a control that does not exist.
         if (group !== OverrideGroupMap.Cache) {
-          acc[group] = isGroupOverridden(role, group);
+          acc[group] = isGroupOverridden(normalizedRole, group);
         }
         return acc;
       },
       {}
     );
 
-    const isVGPU = !!role.gpu_type_selector?.type;
-    const hasGPUSelection = isVGPU || !!role.gpu_selector;
+    const hasGPUSelection = isVGPU || hasGPUIds;
     const defaults = cpuRoleDefaults(role.name);
-    const gpuSelector = gpuOptions?.length
-      ? {
-          ...generateGPUSelector(role, gpuOptions).gpu_selector,
-          // `generateGPUSelector` only rebuilds the ids; keep the replica
-          // width beside them or an edit would silently drop it.
-          gpus_per_replica: role.gpu_selector?.gpus_per_replica ?? null
-        }
-      : role.gpu_selector;
+    const gpuSelector = hasGPUIds
+      ? gpuOptions?.length
+        ? {
+            ...generateGPUSelector(role, gpuOptions).gpu_selector,
+            // `generateGPUSelector` only rebuilds the ids; keep the replica
+            // width beside them or an edit would silently drop it.
+            gpus_per_replica: role.gpu_selector?.gpus_per_replica ?? null
+          }
+        : role.gpu_selector
+      : null;
 
     return {
       ...role,
@@ -188,9 +192,7 @@ export const rolesSpecToForm = (
         backend_parameters: flagLines(role.backend_parameters)
       }),
       env_mode: role.env_mode ?? (role.env == null ? 'merge' : 'replace'),
-      gpu_selector: role.gpu_selector
-        ? (gpuSelector as any)
-        : role.gpu_selector,
+      gpu_selector: gpuSelector as any,
       overrides,
       // Router resources are role-owned; unchanged defaults are stripped on
       // submit so the deployment continues to follow the server's floor.

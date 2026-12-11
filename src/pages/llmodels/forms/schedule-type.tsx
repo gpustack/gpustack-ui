@@ -85,9 +85,6 @@ const GPUsPerReplicaTips = [
   }
 ];
 
-const hasGPUCount = (value: unknown) =>
-  typeof value === 'number' && Number.isInteger(value) && value > 0;
-
 interface ScheduleTypeFormProps {
   /**
    * Renders the same fields at a nested Form path (e.g. `['roles', 0]`), for a
@@ -209,8 +206,8 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
     onValuesChange?.({}, form.getFieldsValue());
   };
 
-  const handleGpuSelectorChange = (value: any[]) => {
-    if (value.length > 0) {
+  const handleGpuSelectorChange = (value?: any[]) => {
+    if (value?.length) {
       onValuesChange?.({}, form.getFieldsValue());
     } else {
       clearCacheFormValues?.();
@@ -323,22 +320,21 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                 <Form.Item
                   data-field={path('gpu_selector', 'gpu_ids').join('.')}
                   name={path('gpu_selector', 'gpu_ids')}
-                  dependencies={[gpuCountPath]}
                   style={{
                     marginBottom: 16
                   }}
                   rules={[
-                    ({ getFieldValue }) => ({
-                      required: !hasGPUCount(getFieldValue(gpuCountPath)),
+                    {
+                      required: true,
                       message: getRuleMessage(
                         'select',
                         'models.form.gpuselector'
                       )
-                    })
+                    }
                   ]}
                 >
                   <SealCascader
-                    required={!hasGPUCount(GPUsPerReplicas)}
+                    required
                     showSearch
                     expandTrigger="click"
                     multiple={

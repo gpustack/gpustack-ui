@@ -352,6 +352,94 @@ export type UsageDetailsListParams = UsageDetailsFilters & {
   perPage: number;
 };
 
+// --- My requests: a user's own requests over the usage details rows ---
+
+// The caller's own API key a request was made with: never its access key,
+// and not the user it belongs to, who is the caller.
+export interface UsageRequestKey {
+  id: number;
+  name: string | null;
+  deleted: boolean;
+}
+
+// One of the caller's own requests. What a usage-detail row also carries —
+// the deployment, provider and cluster behind the name that was asked for,
+// the consumer tenant, the user, the key's access key — is not in this type
+// on purpose: the server's own type leaves it out, and this mirrors that.
+export interface UsageRequestItem {
+  request_id: string | null;
+  upstream_response_id: string | null;
+  // When the request finished, or when the row was written.
+  time: string;
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
+  // Two values only: 200 succeeded, 500 failed / interrupted.
+  status_code: number;
+  completed: boolean;
+  operation: UsageDetailsOperation | null;
+  request_path: string | null;
+  request_method: string | null;
+  // The attribution headers the caller sent. Empty when there were none.
+  tags: Record<string, string>;
+  // The name the caller addressed: the route's, or the deployment's for a
+  // direct call.
+  model: string;
+  api_key: UsageRequestKey | null;
+  input_tokens: number;
+  input_cached_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  image_count: number;
+  image_pixels: number;
+  ttft_ms: number | null;
+}
+
+export interface UsageRequestsResponse {
+  pagination: {
+    page: number;
+    perPage: number;
+    total: number;
+    totalPage: number;
+  };
+  summary: UsageDetailsSummary;
+  items: UsageRequestItem[];
+}
+
+// Options derived from the caller's own rows in the date range. There is no
+// route, provider, cluster or user to pick from.
+export interface UsageRequestsMeta {
+  api_keys: UsageRequestKey[];
+  // The names the list shows, which is what ``model_name`` matches on.
+  models: string[];
+  status_codes: number[];
+  tags: UsageDetailsTagOption[];
+}
+
+// What a user narrows their own requests with. The server refuses the
+// audit list's other filters (another user, the route, the provider, the
+// cluster) and any unknown parameter, so nothing else may be sent. ``scope``
+// is never sent: the rows are the caller's own, always.
+export type UsageRequestsFilters = {
+  start_date: string;
+  end_date: string;
+  api_key_id?: number;
+  model_name?: string;
+  request_id?: string;
+  operation?: UsageDetailsOperation;
+  request_path?: string;
+  request_method?: string;
+  status?: UsageDetailsStatus;
+  status_code?: number;
+  tag_key?: string;
+  tag_value?: string;
+};
+
+export type UsageRequestsListParams = UsageRequestsFilters & {
+  page: number;
+  perPage: number;
+};
+
 // Structured payload on an over-limit / unsupported-format error, carried in
 // `ErrorResponse.details`. The suggestions are what make the error actionable
 // — "narrow the range" alone is true and useless.

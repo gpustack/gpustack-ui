@@ -23,6 +23,11 @@ export default {
   'usage.filter.granularity.month': '月',
   'usage.tabs.summary': '概要',
   'usage.tabs.tokens': 'Token',
+  'usage.tabs.requests': '自分のリクエスト',
+
+  // --- My requests tab: the requests the caller sent ---
+  'usage.requests.col.apiKey': 'API キー',
+  'usage.requests.col.model': 'モデル',
   'usage.tabs.gpuInstances': 'GPU インスタンス',
   'usage.tabs.storage': 'ストレージ',
   'usage.tabs.resourceEvents': 'リソースイベント',

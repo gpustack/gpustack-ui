@@ -23,6 +23,11 @@ export default {
   'usage.filter.granularity.month': 'Ay',
   'usage.tabs.summary': 'Özet',
   'usage.tabs.tokens': 'Token',
+  'usage.tabs.requests': 'İsteklerim',
+
+  // --- My requests tab: the requests the caller sent ---
+  'usage.requests.col.apiKey': 'API anahtarı',
+  'usage.requests.col.model': 'Model',
   'usage.tabs.gpuInstances': 'GPU Örnekleri',
   'usage.tabs.storage': 'Depolama',
   'usage.tabs.resourceEvents': 'Kaynak Olayları',

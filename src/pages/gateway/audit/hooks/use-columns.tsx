@@ -32,11 +32,11 @@ import dayjs from 'dayjs';
 import React, { useMemo } from 'react';
 import DeletedMark from '../components/deleted-mark';
 
-const SECONDARY_COLOR = 'var(--ant-color-text-description)';
+export const SECONDARY_COLOR = 'var(--ant-color-text-description)';
 
 // Under a second the millisecond count is the readable form; above it, a
 // two-decimal second count stops a 6-digit "123456 ms" from needing parsing.
-const formatMs = (ms: number | null | undefined): string => {
+export const formatMs = (ms: number | null | undefined): string => {
   if (ms == null) return '-';
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
 };
@@ -147,7 +147,7 @@ const tagEntries = (tags?: Record<string, string> | null): [string, string][] =>
     .sort()
     .map((key) => [key, tags?.[key] ?? '']);
 
-const Text: React.FC<{
+export const Text: React.FC<{
   value: string | null | undefined;
   maxWidth: number;
   secondary?: boolean;
@@ -163,7 +163,7 @@ const Text: React.FC<{
 // A referenced entity (route / api key / user / organization): the row's own
 // name snapshot, dimmed and tagged "Deleted·#id" once the entity is gone —
 // the convention every Usage table shares.
-const EntityText: React.FC<{
+export const EntityText: React.FC<{
   entity: UsageDetailsEntity | null;
   maxWidth: number;
   secondary?: boolean;
@@ -189,6 +189,16 @@ const EntityText: React.FC<{
   );
 };
 
+type TokenUsage = Pick<
+  UsageDetailsItem,
+  | 'operation'
+  | 'input_tokens'
+  | 'input_cached_tokens'
+  | 'output_tokens'
+  | 'image_count'
+  | 'image_pixels'
+>;
+
 // Token counts with a stacked share bar, both read the same way:
 // ``input (cached) / output``, where cached is the part of input that hit
 // the cache. The bar splits input into its uncached and
@@ -196,7 +206,7 @@ const EntityText: React.FC<{
 // its segments are the three quantities that actually add up to the request.
 // The tooltip spells the shares out, since a 0.4% segment is a sliver and
 // nothing more.
-const TokenCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
+export const TokenCell: React.FC<{ record: TokenUsage }> = ({ record }) => {
   const intl = useIntl();
   // An image request is metered in the images it produced and the pixels
   // they cover, so those stand in for the token counts — laid out the same
@@ -370,7 +380,7 @@ const CallerCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
   );
 };
 
-const Cell: React.FC<{
+export const Cell: React.FC<{
   primary: React.ReactNode;
   secondary?: React.ReactNode;
 }> = ({ primary, secondary }) => (
@@ -386,7 +396,7 @@ const Cell: React.FC<{
 // A header that says what the cell holds in one short word and explains the
 // arrangement on hover — for cells whose format (``a / b / c``) is compact
 // enough to need a legend but not enough to deserve a long title.
-const InfoTitle: React.FC<{ label: string; tip: string }> = ({
+export const InfoTitle: React.FC<{ label: string; tip: string }> = ({
   label,
   tip
 }) => (

@@ -1,0 +1,38 @@
+// The grid the requests bar lays out on: the date range's column is fixed
+// (two dates and their separator need about 215px to show whole), five
+// selects share what is left, and the actions take a trailing auto-width
+// column. The text filters take the second row on the same columns.
+.filters {
+  display: grid;
+  grid-template-columns: 240px repeat(5, minmax(0, 1fr)) auto;
+  gap: 8px;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+// Two grid columns wide: a second-row input under a pair of selects.
+.span2 {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+// A tag in the Tags column that applies the tag filter on click.
+.tagLabel {
+  cursor: pointer;
+  border-radius: 4px;
+  transition:
+    background-color 150ms,
+    color 150ms;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--ant-color-primary-text);
+    background-color: var(--ant-color-primary-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+  }
+}

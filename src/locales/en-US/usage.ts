@@ -23,6 +23,11 @@ export default {
   'usage.filter.granularity.month': 'Month',
   'usage.tabs.summary': 'Summary',
   'usage.tabs.tokens': 'Tokens',
+  'usage.tabs.requests': 'My Requests',
+
+  // --- My requests tab: the requests the caller sent ---
+  'usage.requests.col.apiKey': 'API Key',
+  'usage.requests.col.model': 'Model',
   'usage.tabs.gpuInstances': 'GPU Instances',
   'usage.tabs.storage': 'Storage',
   'usage.tabs.resourceEvents': 'Resource Events',

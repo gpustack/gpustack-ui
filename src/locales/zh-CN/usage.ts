@@ -23,6 +23,11 @@ export default {
   'usage.filter.granularity.month': '按月',
   'usage.tabs.summary': '总览',
   'usage.tabs.tokens': 'Token',
+  'usage.tabs.requests': '我的请求',
+
+  // --- My requests tab: the requests the caller sent ---
+  'usage.requests.col.apiKey': 'API 密钥',
+  'usage.requests.col.model': '模型',
   'usage.tabs.gpuInstances': 'GPU 实例',
   'usage.tabs.storage': '存储',
   'usage.tabs.resourceEvents': '资源事件',

@@ -17,14 +17,18 @@ test('capacity utilities initialize and preserve bytes after exponentiation is l
     new URL('../artifact-capacity.ts', import.meta.url),
     'utf8'
   );
-  const exported: Record<string, (...args: any[]) => any> = {};
+  const exported: Record<string, any> = {};
   runInNewContext(compile(source), { exports: exported });
-  for (const bytes of [1, 37, 107374182, Number.MAX_SAFE_INTEGER]) {
+  for (const bytes of [1, 7, 37, 107374182, Number.MAX_SAFE_INTEGER]) {
     assert.equal(
       exported.capacityLimitBytes(false, exported.capacityGiBValue(bytes)),
       bytes
     );
   }
+  assert.equal(exported.capacityGiBValue(107374182), '0.1');
+  assert.equal(exported.capacityGiBValue(7), '0.0000000065');
+  assert.equal(exported.MIN_CAPACITY_GIB, '0.000000001');
+  assert.equal(exported.MAX_CAPACITY_GIB, '8388607.999999999');
   assert.equal(exported.capacityLimitBytes(true, null), 0);
   assert.equal(exported.capacityLimitBytes(false, '0.1'), 107374182);
   assert.equal(exported.formatCapacityBytes(1024), '1 KiB');

@@ -104,6 +104,10 @@ test('the real InputNumber keeps invalid visible text unsaveable through blur an
     (button) => button.textContent === 'common.button.save'
   )!;
   assert.ok(input);
+  assert.equal(input.value, '0.000000001');
+  assert.equal(input.getAttribute('aria-valuemin'), '0.000000001');
+  assert.equal(input.getAttribute('aria-valuemax'), '8388607.999999999');
+  assert.equal(input.closest('.ant-input-number-out-of-range'), null);
   assert.equal(save.disabled, false);
   const setter = Object.getOwnPropertyDescriptor(
     dom.window.HTMLInputElement.prototype,
@@ -115,7 +119,14 @@ test('the real InputNumber keeps invalid visible text unsaveable through blur an
       setter.call(input, value);
       input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
-  for (const value of ['-1', 'abc', '8388608', '0']) {
+  for (const value of [
+    '-1',
+    'abc',
+    '0.0000000004',
+    '8388607.9999999996',
+    '8388608',
+    '0'
+  ]) {
     await type(value);
     assert.equal(input.value, value);
     assert.equal(input.getAttribute('aria-invalid'), 'true', value);
@@ -131,6 +142,10 @@ test('the real InputNumber keeps invalid visible text unsaveable through blur an
   }
   await type('');
   assert.equal(save.disabled, true);
+  await type('8388607.999999999');
+  assert.equal(input.getAttribute('aria-invalid'), 'false');
+  assert.equal(input.closest('.ant-input-number-out-of-range'), null);
+  assert.equal(save.disabled, false);
   await type('0.1');
   assert.equal(input.value, '0.1');
   assert.equal(input.getAttribute('aria-invalid'), 'false');

@@ -444,12 +444,252 @@ test('changing the deployment backend in PD edit mode asks before replacing inhe
     assert.equal(onBackendChange.mock.callCount(), 0);
 
     await act(async () =>
+      dialog.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click()
+    );
+    assert.equal(form.getFieldValue('backend'), 'SGLang');
+    assert.equal(onBackendChange.mock.callCount(), 1);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('changing the deployment backend switches silently when settings are empty or whitespace-only, and changing version never confirms', async () => {
+  const root = createRoot(document.getElementById('root')!);
+  const formRef = createRef<FormInstance>();
+  const onBackendChange = mock.fn();
+  const Harness = () => {
+    const [form] = Form.useForm();
+    return createElement(
+      Form,
+      {
+        form,
+        ref: formRef,
+        initialValues: {
+          backend: 'vLLM',
+          backend_version: '0.18.0',
+          backend_parameters: ['   '],
+          env: { '': 'ignored' }
+        }
+      },
+      createElement(
+        FormContext.Provider,
+        {
+          value: {
+            action: 'edit',
+            backendOptions: [],
+            flatBackendOptions: [],
+            onBackendChange,
+            setImageModePicked: empty
+          } as any
+        },
+        createElement(BackendFields)
+      )
+    );
+  };
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    const form = formRef.current!;
+
+    const dialogsBefore = document.querySelectorAll('[role="dialog"]').length;
+    await act(async () =>
+      selectChanges.get('models.form.backendVersion')!('0.19.0', {
+        data: { env: {} }
+      })
+    );
+    assert.equal(
+      document.querySelectorAll('[role="dialog"]').length,
+      dialogsBefore
+    );
+
+    await act(async () =>
+      selectChanges.get('models.form.backend')!('SGLang', {
+        default_env: {}
+      })
+    );
+    assert.equal(
+      document.querySelectorAll('[role="dialog"]').length,
+      dialogsBefore
+    );
+    assert.equal(form.getFieldValue('backend'), 'SGLang');
+    assert.equal(onBackendChange.mock.callCount(), 1);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('create mode without a baseline (catalog) confirms before discarding non-empty parameters or env', async () => {
+  const root = createRoot(document.getElementById('root')!);
+  const formRef = createRef<FormInstance>();
+  const onBackendChange = mock.fn();
+  const initialValues = {
+    backend: 'vLLM',
+    backend_parameters: ['--max-model-len=32768'],
+    env: { CATALOG_ENV: '1' }
+  };
+  const Harness = () => {
+    const [form] = Form.useForm();
+    return createElement(
+      Form,
+      { form, ref: formRef, initialValues },
+      createElement(
+        FormContext.Provider,
+        {
+          value: {
+            action: 'create',
+            formKey: 'catalog',
+            backendOptions: [],
+            flatBackendOptions: [],
+            onBackendChange,
+            setImageModePicked: empty
+          } as any
+        },
+        createElement(BackendFields)
+      )
+    );
+  };
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    const form = formRef.current!;
+
+    await act(async () =>
+      selectChanges.get('models.form.backend')!('SGLang', {
+        default_env: {}
+      })
+    );
+    const dialog = Array.from(document.querySelectorAll('[role="dialog"]')).at(
+      -1
+    )!;
+    assert.match(
+      dialog?.textContent || '',
+      /models\.form\.backendSwitch\.description/
+    );
+    assert.equal(form.getFieldValue('backend'), 'vLLM');
+    assert.deepEqual(
+      form.getFieldValue('backend_parameters'),
+      initialValues.backend_parameters
+    );
+    assert.deepEqual(form.getFieldValue('env'), initialValues.env);
+    assert.equal(onBackendChange.mock.callCount(), 0);
+
+    await act(async () =>
       dialog
+        .querySelector<HTMLButtonElement>('button:not(.ant-btn-primary)')!
+        .click()
+    );
+    assert.equal(form.getFieldValue('backend'), 'vLLM');
+    assert.equal(onBackendChange.mock.callCount(), 0);
+
+    await act(async () =>
+      selectChanges.get('models.form.backend')!('SGLang', {
+        default_env: {}
+      })
+    );
+    const confirmation = Array.from(
+      document.querySelectorAll('[role="dialog"]')
+    ).at(-1)!;
+    await act(async () =>
+      confirmation
         .querySelector<HTMLButtonElement>('button.ant-btn-primary')!
         .click()
     );
     assert.equal(form.getFieldValue('backend'), 'SGLang');
+    assert.deepEqual(form.getFieldValue('env'), {});
     assert.equal(onBackendChange.mock.callCount(), 1);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('create mode with a deploy baseline switches silently for untouched auto-seeded values and confirms after manual edits', async () => {
+  const root = createRoot(document.getElementById('root')!);
+  const formRef = createRef<FormInstance>();
+  const onBackendChange = mock.fn();
+  const baseline = {
+    backend_parameters: ['--max-model-len=131072'],
+    env: { VLLM_DEFAULT: '1' }
+  };
+  const Harness = () => {
+    const [form] = Form.useForm();
+    return createElement(
+      Form,
+      {
+        form,
+        ref: formRef,
+        initialValues: {
+          backend: 'vLLM',
+          backend_parameters: ['--max-model-len=131072'],
+          env: { VLLM_DEFAULT: '1' }
+        }
+      },
+      createElement(
+        FormContext.Provider,
+        {
+          value: {
+            action: 'create',
+            formKey: 'deployment',
+            backendOptions: [],
+            flatBackendOptions: [],
+            onBackendChange,
+            getBackendSwitchBaseline: () => baseline,
+            setImageModePicked: empty
+          } as any
+        },
+        createElement(BackendFields)
+      )
+    );
+  };
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    const form = formRef.current!;
+
+    const dialogsBefore = document.querySelectorAll('[role="dialog"]').length;
+    await act(async () =>
+      selectChanges.get('models.form.backend')!('SGLang', {
+        default_env: { SGLANG_DEFAULT: '1' }
+      })
+    );
+    assert.equal(
+      document.querySelectorAll('[role="dialog"]').length,
+      dialogsBefore
+    );
+    assert.equal(form.getFieldValue('backend'), 'SGLang');
+    assert.equal(onBackendChange.mock.callCount(), 1);
+
+    // Simulate deploy modal updating baseline for the new backend, then user editing env.
+    baseline.backend_parameters = ['--context-length=65536'];
+    baseline.env = { SGLANG_DEFAULT: '1' };
+    await act(async () => {
+      form.setFieldsValue({
+        backend_parameters: ['--context-length=65536'],
+        env: { SGLANG_DEFAULT: '1', USER_VAR: 'custom' }
+      });
+    });
+
+    await act(async () =>
+      selectChanges.get('models.form.backend')!('vLLM', {
+        default_env: { VLLM_DEFAULT: '1' }
+      })
+    );
+    const dialog = Array.from(document.querySelectorAll('[role="dialog"]')).at(
+      -1
+    )!;
+    assert.match(
+      dialog?.textContent || '',
+      /models\.form\.backendSwitch\.description/
+    );
+    assert.equal(form.getFieldValue('backend'), 'SGLang');
+    assert.deepEqual(form.getFieldValue('env'), {
+      SGLANG_DEFAULT: '1',
+      USER_VAR: 'custom'
+    });
+    assert.equal(onBackendChange.mock.callCount(), 1);
+
+    await act(async () =>
+      dialog.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click()
+    );
+    assert.equal(form.getFieldValue('backend'), 'vLLM');
+    assert.deepEqual(form.getFieldValue('env'), { VLLM_DEFAULT: '1' });
+    assert.equal(onBackendChange.mock.callCount(), 2);
   } finally {
     await act(async () => root.unmount());
   }

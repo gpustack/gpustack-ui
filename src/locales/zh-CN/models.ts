@@ -498,7 +498,7 @@ export default {
   'models.table.layers': '层',
   'models.form.backendSwitch.title': '更换推理后端？',
   'models.form.backendSwitch.description':
-    '更换推理后端会重置后端参数、自定义镜像和运行命令。环境变量可能被替换为新后端的默认值。',
+    '更换推理后端会重置后端参数、自定义镜像和运行命令。环境变量将被清空或替换为新后端的默认值。',
   'models.form.backend': '后端',
   'models.form.backend_parameters': '后端参数',
   'models.instance.params.configured': '用户配置',

@@ -511,7 +511,7 @@ export default {
   'models.table.layers': 'Layers',
   'models.form.backendSwitch.title': 'Change inference backend?',
   'models.form.backendSwitch.description':
-    'Changing the inference backend resets backend parameters and custom image or command settings. Environment variables may be replaced with the new backend defaults.',
+    'Changing the inference backend resets backend parameters and custom image or command settings. Environment variables will be cleared or replaced with the new backend defaults.',
   'models.form.backend': 'Backend',
   'models.form.backend_parameters': 'Backend Parameters',
   'models.instance.params.configured': 'User Configured',

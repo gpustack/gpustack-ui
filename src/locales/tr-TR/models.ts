@@ -518,7 +518,7 @@ export default {
   'models.table.layers': 'Katmanlar',
   'models.form.backendSwitch.title': 'Çıkarım arka ucu değiştirilsin mi?',
   'models.form.backendSwitch.description':
-    'Arka uç değiştirildiğinde parametreler, özel imaj ve başlatma komutu sıfırlanır. Ortam değişkenleri yeni arka ucun varsayılan değerleriyle değiştirilebilir.',
+    'Arka uç değiştirildiğinde parametreler, özel imaj ve başlatma komutu sıfırlanır. Ortam değişkenleri temizlenir veya yeni arka ucun varsayılan değerleriyle değiştirilir.',
   'models.form.backend': 'Altyapı',
   'models.form.backend_parameters': 'Altyapı Parametreleri',
   'models.instance.params.configured': 'Kullanıcı Tarafından Yapılandırıldı',

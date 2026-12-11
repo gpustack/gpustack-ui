@@ -163,6 +163,7 @@ const AddModal: FC<AddModalProps> = (props) => {
   const userEditedBackendParamsRef = useRef<boolean>(false);
   const seededBackendParamsRef = useRef<string[]>([]);
   const baseBackendParamsRef = useRef<string[]>([]);
+  const seededEnvRef = useRef<Record<string, any>>({});
   const [loading, setLoading] = useState<boolean>(false);
   const [pdEvaluation, setPDEvaluation] = useState<PDEvaluationState | null>(
     null
@@ -385,6 +386,9 @@ const AddModal: FC<AddModalProps> = (props) => {
       if (canApplyAutoParams) {
         seededBackendParamsRef.current = [...nextBackendParams];
       }
+      if (!formValues.env && defaultSpec.env) {
+        seededEnvRef.current = { ...defaultSpec.env };
+      }
       form.current?.applyRuntimeChoice?.(runtimeChoice);
       form.current?.setFieldValue?.('meta', defaultSpec.meta);
     },
@@ -411,6 +415,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       userEditedBackendParamsRef.current = false;
       baseBackendParamsRef.current = [];
       seededBackendParamsRef.current = [];
+      seededEnvRef.current = { ...(modelInfo.env || {}) };
     }
 
     form.current?.setFieldsValue?.({
@@ -489,6 +494,7 @@ const AddModal: FC<AddModalProps> = (props) => {
     userEditedBackendParamsRef.current = false;
     baseBackendParamsRef.current = [...(modelInfo.backend_parameters || [])];
     seededBackendParamsRef.current = [...(modelInfo.backend_parameters || [])];
+    seededEnvRef.current = { ...(modelInfo.env || {}) };
     form.current?.setFieldsValue?.({
       ...defaultFormValues,
       ...modelInfo,
@@ -588,6 +594,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       seededBackendParamsRef.current = [
         ...(newFormValues.backend_parameters || [])
       ];
+      seededEnvRef.current = { ...newFormValues.env };
 
       onClickModel();
     }
@@ -635,13 +642,17 @@ const AddModal: FC<AddModalProps> = (props) => {
     const data = form.current.form.getFieldsValue?.();
     if (!isPDEnabled(data)) {
       const selectedBackend = flatBackendOptionsRef.current?.find(
-        (item: { value: string; default_backend_param?: string[] }) =>
-          item.value === backend
+        (item: {
+          value: string;
+          default_backend_param?: string[];
+          default_env?: Record<string, string>;
+        }) => item.value === backend
       );
       const baseParams = [...(selectedBackend?.default_backend_param || [])];
       userEditedBackendParamsRef.current = false;
       baseBackendParamsRef.current = baseParams;
       seededBackendParamsRef.current = [...baseParams];
+      seededEnvRef.current = { ...(selectedBackend?.default_env || {}) };
     }
 
     const res = handleBackendChangeBefore(data);
@@ -722,6 +733,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       userEditedBackendParamsRef.current = initialParams.length > 0;
       baseBackendParamsRef.current = [];
       seededBackendParamsRef.current = [];
+      seededEnvRef.current = {};
       form.current?.form?.setFieldsValue({
         ...props.initialValues
       });
@@ -754,6 +766,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       userEditedBackendParamsRef.current = false;
       baseBackendParamsRef.current = baseParams;
       seededBackendParamsRef.current = [...baseParams];
+      seededEnvRef.current = { ...(currentDefaultBackend?.default_env || {}) };
 
       form.current?.setFieldsValue?.({
         backend,
@@ -810,6 +823,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       userEditedBackendParamsRef.current = false;
       seededBackendParamsRef.current = [];
       baseBackendParamsRef.current = [];
+      seededEnvRef.current = {};
     }
     return () => {
       openSessionIdRef.current += 1;
@@ -943,6 +957,10 @@ const AddModal: FC<AddModalProps> = (props) => {
                 isGGUF={isGGUF}
                 onFinishFailed={onFinishFailed}
                 onBackendChange={handleBackendChange}
+                getBackendSwitchBaseline={() => ({
+                  backend_parameters: seededBackendParamsRef.current,
+                  env: seededEnvRef.current
+                })}
                 onValuesChange={onValuesChange}
                 clearCacheFormValues={clearCacheFormValues}
               ></DataForm>

@@ -1,5 +1,6 @@
 import { PageActionType } from '@/config/types';
 import React from 'react';
+import type { BackendSwitchBaseline } from '../forms/backend-switch-confirm';
 import { BackendOption, ClusterOption, DeployFormKey, FormData } from './types';
 
 type EmptyObject = Record<never, never>;
@@ -39,6 +40,7 @@ interface FormContextProps {
   setImageModePicked: React.Dispatch<React.SetStateAction<boolean>>;
   onValuesChange?: (changedValues: any, allValues: any) => void;
   onBackendChange: (backend: string, option: any) => void | Promise<void>;
+  getBackendSwitchBaseline?: () => BackendSwitchBaseline;
 }
 
 interface CatalogFormContextProps {

@@ -521,7 +521,7 @@ export default {
   'models.table.layers': 'レイヤー',
   'models.form.backendSwitch.title': '推論バックエンドを変更しますか？',
   'models.form.backendSwitch.description':
-    '推論バックエンドを変更すると、バックエンドパラメーターやカスタムイメージ、起動コマンドがリセットされます。環境変数が新しいバックエンドの既定値に置き換わる場合があります。',
+    '推論バックエンドを変更すると、バックエンドパラメーターやカスタムイメージ、起動コマンドがリセットされます。環境変数はクリアされるか、新しいバックエンドの既定値に置き換えられます。',
   'models.form.backend': 'バックエンド',
   'models.form.backend_parameters': 'バックエンドパラメータ',
   'models.instance.params.configured': 'ユーザー設定',

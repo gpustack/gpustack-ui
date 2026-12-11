@@ -1,4 +1,3 @@
-import { PageAction } from '@/config';
 import { isCustomSourceType } from '@/pages/_components/source-config/config';
 import {
   CaretDownOutlined,
@@ -29,7 +28,7 @@ import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useCompareEnvs from '../hooks/use-compare-envs';
-import { hasAffectedRoleBackendSettings } from '../utils/pd-role-backends';
+import { shouldConfirmBackendSwitch } from './backend-switch-confirm';
 import EnvsOverridePopover from './envs-override-popover';
 import { findBackendOption } from './find-backend-option';
 
@@ -96,12 +95,11 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
   const form = Form.useFormInstance();
   const [modal, modalContext] = Modal.useModal();
   const {
-    action,
-    initialValues,
     onValuesChange,
     backendOptions,
     flatBackendOptions = [],
     onBackendChange,
+    getBackendSwitchBaseline,
     imageModePicked: modelImageModePicked,
     setImageModePicked: setModelImageModePicked
   } = useFormContext();
@@ -383,17 +381,17 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
   };
 
   const requiresBackendConfirmation = (value?: string | null) =>
-    !namePrefix &&
-    action === PageAction.EDIT &&
-    !!value &&
-    value !== form.getFieldValue('backend') &&
-    !!(
-      form.getFieldValue('backend_parameters')?.length ||
-      Object.keys(form.getFieldValue('env') || {}).length ||
-      form.getFieldValue('image_name') ||
-      form.getFieldValue('run_command') ||
-      hasAffectedRoleBackendSettings(form.getFieldValue('roles'))
-    );
+    shouldConfirmBackendSwitch({
+      isRoleScoped: Boolean(namePrefix),
+      currentBackend: form.getFieldValue('backend'),
+      nextBackend: value,
+      backendParameters: form.getFieldValue('backend_parameters'),
+      env: form.getFieldValue('env'),
+      imageName: form.getFieldValue('image_name'),
+      runCommand: form.getFieldValue('run_command'),
+      roles: form.getFieldValue('roles'),
+      baseline: getBackendSwitchBaseline?.()
+    });
 
   const handleOnBackendChange = (value: string | null, option?: unknown) => {
     if (!requiresBackendConfirmation(value)) {
@@ -408,7 +406,6 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
       }),
       onOk: async () => {
         await applyBackendChange(value, option);
-        notifyValuesChange({ backend: value });
       }
     });
   };

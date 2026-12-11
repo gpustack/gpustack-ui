@@ -3,14 +3,33 @@ import { ManualGPUModeMap, ScheduleValueMap } from '../config';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 
+const fallbackGpuSelector = (selector: any) => {
+  if (!selector?.gpus_per_replica) {
+    return null;
+  }
+  return {
+    ...(selector.gpu_ids === null ? { gpu_ids: null } : {}),
+    gpus_per_replica: selector.gpus_per_replica
+  };
+};
+
 // generate the gpu_selector field for form initial values, when eidting a model
 export const generateGPUSelector = (data: any, gpuOptions: any[]) => {
-  const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []);
-  if (!gpu_ids?.length) {
+  const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []) || [];
+  const label_selector = _.get(data, 'gpu_selector.label_selector', null);
+  if (!gpu_ids.length) {
+    if (label_selector && Object.keys(label_selector).length > 0) {
+      return {
+        gpu_selector: {
+          label_selector,
+          ...(data?.gpu_selector?.gpus_per_replica
+            ? { gpus_per_replica: data.gpu_selector.gpus_per_replica }
+            : {})
+        }
+      };
+    }
     return {
-      gpu_selector: data.gpu_selector?.gpus_per_replica
-        ? data.gpu_selector
-        : null
+      gpu_selector: fallbackGpuSelector(data.gpu_selector)
     };
   }
 
@@ -88,13 +107,27 @@ export const generateGPUIds = (data: FormData) => {
     };
   }
 
-  const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []);
+  const gpu_ids = _.get(data, 'gpu_selector.gpu_ids', []) || [];
+  const label_selector = _.get(data, 'gpu_selector.label_selector', null);
 
-  if (!gpu_ids?.length) {
+  if (!gpu_ids.length) {
+    if (
+      data.scheduleType !== ScheduleValueMap.Manual &&
+      label_selector &&
+      Object.keys(label_selector).length > 0
+    ) {
+      return {
+        gpu_selector: {
+          label_selector,
+          ...(data.gpu_selector?.gpus_per_replica
+            ? { gpus_per_replica: data.gpu_selector.gpus_per_replica }
+            : {})
+        },
+        gpu_type_selector: null
+      };
+    }
     return {
-      gpu_selector: data.gpu_selector?.gpus_per_replica
-        ? data.gpu_selector
-        : null,
+      gpu_selector: fallbackGpuSelector(data.gpu_selector),
       gpu_type_selector: null
     };
   }

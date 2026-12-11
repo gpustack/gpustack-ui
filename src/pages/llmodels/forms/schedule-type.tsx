@@ -105,6 +105,7 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
     action,
     gpuOptions,
     workerLabelOptions,
+    gpuLabelOptions,
     clearCacheFormValues,
     initialValues,
     clusterList
@@ -217,23 +218,34 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
     }
   };
 
-  const onSelectorChange = (field: string, allowEmpty?: boolean) => {
-    const workerSelector = form.getFieldValue(path(field));
-    // check if all keys have values
-    const hasEmptyValue = _.some(_.keys(workerSelector), (k: string) => {
-      return !workerSelector[k];
+  const onSelectorChange = (
+    fieldPath: (string | number)[],
+    allowEmpty?: boolean
+  ) => {
+    const selector = form.getFieldValue(fieldPath);
+    // Skip evaluation while any key is empty, contains '=', or lacks a value.
+    const hasInvalidEntry = _.some(_.keys(selector), (k: string) => {
+      return !k || k.includes('=') || !selector[k];
     });
-    if (!hasEmptyValue || allowEmpty) {
+    if (!hasInvalidEntry || allowEmpty) {
       onValuesChange?.({}, form.getFieldsValue());
     }
   };
 
   const handleSelectorOnBlur = () => {
-    onSelectorChange('worker_selector');
+    onSelectorChange(path('worker_selector'));
   };
 
   const handleDeleteWorkerSelector = (index: number) => {
     onValuesChange?.({}, form.getFieldsValue());
+  };
+
+  const handleGpuLabelSelectorOnBlur = () => {
+    onSelectorChange(path('gpu_selector', 'label_selector'));
+  };
+
+  const handleDeleteGpuLabelSelector = () => {
+    onSelectorChange(path('gpu_selector', 'label_selector'));
   };
 
   return (
@@ -502,6 +514,63 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
               ></LabelSelector>
             </Form.Item>
           </LabelSelectorProvider>
+          <LabelSelectorProvider value={{ options: gpuLabelOptions || [] }}>
+            <Form.Item<FormData>
+              name={path('gpu_selector', 'label_selector')}
+              rules={[
+                () => ({
+                  validator(rule, value) {
+                    if (
+                      scheduleType === ScheduleValueMap.Auto &&
+                      _.keys(value).length > 0
+                    ) {
+                      if (
+                        _.some(
+                          _.keys(value),
+                          (k: string) => !k || k.includes('=') || !value[k]
+                        )
+                      ) {
+                        return Promise.reject(
+                          intl.formatMessage(
+                            {
+                              id: 'common.validate.value'
+                            },
+                            {
+                              name: intl.formatMessage({
+                                id: 'models.form.selector'
+                              })
+                            }
+                          )
+                        );
+                      }
+                    }
+                    return Promise.resolve();
+                  }
+                })
+              ]}
+            >
+              <LabelSelector
+                isAutoComplete
+                label={intl.formatMessage({
+                  id: 'resources.form.gpuLabelSelector'
+                })}
+                onBlur={handleGpuLabelSelectorOnBlur}
+                onDelete={handleDeleteGpuLabelSelector}
+                description={
+                  <span>
+                    {intl.formatMessage({
+                      id: 'resources.form.gpuLabelSelector.description'
+                    })}
+                  </span>
+                }
+              ></LabelSelector>
+            </Form.Item>
+          </LabelSelectorProvider>
+          <Form.Item
+            name={path('gpu_selector', 'gpus_per_replica')}
+            hidden
+            noStyle
+          />
         </>
       )}
     </>

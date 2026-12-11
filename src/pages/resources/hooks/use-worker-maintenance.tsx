@@ -1,3 +1,4 @@
+import { QuestionCircleOutlined } from '@ant-design/icons';
 import {
   Input as CInput,
   ModalFooter,
@@ -5,7 +6,7 @@ import {
   Textarea as SealTextArea
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Form, message } from 'antd';
+import { Flex, Form, Tooltip, message } from 'antd';
 import React from 'react';
 import { updateWorker } from '../apis';
 import { ListItem } from '../config/types';
@@ -66,7 +67,26 @@ const useWorkerMaintenance = ({ fetchData }: { fetchData: () => void }) => {
 
   const MaintenanceModal = (
     <ScrollerModal
-      title={intl.formatMessage({ id: 'resources.worker.maintenance.title' })}
+      title={
+        <Flex align="center" gap={6}>
+          <span>
+            {intl.formatMessage({ id: 'resources.worker.maintenance.title' })}
+          </span>
+          <Tooltip
+            title={intl.formatMessage({
+              id: 'resources.worker.maintenance.tips'
+            })}
+          >
+            <QuestionCircleOutlined
+              style={{
+                color: 'var(--ant-color-text-tertiary)',
+                fontSize: 14,
+                cursor: 'pointer'
+              }}
+            />
+          </Tooltip>
+        </Flex>
+      }
       open={openStatus.open}
       centered={true}
       onCancel={onCancel}
@@ -113,9 +133,6 @@ const useWorkerMaintenance = ({ fetchData }: { fetchData: () => void }) => {
           <SealTextArea
             label={intl.formatMessage({
               id: 'resources.worker.maintenance.remark'
-            })}
-            description={intl.formatMessage({
-              id: 'resources.worker.maintenance.tips'
             })}
             autoSize={{ minRows: 4, maxRows: 6 }}
           ></SealTextArea>

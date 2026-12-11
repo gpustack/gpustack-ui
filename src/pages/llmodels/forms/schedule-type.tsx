@@ -208,8 +208,8 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
     onValuesChange?.({}, form.getFieldsValue());
   };
 
-  const handleGpuSelectorChange = (value: any[]) => {
-    if (value.length > 0) {
+  const handleGpuSelectorChange = (value?: any[]) => {
+    if (value?.length) {
       onValuesChange?.({}, form.getFieldsValue());
     } else {
       clearCacheFormValues?.();

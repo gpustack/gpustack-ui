@@ -318,10 +318,6 @@ const setWorkerIPArg = (params: any) => {
       ${params.advertisAddress ? `--advertise-address ${params.advertisAddress} \\` : ''}`;
 };
 
-// Mirrored deployment copies Worker device mappings to the inference runner.
-const rdmaDeviceArg =
-  "$(if [ -d /dev/infiniband ]; then printf '%s' --device=/dev/infiniband; fi) \\";
-
 const setImageArgs = (params: any) => {
   return `${params.image} \\
       --server-url ${params.server} \\`;
@@ -339,7 +335,6 @@ const registerWorker = (params: AddWorkerCommandParams) => {
 
   // remove empty enter lines and trailing backslash
   return `${commonArgs}
-      ${kvTransferIfname ? rdmaDeviceArg : ''}
       --runtime ${config.runtime} \\
       ${imageArgs}
       ${setWorkerIPArg(params)}`;

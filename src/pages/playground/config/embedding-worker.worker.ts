@@ -1,5 +1,9 @@
 import _ from 'lodash';
 import { PCA } from 'ml-pca';
+import {
+  formatEmbeddingPointLabel,
+  hasMultimodalContent
+} from '../utils/multimodal-input';
 
 type Point = {
   value: [number, number];
@@ -80,14 +84,14 @@ self.onmessage = (
     }
     const pcadata = pca.predict(dataList, { nComponents: 2 }).to2DArray();
 
-    const input = [
-      ...textList
-        .map((item) => item.content || (item.imgs?.length ? `[image]` : ''))
-        .filter((item) => item),
-      ...fileList
-        .map((item) => item.content || (item.imgs?.length ? `[image]` : ''))
-        .filter((item) => item)
+    const validItems = [
+      ...textList.filter(hasMultimodalContent),
+      ...fileList.filter(hasMultimodalContent)
     ];
+
+    const input = validItems.map((item, idx) =>
+      formatEmbeddingPointLabel(item, idx)
+    );
 
     const list = pcadata.map((item: number[], index: number) => {
       return {

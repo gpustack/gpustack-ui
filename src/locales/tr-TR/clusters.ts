@@ -173,6 +173,8 @@ export default {
     '<span class="bold-text">/usr/local/PPU_SDK</span> dizini mevcut değilse, lütfen T-Head PPU SDK kurulum yoluna işaret eden sembolik bağlantı oluşturun: <span class="bold-text">ln -s /path/to/PPU_SDK /usr/local/PPU_SDK</span>.',
   'clusters.addworker.theadNotes-02':
     'T-Head PPU, cihaz enjeksiyonu için Container Device Interface (CDI) kullanır ve CDI oluşturma için <span class="bold-text">/var/run/cdi</span> dizininin kullanılabilir olmasını gerektirir.',
+  'clusters.addworker.intelNotes':
+    'Intel GPU, cihaz enjeksiyonu için Docker Container Device Interface (CDI) kullanır. Docker üzerinde CDI desteğinin etkin olduğundan ve CDI oluşturma için <span class="bold-text">/var/run/cdi</span> dizininin kullanılabilir olduğundan emin olun.',
   'clusters.addworker.nvidiaNotes':
     'GPUStack\'teki yerleşik çıkarım altyapıları <span class="bold-text">CUDA 12.8+</span> gerektirir. Lütfen NVIDIA sürücü sürümünüzün <span class="bold-text">570</span> veya daha yeni olduğundan emin olun.',
   'clusters.volume.title': 'Birim Bağlamaları',

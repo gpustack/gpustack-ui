@@ -284,7 +284,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
           { id: current.id, cluster_id: clusterId },
           { cancelToken: request.axiosToken.token }
         ),
-        form.current.getBackendOptions({ cluster_id: clusterId }, isCurrent)
+        form.current?.getBackendOptions?.({ cluster_id: clusterId }, isCurrent)
       ]);
       if (!isCurrent() || backendOptions == null) return;
 

@@ -132,7 +132,8 @@ export async function queryBenchmarkList(
 export const exportBenchmarkConfigs = (ids: React.Key[]) =>
   request<BenchmarkConfig[]>(`${BENCHMARKS_API}/export-config`, {
     method: 'POST',
-    data: ids
+    data: ids,
+    skipErrorHandler: true
   });
 
 export const importBenchmark = (data: BenchmarkConfig) =>

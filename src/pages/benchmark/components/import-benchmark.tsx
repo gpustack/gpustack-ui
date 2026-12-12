@@ -133,9 +133,9 @@ export default function ImportBenchmark({
           {configs.length > 1 && (
             <Select
               label={intl.formatMessage({ id: 'benchmark.import.select' })}
-              options={configs.map((config, value) => ({
+              options={configs.map((config, configIndex) => ({
                 label: config.name,
-                value
+                value: configIndex
               }))}
               value={index}
               onChange={setIndex}

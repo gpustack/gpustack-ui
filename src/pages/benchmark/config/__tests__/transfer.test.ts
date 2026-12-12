@@ -27,12 +27,28 @@ test('a JSON object or array keeps the workload intact', () => {
   }
 });
 
+test('missing and null target modes default to instance without changing routes', () => {
+  const configs = parseBenchmarkConfigs(
+    JSON.stringify([
+      { ...config, target_mode: undefined },
+      { ...config, target_mode: null },
+      { ...config, target_mode: 'route' }
+    ])
+  );
+  assert.deepEqual(
+    configs.map((item) => item.target_mode),
+    ['model_instance', 'model_instance', 'route']
+  );
+});
+
 test('rejects result exports, partial batches and files with embedded targets', () => {
   for (const value of [
     { benchmarks: [config] },
     [],
     [config, null],
     Array(21).fill(config),
+    { ...config, target_mode: '' },
+    { ...config, target_mode: 'unknown' },
     { ...config, snapshot: {} },
     { ...config, model_id: 1 },
     { ...config, target: { model_id: 1 } },

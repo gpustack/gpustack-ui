@@ -89,6 +89,21 @@ export interface GPUSnapshot {
   core_total: number;
 }
 
+export interface BenchmarkConfig {
+  name: string;
+  description?: string;
+  dataset_name: string;
+  profile?: string;
+  target_mode?: string;
+  source?: {
+    model_name?: string;
+    model_instance_name?: string;
+    route_name?: string;
+  };
+  // Workload fields pass through to the server without form conversions.
+  [key: string]: unknown;
+}
+
 export interface FormData {
   name: string;
   profile: string;

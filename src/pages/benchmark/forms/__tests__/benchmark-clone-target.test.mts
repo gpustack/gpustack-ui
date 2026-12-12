@@ -1365,3 +1365,71 @@ test('image dataset on a text-only model blocks submission without duplicating t
     await view.unmount();
   }
 });
+
+test('import requires an explicit destination even with one model or one route', async () => {
+  const { default: FormContext } = await import('../../config/form-context.ts');
+  const { default: BasicFields } = await import('../basic.tsx');
+  models = [plainModel];
+  members = new Map([[plainModel.id, instances(plainModel)]]);
+  routes = [
+    {
+      id: 1,
+      route_name: 'only-route',
+      model_id: plainModel.id,
+      state: 'active',
+      weight: 100
+    }
+  ];
+  fetchModels = async () => clone(models);
+  fetchRoutes = async () => clone(routes);
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  try {
+    await act(async () =>
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(
+            FormContext.Provider,
+            {
+              value: {
+                action: 'create',
+                open: true,
+                requireExplicitTarget: true,
+                profilesOptions: [],
+                datasetList: [],
+                groupKeys: [],
+                onGroupChange() {}
+              }
+            },
+            createElement(
+              Form,
+              { initialValues: { target_mode: 'model_instance' } },
+              createElement(BasicFields)
+            )
+          )
+        )
+      )
+    );
+    await act(async () => form.setFieldValue('cluster_id', 1));
+    await act(async () => expectEmptyTarget());
+    const picker = selectors.get('benchmark.form.target');
+    assert.equal(picker.options.length, 1);
+    await act(async () =>
+      selectors.get('benchmark.form.targetMode').onChange('route')
+    );
+    const routePicker = selectors.get('benchmark.form.target.route');
+    assert.equal(routePicker.options.length, 1);
+    assert.ok(!form.getFieldValue('route_name'));
+    assert.ok(!form.getFieldValue('model_id'));
+    await act(async () =>
+      routePicker.onChange('only-route', routePicker.options[0])
+    );
+    assert.equal(form.getFieldValue('model_id'), plainModel.id);
+    await act(async () => form.setFieldValue('cluster_id', 2));
+    assert.ok(!form.getFieldValue('route_name'));
+    assert.ok(!form.getFieldValue('model_id'));
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

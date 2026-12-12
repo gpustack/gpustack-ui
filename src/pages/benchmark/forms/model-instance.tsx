@@ -107,7 +107,8 @@ const ModelInstanceForm: React.FC = () => {
   // painting dark text on a light background.
   const { message } = App.useApp();
   const { getRuleMessage } = useAppUtils();
-  const { action, open, currentData, applyAutoName } = useFormContext();
+  const { action, open, currentData, applyAutoName, requireExplicitTarget } =
+    useFormContext();
   const clusterId = Form.useWatch('cluster_id', form);
   const initializationVersion = React.useRef(0);
   const previousClusterId = React.useRef<number>();
@@ -307,7 +308,7 @@ const ModelInstanceForm: React.FC = () => {
       setModelList(models);
       const options = await loadRoutes(models, isCurrent);
       if (!isCurrent()) return;
-      if (options.length === 1) {
+      if (!requireExplicitTarget && options.length === 1) {
         handleRouteChange(options[0].value, options[0]);
       }
       return;
@@ -431,6 +432,15 @@ const ModelInstanceForm: React.FC = () => {
     if (!isCurrent()) return;
     const modelOptions = buildModelOptions(list);
     setModelList(modelOptions);
+
+    // Imported names are references to another server. Even a single local
+    // model or route must be chosen deliberately before sending load to it.
+    if (requireExplicitTarget) {
+      if (mode === TargetModeValueMap.Route) {
+        await loadRoutes(modelOptions, isCurrent);
+      }
+      return;
+    }
 
     if (mode === TargetModeValueMap.Route) {
       const routes = await loadRoutes(modelOptions, isCurrent);

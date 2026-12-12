@@ -2,7 +2,7 @@ import { GPUSTACK_API_BASE_URL } from '@/config/settings';
 import { downloadFile } from '@/utils/download-stream';
 import { message } from 'antd';
 import dayjs from 'dayjs';
-import { EXPORT_BENCHMARK_LIST } from '../apis';
+import { EXPORT_BENCHMARK_LIST, exportBenchmarkConfigs } from '../apis';
 
 const matchFilename = (disposition: string | null): string | undefined => {
   if (!disposition) return '';
@@ -41,7 +41,19 @@ export function useExportBenchmark() {
     }
   };
 
+  const exportConfig = async (ids: React.Key[], name?: string) => {
+    const configs = await exportBenchmarkConfigs(ids);
+    const date = dayjs().format('YYYYMMDD_HHmmss');
+    downloadFile(
+      new Blob([JSON.stringify(configs, null, 2)], {
+        type: 'application/json'
+      }),
+      `${name || 'benchmark'}_config_${date}.json`
+    );
+  };
+
   return {
+    exportConfig,
     exportData
   };
 }

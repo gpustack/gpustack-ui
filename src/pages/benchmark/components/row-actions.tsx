@@ -38,6 +38,11 @@ const actionList = [
     status: [BenchmarkStatusValueMap.QUEUED, BenchmarkStatusValueMap.Running]
   },
   {
+    key: 'export-config',
+    label: 'benchmark.table.export.config',
+    icon: <IconFont type="icon-export" />
+  },
+  {
     key: 'export',
     label: 'benchmark.table.export.results',
     status: [BenchmarkStatusValueMap.Completed],

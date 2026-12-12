@@ -640,6 +640,13 @@ export default {
   'benchmark.env.runtimeVersion': 'Runtime Version',
   'benchmark.env.driverVersion': 'Driver Version',
   'benchmark.env.cpuCounts': 'CPU Cores',
+  'benchmark.table.export.config': 'Export Config',
+  'benchmark.button.import': 'Import Config',
+  'benchmark.import.select': 'Choose a configuration',
+  'benchmark.import.invalid':
+    'Select a benchmark configuration JSON file exported by GPUStack.',
+  'benchmark.import.review':
+    'Review the workload and environment variables before starting a run. Choose a target on this server.',
   'benchmark.table.export.results': 'Export Results',
   'benchmark.form.nonLlmModel.tips':
     'Benchmarking currently only supports LLM models',

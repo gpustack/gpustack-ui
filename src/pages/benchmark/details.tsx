@@ -49,7 +49,7 @@ const Details: React.FC = () => {
   const { openViewLogsModal, closeViewLogsModal, openViewLogsModalStatus } =
     useViewLogs();
   const { handleStopBenchmark } = useStopBenchmark();
-  const { exportData } = useExportBenchmark();
+  const { exportData, exportConfig } = useExportBenchmark();
   const { cloneBenchmarkOnList } = useCloneBenchmark();
   const [searchParams] = useSearchParams();
   const id = searchParams.get('id');
@@ -172,6 +172,8 @@ const Details: React.FC = () => {
       openViewLogsModal(row);
     } else if (val === 'stop') {
       handleStopBenchmark(row.id);
+    } else if (val === 'export-config') {
+      exportConfig([row.id], row.name);
     } else if (val === 'export') {
       exportData([row.id], row.name);
     }

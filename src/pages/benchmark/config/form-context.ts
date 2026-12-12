@@ -5,6 +5,7 @@ import { BenchmarkListItem } from './types';
 interface FormContextProps {
   action: PageActionType;
   open?: boolean;
+  requireExplicitTarget?: boolean;
   clusterList?: Global.BaseOption<number>[];
   modelList?: Global.BaseOption<number>[];
   profilesOptions: Global.BaseOption<string>[];

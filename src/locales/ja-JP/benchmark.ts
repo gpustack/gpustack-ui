@@ -631,6 +631,13 @@ export default {
   'benchmark.env.runtimeVersion': 'ランタイムのバージョン',
   'benchmark.env.driverVersion': 'ドライバーのバージョン',
   'benchmark.env.cpuCounts': 'CPU コア数',
+  'benchmark.table.export.config': '設定をエクスポート',
+  'benchmark.button.import': '設定をインポート',
+  'benchmark.import.select': '設定を選択',
+  'benchmark.import.invalid':
+    'GPUStack からエクスポートしたベンチマーク設定の JSON ファイルを選択してください。',
+  'benchmark.import.review':
+    '実行前に負荷設定と環境変数を確認し、このサーバーで対象を選択してください。',
   'benchmark.table.export.results': '結果をエクスポート',
   'benchmark.form.nonLlmModel.tips':
     '現在、ベンチマークは LLM モデルのみ対応しています',

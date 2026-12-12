@@ -610,6 +610,12 @@ export default {
   'benchmark.env.runtimeVersion': '运行时版本',
   'benchmark.env.driverVersion': '驱动版本',
   'benchmark.env.cpuCounts': 'CPU 核心数',
+  'benchmark.table.export.config': '导出配置',
+  'benchmark.button.import': '导入配置',
+  'benchmark.import.select': '选择配置',
+  'benchmark.import.invalid': '请选择 GPUStack 导出的基准测试配置 JSON 文件。',
+  'benchmark.import.review':
+    '请检查负载设置和环境变量，并在当前服务器上选择测试目标。',
   'benchmark.table.export.results': '导出结果',
   'benchmark.form.nonLlmModel.tips': '基准测试目前仅支持 LLM 模型',
   'benchmark.detail.result.duration': '耗时',

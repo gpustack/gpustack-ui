@@ -10,6 +10,7 @@ import type {
   BenchmarkRuntimeMetrics
 } from '../config/monitoring-types';
 import {
+  BenchmarkConfig,
   BenchmarkListItem,
   BenchmarkResultItem,
   FormData,
@@ -127,6 +128,19 @@ export async function queryBenchmarkList(
     cancelToken: options?.token
   });
 }
+
+export const exportBenchmarkConfigs = (ids: React.Key[]) =>
+  request<BenchmarkConfig[]>(`${BENCHMARKS_API}/export-config`, {
+    method: 'POST',
+    data: ids,
+    skipErrorHandler: true
+  });
+
+export const importBenchmark = (data: BenchmarkConfig) =>
+  request<BenchmarkListItem[]>(`${BENCHMARKS_API}/import`, {
+    method: 'POST',
+    data
+  });
 
 export async function createBenchmark(params: { data: FormData }) {
   return request(`${BENCHMARKS_API}`, {

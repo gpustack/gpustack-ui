@@ -652,6 +652,13 @@ export default {
   'benchmark.env.runtimeVersion': 'Версия среды выполнения',
   'benchmark.env.driverVersion': 'Версия драйвера',
   'benchmark.env.cpuCounts': 'Ядра CPU',
+  'benchmark.table.export.config': 'Экспорт конфигурации',
+  'benchmark.button.import': 'Импорт конфигурации',
+  'benchmark.import.select': 'Выберите конфигурацию',
+  'benchmark.import.invalid':
+    'Выберите JSON-файл конфигурации теста, экспортированный из GPUStack.',
+  'benchmark.import.review':
+    'Проверьте нагрузку и переменные окружения перед запуском. Выберите цель на этом сервере.',
   'benchmark.table.export.results': 'Экспортировать результаты',
   'benchmark.form.nonLlmModel.tips':
     'В настоящее время бенчмарки поддерживают только модели LLM',

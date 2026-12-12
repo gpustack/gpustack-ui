@@ -72,7 +72,7 @@ const Benchmark: React.FC = () => {
   const { openViewLogsModal, closeViewLogsModal, openViewLogsModalStatus } =
     useViewLogs();
   const { handleStopBenchmark } = useStopBenchmark();
-  const { exportData } = useExportBenchmark();
+  const { exportData, exportConfig } = useExportBenchmark();
   const {
     fetchClusterList,
     cancelRequest: cancelClusterRequest,
@@ -175,6 +175,8 @@ const Benchmark: React.FC = () => {
       openViewLogsModal(row);
     } else if (val === 'stop') {
       handleStopBenchmark(row.id);
+    } else if (val === 'export-config') {
+      exportConfig([row.id], row.name);
     } else if (val === 'export') {
       exportData([row.id], row.name);
     }
@@ -239,6 +241,11 @@ const Benchmark: React.FC = () => {
               handleDeleteByBatch={handleDeleteBatch}
               handleClickPrimary={handleAddBenchmark}
               handleExport={handleExportData}
+              handleExportConfig={() =>
+                exportConfig(rowSelection.selectedRowKeys)
+              }
+              clusterList={clusterList}
+              onImported={() => fetchData()}
               buttonText={intl.formatMessage({
                 id: 'benchmark.button.add'
               })}

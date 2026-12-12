@@ -1,5 +1,6 @@
 import { GPUSTACK_API_BASE_URL } from '@/config/settings';
-import { downloadFile } from '@/utils/download-stream';
+import { downloadFile, readResponseError } from '@/utils/download-stream';
+import { useIntl } from '@umijs/max';
 import { message } from 'antd';
 import dayjs from 'dayjs';
 import { EXPORT_BENCHMARK_LIST, exportBenchmarkConfigs } from '../apis';
@@ -13,6 +14,8 @@ const matchFilename = (disposition: string | null): string | undefined => {
 };
 
 export function useExportBenchmark() {
+  const intl = useIntl();
+
   const exportData = async (data: any[], name?: string) => {
     const date = dayjs().format('YYYYMMDD_HHmmss');
     const fileName = `${name || 'benchmark'}_${date}`;
@@ -42,14 +45,23 @@ export function useExportBenchmark() {
   };
 
   const exportConfig = async (ids: React.Key[], name?: string) => {
-    const configs = await exportBenchmarkConfigs(ids);
-    const date = dayjs().format('YYYYMMDD_HHmmss');
-    downloadFile(
-      new Blob([JSON.stringify(configs, null, 2)], {
-        type: 'application/json'
-      }),
-      `${name || 'benchmark'}_config_${date}.json`
-    );
+    try {
+      const configs = await exportBenchmarkConfigs(ids);
+      const date = dayjs().format('YYYYMMDD_HHmmss');
+      downloadFile(
+        new Blob([JSON.stringify(configs, null, 2)], {
+          type: 'application/json'
+        }),
+        `${name || 'benchmark'}_config_${date}.json`
+      );
+    } catch (error) {
+      const detail = await readResponseError(error);
+      message.error(
+        typeof detail === 'string' && detail
+          ? detail
+          : intl.formatMessage({ id: 'common.message.downloadFailed' })
+      );
+    }
   };
 
   return {

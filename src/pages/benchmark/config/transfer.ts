@@ -8,7 +8,9 @@ function isConfig(value: unknown): value is BenchmarkConfig {
     typeof row.dataset_name === 'string' &&
     (row.description == null || typeof row.description === 'string') &&
     (row.profile == null || typeof row.profile === 'string') &&
-    (row.target_mode === 'model_instance' || row.target_mode === 'route') &&
+    (row.target_mode == null ||
+      row.target_mode === 'model_instance' ||
+      row.target_mode === 'route') &&
     ![
       'target',
       'id',
@@ -29,7 +31,11 @@ export function parseBenchmarkConfigs(text: string): BenchmarkConfig[] {
   if (!configs.length || configs.length > 20 || !configs.every(isConfig)) {
     throw new Error('Invalid benchmark configuration');
   }
-  return configs;
+  // Runs recorded before target modes were introduced measured an instance.
+  return configs.map((config) => ({
+    ...config,
+    target_mode: config.target_mode ?? 'model_instance'
+  }));
 }
 
 export function prepareBenchmarkImport(

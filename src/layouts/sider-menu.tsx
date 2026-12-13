@@ -240,7 +240,28 @@ const SiderMenu: React.FC<SiderMenuProps> = (props) => {
     [collapsedGroups]
   );
 
-  const { preloadRoute } = useAppData();
+  const { preloadRoute, clientRoutes } = useAppData();
+
+  // Paths of the routes that group named pages. A group whose pages are all
+  // filtered out by access or hideInMenu arrives here with no children and
+  // would otherwise render as a bare, link-less item, so it is dropped.
+  const groupPaths = useMemo(() => {
+    const paths = new Set<string>();
+    const walk = (routes: any[] = []) => {
+      routes.forEach((route) => {
+        const children = route.children || route.routes || [];
+        if (
+          route.path &&
+          children.some((child: any) => child.name && !child.hideInMenu)
+        ) {
+          paths.add(route.path);
+        }
+        walk(children);
+      });
+    };
+    walk(clientRoutes as any[]);
+    return paths;
+  }, [clientRoutes]);
 
   // Half a second is long for a hover intent, and deliberately so: this is a
   // bet that cannot be called off. Once `preloadRoute` fires the chunks go out
@@ -343,45 +364,50 @@ const SiderMenu: React.FC<SiderMenuProps> = (props) => {
         }}
       >
         <div style={{ paddingRight: 8 }}>
-          {menuData.map((item: MenuItem, index: number) => (
-            <div key={item.key}>
-              {item.children && item.children.length > 0 ? (
-                <>
-                  <div
-                    className={cx(styles.groupTitle, {
-                      'menu-item-group-title-collapsed': collapsed
-                    })}
-                    onClick={(e) => handleToggleGroup(e, item)}
-                  >
-                    {/* Mounted in both states and hidden by style, so toggling
+          {menuData
+            .filter(
+              (item: MenuItem) =>
+                item.children?.length || !groupPaths.has(item.path)
+            )
+            .map((item: MenuItem) => (
+              <div key={item.key}>
+                {item.children && item.children.length > 0 ? (
+                  <>
+                    <div
+                      className={cx(styles.groupTitle, {
+                        'menu-item-group-title-collapsed': collapsed
+                      })}
+                      onClick={(e) => handleToggleGroup(e, item)}
+                    >
+                      {/* Mounted in both states and hidden by style, so toggling
                         the sider doesn't remount every group header. The
                         collapsed row is 1px tall, which is why the styles hide
                         this outright rather than relying on the clip. */}
-                    <span className="group-title-text">
-                      <span>{item.name}</span>
-                      <CaretDownOutlined
-                        rotate={collapseKeys.has(item.key) ? -90 : 0}
-                      ></CaretDownOutlined>
-                    </span>
-                    {collapsed && <span className={styles.line}></span>}
-                  </div>
-                  <div
-                    className={cx(styles.menuItemGroup, {
-                      'menu-item-group-collapsed': collapsed,
-                      'menu-item-group-hidden':
-                        !collapsed && collapseKeys.has(item.key)
-                    })}
-                  >
-                    {item.children?.map((child: MenuItem) =>
-                      menuItemRender(child, child.key)
-                    )}
-                  </div>
-                </>
-              ) : (
-                menuItemRender(item, item.key)
-              )}
-            </div>
-          ))}
+                      <span className="group-title-text">
+                        <span>{item.name}</span>
+                        <CaretDownOutlined
+                          rotate={collapseKeys.has(item.key) ? -90 : 0}
+                        ></CaretDownOutlined>
+                      </span>
+                      {collapsed && <span className={styles.line}></span>}
+                    </div>
+                    <div
+                      className={cx(styles.menuItemGroup, {
+                        'menu-item-group-collapsed': collapsed,
+                        'menu-item-group-hidden':
+                          !collapsed && collapseKeys.has(item.key)
+                      })}
+                    >
+                      {item.children?.map((child: MenuItem) =>
+                        menuItemRender(child, child.key)
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  menuItemRender(item, item.key)
+                )}
+              </div>
+            ))}
         </div>
       </OverlayScroller>
     </div>

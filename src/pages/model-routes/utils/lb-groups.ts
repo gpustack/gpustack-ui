@@ -283,8 +283,9 @@ export const validateGroups = (rows?: LbGroupFormItem[]): string | null => {
 // member. The gateway only renders groups a target references, so a group
 // saved without one is dropped at reconciliation and gone on the next
 // edit: the form refuses it instead, naming the group. Membership is read
-// off the targets' `groups`; a row with none (the fallback row, which the
-// gateway keeps out of groups) simply does not count.
+// off the targets' `groups`; the caller passes the rows that route through
+// groups (the fallback row's memberships, kept in the store for when the
+// role moves on, do not count).
 export const findGroupWithoutMembers = (
   rows?: LbGroupFormItem[],
   targets?: Array<{ groups?: string[] }>

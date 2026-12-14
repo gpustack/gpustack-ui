@@ -187,13 +187,17 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
   };
 
   const viewCodeContent = useMemo(() => {
+    const viewCodeParams: Record<string, any> = {
+      ..._.omit(parameters, ['top_n']),
+      ...(parameters.top_n !== undefined && parameters.top_n !== null
+        ? { top_n: parameters.top_n }
+        : {}),
+      query: queryValue,
+      documents: formatDocuments(textList as any)
+    };
     return generateRerankCode({
       api: RERANKER_API,
-      parameters: {
-        ...parameters,
-        query: queryValue,
-        documents: formatDocuments(textList as any)
-      }
+      parameters: viewCodeParams
     });
   }, [parameters, queryValue, textList]);
 
@@ -274,17 +278,23 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
 
       setTextList(filledList);
 
-      const res: any = await rerankerQuery(
-        {
-          model: parameters.model,
-          top_n: parameters.top_n,
-          query: query,
-          documents: formatDocuments(filledList)
-        },
-        {
-          token: requestToken.current.token
-        }
-      );
+      const payload: {
+        model: string;
+        query: string;
+        documents: any[];
+        top_n?: number;
+      } = {
+        model: parameters.model,
+        query: query,
+        documents: formatDocuments(filledList)
+      };
+      if (parameters.top_n !== undefined && parameters.top_n !== null) {
+        payload.top_n = parameters.top_n;
+      }
+
+      const res: any = await rerankerQuery(payload, {
+        token: requestToken.current.token
+      });
 
       // detect response type
       const result = Array.isArray(res) ? handleSGlangResponse(res) : res;
@@ -292,22 +302,24 @@ const GroundReranker: React.FC<MessageProps> = forwardRef((props, ref) => {
       setMessageId();
       setTokenResult(result.usage);
 
-      const sortList = _.sortBy(
-        result.results || [],
-        (item: any) => item.relevance_score
-      );
-      const maxValue = sortList[sortList.length - 1].relevance_score;
-      const minValue = sortList[0].relevance_score;
+      const results = result.results || [];
+      const sortList = _.sortBy(results, (item: any) => item.relevance_score);
+      const maxValue = sortList[sortList.length - 1]?.relevance_score;
+      const minValue = sortList[0]?.relevance_score;
 
       // reset state
-      let newTextList = filledList.map((item) => {
-        item.percent = undefined;
-        item.score = undefined;
-        item.rank = undefined;
-        return item;
-      });
+      let newTextList: typeof textList = filledList.map((item) => ({
+        ...item,
+        percent: undefined,
+        score: undefined,
+        rank: undefined,
+        showExtra: false
+      }));
 
-      result.results?.forEach((item: any, sIndex: number) => {
+      results.forEach((item: any, sIndex: number) => {
+        if (!newTextList[item.index]) {
+          return;
+        }
         newTextList[item.index] = {
           ...newTextList[item.index],
           uid: setMessageId(),

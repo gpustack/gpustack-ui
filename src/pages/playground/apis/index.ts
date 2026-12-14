@@ -45,7 +45,7 @@ export const rerankerQuery = async (
   params: {
     model: string;
     query: string;
-    top_n: number;
+    top_n?: number;
     documents: any[];
   },
   options?: any

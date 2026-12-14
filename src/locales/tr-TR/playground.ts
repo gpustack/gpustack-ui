@@ -138,6 +138,9 @@ export default {
   'playground.rerank.rank': 'Sıra',
   'playground.rerank.score': 'Puan',
   'playground.rerank.query.holder': 'Sorgunuzu girin',
+  'playground.rerank.topN.placeholder': 'Tümü için boş bırakın',
+  'playground.rerank.topN.tips':
+    'Döndürülecek en alakalı dokümanların maksimum sayısı. Tüm dokümanları döndürmek için boş bırakın.',
   'playground.image.prompt': 'Metin İstemi',
   'playground.audio.textinput': 'Metin Girişi',
   'playground.audio.texttospeech': 'Metinden Sese',

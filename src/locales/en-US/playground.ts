@@ -138,6 +138,9 @@ export default {
   'playground.rerank.rank': 'Rank',
   'playground.rerank.score': 'Score',
   'playground.rerank.query.holder': 'Input your query',
+  'playground.rerank.topN.placeholder': 'Leave empty to return all',
+  'playground.rerank.topN.tips':
+    'The maximum number of most relevant documents to return. Leave empty to return all documents.',
   'playground.image.prompt': 'Text Prompt',
   'playground.audio.textinput': 'Text Input',
   'playground.audio.texttospeech': 'Text to Speech',

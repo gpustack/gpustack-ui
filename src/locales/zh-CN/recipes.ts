@@ -48,6 +48,16 @@ export default {
   'models.recipe.orientation.throughput': '吞吐优先',
   'models.recipe.orientation.balanced': '均衡',
   'models.recipe.orientation.production': '面向生产',
+  'models.recipe.orientation.balanced.tips':
+    '不确定怎么选时，可以先试均衡。它兼顾单次响应速度和同时处理的请求数。',
+  'models.recipe.orientation.latency.tips':
+    '适合实时聊天、代码补全等场景。用户较少时，优先让每个请求更快得到响应。',
+  'models.recipe.orientation.throughput.tips':
+    '适合批量处理或多人同时使用。优先提高每秒处理的总量，单个请求可能等得更久。',
+  'models.recipe.orientation.production.tips':
+    '适合持续高负载的在线服务。处理输入和生成回复分别使用不同的 GPU，需要为两组任务预留资源。',
+  'models.recipe.orientation.standard.tips':
+    '使用模型目录的默认配置，没有针对特定性能目标调优。',
   'models.recipe.none.manual': '该模型没有部署配方，请在下方手动配置。',
   'models.recipe.anyCard': '不限型号',
   'models.recipe.needsVendor': '需要 {vendor} GPU，集群中没有。',

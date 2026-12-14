@@ -639,6 +639,11 @@ export const titleHead = (
   ];
 };
 
+const modeLabel = (variant: RecipeVariant, format: FormatMessage) =>
+  variant.mode && RecipeModeLabels[variant.mode]
+    ? format({ id: RecipeModeLabels[variant.mode] })
+    : variant.mode;
+
 /**
  * What it ends in: what it is tuned for, its strategy and whatever else tells
  * it apart from one named alike; for one of your own, the name it was given.
@@ -647,10 +652,7 @@ export const titleTail = (variant: RecipeVariant, format: FormatMessage) => {
   if (isOwn(variant)) {
     return [variant.name];
   }
-  const mode =
-    variant.mode && RecipeModeLabels[variant.mode]
-      ? format({ id: RecipeModeLabels[variant.mode] })
-      : variant.mode;
+  const mode = modeLabel(variant, format);
   return [mode, variant.strategy_short, variant.title_qualifier].filter(
     Boolean
   ) as string[];
@@ -665,6 +667,51 @@ export const variantTitle = (variant: RecipeVariant, format: FormatMessage) =>
   [...titleHead(variant, format), ...titleTail(variant, format)].join(
     TITLE_SEPARATOR
   );
+
+/** Deployment choices lead with the workload. Number only choices that
+ * would look identical without the parallelism strategy. */
+export const deploymentTitles = (
+  variants: RecipeVariant[],
+  format: FormatMessage
+) => {
+  const counts = new Map<string, number>();
+  const titles = variants.map((variant) => {
+    const [checkpoint, hardware, backend] = titleHead(variant, format);
+    const custom = isOwn(variant);
+    const detail = [
+      hardware,
+      backend,
+      custom ? variant.name : variant.title_qualifier
+    ]
+      .filter(Boolean)
+      .join(TITLE_SEPARATOR);
+    const mode = custom ? '' : modeLabel(variant, format) || '';
+    const label = [checkpoint, detail, mode]
+      .filter(Boolean)
+      .join(TITLE_SEPARATOR);
+    const number = (counts.get(label) || 0) + 1;
+    counts.set(label, number);
+    const tips =
+      !custom && variant.mode && RecipeModeLabels[variant.mode]
+        ? format({ id: `models.recipe.orientation.${variant.mode}.tips` })
+        : '';
+    return { checkpoint, detail, mode, label, tips, number };
+  });
+  return titles.map(({ number, ...title }, index) => {
+    if (counts.get(title.label) === 1) return title;
+    const variant = variants[index];
+    const suffix = ` (${number})`;
+    return {
+      ...title,
+      mode: title.mode ? title.mode + suffix : '',
+      detail: title.mode ? title.detail : title.detail + suffix,
+      label: title.label + suffix,
+      tips: [title.tips, variant.strategy_label || variant.strategy_short]
+        .filter(Boolean)
+        .join('\n')
+    };
+  });
+};
 
 // The project an upstream's mark is given by, per the source it came from.
 const UPSTREAM_PROJECTS: Record<string, string> = {

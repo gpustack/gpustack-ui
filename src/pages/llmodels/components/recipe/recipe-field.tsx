@@ -11,8 +11,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RecipeFit,
   RecipeOptionItem,
+  TITLE_SEPARATOR,
+  deploymentTitles,
   optionKey,
-  variantTitle,
   verificationLabel
 } from '../../config/recipes';
 import { RecipeFitBadge } from './fit-badge';
@@ -32,9 +33,21 @@ const useStyles = createStyles(({ css, token }) => ({
   title: css`
     flex: 1;
     min-width: 0;
+    white-space: nowrap;
+  `,
+  checkpoint: css`
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+  `,
+  detail: css`
+    flex-shrink: 0;
+    max-width: 65%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  `,
+  mode: css`
+    flex: none;
   `,
   meta: css`
     flex: none;
@@ -101,15 +114,17 @@ const RecipeField: React.FC<{
     setSearch('');
   };
 
-  const titled = useMemo(
-    () =>
-      options.map((item) => ({
-        item,
-        key: optionKey(item.recipeId, item.variant.name),
-        title: variantTitle(item.variant, intl.formatMessage)
-      })),
-    [options, intl]
-  );
+  const titled = useMemo(() => {
+    const titles = deploymentTitles(
+      options.map((item) => item.variant),
+      intl.formatMessage
+    );
+    return options.map((item, index) => ({
+      item,
+      key: optionKey(item.recipeId, item.variant.name),
+      title: titles[index]
+    }));
+  }, [options, intl]);
   const selected = titled.find((o) => o.key === value);
   const ordered = [
     ...titled.filter((o) => !o.item.generic),
@@ -146,18 +161,46 @@ const RecipeField: React.FC<{
   // label would take React's internals with it. ``optionRender`` draws them.
   const toOption = (o: (typeof titled)[number]) => ({
     value: o.key,
-    label: o.title,
-    title: o.title,
+    label: o.title.label,
+    // Suppress the browser's native title over the workload tooltip.
+    title: '',
+    display: o.title,
+    searchText: [o.title.label, o.item.variant.strategy_short].join(' '),
     fit: o.item.fit.fit,
     verification: o.item.variant.verification,
     verifiedBy: verificationLabel(o.item.variant, intl.formatMessage)
   });
 
+  type Title = (typeof titled)[number]['title'];
+  const renderTip = (title: Title) => (
+    <Flex vertical gap="small">
+      <span>{title.label}</span>
+      {title.tips && (
+        <span style={{ whiteSpace: 'pre-line' }}>{title.tips}</span>
+      )}
+    </Flex>
+  );
+
+  const renderTitle = (title: Title) => (
+    <Flex align="center" gap="small" className={styles.title}>
+      <Flex align="center" className={styles.title}>
+        <span className={styles.checkpoint}>{title.checkpoint}</span>
+        <span className={styles.detail}>
+          {TITLE_SEPARATOR}
+          {title.detail}
+        </span>
+      </Flex>
+      {title.mode && <span className={styles.mode}>{title.mode}</span>}
+    </Flex>
+  );
+
   const renderOption = (data: ReturnType<typeof toOption>) => {
     return (
       <Flex align="center" gap={8} className={styles.option}>
         <RecipeFitBadge fit={data.fit} showText={false} />
-        <span className={styles.title}>{data.title}</span>
+        <Tooltip title={renderTip(data.display)} placement="right">
+          {renderTitle(data.display)}
+        </Tooltip>
         <span className={styles.meta}>
           {VERIFIED.has(data.verification) && (
             <Tooltip title={data.verifiedBy}>
@@ -188,87 +231,93 @@ const RecipeField: React.FC<{
     ...(othersShown ? group('models.recipe.group.others', others) : [])
   ];
 
-  const selectedTitle = selected
-    ? adjusted
-      ? intl.formatMessage(
-          { id: 'models.recipe.adjusted' },
-          { title: selected.title }
-        )
-      : selected.title
-    : undefined;
+  const markAdjusted = (title: string) =>
+    intl.formatMessage({ id: 'models.recipe.adjusted' }, { title });
+  const applied =
+    selected && adjusted
+      ? {
+          ...selected.title,
+          label: markAdjusted(selected.title.label),
+          ...(selected.title.mode
+            ? { mode: markAdjusted(selected.title.mode) }
+            : { detail: markAdjusted(selected.title.detail) })
+        }
+      : selected?.title;
+
+  // The search input overlays the selected label and receives its hover events.
+  const renderSelected = () =>
+    search || !applied ? (
+      applied?.label
+    ) : (
+      <Flex align="center" gap={8}>
+        <RecipeFitBadge fit={fit} showText={false} />
+        {renderTitle(applied)}
+      </Flex>
+    );
 
   return (
     <div className={styles.field}>
       <Flex gap={4} align="center">
-        <div className={styles.select}>
-          <SealSelect
-            style={{ width: '100%' }}
-            label={intl.formatMessage({ id: 'models.recipe.title' })}
-            value={selected?.key}
-            // With no option applied, the text says why: the label is
-            // raised above it rather than drawn over it.
-            alwaysFocus
-            placeholder={text}
-            options={selectOptions}
-            optionRender={(option) =>
-              renderOption(option.data as ReturnType<typeof toOption>)
-            }
-            // While a search is typed, the select hides the label's text but not
-            // the badge's dot, which would sit over the input.
-            labelRender={() =>
-              search ? (
-                selectedTitle
-              ) : (
-                <Flex align="center" gap={8}>
-                  <RecipeFitBadge fit={fit} showText={false} />
-                  <span className={styles.title}>{selectedTitle}</span>
-                </Flex>
-              )
-            }
-            showSearch={{
-              filterOption: (input, option) =>
-                String(option?.title || '')
-                  .toLowerCase()
-                  .includes(input.trim().toLowerCase())
-            }}
-            onSearch={setSearch}
-            open={open}
-            onOpenChange={(next) => (next ? setOpen(true) : close())}
-            // Held open, the list does not close itself on a pick.
-            onSelect={close}
-            onChange={(key) => {
-              const chosen = titled.find((o) => o.key === key);
-              if (chosen) {
-                props.onSelect(chosen.item);
+        <Tooltip title={!open && applied ? renderTip(applied) : null}>
+          <div className={styles.select}>
+            <SealSelect
+              style={{ width: '100%' }}
+              label={intl.formatMessage({ id: 'models.recipe.title' })}
+              value={selected?.key}
+              // With no option applied, the text says why: the label is
+              // raised above it rather than drawn over it.
+              alwaysFocus
+              placeholder={text}
+              options={selectOptions}
+              optionRender={(option) =>
+                renderOption(option.data as ReturnType<typeof toOption>)
               }
-            }}
-            disabled={loading || disabled || !options.length}
-            suffixIcon={loading ? <LoadingOutlined /> : undefined}
-            footer={
-              !!matched.length &&
-              !!others.length &&
-              !search && (
-                <span ref={footerRef}>
-                  <Typography.Link
-                    onClick={() => {
-                      setShowOthers(!showOthers);
-                      setRevealOthers(!showOthers);
-                    }}
-                  >
-                    {intl.formatMessage(
-                      {
-                        id: showOthers
-                          ? 'models.recipe.group.hideOthers'
-                          : 'models.recipe.group.showOthers'
-                      },
-                      { count: others.length }
-                    )}
-                  </Typography.Link>
-                </span>
-              )
-            }
-          ></SealSelect>
-        </div>
+              labelRender={renderSelected}
+              showSearch={{
+                filterOption: (input, option) =>
+                  String(option?.searchText || option?.label || '')
+                    .toLowerCase()
+                    .includes(input.trim().toLowerCase())
+              }}
+              onSearch={setSearch}
+              open={open}
+              onOpenChange={(next) => (next ? setOpen(true) : close())}
+              // Held open, the list does not close itself on a pick.
+              onSelect={close}
+              onChange={(key) => {
+                const chosen = titled.find((o) => o.key === key);
+                if (chosen) {
+                  props.onSelect(chosen.item);
+                }
+              }}
+              disabled={loading || disabled || !options.length}
+              suffixIcon={loading ? <LoadingOutlined /> : undefined}
+              footer={
+                !!matched.length &&
+                !!others.length &&
+                !search && (
+                  <span ref={footerRef}>
+                    <Typography.Link
+                      onClick={() => {
+                        setShowOthers(!showOthers);
+                        setRevealOthers(!showOthers);
+                      }}
+                    >
+                      {intl.formatMessage(
+                        {
+                          id: showOthers
+                            ? 'models.recipe.group.hideOthers'
+                            : 'models.recipe.group.showOthers'
+                        },
+                        { count: others.length }
+                      )}
+                    </Typography.Link>
+                  </span>
+                )
+              }
+            />
+          </div>
+        </Tooltip>
         {props.onOpenBuilder && (
           <Tooltip title={intl.formatMessage({ id: 'models.recipe.builder' })}>
             <Button

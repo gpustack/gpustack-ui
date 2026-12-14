@@ -51,6 +51,16 @@ export default {
   'models.recipe.orientation.throughput': 'スループット重視',
   'models.recipe.orientation.balanced': 'バランス',
   'models.recipe.orientation.production': '本番運用向け',
+  'models.recipe.orientation.balanced.tips':
+    '迷ったら、まずはこの設定をお試しください。応答速度と同時に処理できるリクエスト数のバランスを取ります。',
+  'models.recipe.orientation.latency.tips':
+    '少人数でのチャットやコード補完など、素早い応答が必要な場合に適しています。',
+  'models.recipe.orientation.throughput.tips':
+    '一括処理や多数の同時利用に適しています。毎秒の処理量を優先するため、個々の応答に時間がかかる場合があります。',
+  'models.recipe.orientation.production.tips':
+    '高負荷が続くサービス向けです。入力の処理と応答の生成にそれぞれ別の GPU が必要です。',
+  'models.recipe.orientation.standard.tips':
+    'モデルカタログの既定の設定を使用します。特定の性能目標に合わせた調整はありません。',
   'models.recipe.none.manual':
     'このモデルにはデプロイレシピがありません。以下で手動で設定してください。',
   'models.recipe.anyCard': '任意の GPU',

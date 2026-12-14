@@ -259,14 +259,17 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         targetList = targetList.map((ep) =>
           ep === matchedTarget
             ? {
-                ...ep,
+                // The gateway keeps the fallback tier out of target groups,
+                // so the row's memberships are left out while it holds the
+                // role; they stay in the form for when the role moves on.
+                ..._.omit(ep, 'groups'),
                 fallback_status_codes: ['4xx', '5xx']
               }
             : ep
         );
       } else {
         targetList.push({
-          ...fallbackTarget,
+          ..._.omit(fallbackTarget, 'groups'),
           weight: 0,
           fallback_status_codes: ['4xx', '5xx']
         });
@@ -330,6 +333,11 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     }
 
     const initSession = ++initSessionRef.current;
+    // Every session starts without a fallback; the edition init sets the
+    // route's own below when it has one. Create and register have none to
+    // set, and a session opened for another route while this form is still
+    // mounted must not carry the previous route's pointer over.
+    targetsRef.current?.resetFallbackValues?.();
 
     const initDataList = async (targets: RouteTargetFormItem[]) => {
       // init targets form list

@@ -32,6 +32,7 @@ import type {
   LbGroupFormItem,
   LbGroupHeaderFormItem
 } from '../../config/types';
+import { isFallbackTarget } from '../../utils/fallback-target';
 import {
   emptyGroupRow,
   findGroupWithoutMembers,
@@ -449,6 +450,13 @@ const TargetGroupsSection = ({
         ?.label as string
     });
 
+  // Rows that route through groups: every target but the fallback, whose
+  // memberships the gateway ignores. They stay in the store for when the
+  // role moves on, so they are filtered out wherever membership counts --
+  // the members column here and the list rule's orphan check.
+  const isRouted = (target: FormData['targets'][number]) =>
+    !isFallbackTarget(form.getFieldValue('fallback_target'), target);
+
   // Members of each group by target display label: the resolved model name
   // where there is one, the row number otherwise.
   const membersOf = (name: string) => {
@@ -458,7 +466,7 @@ const TargetGroupsSection = ({
     );
     return targets
       .map((target, index) =>
-        target?.groups?.includes(name)
+        target?.groups?.includes(name) && isRouted(target)
           ? (byIndex.get(index) ?? `#${index + 1}`)
           : null
       )
@@ -700,10 +708,11 @@ const TargetGroupsSection = ({
               // The gateway only renders groups a target references and
               // drops the rest at reconciliation, so a group saved without
               // a member would be gone on the next edit: refused here,
-              // naming the group. Memberships are read from the store.
+              // naming the group. Memberships are read from the store, the
+              // fallback row's left out (it does not route through groups).
               const orphan = findGroupWithoutMembers(
                 value,
-                form.getFieldValue('targets')
+                (form.getFieldValue('targets') || []).filter(isRouted)
               );
               return orphan
                 ? Promise.reject(

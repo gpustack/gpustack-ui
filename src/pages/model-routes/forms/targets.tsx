@@ -384,6 +384,17 @@ const TargetsForm = forwardRef((props, ref) => {
       setFallbackValues(values);
       fallbackCacheRef.current = values;
     },
+    // Every drawer session starts without a fallback: a session opened for
+    // another route while this one is still mounted (the init effect re-runs
+    // with a new currentData) must not keep the previous route's pointer,
+    // or its row would be treated as the fallback here and the change
+    // warning compared against the wrong route. initFallbackValues then
+    // sets the route's own, when it has one.
+    resetFallbackValues: () => {
+      const empty: { value: any[] } = { value: [] };
+      setFallbackValues(empty);
+      fallbackCacheRef.current = empty;
+    },
     initDataList: (
       list: {
         weight: number | null;
@@ -543,22 +554,16 @@ const TargetsForm = forwardRef((props, ref) => {
     setDataList(newDataList);
   };
 
-  // Point the fallback at a row, in one write to each store path: the
-  // pointer (the row's source and identity; weight and max inflight stay on
-  // the row, where formatTargets reads them when it merges the codes in),
-  // and the row itself without memberships -- the gateway keeps the
-  // fallback tier out of target groups, so a membership left there would be
-  // shown and edited for nothing.
+  // Point the fallback at a row: the pointer carries the row's source and
+  // identity; weight, max inflight and memberships stay on the row (weight
+  // and max inflight are read back by formatTargets when it merges the codes
+  // in; memberships are left as they are -- hidden while the role lasts,
+  // left out of the payload, and intact again when the role moves on).
   const pointFallbackAt = (index: number, value: any[]) => {
-    const currentTargets: FormData['targets'] = [
-      ...(form.getFieldValue('targets') || [])
-    ];
-    const target = currentTargets[index];
+    const target = (form.getFieldValue('targets') || [])[index];
     if (!target) {
       return;
     }
-    currentTargets[index] = { ...target, groups: undefined };
-    form.setFieldValue('targets', currentTargets);
     form.setFieldValue(
       'fallback_target',
       _.omit(target, [
@@ -1017,9 +1022,10 @@ const TargetsForm = forwardRef((props, ref) => {
             key: 'groups',
             width: 260,
             render: (_: unknown, _item: TargetRow, index: number) =>
-              // The gateway keeps the fallback tier out of target groups,
-              // so the row shows no membership to edit: what it would show
-              // would have no routing effect.
+              // The gateway keeps the fallback tier out of target groups, so
+              // the row shows no membership while it holds the role. What
+              // it had stays in the store -- left out of the payload, and
+              // back in the column, intact, when the role moves on.
               isFallback(index) ? (
                 <Tooltip
                   title={intl.formatMessage({

@@ -60,7 +60,7 @@ export default {
   'models.recipe.needsModelScope':
     'Загружает {repos}, которого нет на ModelScope.',
   'models.recipe.needsMemory':
-    'Нужно около {required} ГБ памяти GPU; у самого большого воркера {available} ГБ.',
+    'Для этой конфигурации нужно около {required} ГиБ видеопамяти. На одном воркере доступно не более {available} ГиБ.',
   'models.recipe.needsVersion':
     'Требуется {backend} {version}; в кластере нет подходящей версии.',
   'models.recipe.needsAnyVersion': 'В кластере нет доступной версии {backend}.',
@@ -74,7 +74,11 @@ export default {
   'models.recipe.needsGpusOnWorkers':
     'Нужно {gpus} таких GPU на каждом из {required} воркеров; на этом кластере таких воркеров: {available}.',
   'models.recipe.needsMemoryWorkers':
-    'Нужно около {required} ГБ памяти GPU; у крупнейших воркеров ({workers}) вместе {available} ГБ.',
+    'Для этой конфигурации нужно около {required} ГиБ видеопамяти. На {workers} воркерах суммарно доступно не более {available} ГиБ.',
+  'models.recipe.needsMemoryForGpus':
+    'Для этой конфигурации нужно около {required} ГиБ видеопамяти. При использовании {gpus} GPU на одном воркере доступно не более {available} ГиБ.',
+  'models.recipe.needsMemoryForGpusOnWorkers':
+    'Для этой конфигурации нужно около {required} ГиБ видеопамяти. При использовании {gpus} GPU на каждом из {workers} воркеров суммарно доступно не более {available} ГиБ.',
   'models.recipe.offHardwareWorkers':
     '{hardware} есть у меньшего числа воркеров, чем нужно ({workers}); на этом кластере не проверено.',
   'models.catalog.view.models': 'Модели',

@@ -694,7 +694,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
               'checkpoint',
               o,
               label(o, i),
-              o.variant.vram_gb ? `${o.variant.vram_gb} GB` : undefined
+              o.variant.vram_gb ? `${o.variant.vram_gb} GiB` : undefined
             )
           )}
         </div>
@@ -863,6 +863,8 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
               missing_version: selectedFit.missing_version,
               required_workers: selectedFit.required_workers,
               available_workers: selectedFit.available_workers,
+              gpus_per_worker:
+                selectedFit.gpus_per_worker ?? selected.hardware?.gpu_count,
               required_vram_gb: selectedFit.required_vram_gb,
               available_vram_gb: selectedFit.available_vram_gb,
               missing_modelscope: selectedFit.missing_modelscope

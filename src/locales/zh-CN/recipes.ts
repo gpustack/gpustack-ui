@@ -55,7 +55,7 @@ export default {
   'models.recipe.needsModelScope':
     '该配置启动时要下载的模型 {repos} 在 ModelScope 上没有对应。',
   'models.recipe.needsMemory':
-    '需要约 {required} GB 显存，集群中最大的节点只有 {available} GB。',
+    '此配置需要约 {required} GiB 显存。集群中单个节点最多可提供 {available} GiB 显存。',
   'models.recipe.needsVersion':
     '需要 {backend} {version}，集群中没有满足的版本。',
   'models.recipe.needsAnyVersion': '集群中没有可用的 {backend} 版本。',
@@ -69,7 +69,11 @@ export default {
   'models.recipe.needsGpusOnWorkers':
     '需要 {required} 个节点各有 {gpus} 张这类 GPU，集群中这样的节点只有 {available} 个。',
   'models.recipe.needsMemoryWorkers':
-    '需要约 {required} GB 显存，集群中最大的 {workers} 个节点合计只有 {available} GB。',
+    '此配置需要约 {required} GiB 显存。集群中 {workers} 个节点合计最多可提供 {available} GiB 显存。',
+  'models.recipe.needsMemoryForGpus':
+    '此配置需要约 {required} GiB 显存。使用单个节点上的 {gpus} 张 GPU 时，集群最多可提供 {available} GiB 显存。',
+  'models.recipe.needsMemoryForGpusOnWorkers':
+    '此配置需要约 {required} GiB 显存。使用 {workers} 个节点、每个节点 {gpus} 张 GPU 时，集群合计最多可提供 {available} GiB 显存。',
   'models.recipe.offHardwareWorkers':
     '集群中有 {hardware} 的节点不足 {workers} 个，部署未经该配方验证。',
   'models.catalog.view.models': '模型',

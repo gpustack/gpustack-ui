@@ -58,7 +58,7 @@ export default {
   'models.recipe.needsModelScope':
     'Downloads {repos}, which ModelScope has no copy of.',
   'models.recipe.needsMemory':
-    'Needs about {required} GB of GPU memory; the largest worker has {available} GB.',
+    'This configuration needs about {required} GiB of VRAM. A single worker can provide at most {available} GiB.',
   'models.recipe.needsVersion':
     'Needs {backend} {version}; no version on this cluster satisfies it.',
   'models.recipe.needsAnyVersion':
@@ -73,7 +73,11 @@ export default {
   'models.recipe.needsGpusOnWorkers':
     'Needs {gpus} of these GPUs on each of {required} workers; this cluster has {available} such workers.',
   'models.recipe.needsMemoryWorkers':
-    'Needs about {required} GB of GPU memory; the {workers} largest workers have {available} GB.',
+    'This configuration needs about {required} GiB of VRAM. Across {workers} workers, the cluster can provide at most {available} GiB in total.',
+  'models.recipe.needsMemoryForGpus':
+    'This configuration needs about {required} GiB of VRAM. With {gpus, plural, one {# GPU} other {# GPUs}} on one worker, the cluster can provide at most {available} GiB.',
+  'models.recipe.needsMemoryForGpusOnWorkers':
+    'This configuration needs about {required} GiB of VRAM. With {gpus, plural, one {# GPU} other {# GPUs}} on each of {workers} workers, the cluster can provide at most {available} GiB in total.',
   'models.recipe.offHardwareWorkers':
     'Fewer than {workers} workers have {hardware}; untested on this cluster.',
   'models.catalog.view.models': 'Models',

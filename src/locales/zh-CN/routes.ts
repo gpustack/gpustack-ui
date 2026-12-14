@@ -108,6 +108,10 @@ export default {
   'routes.lb.groups.unnamed': '（未命名）',
   'routes.lb.groups.default.tips':
     'default 分组没有任何条件：接收所有未命中其它分组的请求。它不可编辑，只能移除；属于它的目标请在各目标的“目标分组”里勾选。',
+  'routes.lb.groups.default.reserved':
+    '名称“default”保留给一开始自带的兜底分组，请换一个名称。',
+  'routes.lb.groups.catchAllNotLast':
+    '没有条件的分组会匹配所有请求，并遮蔽排在它后面的分组。只有最后一个分组可以不带条件，请为该分组添加条件。',
   'routes.lb.groups.byModel': '按模型名分组',
   'routes.lb.groups.length': '长度',
   'routes.lb.groups.context': '上下文长度',
@@ -146,8 +150,9 @@ export default {
   'routes.lb.groups.image.yes': '含图片',
   'routes.lb.groups.image.no': '无图片',
   'routes.lb.groups.imageShort': '含图片',
-  'routes.lb.groups.image.yes': '是',
-  'routes.lb.groups.image.no': '否',
+  // 列表里的状态标签：简短的是/否，与上面编辑器下拉里的条件文案分开。
+  'routes.lb.groups.image.statusYes': '是',
+  'routes.lb.groups.image.statusNo': '否',
   'routes.lb.groups.lengthUnit.tokens': 'Tokens',
   'routes.lb.groups.lengthUnit.bytes': 'Bytes',
   'routes.lb.groups.match': '匹配',

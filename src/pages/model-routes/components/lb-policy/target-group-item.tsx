@@ -96,8 +96,13 @@ const LabelWithHelp = ({
 // Whole-number input hygiene for the content-length bounds: ignore keys
 // that are not a digit (modifier / navigation / editing keys are multi-char
 // key names and pass), and strip anything else from the text before antd
-// parses it (covers paste and IME input).
+// parses it (covers paste and IME input). A chord with Ctrl / Cmd is left
+// alone: Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+Z are one-character keys too, and
+// blocking them would make the field uneditable by keyboard.
 const blockNonDigit = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  if (e.ctrlKey || e.metaKey) {
+    return;
+  }
   if (e.key.length === 1 && !/\d/.test(e.key)) {
     e.preventDefault();
   }

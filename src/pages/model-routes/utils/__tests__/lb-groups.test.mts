@@ -17,6 +17,7 @@ const {
   clearLbGroups,
   emptyGroupRow,
   groupsByModel,
+  isCatchAllGroup,
   modelNameToGroupName,
   nextGroupName,
   toFormGroups,
@@ -80,11 +81,14 @@ test('groupsByModel names one group per model and keeps the names unique', () =>
     ['qwen3-32b', 'qwen3-32b-2', 'llama-3-2']
   );
   // The model only names the group: it is an ordinary Custom group with no
-  // condition, for the user to fill in.
+  // condition, for the user to fill in. Ahead of `default` as they land,
+  // they are catch-alls that shadow it until they do -- see the
+  // validateGroups rule below.
   created.forEach((entry) => {
     assert.equal(entry.group.context, null);
     assert.equal(entry.group.hasImage, null);
     assert.deepEqual(entry.group.headers, []);
+    assert.equal(isCatchAllGroup(entry.group), true);
   });
   assert.deepEqual(toServerGroups(created.map((entry) => entry.group)), [
     { name: 'qwen3-32b', match: {} },
@@ -296,6 +300,95 @@ test('validateGroups mirrors the server rules', () => {
   assert.equal(
     validateGroups([row({ name: 'vip', context: bytes(null, 5) })]),
     null
+  );
+});
+
+test('isCatchAllGroup mirrors what toServerGroups writes', () => {
+  // Nothing set, or a condition that is present but checks nothing.
+  assert.equal(isCatchAllGroup(row({ name: 'any' })), true);
+  assert.equal(
+    isCatchAllGroup(
+      row({
+        name: 'half',
+        headers: [{ type: 'exact', name: 'x-tenant', value: '' }]
+      })
+    ),
+    true
+  );
+  assert.equal(
+    isCatchAllGroup(row({ name: 'open', context: bytes(null, null) })),
+    true
+  );
+  // Each condition on its own is a real discriminator.
+  assert.equal(
+    isCatchAllGroup(
+      row({
+        name: 'vip',
+        headers: [{ type: 'prefix', name: 'x-tier', value: 'gold' }]
+      })
+    ),
+    false
+  );
+  assert.equal(
+    isCatchAllGroup(row({ name: 'long', context: tokens(32000, null) })),
+    false
+  );
+  // false is a condition too.
+  assert.equal(isCatchAllGroup(row({ name: 'text', hasImage: false })), false);
+});
+
+test('validateGroups lets only the last group go without conditions', () => {
+  // The seeded catch-all, alone or last: the intended shape.
+  assert.equal(validateGroups([row({ name: 'default' })]), null);
+  assert.equal(
+    validateGroups([
+      row({
+        name: 'vip',
+        headers: [{ type: 'exact', name: 'x-tenant', value: 'acme' }]
+      }),
+      row({ name: 'default' })
+    ]),
+    null
+  );
+  // A catch-all ahead of another group shadows it: flagged, whichever way
+  // the catch-all came to be (a "By model name" row, a blank added group).
+  assert.equal(
+    validateGroups([row({ name: 'qwen3-32b' }), row({ name: 'default' })]),
+    'routes.lb.groups.catchAllNotLast'
+  );
+  assert.equal(
+    validateGroups([
+      row({ name: 'qwen3-32b' }),
+      row({
+        name: 'vip',
+        headers: [{ type: 'exact', name: 'x-tenant', value: 'acme' }]
+      })
+    ]),
+    'routes.lb.groups.catchAllNotLast'
+  );
+  // A conditioned group ahead, a catch-all after it and more rows behind:
+  // the middle one is the offender.
+  assert.equal(
+    validateGroups([
+      row({
+        name: 'vip',
+        headers: [{ type: 'exact', name: 'x-tenant', value: 'acme' }]
+      }),
+      row({ name: 'group-1' }),
+      row({ name: 'default' })
+    ]),
+    'routes.lb.groups.catchAllNotLast'
+  );
+  // The per-row rules still come first: an unnamed row is reported as
+  // unnamed, not as a catch-all -- and a duplicate name likewise, even
+  // though the first of the two rows is a catch-all ahead of another row.
+  assert.equal(
+    validateGroups([row({ name: '' }), row({ name: 'default' })]),
+    'routes.lb.groups.nameRequired'
+  );
+  assert.equal(
+    validateGroups([row({ name: 'vip' }), row({ name: 'vip' })]),
+    'routes.lb.groups.duplicate'
   );
 });
 

@@ -115,6 +115,10 @@ export default {
   'routes.lb.groups.unnamed': '（無名）',
   'routes.lb.groups.default.tips':
     'default グループには条件がありません。他のどのグループにも一致しなかったリクエストを受け持ちます。編集はできず、削除のみ可能です。所属させるターゲットは、各ターゲットの「ターゲットグループ」で選択してください。',
+  'routes.lb.groups.default.reserved':
+    '「default」という名前は、セクションの開始時に作成されるキャッチオールグループ用に予約されています。別の名前を指定してください。',
+  'routes.lb.groups.catchAllNotLast':
+    '条件のないグループはすべてのリクエストに一致し、後続のグループを遮ります。条件を持たないのは最後のグループのみです。このグループに条件を追加してください。',
   'routes.lb.groups.byModel': 'モデル名でグループ化',
   'routes.lb.groups.length': '長さ',
   'routes.lb.groups.context': 'コンテキスト長',
@@ -157,8 +161,9 @@ export default {
   'routes.lb.groups.image.yes': '画像を含む',
   'routes.lb.groups.image.no': '画像なし',
   'routes.lb.groups.imageShort': '画像あり',
-  'routes.lb.groups.image.yes': 'あり',
-  'routes.lb.groups.image.no': 'なし',
+  // 一覧のステータスピル：短い あり / なし。エディタのセレクトが示す上の条件ラベルとは別。
+  'routes.lb.groups.image.statusYes': 'あり',
+  'routes.lb.groups.image.statusNo': 'なし',
   'routes.lb.groups.lengthUnit.tokens': 'Tokens',
   'routes.lb.groups.lengthUnit.bytes': 'Bytes',
   'routes.lb.groups.match': '一致条件',

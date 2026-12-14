@@ -57,11 +57,26 @@ export const modelNameToGroupName = (model: string): string => {
   return /^[a-z]/.test(slug) ? slug : `model-${slug}`.slice(0, 63);
 };
 
+// Whether a row's conditions amount to nothing -- the catch-all, which under
+// first-match makes every group after it unreachable. Mirrors what
+// toServerGroups writes: a half-filled header or an open context bound
+// checks nothing.
+export const isCatchAllGroup = (row: LbGroupFormItem): boolean =>
+  !(row.headers || []).some(
+    (header) => header?.name?.trim() && header?.value?.trim()
+  ) &&
+  (row.context == null ||
+    (row.context.min == null && row.context.max == null)) &&
+  row.hasImage == null;
+
 // One group per distinct model, named after it, for the user to fill in.
 // "By model name" is a shortcut over Custom plus a rename: it decides the
 // groups and their names from the targets' models and joins those targets
 // (the caller does), but writes no condition -- a model name is not what
-// a group matches on. Names already taken get a numeric suffix.
+// a group matches on. Names already taken get a numeric suffix. The rows
+// land before the `default` catch-all, so until conditions are added they
+// are catch-alls that shadow what follows: validateGroups gates the save
+// on that, and the list marks them.
 export const groupsByModel = (
   models: string[],
   used: Iterable<string>
@@ -239,14 +254,24 @@ export const validateGroup = (
 };
 
 // Message id of the first rule the rows break, or null when they are valid.
+// Besides the server's per-row rules, one rule is the form's own: a group
+// without conditions is the catch-all, and under first-match it shadows
+// every group after it, so only the last row may go without. (The seeded
+// `default` is that last row; "By model name" rows start out empty ahead
+// of it and must gain a condition before the route can be saved.) It is a
+// rule about the list, so it is checked once every row is sound on its own.
 export const validateGroups = (rows?: LbGroupFormItem[]): string | null => {
   const seen = new Set<string>();
-  for (const row of rows || []) {
+  const list = rows || [];
+  for (const row of list) {
     const messageId = validateGroup(row, seen);
     if (messageId) {
       return messageId;
     }
     seen.add(row.name.trim());
+  }
+  if (list.slice(0, -1).some(isCatchAllGroup)) {
+    return 'routes.lb.groups.catchAllNotLast';
   }
   return null;
 };

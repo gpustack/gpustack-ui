@@ -1,6 +1,7 @@
 import {
   DeleteOutlined,
   EditOutlined,
+  ExclamationCircleFilled,
   PlusOutlined,
   QuestionCircleOutlined,
   ThunderboltOutlined
@@ -34,6 +35,7 @@ import type {
 import {
   emptyGroupRow,
   groupsByModel,
+  isCatchAllGroup,
   nextGroupName,
   validateGroup,
   validateGroups
@@ -53,12 +55,8 @@ const FieldRegistrar = ({ children }: { children?: React.ReactNode }) => (
 
 const useStyles = createStyles(({ css }) => ({
   // The entry points sit at the table's top-right, so the eye reads the list
-  // first and the ways to grow it second.
+  // first and the ways to grow it second. The row itself is an antd Flex.
   toolbar: css`
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--ant-margin-xs);
     margin-bottom: var(--ant-margin-sm);
   `,
   // Two inline actions would butt against each other with antd's link
@@ -217,8 +215,12 @@ const TargetGroupsSection = ({
   // which watches the store -- already names the groups.
   const storedGroups: LbGroupFormItem[] = Form.useWatch(GROUPS_PATH, form);
   useEffect(() => {
-    if (storedGroups && !_.isEqual(storedGroups, groups)) {
-      setGroups(storedGroups);
+    // `undefined` is what a reset leaves behind: the drawer closed, and the
+    // list it showed must not outlive the session as rows the store no
+    // longer holds.
+    const next = storedGroups ?? [];
+    if (!_.isEqual(next, groups)) {
+      setGroups(next);
     }
   }, [storedGroups]);
   // The form always owns the group list, so the list must exist in the store
@@ -263,9 +265,13 @@ const TargetGroupsSection = ({
   // "leave untouched" on the server -- and leave unrelated targets alone so
   // their rows register no phantom change.
   const patchMemberships = (rewrite: (names: string[]) => string[]) => {
+    // Read the store, not the watched value: a removal and a rename in one
+    // tick would otherwise build the second on a list the first has left.
+    const currentTargets: FormData['targets'] =
+      form.getFieldValue('targets') || [];
     form.setFieldValue(
       'targets',
-      targets.map((target) => {
+      currentTargets.map((target) => {
         if (!target?.groups?.length) {
           return target;
         }
@@ -286,9 +292,10 @@ const TargetGroupsSection = ({
 
   // One group per model the targets resolve to, named after the model, with
   // every target serving it joined -- a shortcut over adding a group and
-  // renaming it. No condition is written; the user fills those in. Targets
-  // whose model is not resolved yet (no deployment / provider picked) get
-  // no group.
+  // renaming it. No condition is written; the user fills those in, and until
+  // they do the rows are catch-alls ahead of `default`: the list marks them
+  // and validateGroups holds the save. Targets whose model is not resolved
+  // yet (no deployment / provider picked) get no group.
   const addGroupsByModel = () => {
     const entries = getTargetsByModel?.() || [];
     const created = groupsByModel(
@@ -298,7 +305,10 @@ const TargetGroupsSection = ({
     if (!created.length) {
       return;
     }
-    const joins: string[][] = targets.map(() => []);
+    // Read the store, not the watched value (see patchMemberships).
+    const currentTargets: FormData['targets'] =
+      form.getFieldValue('targets') || [];
+    const joins: string[][] = currentTargets.map(() => []);
     entries.forEach((entry, i) => {
       entry.indexes.forEach((index) => {
         if (joins[index] && !joins[index].includes(created[i].group.name)) {
@@ -308,7 +318,7 @@ const TargetGroupsSection = ({
     });
     form.setFieldValue(
       'targets',
-      targets.map((target, index) =>
+      currentTargets.map((target, index) =>
         joins[index].length
           ? { ...target, groups: [...(target?.groups || []), ...joins[index]] }
           : target
@@ -354,7 +364,7 @@ const TargetGroupsSection = ({
 
   const openEdit = (index: number) => {
     setEditorError(null);
-    setEditor({ index, draft: structuredClone(groups[index]) });
+    setEditor({ index, draft: _.cloneDeep(groups[index]) });
   };
 
   // The modal's Save is the gate for the edited row, checked against the
@@ -372,6 +382,30 @@ const TargetGroupsSection = ({
     const messageId = validateGroup(editor.draft, others);
     if (messageId) {
       setEditorError(intl.formatMessage({ id: messageId }));
+      return;
+    }
+    // `default` is the seeded catch-all's name: the list treats that name
+    // as read-only and last, so it is not a name a new or a renamed group
+    // may take -- the catch-all cannot be re-created ahead of the others.
+    if (editor.draft.name.trim() === LB_DEFAULT_GROUP_NAME) {
+      setEditorError(
+        intl.formatMessage({ id: 'routes.lb.groups.default.reserved' })
+      );
+      return;
+    }
+    // A row without conditions is the catch-all and shadows every group
+    // after it, so it is only valid in last place. A new row lands first,
+    // an edited row stays where it is: the list rule (validateGroups) is
+    // the same check for rows already in the list, such as the ones "By
+    // model name" creates.
+    const willBeLast =
+      editor.index == null
+        ? groups.length === 0
+        : editor.index === groups.length - 1;
+    if (!willBeLast && isCatchAllGroup(editor.draft)) {
+      setEditorError(
+        intl.formatMessage({ id: 'routes.lb.groups.catchAllNotLast' })
+      );
       return;
     }
     if (editor.index == null) {
@@ -482,6 +516,11 @@ const TargetGroupsSection = ({
       render: (_, row) => {
         const isDefault = row.group.name.trim() === LB_DEFAULT_GROUP_NAME;
         const tipsId = isDefault ? 'routes.lb.groups.default.tips' : undefined;
+        // A row without conditions ahead of another shadows it under
+        // first-match (the shape "By model name" starts from): marked here,
+        // since the list rule's message has no row to sit on.
+        const shadowsRest =
+          row.index < groups.length - 1 && isCatchAllGroup(row.group);
         return (
           <span className={styles.name}>
             <Tooltip title={row.group.name.trim() || unnamedLabel}>
@@ -496,6 +535,22 @@ const TargetGroupsSection = ({
                     flex: 'none',
                     fontSize: 12,
                     color: 'var(--ant-color-text-tertiary)',
+                    cursor: 'help'
+                  }}
+                />
+              </Tooltip>
+            )}
+            {shadowsRest && (
+              <Tooltip
+                title={intl.formatMessage({
+                  id: 'routes.lb.groups.catchAllNotLast'
+                })}
+              >
+                <ExclamationCircleFilled
+                  style={{
+                    flex: 'none',
+                    fontSize: 12,
+                    color: 'var(--ant-color-warning)',
                     cursor: 'help'
                   }}
                 />
@@ -537,8 +592,8 @@ const TargetGroupsSection = ({
           >
             {intl.formatMessage({
               id: row.group.hasImage
-                ? 'routes.lb.groups.image.yes'
-                : 'routes.lb.groups.image.no'
+                ? 'routes.lb.groups.image.statusYes'
+                : 'routes.lb.groups.image.statusNo'
             })}
           </Tag>
         )
@@ -631,7 +686,12 @@ const TargetGroupsSection = ({
       {/* The entry points, top-right of the list: a blank group, or the
           by-model shortcut (one group per resolved target model, each
           joined by the targets serving it). */}
-      <div className={styles.toolbar}>
+      <Flex
+        justify="flex-end"
+        align="center"
+        gap="var(--ant-margin-xs)"
+        className={styles.toolbar}
+      >
         <Button
           type="link"
           size="small"
@@ -652,7 +712,7 @@ const TargetGroupsSection = ({
         >
           {intl.formatMessage({ id: 'routes.lb.groups.byModel' })}
         </Button>
-      </div>
+      </Flex>
       <Table<GroupRow>
         size="small"
         pagination={false}
@@ -691,8 +751,12 @@ const TargetGroupsSection = ({
               <Typography.Text>
                 {intl.formatMessage({ id: 'routes.lb.groups.name' })}
               </Typography.Text>
+              {/* The text above is visual; the input carries the label
+                  itself, so it does not depend on a placeholder that
+                  disappears while editing. */}
               <Input
                 autoFocus
+                aria-label={intl.formatMessage({ id: 'routes.lb.groups.name' })}
                 value={editor.draft.name}
                 placeholder={intl.formatMessage({
                   id: 'routes.lb.groups.namePlaceholder'

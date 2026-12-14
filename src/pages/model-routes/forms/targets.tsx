@@ -557,8 +557,9 @@ const TargetsForm = forwardRef((props, ref) => {
   // Point the fallback at a row: the pointer carries the row's source and
   // identity; weight, max inflight and memberships stay on the row (weight
   // and max inflight are read back by formatTargets when it merges the codes
-  // in; memberships are left as they are -- hidden while the role lasts,
-  // left out of the payload, and intact again when the role moves on).
+  // in; memberships are submitted as they stand -- the gateway ignores them
+  // for the fallback tier -- and hidden in the column only while the role
+  // lasts, intact again when it moves on).
   const pointFallbackAt = (index: number, value: any[]) => {
     const target = (form.getFieldValue('targets') || [])[index];
     if (!target) {
@@ -1023,9 +1024,9 @@ const TargetsForm = forwardRef((props, ref) => {
             width: 260,
             render: (_: unknown, _item: TargetRow, index: number) =>
               // The gateway keeps the fallback tier out of target groups, so
-              // the row shows no membership while it holds the role. What
-              // it had stays in the store -- left out of the payload, and
-              // back in the column, intact, when the role moves on.
+              // the row shows no membership while it holds the role. What it
+              // had stays in the store and rides along in the payload -- back
+              // in the column, intact, when the role moves on.
               isFallback(index) ? (
                 <Tooltip
                   title={intl.formatMessage({

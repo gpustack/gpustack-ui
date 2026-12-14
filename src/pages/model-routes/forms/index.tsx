@@ -259,17 +259,19 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         targetList = targetList.map((ep) =>
           ep === matchedTarget
             ? {
-                // The gateway keeps the fallback tier out of target groups,
-                // so the row's memberships are left out while it holds the
-                // role; they stay in the form for when the role moves on.
-                ..._.omit(ep, 'groups'),
+                // Memberships ride along as they stand in the form: the
+                // gateway ignores them for the fallback tier, and an absent
+                // `groups` means "leave untouched" server-side -- so a group
+                // renamed or removed while this row held the role would
+                // otherwise stay a stale reference on the stored target.
+                ...ep,
                 fallback_status_codes: ['4xx', '5xx']
               }
             : ep
         );
       } else {
         targetList.push({
-          ..._.omit(fallbackTarget, 'groups'),
+          ...fallbackTarget,
           weight: 0,
           fallback_status_codes: ['4xx', '5xx']
         });

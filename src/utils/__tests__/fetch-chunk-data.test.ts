@@ -406,3 +406,57 @@ test('non-abort transport failure discards incomplete buffered frames', async ()
 
   assert.deepEqual(received, []);
 });
+
+test('callback failures on trailing throttled flushes reject readStreamData and cancel the reader', async () => {
+  const first = delta('A');
+  const second = delta('B');
+  const trailingError = new Error('trailing consumer failure');
+  let reads = 0;
+  let calls = 0;
+  let cancelled = false;
+  let cancelReason: unknown;
+
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (reads === 0) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(first)}\n\n`)
+          );
+        } else if (reads === 1) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(second)}\n\n`)
+          );
+        } else {
+          // Stay pending longer than the throttle delay so the trailing timer
+          // fires while reader.read() is awaiting.
+          return new Promise<void>(() => {});
+        }
+      },
+      cancel(reason) {
+        cancelled = true;
+        cancelReason = reason;
+      }
+    },
+    { highWaterMark: 0 }
+  );
+
+  await assert.rejects(
+    readStreamData(
+      stream.getReader(),
+      new TextDecoder('utf-8', { fatal: true }),
+      () => {
+        calls++;
+        if (calls === 2) throw trailingError;
+      },
+      30
+    ),
+    (err) => err === trailingError
+  );
+
+  assert.equal(calls, 2);
+  assert.equal(cancelled, true);
+  assert.equal(cancelReason, trailingError);
+});

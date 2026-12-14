@@ -137,7 +137,7 @@ export const exportBenchmarkConfigs = (ids: React.Key[]) =>
   });
 
 export const importBenchmark = (data: BenchmarkConfig) =>
-  request<BenchmarkListItem[]>(`${BENCHMARKS_API}/import`, {
+  request<BenchmarkListItem[]>(`${BENCHMARKS_API}/import-config`, {
     method: 'POST',
     data
   });

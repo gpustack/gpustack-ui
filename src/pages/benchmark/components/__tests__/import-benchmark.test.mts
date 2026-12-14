@@ -28,9 +28,13 @@ after(() => dom.window.close());
 const { createRoot } = await import('react-dom/client');
 const { App, Form } = await import('antd');
 const error = mock.fn();
+const request = mock.fn(async (_url: string, _options: unknown) => []);
 mock.method(App, 'useApp', () => ({ message: { error, success() {} } }));
 mock.module('@umijs/max', {
-  namedExports: { useIntl: () => ({ formatMessage: ({ id }: any) => id }) }
+  namedExports: {
+    request,
+    useIntl: () => ({ formatMessage: ({ id }: any) => id })
+  }
 });
 mock.module(new URL('../../../../config/index.ts', import.meta.url).href, {
   namedExports: { PageAction: { CREATE: 'create' }, StatusMaps: {} }
@@ -57,11 +61,6 @@ mock.module('@gpustack/core-ui', {
       run: (action: () => Promise<void>) => action()
     })
   }
-});
-
-const importBenchmark = mock.fn(async (_data: unknown) => []);
-mock.module(new URL('../../apis/index.ts', import.meta.url).href, {
-  namedExports: { importBenchmark }
 });
 
 // Keep the real upload, form store and submit path. The target picker has
@@ -101,7 +100,7 @@ test('invalid uploads are rejected and only the selected workload is imported', 
   await upload('invalid JSON');
   assert.equal(error.mock.calls[0].arguments[0], 'benchmark.import.invalid');
   assert.equal(document.querySelector('#submit'), null);
-  assert.equal(importBenchmark.mock.callCount(), 0);
+  assert.equal(request.mock.callCount(), 0);
 
   await upload(
     JSON.stringify([
@@ -124,7 +123,7 @@ test('invalid uploads are rejected and only the selected workload is imported', 
   });
   assert.equal(form.getFieldValue('model_id'), undefined);
   assert.equal(form.getFieldValue('target_mode'), 'model_instance');
-  assert.equal(importBenchmark.mock.callCount(), 0);
+  assert.equal(request.mock.callCount(), 0);
   await act(async () =>
     form.setFieldsValue({
       name: 'rerun',
@@ -133,16 +132,22 @@ test('invalid uploads are rejected and only the selected workload is imported', 
     })
   );
   await act(async () => document.getElementById('submit')!.click());
-  assert.equal(importBenchmark.mock.callCount(), 1);
-  assert.deepEqual(importBenchmark.mock.calls[0].arguments[0], {
-    name: 'rerun',
-    description: undefined,
-    dataset_name: 'Random',
-    dataset_seed: 42,
-    dataset_seed_random: false,
-    target_mode: 'model_instance',
-    target: { model_id: 7, model_instance_name: 'replica' }
-  });
+  assert.equal(request.mock.callCount(), 1);
+  assert.deepEqual(request.mock.calls[0].arguments, [
+    '/benchmarks/import-config',
+    {
+      method: 'POST',
+      data: {
+        name: 'rerun',
+        description: undefined,
+        dataset_name: 'Random',
+        dataset_seed: 42,
+        dataset_seed_random: false,
+        target_mode: 'model_instance',
+        target: { model_id: 7, model_instance_name: 'replica' }
+      }
+    }
+  ]);
   assert.equal(onImported.mock.callCount(), 1);
   assert.equal(document.querySelector('#submit'), null);
 });

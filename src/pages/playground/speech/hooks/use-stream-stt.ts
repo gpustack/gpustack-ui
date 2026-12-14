@@ -29,6 +29,7 @@ export const useStreamSTT = (params?: UseStreamSTTParams) => {
 
   const generate = useCallback(
     async (sttParams: STTParams) => {
+      let signal: AbortSignal | undefined;
       try {
         setLoading(true);
         setError(null);
@@ -37,7 +38,8 @@ export const useStreamSTT = (params?: UseStreamSTTParams) => {
         // Abort previous request if exists
         controllerRef.current?.abort();
         controllerRef.current = new AbortController();
-        const signal = controllerRef.current.signal;
+        const activeSignal = controllerRef.current.signal;
+        signal = activeSignal;
 
         // Add stream parameter
         const streamParams = {
@@ -48,7 +50,7 @@ export const useStreamSTT = (params?: UseStreamSTTParams) => {
         const result = await fetchChunkedDataPostFormData({
           url: AUDIO_SPEECH_TO_TEXT_API,
           data: streamParams,
-          signal
+          signal: activeSignal
         });
 
         if ('error' in result) {
@@ -74,7 +76,7 @@ export const useStreamSTT = (params?: UseStreamSTTParams) => {
           reader,
           decoder,
           (chunk: any) => {
-            if (signal.aborted) return;
+            if (activeSignal.aborted) return;
 
             if (chunk.error) {
               const errorMessage = extractErrorMessage(chunk.error);
@@ -95,12 +97,13 @@ export const useStreamSTT = (params?: UseStreamSTTParams) => {
               setProgress((prev) => prev + 1);
             }
           },
-          100
+          100,
+          activeSignal
         );
 
         params?.onComplete?.(fullText);
       } catch (err: any) {
-        if (err.name === 'AbortError') {
+        if (signal?.aborted || err?.name === 'AbortError') {
           console.log('Stream aborted');
           return;
         }

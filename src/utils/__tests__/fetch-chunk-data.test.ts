@@ -210,3 +210,199 @@ test('leading UTF-8 BOM, empty streams, and heartbeat-only streams are handled c
   assert.deepEqual(await replay([]), []);
   assert.deepEqual(await replay([encoder.encode(': keep-alive\n\n')]), []);
 });
+
+test('non-abort transport error mid-stream flushes parsed pending events once and rethrows original error', async () => {
+  const first = delta('A');
+  const second = delta('B');
+  const received: unknown[] = [];
+  let reads = 0;
+  const networkError = new TypeError('network error');
+
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (reads === 0) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(first)}\n\n`)
+          );
+        } else if (reads === 1) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(second)}\n\n`)
+          );
+        } else {
+          controller.error(networkError);
+        }
+      }
+    },
+    { highWaterMark: 0 }
+  );
+
+  await assert.rejects(
+    readStreamData(
+      stream.getReader(),
+      new TextDecoder('utf-8', { fatal: true }),
+      (event) => received.push(event),
+      200
+    ),
+    (err) => err === networkError
+  );
+
+  // `first` flushed on leading edge; `second` was queued in the throttle
+  // window and must flush once before rethrowing the transport failure.
+  assert.deepEqual(received, [first, second]);
+  await new Promise((resolve) => setTimeout(resolve, 230));
+  assert.deepEqual(received, [first, second]);
+});
+
+test('aborting with a custom string reason via AbortSignal skips flushing pending events', async () => {
+  const first = delta('first');
+  const second = delta('second');
+  const received: unknown[] = [];
+  const abortController = new AbortController();
+  let reads = 0;
+
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (reads === 0) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(first)}\n\n`)
+          );
+        } else if (reads === 1) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(second)}\n\n`)
+          );
+        } else {
+          abortController.abort('stop');
+          controller.error(abortController.signal.reason);
+        }
+      }
+    },
+    { highWaterMark: 0 }
+  );
+
+  await assert.rejects(
+    readStreamData(
+      stream.getReader(),
+      new TextDecoder('utf-8', { fatal: true }),
+      (event) => received.push(event),
+      50,
+      abortController.signal
+    ),
+    (err) => err === 'stop'
+  );
+
+  assert.deepEqual(received, [first]);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.deepEqual(received, [first]);
+});
+
+test('callback failures propagate directly and recovery callback failures do not mask stream errors', async () => {
+  const first = delta('A');
+  const second = delta('B');
+  const callbackError = new Error('consumer failed');
+  let calls = 0;
+
+  const stream1 = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(
+        encoder.encode(
+          `data: ${JSON.stringify(first)}\n\ndata: ${JSON.stringify(second)}\n\n`
+        )
+      );
+      controller.close();
+    }
+  });
+
+  await assert.rejects(
+    readStreamData(
+      stream1.getReader(),
+      new TextDecoder('utf-8', { fatal: true }),
+      () => {
+        calls++;
+        throw callbackError;
+      },
+      50
+    ),
+    (err) => err === callbackError
+  );
+  assert.equal(calls, 1);
+
+  // Transport error triggers a recovery flush; if the callback throws during
+  // that flush, the original transport error must still be thrown.
+  const networkError = new TypeError('connection reset');
+  let reads = 0;
+  let recoveryCalls = 0;
+  const stream2 = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (reads === 0) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(first)}\n\n`)
+          );
+        } else if (reads === 1) {
+          reads++;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(second)}\n\n`)
+          );
+        } else {
+          controller.error(networkError);
+        }
+      }
+    },
+    { highWaterMark: 0 }
+  );
+
+  await assert.rejects(
+    readStreamData(
+      stream2.getReader(),
+      new TextDecoder('utf-8', { fatal: true }),
+      () => {
+        recoveryCalls++;
+        if (recoveryCalls === 2) throw new Error('secondary callback failure');
+      },
+      200
+    ),
+    (err) => err === networkError
+  );
+  assert.equal(recoveryCalls, 2);
+});
+
+test('non-abort transport failure discards incomplete buffered frames', async () => {
+  const received: unknown[] = [];
+  const networkError = new TypeError('truncated stream');
+  let reads = 0;
+
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (reads === 0) {
+          reads++;
+          controller.enqueue(
+            encoder.encode('data: {"choices":[{"delta":{"content":"partial"')
+          );
+        } else {
+          controller.error(networkError);
+        }
+      }
+    },
+    { highWaterMark: 0 }
+  );
+
+  await assert.rejects(
+    readStreamData(
+      stream.getReader(),
+      new TextDecoder('utf-8', { fatal: true }),
+      (event) => received.push(event),
+      50
+    ),
+    (err) => err === networkError
+  );
+
+  assert.deepEqual(received, []);
+});

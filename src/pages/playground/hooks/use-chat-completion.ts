@@ -25,6 +25,16 @@ export interface ToolOutputSubmission {
   content: string;
 }
 
+const mergeTokenResultError = (
+  prev: Record<string, any> | null,
+  errorMessage: string
+) => ({
+  ...(prev || {}),
+  error: true,
+  errorMessage:
+    prev?.error && prev.errorMessage ? prev.errorMessage : errorMessage
+});
+
 export default function useChatCompletion(
   scroller: React.RefObject<HTMLElement>
 ) {
@@ -111,6 +121,7 @@ export default function useChatCompletion(
     while (!signal.aborted) {
       resetPerRequestCache();
       let streamError = false;
+      let streamErrorMessage: string | null = null;
       let hasAssistantChunk = false;
       let latestRoundUsage: Record<string, any> | null = null;
 
@@ -138,6 +149,7 @@ export default function useChatCompletion(
 
       if (!result || result.error || !result.reader) {
         setTokenResult({
+          ...(accumulatedUsage || {}),
           error: true,
           errorMessage: result
             ? extractErrorMessage(result)
@@ -149,64 +161,89 @@ export default function useChatCompletion(
       const assistantUid = setMessageId();
       const { reader, decoder } = result;
 
-      await readStreamData(reader, decoder, (chunk: any) => {
-        if (signal.aborted) return;
+      await readStreamData(
+        reader,
+        decoder,
+        (chunk: any) => {
+          if (signal.aborted) return;
 
-        if (chunk?.error) {
-          streamError = true;
-          setTokenResult({
-            error: true,
-            errorMessage: extractErrorMessage(chunk.error)
+          if (chunk?.usage && !_.isEmpty(chunk.usage)) {
+            latestRoundUsage = chunk.usage;
+            const mergedUsage = mergeUsageMetrics(
+              accumulatedUsage,
+              chunk.usage
+            );
+            setTokenResult(
+              streamError
+                ? {
+                    ...mergedUsage,
+                    error: true,
+                    errorMessage: streamErrorMessage
+                  }
+                : mergedUsage
+            );
+          }
+
+          if (chunk?.error) {
+            streamError = true;
+            if (!streamErrorMessage) {
+              streamErrorMessage = extractErrorMessage(chunk.error);
+            }
+            const currentUsage = latestRoundUsage
+              ? mergeUsageMetrics(accumulatedUsage, latestRoundUsage)
+              : accumulatedUsage;
+            setTokenResult({
+              ...(currentUsage || {}),
+              error: true,
+              errorMessage: streamErrorMessage
+            });
+            return;
+          }
+
+          if (!chunk || !_.get(chunk, 'choices', []).length) {
+            return;
+          }
+
+          hasAssistantChunk = true;
+          receivedAnyAssistantChunk = true;
+
+          const delta = _.get(chunk, 'choices.0.delta', {});
+          const deltaReasoningContent =
+            delta?.reasoning_content || delta?.reasoning || '';
+          const deltaContent =
+            delta?.content === null || delta?.content === undefined
+              ? ''
+              : delta.content;
+
+          if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) {
+            toolCallsRef.current = mergeToolCallDelta(
+              toolCallsRef.current,
+              delta.tool_calls
+            );
+          }
+
+          reasonContentRef.current =
+            reasonContentRef.current + deltaReasoningContent;
+          contentRef.current = contentRef.current + deltaContent;
+
+          const content = formatContent({
+            content: contentRef.current,
+            reasoningContent: reasonContentRef.current
           });
-          return;
-        }
 
-        if (chunk?.usage && !_.isEmpty(chunk.usage)) {
-          latestRoundUsage = chunk.usage;
-          setTokenResult(mergeUsageMetrics(accumulatedUsage, chunk.usage));
-        }
+          const currentToolCalls = toolCallsRef.current.filter(Boolean);
+          const assistantMessage: MessageItem = {
+            role: Roles.Assistant,
+            content,
+            uid: assistantUid,
+            ...(currentToolCalls.length ? { tool_calls: currentToolCalls } : {})
+          };
 
-        if (!chunk || !_.get(chunk, 'choices', []).length) {
-          return;
-        }
-
-        hasAssistantChunk = true;
-        receivedAnyAssistantChunk = true;
-
-        const delta = _.get(chunk, 'choices.0.delta', {});
-        const deltaReasoningContent =
-          delta?.reasoning_content || delta?.reasoning || '';
-        const deltaContent =
-          delta?.content === null || delta?.content === undefined
-            ? ''
-            : delta.content;
-
-        if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) {
-          toolCallsRef.current = mergeToolCallDelta(
-            toolCallsRef.current,
-            delta.tool_calls
-          );
-        }
-
-        reasonContentRef.current =
-          reasonContentRef.current + deltaReasoningContent;
-        contentRef.current = contentRef.current + deltaContent;
-
-        const content = formatContent({
-          content: contentRef.current,
-          reasoningContent: reasonContentRef.current
-        });
-
-        const currentToolCalls = toolCallsRef.current.filter(Boolean);
-        const assistantMessage: MessageItem = {
-          role: Roles.Assistant,
-          content,
-          uid: assistantUid,
-          ...(currentToolCalls.length ? { tool_calls: currentToolCalls } : {})
-        };
-
-        setMessageList([...workingMessages, assistantMessage]);
-      });
+          setMessageList([...workingMessages, assistantMessage]);
+        },
+        200,
+        signal
+      );
 
       if (latestRoundUsage) {
         accumulatedUsage = mergeUsageMetrics(
@@ -285,6 +322,7 @@ export default function useChatCompletion(
       // beyond the cap.
       if (toolRound >= MAX_TOOL_ROUNDS) {
         setTokenResult({
+          ...(accumulatedUsage || {}),
           error: true,
           errorMessage: `Reached maximum tool call rounds (${MAX_TOOL_ROUNDS}).`
         });
@@ -333,10 +371,9 @@ export default function useChatCompletion(
     } catch (error) {
       console.log('error:', error);
       if (!signal.aborted) {
-        setTokenResult({
-          error: true,
-          errorMessage: extractErrorMessage(error)
-        });
+        setTokenResult((prev: Record<string, any> | null) =>
+          mergeTokenResultError(prev, extractErrorMessage(error))
+        );
       }
     } finally {
       setLoading(false);
@@ -391,10 +428,9 @@ export default function useChatCompletion(
       console.log('error:', error);
       if (!signal.aborted) {
         setMessageList(previousMessages);
-        setTokenResult({
-          error: true,
-          errorMessage: extractErrorMessage(error)
-        });
+        setTokenResult((prev: Record<string, any> | null) =>
+          mergeTokenResultError(prev, extractErrorMessage(error))
+        );
       }
     } finally {
       setLoading(false);

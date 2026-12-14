@@ -6,7 +6,9 @@ const saveAs = mock.fn();
 const exportBenchmarkConfigs = mock.fn(async (_ids: number[]) => [
   { name: 'test' }
 ]);
-mock.module('antd', { namedExports: { message: { error } } });
+mock.module('antd', {
+  namedExports: { App: { useApp: () => ({ message: { error } }) } }
+});
 mock.module('file-saver', { namedExports: { saveAs } });
 mock.module('@umijs/max', {
   namedExports: { useIntl: () => ({ formatMessage: ({ id }: any) => id }) }
@@ -26,6 +28,28 @@ const { useExportBenchmark } = await import('../use-export-benchmark.ts');
 beforeEach(() => {
   error.mock.resetCalls();
   saveAs.mock.resetCalls();
+});
+
+test('an empty export shows an error and skips the JSON download', async () => {
+  exportBenchmarkConfigs.mock.mockImplementationOnce(async () => []);
+  await useExportBenchmark().exportConfig([1]);
+  assert.equal(error.mock.callCount(), 1);
+  assert.deepEqual(error.mock.calls[0].arguments, ['common.data.empty']);
+  assert.equal(saveAs.mock.callCount(), 0);
+});
+
+test('a failed results export shows the translated download error', async (t) => {
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(null, { status: 500 })
+  );
+  await useExportBenchmark().exportData([1]);
+  assert.equal(error.mock.callCount(), 1);
+  assert.deepEqual(error.mock.calls[0].arguments, [
+    'common.message.downloadFailed'
+  ]);
+  assert.equal(saveAs.mock.callCount(), 0);
 });
 
 test('a failed bulk request shows the server reason and skips download', async () => {

@@ -1,6 +1,12 @@
 import { PageAction } from '@/config';
+import useUserSettings from '@/hooks/use-user-settings';
 import { UploadOutlined } from '@ant-design/icons';
-import { FormDrawer, Select, useSubmitLock } from '@gpustack/core-ui';
+import {
+  FormDrawer,
+  HighlightCode,
+  Select,
+  useSubmitLock
+} from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Alert, App, Button, Flex, Form, Upload } from 'antd';
 import { useState } from 'react';
@@ -13,6 +19,8 @@ import {
 } from '../config/transfer';
 import type { BenchmarkConfig, FormData } from '../config/types';
 import BasicForm from '../forms/basic';
+
+const MAX_CONFIG_FILE_SIZE = 1024 * 1024;
 
 interface ImportProps {
   clusterList: Global.BaseOption<number>[];
@@ -31,13 +39,20 @@ function ImportForm({
   children: React.ReactNode;
 }) {
   const intl = useIntl();
+  const { isDarkTheme } = useUserSettings();
   const { message } = App.useApp();
   const [form] = Form.useForm<FormData>();
   const { loading, guard, run, release } = useSubmitLock();
   const [name] = useState(() => genBenchmarkName(config.name, config.profile));
   const submit = (values: FormData) =>
     run(async () => {
-      await importBenchmark(prepareBenchmarkImport(config, values));
+      const data = prepareBenchmarkImport(config, values);
+      try {
+        await importBenchmark(data);
+      } catch {
+        // The global request handler reports the error. Keep the form open for retry.
+        return;
+      }
       message.success(intl.formatMessage({ id: 'common.message.success' }));
       onImported();
     });
@@ -85,9 +100,14 @@ function ImportForm({
             <BasicForm />
           </Form>
         </FormContext.Provider>
-        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-          {JSON.stringify(config, null, 2)}
-        </pre>
+        <HighlightCode
+          code={JSON.stringify(config, null, 2)}
+          lang="json"
+          copyable
+          theme={isDarkTheme ? 'dark' : 'light'}
+          height="40vh"
+          xScrollable
+        />
       </Flex>
     </FormDrawer>
   );
@@ -102,6 +122,12 @@ export default function ImportBenchmark({
   const [configs, setConfigs] = useState<BenchmarkConfig[]>([]);
   const [index, setIndex] = useState(0);
   const readFile = async (file: File) => {
+    if (file.size > MAX_CONFIG_FILE_SIZE) {
+      message.error(
+        intl.formatMessage({ id: 'common.file.size.limit' }, { size: '1MB' })
+      );
+      return Upload.LIST_IGNORE;
+    }
     try {
       const items = parseBenchmarkConfigs(await file.text());
       setIndex(0);

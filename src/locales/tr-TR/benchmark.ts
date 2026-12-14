@@ -643,8 +643,8 @@ export default {
   'benchmark.env.runtimeVersion': 'Çalışma Zamanı Sürümü',
   'benchmark.env.driverVersion': 'Sürücü Sürümü',
   'benchmark.env.cpuCounts': 'CPU Çekirdekleri',
-  'benchmark.table.export.config': 'Yapılandırmayı dışa aktar',
-  'benchmark.button.import': 'Yapılandırmayı içe aktar',
+  'benchmark.table.export.config': 'Yapılandırmayı Dışa Aktar',
+  'benchmark.button.import': 'Yapılandırmayı İçe Aktar',
   'benchmark.import.select': 'Yapılandırma seçin',
   'benchmark.import.invalid':
     'GPUStack üzerinden dışa aktarılan karşılaştırma yapılandırmasının JSON dosyasını seçin.',

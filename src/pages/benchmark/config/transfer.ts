@@ -1,4 +1,4 @@
-import type { BenchmarkConfig, FormData } from './types';
+import type { BenchmarkConfig, BenchmarkImport, FormData } from './types';
 
 function isConfig(value: unknown): value is BenchmarkConfig {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -49,7 +49,7 @@ export function prepareBenchmarkImport(
     | 'model_instance_name'
     | 'route_name'
   >
-) {
+): BenchmarkImport {
   return {
     ...config,
     name: values.name,

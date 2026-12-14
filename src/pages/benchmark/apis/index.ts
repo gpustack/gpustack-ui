@@ -9,8 +9,9 @@ import type {
   BenchmarkResourceMetrics,
   BenchmarkRuntimeMetrics
 } from '../config/monitoring-types';
-import {
+import type {
   BenchmarkConfig,
+  BenchmarkImport,
   BenchmarkListItem,
   BenchmarkResultItem,
   FormData,
@@ -136,7 +137,7 @@ export const exportBenchmarkConfigs = (ids: React.Key[]) =>
     skipErrorHandler: true
   });
 
-export const importBenchmark = (data: BenchmarkConfig) =>
+export const importBenchmark = (data: BenchmarkImport) =>
   request<BenchmarkListItem[]>(`${BENCHMARKS_API}/import-config`, {
     method: 'POST',
     data

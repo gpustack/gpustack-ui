@@ -5,6 +5,10 @@ import React from 'react';
 import ArchiveStorageSettings from './archive-storage-settings';
 import ImportBenchmark from './import-benchmark';
 
+const exportIcon = (
+  <IconFont type="icon-export" style={{ lineHeight: 1, fontSize: 16 }} />
+);
+
 export interface RightActionsProps {
   handleDeleteByBatch: () => void;
   handleClickPrimary?: () => void;
@@ -34,14 +38,12 @@ const RightActions: React.FC<RightActionsProps> = ({
     {
       label: 'benchmark.table.export.config',
       key: 'export-config',
-      icon: <IconFont type="icon-export" />
+      icon: exportIcon
     },
     {
       label: 'benchmark.table.export.results',
       key: 'export',
-      icon: (
-        <IconFont type="icon-export" style={{ lineHeight: 1, fontSize: 16 }} />
-      )
+      icon: exportIcon
     },
     {
       label: 'common.button.delete',

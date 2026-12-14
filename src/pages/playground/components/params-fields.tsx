@@ -27,6 +27,22 @@ const ParamsFields: React.FC<ParamsFieldsProps> = ({ paramsConfig = [] }) => {
     return desc;
   };
 
+  const renderPlaceholder = (
+    placeholder: ParamsSchema['placeholder']
+  ): React.ReactNode => {
+    if (
+      placeholder &&
+      typeof placeholder === 'object' &&
+      'text' in placeholder
+    ) {
+      return placeholder.isLocalized
+        ? intl.formatMessage({ id: placeholder.text })
+        : placeholder.text;
+    }
+
+    return placeholder;
+  };
+
   return paramsConfig?.map((item: ParamsSchema) => {
     const comProps = {
       ...item.attrs,
@@ -48,6 +64,7 @@ const ParamsFields: React.FC<ParamsFieldsProps> = ({ paramsConfig = [] }) => {
             {...comProps}
             disabled={item.disabled}
             description={renderDescription(item.description)}
+            placeholder={renderPlaceholder(item.placeholder)}
             onChange={null}
             {..._.omit(item, [
               'name',
@@ -56,6 +73,7 @@ const ParamsFields: React.FC<ParamsFieldsProps> = ({ paramsConfig = [] }) => {
               'dependencies',
               'disabledConfig',
               'description',
+              'placeholder',
               'initAttrs'
             ])}
             {...item.initAttrs?.(meta)}
@@ -88,6 +106,7 @@ const ParamsFields: React.FC<ParamsFieldsProps> = ({ paramsConfig = [] }) => {
               {...comProps}
               disabled={item.disabledConfig?.when(form.getFieldsValue())}
               description={renderDescription(item.description)}
+              placeholder={renderPlaceholder(item.placeholder)}
               onChange={null}
               {..._.omit(item, [
                 'name',
@@ -96,6 +115,7 @@ const ParamsFields: React.FC<ParamsFieldsProps> = ({ paramsConfig = [] }) => {
                 'dependencies',
                 'disabledConfig',
                 'description',
+                'placeholder',
                 'initAttrs'
               ])}
               {...item.initAttrs?.(meta)}

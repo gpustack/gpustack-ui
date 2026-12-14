@@ -103,7 +103,12 @@ export interface ParamsSchema {
     message?: string;
     formatter?: (value: any) => any;
   }[];
-  placeholder?: React.ReactNode;
+  placeholder?:
+    | React.ReactNode
+    | {
+        text: string;
+        isLocalized?: boolean;
+      };
   attrs?: Record<string, any>;
   formItemAttrs?: Record<string, any>;
   description?: {

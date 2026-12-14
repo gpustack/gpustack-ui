@@ -129,6 +129,9 @@ export default {
   'playground.rerank.rank': '排序',
   'playground.rerank.score': '分数',
   'playground.rerank.query.holder': '输入查询',
+  'playground.rerank.topN.placeholder': '留空返回全部',
+  'playground.rerank.topN.tips':
+    '返回相关性最高的最大文档数量。留空则返回全部文档。',
   'playground.image.prompt': '输入提示词',
   'playground.audio.textinput': '输入文本',
   'playground.audio.texttospeech': '文本转语音',

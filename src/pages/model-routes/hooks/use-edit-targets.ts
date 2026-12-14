@@ -6,9 +6,10 @@ const useEditTargets = () => {
   // a role on a row (the Fallback tag, found by id), not a row of its own,
   // so the row's weight and group membership are edited where it stands and
   // saving keeps its identity. The pointer is the row carrying the codes.
-  // Memberships are kept on the row even though the gateway keeps the
-  // fallback tier out of groups: they are left out of the payload while the
-  // row holds the role (formatTargets) and intact if the role moves on.
+  // Memberships stay on the row even though the gateway keeps the fallback
+  // tier out of groups: they are submitted as they stand (an absent `groups`
+  // would leave a stale reference server-side) and intact if the role
+  // moves on.
   const generateTargetData = (targetList: RouteTarget[]) => {
     const targets = targetList || [];
     const fallbackTarget =

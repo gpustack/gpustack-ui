@@ -13,7 +13,7 @@ import {
   useSubmitLock
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Alert, Checkbox, Form, Radio, Switch, Typography } from 'antd';
+import { Alert, Button, Checkbox, Form, Radio, Switch, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useEffect, useMemo, useState } from 'react';
 import { queryBackendList, queryPDModes } from '../../apis';
@@ -113,6 +113,7 @@ interface RecipeVariantDrawerProps {
   base?: Partial<RecipeVariant>;
   // What it cannot carry of where it was started from.
   notice?: string;
+  deployment?: VariantFormValues;
   // Whether it can be made one for any model rather than for its model.
   scopeEditable?: boolean;
   onCancel: () => void;
@@ -132,6 +133,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   takenNames,
   base,
   notice,
+  deployment,
   scopeEditable = true,
   onCancel,
   onOk
@@ -288,6 +290,16 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     )
   });
 
+  const includeEnv = () => {
+    if (!deployment) return;
+    for (const path of ['prefill', 'decode', 'router', 'model'] as const) {
+      const env = path === 'model' ? deployment.env : deployment[path].env;
+      const field: ['env'] | ['prefill' | 'decode' | 'router', 'env'] =
+        path === 'model' ? ['env'] : [path, 'env'];
+      form.setFieldValue(field, { ...env, ...form.getFieldValue(field) });
+    }
+  };
+
   const handleSubmit = () => {
     guard(() => form.submit());
   };
@@ -306,6 +318,12 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       <Typography.Text strong>
         {intl.formatMessage({ id: labelId })}
       </Typography.Text>
+      <Form.Item name={[name, 'replicas']}>
+        <CInput.Number
+          min={1}
+          label={intl.formatMessage({ id: 'models.form.roles.replicas' })}
+        />
+      </Form.Item>
       {name === 'router' ? (
         <div style={{ marginTop: 8 }} />
       ) : (
@@ -378,6 +396,15 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
             type="info"
             showIcon
             message={notice}
+            description={
+              deployment && (
+                <Button size="small" onClick={includeEnv}>
+                  {intl.formatMessage({
+                    id: 'models.recipe.manage.includeEnv'
+                  })}
+                </Button>
+              )
+            }
             style={{ marginBottom: 16 }}
           />
         )}
@@ -387,7 +414,10 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
             required('models.recipe.manage.displayName'),
             {
               validator: (_, value) =>
-                takenNames.includes((value || '').trim())
+                [
+                  ...takenNames,
+                  ...(target?.variants || []).map((v) => v.name)
+                ].includes((value || '').trim())
                   ? Promise.reject(
                       intl.formatMessage({
                         id: 'models.recipe.manage.nameTaken'
@@ -603,7 +633,8 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                     id: 'models.recipe.manage.version.exactly'
                   }),
                   value: 'exactly'
-                }
+                },
+                { label: '>= …, < …', value: 'range' }
               ]}
             />
           </Form.Item>

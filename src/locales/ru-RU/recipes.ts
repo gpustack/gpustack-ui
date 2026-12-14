@@ -138,6 +138,13 @@ export default {
   'models.recipe.manage.source.custom-catalog': 'Пользовательский каталог',
   'models.recipe.manage.noCard':
     'Модели этого рецепта нет в каталоге, поэтому развернуть её отсюда нельзя.',
+  'models.recipe.manage.includeEnv':
+    'Добавить переменные окружения развёртывания',
+  'models.recipe.manage.changed':
+    'Конфигурация изменилась. Проверьте обновлённый список.',
+  'models.recipe.manage.platform': 'Все организации',
+  'models.recipe.manage.visibility':
+    'Область видимости — {scope}. Перед сохранением проверьте параметры и переменные окружения на наличие секретов.',
   'models.recipe.manage.ownRouterLeftOut':
     'Собственный маршрутизатор развертывания (бэкенд, образ или команда запуска) не сохраняется: рецепт лишь добавляет параметры и переменные окружения к маршрутизатору, который GPUStack запускает для режима PD.',
   'models.recipe.manage.saveFromDeployment': 'Сохранить как рецепт',

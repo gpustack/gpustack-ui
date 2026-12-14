@@ -1,7 +1,7 @@
 import { PageActionType } from '@/config/types';
 import React from 'react';
-import { RecipeFit, RecipeOptionItem } from './recipes';
 import type { BackendSwitchBaseline } from '../forms/backend-switch-confirm';
+import { RecipeFit, RecipeOptionItem } from './recipes';
 import { BackendOption, ClusterOption, DeployFormKey, FormData } from './types';
 
 type EmptyObject = Record<never, never>;
@@ -40,8 +40,14 @@ interface FormContextProps {
   imageModePicked: boolean;
   setImageModePicked: React.Dispatch<React.SetStateAction<boolean>>;
   onValuesChange?: (changedValues: any, allValues: any) => void;
-  onBackendChange: (backend: string, option: any) => void | Promise<void>;
+  onBackendChange: (
+    backend: string,
+    option: any,
+    isCurrent?: () => boolean
+  ) => void | Promise<void>;
   getBackendSwitchBaseline?: () => BackendSwitchBaseline;
+  // Manual edits take precedence over a pending default recipe.
+  recipeEdited?: React.MutableRefObject<boolean>;
   // Turns prefill/decode disaggregation on or off as the form's own switch
   // does; false when the switch has not rendered to act.
   setPDEnabled?: (next: boolean) => Promise<boolean>;

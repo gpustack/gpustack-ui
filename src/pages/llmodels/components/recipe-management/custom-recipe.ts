@@ -1,7 +1,6 @@
 import {
   CUSTOM_RECIPE_SOURCE,
   CustomRecipeDocument,
-  CustomRecipeRecord,
   RecipeDetail,
   RecipeHardware,
   RecipeRole,
@@ -9,9 +8,10 @@ import {
   ROUTER_ROLE
 } from '../../config/recipes';
 
-export type VersionRule = 'any' | 'atLeast' | 'exactly';
+export type VersionRule = 'any' | 'atLeast' | 'exactly' | 'range';
 
 export interface RoleFormValues {
+  replicas?: number;
   gpu_count: number;
   worker_count: number;
   backend_parameters: string[];
@@ -54,6 +54,7 @@ export interface VariantFormValues {
 }
 
 export interface RouterFormValues {
+  replicas?: number;
   backend_parameters: string[];
   env: Record<string, string>;
 }
@@ -70,6 +71,7 @@ export const versionSpec = (rule: VersionRule, version?: string) => {
   if (rule === 'any' || !value) {
     return null;
   }
+  if (rule === 'range') return value;
   return `${rule === 'exactly' ? '==' : '>='}${value}`;
 };
 
@@ -78,7 +80,9 @@ export const parseVersionSpec = (
 ): { version_rule: VersionRule; version?: string } => {
   const match = /^(==|>=)\s*([^,\s]+)$/.exec(spec?.trim() || '');
   if (!match) {
-    return { version_rule: 'any' };
+    return spec?.trim()
+      ? { version_rule: 'range', version: spec }
+      : { version_rule: 'any' };
   }
   return {
     version_rule: match[1] === '==' ? 'exactly' : 'atLeast',
@@ -102,6 +106,7 @@ const slug = (value: string) =>
     .replace(/^_+|_+$/g, '');
 
 const routerForm = (role?: RecipeRole): RouterFormValues => ({
+  replicas: role?.replicas || 1,
   backend_parameters: [...(role?.backend_parameters || [])],
   env: { ...role?.env }
 });
@@ -109,6 +114,7 @@ const routerForm = (role?: RecipeRole): RouterFormValues => ({
 const roleForm = (role?: RecipeRole): RoleFormValues =>
   role
     ? {
+        replicas: role.replicas || 1,
         gpu_count: role.gpu_count || 1,
         worker_count: role.worker_count || 1,
         backend_parameters: [...role.backend_parameters],
@@ -146,6 +152,9 @@ export const variantToForm = (variant: RecipeVariant): VariantFormValues => {
 
 const role = (name: string, values: RoleFormValues): RecipeRole => ({
   name,
+  ...(values.replicas && values.replicas > 1
+    ? { replicas: values.replicas }
+    : {}),
   gpu_count: values.gpu_count,
   ...(values.worker_count > 1 ? { worker_count: values.worker_count } : {}),
   backend_parameters: values.backend_parameters.filter(Boolean),
@@ -156,8 +165,16 @@ const role = (name: string, values: RoleFormValues): RecipeRole => ({
 const routerOf = (values?: RouterFormValues): RecipeRole[] => {
   const params = (values?.backend_parameters || []).filter(Boolean);
   const env = values?.env || {};
-  return params.length || Object.keys(env).length
-    ? [{ name: ROUTER_ROLE, backend_parameters: params, env }]
+  const replicas = values?.replicas || 1;
+  return params.length || Object.keys(env).length || replicas > 1
+    ? [
+        {
+          name: ROUTER_ROLE,
+          ...(replicas > 1 ? { replicas } : {}),
+          backend_parameters: params,
+          env
+        }
+      ]
     : [];
 };
 
@@ -173,7 +190,8 @@ const hardware = (values: VariantFormValues): RecipeHardware | null => {
   const [gpus, workers] = values.pd_enabled
     ? [
         Math.max(values.prefill.gpu_count, values.decode.gpu_count),
-        values.prefill.worker_count + values.decode.worker_count
+        values.prefill.worker_count * (values.prefill.replicas || 1) +
+          values.decode.worker_count * (values.decode.replicas || 1)
       ]
     : [values.gpu_count || 1, values.worker_count || 1];
   return {
@@ -209,7 +227,8 @@ const KEPT_FIELDS: (keyof RecipeVariant)[] = [
   'strategy_label',
   'gpu_filters',
   'deployment',
-  'default_modes'
+  'strategy_short',
+  'requires_hf_access'
 ];
 
 /**
@@ -227,6 +246,13 @@ export const formToVariant = (
     values.source === LOCAL_PATH
       ? trimPath(values.local_path)
       : values.repo_id.trim();
+  const card = hardware(values);
+  const original = base?.hardware;
+  const sameCard =
+    original &&
+    card &&
+    values.gpu_label === original.label &&
+    values.vendor === original.vendor;
   return withFeatures(
     {
       ...Object.fromEntries(
@@ -239,10 +265,21 @@ export const formToVariant = (
       // Its name is what it is shown by.
       label: '',
       backend: values.backend,
+      default_modes: Object.fromEntries(
+        Object.entries(base?.default_modes || {}).filter(
+          ([name]) => !generic && features.includes(name)
+        )
+      ),
       backend_version: versionSpec(values.version_rule, values.version),
       repo_id: generic ? '' : repo,
       source: values.source,
-      hardware: hardware(values),
+      hardware: sameCard
+        ? {
+            ...original,
+            gpu_count: card.gpu_count,
+            worker_count: card.worker_count ?? 1
+          }
+        : card,
       backend_parameters: (values.backend_parameters || []).filter(Boolean),
       env: values.env || {},
       disaggregation:
@@ -277,9 +314,9 @@ export const withVariant = (
   variant: Partial<RecipeVariant>,
   replacing?: string
 ): CustomRecipeDocument => {
-  const others = doc.variants.filter(
-    (v) => v.name !== (replacing ?? variant.name)
-  );
+  const others = doc.variants.filter((v) => v.name !== replacing);
+  if (others.some((v) => v.name === variant.name))
+    throw new Error('Duplicate configuration name');
   return { ...doc, variants: [...others, variant] };
 };
 
@@ -291,29 +328,17 @@ export const withoutVariant = (
   variants: doc.variants.filter((v) => v.name !== name)
 });
 
-const variantKey = (name?: string, repoId?: string) => `${repoId}::${name}`;
-
-/**
- * Which custom recipe holds each configuration managed in the UI, by the
- * configuration's name and checkpoint: what can be edited or deleted.
- */
-export const customVariantIndex = (records: CustomRecipeRecord[]) => {
-  const index = new Map<string, CustomRecipeRecord>();
-  records.forEach((record) =>
-    record.recipe.variants.forEach((v) =>
-      index.set(variantKey(v.name, v.repo_id), record)
-    )
-  );
-  return index;
+/** The server binds a visible configuration to its writable row. */
+export const managementId = (variant: RecipeVariant, owner: number | null) => {
+  const origin = variant.origin;
+  if (
+    origin.source !== CUSTOM_RECIPE_SOURCE ||
+    (origin.owner_principal_id ?? null) !== owner ||
+    !origin.revision
+  )
+    return;
+  return origin.custom_recipe_id ?? undefined;
 };
-
-export const recordOf = (
-  index: Map<string, CustomRecipeRecord>,
-  variant: RecipeVariant
-) =>
-  variant.origin.source === CUSTOM_RECIPE_SOURCE
-    ? index.get(variantKey(variant.name, variant.repo_id))
-    : undefined;
 
 /**
  * The name a copy of a configuration named ``name`` takes, as a deployment's
@@ -410,6 +435,16 @@ export const speculativeParams = (
         : []),
       ...(config.num_draft_tokens
         ? [`--speculative-num-draft-tokens=${config.num_draft_tokens}`]
+        : []),
+      ...(config.ngram_min_match_length
+        ? [
+            `--speculative-ngram-min-match-window-size=${config.ngram_min_match_length}`
+          ]
+        : []),
+      ...(config.ngram_max_match_length
+        ? [
+            `--speculative-ngram-max-match-window-size=${config.ngram_max_match_length}`
+          ]
         : [])
     ];
   }
@@ -439,6 +474,8 @@ export interface DeploymentShape {
   roles?:
     | {
         name: string;
+        replicas?: number;
+        env_mode?: 'merge' | 'replace' | null;
         backend_parameters?: string[] | null;
         env?: Record<string, string> | null;
         speculative_config?: SpeculativeShape | null;
@@ -463,11 +500,31 @@ export const bringsOwnRouter = (model: DeploymentShape) => {
   );
 };
 
+const sensitive =
+  /(?:^|[_-])(?:token|api[_-]?key|secret|password|passwd|private[_-]?key|credentials?|authorization|access[_-]?key)(?:$|[_-])/i;
+const publicEnv = (env?: Record<string, string> | null) =>
+  Object.fromEntries(
+    Object.entries(env || {}).filter(([key]) => !sensitive.test(key))
+  );
+
+/** Save environment values only when the operator explicitly includes them. */
+export const withoutDeploymentEnv = (
+  draft: VariantFormValues
+): VariantFormValues => ({
+  ...draft,
+  env: {},
+  prefill: { ...draft.prefill, env: {} },
+  decode: { ...draft.decode, env: {} },
+  router: { ...draft.router, env: {} }
+});
+
 const placedRole = (
   placement: MemberPlacement | undefined,
   params: string[],
-  env: Record<string, string>
+  env: Record<string, string>,
+  replicas?: number
 ): RoleFormValues => ({
+  ...(replicas && replicas > 1 ? { replicas } : {}),
   gpu_count: placement?.gpu_count || 1,
   worker_count: placement?.worker_count || 1,
   backend_parameters: params,
@@ -503,7 +560,7 @@ export const deploymentToForm = (
       model.backend,
       role?.speculative_config ?? model.speculative_config
     ),
-    ...(role?.backend_parameters || [])
+    ...(role?.backend_parameters ?? model.backend_parameters ?? [])
   ];
   const prefillParams = roleParams(prefill);
   const decodeParams = roleParams(decode);
@@ -513,13 +570,17 @@ export const deploymentToForm = (
         ...speculativeParams(model.backend, model.speculative_config),
         ...(model.backend_parameters || [])
       ];
-  const prefillEnv = prefill?.env || {};
-  const decodeEnv = decode?.env || {};
+  const effectiveEnv = (role: typeof prefill) => {
+    if (role?.env_mode === 'merge') return { ...model.env, ...role.env };
+    return role?.env ?? (role?.env_mode === 'replace' ? {} : (model.env ?? {}));
+  };
+  const prefillEnv = publicEnv(effectiveEnv(prefill));
+  const decodeEnv = publicEnv(effectiveEnv(decode));
   const sharedEnv = pd
     ? Object.fromEntries(
         Object.entries(prefillEnv).filter(([k, v]) => decodeEnv[k] === v)
       )
-    : model.env || {};
+    : publicEnv(model.env);
   const own = (env: Record<string, string>) =>
     Object.fromEntries(
       Object.entries(env).filter(([k, v]) => sharedEnv[k] !== v)
@@ -532,7 +593,7 @@ export const deploymentToForm = (
     local_path: path || undefined,
     name: model.name,
     backend: model.backend,
-    version_rule: model.backend_version ? 'atLeast' : 'any',
+    version_rule: model.backend_version ? 'exactly' : 'any',
     version: model.backend_version || undefined,
     hardware_mode: placement ? 'card' : 'any',
     vendor: placement?.vendor,
@@ -547,18 +608,21 @@ export const deploymentToForm = (
     prefill: placedRole(
       placements.prefill,
       prefillParams.filter((p) => !shared.includes(p)),
-      own(prefillEnv)
+      own(prefillEnv),
+      prefill?.replicas
     ),
     decode: placedRole(
       placements.decode,
       decodeParams.filter((p) => !shared.includes(p)),
-      own(decodeEnv)
+      own(decodeEnv),
+      decode?.replicas
     ),
     router: {
       backend_parameters: [
         ...(pd ? roles.router?.backend_parameters || [] : [])
       ],
-      env: { ...(pd ? roles.router?.env : {}) }
+      replicas: roles.router?.replicas || 1,
+      env: publicEnv(pd ? roles.router?.env : {})
     }
   };
 };

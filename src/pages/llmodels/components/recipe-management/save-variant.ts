@@ -1,6 +1,5 @@
 import {
-  createCustomRecipe,
-  queryCustomRecipes,
+  addCustomVariant,
   queryRecipe,
   updateCustomRecipe
 } from '../../apis/recipes';
@@ -41,31 +40,38 @@ export const saveCustomVariant = async (options: {
     values.recipe_id !== NEW_MODEL
       ? await queryRecipe(values.recipe_id)
       : undefined);
-  const features = (recipe?.features || [])
-    .filter((f) => f.backend === values.backend)
-    .map((f) => f.name);
+  const definitions = (recipe?.features || []).filter(
+    (f) => values.scope !== 'any' && f.backend === values.backend
+  );
+  const features = definitions.map((f) => f.name);
   const variant = formToVariant(values, features, base);
   const generic = values.scope === 'any';
   if (editing) {
     await updateCustomRecipe(
       editing.record.id,
-      withVariant(editing.record.recipe, variant, editing.name)
+      withVariant(
+        {
+          ...editing.record.recipe,
+          features: [
+            ...(editing.record.recipe.features || []).filter(
+              (f: { backend: string }) => f.backend !== values.backend
+            ),
+            ...definitions
+          ]
+        },
+        variant,
+        editing.name
+      ),
+      editing.record.revision
     );
     return;
   }
   const name = generic
     ? GENERIC_RECIPE_NAME
     : customRecipeName(recipe, variant.repo_id || '');
-  const records = (await queryCustomRecipes()).items || [];
-  const existing = records.find((r) => r.name === name);
-  if (existing) {
-    await updateCustomRecipe(
-      existing.id,
-      withVariant(existing.recipe, variant)
-    );
-    return;
-  }
-  await createCustomRecipe({
+  await addCustomVariant({
+    features: definitions,
+    modelscope_ids: recipe?.modelscope_ids,
     name,
     title: generic
       ? 'Any model'

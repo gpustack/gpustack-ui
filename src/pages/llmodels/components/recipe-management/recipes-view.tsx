@@ -1,3 +1,4 @@
+import { getCurrentOrg } from '@/atoms/user';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import {
   downloadFile,
@@ -31,7 +32,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   deleteCustomRecipe,
   exportRecipes,
-  queryCustomRecipes,
+  queryCustomRecipe,
   queryRecipe,
   queryRecipeVariants,
   updateCustomRecipe
@@ -53,8 +54,7 @@ import {
 import {
   VariantFormValues,
   copyName,
-  customVariantIndex,
-  recordOf,
+  managementId,
   variantToForm,
   withoutVariant
 } from './custom-recipe';
@@ -123,7 +123,7 @@ const RecipesView: React.FC<{
     search: '',
     verified: false
   });
-  const [records, setRecords] = useState<CustomRecipeRecord[]>([]);
+  const owner = getCurrentOrg()?.id ?? null;
   const [loading, setLoading] = useState(false);
   // Set once the first listing lands, so the table shows no empty state
   // before it.
@@ -137,7 +137,6 @@ const RecipesView: React.FC<{
   // the filters no longer ask for.
   const requestRef = useRef(0);
 
-  const index = useMemo(() => customVariantIndex(records), [records]);
   // The table reads each row's key off the row itself.
   const tableRows = useMemo(
     () => rows.map((row) => ({ ...row, key: rowKey(row) })),
@@ -164,25 +163,21 @@ const RecipesView: React.FC<{
     const requestId = ++requestRef.current;
     setLoading(true);
     try {
-      const [list, custom] = await Promise.all([
-        queryRecipeVariants({
-          page: nextPage,
-          perPage: PAGE_SIZE,
-          search: nextFilters.search.trim() || undefined,
-          source: nextFilters.source,
-          backend: nextFilters.backend,
-          vendor: nextFilters.vendor,
-          verified: nextFilters.verified || undefined,
-          sort_by: sortBy(nextSort)
-        }),
-        canManage ? queryCustomRecipes() : Promise.resolve({ items: [] })
-      ]);
+      const list = await queryRecipeVariants({
+        page: nextPage,
+        perPage: PAGE_SIZE,
+        search: nextFilters.search.trim() || undefined,
+        source: nextFilters.source,
+        backend: nextFilters.backend,
+        vendor: nextFilters.vendor,
+        verified: nextFilters.verified || undefined,
+        sort_by: sortBy(nextSort)
+      });
       if (requestId !== requestRef.current) {
         return;
       }
       setRows(list.items || []);
       setTotal(list.pagination?.total || 0);
-      setRecords(custom.items || []);
     } finally {
       if (requestId === requestRef.current) {
         setLoading(false);
@@ -263,9 +258,9 @@ const RecipesView: React.FC<{
       onOk: async () => {
         const rest = withoutVariant(record.recipe, variant.name);
         if (rest.variants.length) {
-          await updateCustomRecipe(record.id, rest);
+          await updateCustomRecipe(record.id, rest, record.revision);
         } else {
-          await deleteCustomRecipe(record.id);
+          await deleteCustomRecipe(record.id, record.revision);
         }
         message.success(intl.formatMessage({ id: 'common.message.success' }));
         rowSelection.clearSelections();
@@ -343,7 +338,7 @@ const RecipesView: React.FC<{
   // no model to deploy from here; any can be cloned to start another from,
   // or exported on its own as the toolbar exports the selected ones.
   const actionsOf = (row: RecipeVariantRow) => {
-    const record = canManage ? recordOf(index, row.variant) : undefined;
+    const record = canManage ? managementId(row.variant, owner) : undefined;
     return [
       onDeploy &&
         !row.generic && {
@@ -380,8 +375,19 @@ const RecipesView: React.FC<{
     }[];
   };
 
-  const handleAction = (key: string, row: RecipeVariantRow) => {
-    const record = recordOf(index, row.variant);
+  const handleAction = async (key: string, row: RecipeVariantRow) => {
+    const id = managementId(row.variant, owner);
+    const record =
+      id && (key === 'edit' || key === 'delete')
+        ? await queryCustomRecipe(id)
+        : undefined;
+    if (record && record.revision !== row.variant.origin.revision) {
+      message.warning(
+        intl.formatMessage({ id: 'models.recipe.manage.changed' })
+      );
+      await load();
+      return;
+    }
     if (key === 'deploy') {
       onDeploy?.(
         { id: row.recipe_id, title: row.recipe_title },

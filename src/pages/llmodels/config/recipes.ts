@@ -63,6 +63,9 @@ export interface RecipeFeature {
 }
 
 export interface RecipeOrigin {
+  custom_recipe_id?: number | null;
+  owner_principal_id?: number | null;
+  revision?: number | null;
   source: string;
   url?: string | null;
   ref?: string | null;
@@ -74,6 +77,7 @@ export interface RecipeOrigin {
 // One side of a disaggregated variant: what it runs beside the variant's own
 // parameters and env, which both sides run.
 export interface RecipeRole {
+  replicas?: number;
   // prefill or decode; or router, which takes no cards and runs its own
   // parameters alone.
   name: string;
@@ -164,6 +168,8 @@ export interface RecipeSummary {
 }
 
 export interface RecipeDetail extends RecipeSummary {
+  revision?: string;
+  modelscope_ids?: Record<string, string>;
   // Configurations for any model, naming no checkpoint.
   generic?: boolean;
   first_synced_at?: string | null;
@@ -305,6 +311,7 @@ export type RecipeSourceFilter = 'platform' | 'custom' | 'generic';
 
 /** A recipe managed in the UI: one model and the configurations added. */
 export interface CustomRecipeRecord {
+  revision: number;
   id: number;
   name: string;
   // The Org it belongs to; null for the platform's, which every Org sees.
@@ -766,7 +773,9 @@ export const defaultFeatureChoices = (
 /** The picker's rows: one option per row picks exactly one configuration. */
 export type RecipeDimension = 'hardware' | 'checkpoint' | 'strategy';
 
-export type RecipeSelectionKeys = Partial<Record<RecipeDimension, string>>;
+export type RecipeSelectionKeys = Partial<Record<RecipeDimension, string>> & {
+  variant?: string;
+};
 
 export interface RecipeOption {
   key: string;
@@ -784,7 +793,8 @@ const DIMENSIONS: RecipeDimension[] = ['hardware', 'checkpoint', 'strategy'];
  */
 export const variantKeys = (
   variant: RecipeVariant
-): Record<RecipeDimension, string> => ({
+): Record<RecipeDimension, string> & { variant: string } => ({
+  variant: variant.name,
   hardware: variant.hardware
     ? variant.hardware.id
     : `catalog:${variantFacts(variant).filters || ''}`,
@@ -854,7 +864,11 @@ export const recipeRows = (
 export const resolveSelection = (
   variants: RecipeVariant[],
   selection: RecipeSelectionKeys
-): { keys: RecipeSelectionKeys; variant?: RecipeVariant } => {
+): {
+  keys: RecipeSelectionKeys;
+  variant?: RecipeVariant;
+  candidates: RecipeVariant[];
+} => {
   let candidates = variants;
   const keys: RecipeSelectionKeys = {};
   DIMENSIONS.forEach((dimension) => {
@@ -867,7 +881,9 @@ export const resolveSelection = (
       (v) => variantKeys(v)[dimension] === keys[dimension]
     );
   });
-  return { keys, variant: candidates[0] };
+  const variant =
+    candidates.find((v) => v.name === selection.variant) ?? candidates[0];
+  return { keys: { ...keys, variant: variant?.name }, variant, candidates };
 };
 
 /**

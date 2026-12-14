@@ -55,7 +55,10 @@ const IDENTIFIED_SOURCES = [
  * The catalog drawer picks its configuration itself (the model source comes
  * with it), so there this only holds the recipe reference.
  */
-const RecipeEntry: React.FC = () => {
+const RecipeEntry: React.FC<{
+  allowAutoApply: () => boolean;
+  markApplied: () => void;
+}> = ({ allowAutoApply, markApplied }) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
   const {
@@ -65,7 +68,8 @@ const RecipeEntry: React.FC = () => {
     onBackendChange,
     onValuesChange,
     setImageModePicked,
-    setPDEnabled
+    setPDEnabled,
+    recipeEdited
   } = useFormContext();
 
   const source = Form.useWatch('source', form);
@@ -98,20 +102,25 @@ const RecipeEntry: React.FC = () => {
   const applyRef = useRef(0);
   const fromCatalog = formKey === DeployFormKeyMap.CATALOG;
 
-  const applyRendered = async (rendered: RecipeRenderResult) => {
+  const applyRendered = async (rendered: RecipeRenderResult, auto = false) => {
+    const generation = applyRef.current;
+    const current = () =>
+      generation === applyRef.current && !(auto && recipeEdited?.current);
     const group = {
       getFieldValue: form.getFieldValue,
       setFieldValue: form.setFieldValue,
       setPDEnabled
     };
     await leaveRecipeGroup(group, rendered.fields || {});
+    if (!current()) return false;
     const option = flatBackendOptions?.find(
       (item) => item.value === rendered.backend
     );
     form.setFieldValue('backend', rendered.backend);
     // The form's own backend switch first: it resets what belongs to the
     // previous engine, which the recipe's values then replace.
-    await onBackendChange?.(rendered.backend, option);
+    await onBackendChange?.(rendered.backend, option, current);
+    if (!current()) return false;
     // The roles are the group's, set up apart from the model-level fields.
     const { image_name, run_command, ...fields } = _.omit(
       rendered.fields || {},
@@ -144,6 +153,7 @@ const RecipeEntry: React.FC = () => {
     setImageModePicked?.(!!image_name);
     await enterRecipeGroup(group, rendered.fields || {});
     onValuesChange?.({}, form.getFieldsValue());
+    return current();
   };
 
   const noticesOf = (rendered: RecipeRenderResult) =>
@@ -164,24 +174,39 @@ const RecipeEntry: React.FC = () => {
     }
     setState(LOADING);
     let cancelled = false;
+    const fields = [
+      'backend',
+      'backend_version',
+      'backend_parameters',
+      'env',
+      'speculative_config',
+      'image_name',
+      'run_command',
+      'roles',
+      'disaggregation'
+    ];
+    const snapshot = () => fields.map((name) => form.getFieldValue(name));
+    const initial = _.cloneDeep(snapshot());
     // Typed paths change on every keystroke; identify once typing settles.
     const timer = setTimeout(async () => {
       try {
         const found =
-          (await identifyRecipes({ ...modelSource, cluster_id: clusterId }))
-            .matches || [];
+          (
+            await identifyRecipes({ ...modelSource, cluster_id: clusterId })
+          ).matches?.filter((m) => m.variants.length) || [];
         if (cancelled) {
           return;
         }
         setMatches(found);
-        const match = found[0];
+        const match = found.length === 1 ? found[0] : undefined;
         if (!clusterId) {
           setState({ loading: false, options: [] });
           return;
         }
         const [own, generic] = await Promise.all([
           match
-            ? queryRecipe(match.recipe.id).then((detail) => {
+            ? queryRecipe(match.recipe.id, { clusterId }).then((detail) => {
+                if (cancelled) return;
                 detailsRef.current[match.recipe.id] = detail;
                 return pickDefault(match.recipe.id, detail, {
                   clusterId,
@@ -200,11 +225,23 @@ const RecipeEntry: React.FC = () => {
         }
         const options = [...(own?.options || []), ...generic.options];
         const picked = own?.picked;
-        if (!match || !picked) {
+        if (
+          !match ||
+          !picked ||
+          !allowAutoApply() ||
+          recipeEdited?.current ||
+          !_.isEqual(initial, snapshot())
+        ) {
           setState({ loading: false, unfit: own?.unfit, options });
           return;
         }
-        await applyRendered(picked.rendered);
+        markApplied();
+        const applied = await applyRendered(picked.rendered, true);
+        if (cancelled) return;
+        if (!applied) {
+          setState({ loading: false, options });
+          return;
+        }
         setState({
           loading: false,
           options,
@@ -221,17 +258,20 @@ const RecipeEntry: React.FC = () => {
       }
     }, 500);
     return () => {
+      applyRef.current += 1;
       cancelled = true;
       clearTimeout(timer);
     };
   }, [modelSource, clusterId, isGGUF, fromCatalog]);
 
   const handleSelect = async (item: RecipeOptionItem) => {
-    const detail =
-      detailsRef.current[item.recipeId] || (await queryRecipe(item.recipeId));
+    markApplied();
     const applyId = ++applyRef.current;
     setState((current) => ({ ...current, loading: true }));
     try {
+      const detail =
+        detailsRef.current[item.recipeId] ||
+        (await queryRecipe(item.recipeId, { clusterId }));
       const picked = await renderOption(item, detail, {
         clusterId,
         source: modelSource || undefined
@@ -239,7 +279,7 @@ const RecipeEntry: React.FC = () => {
       if (applyId !== applyRef.current) {
         return;
       }
-      await applyRendered(picked.rendered);
+      if (!(await applyRendered(picked.rendered))) return;
       setState((current) => ({
         ...current,
         loading: false,
@@ -265,8 +305,9 @@ const RecipeEntry: React.FC = () => {
     adjusted
   }: RecipeApplied) => {
     setOpen(false);
+    markApplied();
     applyRef.current += 1;
-    await applyRendered(rendered);
+    if (!(await applyRendered(rendered))) return;
     const value = optionKey(recipeId, variant.name);
     setState((current) => ({
       ...current,

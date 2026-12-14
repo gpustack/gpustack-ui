@@ -103,6 +103,11 @@ mock.module(
     .href,
   { namedExports: { ClusterStatusValueMap: { Ready: 'ready' } } }
 );
+mock.module(new URL('../../../apis/index.ts', import.meta.url).href, {
+  namedExports: {
+    queryCatalogItemSpec: (params: any) => getCatalogSpecs(params)
+  }
+});
 mock.module(new URL('../../../apis/recipes.ts', import.meta.url).href, {
   namedExports: { queryRecipe: async () => ({ id: 'catalog-model' }) }
 });
@@ -416,13 +421,16 @@ function backendOptions(...params: string[]) {
   return [{ value: 'vLLM', default_backend_param: params }];
 }
 
-async function renderCatalog(onOk: (values: any) => void) {
+async function renderCatalog(
+  onOk: (values: any) => void,
+  recipeId: string | null = 'catalog-model'
+) {
   const root = createRoot(dom.window.document.getElementById('root')!);
   const current = {
     id: 22,
     name: 'Catalog Model',
     categories: ['llm'],
-    recipe_id: 'catalog-model'
+    recipe_id: recipeId
   };
   const render = (open: boolean) =>
     act(async () =>
@@ -650,5 +658,35 @@ test('catalog footer offers Submit Anyway only after an evaluation reports a war
   } finally {
     compatibilityStatus = { show: false };
     await act(async () => root.unmount());
+  }
+});
+
+test('a legacy card deploys its local spec without a recipe ID', async () => {
+  resetCatalogRequests();
+  store = { replicas: 1 };
+  autoSeedCluster = 1;
+  specs = [
+    {
+      ...specB,
+      source: 'local_path',
+      local_path: '/models/Local',
+      huggingface_repo_id: null,
+      backend_version: 'b5000',
+      image_name: null,
+      run_command: null
+    }
+  ];
+  const submitted = mock.fn(clone);
+  const { root } = await renderCatalog(submitted, null);
+  try {
+    assert.equal(footerProps.okBtnProps.disabled, false);
+    await act(async () => footerProps.onOk());
+    const values = submitted.mock.calls[0].result;
+    assert.equal(values.local_path, '/models/Local');
+    assert.equal(values.backend_version, 'b5000');
+    assert.deepEqual(values.env, specB.env);
+  } finally {
+    await act(async () => root.unmount());
+    resetCatalogRequests();
   }
 });

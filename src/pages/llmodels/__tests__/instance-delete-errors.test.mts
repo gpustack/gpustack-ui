@@ -51,6 +51,7 @@ const cancelInstances = mock.fn();
 mock.module('@umijs/max', {
   namedExports: {
     useIntl: () => ({ formatMessage: ({ id }: any) => id }),
+    useAccess: () => ({ canSeeOrgAdmin: false }),
     useNavigate: () => empty,
     useSearchParams: () => [new URLSearchParams()]
   }

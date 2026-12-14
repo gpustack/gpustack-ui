@@ -131,6 +131,11 @@ export default {
   'models.recipe.manage.source.gpustack-catalog': 'GPUStack 模型库',
   'models.recipe.manage.source.custom-catalog': '自定义模型库',
   'models.recipe.manage.noCard': '该配方的模型不在模型库中，无法从这里部署。',
+  'models.recipe.manage.includeEnv': '带入部署环境变量',
+  'models.recipe.manage.changed': '配置已变更，请检查刷新后的列表。',
+  'models.recipe.manage.platform': '所有组织',
+  'models.recipe.manage.visibility':
+    '此配方对 {scope} 可见。保存前请检查启动参数和环境变量中是否包含凭据。',
   'models.recipe.manage.ownRouterLeftOut':
     '部署自带的 Router（后端、镜像或启动命令）不会保存到配方：配方只把参数和环境变量加到 PD 模式由 GPUStack 运行的 Router 上。',
   'models.recipe.manage.saveFromDeployment': '保存为配方',

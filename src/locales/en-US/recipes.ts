@@ -137,6 +137,12 @@ export default {
   'models.recipe.manage.source.custom-catalog': 'Custom Catalog',
   'models.recipe.manage.noCard':
     "This recipe's model is not in the catalog, so it cannot be deployed from here.",
+  'models.recipe.manage.includeEnv': 'Include deployment environment variables',
+  'models.recipe.manage.changed':
+    'The configuration changed. Review the refreshed list.',
+  'models.recipe.manage.platform': 'All organizations',
+  'models.recipe.manage.visibility':
+    'Visible to {scope}. Check parameters and environment variables for credentials before saving.',
   'models.recipe.manage.ownRouterLeftOut':
     'The router this deployment brings, its backend, image or command, is not kept: a configuration adds its parameters and environment variables to the router GPUStack runs for the PD mode.',
   'models.recipe.manage.saveFromDeployment': 'Save as Recipe',

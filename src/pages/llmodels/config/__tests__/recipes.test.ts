@@ -395,6 +395,33 @@ test('a rendered configuration says what the cluster does not give it', () => {
   );
 });
 
+test('VRAM notices count only the GPUs used on each worker', () => {
+  const fit = {
+    backend: 'vLLM',
+    required_vram_gb: 614,
+    available_vram_gb: 282,
+    gpus_per_worker: 2
+  };
+  assert.deepEqual(renderNotices(fit), [
+    {
+      id: 'models.recipe.needsMemoryForGpus',
+      values: { required: 614, available: 282, workers: 1, gpus: 2 }
+    }
+  ]);
+  assert.deepEqual(
+    renderNotices(
+      { ...fit, required_vram_gb: 1228, available_vram_gb: 564 },
+      2
+    ),
+    [
+      {
+        id: 'models.recipe.needsMemoryForGpusOnWorkers',
+        values: { required: 1228, available: 564, workers: 2, gpus: 2 }
+      }
+    ]
+  );
+});
+
 test('a deployable variant off its declared hardware says what it was written for', () => {
   const gb200 = variant({
     hardware: {

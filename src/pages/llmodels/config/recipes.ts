@@ -200,8 +200,7 @@ export interface RecipeVariantFit {
   missing_vendors?: string[];
   // Why it does not fit, when no backend version on the cluster satisfies it.
   missing_version?: string | null;
-  // Why it does not fit, when upstream sizes it beyond the largest workers,
-  // as many as it spans.
+  // Available VRAM counts only the GPUs used by this configuration.
   required_vram_gb?: number | null;
   available_vram_gb?: number | null;
   // Why it does not fit, when fewer workers than it spans have its cards,
@@ -470,17 +469,29 @@ export const renderNotices = (
     ];
   }
   if (rendered.required_vram_gb) {
+    const values = {
+      required: rendered.required_vram_gb,
+      available: rendered.available_vram_gb ?? 0,
+      workers
+    };
+    if (rendered.gpus_per_worker) {
+      return [
+        {
+          id:
+            workers > 1
+              ? 'models.recipe.needsMemoryForGpusOnWorkers'
+              : 'models.recipe.needsMemoryForGpus',
+          values: { ...values, gpus: rendered.gpus_per_worker }
+        }
+      ];
+    }
     return [
       {
         id:
           workers > 1
             ? 'models.recipe.needsMemoryWorkers'
             : 'models.recipe.needsMemory',
-        values: {
-          required: rendered.required_vram_gb,
-          available: rendered.available_vram_gb ?? 0,
-          workers
-        }
+        values
       }
     ];
   }

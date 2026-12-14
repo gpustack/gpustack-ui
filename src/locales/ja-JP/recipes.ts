@@ -60,7 +60,7 @@ export default {
   'models.recipe.needsModelScope':
     '起動時にダウンロードする {repos} は ModelScope にありません。',
   'models.recipe.needsMemory':
-    '約 {required} GB の GPU メモリが必要ですが、最大のワーカーは {available} GB です。',
+    'この構成には約 {required} GiB の GPU メモリが必要です。1 台のワーカーで利用できるのは最大 {available} GiB です。',
   'models.recipe.needsVersion':
     '{backend} {version} が必要ですが、このクラスターに該当するバージョンがありません。',
   'models.recipe.needsAnyVersion':
@@ -75,7 +75,11 @@ export default {
   'models.recipe.needsGpusOnWorkers':
     '{required} 台のワーカーそれぞれにこの GPU が {gpus} 枚必要ですが、このクラスターでそのようなワーカーは {available} 台です。',
   'models.recipe.needsMemoryWorkers':
-    '約 {required} GB の GPU メモリが必要ですが、最大の {workers} 台のワーカーの合計は {available} GB です。',
+    'この構成には約 {required} GiB の GPU メモリが必要です。{workers} 台のワーカーで利用できるのは合計で最大 {available} GiB です。',
+  'models.recipe.needsMemoryForGpus':
+    'この構成には約 {required} GiB の GPU メモリが必要です。1 台のワーカーで {gpus} 枚の GPU を使う場合、利用できるのは最大 {available} GiB です。',
+  'models.recipe.needsMemoryForGpusOnWorkers':
+    'この構成には約 {required} GiB の GPU メモリが必要です。{workers} 台のワーカーでそれぞれ {gpus} 枚の GPU を使う場合、利用できるのは合計で最大 {available} GiB です。',
   'models.recipe.offHardwareWorkers':
     '{hardware} を持つワーカーが {workers} 台未満のため、このクラスターでは未検証です。',
   'models.catalog.view.models': 'モデル',

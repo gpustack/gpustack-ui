@@ -63,7 +63,7 @@ export default {
   'models.recipe.needsModelScope':
     '{repos} indirir; ModelScope’ta kopyası yok.',
   'models.recipe.needsMemory':
-    'Yaklaşık {required} GB GPU belleği gerekiyor; en büyük worker {available} GB.',
+    'Bu yapılandırma yaklaşık {required} GiB GPU belleği gerektirir. Tek bir worker en fazla {available} GiB sağlayabilir.',
   'models.recipe.needsVersion':
     '{backend} {version} gerekiyor; bu kümede uygun sürüm yok.',
   'models.recipe.needsAnyVersion':
@@ -78,7 +78,11 @@ export default {
   'models.recipe.needsGpusOnWorkers':
     "{required} worker'ın her birinde bu GPU'lardan {gpus} tane gerekir; bu kümede böyle {available} worker var.",
   'models.recipe.needsMemoryWorkers':
-    "Yaklaşık {required} GB GPU belleği gerekir; en büyük {workers} worker'ın toplamı {available} GB.",
+    'Bu yapılandırma yaklaşık {required} GiB GPU belleği gerektirir. {workers} worker toplamda en fazla {available} GiB sağlayabilir.',
+  'models.recipe.needsMemoryForGpus':
+    'Bu yapılandırma yaklaşık {required} GiB GPU belleği gerektirir. Tek bir worker üzerinde {gpus} GPU kullanıldığında küme en fazla {available} GiB sağlayabilir.',
+  'models.recipe.needsMemoryForGpusOnWorkers':
+    'Bu yapılandırma yaklaşık {required} GiB GPU belleği gerektirir. {workers} worker üzerinde her biri için {gpus} GPU kullanıldığında küme toplamda en fazla {available} GiB sağlayabilir.',
   'models.recipe.offHardwareWorkers':
     '{hardware} bulunan worker sayısı gerekenden ({workers}) az; bu kümede doğrulanmadı.',
   'models.catalog.view.models': 'Modeller',

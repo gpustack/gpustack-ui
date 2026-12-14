@@ -1,7 +1,7 @@
 import { GPUSTACK_API_BASE_URL } from '@/config/settings';
 import { downloadFile, readResponseError } from '@/utils/download-stream';
 import { useIntl } from '@umijs/max';
-import { message } from 'antd';
+import { App } from 'antd';
 import dayjs from 'dayjs';
 import { EXPORT_BENCHMARK_LIST, exportBenchmarkConfigs } from '../apis';
 
@@ -15,6 +15,15 @@ const matchFilename = (disposition: string | null): string | undefined => {
 
 export function useExportBenchmark() {
   const intl = useIntl();
+  const { message } = App.useApp();
+
+  const showDownloadError = (detail?: string) => {
+    message.error(
+      typeof detail === 'string' && detail
+        ? detail
+        : intl.formatMessage({ id: 'common.message.downloadFailed' })
+    );
+  };
 
   const exportData = async (data: any[], name?: string) => {
     const date = dayjs().format('YYYYMMDD_HHmmss');
@@ -37,16 +46,20 @@ export function useExportBenchmark() {
         const blob = await res.blob();
         downloadFile(blob, filename);
       } else {
-        message.error('Download failed');
+        showDownloadError();
       }
-    } catch (error) {
-      message.error('Download failed');
+    } catch {
+      showDownloadError();
     }
   };
 
   const exportConfig = async (ids: React.Key[], name?: string) => {
     try {
       const configs = await exportBenchmarkConfigs(ids);
+      if (configs.length === 0) {
+        message.error(intl.formatMessage({ id: 'common.data.empty' }));
+        return;
+      }
       const date = dayjs().format('YYYYMMDD_HHmmss');
       downloadFile(
         new Blob([JSON.stringify(configs, null, 2)], {
@@ -55,12 +68,7 @@ export function useExportBenchmark() {
         `${name || 'benchmark'}_config_${date}.json`
       );
     } catch (error) {
-      const detail = await readResponseError(error);
-      message.error(
-        typeof detail === 'string' && detail
-          ? detail
-          : intl.formatMessage({ id: 'common.message.downloadFailed' })
-      );
+      showDownloadError(await readResponseError(error));
     }
   };
 

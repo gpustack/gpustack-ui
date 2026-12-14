@@ -104,6 +104,14 @@ export interface BenchmarkConfig {
   [key: string]: unknown;
 }
 
+export interface BenchmarkImport extends BenchmarkConfig {
+  target: {
+    model_id: number;
+    model_instance_name?: string;
+    route_name?: string;
+  };
+}
+
 export interface FormData {
   name: string;
   profile: string;

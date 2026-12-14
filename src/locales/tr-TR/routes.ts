@@ -119,6 +119,8 @@ export default {
     '"default" adı, bölümün başladığı yakalama-hepsi grubu için ayrılmıştır; başka bir ad seçin.',
   'routes.lb.groups.catchAllNotLast':
     'Koşulsuz bir grup her istekle eşleşir ve kendisinden sonraki grupları gölgeler. Koşulsuz olabilecek yalnızca son gruptur; bu gruba bir koşul ekleyin.',
+  'routes.lb.groups.noMembersRequired':
+    '"{name}" grubunun hedefi yok. Ait olduğu hedefleri her hedefin "Hedef Grupları" alanından seçin ya da grubu kaldırın: hiçbir hedefin ait olmadığı grup korunmaz.',
   'routes.lb.groups.byModel': 'Model adına göre grupla',
   'routes.lb.groups.length': 'Uzunluk',
   'routes.lb.groups.context': 'Bağlam Uzunluğu',
@@ -178,7 +180,7 @@ export default {
   'routes.lb.groups.addTitle': 'Grup ekle',
   'routes.lb.failoverRetries': 'Grup İçi Yedek Hedef Yeniden Seçimleri',
   'routes.lb.failoverRetries.tips':
-    'Başarısız bir isteğin, aynı gruptaki başka bir hedefe taşınabileceği sayı. Varsayılan 2; 0, ilk denemeden sonra yanıtlar ve yedek hedefe geçer. Aynı hedef iki kez denenmez, bu nedenle sınır grubun boyutuyla da sınırlıdır.',
+    'Başarısız bir isteğin, aynı gruptaki başka bir hedefe taşınabileceği sayı. Varsayılan 0: ilk denemeden sonra yanıtlar ve yedek hedefe geçer. Aynı hedef iki kez denenmez, bu nedenle sınır grubun boyutuyla da sınırlıdır.',
   'routes.lb.fallbackFailoverRetries': 'Yedek Hedef Yeniden Seçimleri',
   'routes.lb.fallbackFailoverRetries.tips':
     'Yedek hedef için aynı sınır; istek ona ulaştıktan sonra ayrı sayılır, grup içinde harcanandan bağımsız olarak. 0 (varsayılan) yedek hedefi bir kez dener.',
@@ -189,5 +191,7 @@ export default {
   'routes.form.target.inGroups.allJoined': 'Tüm gruplara katıldı',
   'routes.form.target.inGroups.ungrouped':
     'Hiçbir grupta değil: gruplar tanımlıyken hiç seçilmez',
+  'routes.form.target.inGroups.fallback':
+    'Yedek hedef gruplar üzerinden yönlendirilmez: diğer hedefler başarısız olduğunda denenir',
   'routes.form.target.fallbackShort': 'Fallback'
 };

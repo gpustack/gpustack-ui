@@ -29,7 +29,8 @@ mock.module(new URL('../../config/index.ts', import.meta.url).href, {
     LB_RESELECTIONS: {
       min: 0,
       max: 100,
-      defaultValue: 2,
+      // The server's default, so an untouched route stays untouched.
+      defaultValue: 0,
       fallbackDefaultValue: 0
     }
   }

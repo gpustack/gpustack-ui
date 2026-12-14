@@ -9,6 +9,10 @@ export interface RouteTargetFormItem {
   max_running_requests?: number | null;
   // Names of the route's LB groups this target belongs to.
   groups?: string[];
+  // Form-only: identifies a row added in this form before it has a server
+  // id, so the fallback pointer can name one of two unsaved rows that serve
+  // the same model. Never sent: normalizeTarget whitelists the payload.
+  rowKey?: number;
 }
 
 // Server-derived lb_mode has three named states. Null means pure round-robin

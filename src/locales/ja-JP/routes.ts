@@ -119,6 +119,8 @@ export default {
     '「default」という名前は、セクションの開始時に作成されるキャッチオールグループ用に予約されています。別の名前を指定してください。',
   'routes.lb.groups.catchAllNotLast':
     '条件のないグループはすべてのリクエストに一致し、後続のグループを遮ります。条件を持たないのは最後のグループのみです。このグループに条件を追加してください。',
+  'routes.lb.groups.noMembersRequired':
+    'グループ「{name}」にターゲットがありません。各ターゲットの「ターゲットグループ」で所属するターゲットを選択するか、グループを削除してください。どのターゲットも属さないグループは保持されません。',
   'routes.lb.groups.byModel': 'モデル名でグループ化',
   'routes.lb.groups.length': '長さ',
   'routes.lb.groups.context': 'コンテキスト長',
@@ -176,7 +178,7 @@ export default {
   'routes.lb.groups.addTitle': 'グループを追加',
   'routes.lb.failoverRetries': 'グループ内フェイルオーバーの再選択回数',
   'routes.lb.failoverRetries.tips':
-    '失敗したリクエストを同じグループ内の別ターゲットへ振り直せる回数。既定は 2。0 は最初の試行で応答し、フォールバックターゲットへ移ります。同じターゲットは 2 度試されないため、上限はグループのサイズにも抑えられます。',
+    '失敗したリクエストを同じグループ内の別ターゲットへ振り直せる回数。既定は 0：最初の試行で応答し、フォールバックターゲットへ移ります。同じターゲットは 2 度試されないため、上限はグループのサイズにも抑えられます。',
   'routes.lb.fallbackFailoverRetries':
     'フォールバックフェイルオーバーの再選択回数',
   'routes.lb.fallbackFailoverRetries.tips':
@@ -188,5 +190,7 @@ export default {
   'routes.form.target.inGroups.allJoined': 'すべてのグループに参加済み',
   'routes.form.target.inGroups.ungrouped':
     'どのグループにも属していません: グループが定義されている間は選択されません',
+  'routes.form.target.inGroups.fallback':
+    'フォールバックターゲットはグループ経由でルーティングされません: 他のターゲットが失敗したときに試されます',
   'routes.form.target.fallbackShort': 'Fallback'
 };

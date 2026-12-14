@@ -34,6 +34,7 @@ import type {
 } from '../../config/types';
 import {
   emptyGroupRow,
+  findGroupWithoutMembers,
   groupsByModel,
   isCatchAllGroup,
   nextGroupName,
@@ -238,7 +239,9 @@ const TargetGroupsSection = ({
     setGroups(rows);
     form.setFieldValue(GROUPS_PATH, rows);
     // Targets seeded before this effect (the create form opens with one
-    // row) join the catch-all, the same as a target added after it.
+    // row) join the catch-all, the same as a target added after it. Create
+    // only (seedDefault), where no fallback has been set yet; the fallback
+    // tier is kept out of groups elsewhere (targets.tsx).
     const current: FormData['targets'] = form.getFieldValue('targets') || [];
     form.setFieldValue(
       'targets',
@@ -259,6 +262,15 @@ const TargetGroupsSection = ({
       form.validateFields([GROUPS_PATH]).catch(() => {});
     }
   };
+
+  // Membership is the other half of the list rule: a change made in the
+  // targets table can fix or break it, so the rule re-runs while its error
+  // is showing, as it does on a groups edit (updateGroups).
+  useEffect(() => {
+    if (form.getFieldError(GROUPS_PATH).length) {
+      form.validateFields([GROUPS_PATH]).catch(() => {});
+    }
+  }, [form, targets]);
 
   // Rewrite target memberships in the form store. Removals send an explicit
   // empty list where the list becomes empty -- an omitted `groups` means
@@ -605,7 +617,15 @@ const TargetGroupsSection = ({
       render: (_, row) => (
         <div className={styles.cell}>
           {row.members.length === 0 ? (
-            <span style={mutedStyle}>
+            // Warning, not muted: a group no target lists is refused on
+            // save (the gateway drops unreferenced groups), and this is
+            // the row state that says so.
+            <span
+              style={{
+                ...mutedStyle,
+                color: 'var(--ant-color-warning)'
+              }}
+            >
               {intl.formatMessage({ id: 'routes.lb.groups.noMembers' })}
             </span>
           ) : (
@@ -674,14 +694,42 @@ const TargetGroupsSection = ({
           {
             validator(rule, value) {
               const messageId = validateGroups(value);
-              return messageId
-                ? Promise.reject(intl.formatMessage({ id: messageId }))
+              if (messageId) {
+                return Promise.reject(intl.formatMessage({ id: messageId }));
+              }
+              // The gateway only renders groups a target references and
+              // drops the rest at reconciliation, so a group saved without
+              // a member would be gone on the next edit: refused here,
+              // naming the group. Memberships are read from the store.
+              const orphan = findGroupWithoutMembers(
+                value,
+                form.getFieldValue('targets')
+              );
+              return orphan
+                ? Promise.reject(
+                    intl.formatMessage(
+                      { id: 'routes.lb.groups.noMembersRequired' },
+                      { name: orphan.name.trim() }
+                    )
+                  )
                 : Promise.resolve();
             }
           }
         ]}
       >
         <FieldRegistrar />
+      </Form.Item>
+      {/* The list rule's message (an orphan group, a catch-all ahead of
+          another), under the table it is about: the field itself is
+          hidden, and a failed submit only scrolls here. Re-rendered on
+          every store change so a fixed row clears it (updateGroups and the
+          membership effect re-run the rule). */}
+      <Form.Item noStyle shouldUpdate={() => true}>
+        {() => (
+          <Typography.Paragraph type="danger" style={{ marginBottom: 0 }}>
+            <Form.ErrorList errors={form.getFieldError(GROUPS_PATH)} />
+          </Typography.Paragraph>
+        )}
       </Form.Item>
       {/* The entry points, top-right of the list: a blank group, or the
           by-model shortcut (one group per resolved target model, each

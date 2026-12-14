@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import {
+  LB_DEFAULT_GROUP_NAME,
   LB_GROUP_AUTO_NAME,
   LB_GROUP_CONTEXT_TYPE,
   LB_GROUP_NAME_PATTERN,
@@ -73,15 +74,17 @@ export const isCatchAllGroup = (row: LbGroupFormItem): boolean =>
 // "By model name" is a shortcut over Custom plus a rename: it decides the
 // groups and their names from the targets' models and joins those targets
 // (the caller does), but writes no condition -- a model name is not what
-// a group matches on. Names already taken get a numeric suffix. The rows
-// land before the `default` catch-all, so until conditions are added they
-// are catch-alls that shadow what follows: validateGroups gates the save
-// on that, and the list marks them.
+// a group matches on. Names already taken get a numeric suffix; `default`
+// is taken whether or not the seeded group still exists, since the list
+// treats that name as its read-only catch-all. The rows land before the
+// `default` catch-all, so until conditions are added they are catch-alls
+// that shadow what follows: validateGroups gates the save on that, and
+// the list marks them.
 export const groupsByModel = (
   models: string[],
   used: Iterable<string>
 ): Array<{ model: string; group: LbGroupFormItem }> => {
-  const taken = new Set(used);
+  const taken = new Set([LB_DEFAULT_GROUP_NAME, ...used]);
   return models.map((model) => {
     const base = modelNameToGroupName(model);
     let name = base;
@@ -275,6 +278,21 @@ export const validateGroups = (rows?: LbGroupFormItem[]): string | null => {
   }
   return null;
 };
+
+// The first group no target lists, or undefined when every group has a
+// member. The gateway only renders groups a target references, so a group
+// saved without one is dropped at reconciliation and gone on the next
+// edit: the form refuses it instead, naming the group. Membership is read
+// off the targets' `groups`; a row with none (the fallback row, which the
+// gateway keeps out of groups) simply does not count.
+export const findGroupWithoutMembers = (
+  rows?: LbGroupFormItem[],
+  targets?: Array<{ groups?: string[] }>
+): LbGroupFormItem | undefined =>
+  (rows || []).find(
+    (row) =>
+      !targets?.some((target) => target?.groups?.includes(row.name.trim()))
+  );
 
 // Drop null / undefined / '' at every depth: the server materializes unset
 // knobs as explicit nulls, which must compare equal to an absent key.

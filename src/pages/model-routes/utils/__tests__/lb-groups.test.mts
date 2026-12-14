@@ -8,7 +8,8 @@ mock.module(new URL('../../config/index.ts', import.meta.url).href, {
     LB_GROUP_NAME_PATTERN: /^[a-z][a-z0-9-]{0,62}$/,
     LB_HEADER_MATCH_TYPE: { exact: 'exact', prefix: 'prefix' },
     LB_GROUP_CONTEXT_TYPE: { bytes: 'bytes', tokens: 'tokens' },
-    LB_GROUP_AUTO_NAME: 'group-'
+    LB_GROUP_AUTO_NAME: 'group-',
+    LB_DEFAULT_GROUP_NAME: 'default'
   }
 });
 
@@ -16,6 +17,7 @@ const {
   buildLbPayload,
   clearLbGroups,
   emptyGroupRow,
+  findGroupWithoutMembers,
   groupsByModel,
   isCatchAllGroup,
   modelNameToGroupName,
@@ -95,6 +97,12 @@ test('groupsByModel names one group per model and keeps the names unique', () =>
     { name: 'qwen3-32b-2', match: {} },
     { name: 'llama-3-2', match: {} }
   ]);
+  // `default` is the catch-all's name even when the seeded group is gone:
+  // a model called "default" must not produce a read-only, shadowing row.
+  assert.deepEqual(
+    groupsByModel(['default', 'Default'], []).map((entry) => entry.group.name),
+    ['default-2', 'default-3']
+  );
 });
 
 test('toFormGroups folds exact / prefix into one typed row', () => {
@@ -390,6 +398,49 @@ test('validateGroups lets only the last group go without conditions', () => {
     validateGroups([row({ name: 'vip' }), row({ name: 'vip' })]),
     'routes.lb.groups.duplicate'
   );
+});
+
+test('findGroupWithoutMembers names the first group no target lists', () => {
+  const vip = row({
+    name: 'vip',
+    headers: [{ type: 'exact', name: 'x-tenant', value: 'acme' }]
+  });
+  const all = [vip, row({ name: 'default' })];
+  // Only vip is listed: default is the orphan, wherever it sits -- the
+  // first orphan in list order, so fixing it reveals the next.
+  assert.equal(
+    findGroupWithoutMembers(all, [{ groups: ['vip'] }])?.name,
+    'default'
+  );
+  assert.equal(
+    findGroupWithoutMembers(
+      [row({ name: 'default' }), vip],
+      [{ groups: ['vip'] }]
+    )?.name,
+    'default'
+  );
+  // A row with no memberships (an ungrouped row, the fallback row) is no
+  // one's member: with nothing listed, the first row is the orphan.
+  assert.equal(findGroupWithoutMembers(all, [{ groups: [] }, {}])?.name, 'vip');
+  // Every group referenced, by name as the target lists it (trimmed).
+  assert.equal(
+    findGroupWithoutMembers(
+      [row({ name: ' default ' })],
+      [{ groups: ['default'] }]
+    ),
+    undefined
+  );
+  assert.equal(
+    findGroupWithoutMembers(all, [
+      { groups: ['vip'] },
+      { groups: ['default'] }
+    ]),
+    undefined
+  );
+  // Nothing to check, or nothing to be a member.
+  assert.equal(findGroupWithoutMembers([], []), undefined);
+  assert.equal(findGroupWithoutMembers(undefined, undefined), undefined);
+  assert.equal(findGroupWithoutMembers([vip], undefined), vip);
 });
 
 test('buildLbPayload leaves a route with nothing to say untouched', () => {

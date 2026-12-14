@@ -87,6 +87,86 @@ const DEFAULT_GROUP_KEYS = ['dataset', 'slo', 'load', 'execution'];
 const hasEnvVars = (env?: Record<string, string> | null) =>
   Boolean(normalizeBenchmarkEnv(env));
 
+interface BenchmarkTabsHostHandle {
+  setSelectedTarget: (target: string) => void;
+}
+
+interface BenchmarkTabsHostProps {
+  showSLO: boolean;
+  segmentOptions: {
+    value: string;
+    label: string;
+    icon?: React.ReactNode;
+    field: string;
+  }[];
+  activeKey: string[];
+  setActiveKey: (keys: string[]) => void;
+  getScrollElementScrollableHeight?: () => {
+    scrollHeight: number;
+    scrollTop: number;
+  };
+  onTabClick: () => void;
+  children: React.ReactNode;
+}
+
+// Keep selectedTarget state isolated from ProviderForm so scroll-sync tab
+// highlights only re-render the sticky tab bar, not the entire form subtree.
+const BenchmarkTabsHost = forwardRef<
+  BenchmarkTabsHostHandle,
+  BenchmarkTabsHostProps
+>(
+  (
+    {
+      showSLO,
+      segmentOptions,
+      activeKey,
+      setActiveKey,
+      getScrollElementScrollableHeight,
+      onTabClick,
+      children
+    },
+    ref
+  ) => {
+    const [selectedTarget, setSelectedTarget] = useState('name');
+    const visibleTarget =
+      !showSLO && selectedTarget === 'slo' ? 'dataset' : selectedTarget;
+    if (visibleTarget !== selectedTarget) {
+      setSelectedTarget(visibleTarget);
+    }
+
+    useImperativeHandle(ref, () => ({
+      setSelectedTarget
+    }));
+
+    const handleTargetChange = (target: string) => {
+      onTabClick();
+      setSelectedTarget(target);
+    };
+
+    // Older core-ui releases ignore these optional props and keep their existing
+    // navigation behavior until controlled tabs are available in a published build.
+    const controlledTabsProps = {
+      value: visibleTarget,
+      onChange: handleTargetChange,
+      onScrollChange: setSelectedTarget
+    };
+
+    return (
+      <ScrollSpyTabs
+        {...controlledTabsProps}
+        defaultTarget="name"
+        segmentOptions={segmentOptions}
+        activeKey={activeKey}
+        setActiveKey={setActiveKey}
+        segmentedTop={{ top: 0, offsetTop: 96 }}
+        getScrollElementScrollableHeight={getScrollElementScrollableHeight}
+      >
+        {children}
+      </ScrollSpyTabs>
+    );
+  }
+);
+
 const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   const {
     action,
@@ -104,7 +184,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   const profile = Form.useWatch('profile', form);
   const { getScrollElementScrollableHeight } = useWrapperContext();
   const [activeKey, setActiveKey] = useState<string[]>(['name']);
-  const [selectedTarget, setSelectedTarget] = useState('name');
+  const tabsHostRef = useRef<BenchmarkTabsHostHandle>(null);
   const [groupKeys, setGroupKeys] = useState<string[]>(() =>
     hasEnvVars(currentData?.env)
       ? [...DEFAULT_GROUP_KEYS, 'advanced']
@@ -126,11 +206,6 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   // profileAllowsSlo). Must stay in sync with random-settings' own gate, or the nav
   // grows an anchor that scrolls to nothing.
   const showSLO = profileAllowsSlo(profile, profilesOptions as any[]);
-  const visibleTarget =
-    !showSLO && selectedTarget === 'slo' ? 'dataset' : selectedTarget;
-  if (visibleTarget !== selectedTarget) {
-    setSelectedTarget(visibleTarget);
-  }
   const segmentOptions = [
     {
       value: 'name',
@@ -181,17 +256,6 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   const cancelErrorScroll = () => clearTimeout(errorScrollTimer.current);
   useEffect(() => cancelErrorScroll, [open]);
 
-  const handleTargetChange = (target: string) => {
-    cancelErrorScroll();
-    setSelectedTarget(target);
-  };
-  // Older core-ui releases ignore these optional props and keep their existing
-  // navigation behavior until controlled tabs are available in a published build.
-  const controlledTabsProps = {
-    value: visibleTarget,
-    onChange: handleTargetChange
-  };
-
   const handleFinishFailed = (errorInfo: any) => {
     onFinishFailed?.(errorInfo);
     cancelErrorScroll();
@@ -211,7 +275,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
 
     const expanded = invalidGroups.some((key) => !groupKeys.includes(key));
     setGroupKeys((previous) => [...new Set([...previous, ...invalidGroups])]);
-    setSelectedTarget(target);
+    tabsHostRef.current?.setSelectedTarget(target);
     // scrollToFirstError runs before collapsed fields finish revealing. Use
     // the same antd scrolling method after the panel's expansion animation.
     errorScrollTimer.current = setTimeout(
@@ -389,14 +453,14 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   }, [open, action, currentData, profilesOptions, form]);
 
   return (
-    <ScrollSpyTabs
-      {...controlledTabsProps}
-      defaultTarget="name"
+    <BenchmarkTabsHost
+      ref={tabsHostRef}
+      showSLO={showSLO}
       segmentOptions={segmentOptions}
       activeKey={activeKey}
       setActiveKey={setActiveKey}
-      segmentedTop={{ top: 0, offsetTop: 96 }}
       getScrollElementScrollableHeight={getScrollElementScrollableHeight}
+      onTabClick={cancelErrorScroll}
     >
       <FormContext.Provider
         value={{
@@ -492,7 +556,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
           <DatasetForm />
         </Form>
       </FormContext.Provider>
-    </ScrollSpyTabs>
+    </BenchmarkTabsHost>
   );
 });
 

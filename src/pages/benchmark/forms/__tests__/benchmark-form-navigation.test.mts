@@ -105,6 +105,8 @@ const tabsDeclaration = readFileSync(
 const supportsControlledTabs =
   /\bvalue\?:\s*string\s*;/.test(tabsDeclaration) &&
   /\bonChange\?:/.test(tabsDeclaration);
+const supportsScrollSync =
+  supportsControlledTabs && /\bonScrollChange\?:/.test(tabsDeclaration);
 // Native Node ESM exposes styled-components' CommonJS default wrapper. Use the
 // same callable styled export that the app bundler provides to core components.
 const styledComponents = await import('styled-components');
@@ -662,6 +664,110 @@ test(
       assert.equal(isOpen('dataset'), true);
       assert.equal(isOpen('execution'), false);
     } finally {
+      await view.unmount();
+    }
+  }
+);
+
+test(
+  'scrolling syncs the active tab without cancelling a pending validation scroll',
+  { skip: !supportsScrollSync },
+  async (context) => {
+    const rootEl = dom.window.document.getElementById('root')!;
+    const prevOverflowY = rootEl.style.overflowY;
+    let scrollTop = 0;
+    rootEl.style.overflowY = 'auto';
+    Object.defineProperties(rootEl, {
+      clientHeight: { configurable: true, value: 600 },
+      scrollHeight: { configurable: true, value: 1600 },
+      clientTop: { configurable: true, value: 0 },
+      scrollTop: {
+        configurable: true,
+        get: () => scrollTop,
+        set: (value: number) => {
+          scrollTop = value;
+        }
+      }
+    });
+    const rectSpy = context.mock.method(rootEl, 'getBoundingClientRect', () => ({
+      top: 0,
+      bottom: 600,
+      left: 0,
+      right: 500,
+      width: 500,
+      height: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    }));
+
+    const view = await renderForm();
+    try {
+      const anchorOffsets: Record<string, number> = {
+        name: 20,
+        dataset: 300,
+        slo: 520,
+        load: 760,
+        execution: 1020,
+        advanced: 1300
+      };
+      for (const [field, y] of Object.entries(anchorOffsets)) {
+        const el = dom.window.document.querySelector(`[data-field="${field}"]`);
+        assert.ok(el, `missing ${field} anchor`);
+        const measureTarget =
+          el.closest('.ant-collapse-item')?.querySelector('.ant-collapse-header') ??
+          el;
+        context.mock.method(measureTarget, 'getBoundingClientRect', () => ({
+          top: y - scrollTop,
+          bottom: y - scrollTop + 40,
+          left: 0,
+          right: 400,
+          width: 400,
+          height: 40,
+          x: 0,
+          y: y - scrollTop,
+          toJSON: () => ({})
+        }));
+      }
+
+      await toggleGroup('execution');
+      assert.equal(isOpen('execution'), false);
+
+      // Scrolling past a collapsed group skips it and highlights the expanded load group.
+      scrollTop = 960;
+      await act(async () => {
+        rootEl.dispatchEvent(new dom.window.Event('scroll'));
+      });
+      await tick(140);
+      assert.equal(selectedTab(), 'benchmark.form.group.load');
+      assert.equal(isOpen('execution'), false);
+
+      // Submit with invalid dataset field while dataset is collapsed.
+      await act(async () =>
+        form.setFieldValue('dataset_input_tokens', undefined)
+      );
+      await toggleGroup('dataset');
+      const revealTimer = holdNextRevealTimer(context);
+      scrolled = [];
+      await view.submit(25);
+      assert.equal(isOpen('dataset'), true);
+      assert.equal(revealTimer.isPending(), true);
+      assert.equal(selectedTab(), 'benchmark.form.group.dataset');
+
+      // A scroll-sync update must NOT cancel the pending validation reveal scroll.
+      scrollTop = 700;
+      await act(async () => {
+        rootEl.dispatchEvent(new dom.window.Event('scroll'));
+      });
+      await tick(140);
+      assert.equal(selectedTab(), 'benchmark.form.group.load');
+      assert.equal(revealTimer.isPending(), true);
+
+      await act(async () => revealTimer.run());
+      assert.deepEqual(scrolled[0]?.name, ['dataset_input_tokens']);
+    } finally {
+      rectSpy.mock.restore();
+      rootEl.style.overflowY = prevOverflowY;
       await view.unmount();
     }
   }

@@ -153,18 +153,25 @@ export const readStreamData = async (
   signal?: AbortSignal
 ) => {
   const pending: unknown[] = [];
-  let failedInCallback = false;
-  const flush = () => {
+  let hasCallbackError = false;
+  let callbackError: unknown;
+  const flush = (cancelOnError = true) => {
     for (const event of pending.splice(0)) {
+      if (hasCallbackError) return;
       try {
         callback(event);
       } catch (error) {
-        failedInCallback = true;
-        throw error;
+        hasCallbackError = true;
+        callbackError = error;
+        throttledFlush.cancel();
+        if (cancelOnError) {
+          void reader.cancel?.(error).catch(() => {});
+        }
+        return;
       }
     }
   };
-  const throttledFlush = throttle(flush, throttleDelay);
+  const throttledFlush = throttle(() => flush(true), throttleDelay);
   const queueFrame = (frame: string) => {
     const event = parseStreamEvent(frame);
     if (event !== undefined) pending.push(event);
@@ -176,6 +183,8 @@ export const readStreamData = async (
   try {
     while (true) {
       const { done, value } = await reader.read();
+      if (hasCallbackError) throw callbackError;
+
       const text = decoder.decode(value, { stream: !done });
       if (jsonBody === undefined) {
         const first = text.trimStart()[0];
@@ -216,19 +225,22 @@ export const readStreamData = async (
           else if (!jsonBody) queueFrame(buffer);
         }
         throttledFlush.cancel();
-        flush();
+        flush(false);
+        if (hasCallbackError) throw callbackError;
         break;
       }
-      if (pending.length) throttledFlush();
+      if (pending.length) {
+        throttledFlush();
+        if (hasCallbackError) throw callbackError;
+      }
     }
   } catch (error) {
     throttledFlush.cancel();
-    if (!failedInCallback && !isAbortError(error, signal)) {
-      try {
-        flush();
-      } catch {
-        // Preserve the original stream error; do not mask it with a callback failure.
-      }
+    if (hasCallbackError) {
+      throw callbackError;
+    }
+    if (!isAbortError(error, signal)) {
+      flush(false);
     }
     throw error;
   } finally {

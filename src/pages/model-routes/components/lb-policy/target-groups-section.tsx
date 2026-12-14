@@ -710,15 +710,16 @@ const TargetGroupsSection = ({
               // a member would be gone on the next edit: refused here,
               // naming the group. Memberships are read from the store, the
               // fallback row's left out (it does not route through groups).
-              // A route whose every target is the fallback has no main tier
-              // for groups to narrow: nothing to be a member, so no orphan
-              // to refuse -- the groups are moot there, not wrong.
+              // Checked against the routed rows even when there are none: a
+              // route whose every target is the fallback has nothing to be
+              // a member, and its groups -- the seeded default included --
+              // would be saved only to be dropped. The message names the
+              // remedy (remove the group), so this blocks with a way out
+              // rather than silently discarding.
               const routed = (form.getFieldValue('targets') || []).filter(
                 isRouted
               );
-              const orphan = routed.length
-                ? findGroupWithoutMembers(value, routed)
-                : undefined;
+              const orphan = findGroupWithoutMembers(value, routed);
               return orphan
                 ? Promise.reject(
                     intl.formatMessage(

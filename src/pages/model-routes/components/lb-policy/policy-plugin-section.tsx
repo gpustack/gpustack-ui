@@ -338,6 +338,12 @@ const PolicyPluginSection = ({
         <ScrollerModal
           title={title}
           open={open}
+          // Destroyed on close, as the editors assume: one that keeps its
+          // rows in local state (DecisionServiceEditor's criteria) reads the
+          // store when it mounts, so it must mount per open -- after the
+          // route's details have populated the store, and fresh after a
+          // cancel -- rather than once, from whatever the store held then.
+          destroyOnHidden
           width={640}
           onCancel={handleCancel}
           footer={

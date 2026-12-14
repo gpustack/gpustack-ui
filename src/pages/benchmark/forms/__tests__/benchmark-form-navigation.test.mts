@@ -675,6 +675,16 @@ test(
   async (context) => {
     const rootEl = dom.window.document.getElementById('root')!;
     const prevOverflowY = rootEl.style.overflowY;
+    const mockedProps = [
+      'clientHeight',
+      'scrollHeight',
+      'clientTop',
+      'scrollTop'
+    ] as const;
+    const prevDescriptors = mockedProps.map((prop) => [
+      prop,
+      Object.getOwnPropertyDescriptor(rootEl, prop)
+    ] as const);
     let scrollTop = 0;
     rootEl.style.overflowY = 'auto';
     Object.defineProperties(rootEl, {
@@ -701,8 +711,9 @@ test(
       toJSON: () => ({})
     }));
 
-    const view = await renderForm();
+    let view: Awaited<ReturnType<typeof renderForm>> | undefined;
     try {
+      view = await renderForm();
       const anchorOffsets: Record<string, number> = {
         name: 20,
         dataset: 300,
@@ -766,9 +777,18 @@ test(
       await act(async () => revealTimer.run());
       assert.deepEqual(scrolled[0]?.name, ['dataset_input_tokens']);
     } finally {
+      if (view) {
+        await view.unmount();
+      }
       rectSpy.mock.restore();
+      for (const [prop, descriptor] of prevDescriptors) {
+        if (descriptor) {
+          Object.defineProperty(rootEl, prop, descriptor);
+        } else {
+          delete (rootEl as unknown as Record<string, unknown>)[prop];
+        }
+      }
       rootEl.style.overflowY = prevOverflowY;
-      await view.unmount();
     }
   }
 );

@@ -134,9 +134,13 @@ const BenchmarkTabsHost = forwardRef<
       setSelectedTarget(visibleTarget);
     }
 
-    useImperativeHandle(ref, () => ({
-      setSelectedTarget
-    }));
+    useImperativeHandle(
+      ref,
+      () => ({
+        setSelectedTarget
+      }),
+      [setSelectedTarget]
+    );
 
     const handleTargetChange = (target: string) => {
       onTabClick();

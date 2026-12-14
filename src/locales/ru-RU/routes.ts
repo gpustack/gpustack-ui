@@ -115,6 +115,10 @@ export default {
   'routes.lb.groups.unnamed': '(без имени)',
   'routes.lb.groups.default.tips':
     'Группа default не имеет условий: она принимает все запросы, не совпавшие ни с одной другой группой. Её нельзя изменить, только удалить; цели, входящие в неё, выбираются в поле «Целевые группы» каждой цели.',
+  'routes.lb.groups.default.reserved':
+    'Имя «default» зарезервировано для группы по умолчанию, с которой начинается раздел; выберите другое имя.',
+  'routes.lb.groups.catchAllNotLast':
+    'Группа без условий соответствует каждому запросу и перекрывает группы после неё. Без условий может быть только последняя группа; добавьте условие в эту.',
   'routes.lb.groups.byModel': 'Сгруппировать по имени модели',
   'routes.lb.groups.length': 'Длина',
   'routes.lb.groups.context': 'Длина контекста',
@@ -157,8 +161,10 @@ export default {
   'routes.lb.groups.image.yes': 'Содержит изображения',
   'routes.lb.groups.image.no': 'Без изображений',
   'routes.lb.groups.imageShort': 'С изображением',
-  'routes.lb.groups.image.yes': 'Да',
-  'routes.lb.groups.image.no': 'Нет',
+  // Статусная метка в списке: короткие да / нет, отдельно от подписей
+  // самого условия выше (их показывает селект редактора).
+  'routes.lb.groups.image.statusYes': 'Да',
+  'routes.lb.groups.image.statusNo': 'Нет',
   'routes.lb.groups.lengthUnit.tokens': 'Токены',
   'routes.lb.groups.lengthUnit.bytes': 'Байты',
   'routes.lb.groups.match': 'Условия',

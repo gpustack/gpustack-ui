@@ -115,6 +115,10 @@ export default {
   'routes.lb.groups.unnamed': '(adsız)',
   'routes.lb.groups.default.tips':
     'default grubunun koşulu yoktur: başka hiçbir grupla eşleşmeyen tüm istekleri alır. Düzenlenemez, yalnızca kaldırılabilir; hangi hedeflerin ait olduğunu her hedefin "Hedef Grupları" alanında seçin.',
+  'routes.lb.groups.default.reserved':
+    '"default" adı, bölümün başladığı yakalama-hepsi grubu için ayrılmıştır; başka bir ad seçin.',
+  'routes.lb.groups.catchAllNotLast':
+    'Koşulsuz bir grup her istekle eşleşir ve kendisinden sonraki grupları gölgeler. Koşulsuz olabilecek yalnızca son gruptur; bu gruba bir koşul ekleyin.',
   'routes.lb.groups.byModel': 'Model adına göre grupla',
   'routes.lb.groups.length': 'Uzunluk',
   'routes.lb.groups.context': 'Bağlam Uzunluğu',
@@ -157,8 +161,10 @@ export default {
   'routes.lb.groups.image.yes': 'Görüntü içerir',
   'routes.lb.groups.image.no': 'Görüntü yok',
   'routes.lb.groups.imageShort': 'Görsel içerir',
-  'routes.lb.groups.image.yes': 'Evet',
-  'routes.lb.groups.image.no': 'Hayır',
+  // Listeedeki durum etiketi: kısa evet / hayır; yukarıdaki koşul
+  // etiketlerinden (düzenleyicinin seçim kutusunun gösterdiği) ayrı.
+  'routes.lb.groups.image.statusYes': 'Evet',
+  'routes.lb.groups.image.statusNo': 'Hayır',
   'routes.lb.groups.lengthUnit.tokens': 'Token',
   'routes.lb.groups.lengthUnit.bytes': 'Bytes',
   'routes.lb.groups.match': 'Eşleşme',

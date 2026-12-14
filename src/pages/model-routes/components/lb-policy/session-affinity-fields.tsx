@@ -201,20 +201,16 @@ const SessionKeysTags = () => {
             />
           </>
         ) : (
-          <Tooltip title={intl.formatMessage({ id: 'common.button.add' })}>
-            <Tag
-              icon={<PlusOutlined />}
-              style={{
-                cursor: 'pointer',
-                marginInlineEnd: 0,
-                borderStyle: 'dashed',
-                background: 'transparent'
-              }}
-              onClick={() => setAdding(true)}
-            >
-              {intl.formatMessage({ id: 'common.button.add' })}
-            </Tag>
-          </Tooltip>
+          // A real button, not a clickable tag: the add entry must be
+          // reachable by keyboard and named for screen readers.
+          <Button
+            type="dashed"
+            size="small"
+            icon={<PlusOutlined />}
+            onClick={() => setAdding(true)}
+          >
+            {intl.formatMessage({ id: 'common.button.add' })}
+          </Button>
         )}
       </Flex>
     </>

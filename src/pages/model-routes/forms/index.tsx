@@ -253,21 +253,25 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   ];
 
   const formatTargets = (values: FormData) => {
-    let targetList = [...(values.targets || [])];
     const fallbackTarget = values.fallback_target;
+    // The fallback role rides on the row the pointer names, so every row
+    // starts without codes: a row that carried them when the form loaded and
+    // has since lost the tag must not keep them, or it would stay the
+    // server's fallback. normalizeTarget drops the undefined.
+    let targetList: RouteTargetFormItem[] = (values.targets || []).map(
+      (target) => ({ ...target, fallback_status_codes: undefined })
+    );
 
     if (fallbackTarget) {
       // The row the codes go to: by stored id first -- several targets may
-      // serve the same model, and the pointer names one of them -- else the
-      // first row with the same source. Exactly one row gets the codes: the
-      // server allows one fallback per route.
-      const existingTarget =
+      // serve the same model, and the pointer names one of them -- and only
+      // then by source, for a pointer without an id (a row added in this
+      // form). A stored id that matches no row is kept as a target of its
+      // own below rather than reassigned by source to a look-alike row.
+      const matchedTarget =
         fallbackTarget.id != null
           ? targetList.find((target) => target?.id === fallbackTarget.id)
-          : undefined;
-      const matchedTarget =
-        existingTarget ||
-        targetList.find((target) => isSameTarget(target, fallbackTarget));
+          : targetList.find((target) => isSameTarget(target, fallbackTarget));
       if (matchedTarget) {
         targetList = targetList.map((ep) =>
           ep === matchedTarget
@@ -277,9 +281,7 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
               }
             : ep
         );
-      }
-
-      if (!matchedTarget) {
+      } else {
         targetList.push({
           ...fallbackTarget,
           weight: 0,
@@ -553,6 +555,17 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
                   forceRender: true,
                   children: (
                     <TargetGroupsSection
+                      // Keyed by drawer session: the section's list and editor
+                      // are local state that a form reset does not reach, so
+                      // closing and reopening (create or an edit without
+                      // groups) must remount it -- or the stale rows would show
+                      // and edit a list the store no longer holds, and the
+                      // create seeding would not run again.
+                      key={
+                        open
+                          ? `${action}-${currentData?.id ?? 'new'}`
+                          : 'closed'
+                      }
                       getTargetsByModel={() =>
                         targetsRef.current?.getTargetsByModel?.() || []
                       }

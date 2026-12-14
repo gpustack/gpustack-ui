@@ -118,6 +118,10 @@ export default {
   'routes.lb.groups.unnamed': '(unnamed)',
   'routes.lb.groups.default.tips':
     "The default group has no conditions: it takes every request no other group matched. It cannot be edited, only removed; pick the targets that belong to it in each target's Target Groups.",
+  'routes.lb.groups.default.reserved':
+    'The name "default" is reserved for the catch-all group the section starts with; choose another name.',
+  'routes.lb.groups.catchAllNotLast':
+    'A group without conditions matches every request and shadows the groups after it. Only the last group may have none; add a condition to this one.',
   'routes.lb.groups.byModel': 'Group by model name',
   'routes.lb.groups.length': 'Length',
   'routes.lb.groups.context': 'Context Length',
@@ -160,8 +164,10 @@ export default {
   'routes.lb.groups.image.yes': 'Contains images',
   'routes.lb.groups.image.no': 'No image',
   'routes.lb.groups.imageShort': 'Has Image',
-  'routes.lb.groups.image.yes': 'Yes',
-  'routes.lb.groups.image.no': 'No',
+  // The list's status pill: a short yes / no, apart from the condition's
+  // own labels above (which the editor's select shows).
+  'routes.lb.groups.image.statusYes': 'Yes',
+  'routes.lb.groups.image.statusNo': 'No',
   'routes.lb.groups.lengthUnit.tokens': 'Tokens',
   'routes.lb.groups.lengthUnit.bytes': 'Bytes',
   'routes.lb.groups.match': 'Match',

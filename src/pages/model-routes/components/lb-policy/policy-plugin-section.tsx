@@ -35,9 +35,8 @@ const useStyles = createStyles(({ css }) => ({
     padding: 12px 16px;
     min-height: 54px;
   `,
+  // The card is an antd Flex column; only the chrome lives here.
   card: css`
-    display: flex;
-    flex-direction: column;
     height: 100%;
     border: 1px solid var(--ant-color-border);
     border-radius: var(--ant-border-radius-lg, 8px);
@@ -45,11 +44,8 @@ const useStyles = createStyles(({ css }) => ({
   `,
   // The card header is the control row: title, the plugin's influence, and
   // the edit / enable affordances. The body under it only summarises;
-  // editing happens in a modal.
+  // editing happens in a modal. The row is an antd Flex.
   header: css`
-    display: flex;
-    align-items: center;
-    gap: var(--ant-padding-xs);
     padding: 12px 16px;
     min-height: 54px;
   `,
@@ -67,9 +63,6 @@ const useStyles = createStyles(({ css }) => ({
     color: var(--ant-color-text);
   `,
   body: css`
-    display: flex;
-    flex-direction: column;
-    gap: var(--ant-padding-xs);
     padding: var(--ant-padding-sm) 16px var(--ant-padding);
     border-top: 1px solid var(--ant-color-split);
   `
@@ -285,8 +278,12 @@ const PolicyPluginSection = ({
   };
 
   return (
-    <div className={styles.card}>
-      <div className={styles.header}>
+    <Flex vertical className={styles.card}>
+      <Flex
+        align="center"
+        gap="var(--ant-padding-xs)"
+        className={styles.header}
+      >
         <span className={styles.title}>{title}</span>
         <Tooltip title={intl.formatMessage({ id: tipsId })}>
           <QuestionCircleOutlined
@@ -330,12 +327,12 @@ const PolicyPluginSection = ({
             </Form.Item>
           )}
         </Flex>
-      </div>
+      </Flex>
       {(showWeight || summary != null) && (
-        <div className={styles.body}>
+        <Flex vertical gap="var(--ant-padding-xs)" className={styles.body}>
           {showWeight && <WeightRow plugin={plugin} />}
           {summary}
-        </div>
+        </Flex>
       )}
       {children != null && (
         <ScrollerModal
@@ -361,7 +358,7 @@ const PolicyPluginSection = ({
           {children}
         </ScrollerModal>
       )}
-    </div>
+    </Flex>
   );
 };
 

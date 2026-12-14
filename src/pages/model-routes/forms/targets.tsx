@@ -294,14 +294,46 @@ const TargetsForm = forwardRef((props, ref) => {
       value: any[];
     }[]
   >([]);
+
+  // The fallback is a role on a target row, not a row of its own: the row
+  // stays where it is, and `fallback_target` -- what formatTargets merges
+  // the fallback codes into -- points at its source. One pointer, so the
+  // role is exclusive by construction: setting it on a row unsets it on
+  // any other. The row is found by the stored id when there is one, since
+  // several targets may serve the same model; a pointer without an id
+  // (a row added in this form, or a stored fallback loaded from a route
+  // whose rows carry no id) falls back to the first row with that source.
+  const fallbackIndex = (() => {
+    if (!fallbackValues.value?.length) {
+      return -1;
+    }
+    if (fallbackValues.id != null) {
+      // By id alone: a value match could land on the first regular row
+      // serving the same model and mark it as the fallback. Not found
+      // means the row is gone; the pointer keeps the stored row alive
+      // through formatTargets instead.
+      return targets.findIndex((target) => target?.id === fallbackValues.id);
+    }
+    return dataList.findIndex((row) =>
+      _.isEqual(row.value, fallbackValues.value)
+    );
+  })();
+  const isFallback = (index?: number) =>
+    index != null && index === fallbackIndex;
+
   const handleLbModeChange = (mode: string) => {
     const shouldValidate =
       validTriggered || form.getFieldError('targets').length > 0;
-    const targetList: FormData['targets'] = form.getFieldValue('targets') || [];
-    const nextTargets = targetList.map((target) => ({
+    const currentTargets: FormData['targets'] =
+      form.getFieldValue('targets') || [];
+    const nextTargets = currentTargets.map((target, index) => ({
       ...target,
+      // The fallback row keeps its weight: it is tried on failure, not
+      // split by weight.
       weight:
-        mode === LB_FORM_MODE.weighted && (target.weight ?? 0) <= 0
+        !isFallback(index) &&
+        mode === LB_FORM_MODE.weighted &&
+        (target.weight ?? 0) <= 0
           ? 100
           : target.weight
     }));
@@ -386,24 +418,28 @@ const TargetsForm = forwardRef((props, ref) => {
   const handleTargetsChange = (value: any[], index: number, options: any[]) => {
     const selectedOption =
       options?.find?.((opt) => opt.value === value[1]) || {};
-    const targetList = [...targets];
+    // Read the store, not the watched value: the watch lags by a render, and
+    // a write built on it would drop what another handler wrote this tick.
+    const nextTargets: FormData['targets'] = [
+      ...(form.getFieldValue('targets') || [])
+    ];
     // Repointing a row replaces its source only: weight, max inflight and
     // group membership are properties of the target, not of the model it
     // serves, and survive the change. Both ids come from the pick (the one
     // it does not carry is undefined), so a deployment pick cannot leave a
     // stale provider id behind.
     const source = selectedOption?.data ?? {};
-    targetList[index] = {
-      ...targetList[index],
+    nextTargets[index] = {
+      ...nextTargets[index],
       ..._.omit(source, ['parentId']),
       model_id: source.model_id,
       provider_id: source.provider_id
     };
-    form.setFieldValue('targets', [...targetList]);
+    form.setFieldValue('targets', nextTargets);
     // A row that is (or is about to be) the fallback carries the pointer
     // with it: the fallback codes must land on what the row now points at.
     if (isFallback(index) && value?.length) {
-      pointFallbackAt(targetList[index], value);
+      pointFallbackAt(nextTargets[index], value);
     }
 
     const newDataList = [...dataList];
@@ -432,7 +468,10 @@ const TargetsForm = forwardRef((props, ref) => {
     };
     const newDataList = [...dataList, { weight: 100, value: [] }];
     setDataList(newDataList);
-    const newTargets = [...targets, newTarget];
+    const newTargets: FormData['targets'] = [
+      ...(form.getFieldValue('targets') || []),
+      newTarget
+    ];
 
     form.setFieldValue('targets', newTargets);
     // the new entry opens for immediate editing; cards already expanded stay
@@ -443,9 +482,11 @@ const TargetsForm = forwardRef((props, ref) => {
     const newDataList = dataList.filter((_, i) => i !== index);
     setDataList(newDataList);
 
-    const targetList = [...targets];
-    targetList.splice(index, 1);
-    form.setFieldValue('targets', [...targetList]);
+    const nextTargets: FormData['targets'] = [
+      ...(form.getFieldValue('targets') || [])
+    ];
+    nextTargets.splice(index, 1);
+    form.setFieldValue('targets', nextTargets);
     // keep open/advanced cards attached to the entries they belong to
   };
 
@@ -476,13 +517,15 @@ const TargetsForm = forwardRef((props, ref) => {
 
   const handleOnWeightChange = (value: any, index: number) => {
     const weight = value || 0;
-    const targetList = [...targets];
-    if (targetList[index]) {
-      targetList[index] = {
-        ...targetList[index],
+    const nextTargets: FormData['targets'] = [
+      ...(form.getFieldValue('targets') || [])
+    ];
+    if (nextTargets[index]) {
+      nextTargets[index] = {
+        ...nextTargets[index],
         weight: weight
       };
-      form.setFieldValue('targets', [...targetList]);
+      form.setFieldValue('targets', nextTargets);
     }
 
     const newDataList = [...dataList];
@@ -493,33 +536,6 @@ const TargetsForm = forwardRef((props, ref) => {
     form.validateFields(['targets']).catch(() => {});
     setDataList(newDataList);
   };
-
-  // The fallback is a role on a target row, not a row of its own: the row
-  // stays where it is, and `fallback_target` -- what formatTargets merges
-  // the fallback codes into -- points at its source. One pointer, so the
-  // role is exclusive by construction: setting it on a row unsets it on
-  // any other. The row is found by the stored id when there is one, since
-  // several targets may serve the same model; a pointer without an id
-  // (a row added in this form, or a stored fallback loaded from a route
-  // whose rows carry no id) falls back to the first row with that source.
-  const fallbackIndex = (() => {
-    if (!fallbackValues.value?.length) {
-      return -1;
-    }
-    if (fallbackValues.id != null) {
-      const byId = targets.findIndex(
-        (target) => target?.id === fallbackValues.id
-      );
-      if (byId !== -1) {
-        return byId;
-      }
-    }
-    return dataList.findIndex((row) =>
-      _.isEqual(row.value, fallbackValues.value)
-    );
-  })();
-  const isFallback = (index?: number) =>
-    index != null && index === fallbackIndex;
 
   // Weight and max inflight are left out of the pointer: they stay on the
   // row, where formatTargets reads them when it merges the codes in.
@@ -542,7 +558,7 @@ const TargetsForm = forwardRef((props, ref) => {
     if (!value.length) {
       return;
     }
-    pointFallbackAt(targets[index], value);
+    pointFallbackAt((form.getFieldValue('targets') || [])[index], value);
   };
 
   // The tag's (x): the row stays a target, only the role goes.
@@ -552,10 +568,12 @@ const TargetsForm = forwardRef((props, ref) => {
     index: number,
     patch: { max_running_requests?: number | null; groups?: string[] }
   ) => {
-    const targetList = [...targets];
-    if (targetList[index]) {
-      targetList[index] = { ...targetList[index], ...patch };
-      form.setFieldValue('targets', [...targetList]);
+    const nextTargets: FormData['targets'] = [
+      ...(form.getFieldValue('targets') || [])
+    ];
+    if (nextTargets[index]) {
+      nextTargets[index] = { ...nextTargets[index], ...patch };
+      form.setFieldValue('targets', nextTargets);
     }
   };
 
@@ -1025,11 +1043,17 @@ const TargetsForm = forwardRef((props, ref) => {
                 }
                 // Weighted mode: every target must carry weight>0. Mixing
                 // weighted and unweighted targets yields lb_mode "invalid"
-                // and the gateway refuses to render the route.
+                // and the gateway refuses to render the route. The fallback
+                // row is excluded: it is tried on failure, not split by
+                // weight, and may carry 0.
                 if (
                   form.getFieldValue('lb_policy_mode') !==
                     LB_FORM_MODE.policy &&
-                  _.some(value, (target: any) => !(target?.weight > 0))
+                  _.some(
+                    value,
+                    (target: any, index: number) =>
+                      !isFallback(index) && !(target?.weight > 0)
+                  )
                 ) {
                   setValidTriggered(true);
                   return Promise.reject(

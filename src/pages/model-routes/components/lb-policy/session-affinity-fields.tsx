@@ -213,6 +213,18 @@ const SessionKeysTags = () => {
           </Button>
         )}
       </Flex>
+      {/* The hidden field's error (SessionKeysRegistrar keeps the rules),
+          surfaced where it is fixed: the last tag's (x) leaves an enabled
+          plugin with no keys, which is refused on submit -- and a failed
+          submit only scrolls to the section. Re-rendered on every store
+          change so adding a key clears it. */}
+      <Form.Item noStyle shouldUpdate={() => true}>
+        {() => (
+          <Typography.Paragraph type="danger" style={{ marginBottom: 0 }}>
+            <Form.ErrorList errors={form.getFieldError(SESSION_KEYS_PATH)} />
+          </Typography.Paragraph>
+        )}
+      </Form.Item>
     </>
   );
 };

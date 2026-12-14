@@ -41,6 +41,7 @@ import {
   RouteTargetFormItem
 } from '../config/types';
 import useTargetSourceModels from '../hooks/use-target-source-models';
+import { isFallbackTarget } from '../utils/fallback-target';
 const OptionWrapper = styled.span`
   display: flex;
   align-items: center;
@@ -276,16 +277,15 @@ const TargetsForm = forwardRef((props, ref) => {
       ...(definedGroups || []).map((group) => group?.name?.trim()),
       ...(target?.groups || [])
     ]).filter(Boolean);
-  const fallbackCacheRef = useRef<{ value: any[]; id?: number }>({
+  // The fallback's source as the picker sees it, plus the row's identity:
+  // the stored id, or the form-only rowKey of a row added in this form.
+  // Several targets may share a model, and the identity is what tells them
+  // apart.
+  type FallbackPointer = { value: any[]; id?: number; rowKey?: number };
+  const fallbackCacheRef = useRef<FallbackPointer>({
     value: []
   });
-  // The fallback's source as the picker sees it, plus the stored row's id
-  // when it has one: several targets may share a model, and the id is what
-  // tells them apart.
-  const [fallbackValues, setFallbackValues] = useState<{
-    value: any[];
-    id?: number;
-  }>({
+  const [fallbackValues, setFallbackValues] = useState<FallbackPointer>({
     value: []
   });
   const [dataList, setDataList] = useState<
@@ -294,25 +294,28 @@ const TargetsForm = forwardRef((props, ref) => {
       value: any[];
     }[]
   >([]);
+  // The form-only identity of a row added in this form (RouteTargetFormItem
+  // .rowKey); rows loaded from the server carry their id instead.
+  const rowKeyRef = useRef(0);
 
   // The fallback is a role on a target row, not a row of its own: the row
   // stays where it is, and `fallback_target` -- what formatTargets merges
   // the fallback codes into -- points at its source. One pointer, so the
   // role is exclusive by construction: setting it on a row unsets it on
-  // any other. The row is found by the stored id when there is one, since
-  // several targets may serve the same model; a pointer without an id
-  // (a row added in this form, or a stored fallback loaded from a route
-  // whose rows carry no id) falls back to the first row with that source.
+  // any other. The row is found by the pointer's identity (isFallbackTarget:
+  // rowKey, else id -- never by source, which two rows may share); a pointer
+  // with neither (a stored fallback loaded from a route whose rows carry no
+  // id) falls back to the first row with that source.
   const fallbackIndex = (() => {
     if (!fallbackValues.value?.length) {
       return -1;
     }
-    if (fallbackValues.id != null) {
-      // By id alone: a value match could land on the first regular row
-      // serving the same model and mark it as the fallback. Not found
-      // means the row is gone; the pointer keeps the stored row alive
-      // through formatTargets instead.
-      return targets.findIndex((target) => target?.id === fallbackValues.id);
+    if (fallbackValues.rowKey != null || fallbackValues.id != null) {
+      // Not found means the row is gone; the pointer keeps the stored row
+      // alive through formatTargets instead.
+      return targets.findIndex((target) =>
+        isFallbackTarget(fallbackValues, target)
+      );
     }
     return dataList.findIndex((row) =>
       _.isEqual(row.value, fallbackValues.value)
@@ -399,13 +402,23 @@ const TargetsForm = forwardRef((props, ref) => {
     // is fetched at mount, so the lookup is available by the time the user
     // reaches the LB section.
     getTargetModelNames: (): string[] =>
-      _.uniq(targetList().map(resolveTargetModel).filter(Boolean)),
+      _.uniq(
+        targetList()
+          .filter((_target, index) => !isFallback(index))
+          .map(resolveTargetModel)
+          .filter(Boolean)
+      ),
     // The same resolution, kept per target: "By model name" groups need to
     // know which targets serve each model. Targets without a resolved model
-    // are left out.
+    // are left out, and so is the fallback row: the gateway keeps the
+    // fallback tier out of groups, so joining it would make a group whose
+    // only member never routes through it.
     getTargetsByModel: (): TargetsByModelEntry[] => {
       const byModel = new Map<string, number[]>();
       targetList().forEach((target, index) => {
+        if (isFallback(index)) {
+          return;
+        }
         const model = resolveTargetModel(target);
         if (model) {
           byModel.set(model, [...(byModel.get(model) || []), index]);
@@ -439,7 +452,7 @@ const TargetsForm = forwardRef((props, ref) => {
     // A row that is (or is about to be) the fallback carries the pointer
     // with it: the fallback codes must land on what the row now points at.
     if (isFallback(index) && value?.length) {
-      pointFallbackAt(nextTargets[index], value);
+      pointFallbackAt(index, value);
     }
 
     const newDataList = [...dataList];
@@ -464,6 +477,9 @@ const TargetsForm = forwardRef((props, ref) => {
     const newTarget = {
       weight: 100,
       value: [],
+      // The form-only identity the fallback pointer names this row by until
+      // the server gives it an id.
+      rowKey: rowKeyRef.current++,
       ...(joinsDefault && { groups: [LB_DEFAULT_GROUP_NAME] })
     };
     const newDataList = [...dataList, { weight: 100, value: [] }];
@@ -490,29 +506,19 @@ const TargetsForm = forwardRef((props, ref) => {
     // keep open/advanced cards attached to the entries they belong to
   };
 
-  // Collapsed-card title: the selected provider / model labels resolved
-  // from the cascader options tree.
-  const handleFallbackChange = (value: any[], options?: any[]) => {
-    if (!value || value.length === 0) {
-      form.setFieldValue('fallback_target', null);
-      setFallbackValues({
-        value: []
-      });
+  // Edit mode: the drawer warns that a fallback change takes a minute to
+  // take effect, so every change to the role -- set on a row, repointed,
+  // or unset -- is reported against the fallback the route was loaded with.
+  const reportFallbackChange = (now: FallbackPointer) => {
+    if (action !== PageAction.EDIT) {
       return;
     }
-    const selectedOption =
-      options?.find?.((opt) => opt.value === value[1]) || {};
-
-    form.setFieldValue('fallback_target', {
-      ...selectedOption?.data
-    });
-    setFallbackValues({
-      value: value
-    });
-    if (action === PageAction.EDIT) {
-      const isEqual = _.isEqual(fallbackCacheRef.current.value, value);
-      onFallbackChange?.(!isEqual);
-    }
+    const loaded = fallbackCacheRef.current;
+    const changed =
+      !_.isEqual(loaded.value, now.value) ||
+      loaded.id !== now.id ||
+      loaded.rowKey !== now.rowKey;
+    onFallbackChange?.(changed);
   };
 
   const handleOnWeightChange = (value: any, index: number) => {
@@ -537,18 +543,38 @@ const TargetsForm = forwardRef((props, ref) => {
     setDataList(newDataList);
   };
 
-  // Weight and max inflight are left out of the pointer: they stay on the
-  // row, where formatTargets reads them when it merges the codes in.
-  const pointFallbackAt = (target: RouteTargetFormItem, value: any[]) => {
+  // Point the fallback at a row, in one write to each store path: the
+  // pointer (the row's source and identity; weight and max inflight stay on
+  // the row, where formatTargets reads them when it merges the codes in),
+  // and the row itself without memberships -- the gateway keeps the
+  // fallback tier out of target groups, so a membership left there would be
+  // shown and edited for nothing.
+  const pointFallbackAt = (index: number, value: any[]) => {
+    const currentTargets: FormData['targets'] = [
+      ...(form.getFieldValue('targets') || [])
+    ];
+    const target = currentTargets[index];
+    if (!target) {
+      return;
+    }
+    currentTargets[index] = { ...target, groups: undefined };
+    form.setFieldValue('targets', currentTargets);
     form.setFieldValue(
       'fallback_target',
       _.omit(target, [
         'weight',
         'max_running_requests',
-        'fallback_status_codes'
+        'fallback_status_codes',
+        'groups'
       ])
     );
-    setFallbackValues({ value, id: target?.id });
+    const pointer: FallbackPointer = {
+      value,
+      id: target.id,
+      rowKey: target.rowKey
+    };
+    setFallbackValues(pointer);
+    reportFallbackChange(pointer);
   };
 
   // Only a row with a source can take the role (the server requires one);
@@ -558,11 +584,16 @@ const TargetsForm = forwardRef((props, ref) => {
     if (!value.length) {
       return;
     }
-    pointFallbackAt((form.getFieldValue('targets') || [])[index], value);
+    pointFallbackAt(index, value);
   };
 
   // The tag's (x): the row stays a target, only the role goes.
-  const unsetFallback = () => handleFallbackChange([]);
+  const unsetFallback = () => {
+    form.setFieldValue('fallback_target', null);
+    const pointer: FallbackPointer = { value: [] };
+    setFallbackValues(pointer);
+    reportFallbackChange(pointer);
+  };
 
   const handleAdvancedChange = (
     index: number,
@@ -985,15 +1016,27 @@ const TargetsForm = forwardRef((props, ref) => {
             title: intl.formatMessage({ id: 'routes.form.target.inGroups' }),
             key: 'groups',
             width: 260,
-            render: (_: unknown, _item: TargetRow, index: number) => (
-              <TargetGroupMembership
-                value={targets[index]?.groups ?? []}
-                options={groupOptions(targets[index])}
-                onChange={(groups: string[]) =>
-                  handleAdvancedChange(index, { groups })
-                }
-              />
-            )
+            render: (_: unknown, _item: TargetRow, index: number) =>
+              // The gateway keeps the fallback tier out of target groups,
+              // so the row shows no membership to edit: what it would show
+              // would have no routing effect.
+              isFallback(index) ? (
+                <Tooltip
+                  title={intl.formatMessage({
+                    id: 'routes.form.target.inGroups.fallback'
+                  })}
+                >
+                  {dash}
+                </Tooltip>
+              ) : (
+                <TargetGroupMembership
+                  value={targets[index]?.groups ?? []}
+                  options={groupOptions(targets[index])}
+                  onChange={(groups: string[]) =>
+                    handleAdvancedChange(index, { groups })
+                  }
+                />
+              )
           } as ColumnsType<TargetRow>[number]
         ]
       : []),

@@ -112,6 +112,8 @@ export default {
     '名称“default”保留给一开始自带的兜底分组，请换一个名称。',
   'routes.lb.groups.catchAllNotLast':
     '没有条件的分组会匹配所有请求，并遮蔽排在它后面的分组。只有最后一个分组可以不带条件，请为该分组添加条件。',
+  'routes.lb.groups.noMembersRequired':
+    '分组“{name}”没有目标。请在各目标的“目标分组”里勾选属于它的目标，或删除该分组：没有目标归属的分组不会被保留。',
   'routes.lb.groups.byModel': '按模型名分组',
   'routes.lb.groups.length': '长度',
   'routes.lb.groups.context': '上下文长度',
@@ -165,7 +167,7 @@ export default {
   'routes.lb.groups.addTitle': '添加分组',
   'routes.lb.failoverRetries': '组内故障转移目标重选次数',
   'routes.lb.failoverRetries.tips':
-    '失败的请求在所在组内换用另一个目标的次数。默认 2；0 表示首次尝试后即作答并转入兜底目标。同一目标不会重试两次，因此该上限也受组内目标数限制。',
+    '失败的请求在所在组内换用另一个目标的次数。默认 0：首次尝试后即作答并转入兜底目标。同一目标不会重试两次，因此该上限也受组内目标数限制。',
   'routes.lb.fallbackFailoverRetries': '兜底故障转移目标重选次数',
   'routes.lb.fallbackFailoverRetries.tips':
     '兜底目标上的同一上限，请求到达后单独计算，与组内已用次数无关。0（默认）表示兜底目标只尝试一次。',
@@ -175,5 +177,7 @@ export default {
   'routes.form.target.inGroups.allJoined': '已加入全部分组',
   'routes.form.target.inGroups.ungrouped':
     '未加入任何分组：定义了分组后永远不会被选中',
+  'routes.form.target.inGroups.fallback':
+    '兜底目标不经过分组路由：仅在其他目标失败时才会被尝试',
   'routes.form.target.fallbackShort': 'Fallback'
 };

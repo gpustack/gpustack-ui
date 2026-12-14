@@ -122,6 +122,8 @@ export default {
     'The name "default" is reserved for the catch-all group the section starts with; choose another name.',
   'routes.lb.groups.catchAllNotLast':
     'A group without conditions matches every request and shadows the groups after it. Only the last group may have none; add a condition to this one.',
+  'routes.lb.groups.noMembersRequired':
+    'Group "{name}" has no target. Pick the targets that belong to it in each target\'s Groups, or remove the group: a group no target belongs to is not kept.',
   'routes.lb.groups.byModel': 'Group by model name',
   'routes.lb.groups.length': 'Length',
   'routes.lb.groups.context': 'Context Length',
@@ -181,7 +183,7 @@ export default {
   'routes.lb.groups.addTitle': 'Add group',
   'routes.lb.failoverRetries': 'In-group Failover Target Re-selections',
   'routes.lb.failoverRetries.tips':
-    "How many times a request that failed on a target may be moved to another target of its group. 2 by default; 0 answers after the first attempt and moves on to the fallback target. A target is never tried twice, so the limit is also bounded by the group's size.",
+    "How many times a request that failed on a target may be moved to another target of its group. 0 by default: the request is answered after the first attempt and moves on to the fallback target. A target is never tried twice, so the limit is also bounded by the group's size.",
   'routes.lb.fallbackFailoverRetries': 'Fallback Failover Target Re-selections',
   'routes.lb.fallbackFailoverRetries.tips':
     'The same limit for the fallback target, counted on its own once the request reaches it, whatever the in-group limit spent. 0 (the default) tries the fallback target once.',
@@ -192,5 +194,7 @@ export default {
   'routes.form.target.inGroups.allJoined': 'All groups joined',
   'routes.form.target.inGroups.ungrouped':
     'Not in any group: never selected while groups are defined',
+  'routes.form.target.inGroups.fallback':
+    'The fallback target is not routed through groups: it is tried when the other targets fail',
   'routes.form.target.fallbackShort': 'Fallback'
 };

@@ -150,15 +150,15 @@ export const LB_GROUP_CONTEXT_OPTIONS = [
 ];
 
 // plugins.lb.max_reselections / fallback_max_reselections bounds, shared by
-// both tiers. 0 is the server default and means "no re-selection", so the
-// form seeds it explicitly rather than leaving the field unset.
+// both tiers. Both default to 0 -- the server's own default, "no
+// re-selection": the Advanced seam seeds an unset budget so the input shows
+// a number, and seeding anything higher would change the routing of a route
+// the user only looked at. A re-selection budget the user wants is set
+// explicitly, tier by tier.
 export const LB_RESELECTIONS = {
   min: 0,
   max: 100,
-  // In-group re-selections move a failed request to a sibling target,
-  // which is cheap; the fallback target is a different deployment, so it
-  // is tried once unless asked otherwise.
-  defaultValue: 2,
+  defaultValue: 0,
   fallbackDefaultValue: 0
 } as const;
 

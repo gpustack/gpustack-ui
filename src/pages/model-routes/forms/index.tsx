@@ -29,26 +29,11 @@ import {
   RouteTargetFormItem
 } from '../config/types';
 import useEditTargets from '../hooks/use-edit-targets';
+import { findFallbackRow } from '../utils/fallback-target';
 import { buildPluginsPayload, toFormPlugins } from '../utils/lb-plugins';
 import Basic from './basic';
 import LbPolicySection from './lb-policy';
 import Targets from './targets';
-
-const isSameTarget = (
-  left?: RouteTargetFormItem | null,
-  right?: RouteTargetFormItem | null
-) => {
-  if (!left || !right) {
-    return false;
-  }
-  if (left.model_id && left.model_id === right.model_id) {
-    return left.overridden_model_name === right.overridden_model_name;
-  }
-  if (left.provider_id && left.provider_id === right.provider_id) {
-    return left.overridden_model_name === right.overridden_model_name;
-  }
-  return false;
-};
 
 const normalizeTarget = (
   target: RouteTargetFormItem | null | undefined
@@ -263,15 +248,13 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     );
 
     if (fallbackTarget) {
-      // The row the codes go to: by stored id first -- several targets may
-      // serve the same model, and the pointer names one of them -- and only
-      // then by source, for a pointer without an id (a row added in this
-      // form). A stored id that matches no row is kept as a target of its
-      // own below rather than reassigned by source to a look-alike row.
-      const matchedTarget =
-        fallbackTarget.id != null
-          ? targetList.find((target) => target?.id === fallbackTarget.id)
-          : targetList.find((target) => isSameTarget(target, fallbackTarget));
+      // The row the codes go to, by the pointer's identity: a row added in
+      // this form by its rowKey, a stored row by its id (several targets
+      // may serve the same model, and the pointer names one of them). A
+      // stored identity that matches no row is kept as a target of its own
+      // below rather than reassigned to a look-alike row; the matching
+      // rules live with the pointer (utils/fallback-target).
+      const matchedTarget = findFallbackRow(fallbackTarget, targetList);
       if (matchedTarget) {
         targetList = targetList.map((ep) =>
           ep === matchedTarget

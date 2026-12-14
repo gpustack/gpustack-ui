@@ -110,7 +110,8 @@ const ModelField: React.FC<{
           const items = res.matches || [];
           setMatches(items);
           // The model whose recipe lists it, rather than its own name.
-          const own = items.find((m) => m.matched_by === 'repo_id');
+          const exact = items.filter((m) => m.matched_by === 'repo_id');
+          const own = exact.length === 1 ? exact[0] : undefined;
           if (own) {
             follow(own.recipe.title);
           }
@@ -126,7 +127,15 @@ const ModelField: React.FC<{
   // The recipe of the model named, if one has it.
   useEffect(() => {
     const name = (title || '').trim().toLowerCase();
-    const recipe = known.find((item) => item.title.toLowerCase() === name);
+    const candidates = known.filter(
+      (item) =>
+        item.title.toLowerCase() === name &&
+        (named.current || (listed.length === 1 && listed[0].id === item.id))
+    );
+    const recipe =
+      new Set(candidates.map((item) => item.id)).size === 1
+        ? candidates[0]
+        : undefined;
     form.setFieldValue('recipe_id', recipe?.id || NEW_MODEL);
   }, [title, known]);
 
@@ -135,9 +144,16 @@ const ModelField: React.FC<{
       onChange(undefined);
       return;
     }
+    let active = true;
+    onChange(undefined);
     queryRecipe(chosen)
-      .then(onChange)
-      .catch(() => onChange(undefined));
+      .then((detail) => {
+        if (active) onChange(detail);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [chosen]);
 
   const handleSearch = (text: string) => {

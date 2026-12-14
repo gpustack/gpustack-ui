@@ -139,6 +139,12 @@ export default {
   'models.recipe.manage.source.custom-catalog': 'カスタムカタログ',
   'models.recipe.manage.noCard':
     'このレシピのモデルはカタログにないため、ここからはデプロイできません。',
+  'models.recipe.manage.includeEnv': 'デプロイの環境変数を取り込む',
+  'models.recipe.manage.changed':
+    '構成が変更されました。更新された一覧を確認してください。',
+  'models.recipe.manage.platform': 'すべての組織',
+  'models.recipe.manage.visibility':
+    '公開範囲は {scope} です。保存する前に、パラメーターと環境変数に認証情報が含まれていないか確認してください。',
   'models.recipe.manage.ownRouterLeftOut':
     'このデプロイが持ち込んだルーター（バックエンド、イメージ、起動コマンド）はレシピに保存されません。レシピは PD モード用に GPUStack が実行するルーターに、パラメータと環境変数を追加するだけです。',
   'models.recipe.manage.saveFromDeployment': 'レシピとして保存',

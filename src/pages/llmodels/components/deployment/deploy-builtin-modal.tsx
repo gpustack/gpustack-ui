@@ -5,6 +5,7 @@ import { Button, message } from 'antd';
 import _ from 'lodash';
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { queryCatalogItemSpec } from '../../apis';
 import { queryRecipe } from '../../apis/recipes';
 import {
   DeployFormKeyMap,
@@ -39,7 +40,6 @@ import DataForm from '../../forms';
 import { useCheckCompatibility } from '../../hooks';
 import useFormInitialValues from '../../hooks/use-form-initial-values';
 import { generateGPUIds } from '../../utils';
-import CompatibilityAlert from '../compatible-alert';
 import { enterRecipeGroup, leaveRecipeGroup } from '../recipe/apply-roles';
 import {
   loadGenericOptions,
@@ -51,6 +51,7 @@ import RecipePicker, {
   RecipeSelection
 } from '../recipe/recipe-picker';
 import { getCatalogFormValues } from './catalog-form-values';
+import { catalogSpecOptions } from './catalog-spec-options';
 import DeploymentEvaluationPanel, {
   type PDEvaluationState
 } from './evaluation-panel';
@@ -135,6 +136,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     modelSource?: RecipeModelSource;
   }>({ open: false });
   const recipeRef = useRef<RecipeDetail>();
+  const legacy = useRef<ReturnType<typeof catalogSpecOptions>>([]);
   const genericRef = useRef<RecipeDetail>();
   const selectionRef = useRef<RecipeSelection>();
   // The configurations the field offers on the cluster.
@@ -309,6 +311,32 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     handleCheckFormData();
   };
 
+  const loadSpecs = async (request: ClusterRequest, landing: () => boolean) => {
+    if (current?.id == null) return;
+    const result = await queryCatalogItemSpec({
+      id: current.id,
+      cluster_id: request.clusterId
+    });
+    if (!landing()) return;
+    const items = catalogSpecOptions(result.items || [], recipeId || '');
+    legacy.current = items;
+    optionsRef.current = items.map((i) => i.option);
+    request.ready = true;
+    const selected =
+      items.find((i) => i.option.variant.mode === 'standard') || items[0];
+    if (!selected) {
+      request.noCompatibleGPUs = true;
+      setRecipeConfig({ loading: false, unfit: true });
+      return;
+    }
+    await applyRendered(
+      selected.rendered,
+      request.clusterId,
+      selected.option.variant,
+      'matched'
+    );
+  };
+
   /**
    * Evaluate the recipe on the cluster and apply its first configuration that
    * deploys, on the best-ranked backend. With none deployable nothing is
@@ -321,15 +349,21 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     const { clusterId } = request;
     const pickId = ++pickRef.current;
     const landing = () => isCurrent() && pickId === pickRef.current;
-    if (!recipeId) {
-      request.noCompatibleGPUs = true;
-      request.ready = true;
-      setRecipeConfig({ loading: false });
-      return;
-    }
+    legacy.current = [];
+    recipeRef.current = undefined;
+    genericRef.current = undefined;
+    selectionRef.current = undefined;
+    optionsRef.current = [];
+    if (!recipeId) return loadSpecs(request, landing);
     setRecipeConfig((state) => ({ ...state, loading: true }));
     try {
-      const detail = recipeRef.current || (await queryRecipe(recipeId));
+      const detail = await queryRecipe(recipeId, {
+        clusterId,
+        skipErrorHandler: current?.id != null
+      });
+      if (!landing()) return;
+      if (detail.variants?.length === 0 && current?.id != null)
+        return loadSpecs(request, landing);
       recipeRef.current = detail;
       const { picked, unfit, options } = await pickRecipeDefault(
         recipeId,
@@ -372,8 +406,14 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       genericRef.current = generic.detail;
       optionsRef.current = [...options, ...generic.options];
       setRecipeConfig((state) => ({ ...state, options: optionsRef.current }));
-    } catch {
-      // The cluster stays unready: nothing was applied to submit.
+    } catch (error) {
+      if (
+        landing() &&
+        !request.ready &&
+        current?.id != null &&
+        _.get(error, 'response.status') !== 409
+      )
+        return loadSpecs(request, landing);
       if (landing()) {
         setRecipeConfig({ loading: false });
       }
@@ -394,6 +434,16 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   const handleRecipeSelect = async (item: RecipeOptionItem) => {
     const detail = item.generic ? genericRef.current : recipeRef.current;
     const clusterId = form.current?.getFieldValue?.('cluster_id');
+    const spec = legacy.current.find(
+      (i) => i.option.variant.name === item.variant.name
+    );
+    if (spec && clusterId)
+      return applyRendered(
+        spec.rendered,
+        clusterId,
+        spec.option.variant,
+        'matched'
+      );
     if (!detail || !clusterId) {
       return;
     }
@@ -623,13 +673,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
           quantizationOptions: EMPTY_QUANTIZATION_OPTIONS,
           recipeConfig: recipeConfig,
           onRecipeSelect: handleRecipeSelect,
-          onRecipeConfigChange: () => {
-            setPicker({
-              open: true,
-              clusterId: form.current?.getFieldValue?.('cluster_id'),
-              modelSource: formModelSource()
-            });
-          }
+          onRecipeConfigChange: legacy.current.length
+            ? undefined
+            : () => {
+                setPicker({
+                  open: true,
+                  clusterId: form.current?.getFieldValue?.('cluster_id'),
+                  modelSource: formModelSource()
+                });
+              }
         }}
       >
         <FormWrapper>

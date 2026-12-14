@@ -68,6 +68,7 @@ export const loadGenericOptions = async (
   try {
     // Absent until someone writes one: not an error to show.
     const detail = await queryRecipe(GENERIC_RECIPE_ID, {
+      clusterId,
       skipErrorHandler: true
     });
     if (!detail.variants.length) {
@@ -97,12 +98,14 @@ export const renderOption = async (
     ...options.source,
     cluster_id: options.clusterId,
     variant: item.variant.name,
+    revision: detail.revision,
     features: choices
   });
   return {
     variant: item.variant,
     fit: item.fit.fit,
     selection: {
+      recipeId: item.recipeId,
       backend: item.variant.backend,
       variant: item.variant.name,
       choices,

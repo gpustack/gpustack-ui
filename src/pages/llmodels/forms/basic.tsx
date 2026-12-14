@@ -13,7 +13,7 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import RecipeEntry from '../components/recipe/recipe-entry';
 import { DeployFormKeyMap, sourceOptions } from '../config';
 import { useFormContext } from '../config/form-context';
@@ -67,6 +67,14 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
   const enableModelRoute = Form.useWatch('enable_model_route', form);
   const isCreate =
     action === PageAction.CREATE || realAction === PageAction.COPY;
+  const autoApplied = useRef(false);
+  const allowAutoApply = () =>
+    action === PageAction.CREATE &&
+    realAction !== PageAction.COPY &&
+    !autoApplied.current;
+  useEffect(() => {
+    if (props.pdActive) autoApplied.current = true;
+  }, [props.pdActive]);
   const clusterDisabled =
     action === PageAction.EDIT &&
     !!props.pdActive &&
@@ -298,7 +306,14 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
       <RecipeConfigField></RecipeConfigField>
       {/* Offered while a deployment is being created, and not under PD: a
           recipe configures one engine, and a group's engines live per role. */}
-      {isCreate && !props.pdActive && <RecipeEntry></RecipeEntry>}
+      {isCreate && !props.pdActive && (
+        <RecipeEntry
+          allowAutoApply={allowAutoApply}
+          markApplied={() => {
+            autoApplied.current = true;
+          }}
+        />
+      )}
       <BackendForm></BackendForm>
       <CustomBackend></CustomBackend>
       {/* 🔴 The PD switch used to sit here, between the backend fields and the

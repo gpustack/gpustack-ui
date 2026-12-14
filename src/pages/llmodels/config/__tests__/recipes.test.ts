@@ -18,6 +18,7 @@ import {
   titleHead,
   titleTail,
   variantFacts,
+  variantKeys,
   variantTitle,
   verificationLabel,
   withAdvanced
@@ -764,5 +765,20 @@ test.describe('a verification mark names who gave it', () => {
         expected
       );
     });
+  }
+});
+
+test('variants sharing every builder dimension round-trip by name', () => {
+  const options = ['bf16', 'fp8', 'int8'].map((name) =>
+    variant({
+      name,
+      quantization: name,
+      backend_parameters: [`--quantization=${name}`]
+    })
+  );
+  for (const option of options) {
+    const selection = resolveSelection(options, variantKeys(option));
+    assert.equal(selection.variant, option);
+    assert.equal(selection.candidates.length, 3);
   }
 });

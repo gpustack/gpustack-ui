@@ -296,6 +296,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     null
   );
   // Whether the switch was there to act; it is not before it first renders.
+  const recipeEdited = React.useRef(false);
   const setPDEnabled = async (next: boolean) => {
     if (!pdToggleRef.current) {
       return false;
@@ -549,7 +550,11 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     return {};
   };
 
-  const handleBackendChange = async (val: string, option?: BackendOption) => {
+  const handleBackendChange = async (
+    val: string,
+    option?: BackendOption,
+    isCurrent?: () => boolean
+  ) => {
     const session = ++backendChangeSessionRef.current;
     setImageModePicked(false);
     // A new engine replaces engine-specific settings, including the deferred
@@ -604,7 +609,10 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     await new Promise((resolve) => {
       setTimeout(resolve, 100);
     });
-    if (backendChangeSessionRef.current !== session) {
+    if (
+      backendChangeSessionRef.current !== session ||
+      (isCurrent && !isCurrent())
+    ) {
       return;
     }
     if (clearPD && nextDefaults.roles?.length) {
@@ -1206,6 +1214,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         imageModePicked: imageModePicked,
         setImageModePicked: setImageModePicked,
         setPDEnabled,
+        recipeEdited,
         /**
          * The WRAPPED handler, not the raw prop.
          *
@@ -1245,7 +1254,25 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
           onFinish={handleOk}
           preserve={false}
           clearOnDestroy={true}
-          onValuesChange={handleOnValuesChange}
+          onValuesChange={(changed, all) => {
+            if (
+              Object.keys(changed).some(
+                (field) =>
+                  ![
+                    'name',
+                    'description',
+                    'enable_model_route',
+                    'source',
+                    'huggingface_repo_id',
+                    'model_scope_model_id',
+                    'local_path',
+                    'cluster_id'
+                  ].includes(field)
+              )
+            )
+              recipeEdited.current = true;
+            handleOnValuesChange(changed, all);
+          }}
           onFinishFailed={handleOnFinishFailed}
           scrollToFirstError={true}
           initialValues={{

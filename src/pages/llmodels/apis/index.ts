@@ -647,14 +647,14 @@ export async function queryCatalogList(
 ) {
   return request<Global.PageResponse<CatalogItem>>(`${CATALOG_LIST_API}`, {
     method: 'GET',
-    params,
+    params: { ...params, include_recipes: true },
     cancelToken: options?.token
   });
 }
 
 export async function queryCatalogItemSpec(
   params: { id: number; cluster_id: number | null },
-  options?: any
+  options?: { cancelToken?: any }
 ) {
   return request<Global.PageResponse<CatalogSpec>>(
     `${CATALOG_LIST_API}/${params.id}/specs`,

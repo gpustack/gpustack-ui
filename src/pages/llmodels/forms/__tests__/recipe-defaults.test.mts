@@ -1,0 +1,230 @@
+import type { FormInstance } from 'antd';
+import { JSDOM } from 'jsdom';
+import assert from 'node:assert/strict';
+import { after, mock, test } from 'node:test';
+import { act, createElement, Fragment } from 'react';
+import { createRoot } from 'react-dom/client';
+
+const empty = () => null;
+const InputField = ({ value, onChange, label, description }: any) =>
+  createElement(
+    'label',
+    null,
+    createElement('span', { 'data-description': label }, description),
+    createElement('input', {
+      'aria-label': label,
+      value: value ?? '',
+      onChange
+    })
+  );
+mock.module('@gpustack/core-ui', {
+  namedExports: {
+    AutoTooltip: ({ children }: any) => createElement(Fragment, null, children),
+    Input: {
+      Input: InputField,
+      Number: InputField,
+      TextArea: InputField
+    },
+    Select: InputField,
+    useAppUtils: () => ({ getRuleMessage: (_: string, id: string) => id })
+  }
+});
+mock.module('@umijs/max', {
+  namedExports: {
+    useIntl: () => ({ formatMessage: ({ id }: any) => id })
+  }
+});
+mock.module(new URL('../../../../config/settings.ts', import.meta.url).href, {
+  namedExports: { OPENAI_COMPATIBLE: 'v1' }
+});
+mock.module(
+  new URL('../../../cluster-management/config/index.ts', import.meta.url).href,
+  {
+    namedExports: {
+      ClusterStatusLabelMap: {},
+      ClusterStatusValueMap: { Ready: 'ready' }
+    }
+  }
+);
+mock.module(new URL('../../config/index.ts', import.meta.url).href, {
+  namedExports: {
+    DeployFormKeyMap: { CATALOG: 'catalog' },
+    sourceOptions: [],
+    modelSourceMap: {
+      local_path_value: 'local_path',
+      huggingface_value: 'huggingface',
+      modelscope_value: 'model_scope'
+    }
+  }
+});
+mock.module(
+  new URL('../../style/cluster-option.module.less', import.meta.url).href,
+  { defaultExport: {} }
+);
+mock.module(
+  new URL('../../../../components/plugin-extra-fields.tsx', import.meta.url)
+    .href,
+  { defaultExport: empty }
+);
+for (const file of [
+  'backend',
+  'custom-backend',
+  'local-path-source',
+  'online-source',
+  'recipe-config-field'
+]) {
+  mock.module(new URL(`../${file}.tsx`, import.meta.url).href, {
+    defaultExport: empty
+  });
+}
+
+mock.module(new URL('../roles/transform.ts', import.meta.url).href, {
+  namedExports: { rolesSpecToForm: (v) => v }
+});
+const mockVariant = {
+  name: 'preferred',
+  backend: 'vLLM',
+  default_features: [],
+  features: []
+};
+mock.module(new URL('../../apis/recipes.ts', import.meta.url).href, {
+  namedExports: {
+    identifyRecipes: async () => ({
+      matches: [
+        {
+          recipe: { id: 'qwen' },
+          matched_by: 'repo_id',
+          variants: ['preferred']
+        }
+      ]
+    }),
+    queryRecipe: async (id: string) => ({
+      id,
+      variants: id === 'qwen' ? [mockVariant] : [],
+      features: []
+    }),
+    evaluateRecipe: async () => ({
+      variants: [{ name: 'preferred', fit: 'matched' }]
+    }),
+    renderRecipe: async () => ({
+      backend: 'vLLM',
+      backend_parameters: ['--recipe'],
+      env: { B: 'recipe' },
+      fields: {},
+      categories: [],
+      missing_vendors: []
+    })
+  }
+});
+for (const file of ['recipe-field', 'recipe-picker']) {
+  mock.module(
+    new URL('../../components/recipe/' + file + '.tsx', import.meta.url).href,
+    { defaultExport: empty }
+  );
+}
+const dom = new JSDOM('<div id="root"></div>');
+Object.defineProperties(globalThis, {
+  window: { configurable: true, value: dom.window },
+  document: { configurable: true, value: dom.window.document },
+  navigator: { configurable: true, value: dom.window.navigator },
+  HTMLElement: { configurable: true, value: dom.window.HTMLElement },
+  Element: { configurable: true, value: dom.window.Element },
+  SVGElement: { configurable: true, value: dom.window.SVGElement },
+  Node: { configurable: true, value: dom.window.Node },
+  MutationObserver: { configurable: true, value: dom.window.MutationObserver },
+  ShadowRoot: { configurable: true, value: dom.window.ShadowRoot },
+  getComputedStyle: { configurable: true, value: dom.window.getComputedStyle },
+  IS_REACT_ACT_ENVIRONMENT: { configurable: true, value: true }
+});
+dom.window.matchMedia = (media) => ({
+  matches: false,
+  media,
+  onchange: null,
+  addListener() {},
+  removeListener() {},
+  addEventListener() {},
+  removeEventListener() {},
+  dispatchEvent: () => false
+});
+after(() => dom.window.close());
+
+const { Form } = await import('antd');
+const { FormContext } = await import('../../config/form-context.ts');
+const { default: BasicForm } = await import('../basic.tsx');
+
+for (const scenario of ['create', 'copy', 'manual', 'pd']) {
+  test(`recipe defaults respect the ${scenario} form`, async () => {
+    const root = createRoot(dom.window.document.getElementById('root')!);
+    let form!: FormInstance;
+    const Harness = ({ pdActive }: { pdActive: boolean }) => {
+      [form] = Form.useForm();
+      const copy = scenario === 'copy';
+      return createElement(
+        Form,
+        {
+          form,
+          initialValues: {
+            name: 'model',
+            source: 'local_path',
+            cluster_id: 1,
+            local_path: '/models/model',
+            backend: 'SGLang',
+            backend_parameters: ['--original'],
+            env: { A: 'original' },
+            replicas: 1
+          }
+        },
+        createElement(
+          FormContext.Provider,
+          {
+            value: {
+              action: copy ? 'edit' : 'create',
+              realAction: copy ? 'copy' : 'create',
+              formKey: 'deployment'
+            } as any
+          },
+          createElement(BasicForm, {
+            pdActive,
+            clusterList: [],
+            handleClusterChange: empty,
+            onClusterSeed: empty
+          })
+        ),
+        createElement(Form.Item, { name: 'local_path' }, createElement('input'))
+      );
+    };
+    try {
+      await act(async () =>
+        root.render(createElement(Harness, { pdActive: scenario === 'pd' }))
+      );
+      if (scenario === 'pd')
+        await act(async () =>
+          root.render(createElement(Harness, { pdActive: false }))
+        );
+      if (scenario === 'manual')
+        await act(async () =>
+          form.setFieldValue('backend_parameters', ['--user'])
+        );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 650));
+      });
+      assert.equal(
+        form.getFieldValue('backend'),
+        scenario === 'create' ? 'vLLM' : 'SGLang'
+      );
+      assert.deepEqual(form.getFieldValue('backend_parameters'), [
+        scenario === 'create'
+          ? '--recipe'
+          : scenario === 'manual'
+            ? '--user'
+            : '--original'
+      ]);
+      assert.deepEqual(
+        form.getFieldValue('env'),
+        scenario === 'create' ? { B: 'recipe' } : { A: 'original' }
+      );
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+}

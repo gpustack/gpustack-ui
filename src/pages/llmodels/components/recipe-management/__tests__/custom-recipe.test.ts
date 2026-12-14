@@ -5,16 +5,16 @@ import {
   bringsOwnRouter,
   copyName,
   customRecipeName,
-  customVariantIndex,
   deploymentToForm,
   formToVariant,
   gpuModel,
+  managementId,
   parseVersionSpec,
-  recordOf,
   speculativeParams,
   variantToForm,
   versionSpec,
   withVariant,
+  withoutDeploymentEnv,
   withoutVariant
 } from '../custom-recipe';
 
@@ -47,7 +47,7 @@ const variant = (overrides: Partial<RecipeVariant> = {}) =>
   }) as RecipeVariant;
 
 test('a version requirement reads back as it is written', () => {
-  for (const spec of ['>=0.30.0', '==0.33.0', null]) {
+  for (const spec of ['>=0.30.0', '==0.33.0', '>=0.30,<0.32', null]) {
     const { version_rule, version } = parseVersionSpec(spec);
     assert.equal(versionSpec(version_rule, version), spec);
   }
@@ -74,7 +74,8 @@ test('a configuration survives the drawer unchanged', () => {
     env: { A: '1' },
     disaggregation: null,
     features: ['tool_calling', 'spec_decoding'],
-    default_features: ['tool_calling']
+    default_features: ['tool_calling'],
+    default_modes: {}
   });
 });
 
@@ -137,22 +138,22 @@ test('a configuration is added, replaced and removed by name', () => {
 });
 
 test('only configurations managed in the UI can be edited', () => {
-  const record = {
-    id: 1,
-    name: 'org/New-8B',
-    recipe: {
-      name: 'org/New-8B',
-      title: 'New',
-      variants: [{ name: 'mine:h200', repo_id: 'org/New-8B' }]
+  const platform = variant({
+    origin: { source: 'custom', custom_recipe_id: 1, revision: 1 }
+  });
+  const org = variant({
+    origin: {
+      source: 'custom',
+      custom_recipe_id: 2,
+      owner_principal_id: 42,
+      revision: 1
     }
-  };
-  const index = customVariantIndex([record]);
-  assert.equal(recordOf(index, variant()), record);
-  // The same name from elsewhere is not the UI's.
-  assert.equal(
-    recordOf(index, variant({ origin: { source: 'vllm-recipes' } })),
-    undefined
-  );
+  });
+  assert.equal(managementId(platform, null), 1);
+  assert.equal(managementId(org, null), undefined);
+  assert.equal(managementId(org, 42), 2);
+  assert.equal(managementId(platform, 42), undefined);
+  assert.equal(managementId(variant(), null), undefined);
 });
 
 test('a copy takes a name the recipe does not have', () => {
@@ -201,7 +202,7 @@ test('a deployment is saved for the card and count it runs on', () => {
     { '': { vendor: 'nvidia', model: 'H200', gpu_count: 2, worker_count: 1 } }
   );
   assert.equal(form.repo_id, 'Qwen/Qwen3-8B');
-  assert.equal(versionSpec(form.version_rule, form.version), '>=0.33.0');
+  assert.equal(versionSpec(form.version_rule, form.version), '==0.33.0');
   assert.deepEqual(
     [form.vendor, form.gpu_label, form.gpu_count],
     ['nvidia', 'H200', 2]
@@ -285,6 +286,7 @@ test("a disaggregated deployment keeps each role's own parameters apart", () => 
   assert.equal(form.decode.worker_count, 2);
   // What it adds to the router is kept, and stored with the configuration.
   assert.deepEqual(form.router, {
+    replicas: 1,
     backend_parameters: ['--policy cache_aware'],
     env: { RUST_LOG: 'info' }
   });
@@ -439,4 +441,87 @@ test("a disaggregated deployment keeps each role's speculative decoding", () => 
   assert.deepEqual(form.decode.backend_parameters, [
     '--speculative-config={"method":"mtp","num_speculative_tokens":3}'
   ]);
+});
+
+test('ordinary creation and renaming never replace a sibling', () => {
+  const doc = {
+    name: '*',
+    title: 'Any model',
+    variants: [{ name: 'a' }, { name: 'b' }]
+  };
+  assert.throws(() => withVariant(doc, { name: 'a' }));
+  assert.throws(() => withVariant(doc, { name: 'a' }, 'b'));
+});
+
+test('editing a title keeps version and hardware constraints', () => {
+  const base = variant({
+    backend_version: '>=0.30,<0.32',
+    hardware: {
+      ...variant().hardware!,
+      vendor_variant: 'a3',
+      memory_gb: 80,
+      gpu_names: ['H200*'],
+      worker_count: 2
+    }
+  });
+  const result = formToVariant(
+    { ...variantToForm(base), name: 'new' },
+    base.features,
+    base
+  );
+  assert.equal(result.backend_version, base.backend_version);
+  assert.deepEqual(result.hardware, base.hardware);
+});
+
+test('saving PD resolves role defaults and omits credentials in every environment', () => {
+  const form = deploymentToForm(
+    {
+      name: 'my-model',
+      source: 'local_path',
+      local_path: '/models/a',
+      backend: 'vLLM',
+      backend_version: 'b5000',
+      env: { A: '1', HF_TOKEN: 'fake' },
+      backend_parameters: ['--tp=2'],
+      disaggregation: { mode: 'vllm-nixl' },
+      roles: [
+        {
+          name: 'prefill',
+          env_mode: 'merge',
+          env: { B: '2', API_KEY: 'fake' },
+          replicas: 2
+        },
+        { name: 'decode', env: null, backend_parameters: null },
+        { name: 'router', env: { PASSWORD: 'fake' } }
+      ]
+    },
+    {}
+  );
+  const stored = formToVariant(form, []);
+  assert.equal(stored.backend_version, '==b5000');
+  assert.deepEqual(stored.env, { A: '1' });
+  assert.deepEqual(stored.backend_parameters, ['--tp=2']);
+  assert.deepEqual(stored.disaggregation?.roles[0].env, { B: '2' });
+  assert.equal(stored.disaggregation?.roles[0].replicas, 2);
+  assert.ok(!JSON.stringify(stored).includes('fake'));
+  const initial = withoutDeploymentEnv(form);
+  for (const part of [initial, initial.prefill, initial.decode, initial.router])
+    assert.deepEqual(part.env, {});
+  assert.deepEqual(form.env, { A: '1' });
+});
+
+test('SGLang ngram windows are saved with the algorithm', () => {
+  assert.deepEqual(
+    speculativeParams('SGLang', {
+      enabled: true,
+      algorithm: 'ngram',
+      ngram_min_match_length: 2,
+      ngram_max_match_length: 7
+    }),
+    [
+      '--speculative-algorithm=NGRAM',
+      '--speculative-ngram-min-match-window-size=2',
+      '--speculative-ngram-max-match-window-size=7'
+    ]
+  );
 });

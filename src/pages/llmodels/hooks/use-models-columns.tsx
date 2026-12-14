@@ -31,8 +31,7 @@ import {
   isModelServable,
   isPDModel,
   modelCategoriesMap,
-  modelReplicaCounts,
-  modelSourceMap
+  modelReplicaCounts
 } from '../config';
 import { generateSource } from '../config/button-actions';
 import { ListItem, RoleSpec } from '../config/types';
@@ -247,9 +246,13 @@ const useModelsColumns = ({
         return systemConfig?.showMonitoring;
       }
       if (action.key === 'saveRecipe') {
-        // A recipe deploys a checkpoint from a hub; a local path is no one's.
         return (
-          !!canSaveRecipe && record.source !== modelSourceMap.local_path_value
+          !!canSaveRecipe &&
+          !record.roles?.some(
+            (role: RoleSpec) =>
+              role.name === 'encoder' ||
+              (role.name !== 'router' && role.backend != null)
+          )
         );
       }
 

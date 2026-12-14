@@ -185,6 +185,7 @@ const useStyles = createStyles(({ css, token }) => ({
 
 /** The configuration a deployment was set up with, to reopen the picker on. */
 export interface RecipeSelection {
+  recipeId?: string;
   backend: string;
   variant: string;
   choices: Record<string, RecipeFeatureChoice>;
@@ -292,6 +293,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   // Only the newest evaluation may land: a slower, older one would show the
   // variants of a backend or recipe the user has already left.
   const requestRef = useRef(0);
+  const detailRequest = useRef(0);
 
   const { recipeId, detail } = scope;
   const { backends, backend, fits } = evaluation;
@@ -340,7 +342,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     fits.map((f) => [f.name, f.fit])
   );
   const rows = recipeRows(variants, fitByName, keys);
-  const selected = resolveSelection(variants, keys).variant;
+  const { variant: selected, candidates } = resolveSelection(variants, keys);
   const selectedFit = fits.find((f) => f.name === selected?.name);
   const features = (detail?.features || []).filter(
     (f) =>
@@ -441,29 +443,41 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   };
 
   const openRecipe = async (id: string, current?: RecipeSelection) => {
+    const ticket = ++detailRequest.current;
+    requestRef.current += 1;
     setScope({ recipeId: id });
     setEvaluation(EMPTY_EVALUATION);
     setKeys({});
-    setStatus((state) => ({ ...state, loading: true }));
+    setStatus((state) => ({ ...state, loading: true, evaluating: false }));
     try {
-      const next: Scope = { recipeId: id, detail: await queryRecipe(id) };
+      const next: Scope = {
+        recipeId: id,
+        detail: await queryRecipe(id, { clusterId })
+      };
+      if (ticket !== detailRequest.current) return;
       setScope(next);
       if (id !== GENERIC_RECIPE_ID) {
         setModelTitle(next.detail?.title);
       }
       await evaluate(next, undefined, current);
     } finally {
-      setStatus((state) => ({ ...state, loading: false }));
+      if (ticket === detailRequest.current)
+        setStatus((state) => ({ ...state, loading: false }));
     }
   };
 
   useEffect(() => {
     if (!open) {
+      detailRequest.current += 1;
+      requestRef.current += 1;
       return;
     }
     setAdvanced(props.current?.advanced || []);
     setShowAdvanced(!!props.current?.advanced?.length);
-    modelRecipeRef.current = props.recipeId || matches[0]?.recipe.id;
+    const initial =
+      props.current?.recipeId ||
+      (matches.length === 1 ? matches[0].recipe.id : undefined);
+    modelRecipeRef.current = props.recipeId || initial;
     // Listed beside any model's, whichever is open.
     setSearchOptions(
       matches.map((m) => ({ label: m.recipe.title, value: m.recipe.id }))
@@ -471,7 +485,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     if (props.current?.generic) {
       if (props.recipeId) {
         // The card's model, named in the list without being opened.
-        queryRecipe(props.recipeId)
+        queryRecipe(props.recipeId, { clusterId })
           .then((recipe) => setModelTitle(recipe.title))
           .catch(() => {});
       }
@@ -482,13 +496,13 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       openRecipe(props.recipeId, props.current);
       return;
     }
-    if (matches[0]) {
-      openRecipe(matches[0].recipe.id);
+    if (initial) {
+      openRecipe(initial, props.current);
     } else {
       setScope({});
       setEvaluation(EMPTY_EVALUATION);
     }
-  }, [open]);
+  }, [open, clusterId]);
 
   const handleRecipeChange = (id: string) => {
     if (!isGeneric(id)) {
@@ -534,7 +548,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   // Every model's recipe, those with no catalog card among them.
   const searchRef = useRef(
     _.debounce(async (search: string) => {
-      const result = await queryRecipeList({ search });
+      const result = await queryRecipeList({ search, cluster_id: clusterId });
       setSearchOptions(
         (result.items || []).map((item) => ({
           label: item.title,
@@ -572,6 +586,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         ...source,
         cluster_id: clusterId,
         variant: selected.name,
+        revision: detail?.revision,
         features: choices
       });
       onApply({
@@ -581,6 +596,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         clusterId,
         fit: selectedFit?.fit,
         selection: {
+          recipeId,
           backend: selected.backend,
           variant: selected.name,
           choices,
@@ -1024,6 +1040,26 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
                   intl.formatMessage({ id: 'models.recipe.strategy' }),
                   renderStrategies()
                 )}
+                {candidates.length > 1 &&
+                  detail &&
+                  renderRow(
+                    intl.formatMessage({ id: 'models.recipe.title' }),
+                    <Select
+                      style={{ width: '100%' }}
+                      value={selected?.name}
+                      options={candidates.map((v) => ({
+                        value: v.name,
+                        label: v.title || v.name
+                      }))}
+                      onChange={(name) =>
+                        selectVariant(
+                          candidates.find((v) => v.name === name),
+                          detail,
+                          choices
+                        )
+                      }
+                    />
+                  )}
                 {features.length > 0 &&
                   renderRow(
                     intl.formatMessage({ id: 'models.recipe.features' }),

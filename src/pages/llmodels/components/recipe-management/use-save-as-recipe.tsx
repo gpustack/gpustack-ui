@@ -1,3 +1,4 @@
+import { getCurrentOrg } from '@/atoms/user';
 import { useIntl } from '@umijs/max';
 import { message } from 'antd';
 import { useState } from 'react';
@@ -10,7 +11,8 @@ import {
   VariantFormValues,
   bringsOwnRouter,
   deploymentToForm,
-  gpuModel
+  gpuModel,
+  withoutDeploymentEnv
 } from './custom-recipe';
 import RecipeVariantDrawer from './recipe-variant-drawer';
 import { saveCustomVariant } from './save-variant';
@@ -70,20 +72,35 @@ const useSaveAsRecipe = () => {
           source: model.source,
           huggingface_repo_id: model.huggingface_repo_id,
           model_scope_model_id: model.model_scope_model_id,
-          local_path: model.local_path,
-          cluster_id: model.cluster_id
+          // Saving uses the active management scope, including the platform view.
+          local_path: model.local_path
         })
       ]);
-      const match = identified.matches?.[0];
+      const match =
+        identified.matches?.length === 1 &&
+        identified.matches[0].matched_by === 'repo_id'
+          ? identified.matches[0]
+          : undefined;
       const recipe = match ? await queryRecipe(match.recipe.id) : undefined;
       setMounted(true);
       setState({
         open: true,
         recipe,
         initialValues: deploymentToForm(model, placed),
-        notice: bringsOwnRouter(model)
-          ? intl.formatMessage({ id: 'models.recipe.manage.ownRouterLeftOut' })
-          : undefined
+        notice: [
+          intl.formatMessage(
+            { id: 'models.recipe.manage.visibility' },
+            {
+              scope:
+                getCurrentOrg()?.name ||
+                intl.formatMessage({ id: 'models.recipe.manage.platform' })
+            }
+          ),
+          bringsOwnRouter(model) &&
+            intl.formatMessage({ id: 'models.recipe.manage.ownRouterLeftOut' })
+        ]
+          .filter(Boolean)
+          .join(' ')
       });
     } catch {
       message.error(intl.formatMessage({ id: 'common.message.fail' }));
@@ -103,7 +120,10 @@ const useSaveAsRecipe = () => {
         id: 'models.recipe.manage.saveFromDeployment'
       })}
       recipe={state.recipe}
-      initialValues={state.initialValues}
+      initialValues={
+        state.initialValues && withoutDeploymentEnv(state.initialValues)
+      }
+      deployment={state.initialValues}
       takenNames={(state.recipe?.variants || []).map((v) => v.name)}
       notice={state.notice}
       onCancel={() => setState({ open: false })}

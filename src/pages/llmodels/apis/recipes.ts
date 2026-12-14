@@ -16,7 +16,10 @@ import {
 export const RECIPES_API = '/recipes';
 export const CUSTOM_RECIPES_API = '/custom-recipes';
 
-export async function queryRecipeList(params?: { search?: string }) {
+export async function queryRecipeList(params?: {
+  search?: string;
+  cluster_id?: number;
+}) {
   return request<{ items: RecipeSummary[] }>(RECIPES_API, {
     method: 'GET',
     params
@@ -39,14 +42,14 @@ export async function queryRecipeVariants(params: {
   );
 }
 
-export async function queryCustomRecipes() {
-  return request<{ items: CustomRecipeRecord[] }>(CUSTOM_RECIPES_API, {
+export async function queryCustomRecipe(id: number) {
+  return request<CustomRecipeRecord>(`${CUSTOM_RECIPES_API}/${id}`, {
     method: 'GET'
   });
 }
 
-export async function createCustomRecipe(data: CustomRecipeDocument) {
-  return request<CustomRecipeRecord>(CUSTOM_RECIPES_API, {
+export async function addCustomVariant(data: CustomRecipeDocument) {
+  return request<CustomRecipeRecord>(`${CUSTOM_RECIPES_API}/variants`, {
     method: 'POST',
     data
   });
@@ -54,10 +57,12 @@ export async function createCustomRecipe(data: CustomRecipeDocument) {
 
 export async function updateCustomRecipe(
   id: number,
-  data: CustomRecipeDocument
+  data: CustomRecipeDocument,
+  revision: number
 ) {
   return request<CustomRecipeRecord>(`${CUSTOM_RECIPES_API}/${id}`, {
     method: 'PUT',
+    params: { revision },
     data
   });
 }
@@ -83,19 +88,21 @@ export async function importCustomRecipes(params: { content: string }) {
   );
 }
 
-export async function deleteCustomRecipe(id: number) {
+export async function deleteCustomRecipe(id: number, revision: number) {
   return request(`${CUSTOM_RECIPES_API}/${id}`, {
-    method: 'DELETE'
+    method: 'DELETE',
+    params: { revision }
   });
 }
 
 export async function queryRecipe(
   id: string,
-  options?: { skipErrorHandler?: boolean }
+  options?: { skipErrorHandler?: boolean; clusterId?: number }
 ) {
   return request<RecipeDetail>(`${RECIPES_API}/${encodeURIComponent(id)}`, {
     method: 'GET',
-    ...options
+    params: { cluster_id: options?.clusterId },
+    skipErrorHandler: options?.skipErrorHandler
   });
 }
 
@@ -136,6 +143,7 @@ export async function renderRecipe(
   id: string,
   data: Partial<RecipeModelSource> & {
     cluster_id?: number;
+    revision?: string;
     variant: string;
     features: Record<string, RecipeFeatureChoice>;
   }

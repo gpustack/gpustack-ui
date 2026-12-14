@@ -142,6 +142,12 @@ export default {
   'models.recipe.manage.source.custom-catalog': 'Özel Katalog',
   'models.recipe.manage.noCard':
     'Bu tarifin modeli katalogda yok, bu yüzden buradan dağıtılamaz.',
+  'models.recipe.manage.includeEnv': 'Dağıtım ortam değişkenlerini ekle',
+  'models.recipe.manage.changed':
+    'Yapılandırma değişti. Yenilenen listeyi kontrol edin.',
+  'models.recipe.manage.platform': 'Tüm kuruluşlar',
+  'models.recipe.manage.visibility':
+    'Görünürlük alanı {scope}. Kaydetmeden önce parametreleri ve ortam değişkenlerini gizli bilgiler için kontrol edin.',
   'models.recipe.manage.ownRouterLeftOut':
     "Bu dağıtımın getirdiği yönlendirici (arka uç, imaj veya başlatma komutu) tarife kaydedilmez: tarif, parametrelerini ve ortam değişkenlerini yalnızca GPUStack'in PD modu için çalıştırdığı yönlendiriciye ekler.",
   'models.recipe.manage.saveFromDeployment': 'Tarif Olarak Kaydet',

@@ -50,6 +50,16 @@ export default {
   'models.recipe.orientation.throughput': 'Throughput-oriented',
   'models.recipe.orientation.balanced': 'Balanced',
   'models.recipe.orientation.production': 'Production-oriented',
+  'models.recipe.orientation.balanced.tips':
+    'Start here if you’re unsure. This balances response time with the number of requests the model can handle.',
+  'models.recipe.orientation.latency.tips':
+    'Choose this for live chat or coding assistants when a few users need quick replies.',
+  'models.recipe.orientation.throughput.tips':
+    'Choose this for batch jobs or many users at once. More work gets done per second, but each reply may take longer.',
+  'models.recipe.orientation.production.tips':
+    'For busy services with sustained traffic. Separate GPUs process prompts and generate replies, so plan for both groups.',
+  'models.recipe.orientation.standard.tips':
+    'Uses the model catalog’s default settings, with no specific performance target.',
   'models.recipe.none.manual':
     'No recipe for this model. Configure the deployment below.',
   'models.recipe.anyCard': 'Any GPU',

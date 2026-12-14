@@ -8,6 +8,7 @@ import {
   applyAdvanced,
   capabilityLabel,
   defaultFeatureChoices,
+  deploymentTitles,
   fitNotices,
   previewVariant,
   recipeRows,
@@ -646,6 +647,67 @@ test.describe('a configuration is titled in the viewer language', () => {
       assert.equal(variantTitle(variant(overrides), format), expected);
     });
   }
+});
+
+test('deployment choices keep the workload separate from long model names', () => {
+  const base = {
+    repo_id: 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
+    hardware: H200
+  };
+  const choices = deploymentTitles(
+    [
+      variant({ ...base, mode: 'throughput', strategy_short: 'DEP' }),
+      variant({ ...base, mode: 'balanced', strategy_short: 'TEP' }),
+      variant({ ...base, mode: 'latency', strategy_short: 'TP' }),
+      variant({ ...base, mode: 'production', strategy_short: 'PD' }),
+      variant({ ...base, mode: 'standard' })
+    ],
+    ({ id }) => id
+  );
+  for (const [i, mode] of [
+    'throughput',
+    'balanced',
+    'latency',
+    'production',
+    'standard'
+  ].entries()) {
+    const choice = choices[i];
+    assert.equal(choice.checkpoint, 'DeepSeek-V4.1-Flash-1017');
+    assert.equal(choice.detail, 'H200×8 · vLLM');
+    assert.equal(choice.tips, `models.recipe.orientation.${mode}.tips`);
+    assert.equal(
+      choice.label,
+      `DeepSeek-V4.1-Flash-1017 · H200×8 · vLLM · ${choice.mode}`
+    );
+  }
+});
+
+test('only indistinguishable deployment choices are numbered and explain their strategy', () => {
+  const base = { repo_id: 'org/Model', hardware: H200, mode: 'throughput' };
+  const [first, second, qualified, custom] = deploymentTitles(
+    [
+      variant({
+        ...base,
+        strategy_short: 'DEP',
+        strategy_label: 'Data + Expert Parallel'
+      }),
+      variant({
+        ...base,
+        strategy_short: 'DPA+TP',
+        strategy_label: 'DP Attention + Tensor Parallel'
+      }),
+      variant({ ...base, title_qualifier: 'W8A8' }),
+      variant({ ...base, name: 'Long context', origin: { source: 'custom' } })
+    ],
+    format
+  );
+  assert.equal(first.mode, 'throughput (1)');
+  assert.equal(second.mode, 'throughput (2)');
+  assert.match(first.tips, /Data \+ Expert Parallel/);
+  assert.match(second.tips, /DP Attention \+ Tensor Parallel/);
+  assert.equal(qualified.label, 'Model · H200×8 · vLLM · W8A8 · throughput');
+  assert.equal(custom.label, 'Model · H200×8 · vLLM · Long context');
+  assert.equal(custom.tips, '');
 });
 
 test('a name of your own is the tail after what the form chooses', () => {

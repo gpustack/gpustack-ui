@@ -55,6 +55,16 @@ export default {
   'models.recipe.orientation.throughput': 'Verim odaklı',
   'models.recipe.orientation.balanced': 'Dengeli',
   'models.recipe.orientation.production': 'Üretim odaklı',
+  'models.recipe.orientation.balanced.tips':
+    'Emin değilseniz buradan başlayın. Yanıt süresi ile aynı anda işlenebilen istek sayısını dengeler.',
+  'models.recipe.orientation.latency.tips':
+    'Sohbet veya kod tamamlama gibi az sayıda kullanıcının hızlı yanıt beklediği durumlar için uygundur.',
+  'models.recipe.orientation.throughput.tips':
+    'Toplu işler veya çok sayıda eş zamanlı kullanıcı için uygundur. Saniyede daha fazla iş yapılır ancak tek bir yanıt daha uzun sürebilir.',
+  'models.recipe.orientation.production.tips':
+    'Sürekli yoğun trafik alan hizmetler içindir. Girdileri işlemek ve yanıt üretmek için ayrı GPU grupları gerekir.',
+  'models.recipe.orientation.standard.tips':
+    'Belirli bir performans hedefi olmadan model kataloğunun varsayılan ayarlarını kullanır.',
   'models.recipe.none.manual':
     'Bu model için tarif yok. Dağıtımı aşağıda yapılandırın.',
   'models.recipe.anyCard': 'Herhangi bir GPU',

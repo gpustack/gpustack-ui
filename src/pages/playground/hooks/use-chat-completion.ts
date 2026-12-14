@@ -10,6 +10,16 @@ import {
 } from '../config';
 import { MessageItem } from '../config/types';
 
+const mergeTokenResultError = (
+  prev: Record<string, any> | null,
+  errorMessage: string
+) => ({
+  ...(prev || {}),
+  error: true,
+  errorMessage:
+    prev?.error && prev.errorMessage ? prev.errorMessage : errorMessage
+});
+
 export default function useChatCompletion(
   scroller: React.RefObject<HTMLElement>
 ) {
@@ -43,11 +53,6 @@ export default function useChatCompletion(
   };
 
   const joinMessage = (chunk: any) => {
-    console.log('chunk:', chunk);
-    setTokenResult({
-      ...(chunk?.usage ?? {})
-    });
-
     if (!chunk || !_.get(chunk, 'choices', []).length) {
       return;
     }
@@ -117,6 +122,10 @@ export default function useChatCompletion(
     system?: { role: string; content: string };
     parameters: any;
   }) => {
+    controllerRef.current?.abort?.('cancel');
+    controllerRef.current = new AbortController();
+    const signal = controllerRef.current.signal;
+
     try {
       setLoading(true);
       setMessageId();
@@ -124,9 +133,6 @@ export default function useChatCompletion(
 
       const { current, parameters, system } = params;
 
-      controllerRef.current?.abort?.('cancel');
-      controllerRef.current = new AbortController();
-      const signal = controllerRef.current.signal;
       currentMessageRef.current = current
         ? [
             {
@@ -162,27 +168,68 @@ export default function useChatCompletion(
         url: CHAT_API,
         signal
       });
-      if (result?.error) {
+      if (signal.aborted) {
+        return;
+      }
+      if (!result || result.error || !result.reader) {
         setTokenResult({
           error: true,
-          errorMessage: extractErrorMessage(result)
+          errorMessage: result
+            ? extractErrorMessage(result)
+            : 'Failed to fetch data'
         });
         return;
       }
       setMessageId();
       const { reader, decoder } = result;
-      await readStreamData(reader, decoder, (chunk: any) => {
-        if (chunk?.error) {
-          setTokenResult({
-            error: true,
-            errorMessage: extractErrorMessage(chunk.error)
-          });
-        } else {
+      let streamError = false;
+      let streamErrorMessage: string | null = null;
+      let latestUsage: Record<string, any> | null = null;
+
+      await readStreamData(
+        reader,
+        decoder,
+        (chunk: any) => {
+          if (signal.aborted) return;
+
+          if (chunk?.usage && !_.isEmpty(chunk.usage)) {
+            latestUsage = chunk.usage;
+            setTokenResult(
+              streamError
+                ? {
+                    ...chunk.usage,
+                    error: true,
+                    errorMessage: streamErrorMessage
+                  }
+                : { ...chunk.usage }
+            );
+          }
+
+          if (chunk?.error) {
+            streamError = true;
+            if (!streamErrorMessage) {
+              streamErrorMessage = extractErrorMessage(chunk.error);
+            }
+            setTokenResult({
+              ...(latestUsage || {}),
+              error: true,
+              errorMessage: streamErrorMessage
+            });
+            return;
+          }
+
           joinMessage(chunk);
-        }
-      });
+        },
+        200,
+        signal
+      );
     } catch (error) {
       console.log('error:', error);
+      if (!signal.aborted) {
+        setTokenResult((prev: Record<string, any> | null) =>
+          mergeTokenResultError(prev, extractErrorMessage(error))
+        );
+      }
     } finally {
       setLoading(false);
     }

@@ -139,15 +139,30 @@ export const fetchChunkedDataPostFormData = async (params: {
   };
 };
 
+const isAbortError = (error: unknown, signal?: AbortSignal): boolean => {
+  if (signal?.aborted) return true;
+  if (!error || typeof error !== 'object') return false;
+  return (error as { name?: unknown }).name === 'AbortError';
+};
+
 export const readStreamData = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
   decoder: TextDecoder,
   callback: (data: any) => void,
-  throttleDelay = 200
+  throttleDelay = 200,
+  signal?: AbortSignal
 ) => {
   const pending: unknown[] = [];
+  let failedInCallback = false;
   const flush = () => {
-    for (const event of pending.splice(0)) callback(event);
+    for (const event of pending.splice(0)) {
+      try {
+        callback(event);
+      } catch (error) {
+        failedInCallback = true;
+        throw error;
+      }
+    }
   };
   const throttledFlush = throttle(flush, throttleDelay);
   const queueFrame = (frame: string) => {
@@ -206,6 +221,16 @@ export const readStreamData = async (
       }
       if (pending.length) throttledFlush();
     }
+  } catch (error) {
+    throttledFlush.cancel();
+    if (!failedInCallback && !isAbortError(error, signal)) {
+      try {
+        flush();
+      } catch {
+        // Preserve the original stream error; do not mask it with a callback failure.
+      }
+    }
+    throw error;
   } finally {
     throttledFlush.cancel();
   }

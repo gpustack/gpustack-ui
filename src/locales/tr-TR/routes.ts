@@ -110,13 +110,14 @@ export default {
     'İlke eklentileri uygulanmadan önce her istek için aday hedefleri daraltır. Tüm koşulları sağlayan ilk grup kazanır ve yalnızca adını listeleyen hedefler kalır. Yeni bir rota default grubuyla başlar; en sonda tutulur ve başka hiçbir grupla eşleşmeyen istekleri yakalar.',
   'routes.lb.groups.add': 'Grup ekle',
   'routes.lb.groups.remove': 'Grubu kaldır',
+  'routes.lb.groups.moveToEnd': 'Sona taşı',
   'routes.lb.groups.unnamed': '(adsız)',
   'routes.lb.groups.default.tips':
     'default grubunun koşulu yoktur: başka hiçbir grupla eşleşmeyen tüm istekleri alır. Düzenlenemez, yalnızca kaldırılabilir; hangi hedeflerin ait olduğunu her hedefin "Gruplar" sütununda seçin.',
   'routes.lb.groups.default.reserved':
     '"default" adı, bölümün başladığı yakalama-hepsi grubu için ayrılmıştır; başka bir ad seçin.',
   'routes.lb.groups.catchAllNotLast':
-    'Koşulsuz bir grup her istekle eşleşir ve kendisinden sonraki grupları gölgeler. Koşulsuz olabilecek yalnızca son gruptur; bu gruba bir koşul ekleyin.',
+    'Koşulsuz bir grup her istekle eşleşir ve kendisinden sonraki grupları gölgeler. Koşulsuz olabilecek yalnızca son gruptur; bu gruba bir koşul ekleyin ya da sona taşıyın.',
   'routes.lb.groups.noMembersRequired':
     '"{name}" grubunun hedefi yok. Ait olduğu hedefleri her hedefin "Gruplar" sütunundan seçin ya da grubu kaldırın: hiçbir hedefin ait olmadığı grup korunmaz.',
   'routes.lb.groups.byModel': 'Model adına göre grupla',

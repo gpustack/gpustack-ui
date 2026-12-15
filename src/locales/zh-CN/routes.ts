@@ -103,13 +103,14 @@ export default {
     '在策略插件生效之前，按请求收窄候选目标。第一个所有条件都满足的分组胜出，只保留列出了该分组名的目标。新建路由时会先创建一个 default 分组，固定排在最后，兜底接收没有命中任何分组的请求。',
   'routes.lb.groups.add': '添加分组',
   'routes.lb.groups.remove': '移除分组',
+  'routes.lb.groups.moveToEnd': '移至末尾',
   'routes.lb.groups.unnamed': '（未命名）',
   'routes.lb.groups.default.tips':
     'default 分组没有任何条件：接收所有未命中其它分组的请求。它不可编辑，只能移除；属于它的目标请在各目标的“分组”列里勾选。',
   'routes.lb.groups.default.reserved':
     '名称“default”保留给一开始自带的兜底分组，请换一个名称。',
   'routes.lb.groups.catchAllNotLast':
-    '没有条件的分组会匹配所有请求，并遮蔽排在它后面的分组。只有最后一个分组可以不带条件，请为该分组添加条件。',
+    '没有条件的分组会匹配所有请求，并遮蔽排在它后面的分组。只有最后一个分组可以不带条件，请为该分组添加条件，或将其移至末尾。',
   'routes.lb.groups.noMembersRequired':
     '分组“{name}”没有目标。请在各目标的“分组”列里勾选属于它的目标，或删除该分组：没有目标归属的分组不会被保留。',
   'routes.lb.groups.byModel': '按模型名分组',

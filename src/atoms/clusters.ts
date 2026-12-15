@@ -42,3 +42,12 @@ export const clusterSessionAtom = atom<{
 export const clusterDetailAtom = atom<ClusterListItem | null>(null);
 
 export const workerAddedCountAtom = atom(0);
+
+/**
+ * Whether at least one visible Kubernetes cluster has GPU Instance Service
+ * enabled (`k8s_options.gpuInstanceOptions != null`).
+ *
+ * Defaults to `false` so the GPU Service navigation group stays hidden until
+ * a qualifying cluster is confirmed.
+ */
+export const hasGpuServiceClusterAtom = atom<boolean>(false);

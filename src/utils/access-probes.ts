@@ -7,10 +7,42 @@
  * there throws "register failed, invalid key". `getInitialState` (in
  * app.tsx) and the login flow both import from here.
  */
+import { hasGpuServiceClusterAtom } from '@/atoms/clusters';
+import { setAtomStorage } from '@/atoms/utils';
 import { queryClusterList } from '@/pages/cluster-management/apis';
 import { ProviderValueMap } from '@/pages/cluster-management/config';
 import { queryResourceEvents } from '@/pages/usage/apis/resource';
 import { nsSession } from '@gpustack/core-ui/utils';
+
+type ClusterGpuServiceShape = {
+  provider?: string | null;
+  k8s_options?: {
+    gpuInstanceOptions?: unknown;
+    gpu_instance_options?: unknown;
+  } | null;
+};
+
+/**
+ * Matches backend `is_gpu_service_cluster`: a Kubernetes cluster has GPU
+ * Instance Service enabled when `k8s_options.gpuInstanceOptions` (or its
+ * snake_case form) is present and non-null.
+ */
+export const hasGpuInstanceServiceEnabled = (
+  cluster?: ClusterGpuServiceShape | null
+): boolean => {
+  if (cluster?.provider !== ProviderValueMap.Kubernetes) {
+    return false;
+  }
+  const k8sOptions = cluster.k8s_options;
+  return (
+    k8sOptions?.gpuInstanceOptions != null ||
+    k8sOptions?.gpu_instance_options != null
+  );
+};
+
+// Monotonic counter so an older in-flight cluster probe cannot overwrite a
+// newer probe's result (e.g. rapid cluster create/edit/delete or logout).
+let clusterProbeSeq = 0;
 
 // Probes the caller's cluster list once so access predicates can gate
 // GPU Service (Kubernetes-only). Cheap (one list request) and never
@@ -24,6 +56,7 @@ const HAS_K8S_CLUSTER_KEY = 'hasKubernetesCluster';
 export const probeHasKubernetesCluster = async (): Promise<
   boolean | undefined
 > => {
+  const seq = ++clusterProbeSeq;
   try {
     const res = await queryClusterList(
       { page: -1 },
@@ -31,18 +64,30 @@ export const probeHasKubernetesCluster = async (): Promise<
         skipErrorHandler: true
       }
     );
-    const value = (res?.items ?? []).some(
+    const items = res?.items ?? [];
+    const value = items.some(
       (c) => c?.provider === ProviderValueMap.Kubernetes
     );
+    const hasGpuService = items.some(hasGpuInstanceServiceEnabled);
+    if (seq !== clusterProbeSeq) {
+      return value;
+    }
     // nsSession swallows write errors (Safari private mode); the access
     // predicate already handles a missing value as "unknown".
     nsSession.set(HAS_K8S_CLUSTER_KEY, JSON.stringify(value));
+    setAtomStorage(hasGpuServiceClusterAtom, hasGpuService);
     return value;
   } catch (error) {
     console.error('probeHasKubernetesCluster error', error);
-    nsSession.remove(HAS_K8S_CLUSTER_KEY);
+    if (seq === clusterProbeSeq) {
+      nsSession.remove(HAS_K8S_CLUSTER_KEY);
+    }
     return undefined;
   }
+};
+
+export const refreshGpuServiceClusterAccess = async (): Promise<void> => {
+  await probeHasKubernetesCluster();
 };
 
 // Probes whether the caller has ANY resource-usage events (GPU/CPU instance or
@@ -108,3 +153,11 @@ export const markInitialStateProbed = () => {
   initialStateDidProbe = true;
 };
 export const didInitialStateProbe = () => initialStateDidProbe;
+
+export const resetAccessProbes = () => {
+  clusterProbeSeq++;
+  initialStateDidProbe = false;
+  nsSession.remove(HAS_K8S_CLUSTER_KEY);
+  nsSession.remove(HAS_RESOURCE_EVENTS_KEY);
+  setAtomStorage(hasGpuServiceClusterAtom, false);
+};

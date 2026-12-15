@@ -4,6 +4,7 @@ import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import type { PageActionType } from '@/config/types';
 import useTableFetch from '@/hooks/use-table-fetch';
 import { getGPUStackPlugin } from '@/plugins';
+import { refreshGpuServiceClusterAccess } from '@/utils/access-probes';
 import {
   DeleteModal,
   FilterBar,
@@ -74,6 +75,9 @@ const Clusters: React.FC = () => {
     key: PaginationKey.Clusters,
     fetchAPI: queryClusterList,
     deleteAPI: deleteCluster,
+    afterDelete: () => {
+      refreshGpuServiceClusterAccess();
+    },
     watch: true,
     API: CLUSTERS_API,
     contentForDelete: 'menu.resources.clusters',
@@ -174,6 +178,7 @@ const Clusters: React.FC = () => {
         data: params,
         id: openAddModal.currentData!.id
       });
+      refreshGpuServiceClusterAccess();
     }
     fetchData();
     setOpenAddModal({

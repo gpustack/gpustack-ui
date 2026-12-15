@@ -16,13 +16,20 @@ const compiled = ts.transpileModule(source, {
   }
 }).outputText;
 
-function renderLayout(mode?: string) {
+function renderLayout(
+  mode?: string,
+  options?: {
+    hasGpuServiceCluster?: boolean;
+    menuData?: Array<{ key?: string; path?: string; children?: any[] }>;
+  }
+) {
   const mounted: string[] = [];
   const effects: Array<() => unknown> = [];
   let probes = 0;
   const navigated: string[] = [];
   let loggedOut = false;
   let guardLogout: (() => Promise<void>) | undefined;
+  let renderedMenuData: any;
   const passthrough = ({ children }: any) => children;
   const mark = (name: string) => () => {
     mounted.push(name);
@@ -43,6 +50,7 @@ function renderLayout(mode?: string) {
       }
     : undefined;
   const userAtom = {};
+  const hasGpuServiceClusterAtom = {};
   const modules: Record<string, any> = {
     react: {
       ...React,
@@ -50,6 +58,7 @@ function renderLayout(mode?: string) {
         effects.push(effect);
       }
     },
+    '@/atoms/clusters': { hasGpuServiceClusterAtom },
     '@/atoms/user': { userAtom },
     '@/atoms/route-cache': { routeCacheAtom: {} },
     '@/components/core-ui-provider-props': {
@@ -94,7 +103,12 @@ function renderLayout(mode?: string) {
     '@ant-design/pro-components': {
       ProLayout: ({ children, menuContentRender }: any) => {
         mounted.push('shell');
-        return h('main', {}, menuContentRender({}), children);
+        return h(
+          'main',
+          {},
+          menuContentRender({ menuData: options?.menuData }),
+          children
+        );
       }
     },
     '@gpustack/core-ui': { CoreUIProvider: passthrough, IconFont: () => null },
@@ -112,7 +126,14 @@ function renderLayout(mode?: string) {
       ConfigProvider: passthrough,
       Modal: { useModal: () => [null, null] }
     },
-    jotai: { useAtom: (atom: any) => [atom === userAtom ? {} : new Map()] },
+    jotai: {
+      useAtom: (atom: any) => {
+        if (atom === userAtom) return [{}];
+        if (atom === hasGpuServiceClusterAtom)
+          return [Boolean(options?.hasGpuServiceCluster)];
+        return [new Map()];
+      }
+    },
     '../pages/_components/page-box': { PageContainerInner: passthrough },
     './Exception': { default: passthrough },
     './Logo': { LogoIcon: () => null, SLogoIcon: () => null },
@@ -122,7 +143,13 @@ function renderLayout(mode?: string) {
       default: ({ children }: any) =>
         h('div', { 'data-host-access-layout': true }, children)
     },
-    './sider-menu': { default: mark('organization-switcher') }
+    './sider-menu': {
+      default: (props: any) => {
+        renderedMenuData = props.menuData;
+        mounted.push('organization-switcher');
+        return h('div', {}, 'organization-switcher');
+      }
+    }
   };
   const exports: any = {};
   runInNewContext(compiled, {
@@ -139,6 +166,7 @@ function renderLayout(mode?: string) {
     html,
     mounted,
     navigated,
+    menuData: () => renderedMenuData,
     logout: () => guardLogout!(),
     loggedOut: () => loggedOut,
     probeCount: () => probes,
@@ -196,3 +224,39 @@ for (const mode of [
     );
   });
 }
+
+test('hides the GPU Service menu group when no qualifying cluster exists', () => {
+  const menuData = [
+    { key: 'models', path: '/models', children: [{ key: 'deployments' }] },
+    {
+      key: 'gpuService',
+      path: '/gpu-service',
+      children: [{ key: 'gpuServiceList' }, { key: 'gpuServiceInstanceTypes' }]
+    },
+    { key: 'resources', path: '/resources', children: [{ key: 'clusters' }] }
+  ];
+  const result = renderLayout(undefined, {
+    hasGpuServiceCluster: false,
+    menuData
+  });
+  assert.deepEqual(
+    result.menuData().map((item: any) => item.key),
+    ['models', 'resources']
+  );
+});
+
+test('preserves accessible GPU Service menu entries when a qualifying cluster exists', () => {
+  const menuData = [
+    { key: 'models', path: '/models', children: [{ key: 'deployments' }] },
+    {
+      key: 'gpuService',
+      path: '/gpu-service',
+      children: [{ key: 'gpuServiceList' }, { key: 'gpuServiceTemplates' }]
+    }
+  ];
+  const result = renderLayout(undefined, {
+    hasGpuServiceCluster: true,
+    menuData
+  });
+  assert.deepEqual(result.menuData(), menuData);
+});

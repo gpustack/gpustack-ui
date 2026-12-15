@@ -12,6 +12,7 @@ const DISAGGREGATION_EDITABLE_FIELDS = ['mode', 'vendor'];
 
 const ROLE_STRUCTURED_OBJECT_FIELDS = [
   'extended_kv_cache',
+  'speculative_config',
   'gpu_selector',
   'gpu_type_selector',
   'resources'

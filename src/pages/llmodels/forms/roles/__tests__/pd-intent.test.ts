@@ -194,6 +194,65 @@ test('a role speculative decoding override persists including disabled versus in
   );
 });
 
+test('role edits keep independent draft settings and strip inactive algorithm fields', () => {
+  const common = { enabled: true, num_draft_tokens: 4 };
+  const ngram = { ngram_min_match_length: 1, ngram_max_match_length: 10 };
+  const eagle = { ...common, algorithm: 'eagle3', draft_model: 'draft' };
+  const roles = rolesSpecToForm([
+    {
+      name: 'prefill',
+      replicas: 1,
+      speculative_config: { ...eagle, ...ngram }
+    },
+    {
+      name: 'decode',
+      replicas: 1,
+      speculative_config: { ...eagle, ...ngram }
+    }
+  ]);
+  roles[1].speculative_config!.algorithm = 'mtp';
+  roles[0].replicas = 2;
+  const settings = () =>
+    rolesFormToPayload(roles)?.map((role) => role.speculative_config);
+  assert.deepEqual(settings(), [eagle, { ...common, algorithm: 'mtp' }]);
+
+  roles[1].speculative_config!.algorithm = 'ngram';
+  assert.deepEqual(settings(), [
+    eagle,
+    { ...common, ...ngram, algorithm: 'ngram' }
+  ]);
+  roles[1].speculative_config!.enabled = false;
+  assert.deepEqual(settings(), [eagle, { enabled: false }]);
+});
+
+test('an unrelated edit keeps an external MTP draft saved through the API', () => {
+  const config = {
+    enabled: true,
+    algorithm: 'mtp',
+    draft_model: 'org/mtp-head'
+  };
+  const roles = rolesSpecToForm([
+    { name: 'decode', replicas: 1, speculative_config: config }
+  ]);
+  roles[0].replicas = 2;
+  assert.deepEqual(rolesFormToPayload(roles)?.[0].speculative_config, config);
+});
+
+test('empty role settings inherit while explicit disable overrides model speculation', () => {
+  const model = { speculative_config: { enabled: true, algorithm: 'mtp' } };
+  for (const speculative_config of [null, {}, { enabled: undefined }]) {
+    const roles = rolesSpecToForm([
+      { name: 'encoder', replicas: 1 },
+      { name: 'prefill', replicas: 1, speculative_config },
+      { name: 'decode', replicas: 1, speculative_config: { enabled: false } }
+    ]);
+    assert.deepEqual(
+      rolesFormToPayload(roles, model)?.map((role) => role.speculative_config),
+      [{ enabled: false }, null, { enabled: false }]
+    );
+  }
+});
+
 test('a selector without GPU IDs does not crash and normalizes to automatic scheduling', () => {
   for (const gpu_ids of [null, []]) {
     const data = { gpu_selector: { gpu_ids, gpus_per_replica: 8 } };

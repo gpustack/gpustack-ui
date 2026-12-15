@@ -1,7 +1,6 @@
 import {
   AutoComplete,
   CheckboxField,
-  Input as CInput,
   InputNumber as CInputNumber,
   Select as SealSelect,
   useAppUtils
@@ -10,17 +9,12 @@ import { useIntl } from '@umijs/max';
 import { Form, Switch, Tooltip } from 'antd';
 import _ from 'lodash';
 import { useMemo, useRef } from 'react';
+import { SpeculativeAlgorithmMap as AlgorithmMap } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useQueryDraftModels from '../hooks/use-query-draftModels';
 import { RoleSection } from './roles/override-section';
-
-const AlgorithmMap = {
-  Eagle3: 'eagle3',
-  MTP: 'mtp',
-  Ngram: 'ngram'
-};
 
 interface SpeculativeDecodeProps {
   /**
@@ -296,17 +290,19 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
                   })}
                   min={1}
                   step={1}
+                  precision={0}
                 />
               </Form.Item>
               <Form.Item<FormData>
                 name={path('speculative_config', 'ngram_max_match_length')}
               >
-                <CInput.Input
+                <CInputNumber
                   label={intl.formatMessage({
                     id: 'models.form.ngramMaxMatchLength'
                   })}
                   min={2}
                   step={1}
+                  precision={0}
                 />
               </Form.Item>
             </>

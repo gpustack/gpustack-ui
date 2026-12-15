@@ -620,6 +620,24 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     onBackendChange?.(val);
   };
 
+  const initialPDEnabled = Boolean(
+    initialValues?.roles?.length || initialValues?.disaggregation?.mode
+  );
+  const editingPD =
+    action === PageAction.EDIT &&
+    (!realAction || realAction === PageAction.EDIT) &&
+    initialPDEnabled;
+  const savedRoles = editingPD ? initialValues?.roles : undefined;
+
+  // PD hides the model controls. Recover inherited defaults without sending
+  // the unmounted algorithm selector's empty string to the API.
+  const pdModelSpeculation = () => {
+    const config = form.getFieldValue('speculative_config');
+    return config?.enabled === false && config.algorithm === ''
+      ? { enabled: false }
+      : config;
+  };
+
   // generate the data is available for the backend including the gpu_ids
   const buildPayload = (formdata: FormData) => {
     const data = _.cloneDeep(formdata);
@@ -668,24 +686,24 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       // The role transform also needs the full PD intent. Only the transport
       // is registered, so using `data.disaggregation` drops KV Events and
       // makes the transform discard the Conductor as if the switch were off.
-      const roles = rolesFormToPayload(form.getFieldValue('roles'), {
-        ...data,
-        backend_parameters: [],
-        worker_selector: {},
-        disaggregation: allValues.disaggregation
-      });
+      allValues.speculative_config = pdModelSpeculation();
+      const roles = rolesFormToPayload(
+        form.getFieldValue('roles'),
+        {
+          ...data,
+          speculative_config: allValues.speculative_config,
+          backend_parameters: [],
+          worker_selector: {},
+          disaggregation: allValues.disaggregation
+        },
+        savedRoles
+      );
       // Model-level performance fields are unmounted under PD. Read them
       // from the store so pre-existing defaults and explicit clears survive.
       allValues.extended_kv_cache = form.getFieldValue('extended_kv_cache');
-      allValues.speculative_config = form.getFieldValue('speculative_config');
       const encoder = roles?.find((role) => role.name === RoleValueMap.Encoder);
-      if (encoder) {
-        if (allValues.speculative_config?.enabled) {
-          encoder.speculative_config = { enabled: false };
-        }
-        if (allValues.extended_kv_cache?.enabled) {
-          encoder.extended_kv_cache = { enabled: false };
-        }
+      if (encoder && allValues.extended_kv_cache?.enabled) {
+        encoder.extended_kv_cache = { enabled: false };
       }
       allValues.roles = roles;
       // Unmounted fields are absent from onFinish. Explicit empty values
@@ -719,9 +737,6 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     deployment,
     ...(props.modelId === undefined ? {} : { model_id: props.modelId })
   });
-  const initialPDEnabled = Boolean(
-    initialValues?.roles?.length || initialValues?.disaggregation?.mode
-  );
   const initialPDDraft = useMemo<PDDeploymentDraft | undefined>(() => {
     if (!initialValues || !initialPDEnabled) return undefined;
     const merged = {
@@ -738,7 +753,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         backend_parameters: [],
         worker_selector: {},
         disaggregation: initialValues.disaggregation
-      }
+      },
+      savedRoles
     );
     return asPDDraft({
       ...merged,
@@ -746,7 +762,13 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       worker_selector: {},
       roles
     } as FormData);
-  }, [initialValues, initialPDEnabled, props.source, props.modelId]);
+  }, [
+    initialValues,
+    initialPDEnabled,
+    props.source,
+    props.modelId,
+    savedRoles
+  ]);
   const buildPDDraft = () => asPDDraft(buildPayload(form.getFieldsValue()));
   const handleOk = async (formdata: FormData) => {
     if (pdSaveInFlight.current) return;
@@ -879,8 +901,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   };
 
   // Track role settings that require a fresh evaluation as soon as they
-  // change. The environment mode determines whether deployment variables
-  // participate in compatibility checks for this role.
+  // change. Switching algorithms can change P/D compatibility even when
+  // the draft depth and role placement stay the same.
   const rolesEvaluationSignature = (roles?: any[] | null) =>
     JSON.stringify(
       (roles || []).map((role: any) => [
@@ -889,7 +911,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         role?.gpu_selector,
         role?.gpu_type_selector,
         role?.resources,
-        role?.env_mode
+        role?.env_mode,
+        role?.speculative_config?.algorithm
       ])
     );
 
@@ -915,6 +938,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       ? {
           ...values,
           roles,
+          speculative_config: pdModelSpeculation(),
           disaggregation: form.getFieldValue('disaggregation')
         }
       : values;
@@ -1349,12 +1373,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                                   <PDDeploymentPreview
                                     buildDraft={buildPDDraft}
                                     initialDraft={initialPDDraft}
-                                    deferInitialPreview={
-                                      action === PageAction.EDIT &&
-                                      (!realAction ||
-                                        realAction === PageAction.EDIT) &&
-                                      initialPDEnabled
-                                    }
+                                    deferInitialPreview={editingPD}
                                     onEvaluationChange={
                                       props.onPDEvaluationChange
                                     }

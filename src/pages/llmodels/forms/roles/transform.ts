@@ -12,6 +12,7 @@ import {
   ROUTER_DEFAULT_CPU,
   ROUTER_DEFAULT_MEMORY,
   ScheduleValueMap,
+  SpeculativeAlgorithmMap,
   WORKER_NAME_LABEL
 } from '../../config';
 import {
@@ -53,6 +54,7 @@ export const isManualWorkerSelector = (
 // `handleOk` does for the model-level `scheduleType` / `manualGpuMode` pair.
 const UI_ONLY_KEYS = [
   'overrides',
+  'savedMtpDraftModel',
   'managed',
   'scheduleType',
   'manualGpuMode',
@@ -64,6 +66,47 @@ const UI_ONLY_KEYS = [
 // this list is dropped rather than passed through, which is what keeps the
 // transform total: a field added to the form by mistake cannot reach the API.
 const PAYLOAD_FIELDS = _.flatten(Object.values(OverrideGroupFields));
+
+// The role store also contains defaults for fields that never mounted.
+// Only send the options used by the selected algorithm.
+const activeRoleSpeculation = (role: RoleFormItem) => {
+  const config = role.speculative_config;
+  if (!config || Object.values(config).every((value) => value == null)) {
+    return null;
+  }
+  if (config.enabled === false) return { enabled: false };
+
+  const active = { ...config };
+  if (config.algorithm !== SpeculativeAlgorithmMap.Ngram) {
+    delete active.ngram_min_match_length;
+    delete active.ngram_max_match_length;
+  }
+  const savedMtpDraft =
+    config.algorithm === SpeculativeAlgorithmMap.MTP &&
+    role.savedMtpDraftModel &&
+    role.savedMtpDraftModel === config.draft_model;
+  if (config.algorithm !== SpeculativeAlgorithmMap.Eagle3 && !savedMtpDraft) {
+    delete active.draft_model;
+  }
+  return active;
+};
+
+const roleSpeculationToPayload = (role: RoleFormItem, saved?: RoleFormItem) => {
+  const active = activeRoleSpeculation(role);
+  // The server includes even inactive fields in a role's generation digest.
+  // A scale-only edit must keep that digest stable for the running replicas.
+  if (
+    active &&
+    saved?.speculative_config &&
+    _.isEqual(
+      _.omitBy(active, _.isNil),
+      _.omitBy(activeRoleSpeculation(saved), _.isNil)
+    )
+  ) {
+    return { ...saved.speculative_config };
+  }
+  return active;
+};
 
 const cpuRoleDefaults = (name: string) => {
   if (name === RoleValueMap.KVConductor)
@@ -188,6 +231,11 @@ export const rolesSpecToForm = (
 
     return {
       ...role,
+      ...(role.speculative_config?.enabled &&
+        role.speculative_config.algorithm === SpeculativeAlgorithmMap.MTP &&
+        role.speculative_config.draft_model && {
+          savedMtpDraftModel: role.speculative_config.draft_model
+        }),
       ...(role.backend_parameters && {
         backend_parameters: flagLines(role.backend_parameters)
       }),
@@ -232,7 +280,11 @@ export const rolesSpecToForm = (
  * to custom passes its fields through the same normalizers the model level
  * uses, so a role's GPU selection serializes exactly like a model's.
  */
-const roleFormToPayload = (role: RoleFormItem): RoleSpec => {
+const roleFormToPayload = (
+  role: RoleFormItem,
+  modelSpeculationEnabled: boolean,
+  saved?: RoleFormItem
+): RoleSpec => {
   if (role.name === RoleValueMap.KVConductor) {
     const {
       image_name,
@@ -368,12 +420,15 @@ const roleFormToPayload = (role: RoleFormItem): RoleSpec => {
   if (hasNonEmptySuppressions(role.default_suppressions)) {
     payload.default_suppressions = role.default_suppressions;
   }
-  if (
+  if (role.name === RoleValueMap.Encoder) {
+    // Encoder cannot inherit a speculative decoder from the deployment.
+    if (modelSpeculationEnabled)
+      payload.speculative_config = { enabled: false };
+  } else if (
     isGPUDeploymentRole(role.name) &&
-    role.name !== RoleValueMap.Encoder &&
     role.speculative_config !== undefined
   ) {
-    payload.speculative_config = role.speculative_config;
+    payload.speculative_config = roleSpeculationToPayload(role, saved);
   }
 
   return payload as RoleSpec;
@@ -393,7 +448,8 @@ const roleFormToPayload = (role: RoleFormItem): RoleSpec => {
  */
 export const rolesFormToPayload = (
   roles?: RoleFormItem[] | null,
-  modelValues?: Record<string, any> | null
+  modelValues?: Record<string, any> | null,
+  savedRoles?: RoleFormItem[] | null
 ): RoleSpec[] | null => {
   if (!roles?.length) {
     return null;
@@ -445,7 +501,13 @@ export const rolesFormToPayload = (
     .map(splitStructuredValues)
     .map(stripDefaultResources)
     .map((role: RoleFormItem) => demoteUntouchedGroups(role, modelValues))
-    .map(roleFormToPayload);
+    .map((role: RoleFormItem) =>
+      roleFormToPayload(
+        role,
+        Boolean(modelValues?.speculative_config?.enabled),
+        savedRoles?.find((saved) => saved.name === role.name)
+      )
+    );
 };
 
 /**

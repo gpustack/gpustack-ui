@@ -179,6 +179,8 @@ export interface RoleSpec {
 // same shape and nothing has to guess which fields to drop.
 export interface RoleFormItem extends RoleSpec {
   overrides?: Record<string, boolean>;
+  // The UI only edits Eagle3 drafts. An API-created MTP role can pin its own.
+  savedMtpDraftModel?: string;
   // Router only: "managed by the system" versus hand-written.
   managed?: boolean;
 }

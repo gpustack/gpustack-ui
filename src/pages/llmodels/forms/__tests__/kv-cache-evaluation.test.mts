@@ -6,7 +6,8 @@ import { act, forwardRef, Fragment, createElement as h } from 'react';
 import type {
   EvaluateResult,
   EvaluateSpec,
-  FormData
+  FormData,
+  ListItem
 } from '../../config/types';
 
 const empty = () => null;
@@ -21,7 +22,7 @@ const services = [11, 12].map((value) => ({
 }));
 const skipEnv = { GPUSTACK_SKIP_MODEL_EVALUATION: '1' };
 const evaluateModel = async (
-  spec: EvaluateSpec
+  spec: EvaluateSpec & Pick<ListItem, 'roles'>
 ): Promise<{ results: Partial<EvaluateResult>[] }> => ({
   results: spec.env?.GPUSTACK_SKIP_MODEL_EVALUATION
     ? [
@@ -66,6 +67,7 @@ mock.module('@umijs/max', {
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AlertBlockInfo: empty,
+    AutoComplete: empty,
     CheckboxField: ({ checked, disabled, onChange }: any) =>
       h(Checkbox, { checked, disabled, onChange }),
     CollapsePanel: ({ items }: any) =>
@@ -130,6 +132,10 @@ mock.module(
   }
 );
 mock.module(
+  new URL('../../hooks/use-query-draftModels.ts', import.meta.url).href,
+  { defaultExport: () => ({ draftModelList: [], resetDraftModels: empty }) }
+);
+mock.module(
   new URL('../../hooks/use-query-backends.ts', import.meta.url).href,
   {
     defaultExport: () => ({
@@ -175,7 +181,6 @@ for (const path of [
   '../advance-config.tsx',
   '../schedule-type.tsx',
   '../scheduled-scaling.tsx',
-  '../speculative-decode.tsx',
   '../gather-locality.tsx',
   '../roles/router-form.tsx'
 ]) {
@@ -217,6 +222,8 @@ const { Checkbox, Form, Input, InputNumber } = await import('antd');
 const { createRoot } = await import('react-dom/client');
 const { RoleEnvironmentMode } = await import('../roles/role-environment.tsx');
 const { default: RoleKVCache } = await import('../roles/role-kv-cache.tsx');
+const { default: SpeculativeDecode } =
+  await import('../speculative-decode.tsx');
 const { createDefaultRoles } = await import('../roles/transform.ts');
 mock.module(new URL('../roles/role-form.tsx', import.meta.url).href, {
   defaultExport: (props: any) =>
@@ -224,7 +231,11 @@ mock.module(new URL('../roles/role-form.tsx', import.meta.url).href, {
       Fragment,
       null,
       h(RoleKVCache, props),
-      h(RoleEnvironmentMode, { index: props.index })
+      h(RoleEnvironmentMode, { index: props.index }),
+      h(SpeculativeDecode, {
+        namePrefix: ['roles', props.index],
+        section: { label: 'Speculative decoding' }
+      })
     )
 });
 mock.module(new URL('../basic.tsx', import.meta.url).href, {
@@ -295,6 +306,96 @@ const requests = () =>
   request.mock.calls.filter(
     ({ arguments: [url] }) => url === '/model-evaluations'
   );
+const typeNumber = (input: HTMLInputElement, value: string) => {
+  input.focus();
+  Object.getOwnPropertyDescriptor(
+    dom.window.HTMLInputElement.prototype,
+    'value'
+  )!.set!.call(input, value);
+  input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+};
+
+test('changing just the PD role algorithm refreshes and clears the MTP warning', async () => {
+  const root = createRoot(find('#root'));
+  const formRef = { current: null as any };
+  const roles = createDefaultRoles();
+  const inherited = {
+    enabled: true,
+    algorithm: 'ngram',
+    num_draft_tokens: 3,
+    ngram_min_match_length: 1,
+    ngram_max_match_length: 10
+  };
+  roles[0].speculative_config = {
+    enabled: true,
+    algorithm: 'eagle3',
+    draft_model: 'draft',
+    num_draft_tokens: 4
+  };
+  const conflict = 'MTP enabled only on prefill';
+  const changeAlgorithm = async (value: string) => {
+    request.mock.resetCalls();
+    const select = find<HTMLSelectElement>(
+      'select[aria-label="models.form.algorithm"]'
+    );
+    await act(async () => {
+      select.value = value;
+      select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 350)));
+    assert.equal(requests().length, 1);
+    const [spec] = requests()[0].arguments[1].data.model_specs;
+    assert.equal(spec.roles[0].speculative_config.algorithm, value);
+    assert.equal(spec.roles[0].speculative_config.draft_model, undefined);
+    assert.deepEqual(spec.speculative_config, inherited);
+    assert.equal(spec.roles[1].speculative_config, undefined);
+  };
+
+  try {
+    evaluate = async (spec) => ({
+      results: [
+        spec.roles?.[0].speculative_config?.algorithm === 'mtp'
+          ? { compatible: false, compatibility_messages: [conflict] }
+          : { compatible: true }
+      ]
+    });
+    await act(async () =>
+      root.render(
+        h(Harness, {
+          formRef,
+          initialValues: {
+            roles,
+            speculative_config: inherited,
+            disaggregation: { mode: 'vllm-nixl' }
+          }
+        })
+      )
+    );
+    await settle();
+    await changeAlgorithm('mtp');
+    assert.equal(find('output').textContent, conflict);
+    await changeAlgorithm('ngram');
+    assert.equal(find('output').textContent, '');
+
+    const max = find<HTMLInputElement>(
+      'input[aria-label="models.form.ngramMaxMatchLength"]'
+    );
+    const value = () =>
+      formRef.current.form.getFieldValue([
+        'roles',
+        0,
+        'speculative_config',
+        'ngram_max_match_length'
+      ]);
+    await act(async () => typeNumber(max, '12'));
+    assert.equal(value(), 12);
+    await act(async () => typeNumber(max, ''));
+    assert.equal(value(), null);
+  } finally {
+    evaluate = evaluateModel;
+    await act(async () => root.unmount());
+  }
+});
 
 test('switching the PD role environment mode refreshes the compatibility warning', async () => {
   const root = createRoot(find('#root'));
@@ -540,14 +641,6 @@ for (const pd of [false, true]) {
       };
       const ram = () =>
         find<HTMLInputElement>('input[aria-label="models.form.ramSize"]');
-      const typeNumber = (input: HTMLInputElement, value: string) => {
-        input.focus();
-        Object.getOwnPropertyDescriptor(
-          dom.window.HTMLInputElement.prototype,
-          'value'
-        )!.set!.call(input, value);
-        input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
-      };
       const typeRam = (value: string) => typeNumber(ram(), value);
       const stepRam = (label: string) => {
         const button = ram()

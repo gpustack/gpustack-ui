@@ -297,6 +297,33 @@ test('Save cannot use a compatible result for inputs edited during preflight', a
   }
 });
 
+test('role speculation invalidates the PD preview and saves the latest pairing', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { form, saveReviewRef, unmount } = await mount(undefined, true);
+  try {
+    const rolePath = ['roles', 1, 'speculative_config'];
+    const mtp = { enabled: true, algorithm: 'mtp', num_draft_tokens: 4 };
+    await act(async () => form.setFieldValue(rolePath, null));
+    await waitForPreview(context);
+    assert.equal(pending.length, 0);
+    await act(async () => form.setFieldValue(rolePath, mtp));
+    await waitForPreview(context);
+    assert.equal(pending.length, 1);
+    await act(async () => form.setFieldValue(rolePath, { enabled: false }));
+    assert.equal(pending[0].signal.aborted, true);
+    await waitForPreview(context);
+    assert.equal(pending.length, 2);
+    await act(async () => pending[1].resolve(compatible('disabled')));
+    await act(async () => pending[0].resolve(compatible('stale')));
+    const review = await saveReviewRef.current!.reviewForSave();
+    assert.equal(review.commit?.preview_token, 'disabled');
+    assert.equal(pending.length, 2);
+  } finally {
+    await unmount();
+    pending.length = 0;
+  }
+});
+
 test('automatic preview coalesces fast edits and ignores a late stale response', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const { form, unmount } = await mount();

@@ -243,6 +243,12 @@ export const MyModelsStatusLabelMap = {
   [MyModelsStatusValueMap.Ready]: 'models.mymodels.status.active'
 };
 
+export const SpeculativeAlgorithmMap = {
+  Eagle3: 'eagle3',
+  MTP: 'mtp',
+  Ngram: 'ngram'
+};
+
 export const ScheduleValueMap = {
   Auto: 'auto',
   Manual: 'manual',
@@ -426,8 +432,8 @@ export const DO_NOT_TRIGGER_CHECK_COMPATIBILITY = [
   // `roles` is the one that had a second reason — the user types through those
   // fields, and a round trip per keystroke is what the exclusion prevented.
   // That is handled where it belongs now, by the signature gate in
-  // `forms/index.tsx`, which fires only when a role's SIZE or card selection
-  // moves rather than on every character of its parameters.
+  // `forms/index.tsx`, which tracks scheduling inputs and compatibility
+  // choices without sending a request for every character of a parameter.
 ];
 
 // ignore to compare old and new data when these fields change in updating model

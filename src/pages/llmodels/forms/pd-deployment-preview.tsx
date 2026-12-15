@@ -25,7 +25,7 @@ import type {
   EvaluationSeverity,
   PDEvaluationState
 } from '../components/deployment/evaluation-panel';
-import { RoleLabelMap, RoleOrder } from '../config';
+import { RoleLabelMap, RoleOrder, RoleValueMap } from '../config';
 import type {
   DisaggregationSpec,
   PDPlanCommit,
@@ -224,6 +224,7 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
     backend_parameters,
     env,
     extended_kv_cache,
+    speculative_config,
     roles
   } = deployment as Record<string, any>;
   const normalizedRoles = Array.isArray(roles)
@@ -250,6 +251,11 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
           env: normalizeRecord(role.env),
           env_mode: role.env_mode || (role.env == null ? 'merge' : 'replace'),
           extended_kv_cache: normalizeKVCache(role.extended_kv_cache),
+          speculative_config:
+            role.name === RoleValueMap.Prefill ||
+            role.name === RoleValueMap.Decode
+              ? normalizeRecord(role.speculative_config)
+              : undefined,
           default_suppressions: normalizeSuppressions(
             role.default_suppressions
           ),
@@ -274,6 +280,9 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
       backend_parameters: normalizeStringList(backend_parameters),
       env: normalizeRecord(env),
       extended_kv_cache: normalizeKVCache(extended_kv_cache),
+      speculative_config: speculative_config?.enabled
+        ? normalizeRecord(speculative_config)
+        : null,
       roles: normalizedRoles
     } as PDDeploymentDraft['deployment']
   });

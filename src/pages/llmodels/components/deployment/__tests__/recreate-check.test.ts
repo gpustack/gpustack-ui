@@ -171,6 +171,30 @@ test('scaling prefill or decode replicas on a PD deployment does not require rec
   }
 });
 
+test('role speculation ignores unset subfields but detects changes in draft depth and inheritance', () => {
+  const original = basePDOriginal();
+  const mtp = { enabled: true, algorithm: 'mtp' };
+  const saved = { ...mtp, num_draft_tokens: null, draft_model: null };
+  const originalValues = {
+    ...original,
+    roles: original.roles.map((role) =>
+      role.name === 'decode' ? { ...role, speculative_config: saved } : role
+    )
+  };
+  const live = livePDForm(original, { prefillReplicas: 2 });
+  const changed = () => hasRecreateRelevantChanges({ ...live, originalValues });
+  live.allStoreValues.roles[1].speculative_config = mtp;
+  assert.equal(changed(), false);
+  live.allStoreValues.roles[1].speculative_config = {
+    ...mtp,
+    num_draft_tokens: 3
+  };
+  assert.equal(changed(), true);
+  live.allStoreValues.roles[1].speculative_config = mtp;
+  live.allStoreValues.roles[0].speculative_config = { enabled: false };
+  assert.equal(changed(), true);
+});
+
 test('custom PD mode with undefined vendor does not trigger false recreation warning on scale', () => {
   const original = {
     ...basePDOriginal(),

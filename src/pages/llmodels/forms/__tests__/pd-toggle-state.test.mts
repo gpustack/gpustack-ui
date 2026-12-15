@@ -208,7 +208,7 @@ after(() => dom.window.close());
 
 const { Form } = await import('antd');
 const { FormContext } = await import('../../config/form-context.ts');
-const { createDefaultRoles, rolesForTopology } =
+const { createDefaultRoles, rolesForTopology, rolesSpecToForm } =
   await import('../roles/transform.ts');
 let formContext: any;
 mock.module(new URL('../basic.tsx', import.meta.url).href, {
@@ -1245,6 +1245,57 @@ test('saving an existing PD deployment preserves inherited speculative decoding'
     await form.unmount();
   }
 });
+
+for (const realAction of ['edit', 'copy'] as const) {
+  test(`${realAction} keeps legacy speculative fields only for unchanged settings on the original deployment`, async () => {
+    const mtp = {
+      enabled: true,
+      algorithm: 'mtp',
+      draft_model: 'org/mtp-head',
+      num_draft_tokens: 4
+    };
+    const saved = { ...mtp, ngram_max_match_length: 10 };
+    const disabled = { enabled: false, ngram_min_match_length: 1 };
+    const roles = rolesSpecToForm([
+      { name: 'prefill', replicas: 1, speculative_config: disabled },
+      { name: 'decode', replicas: 1, speculative_config: saved },
+      { name: 'router', replicas: 1 }
+    ]);
+    enablePreviewCommit = true;
+    const form = await renderForm(true, false, undefined, {
+      roles,
+      realAction,
+      pdPlanRequired: true
+    });
+    const save = async (expected: typeof mtp) => {
+      const result = await form.submit();
+      assert.equal(result.pd_plan_commit.preview_token, 'fixture-token');
+      assert.deepEqual(result.roles, lastPreviewDraft.deployment.roles);
+      assert.deepEqual(
+        result.roles[0].speculative_config,
+        realAction === 'edit' ? disabled : { enabled: false }
+      );
+      assert.deepEqual(result.roles[1].speculative_config, expected);
+      assert.equal('savedMtpDraftModel' in result.roles[1], false);
+    };
+    try {
+      const instance = form.ref.current.form;
+      const depth = ['roles', 1, 'speculative_config', 'num_draft_tokens'];
+      await act(async () =>
+        instance.setFieldValue(['roles', 1, 'replicas'], 2)
+      );
+      await save(realAction === 'edit' ? saved : mtp);
+      await act(async () => instance.setFieldValue(depth, 3));
+      await save({ ...mtp, num_draft_tokens: 3 });
+      await act(async () => instance.setFieldValue(depth, 4));
+      await save(realAction === 'edit' ? saved : mtp);
+    } finally {
+      await form.unmount();
+      enablePreviewCommit = false;
+      lastPreviewDraft = undefined;
+    }
+  });
+}
 
 test('E/P/D preview excludes Encoder from inherited speculative decoding', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });

@@ -132,6 +132,7 @@ export default {
   'models.recipe.manage.source.custom-catalog': '自定义模型库',
   'models.recipe.manage.noCard': '该配方的模型不在模型库中，无法从这里部署。',
   'models.recipe.manage.includeEnv': '带入部署环境变量',
+  'models.recipe.manage.loadFailed': '加载部署配方失败。',
   'models.recipe.manage.changed': '配置已变更，请检查刷新后的列表。',
   'models.recipe.manage.platform': '所有组织',
   'models.recipe.manage.visibility':

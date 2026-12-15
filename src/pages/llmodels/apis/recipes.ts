@@ -38,7 +38,7 @@ export async function queryRecipeVariants(params: {
 }) {
   return request<Global.PageResponse<RecipeVariantRow>>(
     `${RECIPES_API}/variants`,
-    { method: 'GET', params }
+    { method: 'GET', params, skipErrorHandler: true }
   );
 }
 

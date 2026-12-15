@@ -198,7 +198,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     setPanels(initialValues?.pd_enabled ? ['pd'] : []);
     queryBackendList()
       .then((res) => {
-        const listed = (res.items || [])
+        const listed = (res?.items || [])
           // Custom's image and command are the deployment's own, which a
           // recipe has no fields for.
           .filter(
@@ -219,7 +219,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       })
       .catch(() => {});
     queryPDModes()
-      .then((res) => setPDModes(res.items || []))
+      .then((res) => setPDModes(res?.items || []))
       .catch(() => {});
   }, [open]);
 

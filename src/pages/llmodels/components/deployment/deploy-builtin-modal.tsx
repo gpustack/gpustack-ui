@@ -160,6 +160,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   const isClusterReady = () => {
     const request = clusterRequestRef.current;
     return (
+      !recipeConfig.loading &&
       !!request?.ready &&
       request.clusterId === form.current?.getFieldValue?.('cluster_id')
     );
@@ -250,9 +251,13 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     fit?: RecipeFit,
     adjusted = false
   ) => {
-    if (form.current) {
-      await leaveRecipeGroup(form.current, rendered.fields || {});
-    }
+    const pickId = pickRef.current;
+    const isCurrent = () =>
+      pickId === pickRef.current &&
+      form.current?.getFieldValue('cluster_id') === clusterId;
+    if (!isCurrent()) return;
+    await leaveRecipeGroup(form.current, rendered.fields || {}, isCurrent);
+    if (!isCurrent()) return;
     // The roles are the group's, set up apart from the model-level fields.
     const { image_name, run_command, ...fields } = _.omit(
       rendered.fields || {},
@@ -286,9 +291,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         backend_version: rendered.backend_version
       })
     );
-    if (form.current) {
-      await enterRecipeGroup(form.current, rendered.fields || {});
-    }
+    await enterRecipeGroup(form.current, rendered.fields || {}, isCurrent);
+    if (!isCurrent()) return;
     setSourceList(
       sourceOptions.filter(
         (item: any) => item.value === rendered.model_source.source
@@ -395,6 +399,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         picked.variant,
         picked.fit
       );
+      if (!landing()) return;
       // The configurations for any model deploy the checkpoint applied.
       const generic = await loadGenericOptions(
         clusterId,
@@ -437,13 +442,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     const spec = legacy.current.find(
       (i) => i.option.variant.name === item.variant.name
     );
-    if (spec && clusterId)
+    if (spec && clusterId) {
+      pickRef.current += 1;
       return applyRendered(
         spec.rendered,
         clusterId,
         spec.option.variant,
         'matched'
       );
+    }
     if (!detail || !clusterId) {
       return;
     }
@@ -470,7 +477,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     }
   };
 
-  const handleRecipeApply = ({
+  const handleRecipeApply = async ({
     recipeId: appliedRecipeId,
     rendered,
     clusterId,
@@ -479,8 +486,11 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     variant,
     adjusted
   }: RecipeApplied) => {
-    setPicker({ open: false });
-    if (!variant || !clusterId) {
+    if (
+      !variant ||
+      !clusterId ||
+      clusterId !== form.current?.getFieldValue('cluster_id')
+    ) {
       return;
     }
     // A configuration picked by hand outranks a pick still on its way; the
@@ -510,7 +520,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         }
       ];
     }
-    applyRendered(rendered, clusterId, variant, fit, adjusted);
+    await applyRendered(rendered, clusterId, variant, fit, adjusted);
+    setPicker({ open: false });
   };
 
   const warnIfNoCompatibleGPUs = () => {

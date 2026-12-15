@@ -55,7 +55,7 @@ const useSaveAsRecipe = () => {
       }
       const subordinates = instance.distributed_servers?.subordinate_workers;
       placed[role] = {
-        vendor: card.vendor?.toLowerCase(),
+        vendor: card.vendor?.toLowerCase() || '',
         model: gpuModel(card.name),
         gpu_count: instance.gpu_indexes.length,
         worker_count: 1 + (subordinates?.length || 0)

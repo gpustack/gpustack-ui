@@ -209,7 +209,7 @@ export interface RecipeApplied {
 type RecipePickerProps = {
   open: boolean;
   onCancel: () => void;
-  onApply: (applied: RecipeApplied) => void;
+  onApply: (applied: RecipeApplied) => Promise<void>;
   clusterId?: number;
   /** From a deployment form: the model is the form's. */
   matches?: RecipeMatch[];
@@ -294,6 +294,13 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   // variants of a backend or recipe the user has already left.
   const requestRef = useRef(0);
   const detailRequest = useRef(0);
+  const applyRequest = useRef(0);
+  useEffect(
+    () => () => {
+      applyRequest.current += 1;
+    },
+    [open, clusterId, props.source, props.modelSource]
+  );
 
   const { recipeId, detail } = scope;
   const { backends, backend, fits } = evaluation;
@@ -580,6 +587,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     if (!recipeId || !selected || ((!fromCatalog || generic) && !source)) {
       return;
     }
+    const ticket = ++applyRequest.current;
     setStatus((state) => ({ ...state, applying: true }));
     try {
       const rendered = await renderRecipe(recipeId, {
@@ -589,7 +597,8 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         revision: detail?.revision,
         features: choices
       });
-      onApply({
+      if (ticket !== applyRequest.current) return;
+      await onApply({
         recipeId,
         rendered: applyAdvanced(rendered, advanced),
         source,
@@ -971,12 +980,20 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         .filter(Boolean)
         .join(' · ')}
       onCancel={onCancel}
+      closable={!applying}
+      keyboard={!applying}
+      mask={{ closable: !applying }}
+      cancelButtonProps={{ disabled: applying }}
       onOk={handleApply}
       okText={intl.formatMessage({ id: 'models.recipe.apply' })}
-      okButtonProps={{ disabled: !selected, loading: applying }}
+      okButtonProps={{
+        disabled: !selected || loading || evaluating,
+        loading: applying
+      }}
     >
       <div className={styles.header}>
         <Select
+          disabled={applying}
           showSearch={!fromCatalog}
           style={{ width: '100%', marginBottom: 6 }}
           value={recipeId}
@@ -994,7 +1011,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
           detail && <div className={styles.muted}>{detail.description}</div>
         )}
       </div>
-      <Spin spinning={loading || evaluating}>
+      <Spin spinning={loading || evaluating || applying}>
         {detail && !loading && !evaluating && variants.length === 0 && (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}

@@ -76,3 +76,23 @@ test('a form without PD is left as it is by a plain configuration', async () => 
   assert.deepEqual(form.values, { backend: 'vLLM' });
   assert.deepEqual(form.switched, []);
 });
+
+test('a superseded recipe cannot enable PD after the backend renders', async () => {
+  const form = fakeForm();
+  let active = true;
+  const entering = enterRecipeGroup(form, group, () => active);
+  active = false;
+  await entering;
+  assert.deepEqual(form.switched, []);
+});
+
+test('a stale PD switch fallback leaves the replacement roles intact', async () => {
+  const form = fakeForm({}, false);
+  form.values.roles = group.roles;
+  let active = true;
+  const leaving = leaveRecipeGroup(form, {}, () => active);
+  active = false;
+  form.values.roles = [{ name: 'replacement' }];
+  await leaving;
+  assert.deepEqual(form.values.roles, [{ name: 'replacement' }]);
+});

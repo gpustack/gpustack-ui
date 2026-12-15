@@ -28,8 +28,11 @@ mock.module('@gpustack/core-ui', {
         description
       ),
     // The card's edit modal: render its children inline so the editor fields
-    // register exactly as they do when the modal is open.
-    ScrollerModal: ({ children }: any) => createElement('div', null, children),
+    // register exactly as they do when the modal is open. The wrapper is
+    // marked, so a test can tell the card's own content from the editor's
+    // (the real modal shows its children only while open).
+    ScrollerModal: ({ children }: any) =>
+      createElement('div', { 'data-stub-modal': '' }, children),
     Input: { Input: () => createElement(StubField, null) },
     Textarea: () => createElement(StubField, null),
     IconFont: () => createElement('i', null),
@@ -381,6 +384,52 @@ test('the card modal enforces its rules while enabling a disabled plugin, the dr
     assert.match(
       form.getFieldError(providerPath).join(' '),
       /routes\.lb\.systemone\.provider\.required/
+    );
+  } finally {
+    await unmount();
+  }
+});
+
+test('a stored configuration that fails its rules is explained on the card, editor shut', async () => {
+  // A stored, enabled config with a source but no engine alias: the
+  // drawer's Save is refused. The editor that shows the message is
+  // destroyed while shut, so the card has to say it -- or the submit fails
+  // with nothing shown.
+  const StoredHarness = () => {
+    const [instance] = Form.useForm();
+    useEffect(() => {
+      form = instance;
+    }, [instance]);
+    return createElement(
+      Form,
+      {
+        form: instance,
+        initialValues: {
+          plugins: { 'decision-service': { enabled: true, providerId: 5 } }
+        }
+      },
+      createElement(DecisionServiceFields, {
+        getTargetModelNames: () => ['model-a']
+      })
+    );
+  };
+  const providerPath = ['plugins', 'decision-service', 'providerId'];
+  // The card's own text: the body's, less the editor stub's.
+  const cardText = () =>
+    [...dom.window.document.querySelectorAll('[data-stub-modal]')].reduce(
+      (text, stub) => text.replace(stub.textContent ?? '', ''),
+      dom.window.document.body.textContent ?? ''
+    );
+  const unmount = await render(createElement(StoredHarness));
+  try {
+    await act(async () => {
+      await form.validateFields([providerPath]).catch(() => {});
+    });
+    const [message] = form.getFieldError(providerPath);
+    assert.ok(message, 'the stored config is refused');
+    assert.ok(
+      cardText().includes(message),
+      'the card names the failing rule with the editor shut'
     );
   } finally {
     await unmount();

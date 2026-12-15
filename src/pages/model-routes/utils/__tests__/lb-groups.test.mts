@@ -550,6 +550,41 @@ test('buildLbPayload clears stored groups once the last one is removed', () => {
   assert.deepEqual(cleared, { enabled: true });
 });
 
+test('buildLbPayload reads a stored empty header list as the absent one', () => {
+  // The server materializes an unset header list as `headers: []`; the form
+  // writes no key for it. The same definition, so an untouched route is not
+  // written on every save.
+  const stored = {
+    enabled: true,
+    groups: [{ name: 'default', match: { headers: [] } }]
+  };
+  assert.equal(
+    buildLbPayload({ ...stored, groups: [row({ name: 'default' })] }, stored),
+    undefined
+  );
+  // A real header still counts as a change.
+  assert.deepEqual(
+    buildLbPayload(
+      {
+        ...stored,
+        groups: [
+          row({
+            name: 'default',
+            headers: [{ type: 'exact', name: 'x-tenant', value: 'acme' }]
+          })
+        ]
+      },
+      stored
+    )?.groups,
+    [
+      {
+        name: 'default',
+        match: { headers: [{ name: 'x-tenant', exact: 'acme' }] }
+      }
+    ]
+  );
+});
+
 test('groups always ride along; a lingering switch flag never reaches the server', () => {
   const stored = {
     enabled: true,

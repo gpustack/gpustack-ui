@@ -56,7 +56,6 @@ export default {
   'routes.lb.sessionKeys.keyPlaceholder': '键名,如 session-id',
   'routes.lb.sessionKeys.add': '添加会话键',
   'routes.lb.sessionKeys.required': '启用会话粘性时至少配置一个会话键',
-  'routes.lb.sessionKeys.empty': '尚未添加 Session Key',
   'routes.lb.sessionKeys.keyRequired': '请输入键名',
   'routes.lb.leastLoad': '最小在途请求',
   'routes.lb.leastLoad.tips':
@@ -64,12 +63,12 @@ export default {
   'routes.lb.influence': '权重',
   'routes.lb.weight.mixed':
     '分流模式要求所有路由目标都设置大于 0 的权重;如需启用策略路由,请切换负载均衡模式。',
-  'routes.form.target.maxRunningRequests': 'Max Inflight',
+  'routes.form.target.maxRunningRequests': '最大在途请求',
   'routes.form.target.maxRunningRequests.tips':
     '该目标单个实例同时处理的最大请求数；留空表示不限制。',
   'routes.form.target.setFallback': '设为',
   'routes.form.target.setFallback.tips':
-    '将该目标设为兜底：它会移到列表最下方。',
+    '将该目标设为兜底: 其他目标失败时才会尝试它, 它在列表中的位置保持不变。',
   'routes.form.target.advanced': '高级',
   'routes.form.target.setFallback.pending': '请先为该目标选择模型或提供商',
   'routes.lb.systemone': '决策服务路由',
@@ -95,25 +94,24 @@ export default {
     '能力描述,如:最强推理 / 便宜快速',
   'routes.lb.systemone.criteria.required':
     '启用智能路由时至少配置一条模型评判标准',
-  'routes.lb.systemone.criteria.empty': '尚未添加 Criteria',
+  'routes.lb.systemone.criteria.empty': '尚未添加评判标准',
   'routes.lb.systemone.criteria.nameRequired': '请填写每条评判标准的模型名',
   'routes.lb.systemone.criteria.valueRequired': '请填写每条评判标准的能力描述',
   'routes.lb.systemone.criteria.duplicate': '评判标准的模型名不能重复',
   'routes.lb.groups.title': '目标分组',
   'routes.lb.groups.tips':
-    '在策略插件生效之前，按请求收窄候选目标。第一个所有条件都满足的分组胜出，只保留列出了该分组名的目标。启用时会先创建一个 `default` 分组，固定排在最后，兜底接收没有命中任何分组的请求。',
+    '在策略插件生效之前，按请求收窄候选目标。第一个所有条件都满足的分组胜出，只保留列出了该分组名的目标。新建路由时会先创建一个 default 分组，固定排在最后，兜底接收没有命中任何分组的请求。',
   'routes.lb.groups.add': '添加分组',
-  'routes.lb.groups.edit': '编辑',
   'routes.lb.groups.remove': '移除分组',
   'routes.lb.groups.unnamed': '（未命名）',
   'routes.lb.groups.default.tips':
-    'default 分组没有任何条件：接收所有未命中其它分组的请求。它不可编辑，只能移除；属于它的目标请在各目标的“目标分组”里勾选。',
+    'default 分组没有任何条件：接收所有未命中其它分组的请求。它不可编辑，只能移除；属于它的目标请在各目标的“分组”列里勾选。',
   'routes.lb.groups.default.reserved':
     '名称“default”保留给一开始自带的兜底分组，请换一个名称。',
   'routes.lb.groups.catchAllNotLast':
     '没有条件的分组会匹配所有请求，并遮蔽排在它后面的分组。只有最后一个分组可以不带条件，请为该分组添加条件。',
   'routes.lb.groups.noMembersRequired':
-    '分组“{name}”没有目标。请在各目标的“目标分组”里勾选属于它的目标，或删除该分组：没有目标归属的分组不会被保留。',
+    '分组“{name}”没有目标。请在各目标的“分组”列里勾选属于它的目标，或删除该分组：没有目标归属的分组不会被保留。',
   'routes.lb.groups.byModel': '按模型名分组',
   'routes.lb.groups.length': '长度',
   'routes.lb.groups.context': '上下文长度',
@@ -133,7 +131,7 @@ export default {
   'routes.lb.groups.header.tips':
     '请求头条件，所有条件都需满足。没有任何条件的分组匹配所有请求。',
   'routes.lb.groups.header.add': '添加请求头条件',
-  'routes.lb.groups.header.remove': '移除 Header 条件',
+  'routes.lb.groups.header.remove': '移除请求头条件',
   'routes.lb.groups.header.namePlaceholder': '请求头名称，例如 x-tenant',
   'routes.lb.groups.header.valuePlaceholder': '值',
   'routes.lb.groups.header.nameRequired': '请填写每条条件的请求头名称',
@@ -157,7 +155,6 @@ export default {
   'routes.lb.groups.image.statusNo': '否',
   'routes.lb.groups.lengthUnit.tokens': 'Tokens',
   'routes.lb.groups.lengthUnit.bytes': 'Bytes',
-  'routes.lb.groups.match': '匹配',
   'routes.lb.groups.members': '目标',
   'routes.lb.groups.none': '无分组',
   'routes.lb.groups.noMembers': '无目标',
@@ -172,12 +169,9 @@ export default {
   'routes.lb.fallbackFailoverRetries.tips':
     '兜底目标上的同一上限，请求到达后单独计算，与组内已用次数无关。0（默认）表示兜底目标只尝试一次。',
   'routes.form.target.inGroups': '分组',
-  'routes.form.target.inGroups.tips': '点击选择该目标所属的分组',
   'routes.form.target.inGroups.add': '加入分组',
   'routes.form.target.inGroups.allJoined': '已加入全部分组',
-  'routes.form.target.inGroups.ungrouped':
-    '未加入任何分组：定义了分组后永远不会被选中',
   'routes.form.target.inGroups.fallback':
     '兜底目标不经过分组路由：仅在其他目标失败时才会被尝试',
-  'routes.form.target.fallbackShort': 'Fallback'
+  'routes.form.target.fallbackShort': '兜底'
 };

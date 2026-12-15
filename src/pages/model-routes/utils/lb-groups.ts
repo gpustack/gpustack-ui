@@ -295,8 +295,10 @@ export const findGroupWithoutMembers = (
       !targets?.some((target) => target?.groups?.includes(row.name.trim()))
   );
 
-// Drop null / undefined / '' at every depth: the server materializes unset
-// knobs as explicit nulls, which must compare equal to an absent key.
+// Drop null / undefined / '' / [] at every depth: the server materializes
+// unset knobs as explicit nulls, and an unset header list as an empty one
+// (`match.headers: []`), which must compare equal to an absent key -- or an
+// untouched route would PUT its lb section on every save.
 const stripEmpty = (value: any): any => {
   if (_.isArray(value)) {
     return value.map(stripEmpty);
@@ -304,7 +306,11 @@ const stripEmpty = (value: any): any => {
   if (_.isPlainObject(value)) {
     return _.omitBy(
       _.mapValues(value, stripEmpty),
-      (v: any) => v === undefined || v === null || v === ''
+      (v: any) =>
+        v === undefined ||
+        v === null ||
+        v === '' ||
+        (_.isArray(v) && _.isEmpty(v))
     );
   }
   return value;

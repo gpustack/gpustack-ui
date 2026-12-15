@@ -59,7 +59,6 @@ export default {
   'routes.lb.sessionKeys.add': 'Добавить ключ сессии',
   'routes.lb.sessionKeys.required':
     'При включении привязки сессий требуется хотя бы один ключ',
-  'routes.lb.sessionKeys.empty': 'Ключи сеанса ещё не заданы',
   'routes.lb.sessionKeys.keyRequired': 'Введите имя ключа',
   'routes.lb.leastLoad': 'Минимум запросов в обработке',
   'routes.lb.leastLoad.tips':
@@ -67,12 +66,12 @@ export default {
   'routes.lb.influence': 'Вес',
   'routes.lb.weight.mixed':
     'Во взвешенном режиме каждая цель должна иметь вес больше 0. Для маршрутизации по политике переключите режим LB.',
-  'routes.form.target.maxRunningRequests': 'Max Inflight',
+  'routes.form.target.maxRunningRequests': 'Макс. одновременных запросов',
   'routes.form.target.maxRunningRequests.tips':
     'Максимум запросов, которые один экземпляр этой цели обрабатывает одновременно; пусто — без ограничения.',
   'routes.form.target.setFallback': 'Назначить',
   'routes.form.target.setFallback.tips':
-    'Сделать эту цель резервной: она переносится в конец списка.',
+    'Сделать эту цель резервной: она пробуется, когда остальные цели отказывают, и остаётся на своём месте в списке.',
   'routes.form.target.advanced': 'Дополнительно',
   'routes.form.target.setFallback.pending':
     'Сначала выберите модель или провайдера для этой цели',
@@ -108,13 +107,12 @@ export default {
     'Имена моделей в критериях не должны повторяться',
   'routes.lb.groups.title': 'Целевые группы',
   'routes.lb.groups.tips':
-    'Сужают список целей-кандидатов для каждого запроса до применения плагинов политик. Побеждает первая группа, все условия которой выполнены, и остаются только цели, перечисляющие её имя. При включении создаётся группа `default` — она держится последней и принимает запросы, не совпавшие ни с одной группой.',
+    'Сужают список целей-кандидатов для каждого запроса до применения плагинов политик. Побеждает первая группа, все условия которой выполнены, и остаются только цели, перечисляющие её имя. Новый маршрут начинается с группы default — она держится последней и принимает запросы, не совпавшие ни с одной группой.',
   'routes.lb.groups.add': 'Добавить группу',
-  'routes.lb.groups.edit': 'Изменить',
   'routes.lb.groups.remove': 'Удалить группу',
   'routes.lb.groups.unnamed': '(без имени)',
   'routes.lb.groups.default.tips':
-    'Группа default не имеет условий: она принимает все запросы, не совпавшие ни с одной другой группой. Её нельзя изменить, только удалить; цели, входящие в неё, выбираются в поле «Целевые группы» каждой цели.',
+    'Группа default не имеет условий: она принимает все запросы, не совпавшие ни с одной другой группой. Её нельзя изменить, только удалить; цели, входящие в неё, выбираются в столбце «Группы» каждой цели.',
   'routes.lb.groups.default.reserved':
     'Имя «default» зарезервировано для группы по умолчанию, с которой начинается раздел; выберите другое имя.',
   'routes.lb.groups.catchAllNotLast':
@@ -169,7 +167,6 @@ export default {
   'routes.lb.groups.image.statusNo': 'Нет',
   'routes.lb.groups.lengthUnit.tokens': 'Токены',
   'routes.lb.groups.lengthUnit.bytes': 'Байты',
-  'routes.lb.groups.match': 'Условия',
   'routes.lb.groups.members': 'Цели',
   'routes.lb.groups.none': 'Нет групп',
   'routes.lb.groups.noMembers': 'Нет целей',
@@ -185,12 +182,9 @@ export default {
   'routes.lb.fallbackFailoverRetries.tips':
     'Тот же предел для резервной цели, считается отдельно после того, как запрос дошёл до неё, независимо от потраченного внутри группы. 0 (по умолчанию) — одна попытка резервной цели.',
   'routes.form.target.inGroups': 'Группы',
-  'routes.form.target.inGroups.tips': 'Нажмите, чтобы выбрать группы этой цели',
   'routes.form.target.inGroups.add': 'Добавить в группу',
   'routes.form.target.inGroups.allJoined': 'Все группы добавлены',
-  'routes.form.target.inGroups.ungrouped':
-    'Ни в одной группе: не выбирается, пока определены группы',
   'routes.form.target.inGroups.fallback':
     'Резервная цель не маршрутизируется через группы: она пробуется, когда остальные цели отказывают',
-  'routes.form.target.fallbackShort': 'Fallback'
+  'routes.form.target.fallbackShort': 'Резервный'
 };

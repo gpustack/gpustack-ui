@@ -59,7 +59,6 @@ export default {
   'routes.lb.sessionKeys.add': 'Oturum anahtarı ekle',
   'routes.lb.sessionKeys.required':
     'Oturum benzeşimi etkinleştirildiğinde en az bir anahtar gerekli',
-  'routes.lb.sessionKeys.empty': 'Henüz oturum anahtarı yok',
   'routes.lb.sessionKeys.keyRequired': 'Anahtar adı girin',
   'routes.lb.leastLoad': 'En Az Bekleyen İstek',
   'routes.lb.leastLoad.tips':
@@ -67,12 +66,12 @@ export default {
   'routes.lb.influence': 'Ağırlık',
   'routes.lb.weight.mixed':
     'Ağırlıklı modda her hedefin ağırlığı 0 dan büyük olmalıdır. Politika yönlendirme için LB modunu değiştirin.',
-  'routes.form.target.maxRunningRequests': 'Max Inflight',
+  'routes.form.target.maxRunningRequests': 'Maks. devam eden istek',
   'routes.form.target.maxRunningRequests.tips':
     'Bu hedefin bir örneğinin aynı anda işlediği en fazla istek; boş = sınırsız.',
   'routes.form.target.setFallback': 'Ayarla',
   'routes.form.target.setFallback.tips':
-    'Bu hedefi yedek yap: listenin en altına taşınır.',
+    'Bu hedefi yedek yap: diğer hedefler başarısız olduğunda denenir, listedeki yerinde kalır.',
   'routes.form.target.advanced': 'Gelişmiş',
   'routes.form.target.setFallback.pending':
     'Önce bu hedef için bir model veya sağlayıcı seçin',
@@ -108,19 +107,18 @@ export default {
     'Kriterlerdeki model adları benzersiz olmalıdır',
   'routes.lb.groups.title': 'Hedef Grupları',
   'routes.lb.groups.tips':
-    'İlke eklentileri uygulanmadan önce her istek için aday hedefleri daraltır. Tüm koşulları sağlayan ilk grup kazanır ve yalnızca adını listeleyen hedefler kalır. Etkinleştirildiğinde bir `default` grubu oluşturulur; en sonda tutulur ve başka hiçbir grupla eşleşmeyen istekleri yakalar.',
+    'İlke eklentileri uygulanmadan önce her istek için aday hedefleri daraltır. Tüm koşulları sağlayan ilk grup kazanır ve yalnızca adını listeleyen hedefler kalır. Yeni bir rota default grubuyla başlar; en sonda tutulur ve başka hiçbir grupla eşleşmeyen istekleri yakalar.',
   'routes.lb.groups.add': 'Grup ekle',
-  'routes.lb.groups.edit': 'Düzenle',
   'routes.lb.groups.remove': 'Grubu kaldır',
   'routes.lb.groups.unnamed': '(adsız)',
   'routes.lb.groups.default.tips':
-    'default grubunun koşulu yoktur: başka hiçbir grupla eşleşmeyen tüm istekleri alır. Düzenlenemez, yalnızca kaldırılabilir; hangi hedeflerin ait olduğunu her hedefin "Hedef Grupları" alanında seçin.',
+    'default grubunun koşulu yoktur: başka hiçbir grupla eşleşmeyen tüm istekleri alır. Düzenlenemez, yalnızca kaldırılabilir; hangi hedeflerin ait olduğunu her hedefin "Gruplar" sütununda seçin.',
   'routes.lb.groups.default.reserved':
     '"default" adı, bölümün başladığı yakalama-hepsi grubu için ayrılmıştır; başka bir ad seçin.',
   'routes.lb.groups.catchAllNotLast':
     'Koşulsuz bir grup her istekle eşleşir ve kendisinden sonraki grupları gölgeler. Koşulsuz olabilecek yalnızca son gruptur; bu gruba bir koşul ekleyin.',
   'routes.lb.groups.noMembersRequired':
-    '"{name}" grubunun hedefi yok. Ait olduğu hedefleri her hedefin "Hedef Grupları" alanından seçin ya da grubu kaldırın: hiçbir hedefin ait olmadığı grup korunmaz.',
+    '"{name}" grubunun hedefi yok. Ait olduğu hedefleri her hedefin "Gruplar" sütunundan seçin ya da grubu kaldırın: hiçbir hedefin ait olmadığı grup korunmaz.',
   'routes.lb.groups.byModel': 'Model adına göre grupla',
   'routes.lb.groups.length': 'Uzunluk',
   'routes.lb.groups.context': 'Bağlam Uzunluğu',
@@ -169,7 +167,6 @@ export default {
   'routes.lb.groups.image.statusNo': 'Hayır',
   'routes.lb.groups.lengthUnit.tokens': 'Token',
   'routes.lb.groups.lengthUnit.bytes': 'Bytes',
-  'routes.lb.groups.match': 'Eşleşme',
   'routes.lb.groups.members': 'Hedefler',
   'routes.lb.groups.none': 'Grup yok',
   'routes.lb.groups.noMembers': 'Hedef yok',
@@ -185,13 +182,9 @@ export default {
   'routes.lb.fallbackFailoverRetries.tips':
     'Yedek hedef için aynı sınır; istek ona ulaştıktan sonra ayrı sayılır, grup içinde harcanandan bağımsız olarak. 0 (varsayılan) yedek hedefi bir kez dener.',
   'routes.form.target.inGroups': 'Gruplar',
-  'routes.form.target.inGroups.tips':
-    'Bu hedefin ait olduğu grupları seçmek için tıklayın',
   'routes.form.target.inGroups.add': 'Gruba ekle',
   'routes.form.target.inGroups.allJoined': 'Tüm gruplara katıldı',
-  'routes.form.target.inGroups.ungrouped':
-    'Hiçbir grupta değil: gruplar tanımlıyken hiç seçilmez',
   'routes.form.target.inGroups.fallback':
     'Yedek hedef gruplar üzerinden yönlendirilmez: diğer hedefler başarısız olduğunda denenir',
-  'routes.form.target.fallbackShort': 'Fallback'
+  'routes.form.target.fallbackShort': 'Yedek'
 };

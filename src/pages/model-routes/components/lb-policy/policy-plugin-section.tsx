@@ -107,7 +107,15 @@ export const PolicyToggleRow = ({
 // the pencil swapping in a small input (committed on blur / Enter through the
 // plugin's own clamp, so the store never sees an out-of-range value). Shown
 // on the user's say-so only ("Show weight"): the value is rarely touched.
-const WeightRow = ({ plugin }: { plugin: PolicyPlugin }) => {
+const WeightRow = ({
+  plugin,
+  disabled = false
+}: {
+  plugin: PolicyPlugin;
+  // The row is not editable while the plugin is off -- the same as the
+  // card header's edit entry.
+  disabled?: boolean;
+}) => {
   // The weight path is typed per plugin key; cast once at the boundary.
   const weightPath: NamePath = ['plugins', plugin, 'weight'];
   const intl = useIntl();
@@ -147,7 +155,9 @@ const WeightRow = ({ plugin }: { plugin: PolicyPlugin }) => {
           min={min}
           max={max}
           step={step}
-          precision={1}
+          // The decision service's rank weight is a whole number; the
+          // scoring influences are tenths.
+          precision={isDecision ? 0 : 1}
           value={draft}
           onChange={(next) => setDraft(next as number | null)}
           onBlur={commit}
@@ -155,13 +165,16 @@ const WeightRow = ({ plugin }: { plugin: PolicyPlugin }) => {
         />
       ) : (
         <>
-          <span className={styles.weightValue}>{value.toFixed(1)}</span>
+          <span className={styles.weightValue}>
+            {isDecision ? String(value) : value.toFixed(1)}
+          </span>
           <Button
             type="text"
             size="small"
             aria-label={`${editLabel} ${intl.formatMessage({ id: 'routes.lb.influence' })}`}
             title={editLabel}
             icon={<EditOutlined />}
+            disabled={disabled}
             onClick={() => {
               setDraft(value);
               setEditing(true);
@@ -258,6 +271,13 @@ const PolicyPluginSection = ({
   const handleCancel = () => {
     if (isConfirm) {
       form.setFieldValue(pluginPath, _.cloneDeep(snapshotRef.current));
+      // The values are back to what passed before, so the errors a failed
+      // Save left on them are stale: cleared here, or they would greet the
+      // next open (the editor is destroyed on close, the field errors are
+      // not).
+      form.setFields(
+        confirmNames.map((name) => ({ name, errors: [] as string[] }))
+      );
     }
     setOpen(false);
     setEnabling(false);
@@ -330,7 +350,7 @@ const PolicyPluginSection = ({
       </Flex>
       {(showWeight || summary != null) && (
         <Flex vertical gap="var(--ant-padding-xs)" className={styles.body}>
-          {showWeight && <WeightRow plugin={plugin} />}
+          {showWeight && <WeightRow plugin={plugin} disabled={!enabled} />}
           {summary}
         </Flex>
       )}

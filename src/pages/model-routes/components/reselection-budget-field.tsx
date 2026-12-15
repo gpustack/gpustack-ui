@@ -101,62 +101,51 @@ const ReselectionBudgetField = () => {
     </span>
   );
 
-  // The budgets are read from the store at render, under a shouldUpdate
-  // item: a route opened for edit fills the store after this field mounts,
-  // and the stored budgets must reveal the seam once they arrive.
+  // The two fields stay mounted, hidden while the seam is shut: useWatch
+  // sees registered fields only, so a route opened for edit -- whose store
+  // fills after this field mounts -- could not reveal the seam if the
+  // fields were mounted only once it was open. No shouldUpdate wrapper then:
+  // the watches above re-render this field for the two budgets alone, not
+  // for every input in the form.
   return (
-    <Form.Item noStyle shouldUpdate>
-      {() => {
-        const open =
-          opened ||
-          BUDGETS.some(
-            ({ key }) => (form.getFieldValue(budgetPath(key)) as number) > 0
-          );
-        return (
-          <div style={{ marginTop: open ? 'var(--ant-margin)' : 0 }}>
-            {!open && (
-              <Divider style={{ marginBottom: 0 }}>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-expanded={false}
-                  className={styles.advancedToggle}
-                  onClick={() => {
-                    setOpened(true);
-                    seedDefaults();
-                  }}
-                >
-                  <Flex
-                    component="span"
-                    align="center"
-                    gap="var(--ant-padding-xxs)"
-                  >
-                    {intl.formatMessage({ id: 'routes.form.target.advanced' })}
-                    <IconFont type="icon-down" style={{ fontSize: 12 }} />
-                  </Flex>
-                </Button>
-              </Divider>
-            )}
-            {open && (
-              <div className={styles.fields}>
-                {BUDGETS.map(({ key, labelId, tipsId }) => (
-                  <Form.Item key={key} name={budgetPath(key)} noStyle>
-                    <InputNumber
-                      label={label(labelId, tipsId)}
-                      min={LB_RESELECTIONS.min}
-                      max={LB_RESELECTIONS.max}
-                      precision={0}
-                      controls={false}
-                      style={{ width: '100%' }}
-                    />
-                  </Form.Item>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      }}
-    </Form.Item>
+    <div style={{ marginTop: open ? 'var(--ant-margin)' : 0 }}>
+      {!open && (
+        <Divider style={{ marginBottom: 0 }}>
+          <Button
+            type="text"
+            size="small"
+            aria-expanded={false}
+            className={styles.advancedToggle}
+            onClick={() => {
+              setOpened(true);
+              seedDefaults();
+            }}
+          >
+            <Flex component="span" align="center" gap="var(--ant-padding-xxs)">
+              {intl.formatMessage({ id: 'routes.form.target.advanced' })}
+              <IconFont type="icon-down" style={{ fontSize: 12 }} />
+            </Flex>
+          </Button>
+        </Divider>
+      )}
+      <div
+        className={styles.fields}
+        style={open ? undefined : { display: 'none' }}
+      >
+        {BUDGETS.map(({ key, labelId, tipsId }) => (
+          <Form.Item key={key} name={budgetPath(key)} noStyle>
+            <InputNumber
+              label={label(labelId, tipsId)}
+              min={LB_RESELECTIONS.min}
+              max={LB_RESELECTIONS.max}
+              precision={0}
+              controls={false}
+              style={{ width: '100%' }}
+            />
+          </Form.Item>
+        ))}
+      </div>
+    </div>
   );
 };
 

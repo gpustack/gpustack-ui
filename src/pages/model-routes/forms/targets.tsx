@@ -113,12 +113,10 @@ const useStyles = createStyles(({ css }) => ({
       opacity: 1;
     }
   `,
-  // The section's header row: the title on the left, the add entry on the
-  // right, so the list is read first and the way to grow it second.
+  // The section's header row (an antd Flex at the usage site): the title on
+  // the left, the add entry on the right, so the list is read first and the
+  // way to grow it second.
   header: css`
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     margin-bottom: var(--ant-margin-sm);
   `,
   value: css`
@@ -405,6 +403,22 @@ const TargetsForm = forwardRef((props, ref) => {
       // the caller fills the form before handing over the list, so a target
       // that already carries advanced values opens with them visible —
       // otherwise editing a route would silently hide what it is set to
+      //
+      // Rows without a server id (registered from the provider page) get
+      // the form-only identity here, from the counter new rows use: the
+      // fallback pointer names such rows by it.
+      const current: FormData['targets'] = form.getFieldValue('targets') || [];
+      const next = [...current];
+      let assigned = false;
+      next.forEach((target, index) => {
+        if (target?.id == null && target?.rowKey == null) {
+          next[index] = { ...target, rowKey: rowKeyRef.current++ };
+          assigned = true;
+        }
+      });
+      if (assigned) {
+        form.setFieldValue('targets', next);
+      }
     },
     // Model names of the currently selected (non-fallback) targets, for the
     // systemone plugin's criteria skeleton: a LoRA's overridden name, a
@@ -457,7 +471,11 @@ const TargetsForm = forwardRef((props, ref) => {
       ...nextTargets[index],
       ..._.omit(source, ['parentId']),
       model_id: source.model_id,
-      provider_id: source.provider_id
+      provider_id: source.provider_id,
+      // Explicit, so a pick that carries no alias clears the stored one (a
+      // provider or LoRA row re-pointed at a plain deployment): an omitted
+      // key would keep it server-side, and the stale alias is a 422 there.
+      overridden_model_name: source.overridden_model_name ?? null
     };
     form.setFieldValue('targets', nextTargets);
     // A row that is (or is about to be) the fallback carries the pointer
@@ -1057,6 +1075,10 @@ const TargetsForm = forwardRef((props, ref) => {
           shape="circle"
           aria-label={intl.formatMessage({ id: 'routes.form.target.remove' })}
           onClick={() => {
+            // A cell in its input state is keyed by row index; the rows
+            // shift under a removal, so the editor closes first rather than
+            // landing on the next row's value.
+            stopEditing();
             // Deleting the fallback row takes the role with it.
             if (isFallback(index)) {
               unsetFallback();
@@ -1118,7 +1140,11 @@ const TargetsForm = forwardRef((props, ref) => {
         ]}
       >
         <ListContainer>
-          <div className={styles.header}>
+          <Flex
+            align="center"
+            justify="space-between"
+            className={styles.header}
+          >
             <span className={styles.sectionTitle}>
               {intl.formatMessage({ id: 'routes.form.target.title' })}
             </span>
@@ -1126,7 +1152,7 @@ const TargetsForm = forwardRef((props, ref) => {
               <PlusOutlined />
               {addLabel}
             </Button>
-          </div>
+          </Flex>
           {/* The fallback slot's field is registered here, permanently: the
               groups column and the group cards watch it, and useWatch only
               sees registered fields. The model editor above is driven by

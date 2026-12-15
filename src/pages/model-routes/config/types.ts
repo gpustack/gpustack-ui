@@ -1,10 +1,13 @@
 export interface RouteTargetFormItem {
   id?: number;
-  overridden_model_name?: string;
+  // null clears a stored value: the server patches a target by the fields
+  // present in the input, so an omitted key keeps what is stored, and only
+  // an explicit null removes it.
+  overridden_model_name?: string | null;
   weight?: number | null;
   model_id?: number;
   provider_id?: number;
-  fallback_status_codes?: string[];
+  fallback_status_codes?: string[] | null;
   parentId?: string | number;
   max_running_requests?: number | null;
   // Names of the route's LB groups this target belongs to.

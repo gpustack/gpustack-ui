@@ -10,7 +10,6 @@ import {
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
 import _ from 'lodash';
-import minimatch from 'minimatch';
 import React, {
   forwardRef,
   useEffect,
@@ -20,6 +19,7 @@ import React, {
 } from 'react';
 import { localPathTipsList, modelSourceMap, sourceOptions } from '../../config';
 import { useGenerateWorkersModelFileOptions } from '../../hooks';
+import { matchFilePath } from './match-file-path';
 
 type EmptyObject = Record<never, never>;
 
@@ -128,7 +128,7 @@ const TargetForm: React.FC<TargetFormProps> = forwardRef((props, ref) => {
     const isExisting = currentWorker?.children?.some((child) => {
       const isSameFile =
         child.fileName === (fileName || localPath || '') ||
-        minimatch(child.fileName || '', fileName || '');
+        matchFilePath(child.fileName || '', fileName || '');
 
       return child.repoId === (selectedModel?.name || '') && isSameFile;
     });

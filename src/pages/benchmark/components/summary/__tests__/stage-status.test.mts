@@ -190,6 +190,65 @@ test('a recovered point is never included in a previous decline or overload regi
   }
 });
 
+test('an overload run is labelled once and stops before a recovered stage', () => {
+  const points = buildStagePoints(
+    [row(8, 0, 100), row(16, 0, 100), row(32, 980), row(64, 0, 100)],
+    { peakRate: 32 }
+  );
+  const option = chart(points);
+  const throughput = option.series[0];
+  assert.deepEqual(
+    throughput.markArea.data.map(([start, end]: any[]) => [
+      start.xAxis,
+      end.xAxis,
+      start.label.formatter
+    ]),
+    [[0, 1, 'Overloaded']]
+  );
+  assert.deepEqual(
+    throughput.data.map((point: any) => point.label?.formatter),
+    ['', '', 'Peak Throughput', 'Overloaded']
+  );
+  for (const index of [0, 1, 3]) {
+    assert.equal(throughput.data[index].symbol, 'diamond');
+    assert.match(
+      option.tooltip.formatter([{ dataIndex: index }]),
+      /Overloaded/
+    );
+  }
+  assert.doesNotMatch(
+    option.tooltip.formatter([{ dataIndex: 2 }]),
+    /Overloaded/
+  );
+  const areaLabel = throughput.markArea.data[0][0].label;
+  assert.equal(areaLabel.position, 'insideBottom');
+  assert.ok(areaLabel.distance > throughput.data[0].symbolSize);
+  assert.equal(throughput.data[3].label.position, 'top');
+});
+
+test('a final peak stays above the curve and names only an isolated overload', () => {
+  for (const inRun of [false, true]) {
+    const option = chart(
+      buildStagePoints([row(8, 900, inRun ? 10 : 0), row(16, 1000, 10)], {
+        peakRate: 16
+      })
+    );
+    assert.equal(option.series[0].showAllSymbol, true);
+    const peak = option.series[0].data[1];
+    assert.equal(peak.label.show, true);
+    assert.equal(
+      peak.label.formatter,
+      inRun ? 'Peak Throughput' : 'Peak Throughput · Overloaded'
+    );
+    assert.equal(peak.label.position, 'top');
+    assert.equal(peak.label.align, 'right');
+    assert.match(
+      option.tooltip.formatter([{ dataIndex: 1 }]),
+      /Peak Throughput.*Overloaded/
+    );
+  }
+});
+
 test('a continuous throughput plateau has one decline label and keeps every marker and tooltip', () => {
   const points = buildStagePoints(
     [1000, 900, 900, 900, 900, 900].map((tps, index) =>

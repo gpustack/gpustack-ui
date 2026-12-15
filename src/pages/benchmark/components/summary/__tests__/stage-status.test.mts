@@ -249,6 +249,26 @@ test('a final peak stays above the curve and names only an isolated overload', (
   }
 });
 
+test('a nearly flat peak and SLO capacity both stay visible beside an isolated overload', () => {
+  const points = buildStagePoints(
+    [row(8, 950), row(16, 981, 10), row(32, 999), row(64, 1000)],
+    {
+      recommendedRate: 32,
+      peakRate: 64,
+      sloTargets: { slo_avg_ttft_ms: 150 }
+    }
+  );
+  const { data, labelLayout } = chart(points).series[0];
+  assert.equal(data[2].label.formatter, '★ SLO Capacity');
+  assert.equal(data[3].label.formatter, 'Peak Throughput');
+  assert.equal(labelLayout({ dataIndex: 2 }).hideOverlap, false);
+  assert.equal(labelLayout({ dataIndex: 3 }).hideOverlap, false);
+  assert.equal(labelLayout({ dataIndex: 1 }).hideOverlap, true);
+  assert.equal(data[3].label.position, 'top');
+  assert.equal(data[2].label.position, 'bottom');
+  assert.ok(data[1].label.distance > data[2].label.distance);
+});
+
 test('a continuous throughput plateau has one decline label and keeps every marker and tooltip', () => {
   const points = buildStagePoints(
     [1000, 900, 900, 900, 900, 900].map((tps, index) =>

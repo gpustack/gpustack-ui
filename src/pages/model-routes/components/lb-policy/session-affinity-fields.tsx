@@ -148,7 +148,14 @@ const SessionKeysTags = () => {
               color={isBodyKey(item) ? 'purple' : 'blue'}
               closable
               style={{ marginInlineEnd: 0 }}
-              onClose={() => updateKeys(keys.filter((_k, i) => i !== index))}
+              // preventDefault keeps the tag from hiding itself: the list
+              // is keyed by index, so with the Tag hidden on its own and the
+              // row removed after it, the next tag would reuse this one's
+              // instance -- gone from the screen, still in the form.
+              onClose={(e) => {
+                e.preventDefault();
+                updateKeys(keys.filter((_k, i) => i !== index));
+              }}
             >
               {item?.key?.trim() ||
                 intl.formatMessage({ id: 'common.table.name' })}

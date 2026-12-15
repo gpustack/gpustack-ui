@@ -62,7 +62,6 @@ export default {
   'routes.lb.sessionKeys.add': 'Add session key',
   'routes.lb.sessionKeys.required':
     'At least one session key is required when session affinity is enabled',
-  'routes.lb.sessionKeys.empty': 'No session keys yet',
   'routes.lb.sessionKeys.keyRequired': 'Please enter a key name',
   'routes.lb.leastLoad': 'Least Inflight Request',
   'routes.lb.leastLoad.tips':
@@ -75,7 +74,7 @@ export default {
     'The most requests one instance of this target serves at once; empty means no limit.',
   'routes.form.target.setFallback': 'Set',
   'routes.form.target.setFallback.tips':
-    'Make this target the fallback: it moves to the bottom of the list.',
+    'Make this target the fallback: it is tried when the other targets fail, and stays where it is in the list.',
   'routes.form.target.advanced': 'Advanced',
   'routes.form.target.setFallback.pending':
     'Pick a model or provider for this target first',
@@ -111,13 +110,12 @@ export default {
     'Model names in criteria must be unique',
   'routes.lb.groups.title': 'Target Groups',
   'routes.lb.groups.tips':
-    'Narrow the candidate targets per request before policy plugins apply. The first group whose conditions all match wins and keeps only the targets that list its name. Enabling it starts from a `default` group, kept last as the catch-all for requests no other group matched.',
+    'Narrow the candidate targets per request before policy plugins apply. The first group whose conditions all match wins and keeps only the targets that list its name. A new route starts with a default group, kept last as the catch-all for requests no other group matched.',
   'routes.lb.groups.add': 'Add group',
-  'routes.lb.groups.edit': 'Edit',
   'routes.lb.groups.remove': 'Remove group',
   'routes.lb.groups.unnamed': '(unnamed)',
   'routes.lb.groups.default.tips':
-    "The default group has no conditions: it takes every request no other group matched. It cannot be edited, only removed; pick the targets that belong to it in each target's Target Groups.",
+    "The default group has no conditions: it takes every request no other group matched. It cannot be edited, only removed; pick the targets that belong to it in each target's Groups.",
   'routes.lb.groups.default.reserved':
     'The name "default" is reserved for the catch-all group the section starts with; choose another name.',
   'routes.lb.groups.catchAllNotLast':
@@ -172,7 +170,6 @@ export default {
   'routes.lb.groups.image.statusNo': 'No',
   'routes.lb.groups.lengthUnit.tokens': 'Tokens',
   'routes.lb.groups.lengthUnit.bytes': 'Bytes',
-  'routes.lb.groups.match': 'Match',
   'routes.lb.groups.members': 'Targets',
   'routes.lb.groups.none': 'No groups',
   'routes.lb.groups.noMembers': 'No targets',
@@ -188,12 +185,8 @@ export default {
   'routes.lb.fallbackFailoverRetries.tips':
     'The same limit for the fallback target, counted on its own once the request reaches it, whatever the in-group limit spent. 0 (the default) tries the fallback target once.',
   'routes.form.target.inGroups': 'Groups',
-  'routes.form.target.inGroups.tips':
-    'Click to choose the groups this target belongs to',
   'routes.form.target.inGroups.add': 'Add group',
   'routes.form.target.inGroups.allJoined': 'All groups joined',
-  'routes.form.target.inGroups.ungrouped':
-    'Not in any group: never selected while groups are defined',
   'routes.form.target.inGroups.fallback':
     'The fallback target is not routed through groups: it is tried when the other targets fail',
   'routes.form.target.fallbackShort': 'Fallback'

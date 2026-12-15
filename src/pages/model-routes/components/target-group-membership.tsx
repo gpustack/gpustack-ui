@@ -43,7 +43,6 @@ const TargetGroupMembership = ({
   const intl = useIntl();
   const { styles } = useStyles();
   const [open, setOpen] = useState(false);
-  const tips = intl.formatMessage({ id: 'routes.form.target.inGroups.tips' });
   const addTitle = intl.formatMessage({
     id: 'routes.form.target.inGroups.add'
   });

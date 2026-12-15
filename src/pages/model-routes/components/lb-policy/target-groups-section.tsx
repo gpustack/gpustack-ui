@@ -66,20 +66,17 @@ const useStyles = createStyles(({ css }) => ({
   link: css`
     padding-inline: 6px;
   `,
+  // Typography and clipping for a name cell; the row is an antd Flex.
   name: css`
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
     max-width: 100%;
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   `,
+  // Clipping, and the first child's share, for a value cell; the row is an
+  // antd Flex.
   cell: css`
-    display: flex;
-    align-items: center;
-    gap: 4px;
     min-width: 0;
     overflow: hidden;
 
@@ -211,6 +208,11 @@ const TargetGroupsSection = ({
   } | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const targets: FormData['targets'] = Form.useWatch('targets', form) || [];
+  // Watched, not read from the store: the targets table sets and unsets the
+  // fallback by writing this pointer alone, and the members column and the
+  // orphan rule must follow that -- which rows route through groups is what
+  // both are about.
+  const fallbackTarget = Form.useWatch('fallback_target', form);
   // The store is filled after mount when a route is opened for edit (and
   // by the seeding effect above), so the local copy follows it: an edition
   // would otherwise start with an empty list while the header summary --
@@ -265,13 +267,14 @@ const TargetGroupsSection = ({
   };
 
   // Membership is the other half of the list rule: a change made in the
-  // targets table can fix or break it, so the rule re-runs while its error
+  // targets table can fix or break it -- a membership picked, or the
+  // fallback moved onto or off a row -- so the rule re-runs while its error
   // is showing, as it does on a groups edit (updateGroups).
   useEffect(() => {
     if (form.getFieldError(GROUPS_PATH).length) {
       form.validateFields([GROUPS_PATH]).catch(() => {});
     }
-  }, [form, targets]);
+  }, [form, targets, fallbackTarget]);
 
   // Rewrite target memberships in the form store. Removals send an explicit
   // empty list where the list becomes empty -- an omitted `groups` means
@@ -333,7 +336,13 @@ const TargetGroupsSection = ({
       'targets',
       currentTargets.map((target, index) =>
         joins[index].length
-          ? { ...target, groups: [...(target?.groups || []), ...joins[index]] }
+          ? {
+              ...target,
+              // A row may already list a name the shortcut generated (a
+              // dangling one, kept listed so it can be removed): joined
+              // once, not twice.
+              groups: _.uniq([...(target?.groups || []), ...joins[index]])
+            }
           : target
       )
     );
@@ -359,8 +368,10 @@ const TargetGroupsSection = ({
     updateGroup(index, next);
     const name = next.name.trim();
     if (previous && previous !== name) {
+      // A row that already lists the new name (a dangling one) ends up
+      // listing it once, not twice.
       patchMemberships((names) =>
-        names.map((n) => (n === previous ? name : n))
+        _.uniq(names.map((n) => (n === previous ? name : n)))
       );
     }
   };
@@ -387,12 +398,14 @@ const TargetGroupsSection = ({
     if (!editor) {
       return;
     }
+    // The name is stored trimmed, whatever was typed around it.
+    const draft = { ...editor.draft, name: editor.draft.name.trim() };
     const others = new Set(
       groups
         .filter((_group, i) => i !== editor.index)
         .map((group) => group.name.trim())
     );
-    const messageId = validateGroup(editor.draft, others);
+    const messageId = validateGroup(draft, others);
     if (messageId) {
       setEditorError(intl.formatMessage({ id: messageId }));
       return;
@@ -400,7 +413,7 @@ const TargetGroupsSection = ({
     // `default` is the seeded catch-all's name: the list treats that name
     // as read-only and last, so it is not a name a new or a renamed group
     // may take -- the catch-all cannot be re-created ahead of the others.
-    if (editor.draft.name.trim() === LB_DEFAULT_GROUP_NAME) {
+    if (draft.name === LB_DEFAULT_GROUP_NAME) {
       setEditorError(
         intl.formatMessage({ id: 'routes.lb.groups.default.reserved' })
       );
@@ -415,16 +428,16 @@ const TargetGroupsSection = ({
       editor.index == null
         ? groups.length === 0
         : editor.index === groups.length - 1;
-    if (!willBeLast && isCatchAllGroup(editor.draft)) {
+    if (!willBeLast && isCatchAllGroup(draft)) {
       setEditorError(
         intl.formatMessage({ id: 'routes.lb.groups.catchAllNotLast' })
       );
       return;
     }
     if (editor.index == null) {
-      insertGroups([editor.draft]);
+      insertGroups([draft]);
     } else {
-      saveEdit(editor.index, editor.draft);
+      saveEdit(editor.index, draft);
     }
     setEditor(null);
   };
@@ -455,7 +468,7 @@ const TargetGroupsSection = ({
   // role moves on, so they are filtered out wherever membership counts --
   // the members column here and the list rule's orphan check.
   const isRouted = (target: FormData['targets'][number]) =>
-    !isFallbackTarget(form.getFieldValue('fallback_target'), target);
+    !isFallbackTarget(fallbackTarget, target);
 
   // Members of each group by target display label: the resolved model name
   // where there is one, the row number otherwise.
@@ -506,7 +519,7 @@ const TargetGroupsSection = ({
     );
   };
 
-  // The context bound as plain text naming its unit, e.g. `Bytes: >100`,
+  // The context bound as plain text naming its unit, e.g. `Bytes: >=100`,
   // `Tokens: 100 ~ 1000`, `Tokens <=100`; the column title is unit-agnostic.
   const lengthText = (group: LbGroupFormItem): React.ReactNode => {
     const context = group.context;
@@ -515,11 +528,12 @@ const TargetGroupsSection = ({
     }
     const unit =
       context.type === LB_GROUP_CONTEXT_TYPE.tokens ? tokensLabel : bytesLabel;
+    // Closed bounds: the server's match is min <= size <= max.
     const bound =
       context.min != null && context.max != null
         ? `${context.min} ~ ${context.max}`
         : context.min != null
-          ? `> ${context.min}`
+          ? `>= ${context.min}`
           : `<= ${context.max}`;
     return (
       <span className={styles.value}>
@@ -542,7 +556,7 @@ const TargetGroupsSection = ({
         const shadowsRest =
           row.index < groups.length - 1 && isCatchAllGroup(row.group);
         return (
-          <span className={styles.name}>
+          <Flex component="span" align="center" gap={4} className={styles.name}>
             <Tooltip title={row.group.name.trim() || unnamedLabel}>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {row.group.name.trim() || unnamedLabel}
@@ -576,7 +590,7 @@ const TargetGroupsSection = ({
                 />
               </Tooltip>
             )}
-          </span>
+          </Flex>
         );
       }
     },
@@ -584,7 +598,9 @@ const TargetGroupsSection = ({
       title: headerLabel,
       key: 'headers',
       render: (_, row) => (
-        <div className={styles.cell}>{headerLabels(row.group)}</div>
+        <Flex align="center" gap={4} className={styles.cell}>
+          {headerLabels(row.group)}
+        </Flex>
       )
     },
     {
@@ -592,7 +608,9 @@ const TargetGroupsSection = ({
       key: 'context',
       width: 180,
       render: (_, row) => (
-        <div className={styles.cell}>{lengthText(row.group)}</div>
+        <Flex align="center" gap={4} className={styles.cell}>
+          {lengthText(row.group)}
+        </Flex>
       )
     },
     {
@@ -623,7 +641,7 @@ const TargetGroupsSection = ({
       key: 'members',
       width: 300,
       render: (_, row) => (
-        <div className={styles.cell}>
+        <Flex align="center" gap={4} className={styles.cell}>
           {row.members.length === 0 ? (
             // Warning, not muted: a group no target lists is refused on
             // save (the gateway drops unreferenced groups), and this is
@@ -645,7 +663,7 @@ const TargetGroupsSection = ({
               ))}
             </Flex>
           )}
-        </div>
+        </Flex>
       )
     },
     {

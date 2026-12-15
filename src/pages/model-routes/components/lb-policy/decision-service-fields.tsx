@@ -253,7 +253,7 @@ const DecisionServiceRegistrar = ({ editing }: { editing: boolean }) => {
 };
 
 // The card body: which decision source is configured, and the criteria.
-const DecisionServiceSummary = () => {
+const DecisionServiceSummary = ({ editing }: { editing: boolean }) => {
   const intl = useIntl();
   const form = Form.useFormInstance<FormData>();
   const providerId = Form.useWatch(DECISION_PROVIDER_PATH, form);
@@ -305,6 +305,25 @@ const DecisionServiceSummary = () => {
           </Tag>
         ))}
       </Flex>
+      {/* The two ruled fields' errors, on the card while the editor is
+          shut: a stored configuration that no longer passes (a source
+          without its engine alias, both ids set) fails the drawer's Save,
+          and the editor that shows the messages is destroyed when closed --
+          without this, the submit would be refused with nothing said. */}
+      {!editing && (
+        <Form.Item noStyle shouldUpdate={() => true}>
+          {() => (
+            <Typography.Paragraph type="danger" style={{ marginBottom: 0 }}>
+              <Form.ErrorList
+                errors={[
+                  ...form.getFieldError(DECISION_PROVIDER_PATH),
+                  ...form.getFieldError(DECISION_CRITERIA_PATH)
+                ]}
+              />
+            </Typography.Paragraph>
+          )}
+        </Form.Item>
+      )}
     </>
   );
 };
@@ -641,7 +660,9 @@ const DecisionServiceFields = ({
       <DecisionServiceRegistrar editing={editing} />
       <PolicyPluginSection
         plugin="decision-service"
-        summary={enabled ? <DecisionServiceSummary /> : undefined}
+        summary={
+          enabled ? <DecisionServiceSummary editing={editing} /> : undefined
+        }
         confirmNames={[DECISION_PROVIDER_PATH, DECISION_CRITERIA_PATH]}
         showWeight={showWeight}
         onOpenChange={setEditing}

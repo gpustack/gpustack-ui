@@ -59,7 +59,6 @@ export default {
   'routes.lb.sessionKeys.add': 'セッションキーを追加',
   'routes.lb.sessionKeys.required':
     'セッションアフィニティを有効にする場合は少なくとも 1 つのセッションキーが必要です',
-  'routes.lb.sessionKeys.empty': 'セッションキーはまだありません',
   'routes.lb.sessionKeys.keyRequired': 'キー名を入力してください',
   'routes.lb.leastLoad': '最小インフライトリクエスト',
   'routes.lb.leastLoad.tips':
@@ -67,12 +66,12 @@ export default {
   'routes.lb.influence': '重み',
   'routes.lb.weight.mixed':
     '重み付きモードではすべてのターゲットに 0 超の重みが必要です。ポリシールーティングを使用する場合は LB モードを切り替えてください。',
-  'routes.form.target.maxRunningRequests': 'Max Inflight',
+  'routes.form.target.maxRunningRequests': '最大同時リクエスト',
   'routes.form.target.maxRunningRequests.tips':
     'このターゲットの1インスタンスが同時に処理する最大リクエスト数。空欄は無制限。',
   'routes.form.target.setFallback': '設定',
   'routes.form.target.setFallback.tips':
-    'このターゲットをフォールバックにします: リストの最後に移動します。',
+    'このターゲットをフォールバックにします: 他のターゲットが失敗したときに試され、リスト内の位置は変わりません。',
   'routes.form.target.advanced': '詳細設定',
   'routes.form.target.setFallback.pending':
     '先にこのターゲットのモデルまたはプロバイダーを選択してください',
@@ -108,19 +107,18 @@ export default {
     '評価基準のモデル名は重複できません',
   'routes.lb.groups.title': 'ターゲットグループ',
   'routes.lb.groups.tips':
-    'ポリシープラグインが適用される前に、リクエストごとに候補ターゲットを絞り込みます。条件をすべて満たす最初のグループが採用され、その名前を挙げたターゲットだけが残ります。有効にすると `default` グループが作成され、どのグループにも一致しなかったリクエストを受ける最後のグループとして固定されます。',
+    'ポリシープラグインが適用される前に、リクエストごとに候補ターゲットを絞り込みます。条件をすべて満たす最初のグループが採用され、その名前を挙げたターゲットだけが残ります。新規ルートでは最初から default グループが作成され、どのグループにも一致しなかったリクエストを受ける最後のグループとして固定されます。',
   'routes.lb.groups.add': 'グループを追加',
-  'routes.lb.groups.edit': '編集',
   'routes.lb.groups.remove': 'グループを削除',
   'routes.lb.groups.unnamed': '（無名）',
   'routes.lb.groups.default.tips':
-    'default グループには条件がありません。他のどのグループにも一致しなかったリクエストを受け持ちます。編集はできず、削除のみ可能です。所属させるターゲットは、各ターゲットの「ターゲットグループ」で選択してください。',
+    'default グループには条件がありません。他のどのグループにも一致しなかったリクエストを受け持ちます。編集はできず、削除のみ可能です。所属させるターゲットは、各ターゲットの「グループ」列で選択してください。',
   'routes.lb.groups.default.reserved':
     '「default」という名前は、セクションの開始時に作成されるキャッチオールグループ用に予約されています。別の名前を指定してください。',
   'routes.lb.groups.catchAllNotLast':
     '条件のないグループはすべてのリクエストに一致し、後続のグループを遮ります。条件を持たないのは最後のグループのみです。このグループに条件を追加してください。',
   'routes.lb.groups.noMembersRequired':
-    'グループ「{name}」にターゲットがありません。各ターゲットの「ターゲットグループ」で所属するターゲットを選択するか、グループを削除してください。どのターゲットも属さないグループは保持されません。',
+    'グループ「{name}」にターゲットがありません。各ターゲットの「グループ」列で所属するターゲットを選択するか、グループを削除してください。どのターゲットも属さないグループは保持されません。',
   'routes.lb.groups.byModel': 'モデル名でグループ化',
   'routes.lb.groups.length': '長さ',
   'routes.lb.groups.context': 'コンテキスト長',
@@ -168,7 +166,6 @@ export default {
   'routes.lb.groups.image.statusNo': 'なし',
   'routes.lb.groups.lengthUnit.tokens': 'Tokens',
   'routes.lb.groups.lengthUnit.bytes': 'Bytes',
-  'routes.lb.groups.match': '一致条件',
   'routes.lb.groups.members': 'ターゲット',
   'routes.lb.groups.none': 'グループなし',
   'routes.lb.groups.noMembers': 'ターゲットなし',
@@ -184,13 +181,9 @@ export default {
   'routes.lb.fallbackFailoverRetries.tips':
     'フォールバックターゲットに対する同じ上限。リクエストが到達してから単独で数えられ、グループ内の使用分とは無関係です。0（既定）はフォールバックターゲットを 1 度だけ試します。',
   'routes.form.target.inGroups': 'グループ',
-  'routes.form.target.inGroups.tips':
-    'クリックしてこのターゲットが属するグループを選択',
   'routes.form.target.inGroups.add': 'グループに追加',
   'routes.form.target.inGroups.allJoined': 'すべてのグループに参加済み',
-  'routes.form.target.inGroups.ungrouped':
-    'どのグループにも属していません: グループが定義されている間は選択されません',
   'routes.form.target.inGroups.fallback':
     'フォールバックターゲットはグループ経由でルーティングされません: 他のターゲットが失敗したときに試されます',
-  'routes.form.target.fallbackShort': 'Fallback'
+  'routes.form.target.fallbackShort': 'フォールバック'
 };

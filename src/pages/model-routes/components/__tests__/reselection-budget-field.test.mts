@@ -140,7 +140,13 @@ test('a route without a budget stays collapsed until the seam is opened', async 
     // An unset or 0 budget is not a reason to reveal the seam.
     assert.ok(toggle(), 'the Advanced toggle is rendered');
     assert.equal(toggle()!.getAttribute('aria-expanded'), 'false');
-    assert.deepEqual(inputs(), []);
+    // Mounted but hidden: the fields are registered for the watches, which
+    // is how a stored budget can reveal the seam once it arrives.
+    assert.equal(inputs().length, 2);
+    assert.ok(
+      inputs().every((node) => node.closest('[style*="display: none"]')),
+      'the inputs are hidden while the seam is shut'
+    );
 
     await act(async () => toggle()!.click());
     assert.ok(toggle() === null, 'the toggle gives way to the fields');
@@ -161,6 +167,27 @@ test('a route without a budget stays collapsed until the seam is opened', async 
         (props) => props.min === 0 && props.max === 100 && props.precision === 0
       ),
       'every input is a whole number in 0..100'
+    );
+  } finally {
+    await unmount();
+  }
+});
+
+test('a stored budget arriving after mount reveals the seam', async () => {
+  // A route opened for edit fills the store after this field mounts: the
+  // watches must see the late value, which they only do for registered
+  // fields -- hence the fields stay mounted while hidden.
+  const unmount = await render({ enabled: true });
+  try {
+    assert.ok(toggle(), 'nothing stored yet: the seam is shut');
+    await act(async () => {
+      form.setFieldValue(['plugins', 'lb', 'max_reselections'], 3);
+    });
+    assert.ok(toggle() === null, 'the stored budget opened the seam');
+    assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 3);
+    assert.ok(
+      inputs().every((node) => !node.closest('[style*="display: none"]')),
+      'the inputs are shown'
     );
   } finally {
     await unmount();

@@ -19,7 +19,11 @@ import { queryModelRouteDetail } from '../apis';
 import TargetGroupsSection, {
   GroupsSummary
 } from '../components/lb-policy/target-groups-section';
-import { LB_FORM_MODE, LB_POLICY_PLUGINS } from '../config';
+import {
+  LB_DEFAULT_GROUP_NAME,
+  LB_FORM_MODE,
+  LB_POLICY_PLUGINS
+} from '../config';
 import FormContext from '../config/form-context';
 import type { FormData } from '../config/types';
 import {
@@ -44,7 +48,10 @@ const normalizeTarget = (
     model_id: target?.model_id,
     provider_id: target?.provider_id,
     overridden_model_name: target?.overridden_model_name,
-    fallback_status_codes: target?.fallback_status_codes,
+    // Explicitly null on every row the pointer does not name (formatTargets):
+    // the server patches a target by the fields present, so an omitted key
+    // would keep the stored codes -- a cancelled fallback would stay one.
+    fallback_status_codes: target?.fallback_status_codes ?? null,
     max_running_requests: target?.max_running_requests ?? null,
     groups: target?.groups
   };
@@ -240,11 +247,13 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   const formatTargets = (values: FormData) => {
     const fallbackTarget = values.fallback_target;
     // The fallback role rides on the row the pointer names, so every row
-    // starts without codes: a row that carried them when the form loaded and
-    // has since lost the tag must not keep them, or it would stay the
-    // server's fallback. normalizeTarget drops the undefined.
+    // starts with the codes cleared -- explicitly null, not omitted: the
+    // server patches a target by the fields present, so a row that carried
+    // the codes when the form loaded and has since lost the tag would
+    // otherwise keep them, and stay a second fallback next to the new one.
+    // normalizeTarget passes the null through.
     let targetList: RouteTargetFormItem[] = (values.targets || []).map(
-      (target) => ({ ...target, fallback_status_codes: undefined })
+      (target) => ({ ...target, fallback_status_codes: null })
     );
 
     if (fallbackTarget) {
@@ -417,11 +426,21 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     };
 
     const initRegisterForm = () => {
+      // Rows registered from the provider page join the `default` catch-all
+      // here. The create seeding (TargetGroupsSection) joins the rows it
+      // finds -- but child effects run first, so it found none; left alone,
+      // the seeded group would have no member and block the save.
+      const targets: FormData['targets'] = (
+        currentData?.routeTargets || []
+      ).map((target) => ({
+        ...target,
+        groups: target?.groups?.length ? target.groups : [LB_DEFAULT_GROUP_NAME]
+      }));
       form.setFieldsValue({
         ...currentData,
-        targets: currentData?.routeTargets || []
+        targets
       });
-      initDataList(currentData?.routeTargets || []);
+      initDataList(targets);
     };
 
     // --- register from provider page ---
@@ -444,6 +463,18 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
 
   const handleFinishFailed = (errorInfo: any) => {
     handleOnFinishFailed(errorInfo);
+    // The groups' rules live under `plugins`, like the policy cards' own, so
+    // the matcher above -- by name[0] and lowest sort -- opens Route By for
+    // an error that is the groups'. Theirs name `plugins.lb`; open and
+    // scroll to Target Groups for those.
+    const groupsFailed = (errorInfo?.errorFields || []).some(
+      (field: any) =>
+        field?.name?.[0] === 'plugins' && field?.name?.[1] === 'lb'
+    );
+    if (groupsFailed) {
+      updateActiveKey([TABKeysMap.LB_GROUPS]);
+      onTargetChange(TABKeysMap.LB_GROUPS);
+    }
     onFinishFailed?.(errorInfo);
   };
 

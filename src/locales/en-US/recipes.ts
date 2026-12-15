@@ -138,6 +138,7 @@ export default {
   'models.recipe.manage.noCard':
     "This recipe's model is not in the catalog, so it cannot be deployed from here.",
   'models.recipe.manage.includeEnv': 'Include deployment environment variables',
+  'models.recipe.manage.loadFailed': 'Could not load deployment recipes.',
   'models.recipe.manage.changed':
     'The configuration changed. Review the refreshed list.',
   'models.recipe.manage.platform': 'All organizations',

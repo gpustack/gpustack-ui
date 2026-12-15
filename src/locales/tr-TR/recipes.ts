@@ -143,6 +143,7 @@ export default {
   'models.recipe.manage.noCard':
     'Bu tarifin modeli katalogda yok, bu yüzden buradan dağıtılamaz.',
   'models.recipe.manage.includeEnv': 'Dağıtım ortam değişkenlerini ekle',
+  'models.recipe.manage.loadFailed': 'Dağıtım tarifleri yüklenemedi.',
   'models.recipe.manage.changed':
     'Yapılandırma değişti. Yenilenen listeyi kontrol edin.',
   'models.recipe.manage.platform': 'Tüm kuruluşlar',

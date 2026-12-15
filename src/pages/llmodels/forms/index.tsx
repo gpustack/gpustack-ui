@@ -70,7 +70,10 @@ import { normalizeLoraAdapter } from './lora-form-values';
 import PDDeploymentPreview, {
   type PDPlanReview
 } from './pd-deployment-preview';
-import PDDisaggregation, { PDEffects } from './pd-disaggregation';
+import PDDisaggregation, {
+  PDEffects,
+  type PDToggle
+} from './pd-disaggregation';
 import Performance from './performance';
 import Roles from './roles';
 import { rolesFormToPayload, syncConductorRole } from './roles/transform';
@@ -292,16 +295,14 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   };
 
   // The PD switch's action, registered by the switch while it is mounted.
-  const pdToggleRef = React.useRef<((next: boolean) => Promise<void>) | null>(
-    null
-  );
+  const pdToggleRef = React.useRef<PDToggle | null>(null);
   // Whether the switch was there to act; it is not before it first renders.
   const recipeEdited = React.useRef(false);
-  const setPDEnabled = async (next: boolean) => {
+  const setPDEnabled = async (next: boolean, isCurrent?: () => boolean) => {
     if (!pdToggleRef.current) {
       return false;
     }
-    await pdToggleRef.current(next);
+    await pdToggleRef.current(next, isCurrent);
     return true;
   };
 

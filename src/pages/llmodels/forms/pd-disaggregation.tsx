@@ -181,6 +181,11 @@ export interface PDEffects {
   modelSchedulingCleared?: boolean;
 }
 
+export type PDToggle = (
+  next: boolean,
+  isCurrent?: () => boolean
+) => Promise<void>;
+
 interface PDDisaggregationProps {
   /**
    * Which half of this block to render.
@@ -214,7 +219,7 @@ interface PDDisaggregationProps {
    * off from outside the switch, as a recipe applying a group does, takes
    * the same path as the user's click, notices and stashed fields included.
    */
-  toggleRef?: React.MutableRefObject<((next: boolean) => Promise<void>) | null>;
+  toggleRef?: React.MutableRefObject<PDToggle | null>;
   /**
    * Notices held by the parent form about configuration removed by PD.
    * They arrive as props because the body does not handle the enable action.
@@ -778,7 +783,10 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     };
   }, []);
 
-  const handleEnableChange = async (value: string) => {
+  const handleEnableChange = async (
+    value: string,
+    isCurrent?: () => boolean
+  ) => {
     const session = ++toggleSession.current;
     const next = value === PDEnableValueMap.Disaggregated;
     // The model-level cache does not survive the switch: its benefit is
@@ -798,6 +806,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
       // notification below resolves a recipe name against it.
       modes = await getPDModes();
       if (
+        (isCurrent && !isCurrent()) ||
         toggleSession.current !== session ||
         form.getFieldValue('backend') !== backend ||
         form.getFieldValue('cluster_id') !== clusterId
@@ -1365,9 +1374,10 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
    */
   if (variant === 'toggle') {
     if (toggleRef) {
-      toggleRef.current = (next: boolean) =>
+      toggleRef.current = (next, isCurrent) =>
         handleEnableChange(
-          next ? PDEnableValueMap.Disaggregated : PDEnableValueMap.Off
+          next ? PDEnableValueMap.Disaggregated : PDEnableValueMap.Off,
+          isCurrent
         );
     }
     const toggle = (

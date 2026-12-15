@@ -15,6 +15,7 @@ import {
   type TableOrder
 } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
+import { useDebounceFn } from 'ahooks';
 import {
   Button,
   Checkbox,
@@ -27,7 +28,6 @@ import {
   Tooltip,
   message
 } from 'antd';
-import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   deleteCustomRecipe,
@@ -150,6 +150,7 @@ const RecipesView: React.FC<{
       order: direction
     } = Array.isArray(order) ? order[0] || { order: null } : order;
     const next = { field: columnKey || field, order: direction };
+    cancelSearch();
     setSort(next);
     setPage(1);
     load(1, filters, next);
@@ -178,6 +179,15 @@ const RecipesView: React.FC<{
       }
       setRows(list.items || []);
       setTotal(list.pagination?.total || 0);
+    } catch (error) {
+      const detail = await readResponseError(error);
+      if (requestId !== requestRef.current) return;
+      setRows([]);
+      setTotal(0);
+      rowSelection.clearSelections();
+      message.error(
+        detail || intl.formatMessage({ id: 'models.recipe.manage.loadFailed' })
+      );
     } finally {
       if (requestId === requestRef.current) {
         setLoading(false);
@@ -186,24 +196,30 @@ const RecipesView: React.FC<{
     }
   };
 
-  const searchRef = useRef(
-    _.debounce((next: Filters) => {
+  const { run: search, cancel: cancelSearch } = useDebounceFn(
+    (next: Filters) => {
       setPage(1);
       load(1, next);
-    }, 300)
+    },
+    { wait: 300 }
   );
 
   useEffect(() => {
     load(1);
+    return () => {
+      requestRef.current += 1;
+    };
   }, []);
 
   const changeFilters = (patch: Partial<Filters>) => {
     const next = { ...filters, ...patch };
     setFilters(next);
     if ('search' in patch) {
-      searchRef.current(next);
+      requestRef.current += 1;
+      search(next);
       return;
     }
+    cancelSearch();
     setPage(1);
     load(1, next);
   };
@@ -598,6 +614,7 @@ const RecipesView: React.FC<{
           showSizeChanger: false,
           hideOnSinglePage: true,
           onChange: (next) => {
+            cancelSearch();
             setPage(next);
             load(next);
           }

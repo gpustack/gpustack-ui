@@ -140,6 +140,8 @@ export default {
     'Модели этого рецепта нет в каталоге, поэтому развернуть её отсюда нельзя.',
   'models.recipe.manage.includeEnv':
     'Добавить переменные окружения развёртывания',
+  'models.recipe.manage.loadFailed':
+    'Не удалось загрузить рецепты развертывания.',
   'models.recipe.manage.changed':
     'Конфигурация изменилась. Проверьте обновлённый список.',
   'models.recipe.manage.platform': 'Все организации',

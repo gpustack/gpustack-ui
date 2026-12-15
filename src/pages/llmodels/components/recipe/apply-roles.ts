@@ -4,7 +4,7 @@ interface RecipeGroupForm {
   getFieldValue: (name: any) => any;
   setFieldValue: (name: any, value: any) => void;
   // The form's own PD switch; false when it is not there to act.
-  setPDEnabled?: (next: boolean) => Promise<boolean>;
+  setPDEnabled?: (next: boolean, isCurrent?: () => boolean) => Promise<boolean>;
 }
 
 const isGroup = (fields: Record<string, any>) => !!fields.roles?.length;
@@ -21,12 +21,13 @@ const pdOn = (form: RecipeGroupForm) =>
  */
 export const leaveRecipeGroup = async (
   form: RecipeGroupForm,
-  fields: Record<string, any>
+  fields: Record<string, any>,
+  isCurrent: () => boolean = () => true
 ) => {
   if (isGroup(fields) || !pdOn(form)) {
     return;
   }
-  if (!(await form.setPDEnabled?.(false))) {
+  if (!(await form.setPDEnabled?.(false, isCurrent)) && isCurrent()) {
     form.setFieldValue('roles', null);
     form.setFieldValue('disaggregation', null);
   }
@@ -41,7 +42,8 @@ export const leaveRecipeGroup = async (
  */
 export const enterRecipeGroup = async (
   form: RecipeGroupForm,
-  fields: Record<string, any>
+  fields: Record<string, any>,
+  isCurrent: () => boolean = () => true
 ) => {
   if (!isGroup(fields)) {
     return;
@@ -51,5 +53,5 @@ export const enterRecipeGroup = async (
   // Let the form re-render with the configuration's backend first: the
   // switch acts on the backend and cluster it last rendered with.
   await new Promise((resolve) => setTimeout(resolve, 0));
-  await form.setPDEnabled?.(true);
+  if (isCurrent()) await form.setPDEnabled?.(true, isCurrent);
 };

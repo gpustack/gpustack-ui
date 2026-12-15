@@ -111,7 +111,7 @@ const RecipeEntry: React.FC<{
       setFieldValue: form.setFieldValue,
       setPDEnabled
     };
-    await leaveRecipeGroup(group, rendered.fields || {});
+    await leaveRecipeGroup(group, rendered.fields || {}, current);
     if (!current()) return false;
     const option = flatBackendOptions?.find(
       (item) => item.value === rendered.backend
@@ -151,7 +151,8 @@ const RecipeEntry: React.FC<{
       fields.speculative_config || { enabled: false }
     );
     setImageModePicked?.(!!image_name);
-    await enterRecipeGroup(group, rendered.fields || {});
+    await enterRecipeGroup(group, rendered.fields || {}, current);
+    if (!current()) return false;
     onValuesChange?.({}, form.getFieldsValue());
     return current();
   };
@@ -304,10 +305,10 @@ const RecipeEntry: React.FC<{
     variant,
     adjusted
   }: RecipeApplied) => {
-    setOpen(false);
     markApplied();
     applyRef.current += 1;
     if (!(await applyRendered(rendered))) return;
+    setOpen(false);
     const value = optionKey(recipeId, variant.name);
     setState((current) => ({
       ...current,

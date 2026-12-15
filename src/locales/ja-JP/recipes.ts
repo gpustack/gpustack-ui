@@ -140,6 +140,7 @@ export default {
   'models.recipe.manage.noCard':
     'このレシピのモデルはカタログにないため、ここからはデプロイできません。',
   'models.recipe.manage.includeEnv': 'デプロイの環境変数を取り込む',
+  'models.recipe.manage.loadFailed': 'デプロイレシピを読み込めませんでした。',
   'models.recipe.manage.changed':
     '構成が変更されました。更新された一覧を確認してください。',
   'models.recipe.manage.platform': 'すべての組織',

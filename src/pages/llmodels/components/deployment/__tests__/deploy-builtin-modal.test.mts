@@ -27,6 +27,7 @@ let getBackendOptions = async (_params: {
 let appliedBackendOptions: any[];
 let getCatalogSpecs = async (_params: any) => ({ items: clone(specs) });
 const evaluated = mock.fn(clone);
+let leaveGroup = async () => {};
 
 // The drawer deploys a card through its recipe: a spec stands for the
 // configuration picked on the cluster, rendered as the server would.
@@ -121,7 +122,7 @@ mock.module(new URL('../../recipe/pick-default.ts', import.meta.url).href, {
 mock.module(new URL('../../recipe/apply-roles.ts', import.meta.url).href, {
   namedExports: {
     enterRecipeGroup: async () => {},
-    leaveRecipeGroup: async () => {}
+    leaveRecipeGroup: () => leaveGroup()
   }
 });
 mock.module(new URL('../../recipe/recipe-picker.tsx', import.meta.url).href, {
@@ -566,6 +567,39 @@ test('rapid cluster changes discard old catalog specs and backend defaults', asy
       '--max-model-len=4096'
     ]);
   } finally {
+    resetCatalogRequests();
+    await act(async () => root.unmount());
+  }
+});
+
+test('a cluster switch during PD teardown cannot apply the old configuration', async () => {
+  store = { replicas: 1 };
+  autoSeedCluster = 1;
+  const pending = deferred<void>();
+  const started = deferred<void>();
+  leaveGroup = async () => {
+    started.resolve();
+    await pending.promise;
+  };
+  getCatalogSpecs = async ({ cluster_id }) => ({
+    items: [
+      cluster_id === 1 ? { ...specB, huggingface_repo_id: 'org/stale' } : specB
+    ]
+  });
+  evaluated.mock.resetCalls();
+  const { root } = await renderCatalog(empty);
+  try {
+    await started.promise;
+    assert.equal(footerProps.okBtnProps.disabled, true);
+    leaveGroup = async () => {};
+    await act(async () => selectCluster(2));
+    await act(async () => pending.resolve());
+    assert.equal(store.cluster_id, 2);
+    assert.equal(store.huggingface_repo_id, 'org/model-B');
+    assert.equal(evaluated.mock.callCount(), 1);
+  } finally {
+    leaveGroup = async () => {};
+    pending.resolve();
     resetCatalogRequests();
     await act(async () => root.unmount());
   }

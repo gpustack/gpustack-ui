@@ -56,7 +56,9 @@ const {
   didInitialStateProbe,
   hasGpuInstanceServiceEnabled,
   markInitialStateProbed,
+  probeAccessFlags,
   probeHasKubernetesCluster,
+  probeHasResourceEvents,
   refreshGpuServiceClusterAccess,
   resetAccessProbes
 } = await import('../access-probes.ts');
@@ -206,28 +208,63 @@ test('stale out-of-order cluster probe does not overwrite a newer probe result',
       }
     ]
   });
-  await firstProbe;
+  const staleResult = await firstProbe;
+  assert.equal(staleResult, undefined);
   assert.equal(getAtomStorage(hasGpuServiceClusterAtom), false);
 });
 
+test('probeAccessFlags omits stale probe results instead of returning obsolete flags', async () => {
+  let resolveCluster!: (value: { items: any[] }) => void;
+  let clusterCalls = 0;
+  clusterResponse = () => {
+    clusterCalls++;
+    if (clusterCalls === 1) {
+      return new Promise((resolve) => {
+        resolveCluster = resolve;
+      });
+    }
+    return Promise.resolve({
+      items: [{ id: 1, provider: 'Kubernetes', k8s_options: {} }]
+    });
+  };
+  resourceEventsResponse = async () => ({ pagination: { total: 1 } });
+
+  const initialProbe = probeAccessFlags();
+  await refreshGpuServiceClusterAccess();
+  resolveCluster({ items: [] });
+
+  const flags = await initialProbe;
+  assert.deepEqual(flags, { hasResourceEvents: true });
+  assert.equal('hasKubernetesCluster' in flags, false);
+});
+
 test('resetAccessProbes clears probe flags, session cache, and invalidates in-flight probes', async () => {
-  let resolveInFlight!: (value: { items: any[] }) => void;
+  let resolveClusterInFlight!: (value: { items: any[] }) => void;
+  let resolveEventsInFlight!: (value: {
+    pagination: { total: number };
+  }) => void;
   clusterResponse = () =>
     new Promise((resolve) => {
-      resolveInFlight = resolve;
+      resolveClusterInFlight = resolve;
+    });
+  resourceEventsResponse = () =>
+    new Promise((resolve) => {
+      resolveEventsInFlight = resolve;
     });
 
   markInitialStateProbed();
   assert.equal(didInitialStateProbe(), true);
 
-  const inFlight = probeHasKubernetesCluster();
+  const inFlightCluster = probeHasKubernetesCluster();
+  const inFlightEvents = probeHasResourceEvents();
   resetAccessProbes();
 
   assert.equal(didInitialStateProbe(), false);
   assert.equal(sessionStore.get('hasKubernetesCluster'), undefined);
+  assert.equal(sessionStore.get('hasResourceEvents'), undefined);
   assert.equal(getAtomStorage(hasGpuServiceClusterAtom), false);
 
-  resolveInFlight({
+  resolveClusterInFlight({
     items: [
       {
         id: 1,
@@ -236,6 +273,11 @@ test('resetAccessProbes clears probe flags, session cache, and invalidates in-fl
       }
     ]
   });
-  await inFlight;
+  resolveEventsInFlight({ pagination: { total: 3 } });
+
+  assert.equal(await inFlightCluster, undefined);
+  assert.equal(await inFlightEvents, undefined);
+  assert.equal(sessionStore.get('hasKubernetesCluster'), undefined);
+  assert.equal(sessionStore.get('hasResourceEvents'), undefined);
   assert.equal(getAtomStorage(hasGpuServiceClusterAtom), false);
 });

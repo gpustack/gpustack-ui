@@ -40,9 +40,10 @@ export const hasGpuInstanceServiceEnabled = (
   );
 };
 
-// Monotonic counter so an older in-flight cluster probe cannot overwrite a
-// newer probe's result (e.g. rapid cluster create/edit/delete or logout).
+// Monotonic counters so an older in-flight probe cannot overwrite a newer
+// probe's result or repopulate session state after logout.
 let clusterProbeSeq = 0;
+let resourceEventsProbeSeq = 0;
 
 // Probes the caller's cluster list once so access predicates can gate
 // GPU Service (Kubernetes-only). Cheap (one list request) and never
@@ -70,7 +71,7 @@ export const probeHasKubernetesCluster = async (): Promise<
     );
     const hasGpuService = items.some(hasGpuInstanceServiceEnabled);
     if (seq !== clusterProbeSeq) {
-      return value;
+      return undefined;
     }
     // nsSession swallows write errors (Safari private mode); the access
     // predicate already handles a missing value as "unknown".
@@ -81,6 +82,10 @@ export const probeHasKubernetesCluster = async (): Promise<
     console.error('probeHasKubernetesCluster error', error);
     if (seq === clusterProbeSeq) {
       nsSession.remove(HAS_K8S_CLUSTER_KEY);
+      // Intentionally preserve `hasGpuServiceClusterAtom`: on initial boot it
+      // already defaults to `false`, while on a later refresh a transient
+      // network error during an unrelated cluster edit should not hide a
+      // working GPU Service menu.
     }
     return undefined;
   }
@@ -99,6 +104,7 @@ const HAS_RESOURCE_EVENTS_KEY = 'hasResourceEvents';
 export const probeHasResourceEvents = async (): Promise<
   boolean | undefined
 > => {
+  const seq = ++resourceEventsProbeSeq;
   try {
     // No date range = "ever"; scope is clamped to the caller server-side.
     const res = await queryResourceEvents(
@@ -107,13 +113,18 @@ export const probeHasResourceEvents = async (): Promise<
         skipErrorHandler: true
       }
     );
+    if (seq !== resourceEventsProbeSeq) {
+      return undefined;
+    }
     const value = (res?.pagination?.total ?? 0) > 0;
     // nsSession swallows write errors; predicate treats missing as unknown.
     nsSession.set(HAS_RESOURCE_EVENTS_KEY, JSON.stringify(value));
     return value;
   } catch (error) {
     console.error('probeHasResourceEvents error', error);
-    nsSession.remove(HAS_RESOURCE_EVENTS_KEY);
+    if (seq === resourceEventsProbeSeq) {
+      nsSession.remove(HAS_RESOURCE_EVENTS_KEY);
+    }
     return undefined;
   }
 };
@@ -132,7 +143,17 @@ export const probeAccessFlags = async (): Promise<{
     probeHasKubernetesCluster(),
     probeHasResourceEvents()
   ]);
-  return { hasKubernetesCluster, hasResourceEvents };
+  const flags: {
+    hasKubernetesCluster?: boolean;
+    hasResourceEvents?: boolean;
+  } = {};
+  if (hasKubernetesCluster !== undefined) {
+    flags.hasKubernetesCluster = hasKubernetesCluster;
+  }
+  if (hasResourceEvents !== undefined) {
+    flags.hasResourceEvents = hasResourceEvents;
+  }
+  return flags;
 };
 
 // Module-scoped marker for "did `getInitialState` actually run the access
@@ -156,6 +177,7 @@ export const didInitialStateProbe = () => initialStateDidProbe;
 
 export const resetAccessProbes = () => {
   clusterProbeSeq++;
+  resourceEventsProbeSeq++;
   initialStateDidProbe = false;
   nsSession.remove(HAS_K8S_CLUSTER_KEY);
   nsSession.remove(HAS_RESOURCE_EVENTS_KEY);

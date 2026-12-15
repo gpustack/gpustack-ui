@@ -81,6 +81,7 @@ export const buildLoadSweepOption = (
     latencyThreshold
   ]);
   const firstBreach = sloBreachOnset(points);
+  const throughputMax = linearMax(points.map((p) => p.tps));
 
   // Anchor labels close to the edges inward so they clear the y-axis ticks.
   const edgeAlign = (index: number, margin: number) => {
@@ -178,7 +179,7 @@ export const buildLoadSweepOption = (
       {
         type: 'value',
         min: 0,
-        max: linearMax(points.map((p) => p.tps)),
+        max: throughputMax,
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: C.text, formatter: (v: number) => fmtTps(v) },
@@ -271,7 +272,13 @@ export const buildLoadSweepOption = (
         symbolSize: 6,
         // ECharts otherwise drops markers (including Peak) with skipped ticks.
         showAllSymbol: true,
-        labelLayout: { hideOverlap: true },
+        // A larger capacity symbol can otherwise hide the peak on a plateau.
+        labelLayout: ({ dataIndex }: { dataIndex?: number }) => {
+          const point = dataIndex == null ? undefined : points[dataIndex];
+          return {
+            hideOverlap: !!point && !point.isPeak && !isSloCapacityPoint(point)
+          };
+        },
         markArea: markAreas,
         markLine:
           selectedId != null && points.some((point) => point.id === selectedId)
@@ -321,6 +328,9 @@ export const buildLoadSweepOption = (
           ]
             .filter(Boolean)
             .join(' · ');
+          // Put capacity below a near-flat peak, with isolated statuses one
+          // row farther down. Near the baseline keep all text above the axis.
+          const above = p.isPeak || (p.tps ?? 0) < (throughputMax ?? 1) / 4;
           return {
             value: p.tps,
             symbol,
@@ -337,10 +347,8 @@ export const buildLoadSweepOption = (
             label: {
               show: !!label,
               formatter: label,
-              // Keep Peak above the rising line and zero-throughput labels
-              // above the x-axis.
-              position: 'top',
-              distance: 10,
+              position: above ? 'top' : 'bottom',
+              distance: above || isSloCapacityPoint(p) ? 10 : 30,
               align: edgeAlign(i, 0.25),
               padding: [0, 10],
               color: isSloCapacityPoint(p) ? '#b8860b' : color,

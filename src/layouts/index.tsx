@@ -1,3 +1,4 @@
+import { hasGpuServiceClusterAtom } from '@/atoms/clusters';
 import { routeCacheAtom, setRouteCache } from '@/atoms/route-cache';
 import { userAtom } from '@/atoms/user';
 import { getCoreUIProviderProps } from '@/components/core-ui-provider-props';
@@ -64,6 +65,24 @@ type NewRoute = IRoute & {
 
 const loginPath = DEFAULT_ENTER_PAGE.login;
 
+const GPU_SERVICE_MENU_KEY = 'gpuService';
+const GPU_SERVICE_MENU_PATH = '/gpu-service';
+
+export const filterMenuDataByGpuService = <
+  T extends { key?: string; path?: string }
+>(
+  menuData: T[] | undefined,
+  hasGpuServiceCluster: boolean
+): T[] | undefined => {
+  if (hasGpuServiceCluster || !Array.isArray(menuData)) {
+    return menuData;
+  }
+  return menuData.filter(
+    (item) =>
+      item?.key !== GPU_SERVICE_MENU_KEY && item?.path !== GPU_SERVICE_MENU_PATH
+  );
+};
+
 // Filter out the routes that need to be displayed, where filterFn indicates the levels that should not be shown
 const filterRoutes = (
   routes: IRoute[],
@@ -119,6 +138,7 @@ export default (props: any) => {
   const { themeData, setUserSettings, userSettings } = useUserSettings();
   const [userInfo] = useAtom(userAtom);
   const [routeCache] = useAtom(routeCacheAtom);
+  const [hasGpuServiceCluster] = useAtom(hasGpuServiceClusterAtom);
   const location = useLocation();
   const navigate = useNavigate();
   const intl = useIntl();
@@ -257,7 +277,11 @@ export default (props: any) => {
   };
 
   const menuContentRender = (menuProps: any, defaultDom: React.ReactNode) => {
-    return <SiderMenu {...menuProps}></SiderMenu>;
+    const menuData = filterMenuDataByGpuService(
+      menuProps?.menuData,
+      hasGpuServiceCluster
+    );
+    return <SiderMenu {...menuProps} menuData={menuData}></SiderMenu>;
   };
 
   const onPageChange = async (route: any) => {

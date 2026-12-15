@@ -1,6 +1,7 @@
 import { systemConfigAtom } from '@/atoms/system';
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
+import { refreshGpuServiceClusterAccess } from '@/utils/access-probes';
 import { ColumnWrapper } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { useAtom } from 'jotai';
@@ -331,6 +332,7 @@ const ClusterCreate: React.FC<{
       }
       throw error;
     }
+    refreshGpuServiceClusterAccess();
     const info = await queryClusterToken({ id: res.id });
     setSubmitLoading(false);
     setRegistrationInfo({

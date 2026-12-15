@@ -113,13 +113,14 @@ export default {
     'Narrow the candidate targets per request before policy plugins apply. The first group whose conditions all match wins and keeps only the targets that list its name. A new route starts with a default group, kept last as the catch-all for requests no other group matched.',
   'routes.lb.groups.add': 'Add group',
   'routes.lb.groups.remove': 'Remove group',
+  'routes.lb.groups.moveToEnd': 'Move to end',
   'routes.lb.groups.unnamed': '(unnamed)',
   'routes.lb.groups.default.tips':
     "The default group has no conditions: it takes every request no other group matched. It cannot be edited, only removed; pick the targets that belong to it in each target's Groups.",
   'routes.lb.groups.default.reserved':
     'The name "default" is reserved for the catch-all group the section starts with; choose another name.',
   'routes.lb.groups.catchAllNotLast':
-    'A group without conditions matches every request and shadows the groups after it. Only the last group may have none; add a condition to this one.',
+    'A group without conditions matches every request and shadows the groups after it. Only the last group may have none; add a condition to this one, or move it to the end.',
   'routes.lb.groups.noMembersRequired':
     'Group "{name}" has no target. Pick the targets that belong to it in each target\'s Groups, or remove the group: a group no target belongs to is not kept.',
   'routes.lb.groups.byModel': 'Group by model name',

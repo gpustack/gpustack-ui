@@ -4,7 +4,8 @@ import {
   ExclamationCircleFilled,
   PlusOutlined,
   QuestionCircleOutlined,
-  ThunderboltOutlined
+  ThunderboltOutlined,
+  VerticalAlignBottomOutlined
 } from '@ant-design/icons';
 import { ScrollerModal } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -32,7 +33,7 @@ import type {
   LbGroupFormItem,
   LbGroupHeaderFormItem
 } from '../../config/types';
-import { isFallbackTarget } from '../../utils/fallback-target';
+import { findFallbackRow } from '../../utils/fallback-target';
 import {
   emptyGroupRow,
   findGroupWithoutMembers,
@@ -357,6 +358,17 @@ const TargetGroupsSection = ({
     }
   };
 
+  // Move a row to last place, where a group without conditions belongs
+  // under first-match. Nothing else moves: the order of the others is the
+  // user's, and this is the one reorder the list needs.
+  const moveToEnd = (index: number) => {
+    const row = groups[index];
+    if (!row || index === groups.length - 1) {
+      return;
+    }
+    updateGroups([...groups.filter((_group, i) => i !== index), row]);
+  };
+
   const updateGroup = (index: number, next: LbGroupFormItem) =>
     updateGroups(groups.map((group, i) => (i === index ? next : group)));
 
@@ -420,20 +432,10 @@ const TargetGroupsSection = ({
       return;
     }
     // A row without conditions is the catch-all and shadows every group
-    // after it, so it is only valid in last place. A new row lands first,
-    // an edited row stays where it is: the list rule (validateGroups) is
-    // the same check for rows already in the list, such as the ones "By
-    // model name" creates.
-    const willBeLast =
-      editor.index == null
-        ? groups.length === 0
-        : editor.index === groups.length - 1;
-    if (!willBeLast && isCatchAllGroup(draft)) {
-      setEditorError(
-        intl.formatMessage({ id: 'routes.lb.groups.catchAllNotLast' })
-      );
-      return;
-    }
+    // after it, so it is only valid in last place. That is the list's rule
+    // (validateGroups), not the editor's: the list marks the row, refuses
+    // the save with a message, and offers the move to last -- checked here,
+    // the editor could only refuse, with a remedy it cannot offer.
     if (editor.index == null) {
       insertGroups([draft]);
     } else {
@@ -445,6 +447,9 @@ const TargetGroupsSection = ({
   const addLabel = intl.formatMessage({ id: 'routes.lb.groups.add' });
   const editTitle = intl.formatMessage({ id: 'routes.lb.groups.editTitle' });
   const removeTitle = intl.formatMessage({ id: 'routes.lb.groups.remove' });
+  const moveToEndTitle = intl.formatMessage({
+    id: 'routes.lb.groups.moveToEnd'
+  });
 
   const headerLabel = intl.formatMessage({ id: 'routes.lb.groups.header' });
   const lengthLabel = intl.formatMessage({ id: 'routes.lb.groups.length' });
@@ -467,8 +472,22 @@ const TargetGroupsSection = ({
   // memberships the gateway ignores. They stay in the store for when the
   // role moves on, so they are filtered out wherever membership counts --
   // the members column here and the list rule's orphan check.
+  //
+  // The row is found with findFallbackRow, not isFallbackTarget alone: a
+  // pointer with neither id nor rowKey (a row registered from the provider
+  // page before it got one, a route loaded from older data) is named by its
+  // source only, and the identity check would leave it counted as a member
+  // -- a group whose one member is the fallback would pass here and be
+  // dropped by the gateway.
+  const fallbackRow = findFallbackRow(fallbackTarget, targets);
   const isRouted = (target: FormData['targets'][number]) =>
-    !isFallbackTarget(fallbackTarget, target);
+    target !== fallbackRow;
+  // The same filter over another copy of the list (the store's), where the
+  // watched row's identity does not carry: find the row in that list.
+  const routedOf = (list: FormData['targets']) => {
+    const row = findFallbackRow(fallbackTarget, list);
+    return list.filter((target) => target !== row);
+  };
 
   // Members of each group by target display label: the resolved model name
   // where there is one, the row number otherwise.
@@ -669,7 +688,7 @@ const TargetGroupsSection = ({
     {
       title: '',
       key: 'actions',
-      width: 72,
+      width: 96,
       render: (_, row) => {
         // The catch-all has no conditions to edit; only its membership
         // is, from the targets.
@@ -689,6 +708,21 @@ const TargetGroupsSection = ({
                 onClick={() => openEdit(row.index)}
               />
             )}
+            {/* The way out of the catch-all rule for a row that was stored
+                ahead of others (a route configured through the API): move
+                it last, where a group without conditions belongs. Available
+                on the read-only catch-all too -- its place is not a
+                condition. */}
+            <Button
+              type="text"
+              size="small"
+              className={styles.cellAction}
+              aria-label={`${moveToEndTitle} ${row.group.name}`}
+              title={moveToEndTitle}
+              icon={<VerticalAlignBottomOutlined />}
+              disabled={row.index === groups.length - 1}
+              onClick={() => moveToEnd(row.index)}
+            />
             <Button
               type="text"
               size="small"
@@ -734,9 +768,7 @@ const TargetGroupsSection = ({
               // would be saved only to be dropped. The message names the
               // remedy (remove the group), so this blocks with a way out
               // rather than silently discarding.
-              const routed = (form.getFieldValue('targets') || []).filter(
-                isRouted
-              );
+              const routed = routedOf(form.getFieldValue('targets') || []);
               const orphan = findGroupWithoutMembers(value, routed);
               return orphan
                 ? Promise.reject(

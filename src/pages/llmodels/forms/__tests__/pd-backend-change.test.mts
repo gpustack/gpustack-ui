@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
 import { act, createElement, forwardRef, Fragment, useContext } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { LoraOptionGroup } from '../../services/use-query-lora-list';
 
 const passChildren = ({ children }: any) =>
   createElement(Fragment, null, children);
@@ -13,6 +14,7 @@ const InputField = ({ value }: any) =>
   createElement('span', null, String(value ?? ''));
 let addAdapter: () => void;
 let adapterRows: any[];
+let adapterOptions: LoraOptionGroup[] = [];
 let mountAdvanced = true;
 const modes = [
   { name: 'vllm-nixl', backends: ['vLLM'], display_name: 'vLLM + NIXL' },
@@ -208,7 +210,7 @@ mock.module(new URL('../lora-list-item.tsx', import.meta.url).href, {
 });
 mock.module(
   new URL('../../services/use-query-lora-list.ts', import.meta.url).href,
-  { defaultExport: () => ({ dataList: [], fetchData() {} }) }
+  { defaultExport: () => ({ dataList: adapterOptions, fetchData() {} }) }
 );
 const { default: ModelLoraList } = await import('../model-lora-list');
 mock.module(new URL('../advance-config.tsx', import.meta.url).href, {
@@ -230,6 +232,7 @@ for (const path of [
   mock.module(new URL(path, import.meta.url).href, { defaultExport: empty });
 }
 const { default: DataForm } = await import('../index.tsx');
+const { normalizeLoraAdapter } = await import('../lora-form-values');
 
 const renderForm = async (
   savedRoles = false,
@@ -240,6 +243,7 @@ const renderForm = async (
   const root = createRoot(dom.window.document.getElementById('root')!);
   const ref: any = { current: null };
   const evaluated: any[] = [];
+  const changed = mock.fn();
   const submitted = mock.fn((values: any) =>
     JSON.parse(JSON.stringify(values))
   );
@@ -266,6 +270,7 @@ const renderForm = async (
         isGGUF: false,
         clusterList: [],
         onOk: submitted,
+        onValuesChange: changed,
         onBackendChange() {
           const values = ref.current.form.getFieldsValue(true);
           evaluated.push(rolesFormToPayload(values.roles, values));
@@ -305,7 +310,7 @@ const renderForm = async (
     });
     return submitted.mock.calls.at(-1)?.result;
   };
-  return { root, ref, evaluated, toggle, changeBackend, submit };
+  return { root, ref, evaluated, changed, toggle, changeBackend, submit };
 };
 
 for (const savedRoles of [false, true]) {
@@ -552,6 +557,126 @@ const loraList = [
   }
 ];
 const loraNotice = 'models.form.pd.lora.cleared';
+
+const apiAdapterFields = {
+  huggingface_filename: null,
+  model_scope_file_path: null,
+  local_path: null,
+  path: null,
+  model_file_id: null
+};
+const hfAdapter = { ...loraList[0], huggingface_filename: 'hf/adapter.bin' };
+const msAdapter = {
+  source: 'model_scope',
+  lora_name: 'ms',
+  lora_repo_name: 'org/ms',
+  model_scope_file_path: 'ms/adapter.bin'
+};
+
+test('healthy API LoRA entries keep their identity and values on mount', async () => {
+  const adapters = [
+    { ...apiAdapterFields, ...hfAdapter },
+    { ...apiAdapterFields, ...msAdapter, local_path: undefined },
+    {
+      ...apiAdapterFields,
+      source: 'local_path',
+      lora_name: 'local',
+      lora_repo_name: '/models/local',
+      local_path: '/models/local'
+    }
+  ];
+  const { root, ref, changed } = await renderForm(
+    false,
+    adapters,
+    'vLLM',
+    '/models/base'
+  );
+  try {
+    assert.deepEqual(ref.current.form.getFieldValue('lora_list'), adapters);
+    for (const adapter of adapters) {
+      assert.equal(normalizeLoraAdapter(adapter, '/models/base'), adapter);
+    }
+    assert.equal(changed.mock.callCount(), 0);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('accepted LoRA source aliases keep selected files through mount, rename and save', async () => {
+  const fallback = {
+    ...hfAdapter,
+    lora_name: 'fallback',
+    lora_repo_name: 'org/fallback'
+  };
+  const unknown = {
+    source: 'othersource',
+    lora_name: 'unknown',
+    lora_repo_name: 'org/unknown',
+    huggingface_filename: 'unknown/hf.bin',
+    model_scope_file_path: 'unknown/ms.bin',
+    local_path: '/models/unknown'
+  };
+  const adapters = [
+    { ...apiAdapterFields, ...hfAdapter, source: 'HuggingFace' },
+    { ...apiAdapterFields, ...fallback, source: '' },
+    { ...apiAdapterFields, ...msAdapter, source: 'Model_Scope' },
+    { ...unknown, source: 'OtherSource' }
+  ];
+  adapterOptions = [
+    {
+      label: 'Local',
+      value: 'local_path',
+      isParent: true,
+      children: [
+        {
+          label: 'org/adapter',
+          value: 'org/adapter',
+          source: 'huggingface',
+          isParent: false
+        }
+      ]
+    }
+  ];
+  const { root, ref, changed, submit } = await renderForm(
+    false,
+    adapters,
+    'vLLM',
+    '/models/base'
+  );
+  try {
+    assert.deepEqual(ref.current.form.getFieldValue('lora_list'), adapters);
+    assert.deepEqual(adapterRows[0].item.value, ['local_path', 'org/adapter']);
+    assert.equal(adapterRows[0].item.source, 'huggingface');
+    assert.deepEqual(adapterRows[1].item.value, [
+      'huggingface',
+      'org/fallback'
+    ]);
+    assert.deepEqual((await submit()).lora_list, adapters);
+
+    await act(async () =>
+      adapterRows[0].onChange({ value: ['huggingface', 'org/adapter'] })
+    );
+    for (const lora_name of ['renamed', 'adapter']) {
+      await act(async () => adapterRows[0].onChange({ lora_name }));
+      assert.equal(
+        changed.mock.calls.at(-1)?.arguments[0].lora_list[0].lora_name,
+        lora_name
+      );
+    }
+    const formAdapters = ref.current.form.getFieldValue('lora_list');
+    assert.deepEqual(formAdapters, [hfAdapter, fallback, msAdapter, unknown]);
+    assert.deepEqual((await submit()).lora_list, formAdapters);
+
+    await act(async () => adapterRows[0].onChange({ source: 'model_scope' }));
+    assert.deepEqual(ref.current.form.getFieldValue('lora_list')[0], {
+      ...loraList[0],
+      source: 'model_scope'
+    });
+  } finally {
+    adapterOptions = [];
+    await act(async () => root.unmount());
+  }
+});
 
 test('local LoRA selections submit independent paths and keep cached repo sources', async () => {
   const { root, submit } = await renderForm(false, [], 'vLLM', '/models/base');

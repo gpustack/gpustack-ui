@@ -52,16 +52,7 @@ export interface ListItem {
   enable_model_route?: boolean;
   replicas: number;
   s3Address: string;
-  lora_list: Array<{
-    huggingface_filename: string;
-    local_path: string;
-    lora_name: string;
-    lora_repo_name: string;
-    model_file_id: string;
-    model_scope_file_path: string;
-    path: string;
-    source: string;
-  }>;
+  lora_list: LoraListItem[] | null;
   owner_principal_id?: number;
   name: string;
   description: string;
@@ -522,13 +513,13 @@ export type SourceType =
 
 export interface LoraListItem {
   lora_name: string;
-  lora_repo_name?: string;
-  source: 'huggingface' | 'model_scope' | 'local_path';
-  huggingface_filename?: string;
-  model_scope_file_path?: string;
-  local_path?: string;
-  path?: string;
-  model_file_id?: number;
+  lora_repo_name?: string | null;
+  source?: string;
+  huggingface_filename?: string | null;
+  model_scope_file_path?: string | null;
+  local_path?: string | null;
+  path?: string | null;
+  model_file_id?: number | null;
 }
 export type RuntimeChoice = {
   image_name: string | null;
@@ -566,7 +557,7 @@ export interface FormData {
   s3_address: string;
   ollama_library_model_name: string;
   distributed_inference_across_workers?: boolean;
-  lora_list: LoraListItem[];
+  lora_list: LoraListItem[] | null;
   local_path?: string;
   model_scope_model_id?: string;
   model_scope_file_path?: string;

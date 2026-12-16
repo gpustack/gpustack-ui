@@ -81,6 +81,19 @@ mock.module(
 );
 mock.module(new URL('../../config/index.ts', import.meta.url).href, {
   namedExports: {
+    InstanceStatusMap: {
+      Initializing: 'initializing',
+      Starting: 'starting',
+      Pending: 'pending',
+      Running: 'running',
+      Scheduled: 'scheduled',
+      Error: 'error',
+      Downloading: 'downloading',
+      Unknown: 'unknown',
+      Analyzing: 'analyzing',
+      Unreachable: 'unreachable'
+    },
+    InstanceStatusMapValue: {},
     isModelServable: () => true,
     isPDModel: (record: any) => !!record.roles?.length,
     isRestartInFlight: () => false,
@@ -88,7 +101,11 @@ mock.module(new URL('../../config/index.ts', import.meta.url).href, {
     modelReplicaCounts: (record: any) => ({ ready: 1, total: record.replicas }),
     ModelStateLabelMap: {},
     ModelStateMap: {},
-    ModelStateValueMap: { Running: 'running', Pending: 'pending' },
+    ModelStateValueMap: {
+      Running: 'running',
+      Pending: 'pending',
+      Error: 'error'
+    },
     MyModelsStatusLabelMap: {},
     MyModelsStatusValueMap: { Stopped: 'stopped' }
   }

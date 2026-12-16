@@ -1,12 +1,38 @@
 import type { BackendVersionDefinition } from '@/pages/backends/config/types';
 import type { PDDeploymentResolution } from '../apis/pd-deployments';
 
+export interface ExtendedKVCacheConfig {
+  enabled: boolean;
+  mode?: 'local' | 'shared' | null;
+  cache_service_id?: number | null;
+  chunk_size?: number | null;
+  ram_ratio?: number | null;
+  ram_size?: number | null;
+}
+
+export interface SpeculativeConfig {
+  enabled: boolean;
+  algorithm?: string | null;
+  draft_model?: string | null;
+  num_draft_tokens?: number | null;
+  ngram_min_match_length?: number | null;
+  ngram_max_match_length?: number | null;
+}
+
 export interface ListItem {
   pd_revision_status?: PDRevisionStatus | null;
   pd_running_plan?: PDPlanSummary | null;
   revision_history_limit?: number;
   source: string;
   backend: string;
+  backend_parameters?: string[] | null;
+  placement_strategy?: string | null;
+  restart_on_error?: boolean | null;
+  env?: Record<string, string> | null;
+  cpu_offloading?: boolean | null;
+  distributed_inference_across_workers?: boolean | null;
+  extended_kv_cache?: ExtendedKVCacheConfig | null;
+  speculative_config?: SpeculativeConfig | null;
   categories?: string[];
   reranker: boolean;
   image_only?: boolean;
@@ -55,11 +81,12 @@ export interface ListItem {
   native_anthropic_api?: boolean;
   generic_proxy?: boolean;
   gpu_selector?: {
-    gpu_ids: string[];
-    gpus_per_replica?: number;
-  };
+    gpu_ids?: string[] | null;
+    gpus_per_replica?: number | null;
+    label_selector?: Record<string, string> | null;
+  } | null;
   gpu_type_selector?: GPUTypeSelector | null;
-  worker_selector?: object;
+  worker_selector?: Record<string, string> | null;
   // The schedule owns the live target while enabled. Pause and resume leave
   // its configuration unchanged; paused deployments always target zero.
   scaling_schedule?: ScalingSchedule | null;
@@ -134,6 +161,7 @@ export interface RoleSpec {
   gpu_selector?: {
     gpu_ids?: string[] | null;
     gpus_per_replica?: number | null;
+    label_selector?: Record<string, string> | null;
   } | null;
   worker_selector?: Record<string, any> | null;
   // The only entry point for a heterogeneous group, and the precondition for

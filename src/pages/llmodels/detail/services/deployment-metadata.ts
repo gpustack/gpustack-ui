@@ -15,7 +15,17 @@ export interface CacheBinding {
 }
 export interface DeploymentMetadata extends HeaderMetadata {
   cacheServices: Record<number, { name: string; provider: string | null }>;
+  gpuTypeDisplayNames?: Record<string, string>;
 }
+
+const deploymentGPUTypeNames = (model: ListItem): string[] => [
+  ...new Set(
+    [
+      model.gpu_type_selector?.type,
+      ...(model.roles || []).map((role) => role.gpu_type_selector?.type)
+    ].filter((name): name is string => Boolean(name))
+  )
+];
 
 export const deploymentCacheBindings = (model: ListItem): CacheBinding[] => {
   const root = (model as ListItem & { extended_kv_cache?: CacheConfiguration })
@@ -54,7 +64,8 @@ export const queryDeploymentMetadata = async (
       )
     )
   ];
-  const [header, services] = await Promise.all([
+  const gpuTypes = deploymentGPUTypeNames(model);
+  const [header, services, instanceTypesResult] = await Promise.all([
     queryHeaderMetadata(model, signal),
     Promise.allSettled(
       ids.map((id) =>
@@ -69,7 +80,22 @@ export const queryDeploymentMetadata = async (
           skipErrorHandler: true
         })
       )
-    )
+    ),
+    gpuTypes.length && model.cluster_id
+      ? request<{
+          items?: Array<{
+            name?: string;
+            clusterId?: number;
+            cluster_id?: number;
+            spec?: { displayName?: string };
+          }>;
+        }>('/gpu-instance-types', {
+          method: 'GET',
+          params: { cluster_id: model.cluster_id, page: -1 },
+          signal,
+          skipErrorHandler: true
+        }).catch(() => null)
+      : Promise.resolve(null)
   ]);
   const cacheServices: DeploymentMetadata['cacheServices'] = {};
   services.forEach((result, index) => {
@@ -87,5 +113,18 @@ export const queryDeploymentMetadata = async (
         typeof service.provider_name === 'string' ? service.provider_name : null
     };
   });
-  return { ...header, cacheServices };
+  const gpuTypeDisplayNames: Record<string, string> = {};
+  (instanceTypesResult?.items || []).forEach((item) => {
+    const itemClusterId = item.clusterId ?? item.cluster_id;
+    if (
+      typeof item.name === 'string' &&
+      gpuTypes.includes(item.name) &&
+      (itemClusterId == null || itemClusterId === model.cluster_id) &&
+      typeof item.spec?.displayName === 'string' &&
+      item.spec.displayName
+    ) {
+      gpuTypeDisplayNames[item.name] = item.spec.displayName;
+    }
+  });
+  return { ...header, cacheServices, gpuTypeDisplayNames };
 };

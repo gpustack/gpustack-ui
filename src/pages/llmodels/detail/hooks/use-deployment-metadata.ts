@@ -18,7 +18,15 @@ export default function useDeploymentMetadata(model: ListItem | null) {
     model?.id,
     model?.cluster_id,
     model?.owner_principal_id,
-    model ? deploymentCacheBindings(model) : []
+    model ? deploymentCacheBindings(model) : [],
+    model
+      ? [
+          model.gpu_type_selector?.type ?? null,
+          ...(model.roles || []).map(
+            (role) => role.gpu_type_selector?.type ?? null
+          )
+        ]
+      : []
   ]);
   const currentKey = useRef(key);
   currentKey.current = key;

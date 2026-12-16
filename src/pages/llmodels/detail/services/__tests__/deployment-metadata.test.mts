@@ -71,3 +71,43 @@ test('denied or cross-cluster cache responses do not expose service metadata', a
     {}
   );
 });
+
+test('gpuTypeDisplayNames queries /gpu-instance-types only when a vGPU selector is configured', async () => {
+  denied = false;
+  request.mock.resetCalls();
+  const vgpuModel: any = {
+    id: 8,
+    cluster_id: 9,
+    gpu_type_selector: { type: 'h100-pool' },
+    roles: [{ name: 'decode', gpu_type_selector: { type: 'a100-pool' } }]
+  };
+  const previousService = service;
+  service = {
+    items: [
+      {
+        name: 'h100-pool',
+        clusterId: 9,
+        spec: { displayName: 'NVIDIA H100' }
+      },
+      {
+        name: 'a100-pool',
+        clusterId: 10,
+        spec: { displayName: 'Foreign A100' }
+      },
+      { name: 'unused-pool', clusterId: 9, spec: { displayName: 'Unused' } }
+    ]
+  };
+  try {
+    const result = await queryDeploymentMetadata(
+      vgpuModel,
+      new AbortController().signal
+    );
+    assert.deepEqual(result.gpuTypeDisplayNames, {
+      'h100-pool': 'NVIDIA H100'
+    });
+    assert.equal(request.mock.callCount(), 1);
+    assert.equal(request.mock.calls[0].arguments[0], '/gpu-instance-types');
+  } finally {
+    service = previousService;
+  }
+});

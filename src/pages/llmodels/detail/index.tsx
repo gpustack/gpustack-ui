@@ -320,7 +320,7 @@ const DetailShell = ({
                   title: (
                     <a href="#/models/deployments">
                       {intl.formatMessage({
-                        id: 'modelMonitoring.deployments'
+                        id: 'menu.models.deployment'
                       })}
                     </a>
                   )

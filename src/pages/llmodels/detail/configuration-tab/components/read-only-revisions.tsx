@@ -2,19 +2,69 @@ import useUserSettings from '@/hooks/use-user-settings';
 import { ReloadOutlined } from '@ant-design/icons';
 import { GSDrawer, HighlightCode, useBodyScroll } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Descriptions, Flex, Select, Spin, Typography } from 'antd';
+import {
+  Button,
+  Descriptions,
+  Divider,
+  Flex,
+  Select,
+  Spin,
+  Tooltip,
+  Typography
+} from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useRef } from 'react';
 import type { ListItem } from '../../../config/types';
 import { dumpDeploymentConfig } from '../../../utils/deployment-yaml';
 import type useReadOnlyRevisions from '../hooks/use-read-only-revisions';
 
+export function ReadOnlyRevisionActions({
+  history
+}: {
+  history: ReturnType<typeof useReadOnlyRevisions>;
+}) {
+  const intl = useIntl();
+  const t = (key: string) =>
+    intl.formatMessage({ id: `modelMonitoring.${key}` });
+  const latest = history.list?.data?.items[0];
+  const pending = !history.list || history.list.loading;
+
+  return (
+    <Flex gap={8} wrap align="center">
+      <Button
+        type="link"
+        size="small"
+        style={{ paddingInline: 0 }}
+        disabled={!latest || pending}
+        onClick={() => latest && history.select(latest.revision)}
+      >
+        {intl.formatMessage({ id: 'models.revisions.title' })}
+      </Button>
+      <Divider orientation="vertical" style={{ marginInline: 0 }} />
+      <Tooltip title={t('refresh')}>
+        <Button
+          type="text"
+          size="small"
+          style={{ color: 'var(--ant-color-text-secondary)' }}
+          icon={<ReloadOutlined spin={pending} aria-hidden="true" />}
+          aria-label={t('refresh')}
+          aria-busy={pending}
+          disabled={pending}
+          onClick={() => void history.reload()}
+        />
+      </Tooltip>
+    </Flex>
+  );
+}
+
 export default function ReadOnlyRevisions({
   model,
-  history
+  history,
+  showActions = true
 }: {
   model: ListItem;
   history: ReturnType<typeof useReadOnlyRevisions>;
+  showActions?: boolean;
 }) {
   const intl = useIntl();
   const { isDarkTheme } = useUserSettings();
@@ -110,28 +160,11 @@ export default function ReadOnlyRevisions({
           {unavailableReason}
         </Typography.Text>
       )}
-      <Flex gap={8} wrap style={{ marginTop: 8 }}>
-        <Button
-          type="link"
-          size="small"
-          style={{ paddingInline: 0 }}
-          disabled={!latest || pending}
-          onClick={() => latest && history.select(latest.revision)}
-        >
-          {intl.formatMessage({ id: 'models.revisions.title' })} →
-        </Button>
-        <Button
-          type="link"
-          size="small"
-          style={{ paddingInline: 0 }}
-          icon={<ReloadOutlined spin={pending} aria-hidden="true" />}
-          aria-busy={pending}
-          disabled={pending}
-          onClick={() => void history.reload()}
-        >
-          {t('refresh')}
-        </Button>
-      </Flex>
+      {showActions && (
+        <div style={{ marginTop: 8 }}>
+          <ReadOnlyRevisionActions history={history} />
+        </div>
+      )}
       <GSDrawer
         title={intl.formatMessage(
           { id: 'models.revisions.titleWithName' },

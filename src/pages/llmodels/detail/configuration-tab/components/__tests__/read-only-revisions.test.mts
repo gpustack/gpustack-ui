@@ -47,12 +47,17 @@ mock.module('@umijs/max', {
 const passthrough = ({ children }: any) => createElement('div', null, children);
 mock.module('antd', {
   namedExports: {
+    Divider: () => createElement('span', { role: 'separator' }),
     Flex: passthrough,
     Tooltip: passthrough,
     Typography: { Text: passthrough },
     Spin: () => createElement('span', null, 'Loading'),
-    Button: ({ children, onClick, disabled }: any) =>
-      createElement('button', { onClick, disabled }, children),
+    Button: ({ children, onClick, disabled, ...rest }: any) =>
+      createElement(
+        'button',
+        { onClick, disabled, 'aria-label': rest['aria-label'] },
+        children
+      ),
     Descriptions: ({ items }: any) =>
       createElement(
         'dl',
@@ -239,7 +244,11 @@ test('a failed initial history read explains how to retry and recovers without c
   assert.ok(!document.body.textContent?.includes('private-error-body'));
   const refresh = [
     ...document.querySelectorAll<HTMLButtonElement>('button')
-  ].find((button) => button.textContent === 'modelMonitoring.refresh');
+  ].find(
+    (button) =>
+      button.textContent === 'modelMonitoring.refresh' ||
+      button.getAttribute('aria-label') === 'modelMonitoring.refresh'
+  );
   assert.ok(refresh && !refresh.disabled);
   listResponse = async (id) => ({ items: [item(id, 2)] });
   await act(async () => refresh.click());

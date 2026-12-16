@@ -28,6 +28,7 @@ export default function TraceTimeRangeControl({
       }
       capabilities={traceRangeCapabilities}
       showRetention={false}
+      showLabel={false}
       historyNote={intl.formatMessage({ id: 'requestTracing.historyNote' })}
       changeScope={({ window, start, end }) => {
         if (start !== undefined && end !== undefined) {

@@ -17,7 +17,9 @@ import {
   ScalingScheduleValue,
   TagList
 } from './components/config-blocks';
-import ReadOnlyRevisions from './components/read-only-revisions';
+import ReadOnlyRevisions, {
+  ReadOnlyRevisionActions
+} from './components/read-only-revisions';
 import RoleConfiguration from './components/role-configuration';
 import useReadOnlyRevisions from './hooks/use-read-only-revisions';
 import {
@@ -425,7 +427,20 @@ const ConfigurationTab = ({
         {groups.map((group) => (
           <Col xs={24} xl={12} key={group.key}>
             <CardWrapper style={{ paddingBlock: 16, height: '100%' }}>
-              <SectionTitle>{t(group.key)}</SectionTitle>
+              <SectionTitle
+                style={
+                  group.key === 'revisionCapabilities'
+                    ? { justifyContent: 'space-between', flexWrap: 'wrap' }
+                    : undefined
+                }
+                extra={
+                  group.key === 'revisionCapabilities' ? (
+                    <ReadOnlyRevisionActions history={history} />
+                  ) : undefined
+                }
+              >
+                {t(group.key)}
+              </SectionTitle>
               <Descriptions
                 size="small"
                 column={1}
@@ -445,7 +460,11 @@ const ConfigurationTab = ({
                 </Flex>
               )}
               {group.key === 'revisionCapabilities' && (
-                <ReadOnlyRevisions model={data} history={history} />
+                <ReadOnlyRevisions
+                  model={data}
+                  history={history}
+                  showActions={false}
+                />
               )}
               {group.key === 'cacheEngineParameters' && (
                 <Flex vertical gap={12} style={{ marginTop: 12 }}>

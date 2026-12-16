@@ -17,7 +17,13 @@ mock.module('@gpustack/core-ui', {
     CardWrapper: passthrough,
     CopyButton: () => null,
     icons: { Permission: null },
-    SectionTitle: passthrough,
+    SectionTitle: ({ children, extra }: any) =>
+      createElement(
+        'div',
+        { 'data-section-title': true },
+        children,
+        extra && createElement('div', { 'data-section-extra': true }, extra)
+      ),
     TextAttribute: passthrough,
     ThemeTag: passthrough,
     StatusDot: () => null,
@@ -147,7 +153,16 @@ mock.module(
     import.meta.url
   ).href,
   {
-    defaultExport: () => null
+    namedExports: {
+      __esModule: true,
+      default: ({ showActions }: any) =>
+        createElement('div', {
+          'data-revisions-body': true,
+          'data-show-actions': String(showActions)
+        }),
+      ReadOnlyRevisionActions: () =>
+        createElement('span', { 'data-revision-actions': true })
+    }
   }
 );
 let savedPlan: any;
@@ -558,6 +573,12 @@ test('configuration tab displays live route access policy instead of deprecated 
   );
   assert.ok(html.includes('models.accessSettings.public'));
   assert.ok(!html.includes('models.accessSettings.authed'));
+  assert.ok(
+    html.includes(
+      'data-section-extra="true"><span data-revision-actions="true"'
+    )
+  );
+  assert.ok(html.includes('data-show-actions="false"'));
 
   const noRoutesHtml = renderToStaticMarkup(
     createElement(ConfigurationTab, {

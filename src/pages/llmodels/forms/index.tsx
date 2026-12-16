@@ -41,7 +41,6 @@ import {
   ClusterOption,
   DeployFormKey,
   FormData,
-  LoraListItem,
   PDMode,
   RoleFormItem,
   RuntimeChoice,
@@ -67,6 +66,7 @@ import {
 import AdvanceConfig from './advance-config';
 import type { BackendSwitchBaseline } from './backend-switch-confirm';
 import BasicForm from './basic';
+import { normalizeLoraAdapter } from './lora-form-values';
 import PDDeploymentPreview, {
   type PDPlanReview
 } from './pd-deployment-preview';
@@ -626,14 +626,6 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     // Catalog metadata is stored without a visible Form.Item.
     data.meta = form.getFieldValue('meta');
     data.categories = data.categories ? [data.categories] : [];
-    if (data.lora_list && data.lora_list.length > 0) {
-      data.lora_list = data.lora_list.map((item: LoraListItem) => ({
-        ...item,
-        huggingface_filename: data.huggingface_filename || '',
-        model_scope_file_path: data.model_scope_file_path || '',
-        local_path: data.local_path || ''
-      }));
-    }
     const gpuSelector = generateGPUIds(data);
     const allValues = {
       // `pdMode` joins the UI-only pair: it says which Segmented state is
@@ -704,6 +696,15 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     } else {
       allValues.roles = null;
       allValues.disaggregation = null;
+      // Saved adapters can be in the store before their Form.Item registers.
+      const adapters: FormData['lora_list'] | undefined =
+        form.getFieldValue('lora_list');
+      if (adapters) {
+        const basePath = form.getFieldValue('local_path');
+        allValues.lora_list = adapters.map((entry) =>
+          normalizeLoraAdapter(entry, basePath)
+        );
+      }
     }
     allValues.scaling_schedule = getScalingSchedulePayload(
       allValues.scaling_schedule,

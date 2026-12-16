@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { LoraListItem } from '../../../config/types';
 import { rolesSpecToForm } from '../../../forms/roles/transform';
 import {
   hasRecreateRelevantChanges,
@@ -441,6 +442,92 @@ test('backend-defaulted disaggregation and null-vs-undefined nested fields do no
     }),
     true
   );
+});
+
+test('LoRA comparison ignores API nulls, runtime metadata and equivalent source and path representations', () => {
+  const remote = {
+    lora_name: 'hf',
+    lora_repo_name: 'org/hf',
+    huggingface_filename: 'hf/adapter.bin'
+  };
+  const originalValues = {
+    env: null,
+    worker_selector: null,
+    lora_list: [
+      {
+        ...remote,
+        source: 'HuggingFace',
+        local_path: null,
+        model_scope_file_path: null,
+        path: '/cache/hf',
+        model_file_id: 42
+      },
+      {
+        lora_name: 'local',
+        lora_repo_name: '/models/local',
+        source: 'local_path'
+      },
+      {
+        lora_name: 'explicit',
+        lora_repo_name: null,
+        source: 'local_path',
+        local_path: '/models/explicit'
+      }
+    ]
+  };
+  const local = [
+    { lora_name: 'local', source: 'LOCAL_PATH', local_path: '/models/local' },
+    { ...originalValues.lora_list[2], lora_repo_name: '/models/explicit' }
+  ];
+  const requiresRecreate = (lora_list: LoraListItem[]) =>
+    hasRecreateRelevantChanges({
+      currentValues: { lora_list },
+      originalValues
+    });
+  assert.equal(requiresRecreate([remote, ...local]), false);
+  assert.equal(requiresRecreate([{ ...remote, source: '' }, ...local]), false);
+
+  for (const patch of [
+    { lora_name: 'renamed' },
+    { source: 'model_scope' },
+    { lora_repo_name: 'org/other' },
+    { huggingface_filename: 'hf/other.bin' },
+    { huggingface_filename: null }
+  ]) {
+    assert.equal(requiresRecreate([{ ...remote, ...patch }, ...local]), true);
+  }
+  assert.equal(
+    requiresRecreate([remote, { ...local[0], local_path: '/other' }, local[1]]),
+    true
+  );
+});
+
+test('repairing a legacy LoRA that resolves to the base path requires recreation with or without Advanced mounted', () => {
+  const base = { local_path: '/models/base', env: null, worker_selector: null };
+  const adapter = {
+    source: 'local_path',
+    lora_name: 'adapter',
+    local_path: base.local_path,
+    lora_repo_name: '/models/adapter'
+  };
+  const originalValues = { ...base, lora_list: [adapter] };
+  const repaired = {
+    ...base,
+    lora_list: [{ ...adapter, local_path: adapter.lora_repo_name }]
+  };
+  for (const [currentValues, allStoreValues] of [
+    [repaired, repaired],
+    [base, originalValues]
+  ]) {
+    assert.equal(
+      hasRecreateRelevantChanges({
+        currentValues,
+        allStoreValues,
+        originalValues
+      }),
+      true
+    );
+  }
 });
 
 test('isRoleNonRecreateOnlyChange matches only role replica patches', () => {

@@ -85,7 +85,8 @@ export const buildLoadSweepOption = (
 
   // Anchor labels close to the edges inward so they clear the y-axis ticks.
   const edgeAlign = (index: number, margin: number) => {
-    const fraction = index / Math.max(1, points.length - 1);
+    if (points.length <= 1) return 'center';
+    const fraction = index / (points.length - 1);
     return fraction < margin
       ? 'left'
       : fraction > 1 - margin
@@ -272,13 +273,7 @@ export const buildLoadSweepOption = (
         symbolSize: 6,
         // ECharts otherwise drops markers (including Peak) with skipped ticks.
         showAllSymbol: true,
-        // A larger capacity symbol can otherwise hide the peak on a plateau.
-        labelLayout: ({ dataIndex }: { dataIndex?: number }) => {
-          const point = dataIndex == null ? undefined : points[dataIndex];
-          return {
-            hideOverlap: !!point && !point.isPeak && !isSloCapacityPoint(point)
-          };
-        },
+        labelLayout: { hideOverlap: true },
         markArea: markAreas,
         markLine:
           selectedId != null && points.some((point) => point.id === selectedId)
@@ -327,7 +322,8 @@ export const buildLoadSweepOption = (
             p.isDeclining && !inStatusArea[i] ? labels.declining : ''
           ]
             .filter(Boolean)
-            .join(' · ');
+            // A capacity label plus a decline can span the entire plot.
+            .join(p.isDeclining ? '\n' : ' · ');
           // Put capacity below a near-flat peak, with isolated statuses one
           // row farther down. Near the baseline keep all text above the axis.
           const above = p.isPeak || (p.tps ?? 0) < (throughputMax ?? 1) / 4;
@@ -336,9 +332,9 @@ export const buildLoadSweepOption = (
             symbol,
             symbolRotate:
               p.isDeclining && !isSloCapacityPoint(p) && !p.isPeak ? 180 : 0,
-            // The Best marker is the page's single answer, so it outsizes both
-            // the curve's own symbols and the small charts' 8px echo of it.
-            symbolSize: isSloCapacityPoint(p) ? 10 : 8,
+            // ECharts prioritizes labels by symbol area. Isolated status
+            // labels yield to both capacity and peak when they overlap.
+            symbolSize: isSloCapacityPoint(p) ? 10 : p.isPeak ? 9 : 8,
             itemStyle: {
               color: isSloCapacityPoint(p) ? '#f5a623' : '#fff',
               borderColor: color,

@@ -1,3 +1,4 @@
+import { init } from 'echarts';
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import messages from '../../../../../locales/en-US/benchmark';
@@ -109,9 +110,9 @@ test('100%-successful benchmark 14 keeps its SLO capacity when total throughput 
   assert.equal(points[0].isPeak, true);
 
   const option = chart(points);
-  assert.match(
+  assert.equal(
     option.series[0].data[1].label.formatter,
-    /SLO Capacity.*Throughput decline/
+    '★ SLO Capacity\nThroughput decline'
   );
   assert.match(
     option.tooltip.formatter([{ dataIndex: 1 }]),
@@ -261,12 +262,51 @@ test('a nearly flat peak and SLO capacity both stay visible beside an isolated o
   const { data, labelLayout } = chart(points).series[0];
   assert.equal(data[2].label.formatter, '★ SLO Capacity');
   assert.equal(data[3].label.formatter, 'Peak Throughput');
-  assert.equal(labelLayout({ dataIndex: 2 }).hideOverlap, false);
-  assert.equal(labelLayout({ dataIndex: 3 }).hideOverlap, false);
-  assert.equal(labelLayout({ dataIndex: 1 }).hideOverlap, true);
+  assert.equal(labelLayout.hideOverlap, true);
+  assert.ok(data[2].symbolSize > data[3].symbolSize);
+  assert.ok(data[3].symbolSize > data[1].symbolSize);
   assert.equal(data[3].label.position, 'top');
   assert.equal(data[2].label.position, 'bottom');
   assert.ok(data[1].label.distance > data[2].label.distance);
+});
+
+test('an isolated overload yields to SLO capacity only when their labels collide', (t) => {
+  const points = buildStagePoints(
+    [row(8, 100, 10), row(16, 105), row(32, 700), row(64, 1000)],
+    {
+      recommendedRate: 16,
+      peakRate: 64,
+      sloTargets: { slo_avg_ttft_ms: 150 }
+    }
+  );
+  const option = chart(points);
+  const plot = init(null, null, {
+    renderer: 'svg',
+    ssr: true,
+    width: 320,
+    height: 330
+  });
+  t.after(() => plot.dispose());
+  plot.setOption(option);
+  const narrow = plot.renderToSVGString();
+  assert.match(narrow, /SLO Capacity/);
+  assert.match(narrow, /Peak Throughput/);
+  assert.doesNotMatch(narrow, /Overloaded/);
+  assert.match(option.tooltip.formatter([{ dataIndex: 0 }]), /Overloaded/);
+
+  plot.resize({ width: 1200, height: 330 });
+  assert.match(plot.renderToSVGString(), /Overloaded/);
+});
+
+test('a single stage centers its combined capacity and peak label', () => {
+  const points = buildStagePoints([row(8, 1000)], {
+    recommendedRate: 8,
+    peakRate: 8,
+    sloTargets: { slo_avg_ttft_ms: 150 }
+  });
+  const { label } = chart(points).series[0].data[0];
+  assert.equal(label.formatter, '★ SLO Capacity · Peak Throughput');
+  assert.equal(label.align, 'center');
 });
 
 test('a continuous throughput plateau has one decline label and keeps every marker and tooltip', () => {

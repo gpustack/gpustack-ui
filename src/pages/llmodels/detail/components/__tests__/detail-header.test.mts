@@ -86,7 +86,7 @@ mock.module('@gpustack/core-ui', {
     StatusTag: ({ statusValue }: any) =>
       createElement(
         'span',
-        { 'data-status-tag': statusValue.status },
+        { 'data-status-tag': statusValue.status, title: statusValue.message },
         statusValue.text
       )
   }
@@ -180,7 +180,8 @@ const deferred = () => {
 const mount = async (
   patch: any = {},
   cacheServices = {},
-  resourceData: ModelResourceMetrics | null = null
+  resourceData: ModelResourceMetrics | null = null,
+  initialInstances: any[] | null = null
 ) => {
   currentTenant = 'tenant-a';
   navigate.mock.resetCalls();
@@ -189,12 +190,16 @@ const mount = async (
   respond = async (model) => metadata(model);
   const root = createRoot(document.getElementById('root')!);
   const resources = mock.fn();
-  const render = (model: any = { ...baseModel, ...patch }) =>
+  const render = (
+    model: any = { ...baseModel, ...patch },
+    instances: any[] | null = initialInstances
+  ) =>
     act(async () =>
       root.render(
         createElement(DetailHeader, {
           key: `${currentTenant}:${model.id}:${model.cluster_id}:${model.owner_principal_id}`,
           model,
+          instances,
           tenant: currentTenant,
           deploymentMetadata: { ...metadata(model), cacheServices },
           resources: resourceData,
@@ -261,12 +266,13 @@ test('header shows deployment metadata and retains GPU navigation', async (t) =>
       ?.nextElementSibling;
   assert.equal(field('backend')?.textContent, 'vLLM latest');
   assert.equal(field('deploymentCluster')?.textContent, 'Readable cluster 9');
-  assert.equal(
-    field('readyInstances')?.textContent,
-    '1 / 2 · models.state.partial'
-  );
+  assert.equal(field('readyInstances')?.textContent, '1 / 2');
   assert.ok(
-    field('readyInstances')?.querySelector('[data-status-tag="warning"]')
+    field('readyInstances')?.querySelector('[data-status-dot="warning"]')
+  );
+  assert.equal(
+    field('readyInstances')?.querySelector('[data-status-tag]'),
+    null
   );
   assert.equal(field('modelSource')?.textContent, 'Qwen/Qwen3-0.6B');
   assert.equal(
@@ -331,6 +337,127 @@ test('Benchmark does not require a gateway route and rejects a stale tenant', as
     header.button('models.table.instance.benchmark')!.click()
   );
   assert.equal(runBenchmark.mock.callCount(), 1);
+});
+
+test('header distinguishes manual stops, scheduled zero targets, deleting, and unready reasons without duplicating status tags', async (t) => {
+  const stopped = {
+    ...baseModel,
+    replicas: 0,
+    ready_replicas: 0,
+    state: 'pending'
+  };
+  const header = await mount(stopped);
+  t.after(header.unmount);
+
+  const badge = () =>
+    document
+      .querySelector('h1')
+      ?.parentElement?.querySelector('[data-status-tag]');
+  const readyField = () =>
+    [...document.querySelectorAll('dt')].find(
+      (label) => label.textContent === 'modelMonitoring.readyInstances'
+    )?.nextElementSibling;
+
+  assert.equal(badge()?.textContent, 'models.mymodels.status.inactive');
+  assert.equal(badge()?.getAttribute('data-status-tag'), 'inactive');
+  assert.equal(badge()?.getAttribute('title'), '');
+  assert.equal(readyField()?.textContent, '0 / 0');
+  assert.ok(readyField()?.querySelector('[data-status-dot="inactive"]'));
+  assert.equal(document.querySelectorAll('[data-status-tag]').length, 1);
+
+  for (const [paused, label] of [
+    [true, 'models.scaling.paused'],
+    [false, 'models.scaling.waiting']
+  ] as const) {
+    await header.render({
+      ...stopped,
+      scaling_schedule: { enabled: true, paused }
+    });
+    assert.equal(badge()?.textContent, label);
+    assert.equal(badge()?.getAttribute('data-status-tag'), 'inactive');
+    assert.equal(badge()?.getAttribute('title'), '');
+  }
+
+  await header.render({
+    ...baseModel,
+    deleted_at: '2026-04-01T00:00:00Z'
+  });
+  assert.equal(badge()?.textContent, 'models.table.delete.pending');
+  assert.equal(badge()?.getAttribute('data-status-tag'), 'transitioning');
+  assert.equal(badge()?.getAttribute('title'), '');
+  assert.ok(readyField()?.querySelector('[data-status-dot="transitioning"]'));
+
+  await header.render({ ...stopped, replicas: 1 }, []);
+  assert.equal(badge()?.textContent, 'models.state.pending');
+  assert.equal(badge()?.getAttribute('data-status-tag'), 'warning');
+  assert.equal(
+    badge()?.getAttribute('title'),
+    'models.state.pending.noReadyInstances'
+  );
+
+  await header.render({ ...stopped, replicas: 1 }, [
+    { state: 'starting', state_message: '' }
+  ]);
+  assert.equal(badge()?.textContent, 'models.state.pending');
+  assert.equal(badge()?.getAttribute('title'), '1 Starting');
+
+  await header.render({ ...stopped, replicas: 1 }, [
+    { state: 'unreachable', state_message: 'Worker node-1 is unreachable' }
+  ]);
+  assert.equal(badge()?.textContent, 'models.state.pending');
+  assert.equal(
+    badge()?.getAttribute('title'),
+    '1 Unreachable\nWorker node-1 is unreachable'
+  );
+
+  await header.render(
+    {
+      ...stopped,
+      replicas: 1,
+      state_message: 'Waiting for resources'
+    },
+    [{ state: 'unreachable', state_message: 'Worker node-1 is unreachable' }]
+  );
+  assert.equal(badge()?.getAttribute('title'), 'Waiting for resources');
+
+  await header.render({
+    ...stopped,
+    replicas: 1,
+    state: 'error',
+    state_message: '1/1 instances failed'
+  });
+  assert.equal(badge()?.textContent, 'models.state.error');
+  assert.equal(badge()?.getAttribute('data-status-tag'), 'error');
+  assert.equal(badge()?.getAttribute('title'), '1/1 instances failed');
+});
+
+test('deleting PD deployment turns header and every role dot transitioning', async (t) => {
+  const header = await mount({
+    deleted_at: '2026-04-01T00:00:00Z',
+    roles: [
+      { name: 'prefill', replicas: 1 },
+      { name: 'decode', replicas: 1 },
+      { name: 'router', replicas: 1 }
+    ],
+    role_status: {
+      prefill: { desired: 1, ready: 1 },
+      decode: { desired: 1, ready: 1 },
+      router: { desired: 1, ready: 1 }
+    }
+  });
+  t.after(header.unmount);
+
+  const badge = document
+    .querySelector('h1')
+    ?.parentElement?.querySelector('[data-status-tag]');
+  assert.equal(badge?.textContent, 'models.table.delete.pending');
+  assert.equal(badge?.getAttribute('data-status-tag'), 'transitioning');
+  assert.deepEqual(
+    [...document.querySelectorAll('[data-status-dot]')]
+      .filter((dot) => /^(Prefill|Decode|Router) /.test(dot.textContent || ''))
+      .map((dot) => dot.getAttribute('data-status-dot')),
+    ['transitioning', 'transitioning', 'transitioning']
+  );
 });
 
 test('Benchmark entry follows the same ready LLM gate as deployment list actions', async (t) => {

@@ -1019,6 +1019,8 @@ export default {
   'models.form.roles.cache.custom.conflict':
     'В пользовательском режиме нужен --kv-transfer-config в параметрах движка, поэтому кэш-сервис выбрать нельзя.',
   'models.state.pending': 'Ожидание',
+  'models.state.pending.noReadyInstances':
+    'Нет готовых экземпляров. Подробности можно узнать из статуса каждого экземпляра.',
   'models.state.partial': 'Частично готово',
   'models.state.running': 'Работает',
   'models.state.error': 'Ошибка',

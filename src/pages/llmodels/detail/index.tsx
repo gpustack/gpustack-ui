@@ -180,6 +180,7 @@ const DetailPage = ({
               <DetailHeader
                 key={`${tenant}:${model.id}:${model.cluster_id}:${model.owner_principal_id ?? ''}`}
                 model={model}
+                instances={data.instances.data}
                 tenant={tenant}
                 deploymentMetadata={metadata.data}
                 resources={data.resources.data}

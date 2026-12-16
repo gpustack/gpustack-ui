@@ -67,7 +67,13 @@ mock.module('@umijs/max', {
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AlertBlockInfo: empty,
-    AutoComplete: empty,
+    AutoComplete: ({ label, value, onChange, onBlur }: any) =>
+      h('input', {
+        'aria-label': label,
+        value: value ?? '',
+        onChange: (event: any) => onChange?.(event.target.value),
+        onBlur
+      }),
     CheckboxField: ({ checked, disabled, onChange }: any) =>
       h(Checkbox, { checked, disabled, onChange }),
     CollapsePanel: ({ items }: any) =>
@@ -393,6 +399,64 @@ test('changing just the PD role algorithm refreshes and clears the MTP warning',
     assert.equal(value(), null);
   } finally {
     evaluate = evaluateModel;
+    await act(async () => root.unmount());
+  }
+});
+
+test('enabling role speculation syncs the signature so typing a draft model waits for blur', async () => {
+  const root = createRoot(find('#root'));
+  const formRef = { current: null as any };
+  const roles = createDefaultRoles();
+  try {
+    await act(async () =>
+      root.render(
+        h(Harness, {
+          formRef,
+          initialValues: {
+            roles,
+            disaggregation: { mode: 'vllm-nixl' }
+          }
+        })
+      )
+    );
+    await settle();
+
+    // Flip Prefill's speculative decoding switch on (defaults to Eagle3).
+    // Prefill renders RoleKVCache first and SpeculativeDecode second.
+    request.mock.resetCalls();
+    const sectionSwitches = document.querySelectorAll<HTMLButtonElement>(
+      '.section-title button[role="switch"]'
+    );
+    const prefillSpecSwitch = sectionSwitches[1];
+    assert.ok(prefillSpecSwitch, 'Missing prefill speculative switch');
+    await act(async () => prefillSpecSwitch.click());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 550)));
+    assert.equal(requests().length, 1);
+
+    // Changing num_draft_tokens or typing into draft_model must not trigger an
+    // immediate evaluation while focused.
+    request.mock.resetCalls();
+    const tokensInput = find<HTMLInputElement>(
+      'input[aria-label="models.form.numDraftTokens"]'
+    );
+    await act(async () => typeNumber(tokensInput, '6'));
+    const draftInput = find<HTMLInputElement>(
+      'input[aria-label="models.form.draftModel"]'
+    );
+    await act(async () => typeNumber(draftInput, 'o'));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 550)));
+    assert.equal(requests().length, 0);
+
+    // Blurring draft_model triggers the completed evaluation with the entered draft model.
+    await act(async () => {
+      draftInput.blur();
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 550)));
+    assert.equal(requests().length, 1);
+    const [spec] = requests()[0].arguments[1].data.model_specs;
+    assert.equal(spec.roles[0].speculative_config.draft_model, 'o');
+    assert.equal(spec.roles[0].speculative_config.num_draft_tokens, 6);
+  } finally {
     await act(async () => root.unmount());
   }
 });

@@ -18,6 +18,11 @@ const ROLE_STRUCTURED_OBJECT_FIELDS = [
   'resources'
 ] as const;
 
+const MONOLITHIC_TOGGLE_STRUCT_FIELDS = [
+  'extended_kv_cache',
+  'speculative_config'
+] as const;
+
 const PD_MODEL_LEVEL_OMIT_FIELDS = [
   ...DO_NOT_NOTIFY_RECREATE,
   'roles',
@@ -138,6 +143,11 @@ const normalizeStructuredObject = (
   const cleaned = pruneNilEmptyFields(source);
   return _.isEmpty(cleaned) ? null : cleaned;
 };
+
+const normalizeMonolithicToggleObject = (
+  value: Record<string, any> | null | undefined
+): Record<string, any> | null =>
+  value?.enabled ? normalizeStructuredObject(value) : null;
 
 const normalizeModelLevelForPDCompare = (
   values: Record<string, any>,
@@ -328,6 +338,12 @@ export const hasRecreateRelevantChanges = ({
       normalizeLoraAdapterForCompare(entry)
     );
   }
+  MONOLITHIC_TOGGLE_STRUCT_FIELDS.forEach((field) => {
+    if (field in alldata) {
+      alldata[field] = normalizeMonolithicToggleObject(alldata[field]);
+      originalData[field] = normalizeMonolithicToggleObject(original[field]);
+    }
+  });
 
   return !_.isEqualWith(
     _.omit(alldata, DO_NOT_NOTIFY_RECREATE),

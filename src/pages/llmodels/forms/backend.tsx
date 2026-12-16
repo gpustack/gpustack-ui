@@ -22,7 +22,8 @@ import {
   backendTipsList,
   OverrideGroupFields,
   OverrideGroupMap,
-  ROLE_BACKEND_INHERIT
+  ROLE_BACKEND_INHERIT,
+  RoleValueMap
 } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
@@ -312,6 +313,44 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     );
   };
 
+  const supportsBuiltInEngineFeatures = (
+    targetBackend?: string | null,
+    option?: any
+  ) => {
+    const resolvedOption =
+      option?.isBuiltIn !== undefined
+        ? option
+        : findBackendOption(flatBackendOptions, targetBackend || undefined);
+    return (
+      Boolean(resolvedOption?.isBuiltIn) &&
+      [backendOptionsMap.SGLang, backendOptionsMap.vllm].includes(
+        targetBackend as string
+      )
+    );
+  };
+
+  const resetUnsupportedRoleEngineFeatures = (
+    targetBackend?: string | null,
+    option?: any
+  ) => {
+    if (!namePrefix) {
+      return;
+    }
+    const roleName = form.getFieldValue(path('name'));
+    if (roleName !== RoleValueMap.Prefill && roleName !== RoleValueMap.Decode) {
+      return;
+    }
+    if (supportsBuiltInEngineFeatures(targetBackend, option)) {
+      return;
+    }
+    if (form.getFieldValue(path('extended_kv_cache'))?.enabled) {
+      form.setFieldValue(path('extended_kv_cache'), { enabled: false });
+    }
+    if (form.getFieldValue(path('speculative_config'))?.enabled) {
+      form.setFieldValue(path('speculative_config'), { enabled: false });
+    }
+  };
+
   const applyBackendChange = (value: any, option?: any) => {
     setImageModePicked(false);
     if (canInherit) {
@@ -344,6 +383,7 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
             form.setFieldValue(path('backend_parameters'), []);
             form.setFieldValue(path('env'), {});
             form.setFieldValue(path('env_mode'), 'merge');
+            resetUnsupportedRoleEngineFeatures(parentBackend);
           }
         }
         notifyValuesChange({});
@@ -374,6 +414,7 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
         form.setFieldValue(path('env'), {});
         form.setFieldValue(path('env_mode'), 'merge');
       }
+      resetUnsupportedRoleEngineFeatures(value, option);
       notifyValuesChange({});
       return;
     }

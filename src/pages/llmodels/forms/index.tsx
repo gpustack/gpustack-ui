@@ -912,7 +912,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         role?.gpu_type_selector,
         role?.resources,
         role?.env_mode,
-        role?.speculative_config?.algorithm
+        role?.speculative_config?.enabled
+          ? (role.speculative_config.algorithm ?? null)
+          : null
       ])
     );
 
@@ -984,12 +986,13 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       const roleChange = Array.isArray(changedValues.roles)
         ? changedValues.roles.find(Boolean)
         : undefined;
-      // A cache input reports its completed write separately, even when the
-      // role's scheduling signature still reflects an earlier PD mode.
+      // Cache and speculative inputs that report completed writes separately
+      // must not fire while typing or while the signature lags a prior write.
       if (roleChange && Object.keys(roleChange).length === 1) {
         const roleField = getFieldPaths(roleChange);
         if (
-          roleField.startsWith('extended_kv_cache.') &&
+          (roleField.startsWith('extended_kv_cache.') ||
+            roleField.startsWith('speculative_config.')) &&
           DO_NOT_TRIGGER_CHECK_COMPATIBILITY.includes(roleField)
         ) {
           return;
@@ -1000,6 +1003,10 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         return;
       }
       rolesSignatureRef.current = signature;
+    } else if (action !== PageAction.EDIT) {
+      rolesSignatureRef.current = rolesEvaluationSignature(
+        form.getFieldValue('roles')
+      );
     }
     onValuesChange?.(changedValues, withRoles(allValues));
   };

@@ -336,6 +336,100 @@ test('monolithic deployments still ignore top-level replicas and flag parameter 
   );
 });
 
+test('monolithic speculative_config and extended_kv_cache ignore API null subfields while flagging real edits', () => {
+  const original = {
+    name: 'qwen3-0.6b',
+    backend: 'vLLM',
+    replicas: 1,
+    description: 'old',
+    scheduleType: 'auto',
+    worker_selector: null,
+    env: null,
+    speculative_config: {
+      enabled: true,
+      algorithm: 'eagle3',
+      draft_model: 'org/draft',
+      num_draft_tokens: 4,
+      ngram_min_match_length: null,
+      ngram_max_match_length: null
+    },
+    extended_kv_cache: {
+      enabled: true,
+      mode: 'shared',
+      cache_service_id: 5,
+      ram_ratio: null,
+      ram_size: null,
+      chunk_size: null
+    }
+  };
+
+  const registeredCurrent = {
+    ...original,
+    replicas: 2,
+    speculative_config: {
+      enabled: true,
+      algorithm: 'eagle3',
+      draft_model: 'org/draft',
+      num_draft_tokens: 4
+    },
+    extended_kv_cache: {
+      enabled: true,
+      mode: 'shared',
+      cache_service_id: 5
+    }
+  };
+
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: registeredCurrent,
+      originalValues: original
+    }),
+    false
+  );
+
+  // Changing a speculative subfield or disabling it must still require recreation.
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        ...registeredCurrent,
+        speculative_config: {
+          ...registeredCurrent.speculative_config,
+          num_draft_tokens: 6
+        }
+      },
+      originalValues: original
+    }),
+    true
+  );
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        ...registeredCurrent,
+        speculative_config: { enabled: false }
+      },
+      originalValues: original
+    }),
+    true
+  );
+
+  // Disabled forms ({ enabled: false } vs null/absent) stay equal on monolithic models.
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        ...registeredCurrent,
+        speculative_config: { enabled: false },
+        extended_kv_cache: { enabled: false }
+      },
+      originalValues: {
+        ...original,
+        speculative_config: null,
+        extended_kv_cache: { enabled: false, mode: 'local', ram_ratio: 1.2 }
+      }
+    }),
+    false
+  );
+});
+
 test('explicitly clearing env or worker_selector to null is detected while omitted keys fall back', () => {
   const pdOriginal = basePDOriginal();
   const pdLive = livePDForm(pdOriginal, { prefillReplicas: 2 });

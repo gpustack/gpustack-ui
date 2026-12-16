@@ -24,7 +24,9 @@ mock.module('@gpustack/core-ui', {
     CopyButton: ({ text }: any) =>
       createElement('button', { 'data-copy': text }, 'copy'),
     icons: { Permission: null },
-    SectionTitle: ({ children }: any) => createElement('h4', null, children),
+    SectionTitle: ({ children, extra }: any) =>
+      createElement('h4', null, children, extra),
+    StatusDot: () => null,
     TextAttribute: ({ children }: any) =>
       createElement('span', { 'data-attr': 'true' }, children),
     ThemeTag: ({ children }: any) =>
@@ -34,6 +36,7 @@ mock.module('@gpustack/core-ui', {
 
 mock.module('@umijs/max', {
   namedExports: {
+    Link: ({ to, children }: any) => createElement('a', { href: to }, children),
     useIntl: () => ({
       locale: 'en-US',
       formatMessage: ({ id }: { id: string }, values?: Record<string, any>) => {
@@ -59,6 +62,8 @@ mock.module('antd', {
     Flex: ({ children, 'aria-label': ariaLabel }: any) =>
       createElement('div', { 'aria-label': ariaLabel }, children),
     Col: passthrough,
+    Popover: ({ children, content }: any) =>
+      createElement(Fragment, null, children, content),
     Row: passthrough,
     Typography,
     Button: ({ children, onClick, 'aria-label': ariaLabel }: any) =>
@@ -96,7 +101,11 @@ mock.module(
 mock.module(
   new URL('../components/read-only-revisions.tsx', import.meta.url).href,
   {
-    defaultExport: () => null
+    namedExports: {
+      __esModule: true,
+      default: () => null,
+      ReadOnlyRevisionActions: () => null
+    }
   }
 );
 mock.module(

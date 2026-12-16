@@ -901,37 +901,42 @@ test('switching a role to an unsupported backend or inheriting one disables role
 
     // Switching an independent vLLM role back to inheriting a Custom deployment
     // backend also disables enabled role features.
-    await act(async () =>
-      root.render(
-        createElement(Harness, {
-          key: 'inherit-custom',
-          parentBackend: 'Custom',
-          role: {
-            name: 'decode',
-            replicas: 1,
-            backend: 'vLLM',
-            speculative_config: speculation,
-            extended_kv_cache: kvCache
-          }
-        })
-      )
-    );
-    const inheritOption = Array.from(
-      container.querySelector<HTMLSelectElement>(
-        'select[aria-label="models.form.backend"]'
-      )!.options
-    ).find((option) =>
-      option.textContent?.startsWith('models.form.roles.backend.inherit')
-    )!;
-    await selectBackend(inheritOption.value);
-    assert.deepEqual(
-      ref.current!.getFieldValue(['roles', 0, 'speculative_config']),
-      { enabled: false }
-    );
-    assert.deepEqual(
-      ref.current!.getFieldValue(['roles', 0, 'extended_kv_cache']),
-      { enabled: false }
-    );
+    for (const [key, roleBackend] of [
+      ['inherit-custom', 'vLLM'],
+      ['inherit-same-custom', 'Custom']
+    ] as const) {
+      await act(async () =>
+        root.render(
+          createElement(Harness, {
+            key,
+            parentBackend: 'Custom',
+            role: {
+              name: 'decode',
+              replicas: 1,
+              backend: roleBackend,
+              speculative_config: speculation,
+              extended_kv_cache: kvCache
+            }
+          })
+        )
+      );
+      const inheritOption = Array.from(
+        container.querySelector<HTMLSelectElement>(
+          'select[aria-label="models.form.backend"]'
+        )!.options
+      ).find((option) =>
+        option.textContent?.startsWith('models.form.roles.backend.inherit')
+      )!;
+      await selectBackend(inheritOption.value);
+      assert.deepEqual(
+        ref.current!.getFieldValue(['roles', 0, 'speculative_config']),
+        { enabled: false }
+      );
+      assert.deepEqual(
+        ref.current!.getFieldValue(['roles', 0, 'extended_kv_cache']),
+        { enabled: false }
+      );
+    }
   } finally {
     await act(async () => root.unmount());
   }

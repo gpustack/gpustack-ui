@@ -383,8 +383,8 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
             form.setFieldValue(path('backend_parameters'), []);
             form.setFieldValue(path('env'), {});
             form.setFieldValue(path('env_mode'), 'merge');
-            resetUnsupportedRoleEngineFeatures(parentBackend);
           }
+          resetUnsupportedRoleEngineFeatures(parentBackend);
         }
         notifyValuesChange({});
         return;

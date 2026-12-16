@@ -89,11 +89,11 @@ const mockVariant = {
 };
 mock.module(new URL('../../apis/recipes.ts', import.meta.url).href, {
   namedExports: {
-    identifyRecipes: async () => ({
+    identifyRecipes: async ({ local_path }: { local_path: string }) => ({
       matches: [
         {
           recipe: { id: 'qwen' },
-          matched_by: 'repo_id',
+          matched_by: local_path === '/models/copy' ? 'fingerprint' : 'repo_id',
           variants: ['preferred']
         }
       ]
@@ -116,12 +116,23 @@ mock.module(new URL('../../apis/recipes.ts', import.meta.url).href, {
     })
   }
 });
-for (const file of ['recipe-field', 'recipe-picker']) {
-  mock.module(
-    new URL('../../components/recipe/' + file + '.tsx', import.meta.url).href,
-    { defaultExport: empty }
-  );
-}
+mock.module(
+  new URL('../../components/recipe/recipe-picker.tsx', import.meta.url).href,
+  { defaultExport: empty }
+);
+mock.module(
+  new URL('../../components/recipe/recipe-field.tsx', import.meta.url).href,
+  {
+    defaultExport: ({ options, onSelect }: any) =>
+      options.length
+        ? createElement(
+            'button',
+            { type: 'button', onClick: () => onSelect(options[0]) },
+            options[0].variant.name
+          )
+        : null
+  }
+);
 const dom = new JSDOM('<div id="root"></div>');
 Object.defineProperties(globalThis, {
   window: { configurable: true, value: dom.window },
@@ -152,7 +163,7 @@ const { Form } = await import('antd');
 const { FormContext } = await import('../../config/form-context.ts');
 const { default: BasicForm } = await import('../basic.tsx');
 
-for (const scenario of ['create', 'copy', 'manual', 'pd']) {
+for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
   test(`recipe defaults respect the ${scenario} form`, async () => {
     const root = createRoot(dom.window.document.getElementById('root')!);
     let form!: FormInstance;
@@ -167,7 +178,8 @@ for (const scenario of ['create', 'copy', 'manual', 'pd']) {
             name: 'model',
             source: 'local_path',
             cluster_id: 1,
-            local_path: '/models/model',
+            local_path:
+              scenario === 'fingerprint' ? '/models/copy' : '/models/model',
             backend: 'SGLang',
             backend_parameters: ['--original'],
             env: { A: 'original' },
@@ -223,6 +235,15 @@ for (const scenario of ['create', 'copy', 'manual', 'pd']) {
         form.getFieldValue('env'),
         scenario === 'create' ? { B: 'recipe' } : { A: 'original' }
       );
+      if (scenario === 'fingerprint') {
+        const suggestion = dom.window.document.querySelector('button');
+        assert.equal(suggestion?.textContent, 'preferred');
+        await act(async () => suggestion!.click());
+        assert.equal(form.getFieldValue('backend'), 'vLLM');
+        assert.deepEqual(form.getFieldValue('backend_parameters'), [
+          '--recipe'
+        ]);
+      }
     } finally {
       await act(async () => root.unmount());
     }

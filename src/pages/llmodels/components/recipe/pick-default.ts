@@ -128,6 +128,8 @@ export const pickDefault = async (
   options: LoadOptions & {
     // A configuration chosen already: applied whether it deploys or not.
     preferred?: string;
+    // A fingerprint can be shared by different checkpoints.
+    suggestOnly?: boolean;
   }
 ): Promise<{
   picked?: RecipeDefault;
@@ -140,6 +142,9 @@ export const pickDefault = async (
     offered.find((o) => o.fit.fit !== 'incompatible');
   if (!item) {
     return { unfit: offered.length > 0, options: offered };
+  }
+  if (options.suggestOnly) {
+    return { options: offered };
   }
   return {
     picked: await renderOption(item, detail, options),

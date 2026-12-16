@@ -46,11 +46,10 @@ const IDENTIFIED_SOURCES = [
 ];
 
 /**
- * The recipe configuration a deployment of the form's model uses, chosen in
- * a dropdown as the catalog drawer chooses its own. The model is identified by
- * its source; the first of its recipe's variants that deploys on the cluster
- * is applied, replacing the backend, its version, parameters and env in the
- * form, never the model source. The recipe builder picks one option by option.
+ * A unique exact checkpoint match applies the first compatible variant
+ * automatically. Fingerprint matches are suggestions for manual selection.
+ * Applying a variant updates the backend, version, parameters and environment
+ * while preserving the model source.
  *
  * The catalog drawer picks its configuration itself (the model source comes
  * with it), so there this only holds the recipe reference.
@@ -212,7 +211,8 @@ const RecipeEntry: React.FC<{
                 return pickDefault(match.recipe.id, detail, {
                   clusterId,
                   source: modelSource,
-                  variants: match.variants
+                  variants: match.variants,
+                  suggestOnly: match.matched_by !== 'repo_id'
                 });
               })
             : undefined,

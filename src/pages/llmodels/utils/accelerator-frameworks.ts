@@ -66,15 +66,17 @@ export const buildVersionFrameworkMap = (
 /**
  * Frameworks of the accelerators in a GPU list, or null when they cannot be
  * told: nothing loaded yet, no visible GPU (a CPU-only cluster, or none
- * allocated), or devices that do not report a type. Null turns filtering off.
+ * allocated), or any device that does not report a type (it could be the one
+ * a hidden version needs). Null turns filtering off.
  */
 export const visibleFrameworks = (
   gpus: { type?: string | null }[]
 ): Set<string> | null => {
-  const frameworks = new Set(
-    (gpus || []).map((gpu) => (gpu?.type || '').toLowerCase()).filter(Boolean)
-  );
-  return frameworks.size ? frameworks : null;
+  const types = (gpus || []).map((gpu) => (gpu?.type || '').toLowerCase());
+  if (!types.length || types.some((type) => !type)) {
+    return null;
+  }
+  return new Set(types);
 };
 
 /** Whether a version targeting `frameworks` can run on `available`. */

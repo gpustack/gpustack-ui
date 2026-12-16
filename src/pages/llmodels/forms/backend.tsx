@@ -1,3 +1,4 @@
+import { PageAction } from '@/config';
 import { isCustomSourceType } from '@/pages/_components/source-config/config';
 import {
   CaretDownOutlined,
@@ -16,6 +17,7 @@ import {
 import { useIntl, useNavigate } from '@umijs/max';
 import { Button, Form, Modal, Select } from 'antd';
 import { createStyles } from 'antd-style';
+import _ from 'lodash';
 import React, { useMemo } from 'react';
 import styled from 'styled-components';
 import {
@@ -107,7 +109,10 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     getBackendSwitchBaseline,
     imageModePicked: modelImageModePicked,
     setImageModePicked: setModelImageModePicked,
-    gpuOptions
+    action,
+    initialValues,
+    gpuOptions,
+    gpuOptionsClusterId
   } = useFormContext();
   const [roleImageModePicked, setRoleImageModePicked] = React.useState(false);
   const imageModePicked = namePrefix
@@ -153,11 +158,30 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
   const showBackendDetails =
     !isInherited && backendOptionsMap.custom !== backend;
   const legacyOverride = canInherit && !isInherited && ownBackend == null;
+  const clusterId = Form.useWatch('cluster_id', { form, preserve: true });
   // Frameworks of the GPUs this user can deploy onto in the selected cluster;
-  // null (nothing to go on) leaves every backend and version listed.
-  const availableFrameworks = visibleFrameworks(
-    (gpuOptions || []).flatMap((worker: any) => worker.children || [])
+  // null (nothing to go on) leaves every backend and version listed. GPUs
+  // still loaded for another cluster (a switch in flight, or one whose load
+  // failed) say nothing about this one.
+  const availableFrameworks = useMemo(
+    () =>
+      gpuOptionsClusterId != null && gpuOptionsClusterId === clusterId
+        ? visibleFrameworks(
+            (gpuOptions || []).flatMap((worker: any) => worker?.children || [])
+          )
+        : null,
+    [clusterId, gpuOptions, gpuOptionsClusterId]
   );
+  // What an edited deployment already runs stays offered, so the form still
+  // shows it; a value picked in this form is filtered like any other.
+  const storedBackend =
+    action === PageAction.EDIT
+      ? _.get(initialValues, path('backend'))
+      : undefined;
+  const storedVersion =
+    action === PageAction.EDIT
+      ? _.get(initialValues, path('backend_version'))
+      : undefined;
   const [showDeprecated, setShowDeprecated] = React.useState<boolean>(false);
   const [versionOpen, setVersionOpen] = React.useState<boolean>(false);
   const imageEntryRef = React.useRef<HTMLButtonElement>(null);
@@ -271,7 +295,7 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     const versions = filterRunnableVersions(
       selectedBackend?.versions || [],
       availableFrameworks,
-      backendVersion
+      backend === storedBackend ? storedVersion : undefined
     );
 
     // if it's a custom backend,
@@ -302,7 +326,13 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
       custom: customVersions,
       deprecated: deprecatedVersions
     };
-  }, [backend, backendVersion, flatBackendOptions, gpuOptions]);
+  }, [
+    availableFrameworks,
+    backend,
+    flatBackendOptions,
+    storedBackend,
+    storedVersion
+  ]);
 
   const backendVersionLabelRender = (option: any) => {
     return option.title;
@@ -489,7 +519,7 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     // be deployed, unless it is the one already stored. `title` is what the
     // select shows as the option name, so only disable.
     const lockUnrunnable = (option: any) =>
-      option.value !== backend &&
+      option.value !== storedBackend &&
       !hasRunnableVersion(option.versions, availableFrameworks)
         ? { ...option, disabled: true }
         : option;
@@ -512,7 +542,13 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
           ...options
         ]
       : options;
-  }, [backend, backendOptions, canInherit, gpuOptions, inheritLabel]);
+  }, [
+    availableFrameworks,
+    backendOptions,
+    canInherit,
+    inheritLabel,
+    storedBackend
+  ]);
 
   return (
     <>

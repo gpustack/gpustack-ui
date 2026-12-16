@@ -60,6 +60,9 @@ export type CascaderOption<T extends object = EmptyObject> = {
 
 export const useGenerateGPUOptions = () => {
   const [gpuOptions, setGpuOptions] = useState<CascaderOption[]>([]);
+  const [gpuOptionsClusterId, setGpuOptionsClusterId] = useState<number | null>(
+    null
+  );
   const [workerLabelOptions, setWorkerLabelOptions] = useState<
     CascaderOption[]
   >([]);
@@ -160,6 +163,7 @@ export const useGenerateGPUOptions = () => {
     const gpuList = generateCascaderGPUOptions(gpuData.items, workerData.items);
     const labelOptions = generateWorkerSelectorOptions(workerData.items);
     setGpuOptions(gpuList);
+    setGpuOptionsClusterId(clusterId ?? null);
     setWorkerLabelOptions(labelOptions);
     return gpuList;
   };
@@ -167,6 +171,7 @@ export const useGenerateGPUOptions = () => {
   return {
     getGPUOptionList,
     gpuOptions,
+    gpuOptionsClusterId,
     workerLabelOptions
   };
 };

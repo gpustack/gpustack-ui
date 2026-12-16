@@ -21,6 +21,9 @@ interface FormContextProps {
   action: PageActionType;
   realAction?: PageActionType;
   gpuOptions: CascaderOption[];
+  // The cluster `gpuOptions` was loaded for; it lags behind the selected
+  // cluster while a switch is loading, and stays behind when that load fails.
+  gpuOptionsClusterId?: number | null;
   workerLabelOptions: CascaderOption[];
   // The cluster dropdown's own options: fields deeper in the form read the
   // selected cluster's `provider` off this list to gate what it can offer.

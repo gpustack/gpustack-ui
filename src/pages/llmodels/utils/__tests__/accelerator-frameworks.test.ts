@@ -6,7 +6,7 @@ import {
   hasRunnableVersion,
   runsOnFrameworks,
   visibleFrameworks
-} from './accelerator-frameworks';
+} from '../accelerator-frameworks';
 
 test('framework map merges built-in and added versions across rows', () => {
   const map = buildVersionFrameworkMap([
@@ -46,6 +46,8 @@ test('visible frameworks come from device types and are unknown when empty', () 
     visibleFrameworks([{ type: 'cuda' }, { type: 'CUDA' }, { type: 'rocm' }]),
     new Set(['cuda', 'rocm'])
   );
+  // A device without a type could be the one a hidden version needs.
+  assert.equal(visibleFrameworks([{ type: 'cuda' }, {}]), null);
 });
 
 test('a version runs when frameworks are unknown, cpu, or overlap', () => {

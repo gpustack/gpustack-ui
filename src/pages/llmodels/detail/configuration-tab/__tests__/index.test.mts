@@ -234,6 +234,21 @@ test('renders all standard deployment fields, masks sensitive env with reveal to
       (container.textContent || '').includes('HF_TOKEN=hf_top_secret_123')
     );
 
+    // Block-level copy payload keeps sensitive values masked even after reveal,
+    // while the revealed row exposes a dedicated copy button for that secret.
+    const envCopyValues = Array.from(
+      container.querySelectorAll(
+        '[aria-label="models.form.env"] button[data-copy]'
+      )
+    ).map((el) => el.getAttribute('data-copy'));
+    assert.ok(envCopyValues.includes('HF_TOKEN=••••••••\nVLLM_USE_V1=1'));
+    assert.ok(envCopyValues.includes('hf_top_secret_123'));
+    assert.ok(
+      !envCopyValues.some(
+        (v) => v?.includes('VLLM_USE_V1=1') && v?.includes('hf_top_secret_123')
+      )
+    );
+
     const hideBtn = container.querySelector(
       'button[aria-label*="hideSecretValue"]'
     ) as HTMLButtonElement | null;
@@ -242,6 +257,12 @@ test('renders all standard deployment fields, masks sensitive env with reveal to
       hideBtn!.click();
     });
     assert.ok(!(container.textContent || '').includes('hf_top_secret_123'));
+    const hiddenCopyValues = Array.from(
+      container.querySelectorAll(
+        '[aria-label="models.form.env"] button[data-copy]'
+      )
+    ).map((el) => el.getAttribute('data-copy'));
+    assert.deepEqual(hiddenCopyValues, ['HF_TOKEN=••••••••\nVLLM_USE_V1=1']);
   } finally {
     await act(async () => root.unmount());
   }

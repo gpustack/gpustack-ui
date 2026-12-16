@@ -61,8 +61,8 @@ export const sortRoles = (roles?: RoleSpec[] | null): RoleSpec[] => {
 
 export const resolveRoleEffectiveEnv = (
   role: RoleSpec,
-  modelEnv?: Record<string, string> | null
-): Record<string, string> | null => {
+  modelEnv?: Record<string, any> | null
+): Record<string, any> | null => {
   if (role.name === 'kv-conductor') {
     return role.env && Object.keys(role.env).length ? role.env : null;
   }

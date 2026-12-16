@@ -1,5 +1,5 @@
 import { icons, StatusDot, TextAttribute, ThemeTag } from '@gpustack/core-ui';
-import { useIntl } from '@umijs/max';
+import { Link, useIntl } from '@umijs/max';
 import { Button, Flex, Popover, Typography } from 'antd';
 import {
   TargetStatus,
@@ -56,7 +56,7 @@ const RouteListPopoverContent = ({
     <Flex vertical gap={8} style={{ minWidth: 260, maxWidth: 380 }}>
       <Flex align="center" justify="space-between" gap={16}>
         <Typography.Text strong>{t('modelRoutes')}</Typography.Text>
-        <a href="#/gateway/routes">{t('manageRoutes')}</a>
+        <Link to="/gateway/routes">{t('manageRoutes')}</Link>
       </Flex>
       <Flex vertical gap={6} style={{ maxHeight: 320, overflowY: 'auto' }}>
         {routes.map((route) => {
@@ -175,38 +175,45 @@ export const AccessPolicyField = ({
   if (knownPolicies.length === 0) return '—';
 
   const distinctPolicies = [...new Set(knownPolicies)];
-  const primaryPolicy =
-    normalizeAccessPolicy(routes[0]?.access_policy) ?? distinctPolicies[0];
-  const primaryLabel = formatAccessPolicy(primaryPolicy, intl);
+  const primaryPolicy = normalizeAccessPolicy(routes[0]?.access_policy);
+  const primaryLabel = primaryPolicy
+    ? formatAccessPolicy(primaryPolicy, intl)
+    : null;
   const hasUnknown = knownPolicies.length < routes.length;
   const hasMixed = distinctPolicies.length > 1 || hasUnknown;
 
-  if (!hasMixed) {
+  if (!hasMixed && primaryLabel) {
     return <PolicyTag label={primaryLabel} />;
   }
 
-  const extraCount = distinctPolicies.length - 1 + (hasUnknown ? 1 : 0);
+  const extraCount = routes.length - 1;
 
   return (
     <Flex align="center" justify="flex-end" gap={6} wrap>
-      <PolicyTag label={primaryLabel} />
-      <Popover
-        trigger={['hover', 'click']}
-        placement="bottomRight"
-        content={<RouteListPopoverContent routes={routes} />}
-      >
-        <Button
-          type="link"
-          size="small"
-          aria-label={intl.formatMessage(
-            { id: 'modelMonitoring.viewAllRoutes' },
-            { count: routes.length }
-          )}
-          style={{ paddingInline: 0, height: 'auto' }}
+      {primaryLabel ? (
+        <PolicyTag label={primaryLabel} />
+      ) : (
+        <Typography.Text type="secondary">—</Typography.Text>
+      )}
+      {extraCount > 0 && (
+        <Popover
+          trigger={['hover', 'click']}
+          placement="bottomRight"
+          content={<RouteListPopoverContent routes={routes} />}
         >
-          +{extraCount}
-        </Button>
-      </Popover>
+          <Button
+            type="link"
+            size="small"
+            aria-label={intl.formatMessage(
+              { id: 'modelMonitoring.viewAllRoutes' },
+              { count: routes.length }
+            )}
+            style={{ paddingInline: 0, height: 'auto' }}
+          >
+            +{extraCount}
+          </Button>
+        </Popover>
+      )}
     </Flex>
   );
 };

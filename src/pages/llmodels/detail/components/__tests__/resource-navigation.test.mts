@@ -56,7 +56,10 @@ mock.module('antd-style', {
   }
 });
 mock.module('@umijs/max', {
-  namedExports: { useIntl: () => ({ formatMessage: ({ id }: any) => id }) }
+  namedExports: {
+    Link: ({ to, children }: any) => createElement('a', { href: to }, children),
+    useIntl: () => ({ formatMessage: ({ id }: any) => id })
+  }
 });
 const Typography = Object.assign(passthrough, {
   Text: passthrough,

@@ -24,6 +24,7 @@ mock.module(
 );
 mock.module('@umijs/max', {
   namedExports: {
+    Link: ({ to, children }: any) => createElement('a', { href: to }, children),
     useNavigate: () => navigate,
     useIntl: () => ({
       formatMessage: ({ id }: any, values?: any) => {
@@ -696,7 +697,7 @@ test('header displays live localized access policy instead of stale model.access
   assert.match(popoverText, /deployment-name:lora-a/);
   assert.match(popoverText, /Public/);
   assert.match(popoverText, /Allowed users/);
-  assert.ok(field('modelRoute')?.querySelector('a[href="#/gateway/routes"]'));
+  assert.ok(field('modelRoute')?.querySelector('a[href="/gateway/routes"]'));
 
   assert.equal(
     field('access')?.querySelector('[data-theme-tag]')?.textContent,
@@ -806,4 +807,52 @@ test('mixed known and unknown route policies count both additional policies and 
     'Public'
   );
   assert.equal(accessField?.querySelector('button')?.textContent, '+2');
+});
+
+test('missing primary route policy is not replaced by a later route policy in the summary', async (t) => {
+  const routes = [
+    {
+      model_id: 7,
+      route_id: 107,
+      route_name: 'deployment-name',
+      state: 'active',
+      access_policy: null,
+      created_model_id: 7,
+      is_primary: true,
+      is_lora: false
+    },
+    {
+      model_id: 7,
+      route_id: 108,
+      route_name: 'deployment-name:lora-a',
+      state: 'active',
+      access_policy: 'public',
+      created_model_id: 7,
+      is_primary: false,
+      is_lora: true
+    }
+  ];
+  const header = await mount();
+  t.after(header.unmount);
+  respond = async () => ({
+    clusterName: 'Readable cluster 9',
+    target: routes[0],
+    routes
+  });
+  await act(async () => header.button('API info')!.click());
+
+  const labels = [...document.querySelectorAll('dt')];
+  const accessField = labels.find(
+    (entry) => entry.textContent === 'modelMonitoring.access'
+  )?.nextElementSibling;
+  const directTags = [
+    ...(accessField?.querySelectorAll('[data-theme-tag]') ?? [])
+  ].filter((el) => !el.closest('[data-popover-content]'));
+  assert.equal(directTags.length, 0);
+  assert.ok(accessField?.textContent?.startsWith('—'));
+  assert.equal(accessField?.querySelector('button')?.textContent, '+1');
+  assert.match(
+    accessField?.querySelector('[data-popover-content]')?.textContent || '',
+    /Public/
+  );
 });

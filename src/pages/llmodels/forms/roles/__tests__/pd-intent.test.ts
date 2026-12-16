@@ -240,7 +240,13 @@ test('an unrelated edit keeps an external MTP draft saved through the API', () =
 
 test('empty role settings inherit while explicit disable overrides model speculation', () => {
   const model = { speculative_config: { enabled: true, algorithm: 'mtp' } };
-  for (const speculative_config of [null, {}, { enabled: undefined }]) {
+  for (const speculative_config of [
+    null,
+    {},
+    { enabled: undefined },
+    { algorithm: '' },
+    { enabled: undefined, draft_model: '' }
+  ]) {
     const roles = rolesSpecToForm([
       { name: 'encoder', replicas: 1 },
       { name: 'prefill', replicas: 1, speculative_config },

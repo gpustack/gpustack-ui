@@ -175,7 +175,8 @@ const { FormContext } = await import('../../config/form-context.ts');
 const { rolesFormToPayload, rolesSpecToForm } =
   await import('../roles/transform.ts');
 const { default: RoleBackend } = await import('../roles/role-backend.tsx');
-const { default: RouterCommandHelp } = await import('../router-command-help.tsx');
+const { default: RouterCommandHelp } =
+  await import('../router-command-help.tsx');
 const parent = {
   backend: 'vLLM',
   backend_version: '1.0',
@@ -743,7 +744,9 @@ test('switching a role back to inherit a different parent backend clears stale b
   try {
     // Parent is SGLang while decode was explicitly vLLM -> inheriting switches engines and clears params
     await act(async () =>
-      root.render(createElement(Harness, { key: 'diff', parentBackend: 'SGLang' }))
+      root.render(
+        createElement(Harness, { key: 'diff', parentBackend: 'SGLang' })
+      )
     );
     const selectDiff = container.querySelector<HTMLSelectElement>(
       'select[aria-label="models.form.backend"]'
@@ -753,7 +756,9 @@ test('switching a role back to inherit a different parent backend clears stale b
     )!;
     await act(async () => {
       selectDiff.value = inheritOption.value;
-      selectDiff.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      selectDiff.dispatchEvent(
+        new dom.window.Event('change', { bubbles: true })
+      );
     });
     assert.deepEqual(
       ref.current!.getFieldValue(['roles', 0, 'backend_parameters']),
@@ -768,7 +773,9 @@ test('switching a role back to inherit a different parent backend clears stale b
 
     // Parent is vLLM and decode was also vLLM -> inheriting keeps the same engine's params
     await act(async () =>
-      root.render(createElement(Harness, { key: 'same', parentBackend: 'vLLM' }))
+      root.render(
+        createElement(Harness, { key: 'same', parentBackend: 'vLLM' })
+      )
     );
     const selectSame = container.querySelector<HTMLSelectElement>(
       'select[aria-label="models.form.backend"]'
@@ -778,11 +785,152 @@ test('switching a role back to inherit a different parent backend clears stale b
     )!;
     await act(async () => {
       selectSame.value = inheritSame.value;
-      selectSame.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      selectSame.dispatchEvent(
+        new dom.window.Event('change', { bubbles: true })
+      );
     });
     assert.deepEqual(
       ref.current!.getFieldValue(['roles', 0, 'backend_parameters']),
       ['--gpu-memory-utilization=0.5']
+    );
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('switching a role to an unsupported backend or inheriting one disables role speculation and KV cache', async () => {
+  const container = dom.window.document.getElementById('root')!;
+  const root = createRoot(container);
+  const ref = createRef<FormInstance>();
+  const speculation = {
+    enabled: true,
+    algorithm: 'eagle3',
+    draft_model: 'org/draft',
+    num_draft_tokens: 4
+  };
+  const kvCache = {
+    enabled: true,
+    mode: 'local',
+    ram_ratio: 1.2
+  };
+  const Harness = ({
+    parentBackend,
+    role
+  }: {
+    parentBackend: string;
+    role: Record<string, any>;
+  }) =>
+    createElement(
+      Form,
+      {
+        ref,
+        preserve: false,
+        initialValues: {
+          backend: parentBackend,
+          roles: rolesSpecToForm([role as any])
+        }
+      },
+      createElement(
+        FormContext.Provider,
+        {
+          value: {
+            flatBackendOptions: backends,
+            backendOptions: [{ label: 'Backends', options: backends }]
+          } as any
+        },
+        createElement(
+          Form.Item,
+          { name: 'backend', hidden: true },
+          createElement(Input)
+        ),
+        createElement(
+          Form.Item,
+          { name: ['roles', 0, 'name'], hidden: true },
+          createElement(Input)
+        ),
+        createElement(RoleBackend, { index: 0, useVersionedDefaults: true })
+      )
+    );
+
+  const selectBackend = async (value: string) => {
+    const select = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="models.form.backend"]'
+    )!;
+    await act(async () => {
+      select.value = value;
+      select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+  };
+
+  try {
+    // Switching between built-in vLLM and SGLang preserves enabled role features;
+    // switching to Custom resets them to { enabled: false }.
+    await act(async () =>
+      root.render(
+        createElement(Harness, {
+          key: 'direct',
+          parentBackend: 'vLLM',
+          role: {
+            name: 'prefill',
+            replicas: 1,
+            speculative_config: speculation,
+            extended_kv_cache: kvCache
+          }
+        })
+      )
+    );
+    await selectBackend('SGLang');
+    assert.deepEqual(
+      ref.current!.getFieldValue(['roles', 0, 'speculative_config']),
+      speculation
+    );
+    assert.deepEqual(
+      ref.current!.getFieldValue(['roles', 0, 'extended_kv_cache']),
+      kvCache
+    );
+
+    await selectBackend('Custom');
+    assert.deepEqual(
+      ref.current!.getFieldValue(['roles', 0, 'speculative_config']),
+      { enabled: false }
+    );
+    assert.deepEqual(
+      ref.current!.getFieldValue(['roles', 0, 'extended_kv_cache']),
+      { enabled: false }
+    );
+
+    // Switching an independent vLLM role back to inheriting a Custom deployment
+    // backend also disables enabled role features.
+    await act(async () =>
+      root.render(
+        createElement(Harness, {
+          key: 'inherit-custom',
+          parentBackend: 'Custom',
+          role: {
+            name: 'decode',
+            replicas: 1,
+            backend: 'vLLM',
+            speculative_config: speculation,
+            extended_kv_cache: kvCache
+          }
+        })
+      )
+    );
+    const inheritOption = Array.from(
+      container.querySelector<HTMLSelectElement>(
+        'select[aria-label="models.form.backend"]'
+      )!.options
+    ).find((option) =>
+      option.textContent?.startsWith('models.form.roles.backend.inherit')
+    )!;
+    await selectBackend(inheritOption.value);
+    assert.deepEqual(
+      ref.current!.getFieldValue(['roles', 0, 'speculative_config']),
+      { enabled: false }
+    );
+    assert.deepEqual(
+      ref.current!.getFieldValue(['roles', 0, 'extended_kv_cache']),
+      { enabled: false }
     );
   } finally {
     await act(async () => root.unmount());

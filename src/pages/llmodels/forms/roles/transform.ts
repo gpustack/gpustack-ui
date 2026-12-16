@@ -71,7 +71,10 @@ const PAYLOAD_FIELDS = _.flatten(Object.values(OverrideGroupFields));
 // Only send the options used by the selected algorithm.
 const activeRoleSpeculation = (role: RoleFormItem) => {
   const config = role.speculative_config;
-  if (!config || Object.values(config).every((value) => value == null)) {
+  if (
+    !config ||
+    Object.values(config).every((value) => value == null || value === '')
+  ) {
     return null;
   }
   if (config.enabled === false) return { enabled: false };

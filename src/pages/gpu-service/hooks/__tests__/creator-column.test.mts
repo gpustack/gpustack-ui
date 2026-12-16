@@ -144,3 +144,35 @@ test('a pending lookup cannot start another request after admin access ends', as
     await act(async () => root.unmount());
   }
 });
+
+for (const { name, first, next, label, reads } of [
+  { name: 'a new account', first: 20, next: 22, label: 'dave', reads: 2 },
+  { name: 'the same missing ID', first: 21, next: 21, label: '-', reads: 1 }
+]) {
+  test(`a row remounts during a directory read with ${name}`, async () => {
+    const container = document.querySelector('main')!;
+    const root = createRoot(container);
+    const render = (key: string, id: number) =>
+      act(async () => {
+        const rows = [{ creator_id: id }];
+        root.render(createElement(Table, { rows, key }));
+      });
+    const before = queryUserDirectory.mock.callCount();
+    const read = Promise.withResolvers<void>();
+    delay = read.promise;
+    admin = true;
+    try {
+      await render('first', first);
+      if (next !== first) users.push({ id: next, username: label });
+      await render('second', next);
+      assert.equal(queryUserDirectory.mock.callCount(), before + 1);
+      await act(async () => read.resolve());
+      assert.equal(container.textContent, label);
+      await render('third', next);
+      assert.equal(queryUserDirectory.mock.callCount(), before + reads);
+    } finally {
+      delay = undefined;
+      await act(async () => root.unmount());
+    }
+  });
+}

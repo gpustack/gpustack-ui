@@ -16,7 +16,7 @@ function hasChecked(id?: number | null) {
   return users !== empty && (id == null || users.has(id) || missing.has(id));
 }
 
-async function fetchDirectory(creatorId?: number | null) {
+function fetchDirectory() {
   pending ??= queryUserDirectory({ page: -1 })
     .then((res) => {
       users = new Map(
@@ -32,9 +32,7 @@ async function fetchDirectory(creatorId?: number | null) {
     .finally(() => {
       pending = undefined;
     });
-  await pending;
-  // A deleted creator can be absent even after a successful refresh.
-  if (creatorId != null && !users.has(creatorId)) missing.add(creatorId);
+  return pending;
 }
 
 /**
@@ -56,7 +54,10 @@ export default function useUserDirectory(
     // only needs a follow-up if it is still mounted and its ID is missing.
     const load = async () => {
       await pending;
-      if (active && !hasChecked(creatorId)) await fetchDirectory(creatorId);
+      if (!active || hasChecked(creatorId)) return;
+      await fetchDirectory();
+      // Only a read started after this row appeared can confirm a missing ID.
+      if (creatorId != null && !users.has(creatorId)) missing.add(creatorId);
     };
     void load().catch(() => {});
     return () => {

@@ -121,12 +121,11 @@ export const EnvBlock = ({
     });
   };
 
-  const visibleCopyText = entries
+  const maskedCopyText = entries
     .map((entry) => {
-      const needsMask = entry.sensitive && entry.value !== '';
-      const shownValue =
-        needsMask && !isEntryRevealed(entry) ? MASKED_SECRET : entry.value;
-      return `${entry.key}=${shownValue}`;
+      const value =
+        entry.sensitive && entry.value !== '' ? MASKED_SECRET : entry.value;
+      return `${entry.key}=${value}`;
     })
     .join('\n');
 
@@ -169,27 +168,38 @@ export const EnvBlock = ({
                 {`${entry.key}=${displayValue}`}
               </Typography.Text>
               {needsMask && (
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={intl.formatMessage(
-                    {
-                      id: isRevealed
-                        ? 'modelMonitoring.hideSecretValue'
-                        : 'modelMonitoring.revealSecretValue'
-                    },
-                    { key: entry.key }
+                <Flex align="center" gap={2} style={{ flexShrink: 0 }}>
+                  {isRevealed && (
+                    <CopyButton
+                      text={entry.value}
+                      size="small"
+                      btnStyle={{ height: 22, width: 22, padding: 0 }}
+                    />
                   )}
-                  icon={isRevealed ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-                  onClick={() => toggleReveal(entry)}
-                  style={{ flexShrink: 0, height: 22, width: 22, padding: 0 }}
-                />
+                  <Button
+                    type="text"
+                    size="small"
+                    aria-label={intl.formatMessage(
+                      {
+                        id: isRevealed
+                          ? 'modelMonitoring.hideSecretValue'
+                          : 'modelMonitoring.revealSecretValue'
+                      },
+                      { key: entry.key }
+                    )}
+                    icon={
+                      isRevealed ? <EyeInvisibleOutlined /> : <EyeOutlined />
+                    }
+                    onClick={() => toggleReveal(entry)}
+                    style={{ flexShrink: 0, height: 22, width: 22, padding: 0 }}
+                  />
+                </Flex>
               )}
             </Flex>
           );
         })}
       </Flex>
-      <CopyButton text={visibleCopyText} size="small" />
+      <CopyButton text={maskedCopyText} size="small" />
     </Flex>
   );
 };

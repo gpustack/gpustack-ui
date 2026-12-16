@@ -1,5 +1,4 @@
 import { getDocumentationUrl } from '@/utils/documentation';
-import { ReloadOutlined } from '@ant-design/icons';
 import {
   AutoTooltip,
   BaseSelect,
@@ -257,29 +256,24 @@ export default function RequestTracesTab({
             form={filtersForm}
             initialValues={defaultFilters}
             layout="horizontal"
-            colon={false}
-            labelAlign="left"
             className={styles.filterForm}
             onFinish={apply}
           >
             <Flex gap={12} align="start" wrap="wrap">
-              <Form.Item
-                className={styles.identifier}
-                name="q"
-                label={t('identifier')}
-              >
-                <Input allowClear placeholder={t('identifierPlaceholder')} />
+              <Form.Item className={styles.identifier} name="q">
+                <Input
+                  allowClear
+                  aria-label={t('identifier')}
+                  placeholder={t('identifierPlaceholder')}
+                />
               </Form.Item>
               <Form.Item className={styles.range} name="range">
                 <TraceTimeRangeControl />
               </Form.Item>
-              <Form.Item
-                className={styles.outcome}
-                name="outcome"
-                label={t('state')}
-              >
+              <Form.Item className={styles.outcome} name="outcome">
                 <BaseSelect
                   allowClear
+                  aria-label={t('state')}
                   placeholder={t('allStates')}
                   options={outcomes.map((value) => ({
                     value,
@@ -287,27 +281,20 @@ export default function RequestTracesTab({
                   }))}
                 />
               </Form.Item>
-              <Form.Item
-                className={styles.instance}
-                name="instance_id"
-                label={t('instance')}
-              >
+              <Form.Item className={styles.instance} name="instance_id">
                 <BaseSelect
                   allowClear
+                  aria-label={t('instance')}
                   placeholder={t('allInstances')}
                   options={instanceOptions}
                 />
               </Form.Item>
               <Flex gap={8} align="center">
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={trace.rows.loading}
-                >
+                <Button type="primary" htmlType="submit">
                   {t('search')}
                 </Button>
                 <Button
-                  type="link"
+                  type="default"
                   onClick={() => {
                     filtersForm.resetFields();
                     apply(defaultFilters);
@@ -318,17 +305,7 @@ export default function RequestTracesTab({
               </Flex>
             </Flex>
           </Form>
-          <Flex align="center" gap={12} wrap="wrap" justify="space-between">
-            <Typography.Text strong>{t('recentRecords')}</Typography.Text>
-            <Flex align="center" gap={8}>
-              <Button
-                icon={<ReloadOutlined />}
-                loading={loading}
-                onClick={refresh}
-                aria-label={t('refresh')}
-              />
-            </Flex>
-          </Flex>
+          <Typography.Text strong>{t('recentRecords')}</Typography.Text>
           {loading || rows.length || page > 1 ? (
             <ConfigProvider
               theme={{ components: { Table: { cellPaddingInline: 8 } } }}
@@ -351,6 +328,7 @@ export default function RequestTracesTab({
                 pagination={
                   page > 1 || nextCursor
                     ? {
+                        size: 'middle',
                         current: page,
                         pageSize: tracePageSize,
                         // The next cursor makes one additional page reachable.

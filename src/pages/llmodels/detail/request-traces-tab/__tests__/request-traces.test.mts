@@ -93,7 +93,7 @@ mock.module('@gpustack/core-ui', {
     Table: ({ dataSource, columns, empty, pagination }: any) =>
       createElement(
         'section',
-        {},
+        { 'data-pagination-size': pagination?.size },
         dataSource.length
           ? dataSource.map((row: TraceRecord) =>
               createElement(
@@ -177,24 +177,29 @@ const search = async (q: string) => {
   await click(button('requestTracing.search'));
 };
 
-test('a search during a capability refresh wins, including pasted identifier whitespace', async (t) => {
-  const probe = Promise.withResolvers<typeof enabled>();
-  let rechecking = false;
-  request.mock.mockImplementation(async (path) =>
-    path.endsWith('/capabilities')
-      ? rechecking
-        ? probe.promise
-        : enabled
-      : page
-  );
+test('a search supersedes an in-flight query without button loading, preserves pasted identifier whitespace, and omits refresh', async (t) => {
+  const initialQuery = Promise.withResolvers<typeof page>();
+  let listCount = 0;
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    listCount += 1;
+    return listCount === 1 ? initialQuery.promise : page;
+  });
   await mount(t);
   assert.equal(listQueries().length, 1);
-  rechecking = true;
-  await click(button('requestTracing.refresh'));
+  assert.equal(
+    buttons().find(
+      (item) => item.getAttribute('aria-label') === 'requestTracing.refresh'
+    ),
+    undefined
+  );
+  assert.ok(!button('requestTracing.search').className.includes('loading'));
+  assert.ok(button('requestTracing.reset').className.includes('default'));
   await search('  Tenant-a/0012  ');
-  await act(async () => probe.resolve(enabled));
+  await act(async () => initialQuery.resolve({ ...page, items: [row] }));
   assert.equal(listQueries().at(-1)?.q, '  Tenant-a/0012  ');
   assert.equal(listQueries().length, 2);
+  assert.ok(!content().includes('trace-request'));
 });
 
 test('superseded capability responses cannot start or clear queries after remount', async (t) => {
@@ -211,9 +216,9 @@ test('superseded capability responses cannot start or clear queries after remoun
   await act(async () => probes[1].resolve(enabled));
   await act(async () => probes[0].resolve(enabled));
   assert.equal(listQueries().length, 1);
-  await click(button('requestTracing.refresh'));
-  tenant = 'org-b';
   await render(8);
+  tenant = 'org-b';
+  await render(9);
   await act(async () => {
     for (const probe of probes.slice(2))
       probe.resolve({ ...enabled, tracing_enabled: false });
@@ -248,6 +253,12 @@ test('a failed second page keeps its cursor for retry and the original first pag
     return { ...page, items: [row], next_cursor: 'next' };
   });
   await mount(t);
+  assert.equal(
+    document
+      .querySelector('section[data-pagination-size]')
+      ?.getAttribute('data-pagination-size'),
+    'middle'
+  );
   await click(
     document.querySelector<HTMLElement>('.ant-pagination-next button')!
   );
@@ -288,6 +299,15 @@ test('the trace range dialog shows its query limits and trace history note', asy
     path.endsWith('/capabilities') ? enabled : page
   );
   await mount(t);
+  assert.equal(document.querySelectorAll('form label').length, 0);
+  assert.equal(
+    document
+      .querySelector(
+        'input[placeholder="requestTracing.identifierPlaceholder"]'
+      )
+      ?.getAttribute('aria-label'),
+    'requestTracing.identifier'
+  );
   await click(button('modelMonitoring.customTimeRange'));
   const dialog = document.querySelector('[role="dialog"]')!;
   assert.ok(dialog.textContent?.includes('modelMonitoring.queryRangeLimit'));

@@ -551,6 +551,10 @@ test('leaving configuration clears the tab query param so re-clicking the link w
     assert.equal(selectedId, 8);
     assert.equal(detailTab, undefined);
     assert.equal(activeTab(), 'modelMonitoring.monitoring');
+    assert.equal(
+      document.querySelector('nav a[href="#/models/deployments"]')?.textContent,
+      'menu.models.deployment'
+    );
   } finally {
     await act(async () => root.unmount());
   }

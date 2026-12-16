@@ -35,6 +35,7 @@ export interface TimeRangeControlProps {
   capabilities?: { data: MonitoringCapabilities | null; stale: boolean };
   historyNote?: string;
   showRetention?: boolean;
+  showLabel?: boolean;
   variant?: 'select' | 'presets';
 }
 const TimeRangeControl = ({
@@ -43,6 +44,7 @@ const TimeRangeControl = ({
   capabilities,
   historyNote,
   showRetention = true,
+  showLabel = true,
   variant = 'select'
 }: TimeRangeControlProps) => {
   const intl = useIntl();
@@ -143,7 +145,10 @@ const TimeRangeControl = ({
     <Flex
       vertical
       gap={4}
-      style={{ minWidth: variant === 'presets' ? 0 : 240, maxWidth: 460 }}
+      style={{
+        minWidth: variant === 'presets' ? 0 : showLabel ? 240 : 180,
+        maxWidth: 460
+      }}
     >
       {variant === 'presets' ? (
         <TimeRangePresets
@@ -154,15 +159,17 @@ const TimeRangeControl = ({
         />
       ) : (
         <Flex gap={8} align="center">
-          <label
-            htmlFor={fieldId}
-            style={{
-              color: 'var(--ant-color-text-secondary)',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            {t('window')}
-          </label>
+          {showLabel && (
+            <label
+              htmlFor={fieldId}
+              style={{
+                color: 'var(--ant-color-text-secondary)',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {t('window')}
+            </label>
+          )}
           <BaseSelect
             id={fieldId}
             aria-label={t('window')}

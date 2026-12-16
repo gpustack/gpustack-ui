@@ -244,16 +244,15 @@ const SiderMenu: React.FC<SiderMenuProps> = (props) => {
 
   // Paths of the routes that group named pages. A group whose pages are all
   // filtered out by access or hideInMenu arrives here with no children and
-  // would otherwise render as a bare, link-less item, so it is dropped.
+  // would otherwise render as a bare, link-less item, so it is dropped. A
+  // group is told by its named children whether or not they are shown:
+  // hideInMenu is one of the ways a group ends up empty.
   const groupPaths = useMemo(() => {
     const paths = new Set<string>();
     const walk = (routes: any[] = []) => {
       routes.forEach((route) => {
         const children = route.children || route.routes || [];
-        if (
-          route.path &&
-          children.some((child: any) => child.name && !child.hideInMenu)
-        ) {
+        if (route.path && children.some((child: any) => child.name)) {
           paths.add(route.path);
         }
         walk(children);

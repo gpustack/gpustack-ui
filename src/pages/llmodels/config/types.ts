@@ -494,13 +494,13 @@ export type SourceType =
 
 export interface LoraListItem {
   lora_name: string;
-  lora_repo_name: string;
-  source: 'huggingface' | 'model_scope';
-  huggingface_filename: string;
-  model_scope_file_path: string;
-  local_path: string;
-  path: string;
-  model_file_id: number;
+  lora_repo_name?: string;
+  source: 'huggingface' | 'model_scope' | 'local_path';
+  huggingface_filename?: string;
+  model_scope_file_path?: string;
+  local_path?: string;
+  path?: string;
+  model_file_id?: number;
 }
 export type RuntimeChoice = {
   image_name: string | null;

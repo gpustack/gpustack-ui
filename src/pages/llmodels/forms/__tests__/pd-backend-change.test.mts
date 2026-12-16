@@ -11,6 +11,9 @@ const empty = () => null;
 const ScrollSpyTabs = forwardRef((props: any, _ref) => passChildren(props));
 const InputField = ({ value }: any) =>
   createElement('span', null, String(value ?? ''));
+let addAdapter: () => void;
+let adapterRows: any[];
+let mountAdvanced = true;
 const modes = [
   { name: 'vllm-nixl', backends: ['vLLM'], display_name: 'vLLM + NIXL' },
   { name: 'sglang-nixl', backends: ['SGLang'], display_name: 'SGLang + NIXL' }
@@ -27,11 +30,28 @@ const resolutionRequests = mock.fn((params: any) => resolveMode(params));
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AlertBlockInfo: ({ message }: any) => createElement('div', null, message),
-    CollapsePanel: ({ items }: any) =>
-      items.map((item: any) =>
-        createElement(Fragment, { key: item.key }, item.children)
-      ),
+    CollapsePanel: ({ items, activeKey }: any) =>
+      items.map((item: any) => {
+        if (item.key === 'advanced') {
+          const expanded = activeKey.includes(item.key);
+          return mountAdvanced && (expanded || item.forceRender)
+            ? createElement(
+                'div',
+                { key: item.key, hidden: !expanded },
+                item.children
+              )
+            : null;
+        }
+        return createElement(Fragment, { key: item.key }, item.children);
+      }),
     ScrollSpyTabs,
+    MetadataList: ({ dataList, onAdd, children }: any) => {
+      addAdapter = onAdd;
+      adapterRows = dataList.map(
+        (item: any, index: number) => children(item, index).props
+      );
+      return null;
+    },
     IconFont: empty,
     LabelInfo: empty,
     Select: ({ value, onChange, options }: any) =>
@@ -149,7 +169,7 @@ const { createDefaultRoles, rolesFormToPayload } =
   await import('../roles/transform.ts');
 let context: any;
 mock.module(new URL('../basic.tsx', import.meta.url).href, {
-  defaultExport: () => {
+  defaultExport: function BasicFormMock() {
     context = useContext(FormContext);
     return [
       'backend',
@@ -157,7 +177,8 @@ mock.module(new URL('../basic.tsx', import.meta.url).href, {
       'cluster_id',
       'replicas',
       'name',
-      'source'
+      'source',
+      'local_path'
     ].map((name) =>
       createElement(
         Form.Item,
@@ -182,14 +203,22 @@ for (const path of ['../roles/role-form.tsx', '../roles/router-form.tsx']) {
     defaultExport: RoleFields
   });
 }
+mock.module(new URL('../lora-list-item.tsx', import.meta.url).href, {
+  defaultExport: empty
+});
+mock.module(
+  new URL('../../services/use-query-lora-list.ts', import.meta.url).href,
+  { defaultExport: () => ({ dataList: [], fetchData() {} }) }
+);
+const { default: ModelLoraList } = await import('../model-lora-list');
 mock.module(new URL('../advance-config.tsx', import.meta.url).href, {
   defaultExport: ({ pdActive }: any) =>
     pdActive
       ? null
       : createElement(
-          Form.Item,
-          { name: 'lora_list', 'data-field': 'lora_list' },
-          createElement(InputField)
+          'div',
+          { 'data-field': 'lora_list' },
+          createElement(ModelLoraList)
         )
 });
 for (const path of [
@@ -205,7 +234,8 @@ const { default: DataForm } = await import('../index.tsx');
 const renderForm = async (
   savedRoles = false,
   loraList: any[] = [],
-  backend = 'vLLM'
+  backend = 'vLLM',
+  localPath?: string
 ) => {
   const root = createRoot(dom.window.document.getElementById('root')!);
   const ref: any = { current: null };
@@ -219,6 +249,7 @@ const renderForm = async (
     cluster_id: 1,
     replicas: 1,
     source: 'local_path',
+    local_path: localPath,
     name: 'model',
     ...(savedRoles
       ? { roles: createDefaultRoles(), disaggregation: { mode: 'vllm-nixl' } }
@@ -521,6 +552,160 @@ const loraList = [
   }
 ];
 const loraNotice = 'models.form.pd.lora.cleared';
+
+test('local LoRA selections submit independent paths and keep cached repo sources', async () => {
+  const { root, submit } = await renderForm(false, [], 'vLLM', '/models/base');
+  try {
+    for (const [name, source, repo] of [
+      ['one', 'local_path', '/models/one'],
+      ['two', 'local_path', '/models/two'],
+      ['cached', 'huggingface', 'org/adapter']
+    ]) {
+      await act(async () => addAdapter());
+      await act(async () =>
+        adapterRows.at(-1).onChange({
+          value: ['local_path', repo],
+          source,
+          lora_name: name
+        })
+      );
+    }
+    const payload = await submit();
+    assert.equal(payload.local_path, '/models/base');
+    assert.deepEqual(
+      payload.lora_list.map((item: any) => item.local_path),
+      ['/models/one', '/models/two', undefined]
+    );
+    assert.deepEqual(payload.lora_list[2], {
+      lora_name: 'cached',
+      source: 'huggingface',
+      lora_repo_name: 'org/adapter'
+    });
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+const savedAdapters = [
+  {
+    source: 'local_path',
+    lora_name: 'old',
+    local_path: '/models/base',
+    lora_repo_name: '/models/old',
+    huggingface_filename: '',
+    model_scope_file_path: 'stale.bin'
+  },
+  {
+    source: 'local_path',
+    lora_name: 'explicit',
+    local_path: '/models/explicit'
+  },
+  {
+    ...loraList[0],
+    local_path: '/models/base',
+    huggingface_filename: 'hf/adapter.bin',
+    model_scope_file_path: 'stale.bin'
+  },
+  {
+    source: 'model_scope',
+    lora_name: 'ms',
+    lora_repo_name: 'org/ms',
+    local_path: '/models/base',
+    huggingface_filename: 'stale.bin',
+    model_scope_file_path: 'ms/adapter.bin'
+  }
+];
+const repairedAdapters = [
+  {
+    source: 'local_path',
+    lora_name: 'old',
+    local_path: '/models/old',
+    lora_repo_name: '/models/old'
+  },
+  { ...savedAdapters[1], lora_repo_name: '/models/explicit' },
+  { ...loraList[0], huggingface_filename: 'hf/adapter.bin' },
+  {
+    source: 'model_scope',
+    lora_name: 'ms',
+    lora_repo_name: 'org/ms',
+    model_scope_file_path: 'ms/adapter.bin'
+  }
+];
+
+test('opening Edit repairs saved LoRA entries while Advanced is still collapsed', async () => {
+  const { root, ref, submit } = await renderForm(
+    false,
+    savedAdapters,
+    'vLLM',
+    '/models/base'
+  );
+  try {
+    assert.ok(
+      dom.window.document.querySelector('[hidden] [data-field="lora_list"]')
+    );
+    assert.deepEqual(
+      ref.current.form.getFieldValue('lora_list'),
+      repairedAdapters
+    );
+    assert.equal(adapterRows[0].item.value[1], '/models/old');
+    assert.equal(adapterRows[1].item.value[1], '/models/explicit');
+    assert.deepEqual((await submit()).lora_list, repairedAdapters);
+    await act(async () => adapterRows[0].onChange({ lora_name: 'renamed' }));
+    const { lora_list: adapters } = await submit();
+    assert.equal(adapters[0].lora_name, 'renamed');
+    assert.equal(adapters[1].local_path, '/models/explicit');
+    assert.equal(adapters[2].huggingface_filename, 'hf/adapter.bin');
+    assert.equal(adapters[3].model_scope_file_path, 'ms/adapter.bin');
+    await act(async () =>
+      adapterRows[2].onChange({
+        source: 'huggingface',
+        value: ['local_path', 'org/adapter']
+      })
+    );
+    assert.equal(
+      (await submit()).lora_list[2].huggingface_filename,
+      'hf/adapter.bin'
+    );
+    await act(async () =>
+      adapterRows[2].onChange({
+        source: 'huggingface',
+        value: ['huggingface', 'org/replacement']
+      })
+    );
+    assert.equal((await submit()).lora_list[2].huggingface_filename, undefined);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('saving Edit repairs stored LoRA entries even when Advanced is unmounted', async () => {
+  mountAdvanced = false;
+  const { root, ref, submit } = await renderForm(
+    false,
+    savedAdapters,
+    'vLLM',
+    '/models/base'
+  );
+  try {
+    assert.equal(
+      dom.window.document.querySelector('[data-field="lora_list"]'),
+      null
+    );
+    assert.equal(ref.current.form.getFieldsValue().lora_list, undefined);
+    assert.deepEqual(
+      ref.current.form.getFieldValue('lora_list'),
+      savedAdapters
+    );
+    assert.deepEqual((await submit()).lora_list, repairedAdapters);
+    assert.deepEqual(
+      ref.current.form.getFieldValue('lora_list'),
+      savedAdapters
+    );
+  } finally {
+    mountAdvanced = true;
+    await act(async () => root.unmount());
+  }
+});
 
 for (const backend of ['vLLM', 'SGLang']) {
   test(`enabling PD on a LoRA deployment explains the disabled adapter (${backend})`, async () => {

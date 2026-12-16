@@ -1,28 +1,41 @@
 import { queryUserDirectory } from '@/pages/users/apis';
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
-// Module-level cache: the directory is fetched once per app session and
-// shared by every consumer (owner columns on the Instances / Public Keys /
-// Storage tables, the template owner tags, the create-instance template
-// picker). A failed fetch clears the cache so the next consumer retries.
-let directoryPromise: Promise<Map<number, string>> | null = null;
+const empty = new Map<number, string>();
+let users = empty;
+let pending: Promise<void> | undefined;
+const missing = new Set<number>();
+const listeners = new Set<() => void>();
 
-const fetchDirectory = (): Promise<Map<number, string>> => {
-  directoryPromise ??= queryUserDirectory({ page: -1 })
-    .then(
-      (res) =>
-        new Map(
-          (res.items || [])
-            .filter((u) => u.id != null)
-            .map((u) => [u.id as number, u.username])
-        )
-    )
-    .catch((error) => {
-      directoryPromise = null;
-      throw error;
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function hasChecked(id?: number | null) {
+  return users !== empty && (id == null || users.has(id) || missing.has(id));
+}
+
+async function fetchDirectory(creatorId?: number | null) {
+  pending ??= queryUserDirectory({ page: -1 })
+    .then((res) => {
+      users = new Map(
+        (res.items || [])
+          .filter((u) => u.id != null)
+          .map((u) => [u.id as number, u.username])
+      );
+      for (const id of missing) {
+        if (users.has(id)) missing.delete(id);
+      }
+      listeners.forEach((listener) => listener());
+    })
+    .finally(() => {
+      pending = undefined;
     });
-  return directoryPromise;
-};
+  await pending;
+  // A deleted creator can be absent even after a successful refresh.
+  if (creatorId != null && !users.has(creatorId)) missing.add(creatorId);
+}
 
 /**
  * id → username map of all users, for resolving `owner_principal_id`
@@ -32,21 +45,28 @@ const fetchDirectory = (): Promise<Map<number, string>> => {
  * `/user-directory` 403s for regular users (who only ever see their
  * own resources anyway). Returns an empty map until loaded.
  */
-export default function useUserDirectory(enabled: boolean) {
-  const [users, setUsers] = useState<Map<number, string>>(new Map());
-
+export default function useUserDirectory(
+  enabled: boolean,
+  creatorId?: number | null
+) {
   useEffect(() => {
-    if (!enabled) return undefined;
-    let alive = true;
-    fetchDirectory()
-      .then((map) => {
-        if (alive) setUsers(map);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
+    if (!enabled || hasChecked(creatorId)) return undefined;
+    let active = true;
+    // Batch cells from the same render. A row added during an older read
+    // only needs a follow-up if it is still mounted and its ID is missing.
+    const load = async () => {
+      await pending;
+      if (active && !hasChecked(creatorId)) await fetchDirectory(creatorId);
     };
-  }, [enabled]);
+    void load().catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [enabled, creatorId]);
 
-  return users;
+  return useSyncExternalStore(
+    subscribe,
+    () => (enabled ? users : empty),
+    () => empty
+  );
 }

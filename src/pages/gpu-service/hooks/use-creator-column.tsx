@@ -25,8 +25,10 @@ type CreatorColumn<T> = {
 
 export const CreatorLabel: React.FC<{
   record: CreatorAware;
-  users: Map<number, string>;
-}> = ({ record, users }) => {
+}> = ({ record }) => {
+  // The column is mounted only for admins. Only explicit creator IDs can
+  // signal a stale directory; a legacy owner can be an organization.
+  const users = useUserDirectory(true, record.creator_id);
   // Legacy rows predate `creator_id`. A personal-scope row's creator
   // IS its owner, so the owner id doubles as the fallback — the same
   // derivation the backend migration backfills with; keeping it here
@@ -63,8 +65,6 @@ const useCreatorColumn = <T extends CreatorAware>(
     getGPUStackPlugin()?.listExtraColumns as Record<string, unknown> | undefined
   )?.[pageKey];
   const show = !!access.canSeeAdmin && !pluginOwnsSlot;
-  const users = useUserDirectory(show);
-
   return useMemo(() => {
     if (!show) return [];
     return [
@@ -74,12 +74,10 @@ const useCreatorColumn = <T extends CreatorAware>(
         dataIndex: 'creator',
         minWidth: 120,
         ellipsis: { showTitle: false as const },
-        render: (_text: any, record: T) => (
-          <CreatorLabel record={record} users={users} />
-        )
+        render: (_text: any, record: T) => <CreatorLabel record={record} />
       }
     ];
-  }, [show, users, intl]);
+  }, [show, intl]);
 };
 
 export default useCreatorColumn;

@@ -203,7 +203,9 @@ export interface RouteItem {
   description: string;
   categories: string[];
   meta: Record<string, any>;
-  created_by_model: boolean;
+  generic_proxy?: boolean;
+  created_by_model?: boolean;
+  created_model_id?: number | null;
   targets: number;
   ready_targets: number;
   access_policy: string;

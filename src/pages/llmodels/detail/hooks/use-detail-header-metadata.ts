@@ -12,6 +12,8 @@ import { tenantKey } from './use-monitoring-data';
 const useDetailHeaderMetadata = (model: ListItem, tenant: string) => {
   const [store] = useState(() => new ScopedResource<HeaderMetadata>());
   const active = useRef(true);
+  const latestModel = useRef(model);
+  latestModel.current = model;
   const metadata = useSyncExternalStore(store.subscribe, () => store.snapshot);
   const isCurrent = () => active.current && tenantKey() === tenant;
   const key = JSON.stringify([
@@ -24,7 +26,7 @@ const useDetailHeaderMetadata = (model: ListItem, tenant: string) => {
     if (!isCurrent()) return null;
     await store.load(
       key,
-      (signal) => queryHeaderMetadata(model, signal),
+      (signal) => queryHeaderMetadata(latestModel.current, signal),
       isCurrent
     );
     return isCurrent() && !store.snapshot.loading && !store.snapshot.error

@@ -1,12 +1,8 @@
 import type { StatusType } from '@/config/types';
-import { CardWrapper, icons, StatusDot, ThemeTag } from '@gpustack/core-ui';
+import { CardWrapper, StatusDot } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, Col, Descriptions, Flex, Row } from 'antd';
 import dayjs from 'dayjs';
-import {
-  TargetStatus,
-  TargetStatusValueMap
-} from '../../../model-routes/config';
 import { isRoleDraining, isRoleWaiting } from '../../components/pd/role-status';
 import { isRestartInFlight, modelReplicaCounts } from '../../config';
 import type { ListItem } from '../../config/types';
@@ -17,6 +13,7 @@ import type { HeaderMetadata } from '../services/header-metadata';
 import type { ResourceSnapshot } from '../services/scoped-resource';
 import { monitoringRoleName } from '../utils/monitoring-roles';
 import DeploymentCacheSummary from './deployment-cache-summary';
+import { AccessPolicyField, ModelRouteField } from './route-summary-fields';
 
 interface DeploymentSummaryProps {
   model: ListItem;
@@ -85,10 +82,9 @@ export default function DeploymentSummary({
       styles={statusDotStyles}
     />
   );
-  const routeName = headerMetadata.data?.target?.route_name;
-  const routeStatus = routeName
-    ? TargetStatusValueMap.Active
-    : TargetStatusValueMap.Unavailable;
+  const routes =
+    headerMetadata.data?.routes ??
+    (headerMetadata.data?.target ? [headerMetadata.data.target] : []);
   const groups = [
     [
       {
@@ -101,46 +97,18 @@ export default function DeploymentSummary({
       {
         key: 'route',
         label: t('modelRoute'),
-        children:
-          routeName || (headerMetadata.key && !headerMetadata.loading) ? (
-            <StatusDot
-              statusValue={{
-                status: TargetStatus[routeStatus],
-                text: routeName || t('metadataUnavailable')
-              }}
-              styles={statusDotStyles}
-            />
-          ) : (
-            '—'
-          )
+        children: (
+          <ModelRouteField
+            routes={routes}
+            loaded={Boolean(headerMetadata.key)}
+            loading={headerMetadata.loading}
+          />
+        )
       },
       {
         key: 'access',
         label: t('access'),
-        children: model.access_policy ? (
-          <ThemeTag
-            icon={<span aria-hidden>{icons.Permission}</span>}
-            styles={{
-              icon: {
-                color: 'var(--ant-color-text-secondary)',
-                flexShrink: 0
-              },
-              content: { minWidth: 0 }
-            }}
-            style={{
-              gap: 'var(--ant-margin-xxs)',
-              height: 'auto',
-              maxWidth: '100%',
-              whiteSpace: 'normal',
-              overflowWrap: 'anywhere',
-              textAlign: 'end'
-            }}
-          >
-            {model.access_policy}
-          </ThemeTag>
-        ) : (
-          '—'
-        )
+        children: <AccessPolicyField routes={routes} />
       }
     ],
     [

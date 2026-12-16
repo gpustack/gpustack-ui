@@ -74,15 +74,26 @@ const DetailHeader = ({
       if (!isCurrent() || !isModelServable(current) || !verified?.target)
         return;
       const route = {
+        id: verified.target.route_id,
         name: verified.target.route_name,
-        categories: current.categories || [],
-        owner_principal_id: current.owner_principal_id
+        categories: verified.target.categories?.length
+          ? verified.target.categories
+          : current.categories || [],
+        owner_principal_id:
+          verified.target.owner_principal_id ?? current.owner_principal_id,
+        generic_proxy: verified.target.generic_proxy ?? current.generic_proxy
       };
       if (action === 'playground') {
         handleOpenPlayGround(route);
       } else {
         openedRoute.current = `${verified.target.route_id}:${verified.target.route_name}`;
-        openViewAPIInfo({ ...current, name: generateModelName(route) });
+        openViewAPIInfo({
+          ...current,
+          id: route.id,
+          generic_proxy: route.generic_proxy,
+          categories: route.categories,
+          name: generateModelName(route)
+        });
       }
     } finally {
       if (isCurrent()) setPending(null);

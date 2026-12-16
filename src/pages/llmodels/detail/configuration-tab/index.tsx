@@ -1,9 +1,10 @@
-import { CardWrapper, icons, SectionTitle, ThemeTag } from '@gpustack/core-ui';
+import { CardWrapper, SectionTitle } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Col, Descriptions, Flex, Row, Typography } from 'antd';
 import dayjs from 'dayjs';
 import PDPlanArtifacts from '../../components/pd/plan-artifacts';
 import DeploymentCacheSummary from '../components/deployment-cache-summary';
+import { AccessPolicyField } from '../components/route-summary-fields';
 import { useDetail } from '../config/context';
 import type { DeploymentMetadata } from '../services/deployment-metadata';
 import { monitoringRoleName } from '../utils/monitoring-roles';
@@ -60,7 +61,6 @@ const ConfigurationTab = ({
         });
   const backend =
     [data.backend, data.backend_version].filter(Boolean).join(' ') || '—';
-
   const hasModelGpuConfig = Boolean(
     data.gpu_type_selector?.type ||
     data.gpu_selector?.gpu_ids?.length ||
@@ -89,7 +89,9 @@ const ConfigurationTab = ({
         ? intl.formatMessage({ id: 'models.form.pd.preview.kvEvents' })
         : feature
   );
-
+  const routes =
+    deploymentMetadata?.routes ??
+    (deploymentMetadata?.target ? [deploymentMetadata.target] : []);
   const groups = [
     {
       key: 'modelAndBackend',
@@ -282,22 +284,7 @@ const ConfigurationTab = ({
         {
           key: 'access',
           label: t('access'),
-          children: data.access_policy ? (
-            <ThemeTag
-              icon={<span aria-hidden>{icons.Permission}</span>}
-              styles={{
-                icon: {
-                  color: 'var(--ant-color-text-secondary)',
-                  flexShrink: 0
-                }
-              }}
-              style={{ gap: 'var(--ant-margin-xxs)' }}
-            >
-              {data.access_policy}
-            </ThemeTag>
-          ) : (
-            '—'
-          )
+          children: <AccessPolicyField routes={routes} />
         }
       ]
     },

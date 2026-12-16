@@ -237,8 +237,7 @@ export interface RecipeFeatureChoice {
 }
 
 export interface RecipeRenderResult {
-  // The variant's own checkpoint: what a catalog deployment takes. A form
-  // that already names a model keeps its own.
+  // The requested checkpoint, or the variant's own for a catalog deployment.
   model_source: RecipeModelSource;
   quantization?: string | null;
   backend: string;

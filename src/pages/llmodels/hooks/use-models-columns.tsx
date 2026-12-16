@@ -1,7 +1,6 @@
 // columns.ts
 import { systemConfigAtom } from '@/atoms/system';
 import { OPENAI_COMPATIBLE, tableSorter } from '@/config/settings';
-import { TargetStatusValueMap } from '@/pages/model-routes/config';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
 import {
   HistoryOutlined,
@@ -43,6 +42,7 @@ import {
   isWaitingForSchedule
 } from '../utils/deployment-lifecycle';
 import { getDeploymentStatus } from '../utils/deployment-status';
+import { selectPrimaryActiveRouteTarget } from '../utils/model-routes';
 
 interface ActionItem {
   label: string;
@@ -211,11 +211,7 @@ const useModelsColumns = ({
         // playground at", and the playground is opened by route name.
         return (
           isModelServable(record) &&
-          targetList?.find(
-            (target) =>
-              target.model_id === record.id &&
-              target.state === TargetStatusValueMap.Active
-          )
+          Boolean(selectPrimaryActiveRouteTarget(targetList, record))
         );
       }
 

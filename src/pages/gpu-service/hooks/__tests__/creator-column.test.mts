@@ -41,11 +41,15 @@ mock.module('@umijs/max', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    AutoTooltip: ({ children }: { children: ReactNode }) => children
+    AutoTooltip: ({ children }: { children: ReactNode }) => children,
+    ThemeTag: ({ children }: { children: ReactNode }) => children
   }
 });
 
 const { default: useCreatorColumn } = await import('../use-creator-column.tsx');
+const { default: useUserDirectory, resetUserDirectory } =
+  await import('../use-user-directory.ts');
+const { default: OwnerTag } = await import('../../components/owner-tag.tsx');
 type Row = { creator_id?: number; owner_principal_id?: number };
 function Table({ rows }: { rows: Row[] }) {
   const [column] = useCreatorColumn<Row>('gpuInstances');
@@ -176,3 +180,110 @@ for (const { name, first, next, label, reads } of [
     }
   });
 }
+
+test('resetUserDirectory discards in-flight reads and forces a fresh lookup after logout', async () => {
+  const container = document.querySelector('main')!;
+  const root = createRoot(container);
+  const render = async (rows: Row[], key: string) => {
+    await act(async () => root.render(createElement(Table, { rows, key })));
+    return Array.from(container.children, (cell) => cell.textContent);
+  };
+  const staleRead = Promise.withResolvers<void>();
+  admin = true;
+  plugin = false;
+  fail = false;
+  resetUserDirectory();
+  const before = queryUserDirectory.mock.callCount();
+  delay = staleRead.promise;
+  try {
+    await render([{ creator_id: 1 }], 'session-1');
+    assert.equal(queryUserDirectory.mock.callCount(), before + 1);
+
+    await act(async () => {
+      resetUserDirectory();
+      staleRead.resolve();
+    });
+
+    delay = undefined;
+    users.push({ id: 30, username: 'erin' });
+    assert.deepEqual(
+      await render([{ creator_id: 1 }, { creator_id: 30 }], 'session-2'),
+      ['admin', 'erin']
+    );
+    assert.equal(queryUserDirectory.mock.callCount(), before + 2);
+  } finally {
+    delay = undefined;
+    await act(async () => root.unmount());
+  }
+});
+
+test('OwnerTag refreshes the shared directory for a newly created template owner', async () => {
+  const container = document.querySelector('main')!;
+  const root = createRoot(container);
+  admin = true;
+  plugin = false;
+  fail = false;
+  resetUserDirectory();
+  const before = queryUserDirectory.mock.callCount();
+  try {
+    await act(async () => {
+      root.render(createElement(OwnerTag, { ownerId: 1 }));
+    });
+    assert.equal(container.textContent, 'admin');
+    assert.equal(queryUserDirectory.mock.callCount(), before + 1);
+
+    users.push({ id: 31, username: 'frank' });
+    await act(async () => {
+      root.render(createElement(OwnerTag, { ownerId: 31 }));
+    });
+    assert.equal(container.textContent, 'frank');
+    assert.equal(queryUserDirectory.mock.callCount(), before + 2);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('useUserDirectory refreshes once for an array of target IDs and bounds missing entries', async () => {
+  const container = document.querySelector('main')!;
+  const root = createRoot(container);
+  function MultiConsumer({ ids }: { ids: Array<number | null> }) {
+    const dir = useUserDirectory(true, ids);
+    return ids.map((id, i) =>
+      createElement('div', { key: i }, (id != null && dir.get(id)) || '-')
+    );
+  }
+  resetUserDirectory();
+  const before = queryUserDirectory.mock.callCount();
+  try {
+    await act(async () => {
+      root.render(createElement(MultiConsumer, { ids: [1] }));
+    });
+    assert.equal(container.textContent, 'admin');
+    assert.equal(queryUserDirectory.mock.callCount(), before + 1);
+
+    users.push({ id: 32, username: 'grace' }, { id: 33, username: 'heidi' });
+    await act(async () => {
+      root.render(
+        createElement(MultiConsumer, { ids: [1, 32, 33, 999, null] })
+      );
+    });
+    assert.deepEqual(
+      Array.from(container.children, (el) => el.textContent),
+      ['admin', 'grace', 'heidi', '-', '-']
+    );
+    assert.equal(queryUserDirectory.mock.callCount(), before + 2);
+
+    // Remounting with the same missing ID does not trigger another fetch.
+    await act(async () => {
+      root.render(
+        createElement(MultiConsumer, {
+          key: 'remount',
+          ids: [1, 32, 33, 999]
+        })
+      );
+    });
+    assert.equal(queryUserDirectory.mock.callCount(), before + 2);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

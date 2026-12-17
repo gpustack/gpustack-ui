@@ -88,9 +88,6 @@ const AddModal: React.FC<AddModalProps> = ({
   const { initialState } = useModel('@@initialState') || {};
   const currentUser = initialState?.currentUser;
   const pluginActive = !!getGPUStackPlugin();
-  const userDirectory = useUserDirectory(
-    !!currentUser?.is_admin && !pluginActive
-  );
   const form = useRef<any>(null);
   const sessionRef = useRef(0);
   const [instanceTypeSelection, setInstanceTypeSelection] = useState<{
@@ -130,6 +127,13 @@ const AddModal: React.FC<AddModalProps> = ({
   );
 
   const templateList = templatesData?.items || [];
+  const templateOwnerIds = templateList
+    .map((item) => item.owner_principal_id)
+    .filter((id): id is number => id != null);
+  const userDirectory = useUserDirectory(
+    open && !!currentUser?.is_admin && !pluginActive,
+    templateOwnerIds
+  );
 
   // A GPU instance is scheduled on the chosen instance type's cluster, and
   // its owner is that cluster's owner. So when a platform admin targets an

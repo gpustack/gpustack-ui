@@ -131,6 +131,7 @@ interface DataFormProps {
   onSourceChange?: (value: string) => void;
   onOk: (values: FormData) => void;
   onBackendChange?: (value: string) => void;
+  onRecipeApply?: () => void;
   getBackendSwitchBaseline?: () => BackendSwitchBaseline;
   onClusterChange?: (value: number) => void;
   onFinishFailed?: (errorInfo: any) => void;
@@ -298,11 +299,15 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   const pdToggleRef = React.useRef<PDToggle | null>(null);
   // Whether the switch was there to act; it is not before it first renders.
   const recipeEdited = React.useRef(false);
-  const setPDEnabled = async (next: boolean, isCurrent?: () => boolean) => {
+  const setPDEnabled = async (
+    next: boolean,
+    isCurrent?: () => boolean,
+    install?: () => void
+  ) => {
     if (!pdToggleRef.current) {
       return false;
     }
-    await pdToggleRef.current(next, isCurrent);
+    await pdToggleRef.current(next, isCurrent, install);
     return true;
   };
 
@@ -639,7 +644,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       ...updateGPUSelector(val)
     });
 
-    onBackendChange?.(val);
+    // A recipe applies its complete configuration after switching engines.
+    // Only an independent backend selection should request new defaults.
+    if (!isCurrent) onBackendChange?.(val);
   };
 
   const initialPDEnabled = Boolean(
@@ -1216,6 +1223,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         setImageModePicked: setImageModePicked,
         setPDEnabled,
         recipeEdited,
+        onRecipeApply: props.onRecipeApply,
         /**
          * The WRAPPED handler, not the raw prop.
          *
@@ -1267,6 +1275,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                     'huggingface_repo_id',
                     'model_scope_model_id',
                     'local_path',
+                    'organization_id',
                     'cluster_id'
                   ].includes(field)
               )

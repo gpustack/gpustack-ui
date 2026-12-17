@@ -304,9 +304,8 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
         }
       </Form.Item>
       <RecipeConfigField></RecipeConfigField>
-      {/* Offered while a deployment is being created, and not under PD: a
-          recipe configures one engine, and a group's engines live per role. */}
-      {isCreate && !props.pdActive && (
+      {/* Keep the active selection mounted while its PD roles are applied. */}
+      {isCreate && (
         <RecipeEntry
           allowAutoApply={allowAutoApply}
           markApplied={() => {

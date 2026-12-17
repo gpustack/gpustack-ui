@@ -135,6 +135,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     // The checkpoint the form deploys now, for a configuration for any model.
     modelSource?: RecipeModelSource;
   }>({ open: false });
+  const appliedFields = useRef<string[]>([]);
   const recipeRef = useRef<RecipeDetail>();
   const legacy = useRef<ReturnType<typeof catalogSpecOptions>>([]);
   const genericRef = useRef<RecipeDetail>();
@@ -256,7 +257,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       pickId === pickRef.current &&
       form.current?.getFieldValue('cluster_id') === clusterId;
     if (!isCurrent()) return;
-    await leaveRecipeGroup(form.current, rendered.fields || {}, isCurrent);
+    await leaveRecipeGroup(form.current, isCurrent);
     if (!isCurrent()) return;
     // The roles are the group's, set up apart from the model-level fields.
     const { image_name, run_command, ...fields } = _.omit(
@@ -265,7 +266,19 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     );
     const defaultBackendParams = backendDefaults(rendered.backend);
 
+    // Hidden source fields remain in the form store and join the payload.
+    // Clear the previous checkpoint and any omitted recipe-specific fields.
+    for (const key of appliedFields.current) {
+      if (!(key in fields)) form.current?.setFieldValue(key, undefined);
+    }
+    appliedFields.current = Object.keys(fields);
     form.current?.applyCatalogSpec({
+      huggingface_repo_id: undefined,
+      huggingface_filename: undefined,
+      model_scope_model_id: undefined,
+      model_scope_file_path: undefined,
+      ollama_library_model_name: undefined,
+      local_path: undefined,
       ...rendered.model_source,
       ...fields,
       backend: rendered.backend,
@@ -274,12 +287,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         rendered.backend_parameters
       ),
       env: rendered.env,
-      ...(rendered.distributed_inference_across_workers != null
-        ? {
-            distributed_inference_across_workers:
-              rendered.distributed_inference_across_workers
-          }
-        : {}),
+      distributed_inference_across_workers:
+        rendered.distributed_inference_across_workers ?? true,
       categories:
         rendered.categories?.[0] || _.get(current, 'categories.0', null),
       cluster_id: clusterId
@@ -293,6 +302,10 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     );
     await enterRecipeGroup(form.current, rendered.fields || {}, isCurrent);
     if (!isCurrent()) return;
+    if (clusterRequestRef.current) {
+      clusterRequestRef.current.ready = true;
+      clusterRequestRef.current.noCompatibleGPUs = false;
+    }
     setSourceList(
       sourceOptions.filter(
         (item: any) => item.value === rendered.model_source.source
@@ -316,7 +329,10 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const loadSpecs = async (request: ClusterRequest, landing: () => boolean) => {
-    if (current?.id == null) return;
+    if (current?.id == null) {
+      setRecipeConfig({ loading: false });
+      return;
+    }
     const result = await queryCatalogItemSpec({
       id: current.id,
       cluster_id: request.clusterId
@@ -325,11 +341,13 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     const items = catalogSpecOptions(result.items || [], recipeId || '');
     legacy.current = items;
     optionsRef.current = items.map((i) => i.option);
-    request.ready = true;
     const selected =
       items.find((i) => i.option.variant.mode === 'standard') || items[0];
     if (!selected) {
+      await leaveRecipeGroup(form.current, landing);
+      if (!landing()) return;
       request.noCompatibleGPUs = true;
+      request.ready = true;
       setRecipeConfig({ loading: false, unfit: true });
       return;
     }
@@ -358,8 +376,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     genericRef.current = undefined;
     selectionRef.current = undefined;
     optionsRef.current = [];
-    if (!recipeId) return loadSpecs(request, landing);
-    setRecipeConfig((state) => ({ ...state, loading: true }));
+    setRecipeConfig({ loading: true });
+    const fallback = async () => {
+      try {
+        await loadSpecs(request, landing);
+      } catch {
+        if (landing()) setRecipeConfig({ loading: false });
+      }
+    };
+    if (!recipeId) return fallback();
     try {
       const detail = await queryRecipe(recipeId, {
         clusterId,
@@ -367,7 +392,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       });
       if (!landing()) return;
       if (detail.variants?.length === 0 && current?.id != null)
-        return loadSpecs(request, landing);
+        return fallback();
       recipeRef.current = detail;
       const { picked, unfit, options } = await pickRecipeDefault(
         recipeId,
@@ -379,6 +404,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       }
       optionsRef.current = options;
       if (!picked) {
+        await leaveRecipeGroup(form.current, landing);
+        if (!landing()) return;
         request.noCompatibleGPUs = true;
         request.ready = true;
         setRecipeConfig({ loading: false, unfit, options });
@@ -392,7 +419,6 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         return;
       }
       selectionRef.current = picked.selection;
-      request.ready = true;
       await applyRendered(
         picked.rendered,
         clusterId,
@@ -418,7 +444,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         current?.id != null &&
         _.get(error, 'response.status') !== 409
       )
-        return loadSpecs(request, landing);
+        return fallback();
       if (landing()) {
         setRecipeConfig({ loading: false });
       }
@@ -437,7 +463,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     ]) as RecipeModelSource;
 
   const handleRecipeSelect = async (item: RecipeOptionItem) => {
-    const detail = item.generic ? genericRef.current : recipeRef.current;
+    let detail = item.generic ? genericRef.current : recipeRef.current;
     const clusterId = form.current?.getFieldValue?.('cluster_id');
     const spec = legacy.current.find(
       (i) => i.option.variant.name === item.variant.name
@@ -451,13 +477,22 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         'matched'
       );
     }
-    if (!detail || !clusterId) {
+    if (!clusterId) {
       return;
     }
     const pickId = ++pickRef.current;
     preferredRef.current = undefined;
     setRecipeConfig((state) => ({ ...state, loading: true }));
     try {
+      if (!detail) {
+        detail = await queryRecipe(item.recipeId, {
+          clusterId,
+          skipErrorHandler: item.generic
+        });
+        if (pickId !== pickRef.current) return;
+        if (item.generic) genericRef.current = detail;
+        else recipeRef.current = detail;
+      }
       const picked = await renderOption(item, detail, {
         clusterId,
         source: item.generic ? formModelSource() : undefined
@@ -466,9 +501,6 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         return;
       }
       selectionRef.current = picked.selection;
-      if (clusterRequestRef.current) {
-        clusterRequestRef.current.noCompatibleGPUs = false;
-      }
       await applyRendered(picked.rendered, clusterId, item.variant, picked.fit);
     } catch {
       if (pickId === pickRef.current) {
@@ -495,12 +527,9 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     }
     // A configuration picked by hand outranks a pick still on its way; the
     // one the drawer was opened with no longer holds on a cluster change.
-    pickRef.current += 1;
+    const pickId = ++pickRef.current;
     preferredRef.current = undefined;
     selectionRef.current = selection;
-    if (clusterRequestRef.current) {
-      clusterRequestRef.current.noCompatibleGPUs = false;
-    }
     const value = optionKey(appliedRecipeId, variant.name);
     if (
       !optionsRef.current.some(
@@ -521,7 +550,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       ];
     }
     await applyRendered(rendered, clusterId, variant, fit, adjusted);
-    setPicker({ open: false });
+    if (pickId === pickRef.current) setPicker({ open: false });
   };
 
   const warnIfNoCompatibleGPUs = () => {
@@ -571,6 +600,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       form.current?.getFieldValue?.('cluster_id') === clusterId;
     clusterRequestRef.current = request;
     setClusterLoading(true);
+    setPicker({ open: false });
+    setRecipeConfig({ loading: false });
     form.current
       ?.getGPUOptionList?.({
         clusterId,
@@ -652,6 +683,11 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     return () => {
       cancelClusterRequest();
       cancelEvaluate();
+      legacy.current = [];
+      appliedFields.current = [];
+      setIsGGUF(false);
+      setSourceList([]);
+      setPicker({ open: false });
       setRecipeConfig({ loading: false });
       setPDEvaluation(null);
       setWarningStatus({

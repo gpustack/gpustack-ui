@@ -17,6 +17,8 @@ const passChildren = ({ children }: any) =>
   createElement(Fragment, null, children);
 let store: any;
 let childProps: any;
+let catalog: any;
+let picker: any;
 let footerProps: any;
 let compatibilityStatus: { show: boolean; type?: string } = { show: false };
 let specs: any[];
@@ -110,13 +112,17 @@ mock.module(new URL('../../../apis/index.ts', import.meta.url).href, {
   }
 });
 mock.module(new URL('../../../apis/recipes.ts', import.meta.url).href, {
-  namedExports: { queryRecipe: async () => ({ id: 'catalog-model' }) }
+  namedExports: { queryRecipe: async (id: string) => ({ id }) }
 });
 mock.module(new URL('../../recipe/pick-default.ts', import.meta.url).href, {
   namedExports: {
     pickDefault,
     loadGenericOptions: async () => ({ options: [] }),
-    renderOption: empty
+    renderOption: async (item: any, detail: any) => ({
+      selection: { generic: item.generic, variant: item.variant.name },
+      rendered: rendered({ ...specB, env: { RECIPE: detail.id } }),
+      fit: 'matched'
+    })
   }
 });
 mock.module(new URL('../../recipe/apply-roles.ts', import.meta.url).href, {
@@ -126,7 +132,10 @@ mock.module(new URL('../../recipe/apply-roles.ts', import.meta.url).href, {
   }
 });
 mock.module(new URL('../../recipe/recipe-picker.tsx', import.meta.url).href, {
-  defaultExport: empty
+  defaultExport: (props: any) => {
+    picker = props;
+    return null;
+  }
 });
 mock.module(new URL('../../../hooks/index.ts', import.meta.url).href, {
   namedExports: {
@@ -160,6 +169,7 @@ mock.module(new URL('../../compatible-alert.tsx', import.meta.url).href, {
 // completed action rather than the raw catalog response that preceded it.
 const DataForm = forwardRef((props: any, ref) => {
   childProps = props;
+  catalog = useCatalogFormContext();
   useEffect(() => {
     if (autoSeedCluster != null) {
       store.cluster_id = autoSeedCluster;
@@ -184,7 +194,7 @@ const DataForm = forwardRef((props: any, ref) => {
       const pdActive = !!store.roles?.length;
       const env = store.env ?? {};
       const optOut = env.GPUSTACK_SKIP_MODEL_EVALUATION;
-      Object.assign(store, clone(values), {
+      Object.assign(store, structuredClone(values), {
         env: {
           ...values.env,
           ...(optOut === undefined
@@ -223,6 +233,8 @@ Object.defineProperties(globalThis, {
 });
 after(() => dom.window.close());
 
+const { useCatalogFormContext } =
+  await import('../../../config/form-context.ts');
 const { default: DeployBuiltinModal } =
   await import('../deploy-builtin-modal.tsx');
 
@@ -719,6 +731,75 @@ test('a legacy card deploys its local spec without a recipe ID', async () => {
     assert.equal(values.local_path, '/models/Local');
     assert.equal(values.backend_version, 'b5000');
     assert.deepEqual(values.env, specB.env);
+    specs = [specB];
+    await act(async () => selectCluster(2));
+    assert.equal(store.local_path, undefined);
+    assert.equal(store.huggingface_repo_id, specB.huggingface_repo_id);
+  } finally {
+    await act(async () => root.unmount());
+    resetCatalogRequests();
+  }
+});
+
+test('the picker can add and reselect a generic configuration on an incompatible cluster', async () => {
+  resetCatalogRequests();
+  store = {
+    replicas: 1,
+    source: 'huggingface',
+    huggingface_repo_id: specB.huggingface_repo_id
+  };
+  autoSeedCluster = 1;
+  specs = [];
+  const { root } = await renderCatalog(empty);
+  try {
+    await act(async () => catalog.onRecipeConfigChange());
+    await act(async () =>
+      picker.onApply({
+        recipeId: 'any-model',
+        clusterId: 1,
+        fit: 'matched',
+        selection: { generic: true, variant: 'portable' },
+        variant: { name: 'portable' },
+        rendered: rendered(specB)
+      })
+    );
+    const generic = catalog.recipeConfig.options.find(
+      (item: any) => item.generic
+    );
+    assert.ok(generic);
+    await act(async () =>
+      catalog.onRecipeSelect({
+        recipeId: 'catalog-model',
+        variant: { name: 'specific' }
+      })
+    );
+    assert.equal(store.env.RECIPE, 'catalog-model');
+    await act(async () => catalog.onRecipeSelect(generic));
+    assert.equal(store.env.RECIPE, 'any-model');
+    assert.equal(catalog.recipeConfig.value, 'any-model::portable');
+    assert.equal(footerProps.okBtnProps.disabled, false);
+  } finally {
+    await act(async () => root.unmount());
+    resetCatalogRequests();
+  }
+});
+
+test('a failed legacy lookup stays unready and the next cluster can deploy', async () => {
+  resetCatalogRequests();
+  store = { replicas: 1 };
+  autoSeedCluster = 1;
+  getCatalogSpecs = async () => {
+    throw new Error('offline');
+  };
+  const { root } = await renderCatalog(empty, null);
+  try {
+    assert.equal(footerProps.loading, false);
+    assert.equal(footerProps.okBtnProps.disabled, true);
+    getCatalogSpecs = async () => ({ items: [specB] });
+    store.cluster_id = 2;
+    await act(async () => childProps.onClusterChange(2));
+    assert.equal(footerProps.okBtnProps.disabled, false);
+    assert.equal(store.huggingface_repo_id, specB.huggingface_repo_id);
   } finally {
     await act(async () => root.unmount());
     resetCatalogRequests();

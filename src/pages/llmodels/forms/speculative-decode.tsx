@@ -7,7 +7,7 @@ import {
 import { useIntl } from '@umijs/max';
 import { Form, Switch, Tooltip } from 'antd';
 import _ from 'lodash';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   SpeculativeAlgorithmMap as AlgorithmMap,
   takesDraftModel
@@ -120,10 +120,16 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
       source
     });
 
-  const onValuesChangeDebounced = _.debounce(() => {
-    const allValues = form.getFieldsValue();
-    onValuesChange?.({}, allValues);
-  }, 150);
+  const notify = useRef(onValuesChange);
+  notify.current = onValuesChange;
+  const onValuesChangeDebounced = useMemo(
+    () => _.debounce(() => notify.current?.({}, form.getFieldsValue()), 150),
+    [form]
+  );
+  useEffect(
+    () => () => onValuesChangeDebounced.cancel(),
+    [onValuesChangeDebounced]
+  );
 
   const handleSpeculativeEnabledChange = (e: any) => {
     if (e.target.checked) {
@@ -147,7 +153,7 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
   };
 
   const handleAlgorithemChange = (value: string) => {
-    if (value === AlgorithmMap.Eagle3) {
+    if (value?.toLowerCase() === AlgorithmMap.Eagle3) {
       resetDraftModels();
     }
   };
@@ -240,14 +246,17 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
               typeof value === 'string' ? value.toLowerCase() : value
             }
             rules={[
-              {
+              ({ getFieldValue }) => ({
                 // vLLM takes the method from a draft model's config.
-                required: !(isVLLM && draftModel),
+                required: !(
+                  isVLLM &&
+                  getFieldValue(path('speculative_config', 'draft_model'))
+                ),
                 message: getRuleMessage(
                   ['select', 'input'],
                   'models.form.algorithm'
                 )
-              }
+              })
             ]}
           >
             <AutoComplete
@@ -265,15 +274,19 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
           {showDraftModel && (
             <Form.Item<FormData>
               name={path('speculative_config', 'draft_model')}
+              dependencies={[path('speculative_config', 'algorithm')]}
               rules={[
-                {
-                  // Eagle3 drafts with one, and without an algorithm it is
-                  // all there is to go by; DFlash or DSpark may run without.
-                  required: draftRequired,
-                  message: getRuleMessage(
-                    ['select', 'input'],
-                    'models.form.draftModel'
-                  )
+                ({ getFieldValue }) => {
+                  const method = getFieldValue(
+                    path('speculative_config', 'algorithm')
+                  );
+                  return {
+                    required: !method || method === AlgorithmMap.Eagle3,
+                    message: getRuleMessage(
+                      ['select', 'input'],
+                      'models.form.draftModel'
+                    )
+                  };
                 }
               ]}
             >

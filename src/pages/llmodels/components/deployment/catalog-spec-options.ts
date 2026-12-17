@@ -34,7 +34,12 @@ export const catalogSpecOptions = (
     const variant: RecipeVariant = {
       name: `catalog-${index + 1}`,
       backend,
-      repo_id: local_path || model_scope_model_id || huggingface_repo_id,
+      repo_id:
+        local_path ||
+        model_scope_model_id ||
+        huggingface_repo_id ||
+        spec.ollama_library_model_name ||
+        '',
       source,
       mode,
       quantization,

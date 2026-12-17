@@ -370,6 +370,9 @@ mock.module(new URL('../roles/router-scheduling.tsx', import.meta.url).href, {
 mock.module(new URL('../router-command-help.tsx', import.meta.url).href, {
   defaultExport: empty
 });
+mock.module(new URL('../volume-mounts-list.module.less', import.meta.url).href, {
+  defaultExport: {}
+});
 const { default: DataForm } = await import('../index.tsx');
 const { hasRecreateRelevantChanges } =
   await import('../../components/deployment/recreate-check.ts');

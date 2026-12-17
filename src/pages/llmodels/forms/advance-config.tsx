@@ -16,6 +16,7 @@ import BackendParametersList from './backend-parameters-list';
 import ModelLoraList from './model-lora-list';
 import { deploymentEngineBackends } from './roles/transform';
 import SchedulerValidationField from './scheduler-validation-field';
+import VolumeMountsList from './volume-mounts-list';
 
 const AdvanceConfig = ({
   pdActive,
@@ -121,6 +122,7 @@ const AdvanceConfig = ({
           onDelete={handleDeleteEnvSelector}
         />
       </Form.Item>
+      <VolumeMountsList />
       {!pdActive && <ModelLoraList />}
       {showRequestPriorityMode && (
         // One switch over the two stored values: ticked is ``AUTO``, unticked

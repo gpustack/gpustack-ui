@@ -7,6 +7,10 @@ import {
 import { useIntl } from '@umijs/max';
 import { Col, Descriptions, Flex, Row, Typography } from 'antd';
 import type { ListItem, PDPlanSummary, RoleSpec } from '../../../config/types';
+import {
+  formatVolumeMountSummary,
+  isRouterIsolatedForVolumeMounts
+} from '../../../forms/volume-mounts-utils';
 import type { DeploymentMetadata } from '../../services/deployment-metadata';
 import { monitoringRoleName } from '../../utils/monitoring-roles';
 import {
@@ -166,6 +170,32 @@ export default function RoleConfiguration({
             role.env == null &&
             role.env_mode !== 'replace' &&
             envEntries.length > 0;
+
+          const planRole = savedPlan?.roles?.[role.name];
+          const roleIgnoresMounts =
+            role.name === 'kv-conductor' ||
+            (role.name === 'router' &&
+              isRouterIsolatedForVolumeMounts({
+                isCustomTransport: model.disaggregation?.mode === 'custom',
+                isCustomImage: Boolean(
+                  role.image_name?.trim() || role.run_command?.trim()
+                ),
+                effectiveRouter: planRole?.backend ?? role.backend ?? undefined,
+                imageSource: planRole?.image_source
+              }));
+          const hasVolumeMountsOverride =
+            !roleIgnoresMounts && role.volume_mounts != null;
+          const effectiveVolumeMounts = roleIgnoresMounts
+            ? []
+            : hasVolumeMountsOverride
+              ? role.volume_mounts || []
+              : model.volume_mounts || [];
+          const volumeMountsInherited =
+            !roleIgnoresMounts &&
+            !hasVolumeMountsOverride &&
+            effectiveVolumeMounts.length > 0;
+          const volumeMountsOverriddenEmpty =
+            hasVolumeMountsOverride && effectiveVolumeMounts.length === 0;
 
           const items = [
             ...(effectiveImage
@@ -384,6 +414,48 @@ export default function RoleConfiguration({
                       ariaLabel={`${monitoringRoleName(role.name)} ${intl.formatMessage({ id: 'models.form.env' })}`}
                       env={effectiveEnv}
                     />
+                  </Flex>
+                )}
+
+                {(effectiveVolumeMounts.length > 0 ||
+                  hasVolumeMountsOverride) && (
+                  <Flex vertical gap={4}>
+                    <Flex align="center" gap={6} wrap>
+                      <Typography.Text
+                        type="secondary"
+                        style={{ fontSize: 12 }}
+                      >
+                        {intl.formatMessage({ id: 'models.form.volumeMounts' })}
+                      </Typography.Text>
+                      {volumeMountsInherited && inheritedBadge}
+                      {hasVolumeMountsOverride && (
+                        <TextAttribute>
+                          {intl.formatMessage({
+                            id: volumeMountsOverriddenEmpty
+                              ? 'models.form.volumeMounts.role.overrideEmpty'
+                              : 'models.form.volumeMounts.role.override'
+                          })}
+                        </TextAttribute>
+                      )}
+                    </Flex>
+                    {effectiveVolumeMounts.length > 0 ? (
+                      <Flex vertical gap={4}>
+                        {effectiveVolumeMounts.map((mount, idx) => (
+                          <Typography.Text
+                            key={`${mount.mount_path}-${idx}`}
+                            code
+                            style={{
+                              fontSize: 'var(--font-size-code)',
+                              overflowWrap: 'anywhere'
+                            }}
+                          >
+                            {formatVolumeMountSummary(mount)}
+                          </Typography.Text>
+                        ))}
+                      </Flex>
+                    ) : (
+                      <Typography.Text type="secondary">—</Typography.Text>
+                    )}
                   </Flex>
                 )}
               </Flex>

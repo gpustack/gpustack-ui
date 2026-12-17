@@ -10,13 +10,19 @@ export default {
   'requestTracing.requestId': 'リクエスト ID',
   'requestTracing.traceId': 'トレース ID',
   'requestTracing.httpStatus': 'HTTP ステータス',
+  'requestTracing.scope': '検索範囲',
+  'requestTracing.platformScope': 'プラットフォームリクエスト',
+  'requestTracing.routerScope': 'ルーター呼び出し',
+  'requestTracing.engineScope': 'エンジン呼び出し',
+  'requestTracing.allHttpStatuses': 'すべての HTTP ステータス',
+  'requestTracing.disconnected': '切断',
+  'requestTracing.disconnectedBeforeHeaders': '応答ヘッダーの受信前に切断',
+  'requestTracing.upstreamTimeout': '上流のタイムアウト',
   'requestTracing.streaming': 'ストリーミング応答',
   'requestTracing.identifierPlaceholder':
     'リクエスト ID またはトレース ID を入力',
   'requestTracing.historyNote':
     '選択した期間内に保存されたリクエストトレースのみを表示します。',
-  'requestTracing.state': 'リクエストの状態',
-  'requestTracing.allStates': 'すべての状態',
   'requestTracing.success': '成功',
   'requestTracing.error': '失敗',
   'requestTracing.cancelled': '切断',
@@ -57,7 +63,11 @@ export default {
   'requestTracing.spanStatus': 'スパンの状態',
   'requestTracing.spanError': 'エラー',
   'requestTracing.noRecords': '条件に一致する保存済みリクエストはありません',
+  'requestTracing.emptyPage':
+    'このページに記録はありません。次のページへ進んでください。',
   'requestTracing.traceNotFound': '保存されたトレースが見つかりません',
   'requestTracing.queryFailed': 'リクエストトレースの取得に失敗しました',
+  'requestTracing.narrowSearch':
+    '期間を短くするかフィルターを追加して、もう一度検索してください。',
   'requestTracing.retry': '再試行'
 };

@@ -10,12 +10,19 @@ export default {
   'requestTracing.requestId': 'ID запроса',
   'requestTracing.traceId': 'ID трассировки',
   'requestTracing.httpStatus': 'Код HTTP',
+  'requestTracing.scope': 'Область поиска',
+  'requestTracing.platformScope': 'Запросы платформы',
+  'requestTracing.routerScope': 'Вызовы роутера',
+  'requestTracing.engineScope': 'Вызовы движка',
+  'requestTracing.allHttpStatuses': 'Все статусы HTTP',
+  'requestTracing.disconnected': 'Соединение прервано',
+  'requestTracing.disconnectedBeforeHeaders':
+    'Соединение прервано до получения заголовков ответа',
+  'requestTracing.upstreamTimeout': 'Истекло время ожидания ответа от сервера',
   'requestTracing.streaming': 'Потоковый ответ',
   'requestTracing.identifierPlaceholder': 'Введите ID запроса или трассировки',
   'requestTracing.historyNote':
     'Показаны только сохранённые трассировки запросов за выбранный период.',
-  'requestTracing.state': 'Статус запроса',
-  'requestTracing.allStates': 'Все статусы',
   'requestTracing.success': 'Успешно',
   'requestTracing.error': 'Ошибка',
   'requestTracing.cancelled': 'Соединение прервано',
@@ -56,7 +63,11 @@ export default {
   'requestTracing.spanStatus': 'Статус спана',
   'requestTracing.spanError': 'Ошибка',
   'requestTracing.noRecords': 'Сохранённых запросов по заданным условиям нет',
+  'requestTracing.emptyPage':
+    'На этой странице нет записей. Перейдите на следующую страницу.',
   'requestTracing.traceNotFound': 'Сохранённая трассировка не найдена',
   'requestTracing.queryFailed': 'Не удалось получить трассировки запросов',
+  'requestTracing.narrowSearch':
+    'Сократите период или добавьте фильтр, затем повторите поиск.',
   'requestTracing.retry': 'Повторить'
 };

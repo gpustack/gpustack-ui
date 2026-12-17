@@ -5,11 +5,19 @@ export type TraceWindow = (typeof QUICK_TIME_RANGES)[number][0];
 export type TraceTimeRange =
   | { window: TraceWindow }
   | { start: number; end: number };
+export type TraceScope = 'platform' | 'router' | 'engine';
+export type TraceHttpStatusFilter =
+  | '2xx'
+  | '3xx'
+  | '4xx'
+  | '5xx'
+  | 'disconnected';
 export type TraceOutcome = 'success' | 'error' | 'cancelled' | 'unknown';
 export interface TraceFilters {
+  scope: TraceScope;
   q?: string;
   range: TraceTimeRange;
-  outcome?: TraceOutcome;
+  http_status?: TraceHttpStatusFilter;
   instance_id?: number;
 }
 export interface TraceCapabilities {
@@ -35,18 +43,19 @@ export interface TraceRecord {
   request_id: string | null;
   trace_id: string;
   entry_span_id?: string | null;
-  observation_source?: 'platform' | 'router' | 'engine';
+  observation_source?: TraceScope;
   engine_phase?: 'prefill' | 'decode' | null;
   started_at_ms: number;
   duration_ms: number;
   observed_by: string;
   path: string | null;
   status_code: number | null;
-  outcome: TraceOutcome;
+  response_flags?: string | null;
+  outcome: TraceOutcome | null;
   stream: boolean | null;
   instance_id: number | null;
   instance_name?: string | null;
-  has_engine: boolean;
+  has_engine: boolean | null;
   engine: TraceEngineMetrics | null;
   engine_by_phase?: TraceEngineMetricsByPhase | null;
   request_metrics?: TraceRequestMetrics | null;
@@ -71,7 +80,7 @@ export interface TraceSpan {
   phase?: 'prefill' | 'decode' | null;
 }
 export interface TraceDetail {
-  request: TraceRecord;
+  request: TraceRecord & { outcome: TraceOutcome; has_engine: boolean };
   spans: TraceSpan[];
   span_count: number;
 }
@@ -93,24 +102,32 @@ export const tracePageSize = 10;
 
 export const getTraceRecords = (
   modelId: number,
-  { range, ...filters }: TraceFilters,
+  { scope, q, range, http_status, instance_id }: TraceFilters,
   signal: AbortSignal,
   cursor?: string
 ) =>
   request<TracePage>(tracePath(modelId), {
     ...options(signal),
-    params: { ...filters, ...range, page_size: tracePageSize, cursor }
+    params: {
+      scope,
+      q,
+      ...range,
+      http_status: scope === 'engine' ? undefined : http_status,
+      instance_id,
+      page_size: tracePageSize,
+      cursor
+    }
   });
 
 export const getTraceDetail = (
   modelId: number,
   row: TraceRecord,
+  scope: TraceScope,
   signal: AbortSignal
 ) =>
   request<TraceDetail>(`${tracePath(modelId)}/${row.trace_id}`, {
     ...options(signal),
-    params: {
-      entry_span_id: row.entry_span_id ?? undefined,
-      request_id: row.entry_span_id ? undefined : (row.request_id ?? undefined)
-    }
+    params: row.entry_span_id
+      ? { scope, entry_span_id: row.entry_span_id }
+      : { request_id: row.request_id ?? undefined }
   });

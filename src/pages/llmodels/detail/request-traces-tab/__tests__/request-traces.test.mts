@@ -1,7 +1,13 @@
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, beforeEach, mock, test, type TestContext } from 'node:test';
-import { act, createElement, StrictMode, type ReactNode } from 'react';
+import {
+  act,
+  createElement,
+  StrictMode,
+  type ChangeEvent,
+  type ReactNode
+} from 'react';
 import type { TraceRecord } from '../requests';
 
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
@@ -51,8 +57,12 @@ const request =
     ) => Promise<unknown>
   >();
 let tenant = 'org-a';
+let roles: { name: string }[] | null;
+let instances: { id: number; name: string; role?: string | null }[];
 beforeEach(() => {
   tenant = 'org-a';
+  roles = null;
+  instances = [{ id: 1, name: 'Current instance' }];
   request.mock.resetCalls();
 });
 mock.module('@umijs/max', {
@@ -70,9 +80,15 @@ mock.module(
   { namedExports: { tenantKey: () => tenant } }
 );
 mock.module(new URL('../../config/context.ts', import.meta.url).href, {
-  namedExports: { useDetail: () => ({ instances: { data: [] } }) }
+  namedExports: {
+    useDetail: () => ({
+      model: { data: { roles } },
+      instances: { data: instances }
+    })
+  }
 });
 for (const file of [
+  '../request-http-status.module.less',
   '../trace-details.module.less',
   '../trace-filters.module.less',
   '../../../../_components/monitoring/time-range-presets.module.less'
@@ -86,20 +102,67 @@ mock.module('@gpustack/core-ui', {
     OverlayScroller: wrap,
     SectionTitle: wrap,
     GSDrawer: Drawer,
-    StatusDot: () => null,
-    BaseSelect: () => null,
+    StatusDot: ({
+      statusValue
+    }: {
+      statusValue: { status: string; text: string };
+    }) =>
+      createElement(
+        'span',
+        { 'data-tone': statusValue.status },
+        statusValue.text
+      ),
+    BaseSelect: ({
+      'aria-label': label,
+      options,
+      value,
+      onChange,
+      placeholder
+    }: {
+      'aria-label': string;
+      options: { value: string | number; label: string }[];
+      value?: string | number;
+      onChange?: (value?: string | number) => void;
+      placeholder?: string;
+    }) =>
+      createElement(
+        'select',
+        {
+          'aria-label': label,
+          value: value ?? '',
+          onChange: (event: ChangeEvent<HTMLSelectElement>) =>
+            onChange?.(
+              options.find(
+                (option) => String(option.value) === event.target.value
+              )?.value
+            )
+        },
+        createElement('option', { value: '' }, placeholder),
+        ...options.map(({ value, label }) =>
+          createElement('option', { key: value, value }, label)
+        )
+      ),
     CopyButton: () => null,
     NoResult: ({ title }: { title: string }) => title,
     Table: ({ dataSource, columns, empty, pagination }: any) =>
       createElement(
         'section',
         { 'data-pagination-size': pagination?.size },
+        ...columns.map(({ title }: { title: string }) =>
+          createElement('div', { key: title, 'data-column': title }, title)
+        ),
         dataSource.length
-          ? dataSource.map((row: TraceRecord) =>
+          ? dataSource.map((row: TraceRecord & { key: string }) =>
               createElement(
                 'div',
-                { key: row.trace_id },
-                columns[0].render(null, row)
+                { key: row.key, 'data-entry': row.entry_span_id },
+                ...columns.map((column: any) =>
+                  createElement(
+                    'div',
+                    { key: column.dataIndex, 'data-cell': column.dataIndex },
+                    column.render(null, row)
+                  )
+                )
               )
             )
           : empty,
@@ -163,6 +226,20 @@ const listQueries = () =>
   request.mock.calls
     .filter(({ arguments: [path] }) => path.endsWith('/request-traces'))
     .map(({ arguments: [, options] }) => options.params);
+const selectField = (key: string, namespace = 'requestTracing') =>
+  document.querySelector<HTMLSelectElement>(
+    `select[aria-label="${namespace}.${key}"]`
+  );
+const select = async (key: string, value: string, namespace?: string) => {
+  const field = selectField(key, namespace);
+  assert.ok(field, key);
+  await act(async () => {
+    field.value = value;
+    field.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  });
+};
+const instanceOptions = () =>
+  Array.from(selectField('instance')!.options, (option) => option.value);
 const search = async (q: string) => {
   const input = document.querySelector<HTMLInputElement>(
     'input[placeholder="requestTracing.identifierPlaceholder"]'
@@ -247,7 +324,7 @@ test('a failed second page keeps its cursor for retry and the original first pag
   request.mock.mockImplementation(async (path, options) => {
     if (path.endsWith('/capabilities')) return enabled;
     if (options.params?.cursor === 'next') {
-      if (fail) throw new Error('backend unavailable');
+      if (fail) throw { response: { status: 503 } };
       return { ...page, cursor: 'next' };
     }
     return { ...page, items: [row], next_cursor: 'next' };
@@ -263,10 +340,12 @@ test('a failed second page keeps its cursor for retry and the original first pag
     document.querySelector<HTMLElement>('.ant-pagination-next button')!
   );
   assert.ok(content().includes('requestTracing.queryFailed'));
+  assert.ok(!content().includes('requestTracing.narrowSearch'));
   assert.ok(!content().includes('requestTracing.noRecords'));
   fail = false;
   await click(button('requestTracing.retry'));
   assert.equal(listQueries().at(-1)?.cursor, 'next');
+  assert.ok(!content().includes('requestTracing.narrowSearch'));
   assert.ok(content().includes('requestTracing.noRecords'));
   await click(
     document.querySelector<HTMLElement>('.ant-pagination-prev button')!
@@ -275,23 +354,256 @@ test('a failed second page keeps its cursor for retry and the original first pag
   assert.ok(content().includes('trace-request'));
 });
 
-test('trace requests send the selected time range and prefer the entry span when identifying a detail', async () => {
+test('an empty page with a next cursor keeps forward pagination available', async (t) => {
+  request.mock.mockImplementation(async (path, { params }) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (params?.cursor === 'next') return { ...page, items: [row] };
+    return { ...page, next_cursor: 'next' };
+  });
+  await mount(t);
+  assert.ok(!content().includes('requestTracing.noRecords'));
+  assert.ok(content().includes('requestTracing.emptyPage'));
+  await click(
+    document.querySelector<HTMLElement>('.ant-pagination-next button')!
+  );
+  assert.equal(listQueries().at(-1)?.cursor, 'next');
+  assert.ok(content().includes('trace-request'));
+});
+
+test('changing EPD scope filters the instances, closes the drawer, resets pagination, and retains applicable search conditions', async (t) => {
+  roles = ['encoder', 'prefill', 'decode', 'router', 'kv-conductor'].map(
+    (name) => ({ name })
+  );
+  instances = [
+    { id: 1, name: 'Current instance', role: 'router' },
+    { id: 2, name: 'Prefill', role: 'prefill' },
+    { id: 3, name: 'Decode', role: 'decode' },
+    { id: 4, name: 'Encoder', role: 'encoder' },
+    { id: 5, name: 'KV Conductor', role: 'kv-conductor' },
+    { id: 6, name: 'No role', role: null },
+    { id: 7, name: 'Unknown', role: 'unknown' }
+  ];
+  const pendingDetail = Promise.withResolvers<unknown>();
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (path.endsWith('/request-traces')) {
+      return { ...page, items: [row], next_cursor: 'next' };
+    }
+    return pendingDetail.promise;
+  });
+  await mount(t);
+  assert.equal(listQueries()[0]?.scope, 'platform');
+  assert.deepEqual(instanceOptions(), ['', '1']);
+  await select('httpStatus', '5xx');
+  await select('instance', '1');
+  await select('window', '1h', 'modelMonitoring');
+  await search('  Tenant-a/0012  ');
+  await click(
+    document.querySelector<HTMLElement>('.ant-pagination-next button')!
+  );
+  assert.equal(listQueries().at(-1)?.cursor, 'next');
+  await click(button('trace-request'));
+  const detailCall = request.mock.calls.at(-1)!.arguments;
+  assert.deepEqual(detailCall[1].params, {
+    scope: 'platform',
+    entry_span_id: 'entry'
+  });
+  await select('scope', 'router');
+  assert.ok(detailCall[1].signal.aborted);
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.deepEqual(instanceOptions(), ['', '1']);
+  assert.equal(selectField('instance')?.value, '1');
+  assert.equal(selectField('httpStatus')?.value, '5xx');
+  assert.deepEqual(JSON.parse(JSON.stringify(listQueries().at(-1))), {
+    scope: 'router',
+    q: '  Tenant-a/0012  ',
+    instance_id: 1,
+    http_status: '5xx',
+    window: '1h',
+    page_size: 10
+  });
+  await select('scope', 'engine');
+  assert.deepEqual(instanceOptions(), ['', '2', '3', '4']);
+  assert.equal(selectField('instance')?.value, '');
+  assert.equal(selectField('httpStatus'), null);
+  assert.deepEqual(JSON.parse(JSON.stringify(listQueries().at(-1))), {
+    scope: 'engine',
+    q: '  Tenant-a/0012  ',
+    window: '1h',
+    page_size: 10
+  });
+  await select('instance', '4');
+  await click(button('requestTracing.search'));
+  assert.equal(selectField('instance')?.value, '4');
+  assert.equal(listQueries().at(-1)?.instance_id, 4);
+  await select('scope', 'router');
+  assert.equal(selectField('instance')?.value, '');
+  assert.equal(selectField('httpStatus')?.value, '');
+  assert.equal(listQueries().at(-1)?.scope, 'router');
+  assert.equal(listQueries().at(-1)?.instance_id, undefined);
+  assert.equal(listQueries().at(-1)?.http_status, undefined);
+  assert.equal(listQueries().at(-1)?.cursor, undefined);
+  await select('httpStatus', 'disconnected');
+  await click(button('requestTracing.search'));
+  assert.equal(listQueries().at(-1)?.http_status, 'disconnected');
+  await click(button('trace-request'));
+  assert.deepEqual(request.mock.calls.at(-1)?.arguments[1].params, {
+    scope: 'router',
+    entry_span_id: 'entry'
+  });
+  await click(button('Close'));
+  await click(button('requestTracing.reset'));
+  assert.equal(selectField('scope')?.value, 'platform');
+  assert.equal(listQueries().at(-1)?.scope, 'platform');
+  assert.equal(listQueries().at(-1)?.q, undefined);
+});
+
+test('a non-PD instance remains selected across platform and engine scopes', async (t) => {
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : page
+  );
+  await mount(t);
+  assert.deepEqual(instanceOptions(), ['', '1']);
+  await select('instance', '1');
+  await select('scope', 'engine');
+  assert.deepEqual(instanceOptions(), ['', '1']);
+  assert.equal(selectField('instance')?.value, '1');
+  assert.equal(listQueries().at(-1)?.instance_id, 1);
+  await select('scope', 'router');
+  assert.deepEqual(instanceOptions(), ['']);
+  assert.equal(selectField('instance')?.value, '');
+  assert.equal(listQueries().at(-1)?.instance_id, undefined);
+});
+
+test('trace requests send the selected time range and identify details by scope and entry span', async () => {
   request.mock.mockImplementation(async () => ({}));
   const signal = new AbortController().signal;
-  await getTraceRecords(4, { range: { window: '24h' } }, signal);
-  await getTraceRecords(4, { range: { start: 12, end: 34 } }, signal);
-  await getTraceDetail(4, row, signal);
-  await getTraceDetail(4, { ...row, entry_span_id: null }, signal);
+  await getTraceRecords(
+    4,
+    { scope: 'platform', range: { window: '24h' } },
+    signal
+  );
+  await getTraceRecords(
+    4,
+    { scope: 'router', range: { start: 12, end: 34 }, http_status: '3xx' },
+    signal
+  );
+  await getTraceDetail(4, row, 'router', signal);
+  await getTraceDetail(4, { ...row, entry_span_id: null }, 'platform', signal);
   const args = request.mock.calls.map(({ arguments: [path, options] }) => [
     path,
     JSON.parse(JSON.stringify(options.params))
   ]);
   assert.deepEqual(args, [
-    ['/models/4/request-traces', { window: '24h', page_size: 10 }],
-    ['/models/4/request-traces', { start: 12, end: 34, page_size: 10 }],
-    ['/models/4/request-traces/abc', { entry_span_id: 'entry' }],
+    [
+      '/models/4/request-traces',
+      { scope: 'platform', window: '24h', page_size: 10 }
+    ],
+    [
+      '/models/4/request-traces',
+      { scope: 'router', start: 12, end: 34, http_status: '3xx', page_size: 10 }
+    ],
+    [
+      '/models/4/request-traces/abc',
+      { scope: 'router', entry_span_id: 'entry' }
+    ],
     ['/models/4/request-traces/abc', { request_id: 'trace-request' }]
   ]);
+});
+
+test('HTTP cells show a dot and code with response flags available on focus', async (t) => {
+  const items = [
+    { ...row, response_flags: 'DC, UT' },
+    { ...row, entry_span_id: 'second', status_code: 0, response_flags: 'DC' },
+    {
+      ...row,
+      entry_span_id: 'third',
+      status_code: 499,
+      response_flags: 'DCC, UTC'
+    },
+    { ...row, entry_span_id: 'fourth', status_code: null, outcome: null },
+    { ...row, entry_span_id: 'ok', outcome: null },
+    { ...row, entry_span_id: 'redirect', status_code: 302 },
+    {
+      ...row,
+      entry_span_id: 'timeout',
+      status_code: 504,
+      response_flags: 'URX,UT'
+    },
+    { ...row, entry_span_id: 'interrupted', response_flags: 'DC' }
+  ];
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : { ...page, items }
+  );
+  await mount(t);
+  assert.deepEqual(
+    Array.from(
+      document.querySelectorAll('[data-column]'),
+      (el) => el.textContent
+    ),
+    ['request', 'endpoint', 'httpStatus', 'elapsed', 'tokens', 'startedAt'].map(
+      (key) => `requestTracing.${key}`
+    )
+  );
+  const statuses = document.querySelectorAll('[data-cell="status_code"]');
+  assert.deepEqual(
+    Array.from(statuses, (cell) => [
+      cell.textContent,
+      cell.querySelector('[data-tone]')?.getAttribute('data-tone')
+    ]),
+    [
+      ['200', 'warning'],
+      ['—', 'warning'],
+      ['499', 'error'],
+      ['—', undefined],
+      ['200', 'success'],
+      ['302', 'inactive'],
+      ['504', 'error'],
+      ['200', 'warning']
+    ]
+  );
+  assert.ok(!content().includes('requestTracing.success'));
+  assert.equal(statuses[2].querySelector('[tabindex]'), null);
+  for (const [index, notes] of [
+    [0, ['disconnected', 'upstreamTimeout']],
+    [1, ['disconnectedBeforeHeaders']],
+    [6, ['upstreamTimeout']]
+  ] as const) {
+    const trigger =
+      statuses[index].querySelector<HTMLElement>('[tabindex="0"]');
+    assert.ok(trigger);
+    await act(async () => trigger.focus());
+    await t.waitFor(() => {
+      const tip = document.querySelector('[role="tooltip"]');
+      for (const note of notes) {
+        assert.ok(tip?.textContent?.includes(`requestTracing.${note}`));
+      }
+    });
+    await act(async () => trigger.blur());
+  }
+});
+
+test('a detail loading from a list row shows HTTP status before the computed business outcome', async (t) => {
+  const pendingDetail = Promise.withResolvers<unknown>();
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (path.endsWith('/request-traces')) return { ...page, items: [row] };
+    return pendingDetail.promise;
+  });
+  await mount(t);
+  await click(button('trace-request'));
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  assert.ok(dialog.textContent?.includes('200'));
+  assert.ok(!dialog.textContent?.includes('requestTracing.success'));
+  assert.ok(!dialog.textContent?.includes('requestTracing.error'));
+  await act(async () =>
+    pendingDetail.resolve({
+      request: { ...row, outcome: 'error' },
+      spans: [],
+      span_count: 0
+    })
+  );
+  assert.ok(dialog.textContent?.includes('requestTracing.error 200'));
 });
 
 test('the trace range dialog shows its query limits and trace history note', async (t) => {
@@ -399,4 +711,21 @@ test('retrying a missing detail shows the waterfall, with child toggling and Esc
   );
   await escape(document.activeElement as HTMLElement);
   await t.waitFor(() => assert.ok(!document.body.contains(dialog)));
+});
+
+test('only a list 503 with the trace search limit code asks users to narrow their search', async (t) => {
+  let code = 'trace_query_unavailable';
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    throw { response: { status: 503, data: { details: { code } } } };
+  });
+  await mount(t);
+  assert.ok(content().includes('requestTracing.queryFailed'));
+  assert.ok(!content().includes('requestTracing.narrowSearch'));
+
+  code = 'trace_search_limit';
+  await click(button('requestTracing.retry'));
+  assert.ok(content().includes('requestTracing.queryFailed'));
+  assert.ok(content().includes('requestTracing.narrowSearch'));
+  assert.ok(button('requestTracing.retry'));
 });

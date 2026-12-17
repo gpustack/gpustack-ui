@@ -10,11 +10,13 @@ import {
   type TraceDetail,
   type TraceFilters,
   type TracePage,
-  type TraceRecord
+  type TraceRecord,
+  type TraceScope
 } from './requests';
 
 export const defaultTraceWindow = '24h';
 export const defaultFilters: TraceFilters = {
+  scope: 'platform',
   range: { window: defaultTraceWindow }
 };
 
@@ -82,11 +84,11 @@ export function useTraceData(modelId: number, tenant: string) {
     };
   }, [scope]);
 
-  const loadDetail = (row: TraceRecord) => {
+  const loadDetail = (row: TraceRecord, queryScope: TraceScope) => {
     if (!isCurrent()) return;
     return stores.detail.load(
-      JSON.stringify([tenant, modelId, traceRecordKey(row)]),
-      (signal) => getTraceDetail(modelId, row, signal),
+      JSON.stringify([tenant, modelId, queryScope, traceRecordKey(row)]),
+      (signal) => getTraceDetail(modelId, row, queryScope, signal),
       isCurrent
     );
   };

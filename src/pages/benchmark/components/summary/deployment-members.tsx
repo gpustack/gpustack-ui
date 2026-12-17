@@ -30,8 +30,12 @@ const LaunchConfig: React.FC<{
           </span>
         )}
         <Flex gap={'4px 8px'} wrap="wrap">
-          {items.map((item) => (
-            <React.Fragment key={item}>{render(item)}</React.Fragment>
+          {items.map((item, index) => (
+            // A flag can repeat on one command line, so the text alone is
+            // not a unique key.
+            <React.Fragment key={`${item}-${index}`}>
+              {render(item)}
+            </React.Fragment>
           ))}
         </Flex>
       </Flex>

@@ -142,3 +142,12 @@ test('reports recorded before injected env existed show the configured env alone
   assert.match(env, /TEST=123/);
   assert.doesNotMatch(env, /User Configured|Auto-injected/);
 });
+
+test('a parameter repeated on one command line is listed every time', () => {
+  const group = pdGroup();
+  group.prefill.backend_parameters = ['--enable-lora', '--enable-lora'];
+  members = group;
+
+  const params = cell('prefill-0', 'backend_parameters');
+  assert.equal(params.match(/--enable-lora/g)?.length, 2);
+});

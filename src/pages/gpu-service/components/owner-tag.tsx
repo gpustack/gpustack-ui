@@ -14,7 +14,7 @@ const OwnerTag: React.FC<{ ownerId?: number | null }> = ({ ownerId }) => {
   const access = useAccess();
   const pluginOwnsTag = !!getGPUStackPlugin()?.components?.OwnerScopeTag;
   const show = !!access.canSeeAdmin && !pluginOwnsTag;
-  const users = useUserDirectory(show);
+  const users = useUserDirectory(show, ownerId);
 
   if (!show) {
     return null;

@@ -63,5 +63,6 @@ export default {
   'menu.gateway.providers': 'Providers',
   'menu.gateway.audit': 'Audit',
   'menu.gateway.mcp': 'MCP',
-  'menu.gateway.plugins': 'Plugins'
+  'menu.gateway.plugins': 'Plugins',
+  'menu.settings.priorityClasses': 'Priority Classes'
 };

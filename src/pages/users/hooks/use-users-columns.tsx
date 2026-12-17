@@ -1,12 +1,16 @@
 // columns.ts
 import { StatusMaps } from '@/config';
 import { tableSorter } from '@/config/settings';
+import { formatPriorityClassName } from '@/hooks/use-request-priority-classes';
+import ColumnTitleWithTip from '@/pages/_components/column-title-with-tip';
 import { getGPUStackPlugin } from '@/plugins';
 import {
   AutoTooltip,
   DropdownButtons,
   IconFont,
   StatusTag,
+  TextAttribute,
+  ThemeTag,
   icons,
   type TableColumnProps
 } from '@gpustack/core-ui';
@@ -14,6 +18,7 @@ import { useIntl, useModel } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
+import { getRequestPriorityColor } from '../config';
 import { ListItem } from '../config/types';
 
 // Plugin slot: an enterprise plugin can contribute additional entries
@@ -192,6 +197,45 @@ const useUsersColumns = ({
             {text}
           </AutoTooltip>
         )
+      },
+      {
+        title: (
+          <ColumnTitleWithTip
+            title={intl.formatMessage({ id: 'users.table.requestPriority' })}
+            tip={intl.formatMessage({
+              id: 'users.table.requestPriority.tips'
+            })}
+          />
+        ),
+        dataIndex: 'request_priority_class_name',
+        key: 'request_priority_class_name',
+        minWidth: 150,
+        // The same coloured tag an API key's class uses, so one class reads
+        // the same in both lists, with the policy beside it. Read-only here:
+        // both are edited in the add/edit drawer, with the rest of the
+        // account.
+        render: (_: unknown, record: ListItem) =>
+          record.request_priority == null ||
+          !record.request_priority_class_name ? (
+            <>-</>
+          ) : (
+            <>
+              <ThemeTag
+                color={getRequestPriorityColor(record.request_priority)}
+                style={{ marginInlineEnd: 0 }}
+              >
+                {formatPriorityClassName(record.request_priority_class_name)} (
+                {record.request_priority})
+              </ThemeTag>
+              {record.request_priority_policy && (
+                <TextAttribute>
+                  {intl.formatMessage({
+                    id: `requestPriority.policy.${record.request_priority_policy.toLowerCase()}`
+                  })}
+                </TextAttribute>
+              )}
+            </>
+          )
       },
       {
         title: intl.formatMessage({ id: 'users.table.status' }),

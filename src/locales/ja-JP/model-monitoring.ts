@@ -143,6 +143,7 @@ export default {
   'modelMonitoring.standardReplicas': 'Standard replicas',
   'modelMonitoring.desiredInstances': 'Desired instances',
   'modelMonitoring.autoRestart': 'Auto restart',
+  'modelMonitoring.requestPriorityMode': 'リクエスト優先度の適用',
   'modelMonitoring.placementStrategy': 'Placement strategy',
   'modelMonitoring.gpuPerInstance': 'GPUs / instance',
   'modelMonitoring.cacheConfiguration': 'Cache configuration',

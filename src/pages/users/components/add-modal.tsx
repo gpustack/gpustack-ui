@@ -1,6 +1,12 @@
 import { PageAction, PasswordReg } from '@/config';
 import { PageActionType } from '@/config/types';
 import {
+  formatPriorityClassName,
+  RequestPriorityPolicy,
+  RequestPriorityPolicyOptions,
+  useRequestPriorityClasses
+} from '@/hooks/use-request-priority-classes';
+import {
   Input as CInput,
   FormDrawer,
   IconFont,
@@ -39,6 +45,10 @@ const AddModal: React.FC<AddModalProps> = ({
   const [form] = Form.useForm();
   const intl = useIntl();
   const { loading, guard, run, release } = useSubmitLock();
+  // The classes an administrator grants from; a new user is given the one
+  // marked default, as on the server.
+  const { classes } = useRequestPriorityClasses();
+  const defaultClassId = classes.find((cls) => cls.is_default)?.id;
   const selectedSource = Form.useWatch('source', form) ?? AuthSources.LOCAL;
   const existingSource = data?.source ?? AuthSources.LOCAL;
   // Local is the only source that uses a local password row. For an
@@ -69,13 +79,19 @@ const AddModal: React.FC<AddModalProps> = ({
         ...data,
         is_admin: data?.is_admin ? UserRoles.ADMIN : UserRoles.USER,
         is_active: !!data?.is_active,
-        source: data?.source || AuthSources.LOCAL
+        source: data?.source || AuthSources.LOCAL,
+        // The policy is stated even when the row predates it, so the select
+        // never shows empty.
+        request_priority_policy:
+          data?.request_priority_policy ?? RequestPriorityPolicy.DECREASE_ONLY
       });
     } else if (action === PageAction.CREATE && open) {
       form.setFieldsValue({
         is_admin: UserRoles.USER,
         is_active: true,
-        source: AuthSources.LOCAL
+        source: AuthSources.LOCAL,
+        request_priority_class_id: defaultClassId ?? null,
+        request_priority_policy: RequestPriorityPolicy.DECREASE_ONLY
       });
     }
   };
@@ -88,9 +104,19 @@ const AddModal: React.FC<AddModalProps> = ({
     await run(() => onOk(values));
   };
 
+  // The classes arrive after the drawer opens, and the default they carry
+  // is the one a new user is given -- so the create form is initialised
+  // again when they land. Not over what the administrator has already
+  // typed, though: once a field is touched the form is theirs. Touched
+  // state outlives the drawer, so it is reset on close, and the next row
+  // opened is initialised rather than left showing the last one's edits.
   useEffect(() => {
-    initFormValue();
-  }, [open]);
+    if (!open) {
+      form.resetFields();
+    } else if (!form.isFieldsTouched()) {
+      initFormValue();
+    }
+  }, [open, defaultClassId]);
 
   return (
     <FormDrawer
@@ -184,6 +210,51 @@ const AddModal: React.FC<AddModalProps> = ({
             </div>
           )}
         </div>
+
+        {/* Administrator-granted: the class the user's requests run as, and
+            the policy for what the user's own API keys may choose within it.
+            Cleared on edit, the class means "no priority"; cleared on create,
+            the server gives the default class, since a user starts with one. */}
+        <Form.Item<FormData> name="request_priority_class_id">
+          <SealSelect
+            allowClear
+            showSearch
+            optionLabelProp="label"
+            // The option's text is its label, not its id: without this the
+            // search would match the number.
+            optionFilterProp="label"
+            label={intl.formatMessage({ id: 'users.form.requestPriority' })}
+            description={intl.formatMessage({
+              id: 'users.form.requestPriority.description'
+            })}
+          >
+            {classes.map((cls) => (
+              <Select.Option
+                value={cls.id}
+                key={cls.id}
+                label={`${formatPriorityClassName(cls.name)} (${cls.value})`}
+              >
+                {formatPriorityClassName(cls.name)} ({cls.value})
+              </Select.Option>
+            ))}
+          </SealSelect>
+        </Form.Item>
+        <Form.Item<FormData> name="request_priority_policy">
+          <SealSelect
+            label={intl.formatMessage({
+              id: 'users.form.requestPriorityPolicy'
+            })}
+            description={intl.formatMessage({
+              id: 'users.form.requestPriorityPolicy.description'
+            })}
+          >
+            {RequestPriorityPolicyOptions.map((item) => (
+              <Select.Option value={item.value} key={item.value}>
+                {intl.formatMessage({ id: item.label })}
+              </Select.Option>
+            ))}
+          </SealSelect>
+        </Form.Item>
 
         <Form.Item<FormData>
           name="source"

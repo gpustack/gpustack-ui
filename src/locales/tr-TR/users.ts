@@ -49,5 +49,17 @@ export default {
   'users.login.getInitialPassword':
     'Başlangıç yönetici şifresini almak için GPUStack Sunucunuzda aşağıdaki komutu çalıştırın.',
   'users.login.dockerContainerHint':
-    'Hızlı başlangıç için gpustack-server yerine gpustack yazın. Özel ad kullandıysanız docker ps çıktısındaki sunucu konteynerinin adını veya kimliğini girin.'
+    'Hızlı başlangıç için gpustack-server yerine gpustack yazın. Özel ad kullandıysanız docker ps çıktısındaki sunucu konteynerinin adını veya kimliğini girin.',
+  'requestPriority.policy.decrease_only': 'Yalnızca düşür',
+  'requestPriority.policy.ceiling': 'Tavan içinde seç',
+  'requestPriority.policy.fixed': 'Sabit',
+  'users.table.requestPriority': 'Öncelik Sınıfı',
+  'users.table.requestPriority.tips':
+    'Kullanıcının isteklerinin hangi sınıfla çalıştığı ve kendi API anahtarlarının bunun içinde neler seçebileceğine dair ilke.',
+  'users.form.requestPriority': 'Öncelik Sınıfı',
+  'users.form.requestPriority.description':
+    'Kullanıcının istekleri bu sınıfla planlanır; büyük değer daha acildir. Yeni kullanıcıya varsayılan sınıf verilir.',
+  'users.form.requestPriorityPolicy': 'API Anahtarı İlkesi',
+  'users.form.requestPriorityPolicy.description':
+    'Yalnızca düşür: anahtarlar kullanıcının sınıfından başlar ve düşürülebilir. Tavan içinde seç: anahtarlar baseline ile başlar ve kullanıcının sınıfına kadar yükseltilebilir. Sabit: anahtarlar her zaman kullanıcının sınıfıyla çalışır.'
 };

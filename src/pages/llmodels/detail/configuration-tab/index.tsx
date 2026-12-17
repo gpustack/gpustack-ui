@@ -1,4 +1,4 @@
-import { CardWrapper, SectionTitle } from '@gpustack/core-ui';
+import { CardWrapper, SectionTitle, ThemeTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Col, Descriptions, Flex, Row, Typography } from 'antd';
 import dayjs from 'dayjs';
@@ -282,6 +282,18 @@ const ConfigurationTab = ({
           key: 'nativeAnthropicApi',
           label: intl.formatMessage({ id: 'models.form.nativeAnthropicApi' }),
           children: enabled(data.native_anthropic_api)
+        },
+        {
+          key: 'requestPriorityMode',
+          label: t('requestPriorityMode'),
+          // The server's own value, as the access policy above shows theirs.
+          // A deployment saved before the mode existed carries none, which
+          // the server reads as OFF.
+          children: (
+            <ThemeTag style={{ marginInlineEnd: 0 }}>
+              {data.request_priority_mode || 'OFF'}
+            </ThemeTag>
+          )
         },
         {
           key: 'access',

@@ -44,5 +44,30 @@ export default {
   'gateway.audit.status.ok': '成功',
   'gateway.audit.status.failed': '失败',
   'gateway.audit.archived': '已归档',
-  'gateway.audit.link': '查看审计'
+  'gateway.audit.link': '查看审计',
+
+  // --- Gateway > Priority Classes: what a request priority is granted as ---
+  'gateway.priorityClasses.add': '添加档位',
+  'gateway.priorityClasses.edit': '编辑档位',
+  'gateway.priorityClasses.delete.tips':
+    '仍授予某个用户或 API 密钥的档位无法删除；请先重新分配。',
+  'gateway.priorityClasses.filter.name': '按名称搜索',
+  'gateway.priorityClasses.builtin': '内置',
+  'gateway.priorityClasses.table.name': '档位',
+  'gateway.priorityClasses.table.value': '数值',
+  'gateway.priorityClasses.form.rule.name':
+    '以小写字母开头，只能使用 a-z、0-9、- 或 _，至多 32 个字符。',
+  'gateway.priorityClasses.form.name.placeholder': '小写字母，如 realtime',
+  'gateway.priorityClasses.form.value.description':
+    '取值 -100 到 100；数值越大越紧急，0 为基线。每个数值只能属于一个档位。',
+  'gateway.priorityClasses.default': '默认',
+  'gateway.priorityClasses.setDefault': '设为默认',
+  'gateway.priorityClasses.builtin.urgent':
+    '队列最前：必须优先处理的实时交互请求。只在确实需要时授予。',
+  'gateway.priorityClasses.builtin.elevated':
+    '高于基线：对时延敏感的在线服务。',
+  'gateway.priorityClasses.builtin.baseline':
+    '基线：未指定优先级的请求都在此运行，新用户默认获得。',
+  'gateway.priorityClasses.builtin.deferred':
+    '低于基线：可以接受排队等待的请求。'
 };

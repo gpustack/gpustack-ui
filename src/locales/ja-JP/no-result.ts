@@ -90,5 +90,10 @@ export default {
   'noresult.kvCache.subTitle':
     'キャッシュサービスを作成すると、モデルインスタンス間で KV キャッシュを再利用できます。',
   'noresult.kvCache.nofound':
-    '条件に一致するキャッシュサービスが見つかりません。'
+    '条件に一致するキャッシュサービスが見つかりません。',
+  'noresult.gateway.priorityClasses.nofound':
+    '一致する優先度クラスはありません。',
+  'noresult.gateway.priorityClasses.title': '優先度クラスはありません',
+  'noresult.gateway.priorityClasses.subTitle':
+    'クラスはリクエスト優先度として付与できる形です。組み込みの 4 クラスはサーバーが作成します。'
 };

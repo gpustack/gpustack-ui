@@ -49,6 +49,8 @@ mock.module(
 mock.module(new URL('../../config/index.ts', import.meta.url).href, {
   namedExports: {
     DeployFormKeyMap: { CATALOG: 'catalog' },
+    mergeBackendParameters: (await import('../../config/backend-arguments.ts'))
+      .mergeBackendParameters,
     sourceOptions: [],
     modelSourceMap: {
       local_path_value: 'local_path',
@@ -167,6 +169,13 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
   test(`recipe defaults respect the ${scenario} form`, async () => {
     const root = createRoot(dom.window.document.getElementById('root')!);
     let form!: FormInstance;
+    const recipeEdited = { current: false };
+    const EditParameters = ({ onChange }: any) =>
+      createElement('button', {
+        type: 'button',
+        id: 'edit-parameters',
+        onClick: () => onChange(['--user'])
+      });
     const Harness = ({ pdActive }: { pdActive: boolean }) => {
       [form] = Form.useForm();
       const copy = scenario === 'copy';
@@ -174,6 +183,9 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
         Form,
         {
           form,
+          onValuesChange: () => {
+            recipeEdited.current = true;
+          },
           initialValues: {
             name: 'model',
             source: 'local_path',
@@ -192,6 +204,7 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
             value: {
               action: copy ? 'edit' : 'create',
               realAction: copy ? 'copy' : 'create',
+              recipeEdited,
               formKey: 'deployment'
             } as any
           },
@@ -202,7 +215,16 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
             onClusterSeed: empty
           })
         ),
-        createElement(Form.Item, { name: 'local_path' }, createElement('input'))
+        createElement(
+          Form.Item,
+          { name: 'local_path' },
+          createElement('input')
+        ),
+        createElement(
+          Form.Item,
+          { name: 'backend_parameters' },
+          createElement(EditParameters)
+        )
       );
     };
     try {
@@ -215,7 +237,7 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
         );
       if (scenario === 'manual')
         await act(async () =>
-          form.setFieldValue('backend_parameters', ['--user'])
+          dom.window.document.getElementById('edit-parameters')!.click()
         );
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 650));

@@ -12,7 +12,12 @@ const fakeForm = (values: Record<string, any> = {}, withSwitch = true) => {
       values[name] = value;
     },
     setPDEnabled: withSwitch
-      ? async (next: boolean) => {
+      ? async (
+          next: boolean,
+          _current?: () => boolean,
+          install?: () => void
+        ) => {
+          install?.();
           switched.push(next);
           if (!next) {
             values.roles = null;
@@ -35,7 +40,7 @@ const group = {
 
 test('a disaggregated configuration sets up its roles and turns PD on', async () => {
   const form = fakeForm();
-  await leaveRecipeGroup(form, group);
+  await leaveRecipeGroup(form);
   await enterRecipeGroup(form, group);
 
   assert.deepEqual(form.values.disaggregation, { mode: 'vllm-nixl' });
@@ -51,7 +56,7 @@ test('a disaggregated configuration sets up its roles and turns PD on', async ()
 
 test("another configuration turns a previous one's PD off first", async () => {
   const form = fakeForm({ roles: [{ name: 'prefill' }], disaggregation: {} });
-  await leaveRecipeGroup(form, {});
+  await leaveRecipeGroup(form);
   await enterRecipeGroup(form, {});
 
   assert.deepEqual(form.switched, [false]);
@@ -64,14 +69,14 @@ test('without the switch the roles are written and taken out directly', async ()
   assert.equal(on.values.roles.length, 3);
 
   const off = fakeForm({ roles: [{ name: 'prefill' }] }, false);
-  await leaveRecipeGroup(off, {});
+  await leaveRecipeGroup(off);
   assert.equal(off.values.roles, null);
   assert.equal(off.values.disaggregation, null);
 });
 
 test('a form without PD is left as it is by a plain configuration', async () => {
   const form = fakeForm({ backend: 'vLLM' });
-  await leaveRecipeGroup(form, {});
+  await leaveRecipeGroup(form);
   await enterRecipeGroup(form, {});
   assert.deepEqual(form.values, { backend: 'vLLM' });
   assert.deepEqual(form.switched, []);
@@ -84,15 +89,25 @@ test('a superseded recipe cannot enable PD after the backend renders', async () 
   active = false;
   await entering;
   assert.deepEqual(form.switched, []);
+  assert.deepEqual(form.values, {});
 });
 
 test('a stale PD switch fallback leaves the replacement roles intact', async () => {
   const form = fakeForm({}, false);
   form.values.roles = group.roles;
   let active = true;
-  const leaving = leaveRecipeGroup(form, {}, () => active);
+  const leaving = leaveRecipeGroup(form, () => active);
   active = false;
   form.values.roles = [{ name: 'replacement' }];
   await leaving;
   assert.deepEqual(form.values.roles, [{ name: 'replacement' }]);
+});
+
+test('switching PD recipes starts a new group with the selected mode', async () => {
+  const form = fakeForm({ ...group });
+  await leaveRecipeGroup(form);
+  const next = { ...group, disaggregation: { mode: 'other' } };
+  await enterRecipeGroup(form, next);
+  assert.deepEqual(form.switched, [false, true]);
+  assert.deepEqual(form.values.disaggregation, next.disaggregation);
 });

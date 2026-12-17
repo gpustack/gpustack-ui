@@ -4,7 +4,11 @@ interface RecipeGroupForm {
   getFieldValue: (name: any) => any;
   setFieldValue: (name: any, value: any) => void;
   // The form's own PD switch; false when it is not there to act.
-  setPDEnabled?: (next: boolean, isCurrent?: () => boolean) => Promise<boolean>;
+  setPDEnabled?: (
+    next: boolean,
+    isCurrent?: () => boolean,
+    install?: () => void
+  ) => Promise<boolean>;
 }
 
 const isGroup = (fields: Record<string, any>) => !!fields.roles?.length;
@@ -14,17 +18,15 @@ const pdOn = (form: RecipeGroupForm) =>
   !!form.getFieldValue('disaggregation');
 
 /**
- * Before a configuration's model-level fields are written: leave the
- * prefill/decode group a previous configuration set up, when this one has
- * none. Turning PD off restores the model-level fields stashed when it went
- * on, so it has to happen first or it would overwrite the new ones.
+ * Restore the ordinary fields before applying another recipe, even for
+ * PD-to-PD changes. Each group owns its own snapshot, deployment environment
+ * and mode resolver. Unmounting its body cancels pending resolutions.
  */
 export const leaveRecipeGroup = async (
   form: RecipeGroupForm,
-  fields: Record<string, any>,
   isCurrent: () => boolean = () => true
 ) => {
-  if (isGroup(fields) || !pdOn(form)) {
+  if (!isCurrent() || !pdOn(form)) {
     return;
   }
   if (!(await form.setPDEnabled?.(false, isCurrent)) && isCurrent()) {
@@ -48,10 +50,15 @@ export const enterRecipeGroup = async (
   if (!isGroup(fields)) {
     return;
   }
-  form.setFieldValue('disaggregation', fields.disaggregation);
-  form.setFieldValue('roles', rolesSpecToForm(fields.roles));
-  // Let the form re-render with the configuration's backend first: the
-  // switch acts on the backend and cluster it last rendered with.
+  // Let the backend switch mount first. Install the group only once its
+  // mode catalog is ready, in the same action that enables PD.
   await new Promise((resolve) => setTimeout(resolve, 0));
-  if (isCurrent()) await form.setPDEnabled?.(true, isCurrent);
+  if (!isCurrent()) return;
+  const install = () => {
+    form.setFieldValue('disaggregation', fields.disaggregation);
+    form.setFieldValue('roles', rolesSpecToForm(fields.roles));
+  };
+  if (!(await form.setPDEnabled?.(true, isCurrent, install)) && isCurrent()) {
+    install();
+  }
 };

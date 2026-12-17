@@ -48,9 +48,14 @@ interface FormContextProps {
   getBackendSwitchBaseline?: () => BackendSwitchBaseline;
   // Manual edits take precedence over a pending default recipe.
   recipeEdited?: React.MutableRefObject<boolean>;
+  onRecipeApply?: () => void;
   // Turns prefill/decode disaggregation on or off as the form's own switch
   // does; false when the switch has not rendered to act.
-  setPDEnabled?: (next: boolean, isCurrent?: () => boolean) => Promise<boolean>;
+  setPDEnabled?: (
+    next: boolean,
+    isCurrent?: () => boolean,
+    install?: () => void
+  ) => Promise<boolean>;
 }
 
 /** The recipe configuration a catalog deployment is set up with. */

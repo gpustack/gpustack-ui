@@ -3,7 +3,11 @@ import { Form } from 'antd';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { identifyRecipes, queryRecipe } from '../../apis/recipes';
-import { DeployFormKeyMap, modelSourceMap } from '../../config';
+import {
+  DeployFormKeyMap,
+  mergeBackendParameters,
+  modelSourceMap
+} from '../../config';
 import { useFormContext } from '../../config/form-context';
 import {
   GENERIC_RECIPE_ID,
@@ -68,6 +72,7 @@ const RecipeEntry: React.FC<{
     onValuesChange,
     setImageModePicked,
     setPDEnabled,
+    onRecipeApply,
     recipeEdited
   } = useFormContext();
 
@@ -90,8 +95,8 @@ const RecipeEntry: React.FC<{
     if (source === modelSourceMap.modelscope_value && modelScopeModelId) {
       return { source, model_scope_model_id: modelScopeModelId };
     }
-    if (source === modelSourceMap.local_path_value && localPath) {
-      return { source, local_path: localPath };
+    if (source === modelSourceMap.local_path_value && localPath?.trim()) {
+      return { source, local_path: localPath.trim() };
     }
     return null;
   }, [source, huggingfaceRepoId, modelScopeModelId, localPath]);
@@ -99,6 +104,7 @@ const RecipeEntry: React.FC<{
   // Only the newest choice may land: a slower render would apply one the
   // user has already replaced.
   const applyRef = useRef(0);
+  const appliedFields = useRef<string[]>([]);
   const fromCatalog = formKey === DeployFormKeyMap.CATALOG;
 
   const applyRendered = async (rendered: RecipeRenderResult, auto = false) => {
@@ -110,11 +116,13 @@ const RecipeEntry: React.FC<{
       setFieldValue: form.setFieldValue,
       setPDEnabled
     };
-    await leaveRecipeGroup(group, rendered.fields || {}, current);
+    await leaveRecipeGroup(group, current);
     if (!current()) return false;
     const option = flatBackendOptions?.find(
       (item) => item.value === rendered.backend
     );
+    if (appliedFields.current.length) form.resetFields(appliedFields.current);
+    onRecipeApply?.();
     form.setFieldValue('backend', rendered.backend);
     // The form's own backend switch first: it resets what belongs to the
     // previous engine, which the recipe's values then replace.
@@ -125,18 +133,20 @@ const RecipeEntry: React.FC<{
       rendered.fields || {},
       ['roles', 'disaggregation']
     );
+    // Only reset fields supplied by this configuration when it is replaced.
+    appliedFields.current = Object.keys(fields);
+    for (const [key, value] of Object.entries(fields))
+      form.setFieldValue(key, value);
     form.setFieldsValue({
-      ...fields,
       backend_version: image_name ? null : rendered.backend_version || null,
       image_name: image_name || null,
       run_command: run_command || null,
-      backend_parameters: rendered.backend_parameters,
-      ...(rendered.distributed_inference_across_workers != null
-        ? {
-            distributed_inference_across_workers:
-              rendered.distributed_inference_across_workers
-          }
-        : {}),
+      backend_parameters: mergeBackendParameters(
+        option?.default_backend_param,
+        rendered.backend_parameters
+      ),
+      distributed_inference_across_workers:
+        rendered.distributed_inference_across_workers ?? true,
       ...(rendered.categories?.[0]
         ? { categories: rendered.categories[0] }
         : {})
@@ -165,7 +175,8 @@ const RecipeEntry: React.FC<{
     if (fromCatalog) {
       return;
     }
-    applyRef.current += 1;
+    const generation = ++applyRef.current;
+    const current = () => generation === applyRef.current;
     detailsRef.current = {};
     setMatches([]);
     if (!modelSource || isGGUF) {
@@ -173,20 +184,6 @@ const RecipeEntry: React.FC<{
       return;
     }
     setState(LOADING);
-    let cancelled = false;
-    const fields = [
-      'backend',
-      'backend_version',
-      'backend_parameters',
-      'env',
-      'speculative_config',
-      'image_name',
-      'run_command',
-      'roles',
-      'disaggregation'
-    ];
-    const snapshot = () => fields.map((name) => form.getFieldValue(name));
-    const initial = _.cloneDeep(snapshot());
     // Typed paths change on every keystroke; identify once typing settles.
     const timer = setTimeout(async () => {
       try {
@@ -194,7 +191,7 @@ const RecipeEntry: React.FC<{
           (
             await identifyRecipes({ ...modelSource, cluster_id: clusterId })
           ).matches?.filter((m) => m.variants.length) || [];
-        if (cancelled) {
+        if (!current()) {
           return;
         }
         setMatches(found);
@@ -206,19 +203,22 @@ const RecipeEntry: React.FC<{
         const [own, generic] = await Promise.all([
           match
             ? queryRecipe(match.recipe.id, { clusterId }).then((detail) => {
-                if (cancelled) return;
+                if (!current()) return;
                 detailsRef.current[match.recipe.id] = detail;
                 return pickDefault(match.recipe.id, detail, {
                   clusterId,
                   source: modelSource,
                   variants: match.variants,
-                  suggestOnly: match.matched_by !== 'repo_id'
+                  suggestOnly:
+                    match.matched_by !== 'repo_id' ||
+                    !allowAutoApply() ||
+                    recipeEdited?.current
                 });
               })
             : undefined,
           loadGenericOptions(clusterId, modelSource)
         ]);
-        if (cancelled) {
+        if (!current()) {
           return;
         }
         if (generic.detail) {
@@ -226,19 +226,13 @@ const RecipeEntry: React.FC<{
         }
         const options = [...(own?.options || []), ...generic.options];
         const picked = own?.picked;
-        if (
-          !match ||
-          !picked ||
-          !allowAutoApply() ||
-          recipeEdited?.current ||
-          !_.isEqual(initial, snapshot())
-        ) {
+        if (!match || !picked || !allowAutoApply() || recipeEdited?.current) {
           setState({ loading: false, unfit: own?.unfit, options });
           return;
         }
         markApplied();
         const applied = await applyRendered(picked.rendered, true);
-        if (cancelled) return;
+        if (!current()) return;
         if (!applied) {
           setState({ loading: false, options });
           return;
@@ -253,14 +247,13 @@ const RecipeEntry: React.FC<{
         });
       } catch {
         // No recipe is the same as no answer here: the form works without one.
-        if (!cancelled) {
+        if (current()) {
           setState({ loading: false, options: [] });
         }
       }
     }, 500);
     return () => {
       applyRef.current += 1;
-      cancelled = true;
       clearTimeout(timer);
     };
   }, [modelSource, clusterId, isGGUF, fromCatalog]);
@@ -273,6 +266,8 @@ const RecipeEntry: React.FC<{
       const detail =
         detailsRef.current[item.recipeId] ||
         (await queryRecipe(item.recipeId, { clusterId }));
+      if (applyId !== applyRef.current) return;
+      detailsRef.current[item.recipeId] = detail;
       const picked = await renderOption(item, detail, {
         clusterId,
         source: modelSource || undefined
@@ -280,7 +275,11 @@ const RecipeEntry: React.FC<{
       if (applyId !== applyRef.current) {
         return;
       }
-      if (!(await applyRendered(picked.rendered))) return;
+      if (
+        !(await applyRendered(picked.rendered)) ||
+        applyId !== applyRef.current
+      )
+        return;
       setState((current) => ({
         ...current,
         loading: false,

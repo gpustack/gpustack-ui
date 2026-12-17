@@ -183,7 +183,8 @@ export interface PDEffects {
 
 export type PDToggle = (
   next: boolean,
-  isCurrent?: () => boolean
+  isCurrent?: () => boolean,
+  install?: () => void
 ) => Promise<void>;
 
 interface PDDisaggregationProps {
@@ -785,7 +786,8 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
 
   const handleEnableChange = async (
     value: string,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
+    install?: () => void
   ) => {
     const session = ++toggleSession.current;
     const next = value === PDEnableValueMap.Disaggregated;
@@ -818,6 +820,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     // restores saved initialValues when conditional fields unregister.
     // Only this user action flushes; mount notifications remain asynchronous.
     flushSync(() => {
+      install?.();
       // Seed the role set here, not in the roles section's mount effect: that
       // section only mounts when its panel is expanded, so a user who turns PD
       // on and submits without opening it would send `disaggregation` with no
@@ -1372,14 +1375,20 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
    * immediately turns it back off, leaving the switch blue and the rest of
    * the form in the off state.
    */
+  React.useLayoutEffect(() => {
+    if (variant !== 'toggle' || !toggleRef) return;
+    toggleRef.current = (next, isCurrent, install) =>
+      handleEnableChange(
+        next ? PDEnableValueMap.Disaggregated : PDEnableValueMap.Off,
+        isCurrent,
+        install
+      );
+    return () => {
+      toggleRef.current = null;
+    };
+  });
+
   if (variant === 'toggle') {
-    if (toggleRef) {
-      toggleRef.current = (next, isCurrent) =>
-        handleEnableChange(
-          next ? PDEnableValueMap.Disaggregated : PDEnableValueMap.Off,
-          isCurrent
-        );
-    }
     const toggle = (
       // A row of its own, label left and switch right, like every other
       // full-width field around it. It used to be an inline pair overlaid on

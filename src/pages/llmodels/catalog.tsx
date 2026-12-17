@@ -68,7 +68,15 @@ const Catalog: React.FC = () => {
   const [, setModelsSession] = useAtom(modelsSessionAtom);
   const sourceRef = React.useRef<string>('');
 
+  const deployRequest = React.useRef(0);
+  useEffect(
+    () => () => {
+      deployRequest.current++;
+    },
+    []
+  );
   const handleDeployModalCancel = () => {
+    deployRequest.current++;
     setOpenDeployModal({
       ...openDeployModal,
       show: false
@@ -77,6 +85,7 @@ const Catalog: React.FC = () => {
   };
 
   const handleOnDeploy = useCallback(async (item: CatalogItemType) => {
+    deployRequest.current++;
     saveScrollHeight();
     setOpenDeployModal({
       show: true,
@@ -174,7 +183,10 @@ const Catalog: React.FC = () => {
           }
         ]}
         value={view}
-        onChange={setView}
+        onChange={(next) => {
+          deployRequest.current++;
+          setView(next);
+        }}
       />
     </div>
   );
@@ -185,29 +197,35 @@ const Catalog: React.FC = () => {
     recipe: { id: string; title: string },
     variant: string
   ) => {
-    const res = await queryCatalogList({
-      page: 1,
-      search: recipe.title,
-      perPage: 100
-    });
-    // A model whose configurations are an admin's alone has no card: it is
-    // deployed through its recipe as one only upstream is.
-    const item =
-      (res.items || []).find((i) => i.recipe_id === recipe.id) ||
-      (await queryRecipe(recipe.id)
-        .then((detail) => recipeCard(detail, recipe.id))
-        .catch(() => undefined));
-    if (!item) {
-      message.error(intl.formatMessage({ id: 'models.recipe.manage.noCard' }));
-      return;
+    const ticket = ++deployRequest.current;
+    try {
+      const res = await queryCatalogList({
+        page: 1,
+        search: recipe.title,
+        perPage: 100
+      });
+      if (ticket !== deployRequest.current) return;
+      const item =
+        (res.items || []).find((i) => i.recipe_id === recipe.id) ||
+        recipeCard(
+          await queryRecipe(recipe.id, { skipErrorHandler: true }),
+          recipe.id
+        );
+      if (ticket !== deployRequest.current) return;
+      saveScrollHeight();
+      setOpenDeployModal({
+        show: true,
+        source: sourceRef.current,
+        current: item,
+        variant,
+        width: 600
+      });
+    } catch {
+      if (ticket === deployRequest.current)
+        message.error(
+          intl.formatMessage({ id: 'models.recipe.manage.noCard' })
+        );
     }
-    setOpenDeployModal({
-      show: true,
-      source: sourceRef.current,
-      current: item,
-      variant,
-      width: 600
-    });
   };
 
   const deployModal = (
@@ -224,76 +242,74 @@ const Catalog: React.FC = () => {
     ></DelopyBuiltInModal>
   );
 
-  if (view === ViewMap.Recipes) {
-    return (
-      <PageBox>
-        <HeaderLeft>{title}</HeaderLeft>
-        <RecipesView onDeploy={handleDeployRecipe} />
-        {deployModal}
-      </PageBox>
-    );
-  }
-
   return (
     <PageBox>
       <HeaderLeft>{title}</HeaderLeft>
-      <FilterBar
-        showSelect={true}
-        selectHolder={intl.formatMessage({ id: 'models.filter.category' })}
-        handleSearch={handleSearch}
-        handleSelectChange={handleCategoryChange}
-        handleInputChange={handleNameChange}
-        selectOptions={categoryOptions}
-        selectProps={categorySelectRenderProps}
-        widths={{ input: 230, select: 200 }}
-        // Replaces the default right side wholesale, so the props that would
-        // have built it (`buttonText` / `buttonIcon` / `handleClickPrimary`)
-        // have no effect and are not passed.
-        right={
-          <Space size={16}>
-            {showSourceEntry && (
-              <CatalogSourceEntry onSaved={handleSearch}></CatalogSourceEntry>
-            )}
-            <Button
-              icon={<SearchOutlined />}
-              type="primary"
-              onClick={handleDeployFromOtherHubs}
-            >
-              {intl.formatMessage({ id: 'models.catalog.button.explore' })}
-            </Button>
-          </Space>
-        }
-      ></FilterBar>
-      <InfiniteScrollerProvider
-        value={{
-          total: dataSource.totalPage,
-          current: queryParams.page,
-          loading: dataSource.loading,
-          refresh: loadMore,
-          throttleDelay: 300
-        }}
-      >
-        <CatalogList
-          dataList={dataSource.dataList}
-          loading={dataSource.loading}
-          onDeploy={handleOnDeploy}
-          activeId={-1}
-          isFirst={!dataSource.loadend}
-        ></CatalogList>
-        <NoResult
-          minHeight="calc(100vh - 300px)"
-          loading={dataSource.loading}
-          loadend={dataSource.loadend}
-          dataSource={dataSource.dataList}
-          image={<IconFont type="icon-layers" />}
-          filters={_.omit(queryParams, ['sort_by'])}
-          noFoundText={intl.formatMessage({
-            id: 'noresult.catalog.nofound'
-          })}
-          title={intl.formatMessage({ id: 'noresult.catalog.title' })}
-          subTitle={intl.formatMessage({ id: 'noresult.catalog.subTitle' })}
-        ></NoResult>
-      </InfiniteScrollerProvider>
+      {view === ViewMap.Recipes ? (
+        <RecipesView onDeploy={handleDeployRecipe} />
+      ) : (
+        <>
+          <FilterBar
+            showSelect={true}
+            selectHolder={intl.formatMessage({ id: 'models.filter.category' })}
+            handleSearch={handleSearch}
+            handleSelectChange={handleCategoryChange}
+            handleInputChange={handleNameChange}
+            selectOptions={categoryOptions}
+            selectProps={categorySelectRenderProps}
+            widths={{ input: 230, select: 200 }}
+            // Replaces the default right side wholesale, so the props that would
+            // have built it (`buttonText` / `buttonIcon` / `handleClickPrimary`)
+            // have no effect and are not passed.
+            right={
+              <Space size={16}>
+                {showSourceEntry && (
+                  <CatalogSourceEntry
+                    onSaved={handleSearch}
+                  ></CatalogSourceEntry>
+                )}
+                <Button
+                  icon={<SearchOutlined />}
+                  type="primary"
+                  onClick={handleDeployFromOtherHubs}
+                >
+                  {intl.formatMessage({ id: 'models.catalog.button.explore' })}
+                </Button>
+              </Space>
+            }
+          ></FilterBar>
+          <InfiniteScrollerProvider
+            value={{
+              total: dataSource.totalPage,
+              current: queryParams.page,
+              loading: dataSource.loading,
+              refresh: loadMore,
+              throttleDelay: 300
+            }}
+          >
+            <CatalogList
+              dataList={dataSource.dataList}
+              loading={dataSource.loading}
+              onDeploy={handleOnDeploy}
+              activeId={-1}
+              isFirst={!dataSource.loadend}
+            ></CatalogList>
+            <NoResult
+              minHeight="calc(100vh - 300px)"
+              loading={dataSource.loading}
+              loadend={dataSource.loadend}
+              dataSource={dataSource.dataList}
+              image={<IconFont type="icon-layers" />}
+              filters={_.omit(queryParams, ['sort_by'])}
+              noFoundText={intl.formatMessage({
+                id: 'noresult.catalog.nofound'
+              })}
+              title={intl.formatMessage({ id: 'noresult.catalog.title' })}
+              subTitle={intl.formatMessage({ id: 'noresult.catalog.subTitle' })}
+            ></NoResult>
+          </InfiniteScrollerProvider>
+        </>
+      )}
       {deployModal}
     </PageBox>
   );

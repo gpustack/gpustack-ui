@@ -956,6 +956,15 @@ const AddModal: FC<AddModalProps> = (props) => {
                 ref={form}
                 isGGUF={isGGUF}
                 onFinishFailed={onFinishFailed}
+                onRecipeApply={() => {
+                  // The selected configuration supersedes pending backend
+                  // defaults, even when it intentionally supplies no flags.
+                  userEditedBackendParamsRef.current = true;
+                  setEvaluteState({
+                    state: EvaluateProccess.form,
+                    requestModelId: updateRequestModelId()
+                  });
+                }}
                 onBackendChange={handleBackendChange}
                 getBackendSwitchBaseline={() => ({
                   backend_parameters: seededBackendParamsRef.current,

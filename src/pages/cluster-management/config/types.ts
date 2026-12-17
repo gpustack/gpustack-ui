@@ -123,6 +123,25 @@ export interface K8sOptions {
   helmValues?: Record<string, any> | null;
 }
 
+export interface ClusterLoadSummary {
+  ready_workers: number;
+  online_gpus: number;
+  gpu_utilization?: number | null;
+  gpu_utilization_max?: number | null;
+  vram_utilization?: number | null;
+  vram_utilization_max?: number | null;
+  vram_used?: number | null;
+  vram_allocated?: number | null;
+  vram_total?: number | null;
+  vram_allocation_rate?: number | null;
+  cpu_utilization?: number | null;
+  cpu_utilization_max?: number | null;
+  ram_utilization?: number | null;
+  ram_utilization_max?: number | null;
+  ram_used?: number | null;
+  ram_total?: number | null;
+}
+
 export interface ClusterListItem {
   name: string;
   display_name: string;
@@ -145,6 +164,7 @@ export interface ClusterListItem {
   models: number;
   workers: number;
   ready_workers: number;
+  load?: ClusterLoadSummary | null;
   id: number;
   state: ClusterStatusType;
   state_message: string;

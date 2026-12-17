@@ -1,0 +1,150 @@
+.page {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.identity {
+  min-width: 0;
+  flex: 1 1 360px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--ant-color-text-tertiary);
+  font-size: 13px;
+}
+
+.stat {
+  height: 100%;
+  min-width: 0;
+  padding: var(--ant-padding-sm) var(--ant-padding);
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-bg-container);
+  font-size: var(--ant-font-size);
+  line-height: var(--ant-line-height);
+}
+
+.statLabel {
+  display: block;
+  min-width: 0;
+  color: var(--ant-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.statBadge {
+  margin-inline-start: 0;
+  padding: 1px 8px;
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-fill-secondary);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.statValue {
+  margin-top: var(--ant-margin-xs);
+  font-size: var(--ant-font-size-heading-3);
+  font-weight: 600;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.statUnit {
+  font-size: var(--ant-font-size);
+  font-weight: 400;
+  margin-inline-start: var(--ant-margin-xxs);
+  color: var(--ant-color-text-secondary);
+  white-space: nowrap;
+}
+
+.statSub {
+  margin-top: var(--ant-margin-xxs);
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.toolbar {
+  width: 100%;
+}
+
+.embeddedToolbar {
+  padding: var(--ant-padding-sm) var(--ant-padding);
+}
+
+.refreshGroup {
+  height: var(--ant-control-height);
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-bg-container);
+  overflow: hidden;
+}
+
+.refreshTimestamp {
+  padding-inline: var(--ant-padding-sm);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.refreshButton {
+  height: 100%;
+  border-radius: 0;
+  border-inline-start: 1px solid var(--ant-color-border);
+}
+
+.section {
+  scroll-margin-top: calc(
+    var(--model-monitor-nav-height, 56px) + var(--ant-margin-lg)
+  );
+}
+
+.cardCol {
+  min-width: 0;
+}
+
+.cardCol > * {
+  height: 100%;
+}
+
+.timestamp {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actions {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.helpContent {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.helpList {
+  margin: 0;
+  padding-inline-start: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

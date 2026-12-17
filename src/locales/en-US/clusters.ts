@@ -410,5 +410,42 @@ export default {
   'clusters.topology.custom.keys.tips':
     'A custom layer has no key of its own; to fill it in from the table, make the first key the one you intend to write.',
   'clusters.topology.custom.referenced':
-    'Cannot delete “{name}”: these models gather on it'
+    'Cannot delete “{name}”: these models gather on it',
+  'clusters.table.gpuLoad': 'GPU Util.',
+  'clusters.table.vramLoad': 'VRAM Util.',
+  'clusters.table.cpuLoad': 'CPU Util.',
+  'clusters.table.ramLoad': 'RAM Util.',
+  'clusters.load.avg': 'Average',
+  'clusters.load.peak': 'Peak',
+  'clusters.load.onlineGpus': 'Online GPUs',
+  'clusters.load.liveSnapshot': 'Live Load Snapshot',
+  'clusters.load.liveSnapshotHelp':
+    'Real-time resource utilization aggregated from online (Ready) workers in this cluster.',
+  'clusters.load.noGpus': 'No GPUs in this cluster',
+  'clusters.load.noReadyWorkers': 'No Ready workers',
+  'clusters.monitoring.historyHelp':
+    'Aggregated from Prometheus hardware metrics for authorized workers in this cluster.',
+  'clusters.monitoring.helpValues':
+    'Legend values show the last valid sample; — means no data, 0 is a measured value.',
+  'clusters.monitoring.helpAvgPeak':
+    'Average and Peak are aggregated per device or worker so single-node hotspots remain visible.',
+  'clusters.monitoring.vramCapacity': 'VRAM Capacity',
+  'clusters.monitoring.ramCapacity': 'Host Memory Capacity',
+  'clusters.monitoring.gpuUtilHelp':
+    'Average and peak GPU compute utilization across reporting GPUs in this cluster.',
+  'clusters.monitoring.vramUtilHelp':
+    'Average and peak per-GPU VRAM utilization percentage across reporting GPUs in this cluster.',
+  'clusters.monitoring.vramCapacityHelp':
+    'Total actual VRAM used compared against total physical VRAM across reporting GPUs in this cluster.',
+  'clusters.monitoring.cpuUtilHelp':
+    'Average and peak host CPU utilization across workers in this cluster.',
+  'clusters.monitoring.ramUtilHelp':
+    'Average and peak host memory utilization percentage across workers in this cluster.',
+  'clusters.monitoring.ramCapacityHelp':
+    'Total actual host memory used compared against total physical host memory across workers in this cluster.',
+  'clusters.monitoring.gpuSectionHelp':
+    'Cluster-wide GPU compute and VRAM utilization trends, showing both average and peak values to highlight single-device hotspots.',
+  'clusters.monitoring.hostSectionHelp':
+    'Cluster-wide host CPU and RAM utilization trends, showing both average and peak values to highlight single-node hotspots.',
+  'clusters.monitoring.loadError': 'Failed to load monitoring data.'
 };

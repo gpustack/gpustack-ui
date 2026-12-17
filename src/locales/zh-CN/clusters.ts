@@ -393,5 +393,42 @@ export default {
   'clusters.topology.custom.keys.tips':
     '自定义层级没有自有键；表格里要能手填，请把第一个键设为你打算写入的键。',
   'clusters.topology.custom.referenced':
-    '不能删除「{name}」：以下模型的 KV 传输局部性引用了它'
+    '不能删除「{name}」：以下模型的 KV 传输局部性引用了它',
+  'clusters.table.gpuLoad': 'GPU 利用率',
+  'clusters.table.vramLoad': '显存利用率',
+  'clusters.table.cpuLoad': 'CPU 利用率',
+  'clusters.table.ramLoad': '内存利用率',
+  'clusters.load.avg': '平均值',
+  'clusters.load.peak': '峰值',
+  'clusters.load.onlineGpus': '在线 GPU',
+  'clusters.load.liveSnapshot': '实时负载快照',
+  'clusters.load.liveSnapshotHelp':
+    '基于集群内在线（Ready）Worker 实时汇总的资源利用率与容量压力。',
+  'clusters.load.noGpus': '当前集群无 GPU',
+  'clusters.load.noReadyWorkers': '无就绪 Worker',
+  'clusters.monitoring.historyHelp':
+    '数据来源：Prometheus 采集的集群内授权 Worker 硬件监控样本。',
+  'clusters.monitoring.helpValues':
+    '图例右侧为末个有效采样值；— 表示无有效数据，0 为真实采得值。',
+  'clusters.monitoring.helpAvgPeak':
+    '均值与峰值按单卡/单节点汇总，避免平均值掩盖单点热点。',
+  'clusters.monitoring.vramCapacity': '显存容量',
+  'clusters.monitoring.ramCapacity': '主机内存容量',
+  'clusters.monitoring.gpuUtilHelp':
+    '所选时间窗内集群 GPU 的平均与单卡峰值算力利用率。',
+  'clusters.monitoring.vramUtilHelp':
+    '所选时间窗内集群 GPU 的平均与单卡峰值显存利用率。',
+  'clusters.monitoring.vramCapacityHelp':
+    '所选时间窗内集群 GPU 实际已用显存总量与物理总显存容量对比。',
+  'clusters.monitoring.cpuUtilHelp':
+    '集群内 Worker 的平均与单节点峰值 CPU 利用率。',
+  'clusters.monitoring.ramUtilHelp':
+    '集群内 Worker 的平均与单节点峰值内存利用率。',
+  'clusters.monitoring.ramCapacityHelp':
+    '集群内 Worker 实际已用内存总量与物理总内存容量对比。',
+  'clusters.monitoring.gpuSectionHelp':
+    '集群级 GPU 算力与显存趋势，同时展示均值与峰值以避免掩盖单卡热点。',
+  'clusters.monitoring.hostSectionHelp':
+    '集群级主机 CPU 与内存趋势，同时展示均值与峰值以避免掩盖单节点热点。',
+  'clusters.monitoring.loadError': '监控数据加载失败。'
 };

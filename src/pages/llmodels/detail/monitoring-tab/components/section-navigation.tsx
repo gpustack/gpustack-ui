@@ -13,6 +13,7 @@ interface SectionNavigationProps {
   onOpen: (section: string) => void;
   onChange: (sections: string[]) => void;
   contextNote?: string;
+  help?: ReactNode;
   embedded?: boolean;
   extra?: ReactNode;
 }
@@ -23,6 +24,7 @@ const SectionNavigation = ({
   onOpen,
   onChange,
   contextNote,
+  help,
   embedded = false,
   extra
 }: SectionNavigationProps) => {
@@ -118,7 +120,7 @@ const SectionNavigation = ({
             id: 'modelMonitoring.sectionVisibility'
           })}
         >
-          <ChartInteractionHelp contextNote={contextNote} />
+          {help ?? <ChartInteractionHelp contextNote={contextNote} />}
           <MonitoringVisibilityActions
             keys={sections.map((section) => section.key)}
             expanded={expanded}

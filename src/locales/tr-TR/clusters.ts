@@ -419,5 +419,42 @@ export default {
   'clusters.topology.custom.keys.tips':
     'Özel katmanın kendi anahtarı yoktur; tablodan doldurabilmek için ilk anahtarı yazmayı planladığınız anahtar yapın.',
   'clusters.topology.custom.referenced':
-    '“{name}” silinemez: şu modeller buna göre topluyor'
+    '“{name}” silinemez: şu modeller buna göre topluyor',
+  'clusters.table.gpuLoad': 'GPU Kullanımı',
+  'clusters.table.vramLoad': 'VRAM Kullanımı',
+  'clusters.table.cpuLoad': 'CPU Kullanımı',
+  'clusters.table.ramLoad': 'RAM Kullanımı',
+  'clusters.load.avg': 'Ortalama',
+  'clusters.load.peak': 'Zirve',
+  'clusters.load.onlineGpus': 'Çevrimiçi GPU’lar',
+  'clusters.load.liveSnapshot': 'Canlı Yük Anlık Görüntüsü',
+  'clusters.load.liveSnapshotHelp':
+    'Bu kümedeki çevrimiçi (Ready) worker’lardan toplanan gerçek zamanlı kaynak kullanımı.',
+  'clusters.load.noGpus': 'Bu kümede GPU yok',
+  'clusters.load.noReadyWorkers': 'Ready durumunda worker yok',
+  'clusters.monitoring.historyHelp':
+    'Kaynak: Bu kümedeki yetkili worker’lardan alınan Prometheus donanım metrikleri.',
+  'clusters.monitoring.helpValues':
+    'Gösterge değerleri son geçerli örnektir; — veri yok, 0 ölçülen değerdir.',
+  'clusters.monitoring.helpAvgPeak':
+    'Ortalama ve zirve, tek cihaz/düğüm yoğunluklarını gizlememek için cihaz/worker bazında toplanır.',
+  'clusters.monitoring.vramCapacity': 'VRAM Kapasitesi',
+  'clusters.monitoring.ramCapacity': 'Ana Makine Bellek Kapasitesi',
+  'clusters.monitoring.gpuUtilHelp':
+    'Seçili zaman aralığında kümedeki GPU’ların ortalama ve zirve GPU kullanımı.',
+  'clusters.monitoring.vramUtilHelp':
+    'Seçili zaman aralığında kümedeki GPU’ların ortalama ve zirve VRAM kullanım yüzdesi.',
+  'clusters.monitoring.vramCapacityHelp':
+    'Seçili zaman aralığında kümedeki GPU’larda kullanılan gerçek toplam VRAM ile fiziksel toplam VRAM karşılaştırması.',
+  'clusters.monitoring.cpuUtilHelp':
+    'Bu kümedeki worker’lar genelinde ortalama ve zirve CPU kullanımı.',
+  'clusters.monitoring.ramUtilHelp':
+    'Bu kümedeki worker’lar genelinde ortalama ve zirve bellek kullanım yüzdesi.',
+  'clusters.monitoring.ramCapacityHelp':
+    'Bu kümedeki worker’larda kullanılan gerçek toplam bellek ile fiziksel toplam bellek karşılaştırması.',
+  'clusters.monitoring.gpuSectionHelp':
+    'Tek cihazdaki yoğunlukları gizlememek için ortalama ve zirve değerleri birlikte gösteren küme geneli GPU ve VRAM eğilimleri.',
+  'clusters.monitoring.hostSectionHelp':
+    'Tek düğümdeki yoğunlukları gizlememek için ortalama ve zirve değerleri birlikte gösteren küme geneli CPU ve RAM eğilimleri.',
+  'clusters.monitoring.loadError': 'İzleme verileri yüklenemedi.'
 };

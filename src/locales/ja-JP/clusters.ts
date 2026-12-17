@@ -422,5 +422,42 @@ export default {
   'clusters.topology.custom.keys.tips':
     'カスタムレイヤーには固有キーがありません。テーブルから手入力するには、最初のキーを書き込み先にしてください。',
   'clusters.topology.custom.referenced':
-    '「{name}」は削除できません：以下のモデルが参照しています'
+    '「{name}」は削除できません：以下のモデルが参照しています',
+  'clusters.table.gpuLoad': 'GPU 使用率',
+  'clusters.table.vramLoad': 'VRAM 使用率',
+  'clusters.table.cpuLoad': 'CPU 使用率',
+  'clusters.table.ramLoad': 'RAM 使用率',
+  'clusters.load.avg': '平均',
+  'clusters.load.peak': 'ピーク',
+  'clusters.load.onlineGpus': 'オンライン GPU',
+  'clusters.load.liveSnapshot': 'リアルタイム負荷スナップショット',
+  'clusters.load.liveSnapshotHelp':
+    'このクラスター内のオンライン（Ready）Worker から集計されたリアルタイムのリソース使用率です。',
+  'clusters.load.noGpus': 'このクラスターに GPU がありません',
+  'clusters.load.noReadyWorkers': 'Ready 状態の Worker がありません',
+  'clusters.monitoring.historyHelp':
+    'データソース：このクラスター内の認可された Worker の Prometheus ハードウェア監視サンプル。',
+  'clusters.monitoring.helpValues':
+    '凡例右側は最新の有効サンプル値です。— はデータなし、0 は実測値です。',
+  'clusters.monitoring.helpAvgPeak':
+    '平均とピークは GPU / Worker 単位で集計され、単一ホットスポットを見逃しません。',
+  'clusters.monitoring.vramCapacity': 'VRAM 容量',
+  'clusters.monitoring.ramCapacity': 'ホストメモリ容量',
+  'clusters.monitoring.gpuUtilHelp':
+    '選択期間内のクラスター GPU の平均およびピーク GPU 使用率。',
+  'clusters.monitoring.vramUtilHelp':
+    '選択期間内のクラスター GPU の平均およびピーク VRAM 使用率。',
+  'clusters.monitoring.vramCapacityHelp':
+    '選択期間内のクラスター GPU における実使用 VRAM 合計と物理 VRAM 総容量の比較。',
+  'clusters.monitoring.cpuUtilHelp':
+    'クラスター内の Worker の平均およびピークホスト CPU 使用率。',
+  'clusters.monitoring.ramUtilHelp':
+    'クラスター内の Worker の平均およびピークホストメモリ使用率。',
+  'clusters.monitoring.ramCapacityHelp':
+    'クラスター内の Worker における実使用メモリ合計と物理メモリ総容量の比較。',
+  'clusters.monitoring.gpuSectionHelp':
+    'クラスター全体の GPU および VRAM 使用率トレンド。単一デバイスのホットスポットを見逃さないよう平均とピークの両方を表示します。',
+  'clusters.monitoring.hostSectionHelp':
+    'クラスター全体のホスト CPU およびメモリ使用率トレンド。単一ノードのホットスポットを見逃さないよう平均とピークの両方を表示します。',
+  'clusters.monitoring.loadError': '監視データの読み込みに失敗しました。'
 };

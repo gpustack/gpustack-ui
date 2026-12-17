@@ -410,6 +410,23 @@ const Clusters: React.FC = () => {
     );
   };
 
+  const hasOverlayOpen =
+    openAddModal.open ||
+    addPoolStatus.open ||
+    clusterModalStatus.open ||
+    !!topologyCluster;
+
+  // Worker heartbeats do not emit Cluster watch events, so periodically
+  // refresh the visible page silently to keep live load snapshots fresh.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden && !hasOverlayOpen) {
+        void fetchData(undefined, true);
+      }
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [hasOverlayOpen]);
+
   const columns = useClusterColumns(handleSelect);
 
   return (
@@ -443,6 +460,7 @@ const Clusters: React.FC = () => {
           <SealTable
             tableName={PaginationKey.Clusters}
             rowKey="id"
+            scroll={{ x: true }}
             emptyMinHeight="calc(100vh - 300px)"
             loadChildren={getWorkerPoolList}
             sortDirections={TABLE_SORT_DIRECTIONS}

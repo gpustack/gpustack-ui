@@ -8,7 +8,10 @@ import { useIntl } from '@umijs/max';
 import { Form, Switch, Tooltip } from 'antd';
 import _ from 'lodash';
 import { useMemo, useRef } from 'react';
-import { SpeculativeAlgorithmMap as AlgorithmMap } from '../config';
+import {
+  SpeculativeAlgorithmMap as AlgorithmMap,
+  takesDraftModel
+} from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
@@ -25,16 +28,6 @@ const algorithmOptions = [
   'dflash',
   'dspark'
 ].map((value) => ({ label: value, value }));
-
-// MTP drafts with the model's own heads, as do the model-specific variants
-// vLLM names after it (qwen3_5_mtp), and n-gram with the prompt: neither
-// takes a draft model.
-const takesDraftModel = (algorithm?: string) =>
-  !(
-    algorithm === AlgorithmMap.Ngram ||
-    algorithm === AlgorithmMap.MTP ||
-    algorithm?.endsWith('_mtp')
-  );
 
 interface SpeculativeDecodeProps {
   /**

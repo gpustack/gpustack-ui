@@ -312,7 +312,7 @@ const requests = () =>
   request.mock.calls.filter(
     ({ arguments: [url] }) => url === '/model-evaluations'
   );
-const typeNumber = (input: HTMLInputElement, value: string) => {
+const typeInput = (input: HTMLInputElement, value: string) => {
   input.focus();
   Object.getOwnPropertyDescriptor(
     dom.window.HTMLInputElement.prototype,
@@ -341,13 +341,10 @@ test('changing just the PD role algorithm refreshes and clears the MTP warning',
   const conflict = 'MTP enabled only on prefill';
   const changeAlgorithm = async (value: string) => {
     request.mock.resetCalls();
-    const select = find<HTMLSelectElement>(
-      'select[aria-label="models.form.algorithm"]'
+    const input = find<HTMLInputElement>(
+      'input[aria-label="models.form.algorithm"]'
     );
-    await act(async () => {
-      select.value = value;
-      select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-    });
+    await act(async () => typeInput(input, value));
     await act(async () => new Promise((resolve) => setTimeout(resolve, 350)));
     assert.equal(requests().length, 1);
     const [spec] = requests()[0].arguments[1].data.model_specs;
@@ -393,9 +390,9 @@ test('changing just the PD role algorithm refreshes and clears the MTP warning',
         'speculative_config',
         'ngram_max_match_length'
       ]);
-    await act(async () => typeNumber(max, '12'));
+    await act(async () => typeInput(max, '12'));
     assert.equal(value(), 12);
-    await act(async () => typeNumber(max, ''));
+    await act(async () => typeInput(max, ''));
     assert.equal(value(), null);
   } finally {
     evaluate = evaluateModel;
@@ -439,11 +436,11 @@ test('enabling role speculation syncs the signature so typing a draft model wait
     const tokensInput = find<HTMLInputElement>(
       'input[aria-label="models.form.numDraftTokens"]'
     );
-    await act(async () => typeNumber(tokensInput, '6'));
+    await act(async () => typeInput(tokensInput, '6'));
     const draftInput = find<HTMLInputElement>(
       'input[aria-label="models.form.draftModel"]'
     );
-    await act(async () => typeNumber(draftInput, 'o'));
+    await act(async () => typeInput(draftInput, 'o'));
     await act(async () => new Promise((resolve) => setTimeout(resolve, 550)));
     assert.equal(requests().length, 0);
 
@@ -705,7 +702,7 @@ for (const pd of [false, true]) {
       };
       const ram = () =>
         find<HTMLInputElement>('input[aria-label="models.form.ramSize"]');
-      const typeRam = (value: string) => typeNumber(ram(), value);
+      const typeRam = (value: string) => typeInput(ram(), value);
       const stepRam = (label: string) => {
         const button = ram()
           .closest('.ant-input-number')
@@ -757,7 +754,7 @@ for (const pd of [false, true]) {
 
       request.mock.resetCalls();
       await act(async () =>
-        typeNumber(
+        typeInput(
           find<HTMLInputElement>('input[aria-label="models.form.chunkSize"]'),
           '512'
         )

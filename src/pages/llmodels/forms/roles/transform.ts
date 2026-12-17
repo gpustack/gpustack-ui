@@ -13,6 +13,7 @@ import {
   ROUTER_DEFAULT_MEMORY,
   ScheduleValueMap,
   SpeculativeAlgorithmMap,
+  takesDraftModel,
   WORKER_NAME_LABEL
 } from '../../config';
 import {
@@ -88,7 +89,7 @@ const activeRoleSpeculation = (role: RoleFormItem) => {
     config.algorithm === SpeculativeAlgorithmMap.MTP &&
     role.savedMtpDraftModel &&
     role.savedMtpDraftModel === config.draft_model;
-  if (config.algorithm !== SpeculativeAlgorithmMap.Eagle3 && !savedMtpDraft) {
+  if (!takesDraftModel(config.algorithm) && !savedMtpDraft) {
     delete active.draft_model;
   }
   return active;

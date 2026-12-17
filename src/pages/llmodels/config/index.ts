@@ -249,6 +249,15 @@ export const SpeculativeAlgorithmMap = {
   Ngram: 'ngram'
 };
 
+// MTP uses the model's own heads and n-gram uses the prompt. Other methods
+// can take an external draft, which vLLM can also use to infer the method.
+export const takesDraftModel = (algorithm?: string) =>
+  !(
+    algorithm === SpeculativeAlgorithmMap.Ngram ||
+    algorithm === SpeculativeAlgorithmMap.MTP ||
+    algorithm?.endsWith('_mtp')
+  );
+
 export const ScheduleValueMap = {
   Auto: 'auto',
   Manual: 'manual',

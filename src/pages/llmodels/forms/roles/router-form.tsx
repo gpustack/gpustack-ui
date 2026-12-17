@@ -3,6 +3,7 @@ import { Form, Input } from 'antd';
 import React from 'react';
 import { OverrideGroupMap } from '../../config';
 import { PDMode } from '../../config/types';
+import { resolvePDModeRouter } from '../../utils/pd-membership';
 import BackendParametersList from '../backend-parameters-list';
 import OverrideSection from './override-section';
 import { reseedRoleInjection } from './reseed-injection';
@@ -35,6 +36,8 @@ interface RouterFormProps {
 const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
+  const backendVersion = Form.useWatch('backend_version', form);
+  const imageName = Form.useWatch('image_name', form);
 
   // 🔴 `systemAssembled` is gone, and so is the rule it mirrored
   // (`is_managed_router`: the platform keeps assembling the router's
@@ -42,7 +45,14 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
   // own). With the engine group removed from every role, the payload nulls
   // `image_name` and `run_command` unconditionally — so that rule can only
   // ever answer "managed", and a branch on it is a branch with one side.
-  const router = mode?.router;
+  const router = React.useMemo(
+    () =>
+      resolvePDModeRouter(mode, {
+        backend_version: backendVersion,
+        image_name: imageName
+      }),
+    [mode, backendVersion, imageName]
+  );
   const connectionArgs = router?.connection_args || [];
   const tunableArgs = router?.tunable_args || [];
 

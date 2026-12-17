@@ -7,6 +7,7 @@ import {
 import { LoraListItem, RoleFormItem } from '../../config/types';
 import { normalizeLoraAdapterForCompare } from '../../forms/lora-form-values';
 import { rolesFormToPayload } from '../../forms/roles/transform';
+import { normalizeVolumeMountsForPayload } from '../../forms/volume-mounts-utils';
 
 const DISAGGREGATION_EDITABLE_FIELDS = ['mode', 'vendor'];
 
@@ -80,6 +81,22 @@ const recreateCompareCustomizer = (val1: any, val2: any) => {
     return true;
   }
   return undefined;
+};
+
+// Role-level volume_mounts uses null to mean "inherit deployment mounts" and []
+// to mean "explicitly clear inherited mounts", so those two values are distinct.
+const roleRecreateCompareCustomizer = (
+  val1: any,
+  val2: any,
+  key?: string | number | symbol
+) => {
+  if (
+    key === 'volume_mounts' &&
+    Array.isArray(val1) !== Array.isArray(val2)
+  ) {
+    return false;
+  }
+  return recreateCompareCustomizer(val1, val2);
 };
 
 const isNilOrEmpty = (value: any): boolean =>
@@ -307,7 +324,7 @@ export const hasRecreateRelevantChanges = ({
     return !_.isEqualWith(
       currentRoles,
       originalRoles,
-      recreateCompareCustomizer
+      roleRecreateCompareCustomizer
     );
   }
 
@@ -347,6 +364,14 @@ export const hasRecreateRelevantChanges = ({
     );
     originalData.lora_list = (originalAdapters || []).map((entry) =>
       normalizeLoraAdapterForCompare(entry)
+    );
+  }
+  if ('volume_mounts' in alldata || 'volume_mounts' in store) {
+    const rawMounts =
+      'volume_mounts' in store ? store.volume_mounts : alldata.volume_mounts;
+    alldata.volume_mounts = normalizeVolumeMountsForPayload(rawMounts);
+    originalData.volume_mounts = normalizeVolumeMountsForPayload(
+      original.volume_mounts
     );
   }
   MONOLITHIC_TOGGLE_STRUCT_FIELDS.forEach((field) => {

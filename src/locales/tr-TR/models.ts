@@ -1158,5 +1158,42 @@ export default {
     'Üye yeniden oluşturulduktan sonra GPUStack Router yeniden oluşturur. Hizmet kısa süreli kesilebilir ve devam eden istekler başarısız olabilir.',
   'models.pd.instance.delete.manual':
     'GPUStack üyeyi yeniden oluşturur. Router üye adreslerini ve bootstrap bilgilerini güncelleyin; gerekirse Router yeniden başlatın.',
-  'models.pd.membership.updating': 'Router üyeleri yükleniyor'
+  'models.pd.membership.updating': 'Router üyeleri yükleniyor',
+  'models.form.volumeMounts': 'Birim Bağlamaları',
+  'models.form.volumeMounts.tips.k8s':
+    "Kubernetes PVC bağlamaları iş yükü ad alanındaki mevcut bir PVC'ye başvurur.",
+  'models.form.volumeMounts.add': 'Birim Bağlaması Ekle',
+  'models.form.volumeMounts.type': 'Bağlama Türü',
+  'models.form.volumeMounts.type.hostPath': 'Ana Bilgisayar Yolu',
+  'models.form.volumeMounts.type.pvc': 'Kubernetes PVC',
+  'models.form.volumeMounts.hostPath': 'Ana Bilgisayar Yolu',
+  'models.form.volumeMounts.hostPath.rootNotAllowed':
+    'Kök yolu / ana bilgisayar yolu olarak kullanılamaz',
+  'models.form.volumeMounts.claimName': 'PVC Adı',
+  'models.form.volumeMounts.claimName.invalid':
+    'PVC adı geçerli bir DNS-1123 alt alanı olmalıdır',
+  'models.form.volumeMounts.subPath': 'Alt Yol',
+  'models.form.volumeMounts.subPath.invalid':
+    'Alt yol .. içermeyen göreli bir yol olmalıdır',
+  'models.form.volumeMounts.mountPath': 'Kapsayıcı Bağlama Yolu',
+  'models.form.volumeMounts.mountPath.duplicate':
+    'Kapsayıcı bağlama yolu benzersiz olmalıdır',
+  'models.form.volumeMounts.mountPath.reserved':
+    'Konteyner bağlama yolu ayrılmış bir sistem yolu ile çakışıyor',
+  'models.form.volumeMounts.path.absolute':
+    'Yol / ile başlayan mutlak bir yol olmalıdır',
+  'models.form.volumeMounts.path.traversal':
+    'Yol üst dizin geçişi (..) içeremez',
+  'models.form.volumeMounts.pvc.k8sOnly':
+    'Kubernetes PVC bağlamaları yalnızca Kubernetes kümelerinde desteklenir',
+  'models.form.volumeMounts.readOnly': 'Salt Okunur',
+  'models.form.volumeMounts.role.tips':
+    'Dağıtım düzeyi birim bağlamalarını devralın veya role özel bir liste tanımlayın.',
+  'models.form.volumeMounts.role.inherit': 'Devral',
+  'models.form.volumeMounts.role.override': 'Geçersiz Kıl',
+  'models.form.volumeMounts.role.overrideEmpty': 'Geçersiz kılındı (yok)',
+  'models.form.volumeMounts.role.inheritingCount':
+    '{count} dağıtım düzeyi birim bağlaması devralınıyor.',
+  'models.form.volumeMounts.role.inheritingNone':
+    'Dağıtım düzeyi birim bağlamaları devralınıyor (yapılandırılmadı).'
 };

@@ -9,6 +9,7 @@ import { PDMode, PDRoleInjection, RoleSpec } from '../../config/types';
 import BackendParametersList from '../backend-parameters-list';
 import ScheduleTypeForm from '../schedule-type';
 import SpeculativeDecode from '../speculative-decode';
+import { RoleVolumeMounts, RoleVolumeMountsMode } from '../volume-mounts-list';
 import LaunchCommandPreview from './launch-command-preview';
 import OverrideSection from './override-section';
 import {
@@ -166,6 +167,14 @@ const RoleForm: React.FC<RoleFormProps> = ({
           }
         />
       )
+    },
+    {
+      title: intl.formatMessage({ id: 'models.form.volumeMounts' }),
+      description: intl.formatMessage({
+        id: 'models.form.volumeMounts.role.tips'
+      }),
+      titleExtra: <RoleVolumeMountsMode index={index} />,
+      footer: <RoleVolumeMounts index={index} />
     }
   ];
 

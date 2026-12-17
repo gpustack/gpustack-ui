@@ -32,6 +32,7 @@ import {
   isGPUDeploymentRole,
   pdEngineConfigs
 } from '../../utils/pd-role-backends';
+import { normalizeVolumeMountsForPayload } from '../volume-mounts-utils';
 import { flagLines } from './reseed-injection';
 
 // The opt-out is evaluated for the deployment as a whole.
@@ -255,6 +256,12 @@ export const rolesSpecToForm = (
         backend_parameters: flagLines(role.backend_parameters)
       }),
       env_mode: role.env_mode ?? (role.env == null ? 'merge' : 'replace'),
+      ...(role.volume_mounts != null
+        ? {
+            volume_mounts: role.volume_mounts,
+            volume_mounts_override: true
+          }
+        : {}),
       gpu_selector: gpuSelector as any,
       overrides,
       // Router resources are role-owned; unchanged defaults are stripped on
@@ -415,6 +422,18 @@ const roleFormToPayload = (
     if (role.env_mode === 'replace') {
       payload.env = role.env ?? {};
     }
+  }
+  const isMotorRouter = isRouter && payload.backend === 'MindIE-Motor';
+  const volumeMountsOverridden =
+    !isMotorRouter &&
+    (role.volume_mounts_override !== undefined
+      ? Boolean(role.volume_mounts_override)
+      : role.volume_mounts != null);
+  if (volumeMountsOverridden) {
+    payload.volume_mounts =
+      normalizeVolumeMountsForPayload(role.volume_mounts) ?? [];
+  } else if (role.volume_mounts !== undefined || saved?.volume_mounts != null) {
+    payload.volume_mounts = null;
   }
 
   // 🔴 No `cpu_only` here any more, and nothing replaces it: the server reads

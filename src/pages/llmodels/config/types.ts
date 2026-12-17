@@ -2,6 +2,17 @@ import type { SchedulerValidation } from '@/atoms/system';
 import type { BackendVersionDefinition } from '@/pages/backends/config/types';
 import type { PDDeploymentResolution } from '../apis/pd-deployments';
 
+export type DeploymentVolumeMountType = 'host_path' | 'pvc';
+
+export interface DeploymentVolumeMount {
+  type: DeploymentVolumeMountType;
+  mount_path: string;
+  read_only?: boolean;
+  host_path?: string | null;
+  claim_name?: string | null;
+  sub_path?: string | null;
+}
+
 export interface ExtendedKVCacheConfig {
   enabled: boolean;
   mode?: 'local' | 'shared' | null;
@@ -31,6 +42,7 @@ export interface ListItem {
   placement_strategy?: string | null;
   restart_on_error?: boolean | null;
   env?: Record<string, string> | null;
+  volume_mounts?: DeploymentVolumeMount[] | null;
   cpu_offloading?: boolean | null;
   distributed_inference_across_workers?: boolean | null;
   extended_kv_cache?: ExtendedKVCacheConfig | null;
@@ -149,6 +161,7 @@ export interface RoleSpec {
   backend_parameters?: string[] | null;
   env?: Record<string, any> | null;
   env_mode?: 'merge' | 'replace' | null;
+  volume_mounts?: DeploymentVolumeMount[] | null;
   default_suppressions?: {
     backend_parameters: string[];
     env: string[];
@@ -183,6 +196,8 @@ export interface RoleSpec {
 // same shape and nothing has to guess which fields to drop.
 export interface RoleFormItem extends RoleSpec {
   overrides?: Record<string, boolean>;
+  // UI-only: whether this role overrides deployment-level volume_mounts.
+  volume_mounts_override?: boolean;
   // The UI only edits Eagle3 drafts. An API-created MTP role can pin its own.
   savedMtpDraftModel?: string;
   // Router only: "managed by the system" versus hand-written.
@@ -558,6 +573,7 @@ export interface FormData {
   request_priority_mode?: RequestPriorityMode;
   restart_on_error?: boolean;
   env?: Record<string, any>;
+  volume_mounts?: DeploymentVolumeMount[] | null;
   size?: number;
   quantization?: number;
   categories?: string[];

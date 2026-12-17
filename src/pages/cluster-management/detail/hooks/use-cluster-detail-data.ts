@@ -38,6 +38,12 @@ export const useClusterDetailData = (
 
   const [scope, setScope] = useState(initialScope);
   const scopeRef = useRef(scope);
+  const initialScopeKey = JSON.stringify([
+    initialScope.window,
+    initialScope.start ?? null,
+    initialScope.end ?? null
+  ]);
+  const prevInitialScopeKeyRef = useRef(initialScopeKey);
   const clusterIdRef = useRef(clusterId);
   const lastDetailRef = useRef<ClusterListItem | null>(null);
   const lastMetricsRef = useRef<ClusterMetrics | null>(null);
@@ -110,6 +116,17 @@ export const useClusterDetailData = (
   };
 
   useEffect(() => {
+    if (prevInitialScopeKeyRef.current === initialScopeKey) return;
+    prevInitialScopeKeyRef.current = initialScopeKey;
+    scopeRef.current = initialScope;
+    setScope(initialScope);
+    const data = stores.detail.snapshot.data;
+    if (data && data.id === clusterIdRef.current) {
+      void loadMetrics(initialScope, data, clusterIdRef.current);
+    }
+  }, [initialScopeKey]);
+
+  useEffect(() => {
     active.current = true;
     void refresh(clusterId);
     const timer = setInterval(() => {
@@ -133,9 +150,20 @@ export const useClusterDetailData = (
     []
   );
 
-  const detailMatchesCluster = detail.key === key('detail', clusterId);
+  const tenantActive = tenantKey() === tenant;
+  if (!tenantActive) {
+    lastDetailRef.current = null;
+    lastMetricsRef.current = null;
+  }
+
+  const detailMatchesCluster =
+    tenantActive && detail.key === key('detail', clusterId);
   const currentDetail = detailMatchesCluster ? detail.data : null;
-  const detailLoading = detailMatchesCluster ? detail.loading : true;
+  const detailLoading = tenantActive
+    ? detailMatchesCluster
+      ? detail.loading
+      : true
+    : false;
 
   if (currentDetail) {
     lastDetailRef.current = currentDetail;
@@ -159,11 +187,15 @@ export const useClusterDetailData = (
 
   const identity = currentDetail ? clusterIdentity(currentDetail) : null;
   const metricsMatchesScope =
-    !!identity && metrics.key === key([identity, scope], clusterId);
+    tenantActive &&
+    !!identity &&
+    metrics.key === key([identity, scope], clusterId);
   const currentMetrics = metricsMatchesScope ? metrics.data : null;
-  const metricsLoading = metricsMatchesScope
-    ? metrics.loading
-    : !!currentDetail || switching;
+  const metricsLoading = tenantActive
+    ? metricsMatchesScope
+      ? metrics.loading
+      : !!currentDetail || switching
+    : false;
 
   if (currentMetrics) {
     lastMetricsRef.current = currentMetrics;

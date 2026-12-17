@@ -44,7 +44,7 @@ export const queryModelsList = async (params: any) => {
 export const rerankerQuery = async (
   params: {
     model: string;
-    query: string;
+    query: string | { content: any[] };
     top_n?: number;
     documents: any[];
   },
@@ -53,7 +53,8 @@ export const rerankerQuery = async (
   return request(`${RERANKER_API}`, {
     method: 'POST',
     data: params,
-    cancelToken: options?.cancelToken
+    cancelToken: options?.cancelToken,
+    skipErrorHandler: options?.skipErrorHandler ?? true
   });
 };
 
@@ -94,14 +95,15 @@ export const handleEmbedding = async (
           url: string;
         };
       }>;
-    }[];
+    }[][];
   },
   options?: any
 ) => {
   return request(`${EMBEDDING_API}`, {
     method: 'POST',
     data: params,
-    cancelToken: options?.cancelToken
+    cancelToken: options?.cancelToken,
+    skipErrorHandler: options?.skipErrorHandler ?? true
   });
 };
 

@@ -70,8 +70,13 @@ mock.module('@gpustack/core-ui', {
       }),
     InputNumber: () => null,
     AlertInfo: () => null,
+    DropdownActions: childrenOnly,
     HighlightCode: () => null,
     IconFont: () => null,
+    ImageURLInput: forwardRef(() => null),
+    SmallCloseButton: () => null,
+    ThumbImage: () => null,
+    UploadImage: () => null,
     ResizePanel: forwardRef((_props: any, _ref) => _props.children),
     useOverlayScroller: () => ({
       initialize: noop,
@@ -135,6 +140,15 @@ for (const stylesheet of [
     defaultExport: {}
   });
 }
+mock.module(
+  new URL(
+    '../rerank/components/rerank-query-input.module.less',
+    import.meta.url
+  ).href,
+  {
+    defaultExport: {}
+  }
+);
 
 const modelList = [
   { value: 'model-a', label: 'Model A', meta: {} },
@@ -153,6 +167,7 @@ for (const playground of ['embedding', 'rerank'] as const) {
         'window',
         'document',
         'navigator',
+        'ResizeObserver',
         'IS_REACT_ACT_ENVIRONMENT',
         ...Object.getOwnPropertyNames(dom.window).filter(
           (key) => !(key in globalThis)
@@ -161,11 +176,20 @@ for (const playground of ['embedding', 'rerank'] as const) {
       const saved = globals.map((key) =>
         Object.getOwnPropertyDescriptor(globalThis, key)
       );
+      class ResizeObserverStub {
+        observe = noop;
+        unobserve = noop;
+        disconnect = noop;
+      }
       globals.forEach((key) =>
         Object.defineProperty(globalThis, key, {
           configurable: true,
           value:
-            key === 'IS_REACT_ACT_ENVIRONMENT' ? true : (dom.window as any)[key]
+            key === 'IS_REACT_ACT_ENVIRONMENT'
+              ? true
+              : key === 'ResizeObserver'
+                ? ResizeObserverStub
+                : (dom.window as any)[key]
         })
       );
       dom.window.matchMedia = (query) => ({
@@ -199,9 +223,7 @@ for (const playground of ['embedding', 'rerank'] as const) {
         const submit = async (expectedModel: string) => {
           const count = requests.length;
           const button = container.querySelector<HTMLButtonElement>(
-            playground === 'embedding'
-              ? 'button.ant-btn-primary'
-              : 'button.ant-input-search-btn'
+            'button.ant-btn-primary'
           );
           assert.ok(button, 'the page has a submit button');
           await act(async () => button.click());

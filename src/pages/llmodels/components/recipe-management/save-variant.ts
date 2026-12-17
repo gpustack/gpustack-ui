@@ -71,7 +71,7 @@ export const saveCustomVariant = async (options: {
     : customRecipeName(recipe, variant.repo_id || '');
   await addCustomVariant({
     features: definitions,
-    modelscope_ids: recipe?.modelscope_ids,
+    modelscope_ids: generic ? undefined : recipe?.modelscope_ids,
     name,
     title: generic
       ? 'Any model'

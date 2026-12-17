@@ -136,6 +136,7 @@ const RecipesView: React.FC<{
   // Only the newest listing may land: a slower, older one would show what
   // the filters no longer ask for.
   const requestRef = useRef(0);
+  const drawerRequest = useRef(0);
 
   // The table reads each row's key off the row itself.
   const tableRows = useMemo(
@@ -177,8 +178,15 @@ const RecipesView: React.FC<{
       if (requestId !== requestRef.current) {
         return;
       }
+      const count = list.pagination?.total || 0;
+      const lastPage = Math.max(1, Math.ceil(count / PAGE_SIZE));
+      if (!list.items?.length && nextPage > lastPage) {
+        setPage(lastPage);
+        await load(lastPage, nextFilters, nextSort);
+        return;
+      }
       setRows(list.items || []);
-      setTotal(list.pagination?.total || 0);
+      setTotal(count);
     } catch (error) {
       const detail = await readResponseError(error);
       if (requestId !== requestRef.current) return;
@@ -207,6 +215,7 @@ const RecipesView: React.FC<{
   useEffect(() => {
     load(1);
     return () => {
+      drawerRequest.current++;
       requestRef.current += 1;
     };
   }, []);
@@ -250,12 +259,19 @@ const RecipesView: React.FC<{
     });
 
   const handleSubmit = async (values: VariantFormValues) => {
-    await saveCustomVariant({
-      values,
-      recipe: drawer.recipe,
-      base: drawer.base,
-      editing: drawer.editing
-    });
+    const ticket = drawerRequest.current;
+    try {
+      await saveCustomVariant({
+        values,
+        recipe: drawer.recipe,
+        base: drawer.base,
+        editing: drawer.editing
+      });
+    } catch {
+      // The API client displays the error. Preserve the draft for retry.
+      return;
+    }
+    if (ticket !== drawerRequest.current) return;
     message.success(intl.formatMessage({ id: 'common.message.success' }));
     setDrawer({ open: false });
     // A configuration renamed is no longer the one selected.
@@ -285,15 +301,16 @@ const RecipesView: React.FC<{
     });
   };
 
-  const openNew = () =>
+  const openNew = () => {
+    drawerRequest.current++;
     setDrawer({
       open: true,
       title: intl.formatMessage({ id: 'models.recipe.manage.new' }),
       initialValues: emptyVariantForm()
     });
+  };
 
-  const openCopy = async (row: RecipeVariantRow) => {
-    const recipe = await queryRecipe(row.recipe_id);
+  const openCopy = (row: RecipeVariantRow, recipe: RecipeDetail) => {
     setDrawer({
       open: true,
       recipe,
@@ -314,11 +331,11 @@ const RecipesView: React.FC<{
     });
   };
 
-  const openEdit = async (
+  const openEdit = (
     row: RecipeVariantRow,
-    record: CustomRecipeRecord
+    record: CustomRecipeRecord,
+    recipe: RecipeDetail
   ) => {
-    const recipe = await queryRecipe(row.recipe_id);
     setDrawer({
       open: true,
       recipe,
@@ -392,35 +409,42 @@ const RecipesView: React.FC<{
   };
 
   const handleAction = async (key: string, row: RecipeVariantRow) => {
-    const id = managementId(row.variant, owner);
-    const record =
-      id && (key === 'edit' || key === 'delete')
-        ? await queryCustomRecipe(id)
-        : undefined;
-    if (record && record.revision !== row.variant.origin.revision) {
-      message.warning(
-        intl.formatMessage({ id: 'models.recipe.manage.changed' })
-      );
-      await load();
-      return;
-    }
+    const ticket = ++drawerRequest.current;
     if (key === 'deploy') {
       onDeploy?.(
         { id: row.recipe_id, title: row.recipe_title },
         row.variant.name
       );
-    }
-    if (key === 'copy') {
-      openCopy(row);
+      return;
     }
     if (key === 'export') {
-      handleExport([rowKey(row)]);
+      return handleExport([rowKey(row)]);
     }
-    if (key === 'edit' && record) {
-      openEdit(row, record);
-    }
-    if (key === 'delete' && record) {
-      handleDelete(record, row.variant);
+    try {
+      if (key === 'copy') {
+        const recipe = await queryRecipe(row.recipe_id);
+        if (ticket === drawerRequest.current) openCopy(row, recipe);
+        return;
+      }
+      const id = managementId(row.variant, owner);
+      if (!id) return;
+      const record = await queryCustomRecipe(id);
+      if (ticket !== drawerRequest.current) return;
+      if (record.revision !== row.variant.origin.revision) {
+        message.warning(
+          intl.formatMessage({ id: 'models.recipe.manage.changed' })
+        );
+        await load();
+        return;
+      }
+      if (key === 'delete') {
+        handleDelete(record, row.variant);
+      } else if (key === 'edit') {
+        const recipe = await queryRecipe(row.recipe_id);
+        if (ticket === drawerRequest.current) openEdit(row, record, recipe);
+      }
+    } catch {
+      // Both detail endpoints report failures through the API client.
     }
   };
 
@@ -630,7 +654,10 @@ const RecipesView: React.FC<{
         // A configuration's model is chosen when it is created; a copy or an
         // edit stays with the one it has.
         scopeEditable={!drawer.recipe}
-        onCancel={() => setDrawer({ open: false })}
+        onCancel={() => {
+          drawerRequest.current++;
+          setDrawer({ open: false });
+        }}
         onOk={handleSubmit}
       />
       <ImportRecipesModal

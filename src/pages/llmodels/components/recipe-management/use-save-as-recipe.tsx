@@ -1,7 +1,7 @@
 import { getCurrentOrg } from '@/atoms/user';
 import { useIntl } from '@umijs/max';
 import { message } from 'antd';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { queryGPUList, queryModelsInstances } from '../../apis';
 import { identifyRecipes, queryRecipe } from '../../apis/recipes';
 import { RecipeDetail } from '../../config/recipes';
@@ -36,6 +36,22 @@ const useSaveAsRecipe = () => {
   // Mounted on first use: most lists never save one.
   const [mounted, setMounted] = useState(false);
 
+  const request = useRef(0);
+  useEffect(
+    () => () => {
+      request.current++;
+    },
+    []
+  );
+  const close = () => {
+    request.current++;
+    setState({ open: false });
+  };
+  const initialValues = useMemo(
+    () => state.initialValues && withoutDeploymentEnv(state.initialValues),
+    [state.initialValues]
+  );
+
   const placements = async (model: ListItem) => {
     const [instances, gpus] = await Promise.all([
       queryModelsInstances({ page: -1, model_id: model.id }),
@@ -65,6 +81,7 @@ const useSaveAsRecipe = () => {
   };
 
   const open = async (model: ListItem) => {
+    const ticket = ++request.current;
     try {
       const [placed, identified] = await Promise.all([
         placements(model),
@@ -76,12 +93,13 @@ const useSaveAsRecipe = () => {
           local_path: model.local_path
         })
       ]);
-      const match =
-        identified.matches?.length === 1 &&
-        identified.matches[0].matched_by === 'repo_id'
-          ? identified.matches[0]
-          : undefined;
-      const recipe = match ? await queryRecipe(match.recipe.id) : undefined;
+      if (ticket !== request.current) return;
+      const exact = (identified.matches || []).filter(
+        (m) => m.matched_by === 'repo_id'
+      );
+      const recipe =
+        exact.length === 1 ? await queryRecipe(exact[0].recipe.id) : undefined;
+      if (ticket !== request.current) return;
       setMounted(true);
       setState({
         open: true,
@@ -103,14 +121,21 @@ const useSaveAsRecipe = () => {
           .join(' ')
       });
     } catch {
-      message.error(intl.formatMessage({ id: 'common.message.fail' }));
+      // The request client reports failures. Leave the current drawer untouched.
     }
   };
 
   const handleOk = async (values: VariantFormValues) => {
-    await saveCustomVariant({ values, recipe: state.recipe });
+    const ticket = request.current;
+    try {
+      await saveCustomVariant({ values, recipe: state.recipe });
+    } catch {
+      // The request client reports failures. Keep the draft available for retry.
+      return;
+    }
+    if (ticket !== request.current) return;
     message.success(intl.formatMessage({ id: 'common.message.success' }));
-    setState({ open: false });
+    close();
   };
 
   const drawer = mounted && (
@@ -120,13 +145,11 @@ const useSaveAsRecipe = () => {
         id: 'models.recipe.manage.saveFromDeployment'
       })}
       recipe={state.recipe}
-      initialValues={
-        state.initialValues && withoutDeploymentEnv(state.initialValues)
-      }
+      initialValues={initialValues}
       deployment={state.initialValues}
       takenNames={(state.recipe?.variants || []).map((v) => v.name)}
       notice={state.notice}
-      onCancel={() => setState({ open: false })}
+      onCancel={close}
       onOk={handleOk}
     />
   );

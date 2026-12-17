@@ -9,6 +9,7 @@ import {
   LabelSelector,
   ListInput,
   ModalFooter,
+  AutoComplete as SealAutoComplete,
   Select as SealSelect,
   useSubmitLock
 } from '@gpustack/core-ui';
@@ -192,12 +193,14 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     if (!open) {
       return;
     }
+    let active = true;
     form.resetFields();
     form.setFieldsValue(initialValues || emptyVariantForm());
     setTarget(undefined);
     setPanels(initialValues?.pd_enabled ? ['pd'] : []);
     queryBackendList()
       .then((res) => {
+        if (!active) return;
         const listed = (res?.items || [])
           // Custom's image and command are the deployment's own, which a
           // recipe has no fields for.
@@ -219,26 +222,48 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       })
       .catch(() => {});
     queryPDModes()
-      .then((res) => setPDModes(res?.items || []))
+      .then((res) => {
+        if (active) setPDModes(res?.items || []);
+      })
       .catch(() => {});
-  }, [open]);
+    return () => {
+      active = false;
+    };
+  }, [open, initialValues]);
 
   // The PD modes GPUStack deploys this backend with, on the chosen vendor's
   // cards. `custom` injects nothing, so a recipe could not say how to wire it.
-  const modeOptions = useMemo(
-    () =>
-      pdModes
-        .filter(
-          (mode) =>
-            mode.name !== 'custom' &&
-            (!mode.backends?.length || mode.backends.includes(backend)) &&
-            (!vendor ||
-              !mode.gpu_filters?.vendor?.length ||
-              mode.gpu_filters.vendor.includes(vendor))
-        )
-        .map((mode) => ({ label: mode.display_name, value: mode.name })),
-    [pdModes, backend, vendor]
-  );
+  const availableModes = (engine: string, cardVendor?: string) =>
+    pdModes.filter(
+      (mode) =>
+        mode.name !== 'custom' &&
+        (!mode.backends?.length || mode.backends.includes(engine)) &&
+        (!cardVendor ||
+          !mode.gpu_filters?.vendor?.length ||
+          mode.gpu_filters.vendor.includes(cardVendor))
+    );
+  const modeOptions = availableModes(
+    backend,
+    hardwareMode === 'card' ? vendor : undefined
+  ).map((mode) => ({ label: mode.display_name, value: mode.name }));
+  const handleValuesChange = (
+    changed: Partial<VariantFormValues>,
+    next: VariantFormValues
+  ) => {
+    if (changed.scope === 'any') setTarget(undefined);
+    if (
+      next.pd_mode &&
+      ('backend' in changed ||
+        'vendor' in changed ||
+        'hardware_mode' in changed) &&
+      !availableModes(
+        next.backend,
+        next.hardware_mode === 'card' ? next.vendor : undefined
+      ).some((mode) => mode.name === next.pd_mode)
+    ) {
+      form.setFieldValue('pd_mode', undefined);
+    }
+  };
 
   // Named and grouped by where they come from, as the deployment form
   // offers them.
@@ -268,13 +293,13 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
 
   const featureOptions = useMemo(
     () =>
-      ((recipe || target)?.features || [])
+      (anyModel ? [] : (recipe || target)?.features || [])
         .filter((feature) => feature.backend === backend)
         .map((feature) => ({
           label: feature.description || feature.name,
           value: feature.name
         })),
-    [recipe, target, backend]
+    [anyModel, recipe, target, backend]
   );
 
   const checkpointOptions = useMemo(
@@ -290,6 +315,11 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     )
   });
 
+  const hasEnv =
+    deployment &&
+    [deployment, deployment.prefill, deployment.decode, deployment.router].some(
+      (role) => Object.keys(role.env || {}).length > 0
+    );
   const includeEnv = () => {
     if (!deployment) return;
     for (const path of ['prefill', 'decode', 'router', 'model'] as const) {
@@ -328,7 +358,11 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
         <div style={{ marginTop: 8 }} />
       ) : (
         <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
-          <Form.Item name={[name, 'gpu_count']} initialValue={1} style={{ flex: 1 }}>
+          <Form.Item
+            name={[name, 'gpu_count']}
+            initialValue={1}
+            style={{ flex: 1 }}
+          >
             <CInput.Number
               min={1}
               style={{ width: '100%' }}
@@ -337,7 +371,11 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
               })}
             />
           </Form.Item>
-          <Form.Item name={[name, 'worker_count']} initialValue={1} style={{ flex: 1 }}>
+          <Form.Item
+            name={[name, 'worker_count']}
+            initialValue={1}
+            style={{ flex: 1 }}
+          >
             <CInput.Number
               min={1}
               style={{ width: '100%' }}
@@ -386,6 +424,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     >
       <Form
         form={form}
+        onValuesChange={handleValuesChange}
         onFinish={handleFinish}
         onFinishFailed={release}
         preserve={false}
@@ -395,9 +434,9 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
           <Alert
             type="info"
             showIcon
-            message={notice}
+            title={notice}
             description={
-              deployment && (
+              hasEnv && (
                 <Button size="small" onClick={includeEnv}>
                   {intl.formatMessage({
                     id: 'models.recipe.manage.includeEnv'
@@ -415,8 +454,8 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
             {
               validator: (_, value) =>
                 [
-                  ...takenNames,
-                  ...(target?.variants || []).map((v) => v.name)
+                  ...(anyModel && scopeEditable ? [] : takenNames),
+                  ...(anyModel ? [] : target?.variants || []).map((v) => v.name)
                 ].includes((value || '').trim())
                   ? Promise.reject(
                       intl.formatMessage({
@@ -495,22 +534,12 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
           hidden={anyModel || localOnly}
           rules={anyModel || localOnly ? [] : [required('models.form.repoid')]}
         >
-          {checkpointOptions.length ? (
-            <SealSelect
-              required
-              label={intl.formatMessage({ id: 'models.form.repoid' })}
-              options={checkpointOptions.map((o) => ({
-                label: o.value,
-                value: o.value
-              }))}
-            />
-          ) : (
-            <CInput.Input
-              required
-              label={intl.formatMessage({ id: 'models.form.repoid' })}
-              placeholder="org/model"
-            />
-          )}
+          <SealAutoComplete
+            required
+            label={intl.formatMessage({ id: 'models.form.repoid' })}
+            placeholder="org/model"
+            options={checkpointOptions}
+          />
         </Form.Item>
         <Form.Item
           name="local_path"

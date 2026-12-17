@@ -2,6 +2,7 @@ import { AutoComplete as SealAutoComplete } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Flex, Form } from 'antd';
 import { createStyles } from 'antd-style';
+import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   identifyRecipes,
@@ -61,6 +62,7 @@ const ModelField: React.FC<{
   // Whether the admin named the model; until then the name follows the
   // checkpoint, and clearing it lets it follow again.
   const named = useRef(false);
+  const [selected, setSelected] = useState<RecipeSummary>();
 
   const local = source === modelSourceMap.local_path_value;
   const checkpoint = ((local ? localPath : repoId) || '').trim();
@@ -127,6 +129,10 @@ const ModelField: React.FC<{
   // The recipe of the model named, if one has it.
   useEffect(() => {
     const name = (title || '').trim().toLowerCase();
+    if (selected && selected.title.toLowerCase() === name) {
+      form.setFieldValue('recipe_id', selected.id);
+      return;
+    }
     const candidates = known.filter(
       (item) =>
         item.title.toLowerCase() === name &&
@@ -137,7 +143,7 @@ const ModelField: React.FC<{
         ? candidates[0]
         : undefined;
     form.setFieldValue('recipe_id', recipe?.id || NEW_MODEL);
-  }, [title, known]);
+  }, [title, known, selected]);
 
   useEffect(() => {
     if (!chosen || chosen === NEW_MODEL) {
@@ -156,22 +162,38 @@ const ModelField: React.FC<{
     };
   }, [chosen]);
 
+  const search = useMemo(
+    () =>
+      _.debounce(async (text: string, ticket: number) => {
+        try {
+          const res = await queryRecipeList({ search: text });
+          if (ticket === searchRef.current) {
+            setFound(
+              (res.items || []).filter((item) => item.id !== GENERIC_RECIPE_ID)
+            );
+          }
+        } catch {
+          if (ticket === searchRef.current) setFound([]);
+        }
+      }, 300),
+    []
+  );
+  useEffect(
+    () => () => {
+      searchRef.current++;
+      search.cancel();
+    },
+    [search]
+  );
   const handleSearch = (text: string) => {
     const ticket = ++searchRef.current;
     setQuery(text.trim().toLowerCase());
     if (!text.trim()) {
+      search.cancel();
       setFound([]);
       return;
     }
-    queryRecipeList({ search: text.trim() })
-      .then((res) => {
-        if (ticket === searchRef.current) {
-          setFound(
-            (res.items || []).filter((item) => item.id !== GENERIC_RECIPE_ID)
-          );
-        }
-      })
-      .catch(() => {});
+    search(text.trim(), ticket);
   };
 
   // The model whose recipe lists the checkpoint, those built alike, then
@@ -184,6 +206,8 @@ const ModelField: React.FC<{
   const options = offered
     .filter((item) => item.title.toLowerCase().includes(query))
     .map((item) => ({
+      key: item.id,
+      recipe: item,
       value: item.title,
       label: (
         <Flex justify="space-between" gap={8}>
@@ -227,8 +251,13 @@ const ModelField: React.FC<{
             id: 'models.recipe.manage.modelNameTips'
           })}
           onSearch={handleSearch}
+          onSelect={(_, option) => {
+            named.current = true;
+            setSelected(option.recipe);
+          }}
           onChange={(value: string) => {
             named.current = !!value?.trim();
+            setSelected(undefined);
           }}
           options={options}
         />

@@ -225,6 +225,25 @@ test('role edits keep independent draft settings and strip inactive algorithm fi
   assert.deepEqual(settings(), [eagle, { enabled: false }]);
 });
 
+test('role recipes keep draft models for custom and inferred algorithms', () => {
+  for (const algorithm of ['dflash', 'dspark', undefined]) {
+    const config = {
+      enabled: true,
+      algorithm,
+      draft_model: 'org/Draft'
+    };
+    const roles = rolesSpecToForm([
+      { name: 'decode', replicas: 1, speculative_config: config }
+    ]);
+    assert.deepEqual(rolesFormToPayload(roles)?.[0].speculative_config, config);
+    roles[0].speculative_config!.algorithm = 'qwen3_5_mtp';
+    assert.equal(
+      rolesFormToPayload(roles)?.[0].speculative_config?.draft_model,
+      undefined
+    );
+  }
+});
+
 test('an unrelated edit keeps an external MTP draft saved through the API', () => {
   const config = {
     enabled: true,

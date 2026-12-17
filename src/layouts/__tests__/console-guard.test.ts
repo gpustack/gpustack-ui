@@ -6,6 +6,7 @@ import React, { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { matchPath } from 'react-router-dom';
 import ts from 'typescript';
+import { hideEmptyMenuGroups } from '../hide-empty-menu-groups';
 
 // Render the real host layout, isolating Umi's generated runtime and UI libraries.
 const source = readFileSync(new URL('../index.tsx', import.meta.url), 'utf8');
@@ -26,6 +27,7 @@ function renderLayout(
     mustChangePassword?: boolean;
     storedMustChangePassword?: boolean;
     pathname?: string;
+    route?: any;
   } = {}
 ) {
   const mounted: string[] = [];
@@ -35,6 +37,8 @@ function renderLayout(
   let loggedOut = false;
   let guardLogout: (() => Promise<void>) | undefined;
   let renderedMenuData: any;
+  let menuRoute: any;
+  let matchedAgainst: any;
   const passthrough = ({ children }: any) => children;
   const mark = (name: string) => () => {
     mounted.push(name);
@@ -99,7 +103,7 @@ function renderLayout(
       }
     },
     '@/utils/localstore': {},
-    '@@/plugin-access': { useAccessMarkedRoutes: () => [{}] },
+    '@@/plugin-access': { useAccessMarkedRoutes: () => [options.route ?? {}] },
     '@@/plugin-model': {
       useModel: () => ({
         initialState: {
@@ -116,8 +120,9 @@ function renderLayout(
       })
     },
     '@ant-design/pro-components': {
-      ProLayout: ({ children, menuContentRender }: any) => {
+      ProLayout: ({ children, menuContentRender, route }: any) => {
         mounted.push('shell');
+        menuRoute = route;
         return h(
           'main',
           {},
@@ -134,7 +139,10 @@ function renderLayout(
       useIntl: () => ({ formatMessage: ({ id }: any) => id }),
       useAppData: () => ({ clientRoutes: [] }),
       useAccess: () => ({}),
-      matchRoutes: () => []
+      matchRoutes: (routes: any) => {
+        matchedAgainst = routes;
+        return [];
+      }
     },
     'react-router-dom': { matchPath },
     antd: {
@@ -168,6 +176,7 @@ function renderLayout(
     './Logo': { LogoIcon: () => null, SLogoIcon: () => null },
     './error-boundary': { default: passthrough },
     './extraRender': {},
+    './hide-empty-menu-groups': { hideEmptyMenuGroups },
     './access-layout': {
       default: ({ children }: any) =>
         h('div', { 'data-host-access-layout': true }, children)
@@ -196,6 +205,8 @@ function renderLayout(
     mounted,
     navigated,
     menuData: () => renderedMenuData,
+    menuRoute: () => menuRoute,
+    matchedAgainst: () => matchedAgainst,
     logout: () => guardLogout!(),
     loggedOut: () => loggedOut,
     probeCount: () => probes,
@@ -313,4 +324,21 @@ test('preserves accessible GPU Service menu entries when a qualifying cluster ex
     menuData
   });
   assert.deepEqual(result.menuData(), menuData);
+});
+
+test('hides empty menu groups from the menu but not from route matching', () => {
+  const route = {
+    path: '/',
+    children: [
+      {
+        name: 'resources',
+        path: '/resources',
+        children: [{ name: 'workers', unaccessible: true }]
+      }
+    ]
+  };
+  const result = renderLayout(undefined, { route });
+  assert.equal(result.menuRoute().children[0].hideInMenu, true);
+  assert.equal(result.matchedAgainst(), route.children);
+  assert.equal('hideInMenu' in route.children[0], false);
 });

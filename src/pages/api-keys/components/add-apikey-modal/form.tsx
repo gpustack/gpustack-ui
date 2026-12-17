@@ -2,13 +2,18 @@ import PluginExtraFields from '@/components/plugin-extra-fields';
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import {
+  formatPriorityClassName,
+  selectableRequestPriorityClasses,
+  useRequestPriorityClasses
+} from '@/hooks/use-request-priority-classes';
+import {
   Input as CInput,
   Password,
   Select as SealSelect
 } from '@gpustack/core-ui';
-import { useIntl } from '@umijs/max';
-import { Form } from 'antd';
-import React from 'react';
+import { useIntl, useModel } from '@umijs/max';
+import { Form, Select } from 'antd';
+import React, { useMemo } from 'react';
 import { expirationOptions } from '../../config';
 import { FormData, ListItem } from '../../config/types';
 import AllowModelsForm from './allow-models';
@@ -20,6 +25,15 @@ const APIKeyForm: React.FC<{
 }> = ({ action, currentData, onValuesChange }) => {
   const intl = useIntl();
   const keyType = Form.useWatch('key_type') as FormData['key_type'];
+  // What the caller may name for their own key; nothing, and no field,
+  // under a fixed policy or without a class.
+  const { initialState } = useModel('@@initialState') || {};
+  const currentUser = initialState?.currentUser as Global.UserInfo | undefined;
+  const { classes } = useRequestPriorityClasses();
+  const priorityOptions = useMemo(
+    () => selectableRequestPriorityClasses(classes, currentUser),
+    [classes, currentUser]
+  );
 
   return (
     <>
@@ -78,6 +92,32 @@ const APIKeyForm: React.FC<{
           required
         ></SealSelect>
       </Form.Item>
+      {/* The class the key runs as, within what the caller's own policy
+          allows; the server decides, and an empty choice inherits. */}
+      {priorityOptions.length > 0 && (
+        <Form.Item<FormData> name="request_priority_class_id">
+          <SealSelect
+            allowClear
+            optionLabelProp="label"
+            label={intl.formatMessage({
+              id: 'apikeys.form.requestPriorityClass'
+            })}
+            description={intl.formatMessage({
+              id: 'apikeys.form.requestPriorityClass.description'
+            })}
+          >
+            {priorityOptions.map((cls) => (
+              <Select.Option
+                value={cls.id}
+                key={cls.id}
+                label={`${formatPriorityClassName(cls.name)} (${cls.value})`}
+              >
+                {formatPriorityClassName(cls.name)} ({cls.value})
+              </Select.Option>
+            ))}
+          </SealSelect>
+        </Form.Item>
+      )}
       <Form.Item<FormData> name="description" rules={[{ required: false }]}>
         <CInput.TextArea
           scaleSize={true}

@@ -46,5 +46,17 @@ export default {
   'users.status.deactivate': 'Deactivate Account',
   'users.status.inactiveAccount': 'Inactive Account',
   'users.login.getInitialPassword':
-    'Run the following command on your GPUStack Server to retrieve the initial admin password.'
+    'Run the following command on your GPUStack Server to retrieve the initial admin password.',
+  'requestPriority.policy.decrease_only': 'Decrease only',
+  'requestPriority.policy.ceiling': 'Ceiling',
+  'requestPriority.policy.fixed': 'Fixed',
+  'users.table.requestPriority': 'Priority Class',
+  'users.table.requestPriority.tips':
+    "The class the user's requests run as, and the policy for what the user's own API keys may choose within it.",
+  'users.form.requestPriority': 'Priority Class',
+  'users.form.requestPriority.description':
+    "The class the user's requests are scheduled as; a larger value is more urgent. A new user is given the default class.",
+  'users.form.requestPriorityPolicy': 'API Key Policy',
+  'users.form.requestPriorityPolicy.description':
+    "Decrease only: keys start at the user's class and may be lowered. Ceiling: keys start at baseline and may be raised up to the user's class. Fixed: keys always run at the user's class."
 };

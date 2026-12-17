@@ -44,5 +44,17 @@ export default {
   'users.status.deactivate': '停用账户',
   'users.status.inactiveAccount': '停用账户',
   'users.login.getInitialPassword':
-    '在 GPUStack Server 节点运行以下命令以获取初始管理员密码。'
+    '在 GPUStack Server 节点运行以下命令以获取初始管理员密码。',
+  'requestPriority.policy.decrease_only': '只降不升',
+  'requestPriority.policy.ceiling': '上限内自选',
+  'requestPriority.policy.fixed': '固定',
+  'users.table.requestPriority': '优先级档位',
+  'users.table.requestPriority.tips':
+    '该用户的请求以哪个档位调度，以及其名下 API 密钥可在多大范围内自行选择。',
+  'users.form.requestPriority': '优先级档位',
+  'users.form.requestPriority.description':
+    '该用户的请求以这个档位调度，数值越大越紧急。新建用户使用默认档位。',
+  'users.form.requestPriorityPolicy': 'API 密钥策略',
+  'users.form.requestPriorityPolicy.description':
+    '只降不升：密钥默认使用用户档位，可以调低。上限内自选：密钥默认使用 baseline，可以调高到用户档位。固定：密钥始终使用用户档位。'
 };

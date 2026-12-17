@@ -17,7 +17,12 @@ export async function createApisKey(params: { data: FormData }) {
   });
 }
 
-export async function updateApisKey(id: number, params: { data: FormData }) {
+// A partial body: the update is a partial one on the server too, which
+// writes only the fields the client set.
+export async function updateApisKey(
+  id: number,
+  params: { data: Partial<FormData> }
+) {
   return request<ListItem>(`${APIS_KEYS_API}/${id}`, {
     method: 'PUT',
     data: params.data

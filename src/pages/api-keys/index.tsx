@@ -1,6 +1,11 @@
 import { PageAction } from '@/config';
 import { PaginationKey } from '@/config/settings';
 import type { PageActionType } from '@/config/types';
+import {
+  formatPriorityClassName,
+  RequestPriorityPolicy,
+  useRequestPriorityClasses
+} from '@/hooks/use-request-priority-classes';
 import useTableFetch from '@/hooks/use-table-fetch';
 import { renderUserOption } from '@/pages/users/components/user-option-content';
 import useQueryUserList from '@/pages/users/services/use-query-user-list';
@@ -18,7 +23,7 @@ import {
   Table as SealTable,
   type TableOrder
 } from '@gpustack/core-ui';
-import { useAccess, useIntl } from '@umijs/max';
+import { useAccess, useIntl, useModel } from '@umijs/max';
 import useMemoizedFn from 'ahooks/lib/useMemoizedFn';
 import { Button, Input, Space } from 'antd';
 import _ from 'lodash';
@@ -148,6 +153,23 @@ const APIKeys: React.FC = () => {
     });
   };
 
+  // What the caller's own keys may run as: the classes within the caller's
+  // grant, decided by the same rule the server applies on the write. A
+  // platform administrator names any class for any key. The hint says what
+  // the caller holds, so the list of choices reads as a consequence of it.
+  const { initialState } = useModel('@@initialState') || {};
+  const currentUser = initialState?.currentUser as Global.UserInfo | undefined;
+  const { classes: priorityClasses, byId: priorityClassesById } =
+    useRequestPriorityClasses();
+  const currentPriorityClass =
+    currentUser?.request_priority == null
+      ? undefined
+      : priorityClasses.find(
+          (cls) => cls.value === currentUser.request_priority
+        );
+  const currentPolicyFixed =
+    currentUser?.request_priority_policy === RequestPriorityPolicy.FIXED;
+
   const handleModalOk = async () => {
     try {
       await fetchData();
@@ -228,6 +250,12 @@ const APIKeys: React.FC = () => {
     handleSelect: onSelect,
     sortOrder,
     showCreator: canSeeAllKeys,
+    priorityClasses: priorityClassesById,
+    // A fixed policy runs every key of the caller at the caller's class,
+    // whatever class a key carries; the cell says what runs.
+    effectivePriorityClassId: currentPolicyFixed
+      ? (currentPriorityClass?.id ?? null)
+      : undefined,
     configActions,
     onConfigAction: handleConfigAction
   });
@@ -280,6 +308,33 @@ const APIKeys: React.FC = () => {
           handleInputChange={handleNameChange}
           rowSelection={rowSelection}
         ></FilterBar>
+        {/* The caller's own class and policy, so the choices in the column
+            read as what they follow from. An administrator naming classes for
+            anyone is not bound by one, and sees no hint. */}
+        {currentPriorityClass && !access.canSeeAdmin && (
+          <div
+            style={{
+              marginBottom: 12,
+              color: 'var(--ant-color-text-secondary)',
+              fontSize: 12
+            }}
+          >
+            {intl.formatMessage(
+              { id: 'apikeys.requestPriority.current' },
+              {
+                name: formatPriorityClassName(currentPriorityClass.name),
+                value: currentPriorityClass.value,
+                policy: intl.formatMessage({
+                  id: `requestPriority.policy.${(
+                    currentUser?.request_priority_policy ?? 'DECREASE_ONLY'
+                  ).toLowerCase()}`
+                })
+              }
+            )}
+            {currentPolicyFixed &&
+              ` ${intl.formatMessage({ id: 'apikeys.requestPriority.fixedHint' })}`}
+          </div>
+        )}
         <SealTable
           tableName={PaginationKey.APIKeys}
           columns={columns}

@@ -141,6 +141,7 @@ export default {
   'modelMonitoring.standardReplicas': 'Standard replicas',
   'modelMonitoring.desiredInstances': 'Desired instances',
   'modelMonitoring.autoRestart': 'Auto restart',
+  'modelMonitoring.requestPriorityMode': 'İstek Önceliğini Uygula',
   'modelMonitoring.placementStrategy': 'Placement strategy',
   'modelMonitoring.gpuPerInstance': 'GPUs / instance',
   'modelMonitoring.cacheConfiguration': 'Cache configuration',

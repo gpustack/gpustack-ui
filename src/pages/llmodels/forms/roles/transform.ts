@@ -28,7 +28,10 @@ import {
   getGPULabelSelector
 } from '../../utils';
 import { SKIP_MODEL_EVALUATION_ENV } from '../../utils/model-evaluation';
-import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
+import {
+  isGPUDeploymentRole,
+  pdEngineConfigs
+} from '../../utils/pd-role-backends';
 import { flagLines } from './reseed-injection';
 
 // The opt-out is evaluated for the deployment as a whole.
@@ -456,6 +459,27 @@ const roleFormToPayload = (
  * forgotten. Feeding the result back through `rolesSpecToForm` and out again
  * returns the same payload.
  */
+/**
+ * Backends of the engines that finally serve the deployment's requests.
+ *
+ * A disaggregated deployment is entered through its router, which only
+ * forwards, so there the prefill and decode roles decide -- a role on
+ * "same as model" resolves to the deployment's own backend. An ordinary
+ * deployment has no engine roles and its own backend decides.
+ */
+export const deploymentEngineBackends = (
+  values: Record<string, any> | null | undefined,
+  pdActive: boolean
+): (string | undefined)[] => {
+  const backend = values?.backend as string | undefined;
+  if (!pdActive) return [backend];
+  const engines = pdEngineConfigs(
+    rolesFormToPayload(values?.roles, values),
+    values ?? {}
+  ).map((engine) => engine.backend);
+  return engines.length ? engines : [backend];
+};
+
 export const rolesFormToPayload = (
   roles?: RoleFormItem[] | null,
   modelValues?: Record<string, any> | null,

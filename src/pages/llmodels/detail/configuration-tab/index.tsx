@@ -284,6 +284,18 @@ const ConfigurationTab = ({
           children: enabled(data.native_anthropic_api)
         },
         {
+          key: 'requestPriorityMode',
+          label: t('requestPriorityMode'),
+          // The server's own value, as the access policy above shows theirs.
+          // A deployment saved before the mode existed carries none, which
+          // the server reads as OFF.
+          children: (
+            <ThemeTag style={{ marginInlineEnd: 0 }}>
+              {configuration.request_priority_mode || 'OFF'}
+            </ThemeTag>
+          )
+        },
+        {
           key: 'access',
           label: t('access'),
           children: <AccessPolicyField routes={routes} />

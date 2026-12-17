@@ -7,11 +7,14 @@ import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
 import _ from 'lodash';
 import { useMemo } from 'react';
+import { RequestPriorityModeValueMap } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
+import { requestPriorityFamily } from '../utils/request-priority';
 import BackendParametersList from './backend-parameters-list';
 import ModelLoraList from './model-lora-list';
+import { deploymentEngineBackends } from './roles/transform';
 
 const AdvanceConfig = ({
   pdActive,
@@ -31,7 +34,8 @@ const AdvanceConfig = ({
     backendOptions,
     flatBackendOptions,
     isGGUF,
-    modelContextData
+    modelContextData,
+    initialValues
   } = useFormContext();
 
   const currentBackendOptions = useMemo(() => {
@@ -50,6 +54,28 @@ const AdvanceConfig = ({
   // answers it is a property of the image. That is the whole reason this is
   // declared by whoever deploys instead of derived here.
   const servesChatCompletions = backend !== backendOptionsMap.voxBox;
+
+  // Which engine family the request priority is translated for. Under PD a
+  // role's own backend decides, so the roles are watched: a role switching
+  // engine changes which modes the deployment can be saved with.
+  const roles = Form.useWatch('roles', form);
+  const priorityFamily = requestPriorityFamily(
+    deploymentEngineBackends(
+      { ...form.getFieldsValue(true), backend, roles },
+      !!pdActive
+    )
+  );
+  // Shown for an engine the gateway can translate for. Also shown, with
+  // `OFF` as its only option, where the stored deployment carries a mode its
+  // engines cannot be saved with: the server would refuse the save, and
+  // hiding the field would leave nowhere to turn it off. Only the stored
+  // mode counts -- the form's own default is a direction no unsupported
+  // engine can be asked to read, and a field to turn off what was never on
+  // would only be noise.
+  const showRequestPriorityMode =
+    priorityFamily !== null ||
+    (!!initialValues?.request_priority_mode &&
+      initialValues.request_priority_mode !== RequestPriorityModeValueMap.OFF);
 
   const onSelectorChange = (field: string, allowEmpty?: boolean) => {
     const workerSelector = form.getFieldValue(field);
@@ -101,6 +127,34 @@ const AdvanceConfig = ({
         />
       </Form.Item>
       {!pdActive && <ModelLoraList />}
+      {showRequestPriorityMode && (
+        // One switch over the two stored values: ticked is ``AUTO``, unticked
+        // is ``OFF``. The field keeps the wire spelling so the rest of the
+        // form and the payload never see a boolean.
+        <Form.Item<FormData>
+          name="request_priority_mode"
+          valuePropName="checked"
+          getValueProps={(mode) => ({
+            checked:
+              mode !== undefined && mode !== RequestPriorityModeValueMap.OFF
+          })}
+          normalize={(checked: boolean) =>
+            checked
+              ? RequestPriorityModeValueMap.AUTO
+              : RequestPriorityModeValueMap.OFF
+          }
+          style={{ marginBottom: 8 }}
+        >
+          <CheckboxField
+            label={intl.formatMessage({
+              id: 'models.form.requestPriorityMode'
+            })}
+            description={intl.formatMessage({
+              id: 'models.form.requestPriorityMode.tips'
+            })}
+          ></CheckboxField>
+        </Form.Item>
+      )}
       {(backend === backendOptionsMap.custom ||
         !currentBackendOptions?.isBuiltIn) && (
         <Form.Item<FormData>

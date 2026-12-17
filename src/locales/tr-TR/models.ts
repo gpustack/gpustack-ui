@@ -521,6 +521,8 @@ export default {
     'Arka uç değiştirildiğinde parametreler, özel imaj ve başlatma komutu sıfırlanır. Ortam değişkenleri temizlenir veya yeni arka ucun varsayılan değerleriyle değiştirilir.',
   'models.form.backend': 'Altyapı',
   'models.form.backend_parameters': 'Altyapı Parametreleri',
+  'models.form.backend_parameters.priorityScheduling.tips':
+    'Motorda öncelikli zamanlamayı açar. «İstek Önceliğini Etkinle» açıkken GPUStack motoru kendisi bu modda başlatır; buraya yazılan politika yerine kullanılır.',
   'models.instance.params.configured': 'Kullanıcı Tarafından Yapılandırıldı',
   'models.instance.params.autoInjected': 'Otomatik Enjekte Edilen Parametreler',
   'models.search.gguf.tips':
@@ -618,6 +620,9 @@ export default {
   'models.form.restart.onerror': 'Hata Durumunda Otomatik Yeniden Başlat',
   'models.form.restart.onerror.tips':
     'Hata oluştuğunda otomatik olarak yeniden başlatmayı dener.',
+  'models.form.requestPriorityMode': 'İstek Önceliğini Etkinleştir',
+  'models.form.requestPriorityMode.tips':
+    'Dağıtımın her vLLM / SGLang motorunu öncelik planlaması açık olarak başlat ve ağ geçidinin istekleri çağıranın öncelik sınıfına göre planlamasını sağla. Çalışan bir dağıtımda değiştirmek örneklerini yeniden başlatır. vLLM 0.9.2+ veya SGLang 0.5.3+ gerekir; daha eski bir motor öncelik planlaması olmadan başlar ve istekler öncelik taşımaz.',
   'models.form.check.params': 'Yapılandırma kontrol ediliyor...',
   'models.form.check.pdResourceEstimate': 'Kaynak Tahmini',
   'models.form.check.passed': 'Uyumluluk Kontrolü Başarılı',

@@ -107,6 +107,15 @@ test('recipe search keeps the active sort and reports only current list failures
     assert.equal(requests.at(-1).sort_by, '-title');
     assert.equal(requests.at(-1).search, 'qwen');
 
+    response = async () =>
+      requests.at(-1).page === 2
+        ? { items: [], pagination: { total: 1 } }
+        : page;
+    await act(async () => table.pagination.onChange(2));
+    assert.equal(requests.at(-1).page, 1);
+    assert.equal(table.pagination.current, 1);
+    assert.equal(table.dataSource.length, 1);
+
     let reject: (err: Error) => void;
     response = () =>
       new Promise((_, fail) => {

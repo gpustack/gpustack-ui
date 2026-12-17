@@ -1,8 +1,10 @@
 import useUserSettings from '@/hooks/use-user-settings';
+import { readResponseError } from '@/utils/download-stream';
+import { useSubmitLock } from '@gpustack/core-ui';
 import { YamlEditor } from '@gpustack/core-ui/yaml-editor';
 import { useIntl } from '@umijs/max';
 import { Modal, Typography, message } from 'antd';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { importCustomRecipes } from '../../apis/recipes';
 
 /**
@@ -19,35 +21,43 @@ const ImportRecipesModal: React.FC<{
   const { isDarkTheme } = useUserSettings();
   const [content, setContent] = useState('');
   const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
+  const { guard, run, loading } = useSubmitLock();
+  const active = useRef(false);
   useEffect(() => {
-    if (open) {
-      setContent('');
-      setError('');
-    }
-  }, [open]);
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   const handleOk = async () => {
     if (!content.trim()) {
       setError(intl.formatMessage({ id: 'models.recipe.manage.import.empty' }));
       return;
     }
-    setSubmitting(true);
-    try {
-      const result = await importCustomRecipes({ content });
-      message.success(
-        intl.formatMessage(
-          { id: 'models.recipe.manage.import.done' },
-          { count: result.variants }
-        )
-      );
-      onImported();
-    } catch (e: any) {
-      setError(e?.response?.data?.message || e?.message || String(e));
-    } finally {
-      setSubmitting(false);
-    }
+    guard(() => {
+      run(async () => {
+        try {
+          const result = await importCustomRecipes({ content });
+          if (!active.current) return;
+          message.success(
+            intl.formatMessage(
+              { id: 'models.recipe.manage.import.done' },
+              { count: result.variants }
+            )
+          );
+          onImported();
+        } catch (error: any) {
+          const detail = await readResponseError(error);
+          if (active.current)
+            setError(
+              detail ||
+                error?.message ||
+                intl.formatMessage({ id: 'common.message.fail' })
+            );
+        }
+      });
+    });
   };
 
   return (
@@ -57,9 +67,12 @@ const ImportRecipesModal: React.FC<{
       destroyOnHidden
       title={intl.formatMessage({ id: 'models.button.importYaml' })}
       okText={intl.formatMessage({ id: 'common.button.import' })}
-      confirmLoading={submitting}
+      confirmLoading={loading}
       onOk={handleOk}
-      onCancel={onCancel}
+      onCancel={() => {
+        active.current = false;
+        onCancel();
+      }}
     >
       <Typography.Paragraph type="secondary">
         {intl.formatMessage({ id: 'models.recipe.manage.import.tips' })}
@@ -82,4 +95,9 @@ const ImportRecipesModal: React.FC<{
   );
 };
 
-export default ImportRecipesModal;
+// Each opening owns its editor and submit lock, even when a previous upload is pending.
+export default function ImportRecipes(
+  props: React.ComponentProps<typeof ImportRecipesModal>
+) {
+  return props.open ? <ImportRecipesModal {...props} /> : null;
+}

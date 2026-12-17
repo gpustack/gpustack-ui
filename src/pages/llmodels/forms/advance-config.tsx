@@ -12,6 +12,7 @@ import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import BackendParametersList from './backend-parameters-list';
 import ModelLoraList from './model-lora-list';
+import VolumeMountsList from './volume-mounts-list';
 
 const AdvanceConfig = ({
   pdActive,
@@ -100,6 +101,7 @@ const AdvanceConfig = ({
           onDelete={handleDeleteEnvSelector}
         />
       </Form.Item>
+      <VolumeMountsList />
       {!pdActive && <ModelLoraList />}
       {(backend === backendOptionsMap.custom ||
         !currentBackendOptions?.isBuiltIn) && (

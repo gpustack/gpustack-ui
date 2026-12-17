@@ -1143,5 +1143,42 @@ export default {
     'После пересоздания участника GPUStack пересоздаёт маршрутизатор. Возможны кратковременная недоступность сервиса и сбои выполняемых запросов.',
   'models.pd.instance.delete.manual':
     'GPUStack пересоздаёт участника. Обновите адреса участников и метаданные начальной загрузки своего маршрутизатора, при необходимости перезапустите его.',
-  'models.pd.membership.updating': 'Загрузка участников маршрутизатора'
+  'models.pd.membership.updating': 'Загрузка участников маршрутизатора',
+  'models.form.volumeMounts': 'Монтирование томов',
+  'models.form.volumeMounts.tips.k8s':
+    'Монтирование Kubernetes PVC ссылается на существующий PVC в пространстве имён рабочей нагрузки.',
+  'models.form.volumeMounts.add': 'Добавить монтирование',
+  'models.form.volumeMounts.type': 'Тип монтирования',
+  'models.form.volumeMounts.type.hostPath': 'Путь хоста',
+  'models.form.volumeMounts.type.pvc': 'Kubernetes PVC',
+  'models.form.volumeMounts.hostPath': 'Путь хоста',
+  'models.form.volumeMounts.hostPath.rootNotAllowed':
+    'Корневой путь / нельзя использовать в качестве пути хоста',
+  'models.form.volumeMounts.claimName': 'Имя PVC',
+  'models.form.volumeMounts.claimName.invalid':
+    'Имя PVC должно соответствовать DNS-1123',
+  'models.form.volumeMounts.subPath': 'Подпуть',
+  'models.form.volumeMounts.subPath.invalid':
+    'Подпуть должен быть относительным и не содержать ..',
+  'models.form.volumeMounts.mountPath': 'Путь монтирования в контейнере',
+  'models.form.volumeMounts.mountPath.duplicate':
+    'Путь монтирования в контейнере должен быть уникальным',
+  'models.form.volumeMounts.mountPath.reserved':
+    'Путь монтирования конфликтует с зарезервированным системным путём',
+  'models.form.volumeMounts.path.absolute':
+    'Путь должен быть абсолютным и начинаться с /',
+  'models.form.volumeMounts.path.traversal':
+    'Путь не может содержать переходы к родительскому каталогу (..)',
+  'models.form.volumeMounts.pvc.k8sOnly':
+    'Монтирование Kubernetes PVC поддерживается только в кластерах Kubernetes',
+  'models.form.volumeMounts.readOnly': 'Только чтение',
+  'models.form.volumeMounts.role.tips':
+    'Наследовать монтирования уровня развёртывания или задать отдельный список для роли.',
+  'models.form.volumeMounts.role.inherit': 'Наследовать',
+  'models.form.volumeMounts.role.override': 'Переопределить',
+  'models.form.volumeMounts.role.overrideEmpty': 'Переопределено (нет)',
+  'models.form.volumeMounts.role.inheritingCount':
+    'Наследуется {count} монтирований уровня развёртывания.',
+  'models.form.volumeMounts.role.inheritingNone':
+    'Наследуются монтирования уровня развёртывания (не настроены).'
 };

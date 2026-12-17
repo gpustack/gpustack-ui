@@ -78,6 +78,7 @@ import { getScalingSchedulePayload } from './scaling-schedule';
 import ScheduleTypeForm from './schedule-type';
 import ScheduledScalingForm from './scheduled-scaling';
 import { useRuntimeChoiceMode } from './use-runtime-choice-mode';
+import { normalizeVolumeMountsForPayload } from './volume-mounts-utils';
 
 const baseRequiredFields = ['name', 'source'];
 
@@ -723,6 +724,14 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
           normalizeLoraAdapter(entry, basePath)
         );
       }
+    }
+    const storedVolumeMounts = form.getFieldValue('volume_mounts');
+    if ('volume_mounts' in allValues || storedVolumeMounts !== undefined) {
+      allValues.volume_mounts = normalizeVolumeMountsForPayload(
+        'volume_mounts' in allValues
+          ? allValues.volume_mounts
+          : storedVolumeMounts
+      );
     }
     allValues.scaling_schedule = getScalingSchedulePayload(
       allValues.scaling_schedule,

@@ -1140,5 +1140,42 @@ export default {
     'メンバー再作成後、GPUStack がルーターを再構築します。一時的にサービスが停止し、処理中のリクエストが失敗する場合があります。',
   'models.pd.instance.delete.manual':
     'GPUStack がメンバーを再作成します。ルーターのメンバーアドレスとブートストラップのメタデータを更新し、必要に応じてルーターを再起動してください。',
-  'models.pd.membership.updating': 'ルーターのメンバーを読み込み中'
+  'models.pd.membership.updating': 'ルーターのメンバーを読み込み中',
+  'models.form.volumeMounts': 'ボリュームマウント',
+  'models.form.volumeMounts.tips.k8s':
+    'Kubernetes PVC マウントはワークロード名前空間内の既存 PVC を参照します。',
+  'models.form.volumeMounts.add': 'ボリュームマウントを追加',
+  'models.form.volumeMounts.type': 'マウントタイプ',
+  'models.form.volumeMounts.type.hostPath': 'ホストパス',
+  'models.form.volumeMounts.type.pvc': 'Kubernetes PVC',
+  'models.form.volumeMounts.hostPath': 'ホストパス',
+  'models.form.volumeMounts.hostPath.rootNotAllowed':
+    'ルートパス / はホストパスとして使用できません',
+  'models.form.volumeMounts.claimName': 'PVC 名',
+  'models.form.volumeMounts.claimName.invalid':
+    'PVC 名は有効な DNS-1123 サブドメインである必要があります',
+  'models.form.volumeMounts.subPath': 'サブパス',
+  'models.form.volumeMounts.subPath.invalid':
+    'サブパスは .. を含まない相対パスである必要があります',
+  'models.form.volumeMounts.mountPath': 'コンテナマウントパス',
+  'models.form.volumeMounts.mountPath.duplicate':
+    'コンテナマウントパスは重複できません',
+  'models.form.volumeMounts.mountPath.reserved':
+    'コンテナマウントパスがシステム予約パスと競合しています',
+  'models.form.volumeMounts.path.absolute':
+    'パスは / で始まる絶対パスである必要があります',
+  'models.form.volumeMounts.path.traversal':
+    'パスに親ディレクトリ参照 (..) は含められません',
+  'models.form.volumeMounts.pvc.k8sOnly':
+    'Kubernetes PVC マウントは Kubernetes クラスターでのみサポートされています',
+  'models.form.volumeMounts.readOnly': '読み取り専用',
+  'models.form.volumeMounts.role.tips':
+    'デプロイメントレベルのボリュームマウントを継承するか、ロール固有のマウントリストを定義します。',
+  'models.form.volumeMounts.role.inherit': '継承',
+  'models.form.volumeMounts.role.override': '上書き',
+  'models.form.volumeMounts.role.overrideEmpty': '上書き（なし）',
+  'models.form.volumeMounts.role.inheritingCount':
+    'デプロイメントレベルの {count} 件のボリュームマウントを継承しています。',
+  'models.form.volumeMounts.role.inheritingNone':
+    'デプロイメントレベルのボリュームマウントを継承しています（未設定）。'
 };

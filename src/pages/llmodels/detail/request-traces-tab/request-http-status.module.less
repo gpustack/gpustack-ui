@@ -1,0 +1,10 @@
+.trigger {
+  --http-status-underline: var(--ant-color-text-quaternary);
+  display: inline-flex;
+  cursor: help;
+
+  &:hover,
+  &:focus-visible {
+    --http-status-underline: var(--ant-color-text-secondary);
+  }
+}

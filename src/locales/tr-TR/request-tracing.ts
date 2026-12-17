@@ -10,12 +10,19 @@ export default {
   'requestTracing.requestId': 'İstek kimliği',
   'requestTracing.traceId': 'İz kimliği',
   'requestTracing.httpStatus': 'HTTP durum kodu',
+  'requestTracing.scope': 'Sorgu kapsamı',
+  'requestTracing.platformScope': 'Platform istekleri',
+  'requestTracing.routerScope': 'Yönlendirici çağrıları',
+  'requestTracing.engineScope': 'Motor çağrıları',
+  'requestTracing.allHttpStatuses': 'Tüm HTTP durumları',
+  'requestTracing.disconnected': 'Bağlantı kesildi',
+  'requestTracing.disconnectedBeforeHeaders':
+    'Yanıt başlıkları alınmadan bağlantı kesildi',
+  'requestTracing.upstreamTimeout': 'Üst akış zaman aşımı',
   'requestTracing.streaming': 'Akış yanıtı',
   'requestTracing.identifierPlaceholder': 'İstek veya iz kimliği girin',
   'requestTracing.historyNote':
     'Yalnızca seçilen zaman aralığında kaydedilmiş istek izleri gösterilir.',
-  'requestTracing.state': 'İstek durumu',
-  'requestTracing.allStates': 'Tüm durumlar',
   'requestTracing.success': 'Başarılı',
   'requestTracing.error': 'Başarısız',
   'requestTracing.cancelled': 'Bağlantı kesildi',
@@ -55,7 +62,11 @@ export default {
   'requestTracing.spanStatus': 'Span durumu',
   'requestTracing.spanError': 'Hata',
   'requestTracing.noRecords': 'Filtrelerle eşleşen kayıtlı istek yok',
+  'requestTracing.emptyPage':
+    'Bu sayfada kayıt yok. Sonraki sayfaya geçebilirsiniz.',
   'requestTracing.traceNotFound': 'Kayıtlı iz bulunamadı',
   'requestTracing.queryFailed': 'İstek izleri alınamadı',
+  'requestTracing.narrowSearch':
+    'Daha kısa bir zaman aralığı seçin veya filtre ekleyip yeniden arayın.',
   'requestTracing.retry': 'Yeniden dene'
 };

@@ -14,7 +14,6 @@ import {
   Flex,
   Row,
   Skeleton,
-  Tooltip,
   Typography
 } from 'antd';
 import type { ResourceSnapshot } from '../services/scoped-resource';
@@ -27,6 +26,7 @@ import {
   traceRecordKey,
   type TraceMessage
 } from './presentation';
+import RequestHttpStatus from './request-http-status';
 import type { TraceDetail, TraceRecord } from './requests';
 import SpanTimeline from './span-timeline';
 import styles from './trace-details.module.less';
@@ -38,29 +38,18 @@ const statusTone = {
   unknown: 'inactive'
 } as const;
 
-export const RequestTraceStatus = ({
+const RequestTraceStatus = ({
   row,
-  t,
-  statusCodeInTooltip = false
+  t
 }: {
-  row: TraceRecord;
+  row: TraceDetail['request'];
   t: TraceMessage;
-  statusCodeInTooltip?: boolean;
 }) => {
   const code = row.status_code;
   const label = t(row.outcome);
-  const text = code == null || statusCodeInTooltip ? label : `${label} ${code}`;
-  const status = (
-    <StatusDot statusValue={{ status: statusTone[row.outcome], text }} />
-  );
+  const text = code != null && code > 0 ? `${label} ${code}` : label;
 
-  return statusCodeInTooltip && code != null ? (
-    <Tooltip title={`HTTP ${code}`} trigger={['hover', 'focus']}>
-      <span tabIndex={0}>{status}</span>
-    </Tooltip>
-  ) : (
-    status
-  );
+  return <StatusDot statusValue={{ status: statusTone[row.outcome], text }} />;
 };
 
 const RequestSummary = ({
@@ -69,7 +58,7 @@ const RequestSummary = ({
   t
 }: {
   observation: TraceRecord;
-  instanceName: (id: number | null) => string;
+  instanceName: (id: number | null, recordedName?: string | null) => string;
   t: TraceMessage;
 }) => {
   const requestId = observation.request_id;
@@ -83,7 +72,7 @@ const RequestSummary = ({
           copyable={!!requestId}
           className={styles.identifier}
         >
-          {requestId ?? '—'}
+          {requestId || '—'}
         </Typography.Text>
       )
     },
@@ -104,8 +93,7 @@ const RequestSummary = ({
     {
       key: 'instance',
       label: t('instanceColumn'),
-      children:
-        observation.instance_name ?? instanceName(observation.instance_id)
+      children: instanceName(observation.instance_id, observation.instance_name)
     }
   ];
   const metrics = [
@@ -134,7 +122,7 @@ const RequestSummary = ({
     {
       key: 'status',
       label: t('httpStatus'),
-      children: observation.status_code ?? '—'
+      children: <RequestHttpStatus observation={observation} t={t} />
     },
     {
       key: 'stream',
@@ -184,7 +172,7 @@ export default function TraceDetails({
 }: {
   row: TraceRecord | null;
   state: ResourceSnapshot<TraceDetail>;
-  instanceName: (id: number | null) => string;
+  instanceName: (id: number | null, recordedName?: string | null) => string;
   t: TraceMessage;
   onClose: () => void;
   onRetry: () => void;
@@ -207,7 +195,7 @@ export default function TraceDetails({
       title={
         <Flex gap={12} align="center">
           {t('requestDetail')}
-          {observation && <RequestTraceStatus row={observation} t={t} />}
+          {detail && <RequestTraceStatus row={detail.request} t={t} />}
         </Flex>
       }
     >

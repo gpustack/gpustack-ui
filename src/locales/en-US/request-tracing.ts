@@ -10,12 +10,19 @@ export default {
   'requestTracing.requestId': 'Request ID',
   'requestTracing.traceId': 'Trace ID',
   'requestTracing.httpStatus': 'HTTP status',
+  'requestTracing.scope': 'Query scope',
+  'requestTracing.platformScope': 'Platform requests',
+  'requestTracing.routerScope': 'Router calls',
+  'requestTracing.engineScope': 'Engine calls',
+  'requestTracing.allHttpStatuses': 'All HTTP statuses',
+  'requestTracing.disconnected': 'Disconnected',
+  'requestTracing.disconnectedBeforeHeaders':
+    'Disconnected before response headers',
+  'requestTracing.upstreamTimeout': 'Upstream timeout',
   'requestTracing.streaming': 'Streaming',
   'requestTracing.identifierPlaceholder': 'Enter a Request ID or Trace ID',
   'requestTracing.historyNote':
     'Only retained request traces in the selected time range are shown.',
-  'requestTracing.state': 'Request status',
-  'requestTracing.allStates': 'All statuses',
   'requestTracing.success': 'Success',
   'requestTracing.error': 'Failed',
   'requestTracing.cancelled': 'Disconnected',
@@ -56,7 +63,11 @@ export default {
   'requestTracing.spanStatus': 'Span status',
   'requestTracing.spanError': 'Error',
   'requestTracing.noRecords': 'No matching retained requests',
+  'requestTracing.emptyPage':
+    'This page has no records. Continue to the next page.',
   'requestTracing.traceNotFound': 'Retained trace not found',
   'requestTracing.queryFailed': 'Request tracing query failed',
+  'requestTracing.narrowSearch':
+    'Try a shorter time range or add a filter, then search again.',
   'requestTracing.retry': 'Retry'
 };

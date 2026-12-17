@@ -32,7 +32,7 @@ import InputList from '../components/input-list';
 import RightContainer from '../components/right-container';
 import TokenUsage from '../components/token-usage';
 import ViewCommonCode from '../components/view-common-code';
-import { extractErrorMessage, generateMessagesByListContent } from '../config';
+import { extractErrorMessage } from '../config';
 import { embeddingSamples } from '../config/samples';
 import { LLM_METAKEYS } from '../hooks/config';
 import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
@@ -40,6 +40,12 @@ import useEmbeddingWorker from '../hooks/use-embedding-worker';
 import { useInitLLmMeta } from '../hooks/use-init-llm';
 import '../style/ground-llm.less';
 import '../style/rerank.less';
+import {
+  MultimodalImageItem,
+  buildEmbeddingRequestPayload,
+  hasMultimodalContent,
+  replaceSingleImage
+} from '../utils/multimodal-input';
 import { generateEmbeddingCode } from '../view-code/embedding';
 import DataForm from './forms';
 
@@ -146,28 +152,13 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
   const formatInputs = (
     list: {
       content: string;
-      imgs?: { uid: number | string; dataUrl: string }[];
+      imgs?: MultimodalImageItem[];
       uid: number | string;
       name: string;
       role: string;
     }[]
   ) => {
-    const validTextList = textList.filter(
-      (item) => item.content || item.imgs?.length
-    );
-
-    const hasImages = validTextList.some((item) => item.imgs?.length);
-
-    const mutipleInput = generateMessagesByListContent(validTextList, true);
-
-    // const firstInput = mutipleInput?.[0];
-    // mutipleInput.forEach((item: any) => {
-    //   firstInput.content = firstInput.content.concat(item.content);
-    // });
-
-    return hasImages
-      ? { messages: mutipleInput }
-      : { input: [...validTextList.map((item) => item.content || '')] };
+    return buildEmbeddingRequestPayload(list).payload;
   };
 
   const viewCodeContent = useMemo(() => {
@@ -191,18 +182,18 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
 
   const handleStopConversation = () => {
     requestToken.current?.cancel?.();
+    requestToken.current = null;
+    terminateWorker();
     setLoading(false);
   };
 
   const submitMessage = async (current?: { role: string; content: string }) => {
+    let currentToken: ReturnType<typeof requestSource> | null = null;
     try {
       await formRef.current?.form.validateFields();
       if (!parameters.model) return;
-      const validTextList = textList.filter(
-        (item) => item.content || item.imgs?.length
-      );
-
-      const inputList = formatInputs(textList);
+      const { validItems: validTextList, payload: inputList } =
+        buildEmbeddingRequestPayload(textList);
 
       if (validTextList.length < 2) {
         setLessTwoInput(true);
@@ -218,7 +209,11 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
       setTokenResult(null);
 
       requestToken.current?.cancel?.();
-      requestToken.current = requestSource();
+      currentToken = requestSource();
+      requestToken.current = currentToken;
+      const requestOptions = {
+        cancelToken: currentToken.token
+      };
 
       contentRef.current = current?.content || '';
 
@@ -228,10 +223,12 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
           encoding_format: 'float',
           ...inputList
         },
-        {
-          token: requestToken.current.token
-        }
+        requestOptions
       );
+
+      if (requestToken.current !== currentToken) {
+        return;
+      }
 
       setTokenResult(result.usage);
 
@@ -240,6 +237,9 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
       createWorker();
 
       workerRef.current!.onmessage = (event: MessageEvent) => {
+        if (requestToken.current !== currentToken) {
+          return;
+        }
         const { scatterData, embeddingData } = event.data;
 
         setScatterData(scatterData);
@@ -249,12 +249,26 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
 
       postMessage({
         embeddings: embeddingsList,
-        textList: textList
+        textList: validTextList
       });
     } catch (error: any) {
+      if (error?.errorFields) {
+        return;
+      }
+      if (currentToken && requestToken.current !== currentToken) {
+        return;
+      }
+      if (
+        error?.code === 'ERR_CANCELED' ||
+        error?.name === 'CanceledError' ||
+        error?.__CANCEL__
+      ) {
+        setLoading(false);
+        return;
+      }
       setTokenResult({
         error: true,
-        errorMessage: extractErrorMessage(error.response)
+        errorMessage: extractErrorMessage(error.response || error)
       });
       setLoading(false);
     }
@@ -297,34 +311,35 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
   const handleTextListChange = (
     list: {
       content: string;
-      imgs?: { uid: number | string; dataUrl: string }[];
+      imgs?: MultimodalImageItem[];
       uid: number | string;
       name: string;
       role: string;
     }[]
   ) => {
     setTextList(list);
+    if (lessTwoInput && list.filter(hasMultimodalContent).length >= 2) {
+      setLessTwoInput(false);
+    }
   };
 
-  const handleOnUploadImage = (
-    list: { uid: number | string; dataUrl: string }[],
-    index: number
-  ) => {
+  const handleOnUploadImage = (list: MultimodalImageItem[], index: number) => {
+    const nextImgs = replaceSingleImage(list, {
+      width: 40,
+      height: 40
+    });
+    if (!nextImgs.length) return;
     setTextList((preList) => {
       const newList = [...preList];
       const current = newList[index];
       if (current) {
         newList[index] = {
           ...current,
-          content: '',
-          imgs: list.map((item) => {
-            return {
-              ...item,
-              width: 32,
-              height: 32
-            };
-          })
+          imgs: nextImgs
         };
+      }
+      if (lessTwoInput && newList.filter(hasMultimodalContent).length >= 2) {
+        setLessTwoInput(false);
       }
       return newList;
     });
@@ -332,16 +347,13 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
 
   const handleOnDeleteImage = (
     itemUid: number | string,
-    updatedImgs: { uid: number | string; dataUrl: string }[]
+    updatedImgs: MultimodalImageItem[]
   ) => {
-    setTextList((preList) => {
-      const newList = [...preList];
-      const current = newList.find((i) => i.uid === itemUid);
-      if (current) {
-        current.imgs = updatedImgs;
-      }
-      return newList;
-    });
+    setTextList((preList) =>
+      preList.map((item) =>
+        item.uid === itemUid ? { ...item, imgs: updatedImgs } : item
+      )
+    );
   };
 
   const handleonSelect = useCallback(
@@ -360,17 +372,28 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
   const handleOnPaste = useCallback(
     (e: any, index: number) => {
       if (!multiplePasteEnable.current) return;
-      const text = e.clipboardData.getData('text');
-      if (text) {
-        const dataLlist = text.split('\n').map((item: string) => {
-          return {
-            content: item?.trim(),
-            name: '',
-            uid: setMessageId(),
-            role: 'user'
-          };
-        });
-        dataLlist[0].content = `${selectionTextRef.current?.beforeText || ''}${dataLlist[0].content}${selectionTextRef.current?.afterText || ''}`;
+      const text = e.clipboardData?.getData('text');
+      if (text && text.includes('\n')) {
+        e.preventDefault();
+        const currentImgs = textList[index]?.imgs;
+        const dataLlist = text
+          .split('\n')
+          .map((item: string, lineIdx: number) => {
+            return {
+              content: item?.trim(),
+              ...(lineIdx === 0 && currentImgs?.length
+                ? { imgs: currentImgs }
+                : {}),
+              name: '',
+              uid: setMessageId(),
+              role: 'user'
+            };
+          });
+        const selection =
+          selectionTextRef.current?.index === index
+            ? selectionTextRef.current
+            : null;
+        dataLlist[0].content = `${selection?.beforeText || ''}${dataLlist[0].content}${selection?.afterText || ''}`;
         const result = [
           ...textList.slice(0, index),
           ...dataLlist,
@@ -603,6 +626,7 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
               <InputList
                 ref={inputListRef}
                 textList={textList}
+                disabled={loading}
                 onChange={handleTextListChange}
                 onSelect={handleonSelect}
                 onPaste={handleOnPaste}

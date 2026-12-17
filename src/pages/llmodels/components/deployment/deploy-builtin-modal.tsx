@@ -23,6 +23,7 @@ import {
   RecipeModelSource,
   RecipeOptionItem,
   RecipeRenderResult,
+  RecipeSelection,
   RecipeVariant,
   RecipeVariantFit,
   optionKey,
@@ -46,10 +47,7 @@ import {
   pickDefault as pickRecipeDefault,
   renderOption
 } from '../recipe/pick-default';
-import RecipePicker, {
-  RecipeApplied,
-  RecipeSelection
-} from '../recipe/recipe-picker';
+import RecipePicker, { RecipeApplied } from '../recipe/recipe-picker';
 import { getCatalogFormValues } from './catalog-form-values';
 import { catalogSpecOptions } from './catalog-spec-options';
 import DeploymentEvaluationPanel, {

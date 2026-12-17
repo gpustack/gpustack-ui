@@ -142,13 +142,13 @@ const RecipeField: React.FC<{
   // it, the heading and the configurations that fit.
   useEffect(() => {
     if (!revealOthers) return;
-    setRevealOthers(false);
     const frame = requestAnimationFrame(() => {
+      setRevealOthers(false);
       const holder = footerRef.current
         ?.closest('.ant-select-dropdown')
         ?.querySelector<HTMLElement>('.rc-virtual-list-holder');
-      const row = holder?.querySelector<HTMLElement>('.ant-select-item');
-      if (holder && row) {
+      const row = holder?.querySelector<HTMLElement>('.ant-select-item-option');
+      if (holder && row?.offsetHeight) {
         const height = row.offsetHeight;
         const above = Math.floor((holder.clientHeight / height - 1) / 2);
         holder.scrollTop = Math.max(0, (matched.length + 1 - above) * height);

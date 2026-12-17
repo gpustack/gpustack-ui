@@ -6,10 +6,10 @@ import {
   RecipeModelSource,
   RecipeOptionItem,
   RecipeRenderResult,
+  RecipeSelection,
   RecipeVariant,
   defaultFeatureChoices
 } from '../../config/recipes';
-import { RecipeSelection } from './recipe-picker';
 
 export interface RecipeDefault {
   variant: RecipeVariant;

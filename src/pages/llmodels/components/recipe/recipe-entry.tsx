@@ -17,6 +17,7 @@ import {
   RecipeModelSource,
   RecipeOptionItem,
   RecipeRenderResult,
+  RecipeSelection,
   RecipeVariantFit,
   optionKey,
   renderNotices
@@ -24,7 +25,7 @@ import {
 import { enterRecipeGroup, leaveRecipeGroup } from './apply-roles';
 import { loadGenericOptions, pickDefault, renderOption } from './pick-default';
 import RecipeField from './recipe-field';
-import RecipePicker, { RecipeApplied, RecipeSelection } from './recipe-picker';
+import RecipePicker, { RecipeApplied } from './recipe-picker';
 
 type EntryState = {
   loading: boolean;

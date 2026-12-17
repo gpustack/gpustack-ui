@@ -1,3 +1,4 @@
+import { argumentGroups } from '../../config/backend-arguments';
 import {
   CUSTOM_RECIPE_SOURCE,
   CustomRecipeDocument,
@@ -150,14 +151,19 @@ export const variantToForm = (variant: RecipeVariant): VariantFormValues => {
   };
 };
 
-const role = (name: string, values: RoleFormValues): RecipeRole => ({
+const role = (
+  name: string,
+  values: Partial<RoleFormValues> = {}
+): RecipeRole => ({
   name,
   ...(values.replicas && values.replicas > 1
     ? { replicas: values.replicas }
     : {}),
-  gpu_count: values.gpu_count,
-  ...(values.worker_count > 1 ? { worker_count: values.worker_count } : {}),
-  backend_parameters: values.backend_parameters.filter(Boolean),
+  gpu_count: values.gpu_count || 1,
+  ...(values.worker_count && values.worker_count > 1
+    ? { worker_count: values.worker_count }
+    : {}),
+  backend_parameters: (values.backend_parameters || []).filter(Boolean),
   env: values.env || {}
 });
 
@@ -189,9 +195,9 @@ const hardware = (values: VariantFormValues): RecipeHardware | null => {
   }
   const [gpus, workers] = values.pd_enabled
     ? [
-        Math.max(values.prefill.gpu_count, values.decode.gpu_count),
-        values.prefill.worker_count * (values.prefill.replicas || 1) +
-          values.decode.worker_count * (values.decode.replicas || 1)
+        Math.max(values.prefill?.gpu_count || 1, values.decode?.gpu_count || 1),
+        (values.prefill?.worker_count || 1) * (values.prefill?.replicas || 1) +
+          (values.decode?.worker_count || 1) * (values.decode?.replicas || 1)
       ]
     : [values.gpu_count || 1, values.worker_count || 1];
   return {
@@ -225,7 +231,6 @@ const KEPT_FIELDS: (keyof RecipeVariant)[] = [
   'mode',
   'strategy',
   'strategy_label',
-  'gpu_filters',
   'deployment',
   'strategy_short',
   'requires_hf_access'
@@ -245,7 +250,7 @@ export const formToVariant = (
   const repo =
     values.source === LOCAL_PATH
       ? trimPath(values.local_path)
-      : values.repo_id.trim();
+      : (values.repo_id || '').trim();
   const card = hardware(values);
   const original = base?.hardware;
   const sameCard =
@@ -261,7 +266,7 @@ export const formToVariant = (
           base?.[key]
         ])
       ),
-      name: values.name.trim(),
+      name: (values.name || '').trim(),
       // Its name is what it is shown by.
       label: '',
       backend: values.backend,
@@ -273,6 +278,9 @@ export const formToVariant = (
       backend_version: versionSpec(values.version_rule, values.version),
       repo_id: generic ? '' : repo,
       source: values.source,
+      ...(base?.gpu_filters && (sameCard || (!original && !card))
+        ? { gpu_filters: base.gpu_filters }
+        : {}),
       hardware: sameCard
         ? {
             ...original,
@@ -531,6 +539,22 @@ const placedRole = (
   env
 });
 
+// Rendering prepends shared arguments to each role. Only a common prefix
+// of whole arguments can be moved there without changing order or counts.
+const sharedArguments = (left: string[], right: string[]) => {
+  const other = argumentGroups(right);
+  const shared: string[] = [];
+  for (const [i, group] of argumentGroups(left).entries()) {
+    if (
+      group.length !== other[i]?.length ||
+      group.some((p, j) => p !== other[i][j])
+    )
+      break;
+    shared.push(...group);
+  }
+  return shared;
+};
+
 /**
  * A running deployment as a configuration to save: its backend, version and
  * parameters, written for the card and count it was placed on. A
@@ -552,24 +576,27 @@ export const deploymentToForm = (
   const prefill = roles.prefill;
   const decode = roles.decode;
   const pd = !!(model.disaggregation?.mode && prefill && decode);
-  // A role without speculative decoding of its own runs the model's. It goes
-  // ahead of the parameters, whose own --speculative-config keys win over it
-  // when the recipe is rendered, as they do when the deployment runs.
-  const roleParams = (role?: NonNullable<DeploymentShape['roles']>[number]) => [
-    ...speculativeParams(
-      model.backend,
-      role?.speculative_config ?? model.speculative_config
-    ),
-    ...(role?.backend_parameters ?? model.backend_parameters ?? [])
-  ];
+  const roleParams = (role: typeof prefill) =>
+    role?.backend_parameters ?? model.backend_parameters ?? [];
   const prefillParams = roleParams(prefill);
   const decodeParams = roleParams(decode);
-  const shared = pd
-    ? prefillParams.filter((p) => decodeParams.includes(p))
-    : [
-        ...speculativeParams(model.backend, model.speculative_config),
-        ...(model.backend_parameters || [])
-      ];
+  const spec = (role: typeof prefill) =>
+    speculativeParams(
+      model.backend,
+      role?.speculative_config ?? model.speculative_config
+    );
+  const prefillSpec = spec(prefill);
+  const decodeSpec = spec(decode);
+  const commonSpec = sharedArguments(prefillSpec, decodeSpec);
+  // Explicit speculative flags override the generated configuration, so
+  // keep them after any role-specific speculative defaults.
+  const params = sharedArguments(prefillParams, decodeParams);
+  const shared =
+    (commonSpec.length !== prefillSpec.length ||
+      commonSpec.length !== decodeSpec.length) &&
+    params.some((p) => /^--speculative[-_]/.test(p))
+      ? []
+      : params;
   const effectiveEnv = (role: typeof prefill) => {
     if (role?.env_mode === 'merge') return { ...model.env, ...role.env };
     return role?.env ?? (role?.env_mode === 'replace' ? {} : (model.env ?? {}));
@@ -600,20 +627,31 @@ export const deploymentToForm = (
     gpu_label: placement?.model,
     gpu_count: placement?.gpu_count || 1,
     worker_count: placement?.worker_count || 1,
-    backend_parameters: shared,
+    backend_parameters: pd
+      ? [...commonSpec, ...shared]
+      : [
+          ...speculativeParams(model.backend, model.speculative_config),
+          ...(model.backend_parameters || [])
+        ],
     env: sharedEnv,
     default_features: [],
     pd_enabled: pd,
     pd_mode: pd ? model.disaggregation?.mode : undefined,
     prefill: placedRole(
       placements.prefill,
-      prefillParams.filter((p) => !shared.includes(p)),
+      [
+        ...prefillSpec.slice(commonSpec.length),
+        ...prefillParams.slice(shared.length)
+      ],
       own(prefillEnv),
       prefill?.replicas
     ),
     decode: placedRole(
       placements.decode,
-      decodeParams.filter((p) => !shared.includes(p)),
+      [
+        ...decodeSpec.slice(commonSpec.length),
+        ...decodeParams.slice(shared.length)
+      ],
       own(decodeEnv),
       decode?.replicas
     ),

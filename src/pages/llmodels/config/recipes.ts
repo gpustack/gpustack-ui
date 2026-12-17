@@ -1,3 +1,4 @@
+import { mergeBackendParameters } from './backend-arguments';
 import type { CatalogItem } from './types';
 
 /**
@@ -362,6 +363,9 @@ export const capabilityLabel = (specifier?: string | null) => {
   if (!specifier) {
     return null;
   }
+  // An architecture label cannot express an exclusive lower bound or
+  // a lower bound older than the first architecture in the table.
+  if (/(?:^|,)\s*>\s*\d/.test(specifier)) return `CC ${specifier}`;
   let low: number | undefined;
   let high: number | undefined;
   specifier.split(',').forEach((part) => {
@@ -376,6 +380,7 @@ export const capabilityLabel = (specifier?: string | null) => {
     if (match[1] === '==') low = high = value;
   });
   const from = low === undefined ? undefined : architectureOf(low);
+  if (low !== undefined && !from) return 'CC ' + specifier;
   const to = high === undefined ? undefined : architectureOf(high);
   if (from && to) {
     return from === to ? from : `${from} ~ ${to}`;
@@ -561,7 +566,7 @@ export const variantFacts = (variant: RecipeVariant) => {
         }
       : null,
     filters: filters
-      ? [vendor && RecipeVendorLabels[vendor], filterLabel(variant)]
+      ? [vendor && (RecipeVendorLabels[vendor] || vendor), filterLabel(variant)]
           .filter(Boolean)
           .join(' ') || null
       : null,
@@ -896,24 +901,14 @@ export const previewVariant = (
 ) => {
   const args = [...variant.backend_parameters];
   const env = { ...variant.env };
-  features
-    .filter((f) => f.backend === variant.backend)
-    .filter((f) => variant.features.includes(f.name))
-    .forEach((feature) => {
-      const choice = choices[feature.name];
-      if (!choice?.enabled) {
-        return;
-      }
-      const mode = feature.modes.find(
-        (m) => m.name === (choice.mode || feature.default_mode)
-      );
-      [...feature.args, ...(mode?.args || [])].forEach((arg) => {
-        if (!args.includes(arg)) {
-          args.push(arg);
-        }
-      });
-      Object.assign(env, feature.env, mode?.env || {});
-    });
+  for (const name of variant.features) {
+    const feature = features.find((f) => f.name === name && f.backend === variant.backend);
+    const choice = choices[name];
+    if (!feature || !choice?.enabled) continue;
+    const mode = feature.modes.find((m) => m.name === (choice.mode || feature.default_mode));
+    args.push(...feature.args, ...(mode?.args || []));
+    Object.assign(env, feature.env, mode?.env || {});
+  }
   return { args, env };
 };
 
@@ -966,7 +961,7 @@ export const applyAdvanced = (
       ? {
           ...rendered.fields,
           roles: roles.map((role) =>
-            role.backend_parameters
+            role.name !== ROUTER_ROLE && role.backend_parameters
               ? { ...role, backend_parameters: tune(role.backend_parameters) }
               : role
           )
@@ -993,12 +988,7 @@ export const rolePreviews = (
           name: role.name,
           env: { ...preview.env, ...role.env },
           args: withAdvanced(
-            [
-              ...preview.args,
-              ...role.backend_parameters.filter(
-                (p) => !preview.args.includes(p)
-              )
-            ],
+            [...preview.args, ...role.backend_parameters],
             variant.backend,
             chosen
           )
@@ -1014,13 +1004,8 @@ export const withAdvanced = (
   const options = (RecipeAdvancedOptions[backend] || []).filter((o) =>
     chosen.includes(o.flag)
   );
-  const flags = options.map((o) => o.flag);
-  return [
-    ...params.filter(
-      (param) => !flags.some((f) => param === f || param.startsWith(`${f}=`))
-    ),
-    ...options.map((o) => `${o.flag}=${o.value}`)
-  ];
+  return mergeBackendParameters(params, options.map((o) => `${o.flag}=${o.value}`)
+  );
 };
 
 /**

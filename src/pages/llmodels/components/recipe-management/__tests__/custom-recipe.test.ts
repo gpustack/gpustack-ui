@@ -525,3 +525,74 @@ test('SGLang ngram windows are saved with the algorithm', () => {
     ]
   );
 });
+
+test('a remounted PD section can be previewed with missing role fields', () => {
+  const form = variantToForm(variant());
+  const result = formToVariant(
+    {
+      ...form,
+      pd_enabled: true,
+      pd_mode: 'vllm-nixl',
+      prefill: undefined as any,
+      decode: {} as any
+    },
+    []
+  );
+  assert.equal(result.hardware?.gpu_count, 1);
+  assert.equal(result.hardware?.worker_count, 2);
+  for (const role of result.disaggregation!.roles) {
+    assert.equal(role.gpu_count, 1);
+    assert.deepEqual(role.backend_parameters, []);
+  }
+});
+
+test('saving PD preserves split JSON, repeated values and argument order', () => {
+  const roles = ['prefill', 'decode'].map((name) => ({
+    name,
+    backend_parameters: [
+      '--tp',
+      '2',
+      '--kv-transfer-config',
+      JSON.stringify({ name }),
+      '--pp',
+      '2',
+      '--flag',
+      '--flag'
+    ]
+  }));
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      huggingface_repo_id: 'org/M',
+      name: 'M',
+      backend: 'vLLM',
+      disaggregation: { mode: 'vllm-nixl' },
+      roles
+    },
+    {}
+  );
+  assert.deepEqual(form.backend_parameters, ['--tp', '2']);
+  for (const name of ['prefill', 'decode'] as const) {
+    assert.deepEqual(
+      [...form.backend_parameters, ...form[name].backend_parameters],
+      roles.find((r) => r.name === name)?.backend_parameters
+    );
+  }
+});
+
+test('choosing a card drops filters from a catalog configuration', () => {
+  const base = variant({ hardware: null, gpu_filters: { vendor: ['amd'] } });
+  const values = variantToForm(base);
+  assert.deepEqual(
+    formToVariant(values, [], base).gpu_filters,
+    base.gpu_filters
+  );
+  assert.equal(
+    formToVariant(
+      { ...values, hardware_mode: 'card', vendor: 'nvidia', gpu_label: 'H100' },
+      [],
+      base
+    ).gpu_filters,
+    undefined
+  );
+});

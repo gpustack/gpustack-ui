@@ -212,6 +212,30 @@ test('parameter hints follow the router executable while engine roles retain eng
     assert.equal(option('--context-length'), undefined);
     assert.equal(option(commonParameter), undefined);
 
+    for (const entrypoint of [['sgl-router'], ['/usr/local/bin/sgl-router']]) {
+      await render('SGLang', { entrypoint });
+      assert.match(container.innerHTML, /sgl-router/);
+      assert.match(
+        container.innerHTML,
+        /https:\/\/github\.com\/sgl-project\/sglang\/tree\/main\/sgl-router/
+      );
+      assert.equal(
+        listProps.placeholder,
+        'models.form.backend_parameters.router.placeholder'
+      );
+      assert.ok(option('--model-id'));
+      assert.ok(option('--no-tokenizer'));
+      assert.ok(option('--cb-threshold'));
+      assert.ok(option('--log-format'));
+      assert.deepEqual(choices('--decode-policy'), [
+        'power_of_two',
+        'legacy_host_affinity'
+      ]);
+      assert.equal(option('--worker-urls'), undefined);
+      assert.equal(option('--pd-disaggregation'), undefined);
+      assert.equal(option('--cb-failure-threshold'), undefined);
+    }
+
     for (const router of [
       null,
       { protocol: 'user_provided' },

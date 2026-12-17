@@ -4,6 +4,8 @@ import { membershipUpdatePolicy } from './pd-membership';
 interface RecreationState {
   roles?: readonly Partial<RoleSpec>[] | null;
   stale?: boolean | null;
+  backend_version?: string | null;
+  image_name?: string | null;
 }
 
 export const configurationChangeMessage = (
@@ -27,7 +29,10 @@ export const instanceDeleteMessages = (
     };
   }
   if (model.roles?.length) {
-    const policy = membershipUpdatePolicy(mode, model.roles);
+    const policy = membershipUpdatePolicy(mode, model.roles, {
+      backend_version: model.backend_version,
+      image_name: model.image_name
+    });
     if (policy === 'restart' || policy === 'manual') {
       return {
         okText: 'common.button.delrecreate',

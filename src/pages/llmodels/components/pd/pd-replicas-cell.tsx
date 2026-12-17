@@ -162,8 +162,20 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
   const intl = useIntl();
   const { styles } = useStyles();
   const { getPDModes, findMode } = useQueryPDModes();
-  const membershipNotice = membershipUpdateNotice(findMode(mode), record.roles);
-  const membershipPolicy = membershipUpdatePolicy(findMode(mode), record.roles);
+  const versionContext = {
+    backend_version: record.backend_version,
+    image_name: record.image_name
+  };
+  const membershipNotice = membershipUpdateNotice(
+    findMode(mode),
+    record.roles,
+    versionContext
+  );
+  const membershipPolicy = membershipUpdatePolicy(
+    findMode(mode),
+    record.roles,
+    versionContext
+  );
   const membershipText = membershipNotice
     ? intl.formatMessage({ id: membershipNotice })
     : undefined;

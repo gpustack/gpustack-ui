@@ -3,7 +3,8 @@ import test from 'node:test';
 import { instanceDeleteMessages } from '../instance-recreation';
 import {
   membershipUpdateNotice,
-  membershipUpdatePolicy
+  membershipUpdatePolicy,
+  resolvePDModeRouter
 } from '../pd-membership';
 
 for (const policy of ['dynamic', 'restart', 'manual'] as const) {
@@ -93,4 +94,71 @@ test('membership refresh states show a localized router progress notice', async 
     false
   );
   assert.equal(routerMembershipUpdating(undefined), false);
+});
+
+test('versioned router_variants select legacy sglang_router for <1.0.0 and default sgl-router for 1.0+', () => {
+  const mode = {
+    name: 'sglang-mooncake',
+    display_name: 'SGLang + Mooncake',
+    backends: ['SGLang'],
+    router: {
+      entrypoint: ['sgl-router'],
+      membership_update: 'restart' as const,
+      health_path: '/readyz'
+    },
+    router_variants: [
+      {
+        backend_versions: '<1.0.0',
+        router: {
+          entrypoint: ['python3', '-m', 'sglang_router.launch_router'],
+          membership_update: 'dynamic' as const,
+          health_path: '/health'
+        }
+      }
+    ]
+  };
+
+  assert.deepEqual(resolvePDModeRouter(mode)?.entrypoint, ['sgl-router']);
+  assert.deepEqual(
+    resolvePDModeRouter(mode, { backend_version: '1.0.0' })?.entrypoint,
+    ['sgl-router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, { backend_version: '0.5.23' })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, {
+      image_name:
+        'registry.example.com:5000/mirror/gpustack/runner:cuda13.0-sglang0.5.23'
+    })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
+
+  assert.equal(
+    membershipUpdatePolicy(mode, [{ name: 'router' }], {
+      backend_version: '1.0.0'
+    }),
+    'restart'
+  );
+  assert.equal(
+    membershipUpdatePolicy(mode, [{ name: 'router' }], {
+      backend_version: '0.5.23'
+    }),
+    'dynamic'
+  );
+  assert.equal(
+    instanceDeleteMessages(
+      { roles: [{ name: 'router' }], backend_version: '1.0.0' },
+      mode
+    ).tip,
+    'models.pd.instance.delete.restart'
+  );
+  assert.equal(
+    instanceDeleteMessages(
+      { roles: [{ name: 'router' }], backend_version: '0.5.23' },
+      mode
+    ).tip,
+    undefined
+  );
 });

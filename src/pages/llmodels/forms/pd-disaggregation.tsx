@@ -243,7 +243,11 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   const membershipRoles = rolesFormToPayload(roles, form.getFieldsValue(true));
   const membershipNotice = membershipUpdateNotice(
     findMode(mode),
-    membershipRoles
+    membershipRoles,
+    {
+      backend_version: backendVersion,
+      image_name: imageName
+    }
   );
 
   /**

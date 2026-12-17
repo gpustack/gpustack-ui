@@ -8,6 +8,7 @@ export interface ListItem {
   huggingface_repo_id: string;
   huggingface_file_name: string;
   backend_version?: string;
+  image_name?: string | null;
   huggingface_filename: string;
   ollama_library_model_name: string;
   model_scope_file_path: string;
@@ -297,6 +298,34 @@ export interface PDRoleInjection {
   files?: Record<string, any> | null;
 }
 
+export interface PDRouterConfig {
+  protocol?: string;
+  membership_update?: 'dynamic' | 'restart' | 'manual';
+  image?: string | null;
+  // The invocation, in three parts that mean three different things to the
+  // form. `command` is all of them concatenated and stays the read-only
+  // one-liner; the parts are what let the editor say which half is ours.
+  entrypoint?: string[] | null;
+  // Addresses, ports and the transport handshake — rendered from placement
+  // facts the form does not have. Shown greyed out and refused at
+  // admission, because `--prefill` / `--decode` are `action="append"` in
+  // both shipped routers: a second one adds a peer rather than replacing
+  // the injected one.
+  connection_args?: string[] | null;
+  // Strategy and resilience defaults. Overridable, because repeated flags
+  // are last-wins for all of them.
+  tunable_args?: PDTunableArg[] | null;
+  command?: string[] | string | null;
+  health_path?: string | null;
+  capabilities?: Record<string, boolean>;
+  peers?: Record<string, any>;
+}
+
+export interface PDRouterVariant {
+  backend_versions: string;
+  router: PDRouterConfig;
+}
+
 export interface PDMode {
   in_process_cache_versions?: string | null;
   cache_services?:
@@ -343,28 +372,8 @@ export interface PDMode {
   // Keyed by role name (`prefill`, `decode`). Empty on `custom`, which injects
   // nothing.
   roles?: Record<string, PDRoleInjection>;
-  router?: {
-    protocol?: string;
-    membership_update?: 'dynamic' | 'restart' | 'manual';
-    image?: string | null;
-    // The invocation, in three parts that mean three different things to the
-    // form. `command` is all of them concatenated and stays the read-only
-    // one-liner; the parts are what let the editor say which half is ours.
-    entrypoint?: string[] | null;
-    // Addresses, ports and the transport handshake — rendered from placement
-    // facts the form does not have. Shown greyed out and refused at
-    // admission, because `--prefill` / `--decode` are `action="append"` in
-    // both shipped routers: a second one adds a peer rather than replacing
-    // the injected one.
-    connection_args?: string[] | null;
-    // Strategy and resilience defaults. Overridable, because repeated flags
-    // are last-wins for all of them.
-    tunable_args?: PDTunableArg[] | null;
-    command?: string[] | string | null;
-    health_path?: string | null;
-    capabilities?: Record<string, boolean>;
-    peers?: Record<string, any>;
-  } | null;
+  router?: PDRouterConfig | null;
+  router_variants?: PDRouterVariant[] | null;
   kv_lease?: {
     connector?: string;
     param?: string | null;
@@ -664,6 +673,7 @@ export interface ModelInstanceListItem {
   // wire so per-row tenant filtering works without joining.
   owner_principal_id?: number | null;
   backend_version?: string;
+  image_name?: string | null;
   source: string;
   categories?: string[];
   huggingface_repo_id: string;

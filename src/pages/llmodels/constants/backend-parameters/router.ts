@@ -64,6 +64,51 @@ const sglangPolicies = [
   'consistent_hashing',
   'prefix_hash'
 ];
+const nativeSglRouterPolicies = [
+  'round_robin',
+  'random',
+  'power_of_two',
+  'load_based',
+  'fused_score',
+  'score_policy',
+  'session_aware',
+  'cache_aware'
+];
+const nativeSglRouterDecodePolicies = ['power_of_two', 'legacy_host_affinity'];
+const nativeSglRouterFlags = [
+  '--model-id',
+  '--model-alias',
+  '--tokenizer-path',
+  '--no-tokenizer',
+  '--disable-input-ids-forwarding',
+  '--default-chat-template-kwargs',
+  '--override-sampling-params',
+  '--host',
+  '--port',
+  '--grpc-port',
+  '--shutdown-drain-secs',
+  '--termination-grace-secs',
+  '--worker-api-key',
+  '--request-timeout-secs',
+  '--stream-idle-timeout-secs',
+  '--retry-max-attempts',
+  '--retry-initial-backoff-ms',
+  '--retry-max-backoff-ms',
+  '--pd-stream-after-prefill',
+  '--decode-dispatch-limit',
+  '--stale-request-timeout-secs',
+  '--dp-aware',
+  '--bucket-config',
+  '--max-inflight-requests',
+  '--max-kv-usage',
+  '--max-running-usage',
+  '--max-waiting-requests',
+  '--max-pending-prefill-tokens',
+  '--prefix-cache-min-share',
+  '--cb-threshold',
+  '--cb-cool-down-secs',
+  '--disable-circuit-breaker'
+];
 
 const flags = (values: string[]): BackendParameter[] =>
   values.map((value) => ({ label: value, value }));
@@ -121,7 +166,49 @@ const routerCatalogs = {
         options: ['debug', 'info', 'warn', 'error']
       }
     ]
+  },
+  sglRouter: {
+    backend: 'sgl-router',
+    link: 'https://github.com/sgl-project/sglang/tree/main/sgl-router',
+    parameters: [
+      {
+        label: '--policy',
+        value: '--policy',
+        options: nativeSglRouterPolicies
+      },
+      {
+        label: '--decode-policy',
+        value: '--decode-policy',
+        options: nativeSglRouterDecodePolicies
+      },
+      {
+        label: '--chat-routing',
+        value: '--chat-routing',
+        options: ['legacy', 'reorg']
+      },
+      {
+        label: '--tokenizer-backend',
+        value: '--tokenizer-backend',
+        options: ['hf', 'fast']
+      },
+      {
+        label: '--log-format',
+        value: '--log-format',
+        options: ['text', 'json']
+      },
+      {
+        label: '--log-level',
+        value: '--log-level',
+        options: ['trace', 'debug', 'info', 'warn', 'error']
+      },
+      ...flags(nativeSglRouterFlags)
+    ]
   }
+};
+
+const isNativeSglRouter = (entrypoint: string[]): boolean => {
+  const first = entrypoint[0];
+  return first === 'sgl-router' || Boolean(first?.endsWith('/sgl-router'));
 };
 
 export const getRouterParameterConfig = (router: PDMode['router']) => {
@@ -130,6 +217,8 @@ export const getRouterParameterConfig = (router: PDMode['router']) => {
   if (router?.protocol !== 'user_provided') {
     if (entrypoint[0] === 'vllm-router') {
       catalog = routerCatalogs.vllm;
+    } else if (isNativeSglRouter(entrypoint)) {
+      catalog = routerCatalogs.sglRouter;
     } else if (entrypoint.includes('sglang_router.launch_router')) {
       catalog = routerCatalogs.sglang;
     }
@@ -150,6 +239,7 @@ export const getRouterParameterConfig = (router: PDMode['router']) => {
   // admission. GPUStack supplies them from the group's ready members.
   parameters.delete('--prefill');
   parameters.delete('--decode');
+  parameters.delete('--worker-urls');
   return {
     backend: catalog?.backend || '',
     link: catalog?.link || '',

@@ -422,5 +422,42 @@ export default {
   'clusters.topology.custom.keys.tips':
     'У пользовательского уровня нет собственного ключа; чтобы заполнять его из таблицы, поставьте первым ключ, в который хотите записывать.',
   'clusters.topology.custom.referenced':
-    'Нельзя удалить «{name}»: на него ссылаются модели'
+    'Нельзя удалить «{name}»: на него ссылаются модели',
+  'clusters.table.gpuLoad': 'Загрузка GPU',
+  'clusters.table.vramLoad': 'Загрузка VRAM',
+  'clusters.table.cpuLoad': 'Загрузка CPU',
+  'clusters.table.ramLoad': 'Загрузка RAM',
+  'clusters.load.avg': 'Среднее',
+  'clusters.load.peak': 'Пик',
+  'clusters.load.onlineGpus': 'GPU в сети',
+  'clusters.load.liveSnapshot': 'Снимок текущей нагрузки',
+  'clusters.load.liveSnapshotHelp':
+    'Загрузка ресурсов в реальном времени по онлайн-воркерам (Ready) в этом кластере.',
+  'clusters.load.noGpus': 'В этом кластере нет GPU',
+  'clusters.load.noReadyWorkers': 'Нет воркеров в состоянии Ready',
+  'clusters.monitoring.historyHelp':
+    'Источник: аппаратные метрики Prometheus по доступным воркерам этого кластера.',
+  'clusters.monitoring.helpValues':
+    'Справа в легенде — последнее валидное значение; «—» означает отсутствие данных, 0 — измеренное значение.',
+  'clusters.monitoring.helpAvgPeak':
+    'Среднее и пик считаются по GPU/воркерам, чтобы не скрывать перегруженные узлы.',
+  'clusters.monitoring.vramCapacity': 'Ёмкость VRAM',
+  'clusters.monitoring.ramCapacity': 'Ёмкость памяти хоста',
+  'clusters.monitoring.gpuUtilHelp':
+    'Средняя и пиковая загрузка GPU по отчитывающимся GPU в выбранном окне.',
+  'clusters.monitoring.vramUtilHelp':
+    'Средняя и пиковая загрузка VRAM на GPU в выбранном окне.',
+  'clusters.monitoring.vramCapacityHelp':
+    'Фактически используемая VRAM в сравнении с общей физической VRAM в выбранном окне.',
+  'clusters.monitoring.cpuUtilHelp':
+    'Средняя и пиковая загрузка CPU хостов по воркерам в этом кластере.',
+  'clusters.monitoring.ramUtilHelp':
+    'Средняя и пиковая загрузка памяти хостов по воркерам в этом кластере.',
+  'clusters.monitoring.ramCapacityHelp':
+    'Фактически используемая память хостов в сравнении с общей физической памятью в этом кластере.',
+  'clusters.monitoring.gpuSectionHelp':
+    'Тренды загрузки GPU и VRAM по кластеру со средними и пиковыми значениями для выявления горячих точек на отдельных GPU.',
+  'clusters.monitoring.hostSectionHelp':
+    'Тренды загрузки CPU и RAM по кластеру со средними и пиковыми значениями для выявления горячих точек на отдельных узлах.',
+  'clusters.monitoring.loadError': 'Не удалось загрузить данные мониторинга.'
 };

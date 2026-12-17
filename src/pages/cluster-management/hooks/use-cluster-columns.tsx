@@ -1,19 +1,22 @@
-// columns.ts
 import { systemConfigAtom } from '@/atoms/system';
 import { tableSorter } from '@/config/settings';
+import { formatUtilizationPercent } from '@/pages/resources/utils/utilization';
 import { getGPUStackPlugin } from '@/plugins';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
+import { convertFileSize } from '@/utils';
 import { StarFilled } from '@ant-design/icons';
 import {
   AutoTooltip,
   DropdownButtons,
   GrafanaIcon,
+  InfoColumn,
+  ProgressBar,
   StatusTag,
   icons,
   type TableColumnProps as SealColumnProps
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Tooltip } from 'antd';
+import { Flex, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import { useAtomValue } from 'jotai';
 import { useMemo } from 'react';
@@ -24,7 +27,143 @@ import {
   ProviderLabelMap,
   ProviderValueMap
 } from '../config';
-import { ClusterListItem } from '../config/types';
+import { ClusterListItem, ClusterLoadSummary } from '../config/types';
+
+const formatPercent = (val?: number | null) => {
+  const num = formatUtilizationPercent(val, 1);
+  return num !== null ? `${num}%` : '—';
+};
+
+const formatBytes = (val?: number | null): string =>
+  typeof val === 'number' && Number.isFinite(val)
+    ? String(convertFileSize(val, 1))
+    : '—';
+
+interface LoadFieldItem {
+  label: string;
+  key: string;
+  locale: boolean;
+  render: (val: any) => string;
+}
+
+const gpuLoadFieldList: LoadFieldItem[] = [
+  {
+    label: 'clusters.load.avg',
+    key: 'gpu_utilization',
+    locale: true,
+    render: (val: any) => formatPercent(val)
+  },
+  {
+    label: 'clusters.load.peak',
+    key: 'gpu_utilization_max',
+    locale: true,
+    render: (val: any) => formatPercent(val)
+  },
+  {
+    label: 'clusters.load.onlineGpus',
+    key: 'online_gpus',
+    locale: true,
+    render: (val: any) => (val != null ? String(val) : '—')
+  }
+];
+
+const vramLoadFieldList = [
+  {
+    label: 'resources.table.total',
+    key: 'vram_total',
+    locale: true,
+    render: (val: any) => formatBytes(val)
+  },
+  {
+    label: 'resources.table.used',
+    key: 'vram_used',
+    locale: true,
+    render: (val: any) => formatBytes(val)
+  },
+  {
+    label: 'resources.table.allocated',
+    key: 'vram_allocated',
+    locale: true,
+    render: (val: any) => formatBytes(val)
+  },
+  {
+    label: 'clusters.load.avg',
+    key: 'vram_utilization',
+    locale: true,
+    render: (val: any) => formatPercent(val)
+  },
+  {
+    label: 'clusters.load.peak',
+    key: 'vram_utilization_max',
+    locale: true,
+    render: (val: any) => formatPercent(val)
+  }
+];
+
+const cpuLoadFieldList = [
+  {
+    label: 'clusters.load.avg',
+    key: 'cpu_utilization',
+    locale: true,
+    render: (val: any) => formatPercent(val)
+  },
+  {
+    label: 'clusters.load.peak',
+    key: 'cpu_utilization_max',
+    locale: true,
+    render: (val: any) => formatPercent(val)
+  }
+];
+
+const ramLoadFieldList = [
+  {
+    label: 'resources.table.total',
+    key: 'ram_total',
+    locale: true,
+    render: (val: any) => formatBytes(val)
+  },
+  {
+    label: 'resources.table.used',
+    key: 'ram_used',
+    locale: true,
+    render: (val: any) => formatBytes(val)
+  },
+  {
+    label: 'clusters.load.avg',
+    key: 'ram_utilization',
+    locale: true,
+    render: (val: any) => formatPercent(val)
+  },
+  {
+    label: 'clusters.load.peak',
+    key: 'ram_utilization_max',
+    locale: true,
+    render: (val: any) => formatPercent(val)
+  }
+];
+
+const LoadProgressCell = ({
+  value,
+  load,
+  fieldList
+}: {
+  value?: number | null;
+  load?: ClusterLoadSummary | null;
+  fieldList: LoadFieldItem[];
+}) => {
+  const percent = formatUtilizationPercent(value, 0);
+  if (!load || percent === null) {
+    return <span>—</span>;
+  }
+  return (
+    <Flex align="center" style={{ width: '100%' }}>
+      <ProgressBar
+        percent={percent}
+        label={<InfoColumn fieldList={fieldList} data={load} />}
+      />
+    </Flex>
+  );
+};
 
 const clusterActionList = [
   {
@@ -71,11 +210,6 @@ const clusterActionList = [
     icon: icons.Catalog1
   },
   {
-    // Where a topology declaration lives in the open-source edition. There is
-    // no cluster-detail page to hang a tab on (see the note in the hook
-    // below), and the declaration needs a full-height two-column surface for
-    // "declare | preview" — so a row action opening a drawer, which also
-    // carries the cluster context for free.
     key: 'configureTopology',
     label: 'clusters.topology.title',
     locale: true,
@@ -106,9 +240,6 @@ const useClusterColumns = (
   const intl = useIntl();
   const systemConfig = useAtomValue(systemConfigAtom);
   const pluginCols = usePluginListColumns('clusters');
-  // The cluster name is plain text: there is no cluster-detail page
-  // to route into. A plugin may still contribute extra row actions
-  // (topology, Cluster Access) via `clusterDetail.useGenerateActions`.
   const { useGenerateActions } = getGPUStackPlugin()?.clusterDetail || {};
 
   const actionList =
@@ -116,12 +247,6 @@ const useClusterColumns = (
 
   const setActionsItems = (row: ClusterListItem) => {
     return actionList.filter((item: any) => {
-      // Row-level predicate, same seam as the my-models card actions:
-      // an action whose applicability depends on more than the provider
-      // (a cluster option, a fetched state) answers for itself instead
-      // of the host carrying its rule. Contributed actions are untyped
-      // at this boundary, so a non-function `show` falls through to the
-      // provider rules below rather than throwing mid-render.
       if (typeof item.show === 'function') {
         return item.show(row);
       }
@@ -138,39 +263,12 @@ const useClusterColumns = (
     });
   };
 
-  return useMemo(() => {
-    // Two prebuilt span maps for the 24-unit SealTable grid: one for
-    // the default layout, one for when a plugin contributes an extra
-    // column (currently always the 3-span Organization cell — wider
-    // would visually dominate this row of 2/3-span built-ins). Width
-    // absorbed comes from the columns whose content underfills its
-    // slot (single-digit `provider` / `models` / `status` tag), not
-    // from `created_at` (a full date string) or `workers` (the
-    // `x / y` digit pair reads better with breathing room). Picking
-    // by map rather than a `pluginSpan`-driven formula trades the
-    // formula's built-in handling of multi-column / variable-width
-    // plugins for readability and easier tweaks — the sole consumer
-    // today is one fixed-width column, so the formula's generality
-    // was unused.
-    const SPANS_DEFAULT = {
-      provider: 3,
-      deployments: 3,
-      workers: 3,
-      status: 3,
-      createTime: 4
-    };
-    const SPANS_WITH_PLUGIN = {
-      provider: 2,
-      deployments: 2,
-      workers: 3,
-      status: 2,
-      createTime: 4
-    };
-    const spans = pluginCols.length > 0 ? SPANS_WITH_PLUGIN : SPANS_DEFAULT;
-    const pluginRendered = pluginCols.map((c) => ({
+  return useMemo<SealColumnProps[]>(() => {
+    const pluginRendered: SealColumnProps[] = pluginCols.map((c) => ({
       title: intl.formatMessage({ id: c.titleId }),
       dataIndex: c.key,
-      span: c.span ?? 4,
+      key: c.key,
+      minWidth: 120,
       render: (_value: any, record: ClusterListItem) => c.render(record)
     }));
     return [
@@ -179,12 +277,17 @@ const useClusterColumns = (
         dataIndex: 'name',
         hideable: false,
         sorter: tableSorter(1),
-        span: 3,
         minWidth: 160,
         render: (text: string, record: ClusterListItem) => (
-          <>
+          <Flex align="center" gap={4} style={{ minWidth: 0 }}>
             <AutoTooltip ghost title={text} minWidth={20}>
-              <span className="text-primary">{record.name}</span>
+              <a
+                href={`#/resources/clusters/detail?id=${record.id}`}
+                onClick={(event) => event.stopPropagation()}
+                style={{ color: 'var(--ant-color-primary)' }}
+              >
+                {record.name}
+              </a>
             </AutoTooltip>
             {record.is_default && (
               <Tooltip
@@ -192,12 +295,10 @@ const useClusterColumns = (
                   id: 'clusters.form.setDefault.tips'
                 })}
               >
-                <StarFilled
-                  style={{ color: 'var(--ant-gold-4)', marginLeft: 4 }}
-                />
+                <StarFilled style={{ color: 'var(--ant-gold-4)' }} />
               </Tooltip>
             )}
-          </>
+          </Flex>
         )
       },
       ...pluginRendered,
@@ -205,7 +306,6 @@ const useClusterColumns = (
         title: intl.formatMessage({ id: 'clusters.table.provider' }),
         dataIndex: 'provider',
         sorter: tableSorter(2),
-        span: spans.provider,
         minWidth: 110,
         render: (value: string) => (
           <AutoTooltip ghost minWidth={20}>
@@ -214,38 +314,9 @@ const useClusterColumns = (
         )
       },
       {
-        title: intl.formatMessage({ id: 'dashboard.totalgpus' }),
-        dataIndex: 'gpus',
-        width: 100,
-        sorter: tableSorter(3),
-        render: (value: number) => <span>{value}</span>
-      },
-      {
-        title: intl.formatMessage({ id: 'clusters.table.deployments' }),
-        dataIndex: 'models',
-        sorter: tableSorter(4),
-        span: spans.deployments,
-        minWidth: 100,
-        maxWidth: 150,
-        render: (value: number) => <span>{value}</span>
-      },
-      {
-        title: intl.formatMessage({ id: 'resources.nodes' }),
-        dataIndex: 'workers',
-        minWidth: 100,
-        maxWidth: 120,
-        sorter: tableSorter(5),
-        render: (value: number, record: ClusterListItem) => (
-          <span>
-            {record.ready_workers} / {record.workers}
-          </span>
-        )
-      },
-      {
         title: intl.formatMessage({ id: 'common.table.status' }),
         dataIndex: 'state',
-        span: spans.status,
-        minWidth: 80,
+        minWidth: 100,
         align: 'center',
         render: (value: number, record: ClusterListItem) => (
           <StatusTag
@@ -258,10 +329,99 @@ const useClusterColumns = (
         )
       },
       {
+        title: intl.formatMessage({ id: 'resources.nodes' }),
+        dataIndex: 'workers',
+        minWidth: 96,
+        sorter: tableSorter(3),
+        render: (_value: number, record: ClusterListItem) => (
+          <span>
+            {record.ready_workers} / {record.workers}
+          </span>
+        )
+      },
+      {
+        title: intl.formatMessage({ id: 'dashboard.totalgpus' }),
+        dataIndex: 'gpus',
+        minWidth: 96,
+        sorter: tableSorter(4),
+        render: (value: number, record: ClusterListItem) => (
+          <span>
+            {record.load != null
+              ? `${record.load.online_gpus} / ${value}`
+              : value}
+          </span>
+        )
+      },
+      {
+        title: intl.formatMessage({ id: 'clusters.table.deployments' }),
+        dataIndex: 'models',
+        sorter: tableSorter(5),
+        minWidth: 100,
+        render: (value: number) => <span>{value}</span>
+      },
+      {
+        title: intl.formatMessage({ id: 'clusters.table.gpuLoad' }),
+        dataIndex: 'load.gpu_utilization',
+        key: 'load.gpu_utilization',
+        minWidth: 130,
+        sorter: tableSorter(6),
+        render: (_value: any, record: ClusterListItem) => (
+          <LoadProgressCell
+            value={record.load?.gpu_utilization}
+            load={record.load}
+            fieldList={gpuLoadFieldList}
+          />
+        )
+      },
+      {
+        title: intl.formatMessage({ id: 'clusters.table.vramLoad' }),
+        dataIndex: 'load.vram_utilization',
+        key: 'load.vram_utilization',
+        minWidth: 130,
+        sorter: tableSorter(7),
+        render: (_value: any, record: ClusterListItem) => (
+          <LoadProgressCell
+            value={record.load?.vram_utilization}
+            load={record.load}
+            fieldList={vramLoadFieldList}
+          />
+        )
+      },
+      {
+        title: intl.formatMessage({ id: 'clusters.table.cpuLoad' }),
+        dataIndex: 'load.cpu_utilization',
+        key: 'load.cpu_utilization',
+        defaultHidden: true,
+        minWidth: 130,
+        sorter: tableSorter(8),
+        render: (_value: any, record: ClusterListItem) => (
+          <LoadProgressCell
+            value={record.load?.cpu_utilization}
+            load={record.load}
+            fieldList={cpuLoadFieldList}
+          />
+        )
+      },
+      {
+        title: intl.formatMessage({ id: 'clusters.table.ramLoad' }),
+        dataIndex: 'load.ram_utilization',
+        key: 'load.ram_utilization',
+        defaultHidden: true,
+        minWidth: 130,
+        sorter: tableSorter(9),
+        render: (_value: any, record: ClusterListItem) => (
+          <LoadProgressCell
+            value={record.load?.ram_utilization}
+            load={record.load}
+            fieldList={ramLoadFieldList}
+          />
+        )
+      },
+      {
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
-        sorter: tableSorter(6),
-        width: 180,
+        sorter: tableSorter(10),
+        minWidth: 170,
         render: (value: string) => (
           <AutoTooltip ghost minWidth={20}>
             {dayjs(value).format('YYYY-MM-DD HH:mm:ss')}
@@ -274,7 +434,7 @@ const useClusterColumns = (
         hideable: false,
         resizable: false,
         width: 150,
-        render: (value: string, record: ClusterListItem) => (
+        render: (_value: string, record: ClusterListItem) => (
           <DropdownButtons
             items={setActionsItems(record)}
             onSelect={(val: string, item: any) =>
@@ -284,7 +444,13 @@ const useClusterColumns = (
         )
       }
     ];
-  }, [handleSelect, intl, pluginCols, actionList]);
+  }, [
+    handleSelect,
+    intl,
+    pluginCols,
+    actionList,
+    systemConfig?.showMonitoring
+  ]);
 };
 
 export default useClusterColumns;

@@ -1,4 +1,11 @@
-export type Statistic = 'avg' | 'p50' | 'p95' | 'p99' | 'rate' | 'current';
+export type Statistic =
+  | 'avg'
+  | 'max'
+  | 'p50'
+  | 'p95'
+  | 'p99'
+  | 'rate'
+  | 'current';
 export type MetricStatus =
   | 'available'
   | 'no_data'

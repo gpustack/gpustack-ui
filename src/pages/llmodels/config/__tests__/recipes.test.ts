@@ -782,3 +782,58 @@ test('variants sharing every builder dimension round-trip by name', () => {
     assert.equal(selection.candidates.length, 3);
   }
 });
+
+test('advanced tuning replaces whole arguments and never tunes a router', () => {
+  const flag = '--max-num-seqs';
+  for (const params of [[flag, '10'], [flag + ' 10'], [flag + '=10']]) {
+    assert.deepEqual(withAdvanced([...params, '--tp', '10'], 'vLLM', [flag]), [
+      '--tp',
+      '10',
+      flag + '=256'
+    ]);
+  }
+  for (const backend_parameters of [[], ['--port=3000']]) {
+    const roles = [{ name: 'router', backend_parameters }];
+    const rendered = {
+      backend: 'vLLM',
+      backend_parameters: [],
+      fields: { roles }
+    } as unknown as RecipeRenderResult;
+    assert.deepEqual(applyAdvanced(rendered, [flag]).fields.roles, roles);
+  }
+});
+
+test('preview preserves argument tokens repeated across features and roles', () => {
+  const pd = variant({
+    backend_parameters: ['--tp', '2'],
+    env: {},
+    disaggregation: {
+      mode: 'vllm-nixl',
+      roles: [{ name: 'prefill', backend_parameters: ['--dp', '2'], env: {} }]
+    }
+  });
+  const preview = previewVariant(
+    pd,
+    [feature('tool_calling', { args: ['--pp', '2'] })],
+    { tool_calling: { enabled: true, mode: null } }
+  );
+  assert.deepEqual(rolePreviews(pd, preview, [])[0].args, [
+    '--tp',
+    '2',
+    '--pp',
+    '2',
+    '--dp',
+    '2'
+  ]);
+});
+
+test('unmapped vendor and precise capability bounds remain visible', () => {
+  assert.equal(
+    variantFacts(
+      variant({ hardware: null, gpu_filters: { vendor: ['newvendor'] } })
+    ).filters,
+    'newvendor'
+  );
+  assert.equal(capabilityLabel('>8.0'), 'CC >8.0');
+  assert.equal(capabilityLabel('>=6.0,<9.0'), 'CC >=6.0,<9.0');
+});

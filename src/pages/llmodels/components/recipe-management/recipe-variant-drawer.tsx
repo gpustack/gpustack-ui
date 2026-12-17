@@ -318,7 +318,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       <Typography.Text strong>
         {intl.formatMessage({ id: labelId })}
       </Typography.Text>
-      <Form.Item name={[name, 'replicas']}>
+      <Form.Item name={[name, 'replicas']} initialValue={1}>
         <CInput.Number
           min={1}
           label={intl.formatMessage({ id: 'models.form.roles.replicas' })}
@@ -328,7 +328,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
         <div style={{ marginTop: 8 }} />
       ) : (
         <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
-          <Form.Item name={[name, 'gpu_count']} style={{ flex: 1 }}>
+          <Form.Item name={[name, 'gpu_count']} initialValue={1} style={{ flex: 1 }}>
             <CInput.Number
               min={1}
               style={{ width: '100%' }}
@@ -337,7 +337,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
               })}
             />
           </Form.Item>
-          <Form.Item name={[name, 'worker_count']} style={{ flex: 1 }}>
+          <Form.Item name={[name, 'worker_count']} initialValue={1} style={{ flex: 1 }}>
             <CInput.Number
               min={1}
               style={{ width: '100%' }}
@@ -348,14 +348,14 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
           </Form.Item>
         </div>
       )}
-      <Form.Item name={[name, 'backend_parameters']}>
+      <Form.Item name={[name, 'backend_parameters']} initialValue={[]}>
         <ListInput
           trim={false}
           label={intl.formatMessage({ id: 'models.form.backend_parameters' })}
           btnText={intl.formatMessage({ id: 'common.button.addParams' })}
         />
       </Form.Item>
-      <Form.Item name={[name, 'env']}>
+      <Form.Item name={[name, 'env']} initialValue={{}}>
         <LabelSelector
           label={intl.formatMessage({ id: 'models.form.env' })}
           btnText={intl.formatMessage({ id: 'common.button.vars' })}

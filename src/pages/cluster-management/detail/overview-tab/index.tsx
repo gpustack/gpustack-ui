@@ -41,8 +41,8 @@ export default function OverviewTab() {
       value: formatPercent(load?.gpu_utilization),
       sub: !hasGpus
         ? t('clusters.load.noGpus')
-        : load?.ready_workers
-          ? `${t('clusters.load.peak')}: ${formatPercent(load.gpu_utilization_max)} · ${t('clusters.load.onlineGpus')}: ${load.online_gpus}`
+        : cluster.ready_workers
+          ? `${t('clusters.load.peak')}: ${formatPercent(load?.gpu_utilization_max)} · ${t('clusters.load.onlineGpus')}: ${load?.online_gpus ?? '—'}`
           : t('clusters.load.noReadyWorkers')
     },
     {
@@ -51,26 +51,25 @@ export default function OverviewTab() {
       value: formatPercent(load?.vram_utilization),
       sub: !hasGpus
         ? t('clusters.load.noGpus')
-        : load?.vram_total != null
-          ? `${t('resources.table.allocated')}: ${formatBytes(load.vram_allocated)} / ${formatBytes(load.vram_total)} · ${t('clusters.load.peak')}: ${formatPercent(load.vram_utilization_max)}`
+        : cluster.ready_workers
+          ? `${t('resources.table.allocated')}: ${formatBytes(load?.vram_allocated)} / ${formatBytes(load?.vram_total)} · ${t('clusters.load.peak')}: ${formatPercent(load?.vram_utilization_max)}`
           : t('clusters.load.noReadyWorkers')
     },
     {
       key: 'cpu',
       label: t('dashboard.cpuutilization'),
       value: formatPercent(load?.cpu_utilization),
-      sub: load?.ready_workers
-        ? `${t('clusters.load.peak')}: ${formatPercent(load.cpu_utilization_max)} · ${t('resources.nodes')}: ${cluster.ready_workers}/${cluster.workers}`
+      sub: cluster.ready_workers
+        ? `${t('clusters.load.peak')}: ${formatPercent(load?.cpu_utilization_max)} · ${t('resources.nodes')}: ${cluster.ready_workers}/${cluster.workers}`
         : t('clusters.load.noReadyWorkers')
     },
     {
       key: 'ram',
       label: t('dashboard.memoryutilization'),
       value: formatPercent(load?.ram_utilization),
-      sub:
-        load?.ram_total != null
-          ? `${t('resources.table.used')}: ${formatBytes(load.ram_used)} / ${formatBytes(load.ram_total)} · ${t('clusters.load.peak')}: ${formatPercent(load.ram_utilization_max)}`
-          : t('clusters.load.noReadyWorkers')
+      sub: cluster.ready_workers
+        ? `${t('resources.table.used')}: ${formatBytes(load?.ram_used)} / ${formatBytes(load?.ram_total)} · ${t('clusters.load.peak')}: ${formatPercent(load?.ram_utilization_max)}`
+        : t('clusters.load.noReadyWorkers')
     }
   ];
 

@@ -416,16 +416,20 @@ const Clusters: React.FC = () => {
     clusterModalStatus.open ||
     !!topologyCluster;
 
+  const silentRefresh = useMemoizedFn(() => {
+    void fetchData(undefined, true);
+  });
+
   // Worker heartbeats do not emit Cluster watch events, so periodically
   // refresh the visible page silently to keep live load snapshots fresh.
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden && !hasOverlayOpen) {
-        void fetchData(undefined, true);
+        silentRefresh();
       }
     }, 60000);
     return () => clearInterval(timer);
-  }, [hasOverlayOpen]);
+  }, [hasOverlayOpen, silentRefresh]);
 
   const columns = useClusterColumns(handleSelect);
 

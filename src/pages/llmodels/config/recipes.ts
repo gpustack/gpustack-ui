@@ -777,6 +777,17 @@ export const defaultFeatureChoices = (
 /** The picker's rows: one option per row picks exactly one configuration. */
 export type RecipeDimension = 'hardware' | 'checkpoint' | 'strategy';
 
+/** The configuration a deployment was set up with, to reopen the picker on. */
+export interface RecipeSelection {
+  recipeId?: string;
+  backend: string;
+  variant: string;
+  choices: Record<string, RecipeFeatureChoice>;
+  advanced?: string[];
+  // A configuration for any model rather than one of the model's own.
+  generic?: boolean;
+}
+
 export type RecipeSelectionKeys = Partial<Record<RecipeDimension, string>> & {
   variant?: string;
 };
@@ -902,10 +913,14 @@ export const previewVariant = (
   const args = [...variant.backend_parameters];
   const env = { ...variant.env };
   for (const name of variant.features) {
-    const feature = features.find((f) => f.name === name && f.backend === variant.backend);
+    const feature = features.find(
+      (f) => f.name === name && f.backend === variant.backend
+    );
     const choice = choices[name];
     if (!feature || !choice?.enabled) continue;
-    const mode = feature.modes.find((m) => m.name === (choice.mode || feature.default_mode));
+    const mode = feature.modes.find(
+      (m) => m.name === (choice.mode || feature.default_mode)
+    );
     args.push(...feature.args, ...(mode?.args || []));
     Object.assign(env, feature.env, mode?.env || {});
   }
@@ -1004,7 +1019,9 @@ export const withAdvanced = (
   const options = (RecipeAdvancedOptions[backend] || []).filter((o) =>
     chosen.includes(o.flag)
   );
-  return mergeBackendParameters(params, options.map((o) => `${o.flag}=${o.value}`)
+  return mergeBackendParameters(
+    params,
+    options.map((o) => `${o.flag}=${o.value}`)
   );
 };
 

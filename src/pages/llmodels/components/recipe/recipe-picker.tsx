@@ -16,11 +16,12 @@ import {
   Spin,
   Tag,
   Tooltip,
-  Typography
+  Typography,
+  message
 } from 'antd';
 import { createStyles } from 'antd-style';
 import _ from 'lodash';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   evaluateRecipe,
   queryRecipe,
@@ -43,6 +44,7 @@ import {
   RecipeModelSource,
   RecipeOption,
   RecipeRenderResult,
+  RecipeSelection,
   RecipeSelectionKeys,
   RecipeSourceLabels,
   RecipeVariant,
@@ -114,6 +116,8 @@ const useStyles = createStyles(({ css, token }) => ({
     gap: 6px;
   `,
   pill: css`
+    font-family: inherit;
+    color: inherit;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -178,21 +182,13 @@ const useStyles = createStyles(({ css, token }) => ({
     gap: 8px;
   `,
   toggle: css`
+    background: transparent;
+    padding: 0;
+    border: 0;
     cursor: pointer;
     user-select: none;
   `
 }));
-
-/** The configuration a deployment was set up with, to reopen the picker on. */
-export interface RecipeSelection {
-  recipeId?: string;
-  backend: string;
-  variant: string;
-  choices: Record<string, RecipeFeatureChoice>;
-  advanced?: string[];
-  // A configuration for any model rather than one of the model's own.
-  generic?: boolean;
-}
 
 export interface RecipeApplied {
   recipeId: string;
@@ -295,12 +291,46 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   const requestRef = useRef(0);
   const detailRequest = useRef(0);
   const applyRequest = useRef(0);
+  const searchRequest = useRef(0);
+  const search = useMemo(
+    () =>
+      _.debounce(async (text: string, ticket: number) => {
+        try {
+          const result = await queryRecipeList({
+            search: text,
+            cluster_id: clusterId
+          });
+          if (ticket !== searchRequest.current) return;
+          setSearchOptions(
+            (result.items || []).map((item) => ({
+              label: item.title,
+              value: item.id
+            }))
+          );
+        } catch {
+          if (ticket === searchRequest.current) setSearchOptions([]);
+        }
+      }, 300),
+    [clusterId]
+  );
   useEffect(
     () => () => {
-      applyRequest.current += 1;
+      search.cancel();
+      searchRequest.current++;
+      detailRequest.current++;
+      requestRef.current++;
     },
-    [open, clusterId, props.source, props.modelSource]
+    [open, search]
   );
+
+  useEffect(() => {
+    setStatus((state) =>
+      state.applying ? { ...state, applying: false } : state
+    );
+    return () => {
+      applyRequest.current += 1;
+    };
+  }, [open, clusterId, props.source, props.modelSource]);
 
   const { recipeId, detail } = scope;
   const { backends, backend, fits } = evaluation;
@@ -414,6 +444,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       let name = chosen?.backend;
       if (!name) {
         ranked = (await evaluateRecipe(next.recipeId, body)).backends;
+        if (requestId !== requestRef.current) return;
         name =
           ranked.find((b) => b.backend === current?.backend)?.backend ||
           ranked[0]?.backend;
@@ -442,6 +473,8 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         ) ||
         ordered[0];
       selectVariant(first, next.detail, kept ? current?.choices : undefined);
+    } catch {
+      if (requestId === requestRef.current) setEvaluation(EMPTY_EVALUATION);
     } finally {
       if (requestId === requestRef.current) {
         setStatus((state) => ({ ...state, evaluating: false }));
@@ -452,6 +485,10 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   const openRecipe = async (id: string, current?: RecipeSelection) => {
     const ticket = ++detailRequest.current;
     requestRef.current += 1;
+    if (!current) {
+      setAdvanced([]);
+      setShowAdvanced(false);
+    }
     setScope({ recipeId: id });
     setEvaluation(EMPTY_EVALUATION);
     setKeys({});
@@ -459,7 +496,10 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     try {
       const next: Scope = {
         recipeId: id,
-        detail: await queryRecipe(id, { clusterId })
+        detail: await queryRecipe(id, {
+          clusterId,
+          skipErrorHandler: isGeneric(id)
+        })
       };
       if (ticket !== detailRequest.current) return;
       setScope(next);
@@ -467,6 +507,15 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         setModelTitle(next.detail?.title);
       }
       await evaluate(next, undefined, current);
+    } catch (error) {
+      // A generic recipe is absent until someone creates one.
+      if (ticket !== detailRequest.current) return;
+      if (isGeneric(id) && _.get(error, 'response.status') !== 404) {
+        message.error(
+          intl.formatMessage({ id: 'models.recipe.manage.loadFailed' })
+        );
+      }
+      setScope({ recipeId: id });
     } finally {
       if (ticket === detailRequest.current)
         setStatus((state) => ({ ...state, loading: false }));
@@ -474,11 +523,9 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   };
 
   useEffect(() => {
-    if (!open) {
-      detailRequest.current += 1;
-      requestRef.current += 1;
-      return;
-    }
+    setStatus({ loading: false, evaluating: false, applying: false });
+    setModelTitle(undefined);
+    if (!open) return;
     setAdvanced(props.current?.advanced || []);
     setShowAdvanced(!!props.current?.advanced?.length);
     const initial =
@@ -490,13 +537,16 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       matches.map((m) => ({ label: m.recipe.title, value: m.recipe.id }))
     );
     if (props.current?.generic) {
+      openRecipe(GENERIC_RECIPE_ID, props.current);
       if (props.recipeId) {
         // The card's model, named in the list without being opened.
+        const ticket = detailRequest.current;
         queryRecipe(props.recipeId, { clusterId })
-          .then((recipe) => setModelTitle(recipe.title))
+          .then((recipe) => {
+            if (ticket === detailRequest.current) setModelTitle(recipe.title);
+          })
           .catch(() => {});
       }
-      openRecipe(GENERIC_RECIPE_ID, props.current);
       return;
     }
     if (props.recipeId) {
@@ -519,6 +569,8 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   };
 
   const handleBackendChange = (value: string) => {
+    setAdvanced([]);
+    setShowAdvanced(false);
     setEvaluation({ ...EMPTY_EVALUATION, backends, backend: value });
     setKeys({});
     evaluate(scope, { backend: value, backends });
@@ -551,19 +603,6 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       checked ? _.uniq([...current, flag]) : current.filter((f) => f !== flag)
     );
   };
-
-  // Every model's recipe, those with no catalog card among them.
-  const searchRef = useRef(
-    _.debounce(async (search: string) => {
-      const result = await queryRecipeList({ search, cluster_id: clusterId });
-      setSearchOptions(
-        (result.items || []).map((item) => ({
-          label: item.title,
-          value: item.id
-        }))
-      );
-    }, 300)
-  );
 
   // The model's recipes, the card's alone from the catalog, then the
   // configurations for any model, last whatever is searched for.
@@ -620,8 +659,11 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
             defaultFeatureChoices(selected, detail?.features || [])
           )
       });
+    } catch {
+      // Request errors are displayed by the API client. Keep the selection for retry.
     } finally {
-      setStatus((state) => ({ ...state, applying: false }));
+      if (ticket === applyRequest.current)
+        setStatus((state) => ({ ...state, applying: false }));
     }
   };
 
@@ -631,7 +673,9 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     label: React.ReactNode,
     extra?: React.ReactNode
   ) => (
-    <span
+    <button
+      type="button"
+      aria-pressed={keys[dimension] === option.key}
       key={option.key}
       className={cx(
         styles.pill,
@@ -642,7 +686,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       <RecipeFitBadge fit={option.fit} showText={false} />
       {label}
       {extra && <span className={styles.extra}>{extra}</span>}
-    </span>
+    </button>
   );
 
   const renderRow = (title: string, body: React.ReactNode) => (
@@ -767,7 +811,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
             {orientation && (
               <Tag color="green" style={{ marginInlineEnd: 6 }}>
                 {intl.formatMessage({
-                  id: `models.recipe.orientation.${orientation}`,
+                  id: RecipeModeLabels[orientation] || orientation,
                   defaultMessage: orientation
                 })}
               </Tag>
@@ -784,14 +828,16 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     return (
       <Flex key={feature.name} align="center" gap={4}>
         <Tooltip title={feature.description}>
-          <span
+          <button
+            type="button"
+            aria-pressed={choice.enabled}
             className={cx(styles.pill, choice.enabled && styles.pillActive)}
             onClick={() =>
               updateChoice(feature.name, { enabled: !choice.enabled })
             }
           >
             {_.startCase(feature.name)}
-          </span>
+          </button>
         </Tooltip>
         {choice.enabled && feature.modes.length > 0 && (
           <Select
@@ -811,13 +857,15 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
 
   const renderAdvanced = () => (
     <>
-      <span
+      <button
+        type="button"
+        aria-expanded={showAdvanced}
         className={cx(styles.muted, styles.toggle)}
         onClick={() => setShowAdvanced((value) => !value)}
       >
         {showAdvanced ? <DownOutlined /> : <RightOutlined />}{' '}
         {intl.formatMessage({ id: 'models.recipe.advanced.tips' })}
-      </span>
+      </button>
       {showAdvanced && (
         <div className={styles.advanced}>
           {advancedOptions.map((option) => (
@@ -931,7 +979,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
             )}
             <RecipeVerificationTag variant={selected} />
           </Flex>
-          {selected.origin.url && (
+          {selected.origin.url && /^https?:\/\//i.test(selected.origin.url) && (
             <a
               href={selected.origin.url}
               target="_blank"
@@ -1000,7 +1048,11 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
           placeholder={intl.formatMessage({ id: 'models.recipe.search' })}
           options={recipeOptions}
           filterOption={false}
-          onSearch={fromCatalog ? undefined : searchRef.current}
+          onSearch={
+            fromCatalog
+              ? undefined
+              : (text) => search(text, ++searchRequest.current)
+          }
           onChange={handleRecipeChange}
         />
         {generic ? (
@@ -1012,7 +1064,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         )}
       </div>
       <Spin spinning={loading || evaluating || applying}>
-        {detail && !loading && !evaluating && variants.length === 0 && (
+        {recipeId && !loading && !evaluating && variants.length === 0 && (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={intl.formatMessage({
@@ -1026,7 +1078,9 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
               intl.formatMessage({ id: 'models.recipe.backend' }),
               <div className={styles.pills}>
                 {backends.map((b) => (
-                  <span
+                  <button
+                    type="button"
+                    aria-pressed={b.backend === backend}
                     key={b.backend}
                     className={cx(
                       styles.pill,
@@ -1036,7 +1090,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
                   >
                     <RecipeFitBadge fit={b.fit} showText={false} />
                     {b.backend}
-                  </span>
+                  </button>
                 ))}
               </div>
             )}
@@ -1096,9 +1150,9 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         {renderSummary()}
         {notes.length > 0 && (
           <Flex vertical gap={8} style={{ marginTop: 12 }}>
-            {notes.map((note, index) => (
+            {notes.map((note) => (
               <Alert
-                key={index}
+                key={JSON.stringify([note.title, note.body])}
                 type="info"
                 showIcon
                 message={note.title}

@@ -25,5 +25,15 @@ export default {
   'apikeys.type.auto': 'Otomatik oluşturulan',
   'apikeys.type.custom': 'Özel',
   'apikeys.button.ipConfig': 'IP Erişim Denetimi',
-  'quotaLimits.button.title': 'Kota Sınırı'
+  'quotaLimits.button.title': 'Kota Sınırı',
+  'apikeys.table.requestPriority': 'Öncelik Sınıfı',
+  'apikeys.table.requestPriority.tips':
+    'Anahtarın isteklerinin hangi sınıfla çalıştığı; anahtarın formunda, sahibinin ilkesinin izin verdiği seçenekler arasından seçilir. Kimin düzenlediğine bakılmaz.',
+  'apikeys.form.requestPriorityClass': 'Öncelik Sınıfı',
+  'apikeys.form.requestPriorityClass.description':
+    'Boş bırakılırsa anahtar kendi sınıfınızla çalışır; «Tavan içinde seç» politikasında baseline ile çalışır.',
+  'apikeys.requestPriority.current':
+    'Öncelik sınıfınız: {name} ({value}). İlke: {policy}.',
+  'apikeys.requestPriority.fixedHint':
+    'Anahtarlarınız her zaman bu sınıfla çalışır.'
 };

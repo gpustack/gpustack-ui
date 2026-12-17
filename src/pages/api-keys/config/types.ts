@@ -10,6 +10,10 @@ export interface ListItem {
   // personal-scope key, or NULL for an admin "All" mode key (no
   // tenant pinning).
   owner_principal_id?: number | null;
+  // The request priority class the key runs as, overriding its owner's.
+  // ``null`` when it inherits it. Named within the owner's policy, by
+  // whoever edits the key; the server decides, on create and update.
+  request_priority_class_id?: number | null;
   created_at: string;
   updated_at: string;
   expires_at: string;
@@ -28,4 +32,5 @@ export interface FormData {
   expires_in: number | null;
   custom?: string;
   scope?: string[];
+  request_priority_class_id?: number | null;
 }

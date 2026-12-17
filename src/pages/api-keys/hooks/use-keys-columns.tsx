@@ -1,5 +1,7 @@
 // columns.ts
 import { tableSorter } from '@/config/settings';
+import type { RequestPriorityClassItem } from '@/hooks/use-request-priority-classes';
+import ColumnTitleWithTip from '@/pages/_components/column-title-with-tip';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
 import { DashboardOutlined } from '@ant-design/icons';
 import {
@@ -15,6 +17,7 @@ import { useIntl } from '@umijs/max';
 import { MenuProps, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
+import RequestPriorityCell from '../components/request-priority-cell';
 import { ListItem } from '../config/types';
 import type { APIKeyConfigAction } from '../plugin';
 
@@ -37,6 +40,12 @@ interface ColumnsHookProps {
   // (platform admin or current-Org owner). Members only see their own
   // keys, so the column would be redundant for them.
   showCreator?: boolean;
+  // The request priority classes by id, to name the one a key carries.
+  priorityClasses?: Map<number, RequestPriorityClassItem>;
+  // Where a fixed policy makes the class the key carries not what runs:
+  // the owner whose policy is fixed, and the class their keys run as.
+  // Applied only to that owner's rows.
+  fixedPolicyOwner?: { userName: string; classId: number | null };
   configActions?: APIKeyConfigAction[];
   // Dispatches the click for a plugin-contributed dropdown entry to the
   // controller `useCreate()` returned for that entry.
@@ -47,6 +56,8 @@ const useModelsColumns = ({
   handleSelect,
   sortOrder,
   showCreator,
+  priorityClasses,
+  fixedPolicyOwner,
   configActions = [],
   onConfigAction
 }: ColumnsHookProps): TableColumnProps[] => {
@@ -211,6 +222,33 @@ const useModelsColumns = ({
         )
       },
       {
+        title: (
+          <ColumnTitleWithTip
+            title={intl.formatMessage({ id: 'apikeys.table.requestPriority' })}
+            tip={intl.formatMessage({
+              id: 'apikeys.table.requestPriority.tips'
+            })}
+          />
+        ),
+        dataIndex: 'request_priority_class_id',
+        key: 'request_priority_class_id',
+        minWidth: 170,
+        render: (classId: number | null, record: ListItem) => (
+          <RequestPriorityCell
+            classId={classId}
+            // The caller's list is their own keys, so every row is theirs;
+            // an administrator's list names the creator on each row.
+            effectiveClassId={
+              fixedPolicyOwner &&
+              (!showCreator || record.user_name === fixedPolicyOwner.userName)
+                ? fixedPolicyOwner.classId
+                : undefined
+            }
+            classes={priorityClasses}
+          />
+        )
+      },
+      {
         title: intl.formatMessage({ id: 'common.table.description' }),
         dataIndex: 'description',
         key: 'description',
@@ -254,7 +292,15 @@ const useModelsColumns = ({
         )
       }
     ];
-  }, [intl, showCreator, handleSelect, actionList, pluginCols]);
+  }, [
+    intl,
+    showCreator,
+    priorityClasses,
+    fixedPolicyOwner,
+    handleSelect,
+    actionList,
+    pluginCols
+  ]);
 };
 
 export default useModelsColumns;

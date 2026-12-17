@@ -63,5 +63,6 @@ export default {
   'menu.gateway.providers': '服务商',
   'menu.gateway.audit': '审计',
   'menu.gateway.mcp': 'MCP',
-  'menu.gateway.plugins': '插件'
+  'menu.gateway.plugins': '插件',
+  'menu.settings.priorityClasses': '优先级档位'
 };

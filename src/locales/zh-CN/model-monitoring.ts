@@ -135,6 +135,7 @@ export default {
   'modelMonitoring.standardReplicas': '标准副本',
   'modelMonitoring.desiredInstances': '期望实例',
   'modelMonitoring.autoRestart': '自动重启',
+  'modelMonitoring.requestPriorityMode': '应用请求优先级',
   'modelMonitoring.placementStrategy': '放置策略',
   'modelMonitoring.gpuPerInstance': 'GPU / 实例',
   'modelMonitoring.cacheConfiguration': '缓存配置',

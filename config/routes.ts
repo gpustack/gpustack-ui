@@ -547,6 +547,24 @@ const baseRoutes = [
     component: './assistant'
   },
   {
+    // The classes lived under Gateway before Settings existed; a bookmark or
+    // a link in a doc still points there.
+    path: '/gateway/priority-classes',
+    redirect: '/settings',
+    hideInMenu: true
+  },
+  {
+    // What the platform administrator configures once for the deployment.
+    // Reached from the gear in the header rather than the sidebar, and its
+    // sections are tabs within the page, not child routes.
+    name: 'settings',
+    path: '/settings',
+    key: 'settings',
+    hideInMenu: true,
+    access: 'canSeeAdmin',
+    component: './settings'
+  },
+  {
     name: 'profile',
     path: '/preferences',
     key: 'preferences',

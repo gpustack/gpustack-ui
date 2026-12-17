@@ -32,6 +32,7 @@ import {
   modelSourceMap,
   PD_ELIGIBLE_BACKENDS,
   PD_MODE_CUSTOM,
+  RequestPriorityModeValueMap,
   RoleValueMap,
   ScheduleValueMap
 } from '../config';
@@ -63,6 +64,11 @@ import {
   pdDraftFingerprint,
   requiresPDBinding
 } from '../utils/pd-write-intent';
+import {
+  defaultRequestPriorityMode,
+  requestPriorityFamily,
+  requestPriorityModeForFamily
+} from '../utils/request-priority';
 import AdvanceConfig from './advance-config';
 import type { BackendSwitchBaseline } from './backend-switch-confirm';
 import BasicForm from './basic';
@@ -76,7 +82,11 @@ import PDDisaggregation, {
 } from './pd-disaggregation';
 import Performance from './performance';
 import Roles from './roles';
-import { rolesFormToPayload, syncConductorRole } from './roles/transform';
+import {
+  deploymentEngineBackends,
+  rolesFormToPayload,
+  syncConductorRole
+} from './roles/transform';
 import { getScalingSchedulePayload } from './scaling-schedule';
 import ScheduleTypeForm from './schedule-type';
 import ScheduledScalingForm from './scheduled-scaling';
@@ -225,6 +235,11 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   const openedSavedRevision = React.useRef(props.expectedSavedRevision);
   const pdSaveInFlight = React.useRef(false);
   const backendChangeSessionRef = React.useRef(0);
+  // Whether the user has set the request priority mode in this form. Kept
+  // here rather than read off antd's touched state: the field is unmounted
+  // while its engine is not one the gateway translates for, and an
+  // unmounted field loses that state.
+  const requestPriorityModeChosenRef = React.useRef(false);
   useEffect(() => {
     return () => {
       backendChangeSessionRef.current += 1;
@@ -637,6 +652,21 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         ...form.getFieldValue('env')
       });
     }
+    // A mode follows the default of the new engines until one is chosen --
+    // the user's, or the one the stored deployment was saved with. A chosen
+    // one is kept where the new engines can be saved with it, and falls back
+    // to OFF where they cannot: vLLM and SGLang read a priority in opposite
+    // directions, so a named direction does not survive the switch between
+    // them.
+    const priorityFamily = requestPriorityFamily(
+      // The same engines the field is shown for and the payload is settled
+      // on: an ordinary deployment's own backend, or the engine roles under
+      // PD, the router left out.
+      deploymentEngineBackends(nextDefaults, pdEffects.enabled)
+    );
+    const requestPriorityModeChosen =
+      requestPriorityModeChosenRef.current ||
+      initialValues?.request_priority_mode != null;
     form.setFieldsValue({
       ...(clearPD ? { roles: null, disaggregation: null } : {}),
       backend_version: null, // don't set default version here, let the user select it
@@ -650,6 +680,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       // SGLang would have the gateway forward a request the new image cannot
       // answer, where translating it would have worked.
       native_anthropic_api: derivesNativeAnthropicApi(val, option),
+      request_priority_mode: requestPriorityModeChosen
+        ? requestPriorityModeForFamily(
+            form.getFieldValue('request_priority_mode'),
+            priorityFamily
+          )
+        : defaultRequestPriorityMode(priorityFamily),
       ...updateKVCacheConfig(val, option),
       ...updateGPUSelector(val)
     });
@@ -680,6 +716,30 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   // generate the data is available for the backend including the gpu_ids
   const buildPayload = (formdata: FormData) => {
     const data = _.cloneDeep(formdata);
+    // A mode reaches the server only where the deployment's engines can be
+    // saved with it. A role's engine or a model picked from the search list
+    // changes the engines without passing the backend dropdown's handler,
+    // which is the one place that settles the mode as it happens. An engine
+    // that takes none unmounts the field, and the form keeps no unmounted
+    // field: the stored mode is read then, so a deployment switched off the
+    // engines it was on for is sent `OFF` rather than left with a mode the
+    // server would merge back and refuse.
+    const storedMode =
+      action === PageAction.EDIT
+        ? initialValues?.request_priority_mode
+        : undefined;
+    const priorityMode = data.request_priority_mode ?? storedMode;
+    if (priorityMode) {
+      data.request_priority_mode = requestPriorityModeForFamily(
+        priorityMode,
+        requestPriorityFamily(
+          deploymentEngineBackends(
+            { ...data, roles: form.getFieldValue('roles') },
+            pdEffects.enabled
+          )
+        )
+      );
+    }
     // Catalog metadata is stored without a visible Form.Item.
     data.meta = form.getFieldValue('meta');
     data.categories = data.categories ? [data.categories] : [];
@@ -1009,13 +1069,24 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
    * @returns
    */
   const handleOnValuesChange = async (changedValues: any, allValues: any) => {
+    if ('request_priority_mode' in changedValues) {
+      requestPriorityModeChosenRef.current = true;
+    }
     if (pdEffects.enabled) {
       clearIncompatibleRoleCaches(pdEffects.modeData);
     }
     const fieldName = getFieldPaths(changedValues);
 
+    // Compatibility needs no check in any mode: the worker reads the mode
+    // only to add a scheduling flag. On edit, though, the change has to
+    // reach the recreate check -- with the mode on, the worker starts the
+    // engine on priority scheduling itself, so a running instance has to
+    // be restarted to take one.
     if (
-      DO_NOT_TRIGGER_CHECK_COMPATIBILITY.includes(fieldName) ||
+      (DO_NOT_TRIGGER_CHECK_COMPATIBILITY.includes(fieldName) &&
+        !(
+          action === PageAction.EDIT && fieldName === 'request_priority_mode'
+        )) ||
       isGPULabelSelectorField(fieldName) ||
       (action === PageAction.EDIT &&
         (DO_NOT_NOTIFY_RECREATE.includes(fieldName) ||
@@ -1337,6 +1408,15 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                 initialValues?.speculative_config?.ngram_max_match_length || 10
             },
             ...initialValues,
+            // On by default where a deployment is created, the engines it
+            // ends up with deciding on the way out whether it can be saved
+            // so; a deployment saved before the mode existed carries none,
+            // which reads as off.
+            request_priority_mode:
+              initialValues?.request_priority_mode ??
+              (action === PageAction.EDIT
+                ? RequestPriorityModeValueMap.OFF
+                : RequestPriorityModeValueMap.AUTO),
             // When editing a model that already has scheduled scaling on, the
             // stored `replicas` is the scheduler-driven live value. Seed the
             // Replicas field with the baseline instead, so it stays the single

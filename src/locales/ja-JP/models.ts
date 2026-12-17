@@ -524,6 +524,8 @@ export default {
     '推論バックエンドを変更すると、バックエンドパラメーターやカスタムイメージ、起動コマンドがリセットされます。環境変数はクリアされるか、新しいバックエンドの既定値に置き換えられます。',
   'models.form.backend': 'バックエンド',
   'models.form.backend_parameters': 'バックエンドパラメータ',
+  'models.form.backend_parameters.priorityScheduling.tips':
+    'エンジンの優先度スケジューリングを有効にします。「リクエスト優先度を有効にする」がオンの場合、GPUStack が自らその状態でエンジンを起動します。ここにポリシーを書くと、代わりにそれで起動します。',
   'models.instance.params.configured': 'ユーザー設定',
   'models.instance.params.autoInjected': '自動注入パラメータ',
   'models.search.gguf.tips':
@@ -620,6 +622,9 @@ export default {
   'models.form.restart.onerror': 'エラー時に自動再起動',
   'models.form.restart.onerror.tips':
     'エラーが発生した場合、自動的に再起動を試みます。',
+  'models.form.requestPriorityMode': 'リクエスト優先度を有効にする',
+  'models.form.requestPriorityMode.tips':
+    'デプロイの各 vLLM / SGLang エンジンで優先度スケジューリングを有効にし、ゲートウェイが呼び出し元の優先度クラスに従ってリクエストをスケジュールします。実行中のデプロイで変更するとインスタンスが再起動します。vLLM 0.9.2+ または SGLang 0.5.3+ が必要です。それより前のバージョンのエンジンでは優先度スケジューリングが有効にならず、リクエストに優先度は適用されません。',
   'models.form.check.params': '設定を確認中...',
   'models.form.check.pdResourceEstimate': 'リソース見積もり',
   'models.form.check.passed': '互換性チェックに合格しました',

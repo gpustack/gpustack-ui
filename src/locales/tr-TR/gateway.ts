@@ -45,5 +45,31 @@ export default {
   'gateway.audit.status.ok': 'Başarılı',
   'gateway.audit.status.failed': 'Başarısız',
   'gateway.audit.archived': 'Arşivlendi',
-  'gateway.audit.link': 'Denetimi görüntüle'
+  'gateway.audit.link': 'Denetimi görüntüle',
+
+  // --- Gateway > Priority Classes: what a request priority is granted as ---
+  'gateway.priorityClasses.add': 'Sınıf ekle',
+  'gateway.priorityClasses.edit': 'Sınıfı düzenle',
+  'gateway.priorityClasses.delete.tips':
+    'Hâlâ bir kullanıcıya veya API anahtarına atanmış bir sınıf silinemez; önce onları yeniden atayın.',
+  'gateway.priorityClasses.filter.name': 'Ada göre ara',
+  'gateway.priorityClasses.builtin': 'Yerleşik',
+  'gateway.priorityClasses.table.name': 'Sınıf',
+  'gateway.priorityClasses.table.value': 'Değer',
+  'gateway.priorityClasses.form.rule.name':
+    'Küçük harfle başlayın; yalnızca a-z, 0-9, - veya _ kullanın, en fazla 32 karakter.',
+  'gateway.priorityClasses.form.name.placeholder':
+    'küçük harfle, örn. realtime',
+  'gateway.priorityClasses.form.value.description':
+    '-100 ile 100 arası; büyük değer daha acildir, 0 temel düzeydir. Her değer yalnızca bir sınıfa aittir.',
+  'gateway.priorityClasses.default': 'Varsayılan',
+  'gateway.priorityClasses.setDefault': 'Varsayılan yap',
+  'gateway.priorityClasses.builtin.urgent':
+    'Kuyruğun başı: her şeyden önce işlenmesi gereken etkileşimli istekler. Yalnızca gerçekten gerekliyorsa verin.',
+  'gateway.priorityClasses.builtin.elevated':
+    'Taban çizgisinin üstü: gecikmeye duyarlı çevrimiçi hizmetler.',
+  'gateway.priorityClasses.builtin.baseline':
+    'Taban çizgisi: önceliği olmayan istekler burada çalışır ve yeni kullanıcıya verilen sınıftır.',
+  'gateway.priorityClasses.builtin.deferred':
+    'Taban çizgisinin altı: sırasını bekleyebilecek istekler.'
 };

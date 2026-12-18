@@ -342,3 +342,58 @@ test('RouterForm keeps edited and deleted injected params intact when tunable_ar
     root.unmount();
   });
 });
+
+test('RouterForm hydrates router-role-only <1.0.0 override on first render without flashing sgl-router', async () => {
+  backendParamsRenders = [];
+  lastBackendParamsProps = undefined;
+  const container = dom.window.document.getElementById('root')!;
+  const root = createRoot(container);
+  let formInstance: any;
+
+  await act(async () => {
+    root.render(
+      createElement(
+        Form,
+        {
+          initialValues: {
+            backend: 'SGLang',
+            roles: [
+              { name: 'prefill', replicas: 1 },
+              { name: 'decode', replicas: 1 },
+              {
+                name: 'router',
+                replicas: 1,
+                backend_version: '0.5.23',
+                backend_parameters: ['--no-tokenizer']
+              }
+            ]
+          },
+          ref: (instance: any) => {
+            formInstance = instance;
+          }
+        },
+        createElement(RouterForm, { index: 2, mode: sglangMode })
+      )
+    );
+  });
+
+  assert.ok(backendParamsRenders.length >= 1);
+  for (const renderedRouter of backendParamsRenders) {
+    assert.deepEqual(renderedRouter?.entrypoint, [
+      'python3',
+      '-m',
+      'sglang_router.launch_router'
+    ]);
+  }
+  const params: string[] = formInstance.getFieldValue([
+    'roles',
+    2,
+    'backend_parameters'
+  ]);
+  assert.ok(params.includes('--no-tokenizer'));
+  assert.ok(params.includes('--prometheus-port {{ports.prometheus}}'));
+
+  await act(async () => {
+    root.unmount();
+  });
+});

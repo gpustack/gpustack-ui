@@ -11,6 +11,9 @@ interface CompareContextProps {
   globalParams: Record<string, any>;
   loadingStatus: Record<symbol, boolean>;
   modelFullList: (Global.BaseOption<string> & { type?: string })[];
+  refreshModels?: (options?: {
+    force?: boolean;
+  }) => Promise<Global.BaseOption<string>[] | null>;
   handleApplySystemChangeToAll: (val: string) => void;
   handleDeleteModel: (instanceId: symbol) => void;
   setSystemMessage?: (message: string) => void;

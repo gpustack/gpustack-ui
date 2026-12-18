@@ -28,6 +28,65 @@ const Playground: React.FC = () => {
   const groundRerankerRef = useRef<any>(null);
   const [modelList, setModelList] = useState<Global.BaseOption<string>[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const modelListRef = useRef<Global.BaseOption<string>[]>([]);
+  const mountedRef = useRef(false);
+  const requestIdRef = useRef(0);
+  const latestAppliedRequestIdRef = useRef(0);
+  const inFlightFetchRef = useRef<{
+    requestId: number;
+    promise: Promise<Global.BaseOption<string>[] | null>;
+  } | null>(null);
+
+  const fetchModels = useMemoizedFn(
+    (options?: {
+      force?: boolean;
+    }): Promise<Global.BaseOption<string>[] | null> => {
+      if (!options?.force && inFlightFetchRef.current) {
+        return inFlightFetchRef.current.promise;
+      }
+
+      const requestId = ++requestIdRef.current;
+      const promise = (async () => {
+        try {
+          const params = {
+            categories: modelCategoriesMap.llm,
+            with_meta: true
+          };
+          const res = await queryModelsList(params);
+          const list = _.map(res.data || [], (item: any) => {
+            return {
+              value: item.id,
+              label: item.id,
+              meta: item.meta
+            };
+          }) as Global.BaseOption<string>[];
+
+          if (requestId >= latestAppliedRequestIdRef.current) {
+            latestAppliedRequestIdRef.current = requestId;
+            if (mountedRef.current && !_.isEqual(modelListRef.current, list)) {
+              modelListRef.current = list;
+              setModelList(list);
+            }
+            return list;
+          }
+          return modelListRef.current;
+        } catch (error) {
+          console.error(error);
+          return null;
+        } finally {
+          if (mountedRef.current) {
+            setLoaded(true);
+          }
+          if (inFlightFetchRef.current?.requestId === requestId) {
+            inFlightFetchRef.current = null;
+          }
+        }
+      })();
+
+      inFlightFetchRef.current = { requestId, promise };
+      return promise;
+    }
+  );
 
   const optionsList = useMemo(() => {
     return [
@@ -71,6 +130,7 @@ const Playground: React.FC = () => {
             active={activeKey === 'chat'}
             ref={groundLeftRef}
             modelList={modelList}
+            refreshModels={fetchModels}
           ></SingleChat>
         )
       },
@@ -83,6 +143,7 @@ const Playground: React.FC = () => {
             active={activeKey === 'compare'}
             modelList={modelList}
             loaded={loaded}
+            refreshModels={fetchModels}
           />
         )
       }
@@ -96,29 +157,23 @@ const Playground: React.FC = () => {
   }, [size.width]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const params = {
-          categories: modelCategoriesMap.llm,
-          with_meta: true
-        };
-        const res = await queryModelsList(params);
-        const list = _.map(res.data || [], (item: any) => {
-          return {
-            value: item.id,
-            label: item.id,
-            meta: item.meta
-          };
-        }) as Global.BaseOption<string>[];
-        setModelList(list);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoaded(true);
+    mountedRef.current = true;
+    fetchModels();
+
+    const handleFocusRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        fetchModels();
       }
     };
 
-    fetchData();
+    window.addEventListener('focus', handleFocusRefresh);
+    document.addEventListener('visibilitychange', handleFocusRefresh);
+
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener('focus', handleFocusRefresh);
+      document.removeEventListener('visibilitychange', handleFocusRefresh);
+    };
   }, []);
 
   const title = useMemo(() => {

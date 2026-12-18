@@ -65,11 +65,13 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     handleDeleteModel,
     handleApplySystemChangeToAll,
     modelFullList,
+    refreshModels,
     actions
   } = useContext(CompareContext);
   const {
     handleOnValuesChange,
     handleOnModelChange,
+    syncModelMeta,
     setParams,
     formRef,
     paramsConfig,
@@ -98,6 +100,16 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   });
   const [show, setShow] = useState(false);
   const scroller = useRef<any>(null);
+  const submittingToolOutputsRef = useRef(false);
+  const submitEpochRef = useRef(0);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const {
     submitMessage,
@@ -135,8 +147,14 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   }, [messageList, systemMessage, requestParameters]);
 
   const abortFetch = () => {
+    submitEpochRef.current += 1;
     handleStopConversation();
     setLoadingStatus(instanceId, false);
+  };
+
+  const handleClearMessages = () => {
+    submitEpochRef.current += 1;
+    handleClear();
   };
 
   const handleDelete = () => {
@@ -150,29 +168,60 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     return message;
   };
 
-  const handleSubmit = (currentMessage: Omit<MessageItem, 'uid'>) => {
+  const handleSubmit = (
+    currentMessage: Omit<MessageItem, 'uid'>,
+    latestModels?: Global.BaseOption<string>[] | null
+  ) => {
     if (pendingToolCalls) {
       return;
     }
     const currentMsg = generateValidMessage(currentMessage);
+    const nextParameters = latestModels
+      ? syncModelMeta(latestModels)
+      : parameters;
 
     submitMessage({
       system: systemMessage
         ? { role: Roles.System, content: systemMessage }
         : undefined,
       current: currentMsg,
-      parameters: requestParameters
+      parameters: {
+        ...nextParameters,
+        ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
+      }
     });
   };
 
-  const handleSubmitToolOutputs = (outputs: ToolOutputSubmission[]) => {
-    submitToolOutputs({
-      outputs,
-      system: systemMessage
-        ? { role: Roles.System, content: systemMessage }
-        : undefined,
-      parameters: requestParameters
-    });
+  const handleSubmitToolOutputs = async (outputs: ToolOutputSubmission[]) => {
+    if (submittingToolOutputsRef.current) {
+      return;
+    }
+    const epoch = submitEpochRef.current;
+    submittingToolOutputsRef.current = true;
+    try {
+      let nextParameters = parameters;
+      if (refreshModels) {
+        const latestModels = await refreshModels({ force: true });
+        if (latestModels) {
+          nextParameters = syncModelMeta(latestModels);
+        }
+      }
+      if (!mountedRef.current || epoch !== submitEpochRef.current) {
+        return;
+      }
+      submitToolOutputs({
+        outputs,
+        system: systemMessage
+          ? { role: Roles.System, content: systemMessage }
+          : undefined,
+        parameters: {
+          ...nextParameters,
+          ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
+        }
+      });
+    } finally {
+      submittingToolOutputsRef.current = false;
+    }
   };
 
   const handleApplyToAllModels = (e: any) => {
@@ -220,7 +269,8 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
 
   const onModelChange = (value: string) => {
     handleOnModelChange(value);
-    handleClear();
+    handleClearMessages();
+    refreshModels?.();
   };
 
   const actionItems = useMemo(() => {
@@ -298,7 +348,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
       submit: handleSubmit,
       abortFetch,
       addNewMessage: handleAddNewMessage,
-      clear: handleClear,
+      clear: handleClearMessages,
       setSystemMessage,
       loading
     };

@@ -35,6 +35,14 @@ export default {
   'models.recipe.hardware': 'Оборудование',
   'models.recipe.checkpoint': 'Вариант',
   'models.recipe.strategy': 'Стратегия',
+  'models.recipe.parallel.single': 'Один GPU',
+  'models.recipe.parallel.tensor': 'Тензорный параллелизм',
+  'models.recipe.parallel.pipeline': 'Конвейерный параллелизм',
+  'models.recipe.parallel.data': 'Параллелизм по данным',
+  'models.recipe.parallel.prefillContext':
+    'Параллелизм по контексту при предзаполнении',
+  'models.recipe.parallel.dataAttention': 'Параллелизм внимания по данным',
+  'models.recipe.parallel.expert': 'Параллелизм по экспертам',
   'models.recipe.advanced': 'Дополнительно',
   'models.recipe.advanced.tips': 'Настройка производительности',
   'models.recipe.advanced.batchedTokens':

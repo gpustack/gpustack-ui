@@ -34,6 +34,13 @@ export default {
   'models.recipe.hardware': 'Hardware',
   'models.recipe.checkpoint': 'Variant',
   'models.recipe.strategy': 'Strategy',
+  'models.recipe.parallel.single': 'Single GPU',
+  'models.recipe.parallel.tensor': 'Tensor Parallel',
+  'models.recipe.parallel.pipeline': 'Pipeline Parallel',
+  'models.recipe.parallel.data': 'Data Parallel',
+  'models.recipe.parallel.prefillContext': 'Prefill Context Parallel',
+  'models.recipe.parallel.dataAttention': 'Data Parallel Attention',
+  'models.recipe.parallel.expert': 'Expert Parallel',
   'models.recipe.advanced': 'Advanced',
   'models.recipe.advanced.tips': 'Performance tuning',
   'models.recipe.advanced.batchedTokens':

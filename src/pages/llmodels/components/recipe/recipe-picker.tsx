@@ -59,6 +59,7 @@ import {
   renderNotices,
   resolveSelection,
   rolePreviews,
+  strategyOptions,
   variantFacts,
   variantKeys,
   variantTitle,
@@ -783,15 +784,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     );
   };
 
-  const strategyLabel = (variant: RecipeVariant) => {
-    if (variant.hardware) {
-      return variant.strategy_label || variant.strategy || variant.name;
-    }
-    const mode = RecipeModeLabels[variant.mode || ''];
-    return mode
-      ? intl.formatMessage({ id: mode })
-      : variant.mode || variant.name;
-  };
+  const strategies = strategyOptions(rows.strategy, intl.formatMessage);
 
   const renderStrategies = () => {
     const orientation = selected?.hardware ? selected.mode : undefined;
@@ -802,9 +795,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     return (
       <>
         <div className={styles.pills}>
-          {rows.strategy.map((o) =>
-            renderPill('strategy', o, strategyLabel(o.variant))
-          )}
+          {strategies.map((o) => renderPill('strategy', o, o.label))}
         </div>
         {(description || orientation) && (
           <span className={styles.muted}>
@@ -1107,10 +1098,11 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
                     intl.formatMessage({ id: 'models.recipe.checkpoint' }),
                     renderCheckpoints()
                   )}
-                {renderRow(
-                  intl.formatMessage({ id: 'models.recipe.strategy' }),
-                  renderStrategies()
-                )}
+                {strategies.length > 0 &&
+                  renderRow(
+                    intl.formatMessage({ id: 'models.recipe.strategy' }),
+                    renderStrategies()
+                  )}
                 {candidates.length > 1 &&
                   detail &&
                   renderRow(
@@ -1120,7 +1112,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
                       value={selected?.name}
                       options={candidates.map((v) => ({
                         value: v.name,
-                        label: v.title || v.name
+                        label: v.title || variantTitle(v, intl.formatMessage)
                       }))}
                       onChange={(name) =>
                         selectVariant(

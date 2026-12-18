@@ -292,7 +292,11 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
         key: 'clear',
         icon: <ClearOutlined />,
         danger: false,
+        disabled: Boolean(refreshing),
         onClick: () => {
+          if (refreshing) {
+            return;
+          }
           handleClearMessages();
           setSystemMessage('');
         }

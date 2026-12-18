@@ -144,6 +144,9 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   };
 
   const handleModelChange = (val: string) => {
+    if (refreshing) {
+      return;
+    }
     invalidatePendingSubmit();
     handleOnModelChange(val);
     refreshModels?.();
@@ -312,6 +315,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
         <DataForm
           ref={formRef}
           meta={modelMeta}
+          modelDisabled={refreshing}
           onValuesChange={handleOnValuesChange}
           onModelChange={handleModelChange}
           paramsConfig={paramsConfig}

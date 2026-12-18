@@ -62,6 +62,7 @@ mock.module('@gpustack/core-ui', {
         {
           ref,
           'aria-label': 'Model',
+          disabled: props.disabled,
           value: props.value ?? '',
           onChange: (event: any) => props.onChange?.(event.target.value)
         },
@@ -732,8 +733,12 @@ test('SingleChat exposes loading while refreshing metadata and rejects duplicate
       const sendButton = container.querySelector<HTMLButtonElement>(
         'button[data-testid="send-btn"]'
       )!;
+      const modelSelect = container.querySelector<HTMLSelectElement>(
+        'select[aria-label="Model"]'
+      )!;
       assert.equal(sendButton.dataset.loading, 'false');
       assert.equal(sendButton.dataset.addDisabled, 'false');
+      assert.equal(modelSelect.disabled, false);
 
       await act(async () => {
         sendButton.click();
@@ -741,6 +746,7 @@ test('SingleChat exposes loading while refreshing metadata and rejects duplicate
       assert.equal(lastSubmitReturnValue, true);
       assert.equal(sendButton.dataset.loading, 'true');
       assert.equal(sendButton.dataset.addDisabled, 'true');
+      assert.equal(modelSelect.disabled, true);
 
       // Duplicate submit while refresh is pending is synchronously rejected.
       await act(async () => {
@@ -757,6 +763,7 @@ test('SingleChat exposes loading while refreshing metadata and rejects duplicate
 
       assert.equal(sendButton.dataset.loading, 'false');
       assert.equal(sendButton.dataset.addDisabled, 'false');
+      assert.equal(modelSelect.disabled, false);
       assert.equal(submittedPayloads.length, 1);
       assert.equal(submittedPayloads[0].parameters.max_tokens, 4096);
     } finally {

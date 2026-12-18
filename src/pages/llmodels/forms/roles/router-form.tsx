@@ -65,7 +65,10 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
     form.getFieldValue('image_name');
   const routerVersionOverrideKey =
     Form.useWatch(
-      (values) => selectRouterVersionOverrideKey(values?.roles, index),
+      (values) =>
+        values?.roles !== undefined
+          ? selectRouterVersionOverrideKey(values.roles, index)
+          : undefined,
       { form, preserve: true }
     ) ?? selectRouterVersionOverrideKey(form.getFieldValue('roles'), index);
 

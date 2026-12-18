@@ -15,6 +15,7 @@ import {
   renderNotices,
   resolveSelection,
   rolePreviews,
+  strategyOptions,
   titleHead,
   titleTail,
   variantFacts,
@@ -559,6 +560,58 @@ const format = (
     ? `×${values?.count} nodes`
     : id.split('.').pop() || id;
 
+test('builder translates GPUStack parallelism and keeps upstream labels', () => {
+  const option = (strategy: string, short?: string) => ({
+    key: strategy,
+    variant: variant({
+      hardware: H200,
+      origin: { source: 'gpustack-recipes' },
+      strategy,
+      strategy_label: 'Server label',
+      strategy_short: short
+    })
+  });
+  const options = [
+    option('single_gpu'),
+    option('single_node_tp', 'TP=4'),
+    option('single_node_tp_ep', 'TP=2, EP'),
+    option('single_node_unknown'),
+    {
+      key: 'upstream',
+      variant: variant({ hardware: H200, strategy_label: 'Upstream' })
+    },
+    { key: 'catalog', variant: variant({ mode: 'throughput' }) }
+  ];
+  assert.deepEqual(
+    strategyOptions(options, format).map((o) => o.label),
+    [
+      'single',
+      'tensor (TP=4)',
+      'tensor + expert (TP=2, EP)',
+      'Server label',
+      'Upstream',
+      'throughput'
+    ]
+  );
+});
+
+test('builder hides a lone unlabeled strategy and keeps multiple choices selectable', () => {
+  const options = ['gpustack:vllm:org/model:m890', 'other:internal:id'].map(
+    (name) => ({
+      key: name,
+      variant: variant({ name, hardware: H200 })
+    })
+  );
+  assert.deepEqual(strategyOptions(options.slice(0, 1), format), []);
+  assert.deepEqual(
+    strategyOptions(options, format).map((o) => [o.key, o.label]),
+    [
+      [options[0].key, 'title 1'],
+      [options[1].key, 'title 2']
+    ]
+  );
+});
+
 test.describe('a configuration is titled in the viewer language', () => {
   const cases: [string, Partial<RecipeVariant>, string][] = [
     [
@@ -750,6 +803,12 @@ test.describe('a verification mark names who gave it', () => {
       'upstream-verified',
       'my-team',
       'models.recipe.verification.upstream-verified'
+    ],
+    [
+      'GPUStack as the provider of a maintained configuration',
+      'upstream-provided',
+      'gpustack-recipes',
+      'models.recipe.verification.upstream-provided.by:GPUStack'
     ],
     [
       'GPUStack for its own',

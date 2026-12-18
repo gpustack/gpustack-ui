@@ -35,6 +35,13 @@ export default {
   'models.recipe.hardware': 'ハードウェア',
   'models.recipe.checkpoint': 'バリアント',
   'models.recipe.strategy': '戦略',
+  'models.recipe.parallel.single': 'シングル GPU',
+  'models.recipe.parallel.tensor': 'テンソル並列',
+  'models.recipe.parallel.pipeline': 'パイプライン並列',
+  'models.recipe.parallel.data': 'データ並列',
+  'models.recipe.parallel.prefillContext': 'プリフィルコンテキスト並列',
+  'models.recipe.parallel.dataAttention': 'アテンションのデータ並列',
+  'models.recipe.parallel.expert': 'エキスパート並列',
   'models.recipe.advanced': '詳細',
   'models.recipe.advanced.tips': 'パフォーマンスチューニング',
   'models.recipe.advanced.batchedTokens':

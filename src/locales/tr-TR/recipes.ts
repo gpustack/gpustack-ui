@@ -39,6 +39,13 @@ export default {
   'models.recipe.hardware': 'Donanım',
   'models.recipe.checkpoint': 'Varyant',
   'models.recipe.strategy': 'Strateji',
+  'models.recipe.parallel.single': 'Tek GPU',
+  'models.recipe.parallel.tensor': 'Tensör paralelliği',
+  'models.recipe.parallel.pipeline': 'Ardışık düzen paralelliği',
+  'models.recipe.parallel.data': 'Veri paralelliği',
+  'models.recipe.parallel.prefillContext': 'Ön dolum bağlam paralelliği',
+  'models.recipe.parallel.dataAttention': 'Dikkat katmanında veri paralelliği',
+  'models.recipe.parallel.expert': 'Uzman paralelliği',
   'models.recipe.advanced': 'Gelişmiş',
   'models.recipe.advanced.tips': 'Performans ayarı',
   'models.recipe.advanced.batchedTokens':

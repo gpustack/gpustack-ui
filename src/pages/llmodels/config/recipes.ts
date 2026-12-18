@@ -284,7 +284,8 @@ export const RecipeFitRank: Record<RecipeFit, number> = {
 export const RecipeSourceLabels: Record<string, string> = {
   'vllm-recipes': 'vLLM Recipes',
   'vllm-omni': 'vLLM-Omni Recipes',
-  'sgl-cookbook': 'SGLang Cookbook'
+  'sgl-cookbook': 'SGLang Cookbook',
+  'gpustack-recipes': 'GPUStack'
 };
 
 // The recipe of configurations for any model, as it is addressed and named.
@@ -728,7 +729,8 @@ export const deploymentTitles = (
 const UPSTREAM_PROJECTS: Record<string, string> = {
   'vllm-recipes': 'vLLM',
   'vllm-omni': 'vLLM-Omni',
-  'sgl-cookbook': 'SGLang'
+  'sgl-cookbook': 'SGLang',
+  'gpustack-recipes': 'GPUStack'
 };
 
 /**
@@ -799,6 +801,50 @@ export interface RecipeOption {
   // A configuration that has it, to label it by.
   variant: RecipeVariant;
 }
+
+const parallelLabels: Record<string, string> = {
+  tp: 'models.recipe.parallel.tensor',
+  pp: 'models.recipe.parallel.pipeline',
+  dp: 'models.recipe.parallel.data',
+  pcp: 'models.recipe.parallel.prefillContext',
+  dpa: 'models.recipe.parallel.dataAttention',
+  ep: 'models.recipe.parallel.expert'
+};
+
+const strategyLabel = (variant: RecipeVariant, format: FormatMessage) => {
+  if (!variant.hardware) return modeLabel(variant, format);
+  const { strategy, strategy_label, strategy_short } = variant;
+  if (variant.origin?.source !== 'gpustack-recipes') {
+    return strategy_label || strategy_short;
+  }
+  if (strategy === 'single_gpu') {
+    return format({ id: 'models.recipe.parallel.single' });
+  }
+  // Only GPUStack's single-worker strategies encode parallel axes in the key.
+  const axes = strategy?.startsWith('single_node_')
+    ? strategy.slice('single_node_'.length).split('_')
+    : [];
+  const label =
+    axes.length && axes.every((axis) => Object.hasOwn(parallelLabels, axis))
+      ? axes.map((axis) => format({ id: parallelLabels[axis] })).join(' + ')
+      : strategy_label;
+  if (!label) return strategy_short;
+  return strategy_short ? `${label} (${strategy_short})` : label;
+};
+
+// Keep opaque variant keys for selection, even when the document has no labels.
+export const strategyOptions = (
+  options: RecipeOption[],
+  format: FormatMessage
+) => {
+  const labels = options.map(({ variant }) => strategyLabel(variant, format));
+  if (options.length === 1 && !labels[0]) return [];
+  return options.map((option, index) => ({
+    ...option,
+    label:
+      labels[index] || `${format({ id: 'models.recipe.title' })} ${index + 1}`
+  }));
+};
 
 const DIMENSIONS: RecipeDimension[] = ['hardware', 'checkpoint', 'strategy'];
 

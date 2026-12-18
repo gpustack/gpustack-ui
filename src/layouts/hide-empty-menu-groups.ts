@@ -16,7 +16,7 @@ export const hideEmptyMenuGroups = <T extends MenuRoute>(
   routes: T[] = []
 ): T[] =>
   routes.map((item) => {
-    const children = item.children || item.routes;
+    const children = item.children?.length ? item.children : item.routes;
     if (
       !Array.isArray(children) ||
       item.hideChildrenInMenu ||

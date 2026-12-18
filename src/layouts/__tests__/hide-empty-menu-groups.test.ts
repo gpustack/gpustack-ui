@@ -96,3 +96,15 @@ test('reads groups declared with routes and leaves the input untouched', () => {
   assert.equal(isHidden(route), true);
   assert.equal('hideInMenu' in route, false);
 });
+
+test('falls back to routes when children is an empty array', () => {
+  const route = {
+    name: 'models',
+    children: [],
+    routes: [{ name: 'deployment', unaccessible: true }]
+  };
+  const [result] = hideEmptyMenuGroups([route]);
+  assert.equal(result.hideInMenu, true);
+  assert.deepEqual(result.children, route.routes);
+  assert.equal('hideInMenu' in route, false);
+});

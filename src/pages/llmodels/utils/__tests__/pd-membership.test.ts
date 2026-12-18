@@ -134,6 +134,38 @@ test('versioned router_variants select legacy sglang_router for <1.0.0 and defau
     })?.entrypoint,
     ['python3', '-m', 'sglang_router.launch_router']
   );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, { backend_version: '0.5.23-custom' })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, { backend_version: '1.0.0-custom' })?.entrypoint,
+    ['sgl-router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, {
+      backend_version: '1.0.0',
+      image_name: 'gpustack/runner:cuda13.0-sglang0.5.23'
+    })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, {
+      backend_version: '0.5.23',
+      roles: [{ name: 'router', backend_version: '1.0.0' }]
+    })?.entrypoint,
+    ['sgl-router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, {
+      roles: [
+        { name: 'prefill', backend_version: '0.5.23' },
+        { name: 'decode', backend_version: '0.5.23' },
+        { name: 'router' }
+      ]
+    })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
 
   assert.equal(
     membershipUpdatePolicy(mode, [{ name: 'router' }], {

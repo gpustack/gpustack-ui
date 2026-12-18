@@ -29,29 +29,41 @@ const resolvedBackendVersion = (
   context?: PDRouterVersionContext
 ): string | undefined => {
   if (!context) return undefined;
-  if (context.backend_version) return context.backend_version;
   const byName = new Map(
     (context.roles || []).map((role) => [role.name, role])
   );
-  for (const name of ['router', 'prefill', 'decode']) {
-    const version = byName.get(name)?.backend_version;
-    if (version) return version;
-  }
   const images = [
+    byName.get('router')?.image_name,
     context.image_name,
-    ...['router', 'prefill', 'decode'].map(
-      (name) => byName.get(name)?.image_name
-    )
+    byName.get('prefill')?.image_name,
+    byName.get('decode')?.image_name
   ];
   for (const image of images) {
     const parsed = versionFromRunnerImage(image);
     if (parsed) return parsed;
   }
+  const versions = [
+    byName.get('router')?.backend_version,
+    context.backend_version,
+    byName.get('prefill')?.backend_version,
+    byName.get('decode')?.backend_version
+  ];
+  for (const version of versions) {
+    if (version) return version;
+  }
   return undefined;
 };
 
+const normalizeVersion = (version: string): string => {
+  const trimmed = version.trim();
+  return trimmed.toLowerCase().endsWith('-custom')
+    ? trimmed.slice(0, -7)
+    : trimmed;
+};
+
 const matchesVersionRange = (version: string, range: string): boolean => {
-  const parsed = valid(version) || coerce(version)?.version;
+  const normalized = normalizeVersion(version);
+  const parsed = valid(normalized) || coerce(normalized)?.version;
   const normalizedRange = validRange(range.replace(/,/g, ' '));
   if (!parsed || !normalizedRange) return false;
   return satisfies(parsed, normalizedRange);

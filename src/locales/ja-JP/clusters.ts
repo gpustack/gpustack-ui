@@ -174,6 +174,8 @@ export default {
     '<span class="bold-text">/usr/local/PPU_SDK</span> ディレクトリが存在しない場合は、T-Head PPU SDK のインストール先を指すシンボリックリンクを作成してください: <span class="bold-text">ln -s /path/to/PPU_SDK /usr/local/PPU_SDK</span>。',
   'clusters.addworker.theadNotes-02':
     'T-Head PPU は、デバイスの割り当てに Container Device Interface（CDI）を使用します。CDI の生成には <span class="bold-text">/var/run/cdi</span> ディレクトリが利用可能である必要があります。',
+  'clusters.addworker.intelNotes':
+    'Intel GPU は、デバイスの割り当てに Docker Container Device Interface（CDI）を使用します。Docker で CDI を有効にし、CDI の生成に <span class="bold-text">/var/run/cdi</span> ディレクトリが利用可能であることを確認してください。',
   'clusters.addworker.nvidiaNotes':
     'GPUStack の内蔵推論バックエンドには <span class="bold-text">CUDA 12.8+</span> が必要です。NVIDIA ドライバーのバージョンが <span class="bold-text">570</span> 以降であることを確認してください。',
   'clusters.volume.title': 'ボリュームマウント',

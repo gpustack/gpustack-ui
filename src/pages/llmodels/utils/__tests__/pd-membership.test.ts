@@ -166,6 +166,58 @@ test('versioned router_variants select legacy sglang_router for <1.0.0 and defau
     })?.entrypoint,
     ['python3', '-m', 'sglang_router.launch_router']
   );
+  // Opaque custom router image does not fall through to an overridden model runner image.
+  assert.deepEqual(
+    resolvePDModeRouter(mode, {
+      backend_version: '1.0.0',
+      image_name: 'gpustack/runner:cuda13.0-sglang1.0.0',
+      roles: [
+        {
+          name: 'router',
+          backend_version: '0.5.23',
+          image_name: 'my-registry.example.com/custom-sglang:legacy'
+        }
+      ]
+    })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
+  // Model/router declared versions take precedence over engine-role image overrides.
+  assert.deepEqual(
+    resolvePDModeRouter(mode, {
+      backend_version: '1.0.0',
+      roles: [
+        {
+          name: 'prefill',
+          image_name: 'gpustack/runner:cuda13.0-sglang0.5.23'
+        },
+        { name: 'router' }
+      ]
+    })?.entrypoint,
+    ['sgl-router']
+  );
+  // Digest-pinned runner images, prerelease versions, and blank overrides.
+  assert.deepEqual(
+    resolvePDModeRouter(mode, {
+      image_name:
+        'gpustack/runner:cuda13.0-sglang0.5.23@sha256:0123456789abcdef'
+    })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, { backend_version: '0.5.23-rc1' })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, { backend_version: '0.5.23rc1' })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
+  assert.deepEqual(
+    resolvePDModeRouter(mode, {
+      backend_version: '0.5.23',
+      roles: [{ name: 'router', backend_version: '   ' }]
+    })?.entrypoint,
+    ['python3', '-m', 'sglang_router.launch_router']
+  );
 
   assert.equal(
     membershipUpdatePolicy(mode, [{ name: 'router' }], {

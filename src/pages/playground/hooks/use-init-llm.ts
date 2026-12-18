@@ -136,13 +136,13 @@ export const useInitLLmMeta = (
         return;
       }
 
-      // Compare needs the cleared key to reset other panels on Apply to all.
-      // JSON serialization still omits an undefined max_tokens.
+      // Keep cleared form fields so Apply to all resets them in other panels.
+      // JSON serialization omits their undefined values.
       setParams(
         _.omitBy(
           allValues,
           (value: unknown, key: string) =>
-            key !== 'max_tokens' && _.isUndefined(value)
+            _.isUndefined(value) && !_.has(defaultValues, key)
         )
       );
       setFormValues(allValues);

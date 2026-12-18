@@ -10,7 +10,7 @@ mock.module('ahooks', {
   namedExports: { useMemoizedFn: (fn: (...args: any[]) => any) => fn }
 });
 
-test('chat sends max_tokens only when set for the selected model', async () => {
+test('chat omits unset parameters and clears them across models and Compare panels', async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>');
   const keys = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT'];
   const descriptors = keys.map((key) =>
@@ -32,7 +32,12 @@ test('chat sends max_tokens only when set for the selected model', async () => {
     { label: 'a', value: 'a', meta: { max_model_len: 1048576 } },
     { label: 'b', value: 'b' }
   ];
-  const field = ChatParamsConfig.find((item) => item.name === 'max_tokens')!;
+  const maxTokens = ChatParamsConfig.find(
+    (item) => item.name === 'max_tokens'
+  )!;
+  const effort = ChatParamsConfig.find(
+    (item) => item.name === 'reasoning_effort'
+  )!;
   const form: Record<string, any> = { ...llmInitialValues };
   let current: ReturnType<typeof useInitLLmMeta>;
   const Harness = ({ model }: { model?: string }) => {
@@ -50,8 +55,11 @@ test('chat sends max_tokens only when set for the selected model', async () => {
     return null;
   };
   const payload = () => JSON.parse(JSON.stringify(current.parameters));
-  const edit = async (value: number | null) => {
-    const change = { max_tokens: field.formItemAttrs?.normalize(value) };
+  const edit = async (
+    field: typeof maxTokens,
+    value: number | string | null
+  ) => {
+    const change = { [field.name]: field.formItemAttrs?.normalize(value) };
     await act(async () =>
       current.handleOnValuesChange(change, { ...form, ...change })
     );
@@ -60,17 +68,17 @@ test('chat sends max_tokens only when set for the selected model', async () => {
   try {
     await act(async () => root.render(createElement(Harness)));
     assert.equal(payload().model, 'a');
-    assert.equal(field.initAttrs?.(current!.modelMeta).max, 1048576);
+    assert.equal(maxTokens.initAttrs?.(current!.modelMeta).max, 1048576);
     assert.ok(!('max_tokens' in payload()));
-    await edit(1024);
+    await edit(maxTokens, 1024);
     assert.equal(payload().max_tokens, 1024);
-    await edit(0);
+    await edit(maxTokens, 0);
     assert.ok(!('max_tokens' in payload()));
-    await edit(1024);
+    await edit(maxTokens, 1024);
     await act(async () => current.handleOnModelChange('b'));
     assert.equal(form.max_tokens, undefined);
     assert.equal(
-      field.formItemAttrs?.getValueProps(form.max_tokens).value,
+      maxTokens.formItemAttrs?.getValueProps(form.max_tokens).value,
       null
     );
     assert.equal(payload().model, 'b');
@@ -82,13 +90,25 @@ test('chat sends max_tokens only when set for the selected model', async () => {
     );
     assert.equal(payload().model, 'a');
     assert.ok(!('max_tokens' in payload()));
-    await edit(1024);
+    await edit(maxTokens, 1024);
     assert.equal(payload().max_tokens, 1024);
-    await edit(null);
+    await edit(maxTokens, null);
     assert.ok(!('max_tokens' in payload()));
+    await edit(effort, 'high');
+    assert.equal(payload().reasoning_effort, 'high');
+    form.max_model_len = undefined;
+    await edit(effort, null);
+    assert.ok(!('reasoning_effort' in payload()));
+    assert.ok(!('max_model_len' in current!.parameters));
+
     // Apply to all merges the source panel's parameters into each target.
-    const target = { max_tokens: 512, ...current!.parameters };
+    const target = {
+      max_tokens: 512,
+      reasoning_effort: 'low',
+      ...current!.parameters
+    };
     assert.equal(target.max_tokens, undefined);
+    assert.equal(target.reasoning_effort, undefined);
   } finally {
     await act(async () => root.unmount());
     keys.forEach((key, index) => {

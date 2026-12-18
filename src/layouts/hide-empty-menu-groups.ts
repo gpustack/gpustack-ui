@@ -14,7 +14,7 @@ type MenuRoute = {
 // `hideChildrenInMenu` is a page of its own, not a group.
 export const hideEmptyMenuGroups = <T extends MenuRoute>(
   routes: T[] = []
-): T[] =>
+): Array<T & { hideInMenu?: boolean }> =>
   routes.map((item) => {
     const children = item.children?.length ? item.children : item.routes;
     if (

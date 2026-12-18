@@ -56,11 +56,15 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     handleDeleteModel,
     handleApplySystemChangeToAll,
     modelFullList,
+    refreshing,
+    refreshModels,
+    invalidatePendingSubmit,
     actions
   } = useContext(CompareContext);
   const {
     handleOnValuesChange,
     handleOnModelChange,
+    syncModelMeta,
     setParams,
     formRef,
     paramsConfig,
@@ -127,15 +131,19 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     return message;
   };
 
-  const handleSubmit = (currentMessage: Omit<MessageItem, 'uid'>) => {
+  const handleSubmit = (
+    currentMessage: Omit<MessageItem, 'uid'>,
+    latestModels?: Global.BaseOption<string>[] | null
+  ) => {
     const currentMsg = generateValidMessage(currentMessage);
+    const nextParameters = syncModelMeta(latestModels ?? undefined);
 
     submitMessage({
       system: systemMessage
         ? { role: Roles.System, content: systemMessage }
         : undefined,
       current: currentMsg,
-      parameters: parameters
+      parameters: nextParameters
     });
   };
 
@@ -168,19 +176,35 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   };
 
   const onModelChange = (value: string) => {
+    if (refreshing) {
+      return;
+    }
+    invalidatePendingSubmit?.();
     handleOnModelChange(value);
     handleClear();
+    refreshModels?.();
   };
 
   const actionItems = useMemo(() => {
-    const list = [
+    const list: {
+      label: string;
+      key: string;
+      icon: React.ReactNode;
+      danger?: boolean;
+      disabled?: boolean;
+      onClick: () => void;
+    }[] = [
       {
         label: intl.formatMessage({ id: 'common.button.clear' }),
         key: 'clear',
         icon: <ClearOutlined />,
         danger: false,
+        disabled: Boolean(refreshing),
         onClick: () => {
-          setMessageList([]);
+          if (refreshing) {
+            return;
+          }
+          handleClear();
           setSystemMessage('');
         }
       },
@@ -200,13 +224,17 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
         key: 'delete',
         icon: <DeleteOutlined />,
         danger: true,
+        disabled: Boolean(refreshing),
         onClick: () => {
+          if (refreshing) {
+            return;
+          }
           handleDelete();
         }
       });
     }
     return list;
-  }, [modelList, intl]);
+  }, [modelList, intl, refreshing]);
 
   useEffect(() => {
     setParams((prev: any) => {
@@ -245,6 +273,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
           <BaseSelect
             style={{ width: '100%' }}
             variant="borderless"
+            disabled={Boolean(refreshing)}
             options={modelFullList}
             onChange={onModelChange}
             value={parameters.model}

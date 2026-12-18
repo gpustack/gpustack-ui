@@ -9,6 +9,7 @@ type ParamsSettingsProps = {
   ref?: any;
   parametersTitle?: React.ReactNode;
   showModelSelector?: boolean;
+  modelDisabled?: boolean;
   modelList?: Global.BaseOption<string>[];
   onValuesChange?: (changeValues: any, value: Record<string, any>) => void;
   onModelChange?: (model: string) => void;
@@ -29,6 +30,7 @@ const ParamsSettings: React.FC<ParamsSettingsProps> = forwardRef(
       parametersTitle,
       initialValues,
       modelList,
+      modelDisabled,
       showModelSelector = true,
       meta,
       paramsConfig
@@ -56,6 +58,7 @@ const ParamsSettings: React.FC<ParamsSettingsProps> = forwardRef(
         value={{
           meta,
           modelList: modelList || [],
+          modelDisabled,
           onValuesChange: onValuesChange,
           onModelChange: onModelChange
         }}

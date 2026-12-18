@@ -100,7 +100,7 @@ const layoutOptions = [
 
 interface MessageInputProps {
   ref?: any;
-  handleSubmit: (params: CurrentMessage) => void;
+  handleSubmit: (params: CurrentMessage) => void | boolean | Promise<void>;
   handleAbortFetch: () => void;
   updateLayout?: (value: { span: number; count: number }) => void;
   clearAll: () => void;
@@ -117,6 +117,7 @@ interface MessageInputProps {
   tools?: React.ReactNode;
   loading: boolean;
   disabled: boolean;
+  addDisabled?: boolean;
   isEmpty?: boolean;
   placeholer?: string;
   shouldResetMessage?: boolean;
@@ -140,6 +141,7 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
       title,
       loading,
       disabled,
+      addDisabled,
       isEmpty,
       submitIcon,
       placeholer,
@@ -197,7 +199,13 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
       });
     };
     const handleSendMessage = () => {
-      handleSubmit({ ...message });
+      if (loading || isDisabled) {
+        return;
+      }
+      const result = handleSubmit({ ...message });
+      if (result === false) {
+        return;
+      }
       if (shouldResetMessage) {
         resetMessage();
       }
@@ -206,6 +214,9 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
       handleAbortFetch();
     };
     const handleLayoutChange = (value: { span: number; count: number }) => {
+      if (loading) {
+        return;
+      }
       updateLayout?.(value);
     };
 
@@ -223,6 +234,9 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
 
     const handleAddMessage = (e?: any) => {
       e?.preventDefault();
+      if (addDisabled || loading) {
+        return;
+      }
       addMessage?.({ ...message });
       resetMessage();
       setFocused(true);
@@ -376,7 +390,7 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
         handleAddMessage();
       },
       {
-        enabled: !loading,
+        enabled: !loading && !addDisabled,
         enableOnFormTags: focused,
         preventDefault: true
       }
@@ -457,6 +471,7 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
                   >
                     <Button
                       key={option.icon}
+                      disabled={loading}
                       type="text"
                       icon={<IconFont type={option.icon}></IconFont>}
                       size="middle"
@@ -478,7 +493,12 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
                   </span>
                 }
               >
-                <Button type="default" size="middle" onClick={handleAddMessage}>
+                <Button
+                  type="default"
+                  size="middle"
+                  disabled={addDisabled || loading}
+                  onClick={handleAddMessage}
+                >
                   {intl.formatMessage({ id: 'common.button.add' })}
                 </Button>
               </Tooltip>

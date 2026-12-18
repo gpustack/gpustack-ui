@@ -299,7 +299,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             defaultChecked={false}
             loading={loading || refreshing}
             disabled={!parameters.model || Boolean(pendingToolCalls)}
-            addDisabled={Boolean(pendingToolCalls)}
+            addDisabled={Boolean(pendingToolCalls) || refreshing}
             isEmpty={!messageList.length}
             handleSubmit={handleSendMessage}
             addMessage={handleAddNewMessage}

@@ -65,6 +65,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     handleDeleteModel,
     handleApplySystemChangeToAll,
     modelFullList,
+    refreshing,
     refreshModels,
     invalidatePendingSubmit,
     actions
@@ -268,6 +269,9 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   };
 
   const onModelChange = (value: string) => {
+    if (refreshing) {
+      return;
+    }
     invalidatePendingSubmit?.();
     handleOnModelChange(value);
     handleClearMessages();
@@ -275,14 +279,21 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   };
 
   const actionItems = useMemo(() => {
-    const list = [
+    const list: {
+      label: string;
+      key: string;
+      icon: React.ReactNode;
+      danger?: boolean;
+      disabled?: boolean;
+      onClick: () => void;
+    }[] = [
       {
         label: intl.formatMessage({ id: 'common.button.clear' }),
         key: 'clear',
         icon: <ClearOutlined />,
         danger: false,
         onClick: () => {
-          setMessageList([]);
+          handleClearMessages();
           setSystemMessage('');
         }
       },
@@ -302,13 +313,17 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
         key: 'delete',
         icon: <DeleteOutlined />,
         danger: true,
+        disabled: Boolean(refreshing),
         onClick: () => {
+          if (refreshing) {
+            return;
+          }
           handleDelete();
         }
       });
     }
     return list;
-  }, [modelList, intl]);
+  }, [modelList, intl, refreshing]);
 
   useEffect(() => {
     const { __toolsConfig, ...restGlobalParams } = globalParams || {};
@@ -362,6 +377,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
           <BaseSelect
             style={{ width: '100%' }}
             variant="borderless"
+            disabled={Boolean(refreshing)}
             options={modelFullList}
             onChange={onModelChange}
             value={parameters.model}

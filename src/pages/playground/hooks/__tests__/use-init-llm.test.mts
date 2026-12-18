@@ -281,3 +281,50 @@ test('preserves valid customized max_tokens, resets out-of-range customized valu
     }
   );
 });
+
+test('syncModelMeta clamps out-of-range max_tokens overwritten via setParams even when context window is unchanged', async () => {
+  search = '';
+  const initialModels = [
+    {
+      value: 'model-b',
+      label: 'model-b',
+      meta: { max_model_len: 262144 }
+    }
+  ];
+  const shrunkModels = [
+    {
+      value: 'model-b',
+      label: 'model-b',
+      meta: { max_model_len: 8192 }
+    }
+  ];
+
+  await withInitLLmHook(
+    initialModels,
+    async ({ getCurrent, rerender, getFormValues }) => {
+      await rerender(shrunkModels);
+      assert.equal(getCurrent().parameters.max_tokens, 4096);
+
+      // Simulate Compare "Apply to All" copying a larger model's parameters onto model-b.
+      await act(async () => {
+        getCurrent().setParams((prev: any) => ({
+          ...prev,
+          max_tokens: 131072,
+          temperature: 0.4
+        }));
+      });
+      assert.equal(getCurrent().parameters.max_tokens, 131072);
+
+      // Submitting with unchanged context length must still enforce model-b's context bound.
+      let synced: Record<string, any> = {};
+      await act(async () => {
+        synced = getCurrent().syncModelMeta(shrunkModels);
+      });
+
+      assert.equal(synced.max_tokens, 4096);
+      assert.equal(synced.temperature, 0.4);
+      assert.equal(getCurrent().parameters.max_tokens, 4096);
+      assert.equal(getFormValues().max_tokens, 4096);
+    }
+  );
+});

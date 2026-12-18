@@ -169,26 +169,29 @@ export const useInitLLmMeta = (
       const nextMaxTokens = meta.max_tokens;
       const nextDefaultMaxTokens = initialData.max_tokens;
 
-      if (
-        nextMaxTokens === prevMaxTokens &&
-        nextDefaultMaxTokens === prevDefaultMaxTokens
-      ) {
-        return currentParams;
-      }
-
-      modelMetaRef.current = meta;
-      setModelMeta(meta);
-      updateMaxTokensConfig(nextMaxTokens);
-
+      const metaChanged =
+        nextMaxTokens !== prevMaxTokens ||
+        nextDefaultMaxTokens !== prevDefaultMaxTokens;
       const currentMaxTokens = currentParams.max_tokens;
-      const isUntouchedDefault =
-        !maxTokensCustomizedRef.current &&
-        currentMaxTokens === prevDefaultMaxTokens;
       const exceedsContextWindow =
         typeof currentMaxTokens === 'number' &&
         currentMaxTokens >= nextMaxTokens;
 
-      lastDefaultMaxTokensRef.current = nextDefaultMaxTokens;
+      if (!metaChanged && !exceedsContextWindow) {
+        return currentParams;
+      }
+
+      if (metaChanged) {
+        modelMetaRef.current = meta;
+        setModelMeta(meta);
+        updateMaxTokensConfig(nextMaxTokens);
+        lastDefaultMaxTokensRef.current = nextDefaultMaxTokens;
+      }
+
+      const isUntouchedDefault =
+        metaChanged &&
+        !maxTokensCustomizedRef.current &&
+        currentMaxTokens === prevDefaultMaxTokens;
 
       if (
         typeof currentMaxTokens === 'number' &&

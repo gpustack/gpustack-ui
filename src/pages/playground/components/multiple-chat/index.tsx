@@ -371,6 +371,7 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
               globalParams,
               loadingStatus,
               modelFullList: modelList,
+              refreshing,
               refreshModels,
               invalidatePendingSubmit,
               actions,
@@ -408,7 +409,7 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
             !modelSelections.length ||
             !modelList.length
           }
-          addDisabled={hasPendingTools}
+          addDisabled={hasPendingTools || refreshing}
           handleSubmit={handleSubmit}
           addMessage={handleAddMessage}
           handleAbortFetch={handleAbortFetch}

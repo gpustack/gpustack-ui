@@ -526,3 +526,87 @@ test('MultiCompare preserves mounted panels across modelList refreshes and refre
     }
   });
 });
+
+test('older in-flight refresh resolving after a newer refresh does not overwrite newer route metadata', async () => {
+  modelQueryCount = 0;
+  submittedPayloads.length = 0;
+
+  let resolveOlderRefresh: ((value: { data: any[] }) => void) | null = null;
+  let resolveNewerRefresh: ((value: { data: any[] }) => void) | null = null;
+
+  currentModelsResponse = () => {
+    if (modelQueryCount === 1) {
+      return Promise.resolve({
+        data: [{ id: 'qa7213-manual', meta: { max_model_len: 262144 } }]
+      });
+    }
+    if (modelQueryCount === 2) {
+      return new Promise((resolve) => {
+        resolveOlderRefresh = resolve;
+      });
+    }
+    return new Promise((resolve) => {
+      resolveNewerRefresh = resolve;
+    });
+  };
+
+  await withDom(async ({ dom, container }) => {
+    const { createRoot } = await import('react-dom/client');
+    const { default: Playground } = await import('../index');
+    const root = createRoot(container);
+
+    try {
+      await act(async () => root.render(h(Playground)));
+
+      const maxTokensInput = container.querySelector<HTMLInputElement>(
+        'input[aria-label="Max Tokens"]'
+      )!;
+      const sendButton = container.querySelector<HTMLButtonElement>(
+        'button[data-testid="send-btn"]'
+      )!;
+
+      assert.equal(modelQueryCount, 1);
+      assert.equal(maxTokensInput.value, '131072');
+
+      // Start an earlier focus refresh (request #2) that remains pending.
+      Object.defineProperty(dom.window.document, 'visibilityState', {
+        configurable: true,
+        value: 'visible'
+      });
+      await act(async () => {
+        dom.window.dispatchEvent(new dom.window.Event('focus'));
+      });
+      assert.equal(modelQueryCount, 2);
+
+      // Submit triggers a forced refresh (request #3) while request #2 is still in flight.
+      await act(async () => {
+        sendButton.click();
+      });
+      assert.equal(modelQueryCount, 3);
+
+      // Newer response (#3) arrives first with the smaller context window.
+      await act(async () => {
+        resolveNewerRefresh?.({
+          data: [{ id: 'qa7213-manual', meta: { max_model_len: 8192 } }]
+        });
+      });
+
+      assert.equal(submittedPayloads.length, 1);
+      assert.equal(submittedPayloads[0].parameters.max_tokens, 4096);
+      assert.equal(maxTokensInput.value, '4096');
+      assert.equal(maxTokensInput.dataset.max, '8192');
+
+      // Older response (#2) resolves late with stale metadata and must be ignored.
+      await act(async () => {
+        resolveOlderRefresh?.({
+          data: [{ id: 'qa7213-manual', meta: { max_model_len: 262144 } }]
+        });
+      });
+
+      assert.equal(maxTokensInput.value, '4096');
+      assert.equal(maxTokensInput.dataset.max, '8192');
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});

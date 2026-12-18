@@ -110,6 +110,8 @@ test('MessageInput preserves the draft when handleSubmit returns false or while 
   const root = createRoot(container);
 
   const submitted: string[] = [];
+  const added: string[] = [];
+  const layoutUpdates: Array<{ span: number; count: number }> = [];
   let acceptNext = false;
 
   const handleSubmit = (msg: { content: string }) => {
@@ -127,6 +129,9 @@ test('MessageInput preserves the draft when handleSubmit returns false or while 
           loading: false,
           disabled: false,
           handleSubmit,
+          addMessage: (msg: { content: string }) => added.push(msg.content),
+          updateLayout: (value: { span: number; count: number }) =>
+            layoutUpdates.push(value),
           handleAbortFetch: noop,
           clearAll: noop
         })
@@ -159,7 +164,7 @@ test('MessageInput preserves the draft when handleSubmit returns false or while 
     assert.equal(submitted.length, 0);
     assert.equal(textarea.value, 'second draft');
 
-    // While loading (e.g. awaiting metadata refresh), Enter must not submit or clear the draft.
+    // While loading (e.g. awaiting metadata refresh), Enter, Add, and layout buttons must be disabled.
     acceptNext = true;
     await act(async () =>
       root.render(
@@ -167,6 +172,9 @@ test('MessageInput preserves the draft when handleSubmit returns false or while 
           loading: true,
           disabled: false,
           handleSubmit,
+          addMessage: (msg: { content: string }) => added.push(msg.content),
+          updateLayout: (value: { span: number; count: number }) =>
+            layoutUpdates.push(value),
           handleAbortFetch: noop,
           clearAll: noop
         })
@@ -177,7 +185,28 @@ test('MessageInput preserves the draft when handleSubmit returns false or while 
         new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
       );
     });
+    const buttonsWhileLoading = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button')
+    );
+    const addBtnWhileLoading = buttonsWhileLoading.find(
+      (btn) => btn.textContent?.trim() === 'common.button.add'
+    )!;
+    assert.equal(addBtnWhileLoading.disabled, true);
+    await act(async () => {
+      addBtnWhileLoading.click();
+    });
+    // All layout buttons in the toolbar must also be disabled while loading.
+    const layoutButtonsWhileLoading = buttonsWhileLoading.filter(
+      (btn) => btn !== addBtnWhileLoading && !btn.className.includes('primary')
+    );
+    for (const btn of layoutButtonsWhileLoading) {
+      await act(async () => {
+        btn.click();
+      });
+    }
     assert.equal(submitted.length, 0);
+    assert.equal(added.length, 0);
+    assert.equal(layoutUpdates.length, 0);
     assert.equal(textarea.value, 'second draft');
 
     // Once loading clears and handleSubmit accepts, submission succeeds and clears the draft.
@@ -187,6 +216,9 @@ test('MessageInput preserves the draft when handleSubmit returns false or while 
           loading: false,
           disabled: false,
           handleSubmit,
+          addMessage: (msg: { content: string }) => added.push(msg.content),
+          updateLayout: (value: { span: number; count: number }) =>
+            layoutUpdates.push(value),
           handleAbortFetch: noop,
           clearAll: noop
         })

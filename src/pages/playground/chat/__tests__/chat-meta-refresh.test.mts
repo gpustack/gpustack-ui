@@ -136,6 +136,7 @@ mock.module(
             type: 'button',
             'data-testid': 'send-btn',
             'data-loading': String(Boolean(props.loading)),
+            'data-add-disabled': String(Boolean(props.addDisabled)),
             disabled: props.disabled,
             onClick: () => {
               lastSubmitReturnValue = props.handleSubmit?.({
@@ -732,12 +733,14 @@ test('SingleChat exposes loading while refreshing metadata and rejects duplicate
         'button[data-testid="send-btn"]'
       )!;
       assert.equal(sendButton.dataset.loading, 'false');
+      assert.equal(sendButton.dataset.addDisabled, 'false');
 
       await act(async () => {
         sendButton.click();
       });
       assert.equal(lastSubmitReturnValue, true);
       assert.equal(sendButton.dataset.loading, 'true');
+      assert.equal(sendButton.dataset.addDisabled, 'true');
 
       // Duplicate submit while refresh is pending is synchronously rejected.
       await act(async () => {
@@ -753,6 +756,7 @@ test('SingleChat exposes loading while refreshing metadata and rejects duplicate
       });
 
       assert.equal(sendButton.dataset.loading, 'false');
+      assert.equal(sendButton.dataset.addDisabled, 'false');
       assert.equal(submittedPayloads.length, 1);
       assert.equal(submittedPayloads[0].parameters.max_tokens, 4096);
     } finally {
@@ -812,12 +816,16 @@ test('MultiCompare invalidates pending submit on panel model or layout change an
         sendButton.click();
       });
       assert.equal(sendButton.dataset.loading, 'true');
+      assert.equal(sendButton.dataset.addDisabled, 'true');
+      assert.equal(latestCompareContext.refreshing, true);
       assert.equal(pendingResolvers.length, 1);
 
       await act(async () => {
         latestCompareContext.invalidatePendingSubmit();
       });
       assert.equal(sendButton.dataset.loading, 'false');
+      assert.equal(sendButton.dataset.addDisabled, 'false');
+      assert.equal(latestCompareContext.refreshing, false);
 
       await act(async () => {
         pendingResolvers.shift()?.(updatedModels);

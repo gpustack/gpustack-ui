@@ -216,6 +216,9 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
       handleAbortFetch();
     };
     const handleLayoutChange = (value: { span: number; count: number }) => {
+      if (loading) {
+        return;
+      }
       updateLayout?.(value);
     };
 
@@ -233,7 +236,7 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
 
     const handleAddMessage = (e?: any) => {
       e?.preventDefault();
-      if (addDisabled) {
+      if (addDisabled || loading) {
         return;
       }
       addMessage?.({ ...message });
@@ -471,6 +474,7 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
                   >
                     <Button
                       key={option.icon}
+                      disabled={loading}
                       type="text"
                       icon={<IconFont type={option.icon}></IconFont>}
                       size="middle"
@@ -495,7 +499,7 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
                 <Button
                   type="default"
                   size="middle"
-                  disabled={addDisabled}
+                  disabled={addDisabled || loading}
                   onClick={handleAddMessage}
                 >
                   {intl.formatMessage({ id: 'common.button.add' })}

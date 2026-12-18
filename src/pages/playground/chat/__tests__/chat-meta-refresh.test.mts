@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import { act, forwardRef, createElement as h, useRef } from 'react';
+import { act, forwardRef, createElement as h, useContext, useRef } from 'react';
 
 const noop = () => {};
 const childrenOnly = ({ children }: any) => children;
@@ -17,6 +17,8 @@ const compareSubmitCalls: {
   latestModels: any;
 }[] = [];
 let compareMountedCount = 0;
+let lastSubmitReturnValue: any = undefined;
+let latestCompareContext: any = null;
 
 mock.module('ahooks', {
   namedExports: {
@@ -74,7 +76,12 @@ mock.module('@gpustack/core-ui', {
           typeof props.label === 'string' ? props.label : props.label?.text,
         'data-max': props.max ?? '',
         value: props.value ?? '',
-        onChange: (event: any) => props.onChange?.(Number(event.target.value))
+        onChange: (event: any) =>
+          props.onChange?.(
+            props.type === 'Slider'
+              ? Number(event.target.value) || 0
+              : Number(event.target.value)
+          )
       })
   }
 });
@@ -121,15 +128,35 @@ mock.module(
   {
     defaultExport: (props: any) =>
       h(
-        'button',
-        {
-          type: 'button',
-          'data-testid': 'send-btn',
-          disabled: props.disabled,
-          onClick: () =>
-            props.handleSubmit?.({ role: 'user', content: 'hello' })
-        },
-        'Send'
+        'div',
+        null,
+        h(
+          'button',
+          {
+            type: 'button',
+            'data-testid': 'send-btn',
+            'data-loading': String(Boolean(props.loading)),
+            disabled: props.disabled,
+            onClick: () => {
+              lastSubmitReturnValue = props.handleSubmit?.({
+                role: 'user',
+                content: 'hello'
+              });
+            }
+          },
+          'Send'
+        ),
+        props.updateLayout
+          ? h(
+              'button',
+              {
+                type: 'button',
+                'data-testid': 'layout-3-btn',
+                onClick: () => props.updateLayout({ span: 8, count: 3 })
+              },
+              '3 cols'
+            )
+          : null
       )
   }
 );
@@ -192,11 +219,15 @@ mock.module(
   }
 );
 
+const { default: CompareContext } =
+  await import('../../config/compare-context');
+
 mock.module(
   new URL('../../components/multiple-chat/active-models.tsx', import.meta.url)
     .href,
   {
     defaultExport: ({ modelSelections, setModelRefs }: any) => {
+      latestCompareContext = useContext(CompareContext);
       const mountedIdsRef = useRef<Set<symbol>>(new Set());
       return h(
         'div',
@@ -605,6 +636,252 @@ test('older in-flight refresh resolving after a newer refresh does not overwrite
 
       assert.equal(maxTokensInput.value, '4096');
       assert.equal(maxTokensInput.dataset.max, '8192');
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
+test('clearing Max Tokens via Slider (emitting 0) omits max_tokens and keeps it omitted after refresh', async () => {
+  modelQueryCount = 0;
+  submittedPayloads.length = 0;
+  let routeContextLen = 262144;
+
+  currentModelsResponse = async () => ({
+    data: [{ id: 'qa7213-manual', meta: { max_model_len: routeContextLen } }]
+  });
+
+  await withDom(async ({ dom, container }) => {
+    const { createRoot } = await import('react-dom/client');
+    const { default: Playground } = await import('../index');
+    const root = createRoot(container);
+
+    try {
+      await act(async () => root.render(h(Playground)));
+
+      const maxTokensInput = container.querySelector<HTMLInputElement>(
+        'input[aria-label="Max Tokens"]'
+      )!;
+      const sendButton = container.querySelector<HTMLButtonElement>(
+        'button[data-testid="send-btn"]'
+      )!;
+
+      assert.equal(maxTokensInput.value, '131072');
+
+      // Clearing the numeric field causes Slider to emit 0; ChatParamsConfig normalizes it to undefined.
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          dom.window.HTMLInputElement.prototype,
+          'value'
+        )?.set?.call(maxTokensInput, '');
+        maxTokensInput.dispatchEvent(
+          new dom.window.Event('input', { bubbles: true })
+        );
+      });
+
+      assert.equal(maxTokensInput.value, '');
+
+      // Route switches to a smaller context window before submit.
+      routeContextLen = 8192;
+      await act(async () => {
+        sendButton.click();
+      });
+
+      assert.equal(submittedPayloads.length, 1);
+      assert.equal(
+        Object.prototype.hasOwnProperty.call(
+          submittedPayloads[0].parameters,
+          'max_tokens'
+        ),
+        false
+      );
+      assert.equal(maxTokensInput.dataset.max, '8192');
+      assert.equal(maxTokensInput.value, '');
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
+test('SingleChat exposes loading while refreshing metadata and rejects duplicate submissions synchronously', async () => {
+  modelQueryCount = 0;
+  submittedPayloads.length = 0;
+  lastSubmitReturnValue = undefined;
+  let resolveRefresh: ((value: { data: any[] }) => void) | null = null;
+
+  currentModelsResponse = () => {
+    if (modelQueryCount === 1) {
+      return Promise.resolve({
+        data: [{ id: 'qa7213-manual', meta: { max_model_len: 262144 } }]
+      });
+    }
+    return new Promise((resolve) => {
+      resolveRefresh = resolve;
+    });
+  };
+
+  await withDom(async ({ container }) => {
+    const { createRoot } = await import('react-dom/client');
+    const { default: Playground } = await import('../index');
+    const root = createRoot(container);
+
+    try {
+      await act(async () => root.render(h(Playground)));
+
+      const sendButton = container.querySelector<HTMLButtonElement>(
+        'button[data-testid="send-btn"]'
+      )!;
+      assert.equal(sendButton.dataset.loading, 'false');
+
+      await act(async () => {
+        sendButton.click();
+      });
+      assert.equal(lastSubmitReturnValue, true);
+      assert.equal(sendButton.dataset.loading, 'true');
+
+      // Duplicate submit while refresh is pending is synchronously rejected.
+      await act(async () => {
+        sendButton.click();
+      });
+      assert.equal(lastSubmitReturnValue, false);
+      assert.equal(modelQueryCount, 2);
+
+      await act(async () => {
+        resolveRefresh?.({
+          data: [{ id: 'qa7213-manual', meta: { max_model_len: 8192 } }]
+        });
+      });
+
+      assert.equal(sendButton.dataset.loading, 'false');
+      assert.equal(submittedPayloads.length, 1);
+      assert.equal(submittedPayloads[0].parameters.max_tokens, 4096);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
+test('MultiCompare invalidates pending submit on panel model or layout change and preserves panels across temporary empty modelList', async () => {
+  compareSubmitCalls.length = 0;
+  compareMountedCount = 0;
+  latestCompareContext = null;
+
+  const initialModels = [
+    { value: 'route-a', label: 'route-a', meta: { max_model_len: 262144 } },
+    { value: 'route-b', label: 'route-b', meta: { max_model_len: 32768 } }
+  ];
+  const updatedModels = [
+    { value: 'route-a', label: 'route-a', meta: { max_model_len: 8192 } },
+    { value: 'route-b', label: 'route-b', meta: { max_model_len: 32768 } }
+  ];
+
+  const pendingResolvers: Array<(value: any) => void> = [];
+  const refreshModels = () =>
+    new Promise<any>((resolve) => {
+      pendingResolvers.push(resolve);
+    });
+
+  await withDom(async ({ container }) => {
+    const { createRoot } = await import('react-dom/client');
+    const { default: MultiCompare } =
+      await import('../../components/multiple-chat/index');
+    const root = createRoot(container);
+
+    try {
+      await act(async () =>
+        root.render(
+          h(MultiCompare, {
+            active: true,
+            loaded: true,
+            modelList: initialModels,
+            refreshModels
+          })
+        )
+      );
+      assert.equal(compareMountedCount, 2);
+
+      const sendButton = container.querySelector<HTMLButtonElement>(
+        'button[data-testid="send-btn"]'
+      )!;
+      const layoutButton = container.querySelector<HTMLButtonElement>(
+        'button[data-testid="layout-3-btn"]'
+      )!;
+
+      // 1. Switching a panel's model while refresh is in flight invalidates the pending submit.
+      await act(async () => {
+        sendButton.click();
+      });
+      assert.equal(sendButton.dataset.loading, 'true');
+      assert.equal(pendingResolvers.length, 1);
+
+      await act(async () => {
+        latestCompareContext.invalidatePendingSubmit();
+      });
+      assert.equal(sendButton.dataset.loading, 'false');
+
+      await act(async () => {
+        pendingResolvers.shift()?.(updatedModels);
+      });
+      assert.equal(compareSubmitCalls.length, 0);
+
+      // 2. Changing layout while refresh is in flight also invalidates the pending submit.
+      await act(async () => {
+        sendButton.click();
+      });
+      assert.equal(pendingResolvers.length, 1);
+
+      await act(async () => {
+        layoutButton.click();
+      });
+      await act(async () => {
+        pendingResolvers.shift()?.(updatedModels);
+      });
+      assert.equal(compareSubmitCalls.length, 0);
+
+      // 3. Temporarily empty modelList preserves mounted panels and disables submission.
+      const mountedBeforeEmpty = compareMountedCount;
+      await act(async () =>
+        root.render(
+          h(MultiCompare, {
+            active: true,
+            loaded: true,
+            modelList: [],
+            refreshModels
+          })
+        )
+      );
+      assert.equal(
+        container.querySelector('[data-testid="empty-models"]'),
+        null
+      );
+      assert.notEqual(
+        container.querySelector('[data-testid="active-models"]'),
+        null
+      );
+      assert.equal(compareMountedCount, mountedBeforeEmpty);
+      assert.equal(sendButton.disabled, true);
+
+      // 4. Models recover: mounted panels stay intact and submission works again.
+      await act(async () =>
+        root.render(
+          h(MultiCompare, {
+            active: true,
+            loaded: true,
+            modelList: updatedModels,
+            refreshModels
+          })
+        )
+      );
+      assert.equal(compareMountedCount, mountedBeforeEmpty);
+      assert.equal(sendButton.disabled, false);
+
+      await act(async () => {
+        sendButton.click();
+      });
+      await act(async () => {
+        pendingResolvers.shift()?.(updatedModels);
+      });
+      assert.equal(compareSubmitCalls.length, 3);
     } finally {
       await act(async () => root.unmount());
     }

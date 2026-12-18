@@ -53,9 +53,10 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   const [show, setShow] = useState(false);
   const [collapse, setCollapse] = useState(false);
   const scroller = useRef<any>(null);
-  const submittingRef = useRef(false);
+  const activeSubmitEpochRef = useRef<number | null>(null);
   const submitEpochRef = useRef(0);
   const mountedRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -63,6 +64,12 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
       mountedRef.current = false;
     };
   }, []);
+
+  const invalidatePendingSubmit = () => {
+    submitEpochRef.current += 1;
+    activeSubmitEpochRef.current = null;
+    setRefreshing(false);
+  };
 
   const {
     submitMessage,
@@ -137,18 +144,18 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   };
 
   const handleModelChange = (val: string) => {
-    submitEpochRef.current += 1;
+    invalidatePendingSubmit();
     handleOnModelChange(val);
     refreshModels?.();
   };
 
   const handleStop = () => {
-    submitEpochRef.current += 1;
+    invalidatePendingSubmit();
     handleStopConversation();
   };
 
   const handleClearMessages = () => {
-    submitEpochRef.current += 1;
+    invalidatePendingSubmit();
     handleClear();
   };
 
@@ -166,51 +173,74 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
     };
   };
 
-  const handleSendMessage = async (message: Omit<MessageItem, 'uid'>) => {
-    if (pendingToolCalls || submittingRef.current) {
-      return;
+  const handleSendMessage = (message: Omit<MessageItem, 'uid'>) => {
+    if (
+      pendingToolCalls ||
+      activeSubmitEpochRef.current === submitEpochRef.current
+    ) {
+      return false;
     }
     const currentMessage = generateValidMessage(message);
     const epoch = submitEpochRef.current;
-    submittingRef.current = true;
-    try {
-      const latestParameters = await resolveRequestParameters(epoch);
-      if (!latestParameters) {
-        return;
+    activeSubmitEpochRef.current = epoch;
+    setRefreshing(true);
+
+    void (async () => {
+      try {
+        const latestParameters = await resolveRequestParameters(epoch);
+        if (!latestParameters) {
+          return;
+        }
+        submitMessage({
+          system: systemMessage
+            ? { role: Roles.System, content: systemMessage }
+            : undefined,
+          current: currentMessage,
+          parameters: latestParameters
+        });
+      } finally {
+        if (activeSubmitEpochRef.current === epoch) {
+          activeSubmitEpochRef.current = null;
+          if (mountedRef.current) {
+            setRefreshing(false);
+          }
+        }
       }
-      submitMessage({
-        system: systemMessage
-          ? { role: Roles.System, content: systemMessage }
-          : undefined,
-        current: currentMessage,
-        parameters: latestParameters
-      });
-    } finally {
-      submittingRef.current = false;
-    }
+    })();
+
+    return true;
   };
 
-  const handleSubmitToolOutputs = async (outputs: ToolOutputSubmission[]) => {
-    if (submittingRef.current) {
+  const handleSubmitToolOutputs = (outputs: ToolOutputSubmission[]) => {
+    if (activeSubmitEpochRef.current === submitEpochRef.current) {
       return;
     }
     const epoch = submitEpochRef.current;
-    submittingRef.current = true;
-    try {
-      const latestParameters = await resolveRequestParameters(epoch);
-      if (!latestParameters) {
-        return;
+    activeSubmitEpochRef.current = epoch;
+    setRefreshing(true);
+
+    void (async () => {
+      try {
+        const latestParameters = await resolveRequestParameters(epoch);
+        if (!latestParameters) {
+          return;
+        }
+        submitToolOutputs({
+          outputs,
+          system: systemMessage
+            ? { role: Roles.System, content: systemMessage }
+            : undefined,
+          parameters: latestParameters
+        });
+      } finally {
+        if (activeSubmitEpochRef.current === epoch) {
+          activeSubmitEpochRef.current = null;
+          if (mountedRef.current) {
+            setRefreshing(false);
+          }
+        }
       }
-      submitToolOutputs({
-        outputs,
-        system: systemMessage
-          ? { role: Roles.System, content: systemMessage }
-          : undefined,
-        parameters: latestParameters
-      });
-    } finally {
-      submittingRef.current = false;
-    }
+    })();
   };
 
   const handleCloseViewCode = () => {
@@ -243,7 +273,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
                 setMessageList={setMessageList}
                 onSubmitToolOutputs={handleSubmitToolOutputs}
                 editable={true}
-                loading={loading}
+                loading={loading || refreshing}
                 actions={['upload', 'delete', 'copy', 'edit']}
               />
               {loading && (
@@ -267,7 +297,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             }}
             actions={['clear', 'layout', 'role', 'upload', 'add', 'paste']}
             defaultChecked={false}
-            loading={loading}
+            loading={loading || refreshing}
             disabled={!parameters.model || Boolean(pendingToolCalls)}
             addDisabled={Boolean(pendingToolCalls)}
             isEmpty={!messageList.length}

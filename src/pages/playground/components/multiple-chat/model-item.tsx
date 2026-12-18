@@ -66,6 +66,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     handleApplySystemChangeToAll,
     modelFullList,
     refreshModels,
+    invalidatePendingSubmit,
     actions
   } = useContext(CompareContext);
   const {
@@ -100,7 +101,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   });
   const [show, setShow] = useState(false);
   const scroller = useRef<any>(null);
-  const submittingToolOutputsRef = useRef(false);
+  const activeToolSubmitEpochRef = useRef<number | null>(null);
   const submitEpochRef = useRef(0);
   const mountedRef = useRef(false);
 
@@ -148,12 +149,14 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
 
   const abortFetch = () => {
     submitEpochRef.current += 1;
+    activeToolSubmitEpochRef.current = null;
     handleStopConversation();
     setLoadingStatus(instanceId, false);
   };
 
   const handleClearMessages = () => {
     submitEpochRef.current += 1;
+    activeToolSubmitEpochRef.current = null;
     handleClear();
   };
 
@@ -191,11 +194,11 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   };
 
   const handleSubmitToolOutputs = async (outputs: ToolOutputSubmission[]) => {
-    if (submittingToolOutputsRef.current) {
+    if (activeToolSubmitEpochRef.current === submitEpochRef.current) {
       return;
     }
     const epoch = submitEpochRef.current;
-    submittingToolOutputsRef.current = true;
+    activeToolSubmitEpochRef.current = epoch;
     try {
       const latestModels = refreshModels
         ? await refreshModels({ force: true })
@@ -215,7 +218,9 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
         }
       });
     } finally {
-      submittingToolOutputsRef.current = false;
+      if (activeToolSubmitEpochRef.current === epoch) {
+        activeToolSubmitEpochRef.current = null;
+      }
     }
   };
 
@@ -263,6 +268,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   };
 
   const onModelChange = (value: string) => {
+    invalidatePendingSubmit?.();
     handleOnModelChange(value);
     handleClearMessages();
     refreshModels?.();

@@ -47,6 +47,12 @@ export const ChatParamsConfig: ParamsSchema[] = [
         max: meta?.max_tokens || 16 * 1024
       };
     },
+    formItemAttrs: {
+      // core-ui Slider emits 0 when InputNumber is cleared; omit max_tokens instead of sending 0
+      normalize(value: number | null | undefined) {
+        return value && value > 0 ? value : undefined;
+      }
+    },
     rules: [
       {
         required: false

@@ -1,8 +1,8 @@
 import { useIntl } from '@umijs/max';
 import { Form, Input } from 'antd';
 import React from 'react';
-import { OverrideGroupMap } from '../../config';
-import { PDMode } from '../../config/types';
+import { OverrideGroupMap, RoleValueMap } from '../../config';
+import { PDMode, RoleSpec } from '../../config/types';
 import { resolvePDModeRouter } from '../../utils/pd-membership';
 import BackendParametersList from '../backend-parameters-list';
 import OverrideSection from './override-section';
@@ -33,12 +33,41 @@ interface RouterFormProps {
  * the one parameter list below, and a row left untouched is stripped again at
  * submit so the server goes on rendering it.
  */
+const selectRouterVersionOverrideKey = (
+  roles?: readonly Partial<
+    Pick<RoleSpec, 'name' | 'backend_version' | 'image_name'>
+  >[],
+  index?: number
+): string => {
+  // Align with `rolesFormToPayload`: engine roles drop per-role backend/image
+  // overrides on submit, so only the router role's version/image override
+  // affects the submitted router variant.
+  const routerRole =
+    (roles || []).find((role) => role?.name === RoleValueMap.Router) ??
+    (index !== undefined ? roles?.[index] : undefined);
+  return JSON.stringify([
+    routerRole?.backend_version ?? null,
+    routerRole?.image_name ?? null
+  ]);
+};
+
 const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
-  const backendVersion = Form.useWatch('backend_version', form);
-  const imageName = Form.useWatch('image_name', form);
-  const roles = Form.useWatch('roles', { form, preserve: true });
+  // Read the store synchronously on first render because `useWatch` hydrates
+  // after mount; without this fallback, an edit form on a <1.0.0 model would
+  // seed the default `sgl-router` flags once before switching to the variant.
+  const backendVersion =
+    Form.useWatch('backend_version', { form, preserve: true }) ??
+    form.getFieldValue('backend_version');
+  const imageName =
+    Form.useWatch('image_name', { form, preserve: true }) ??
+    form.getFieldValue('image_name');
+  const routerVersionOverrideKey =
+    Form.useWatch(
+      (values) => selectRouterVersionOverrideKey(values?.roles, index),
+      { form, preserve: true }
+    ) ?? selectRouterVersionOverrideKey(form.getFieldValue('roles'), index);
 
   // 🔴 `systemAssembled` is gone, and so is the rule it mirrored
   // (`is_managed_router`: the platform keeps assembling the router's
@@ -46,17 +75,26 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
   // own). With the engine group removed from every role, the payload nulls
   // `image_name` and `run_command` unconditionally — so that rule can only
   // ever answer "managed", and a branch on it is a branch with one side.
-  const router = React.useMemo(
-    () =>
-      resolvePDModeRouter(mode, {
-        backend_version: backendVersion,
-        image_name: imageName,
-        roles
-      }),
-    [mode, backendVersion, imageName, roles]
-  );
-  const connectionArgs = router?.connection_args || [];
-  const tunableArgs = router?.tunable_args || [];
+  const router = React.useMemo(() => {
+    const [routerBackendVersion, routerImageName] = JSON.parse(
+      routerVersionOverrideKey
+    ) as [string | null, string | null];
+    const roles =
+      routerBackendVersion != null || routerImageName != null
+        ? [
+            {
+              name: RoleValueMap.Router,
+              backend_version: routerBackendVersion,
+              image_name: routerImageName
+            }
+          ]
+        : undefined;
+    return resolvePDModeRouter(mode, {
+      backend_version: backendVersion,
+      image_name: imageName,
+      roles
+    });
+  }, [mode, backendVersion, imageName, routerVersionOverrideKey]);
 
   // 🔴 The connection flags are seeded into the role's own parameter list,
   // the same way a prefill's `--kv-transfer-config` is. They used to be a
@@ -74,8 +112,10 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
   // Seeded, not frozen: a row left untouched is stripped again at submit, so
   // `{{worker_ip}}` and `{{ports.prometheus}}` go on being rendered from
   // where the router actually lands.
-  const injectedRouterParams = React.useMemo(
-    () => [
+  const injectedRouterParams = React.useMemo(() => {
+    const connectionArgs = router?.connection_args || [];
+    const tunableArgs = router?.tunable_args || [];
+    return [
       ...flagLines(connectionArgs),
       // Only the ones with a declared default: a tunable with none has nothing
       // to show, and seeding a bare `--flag` would submit a valueless option
@@ -83,9 +123,8 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
       ...tunableArgs
         .filter((arg) => arg.default != null && arg.default !== '')
         .map((arg) => `${arg.flag} ${arg.default}`)
-    ],
-    [connectionArgs, tunableArgs]
-  );
+    ];
+  }, [router]);
 
   // Same contract as the prefill/decode side, including the no-early-return:
   // a mode with no router args has to take the previous mode's rows back out.

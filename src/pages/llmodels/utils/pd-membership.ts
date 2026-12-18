@@ -19,9 +19,17 @@ export interface PDRouterVersionContext {
 const RUNNER_IMAGE_VERSION_RE =
   /(?:^|\/)runner:[^:/\s]+-(?:vllm|voxbox|mindie|sglang)(\d+\.\d+(?:\.\d+)?)/i;
 
+const nonEmptyStr = (value?: string | null): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
+};
+
 const versionFromRunnerImage = (image?: string | null): string | undefined => {
-  if (!image) return undefined;
-  const match = image.trim().match(RUNNER_IMAGE_VERSION_RE);
+  const value = nonEmptyStr(image);
+  if (!value) return undefined;
+  const imageRef = value.split('@')[0];
+  const match = imageRef.match(RUNNER_IMAGE_VERSION_RE);
   return match?.[1];
 };
 
@@ -32,23 +40,34 @@ const resolvedBackendVersion = (
   const byName = new Map(
     (context.roles || []).map((role) => [role.name, role])
   );
-  const images = [
-    byName.get('router')?.image_name,
-    context.image_name,
-    byName.get('prefill')?.image_name,
-    byName.get('decode')?.image_name
-  ];
-  for (const image of images) {
-    const parsed = versionFromRunnerImage(image);
+  const routerRole = byName.get('router');
+  const routerImage = nonEmptyStr(routerRole?.image_name);
+  const modelImage = nonEmptyStr(context.image_name);
+  if (routerImage) {
+    const parsed = versionFromRunnerImage(routerImage);
+    if (parsed) return parsed;
+  } else if (modelImage) {
+    const parsed = versionFromRunnerImage(modelImage);
     if (parsed) return parsed;
   }
-  const versions = [
-    byName.get('router')?.backend_version,
-    context.backend_version,
-    byName.get('prefill')?.backend_version,
-    byName.get('decode')?.backend_version
-  ];
-  for (const version of versions) {
+
+  for (const candidate of [
+    routerRole?.backend_version,
+    context.backend_version
+  ]) {
+    const version = nonEmptyStr(candidate);
+    if (version) return version;
+  }
+
+  if (!routerImage && !modelImage) {
+    for (const name of ['prefill', 'decode'] as const) {
+      const parsed = versionFromRunnerImage(byName.get(name)?.image_name);
+      if (parsed) return parsed;
+    }
+  }
+
+  for (const name of ['prefill', 'decode'] as const) {
+    const version = nonEmptyStr(byName.get(name)?.backend_version);
     if (version) return version;
   }
   return undefined;
@@ -64,9 +83,11 @@ const normalizeVersion = (version: string): string => {
 const matchesVersionRange = (version: string, range: string): boolean => {
   const normalized = normalizeVersion(version);
   const parsed = valid(normalized) || coerce(normalized)?.version;
-  const normalizedRange = validRange(range.replace(/,/g, ' '));
+  const normalizedRange = validRange(range.replace(/,/g, ' '), {
+    includePrerelease: true
+  });
   if (!parsed || !normalizedRange) return false;
-  return satisfies(parsed, normalizedRange);
+  return satisfies(parsed, normalizedRange, { includePrerelease: true });
 };
 
 export const resolvePDModeRouter = (

@@ -227,8 +227,12 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   // `isGroupOn` in roles/transform), so both inherit this field, and the one
   // role that does own its engine — the router — runs a `vllm-router` image
   // whose version the recipe's engine range does not describe.
-  const backendVersion = Form.useWatch('backend_version', form);
-  const imageName = Form.useWatch('image_name', form);
+  const backendVersion =
+    Form.useWatch('backend_version', { form, preserve: true }) ??
+    form.getFieldValue('backend_version');
+  const imageName =
+    Form.useWatch('image_name', { form, preserve: true }) ??
+    form.getFieldValue('image_name');
   const mode = Form.useWatch(['disaggregation', 'mode'], form);
   const skipRecipeEligibility =
     Form.useWatch((values) => shouldSkipModelEvaluation(values.env), {
@@ -239,7 +243,9 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   // are owned elsewhere, this block only reflects them.
   // See the note in forms/roles/index.tsx: without `preserve` this reads only
   // registered fields, and `roles` is written straight into the store.
-  const roles = Form.useWatch('roles', { form, preserve: true });
+  const roles =
+    Form.useWatch('roles', { form, preserve: true }) ??
+    form.getFieldValue('roles');
   const membershipRoles = rolesFormToPayload(roles, form.getFieldsValue(true));
   const membershipNotice = membershipUpdateNotice(
     findMode(mode),

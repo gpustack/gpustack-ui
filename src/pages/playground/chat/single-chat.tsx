@@ -152,14 +152,14 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
     handleClear();
   };
 
-  const resolveRequestParameters = async () => {
-    let nextParameters = parameters;
-    if (refreshModels) {
-      const latestModels = await refreshModels({ force: true });
-      if (latestModels) {
-        nextParameters = syncModelMeta(latestModels);
-      }
+  const resolveRequestParameters = async (epoch: number) => {
+    const latestModels = refreshModels
+      ? await refreshModels({ force: true })
+      : null;
+    if (!mountedRef.current || epoch !== submitEpochRef.current) {
+      return null;
     }
+    const nextParameters = syncModelMeta(latestModels ?? undefined);
     return {
       ...nextParameters,
       ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
@@ -174,8 +174,8 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
     const epoch = submitEpochRef.current;
     submittingRef.current = true;
     try {
-      const latestParameters = await resolveRequestParameters();
-      if (!mountedRef.current || epoch !== submitEpochRef.current) {
+      const latestParameters = await resolveRequestParameters(epoch);
+      if (!latestParameters) {
         return;
       }
       submitMessage({
@@ -197,8 +197,8 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
     const epoch = submitEpochRef.current;
     submittingRef.current = true;
     try {
-      const latestParameters = await resolveRequestParameters();
-      if (!mountedRef.current || epoch !== submitEpochRef.current) {
+      const latestParameters = await resolveRequestParameters(epoch);
+      if (!latestParameters) {
         return;
       }
       submitToolOutputs({

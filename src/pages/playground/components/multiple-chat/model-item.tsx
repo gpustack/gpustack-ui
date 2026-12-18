@@ -176,9 +176,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
       return;
     }
     const currentMsg = generateValidMessage(currentMessage);
-    const nextParameters = latestModels
-      ? syncModelMeta(latestModels)
-      : parameters;
+    const nextParameters = syncModelMeta(latestModels ?? undefined);
 
     submitMessage({
       system: systemMessage
@@ -199,16 +197,13 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     const epoch = submitEpochRef.current;
     submittingToolOutputsRef.current = true;
     try {
-      let nextParameters = parameters;
-      if (refreshModels) {
-        const latestModels = await refreshModels({ force: true });
-        if (latestModels) {
-          nextParameters = syncModelMeta(latestModels);
-        }
-      }
+      const latestModels = refreshModels
+        ? await refreshModels({ force: true })
+        : null;
       if (!mountedRef.current || epoch !== submitEpochRef.current) {
         return;
       }
+      const nextParameters = syncModelMeta(latestModels ?? undefined);
       submitToolOutputs({
         outputs,
         system: systemMessage

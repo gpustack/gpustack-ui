@@ -55,7 +55,7 @@ pnpm test src/pages/llmodels
 pnpm test src/pages/llmodels/forms/__tests__/pd-backend-change.test.mts
 ```
 
-Tests named `*.test.ts`, `*.test.tsx`, `*.test.mts`, or `*.test.mjs` under `src/` and `scripts/` are discovered automatically. Adding a test does not require changing `package.json`. PR CI runs the full suite with the same `pnpm test` command after the build, regardless of which modules changed.
+Tests named `*.test.ts`, `*.test.tsx`, `*.test.mts`, or `*.test.mjs` under `src/` and `scripts/` are discovered automatically. Adding a test does not require changing `package.json`. PR CI runs the full suite across three parallel jobs alongside the build, regardless of which modules changed. To reproduce the first shard locally, run `pnpm test -- --test-shard=1/3`. Each shard selects files from both the standard and ESM groups.
 
 UI interaction tests in this suite use React and JSDOM, with mocked dependencies and APIs. They run inside Node.js without starting a browser, frontend server, or live backend.
 

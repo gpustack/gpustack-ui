@@ -38,6 +38,7 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
   const form = Form.useFormInstance();
   const backendVersion = Form.useWatch('backend_version', form);
   const imageName = Form.useWatch('image_name', form);
+  const roles = Form.useWatch('roles', { form, preserve: true });
 
   // 🔴 `systemAssembled` is gone, and so is the rule it mirrored
   // (`is_managed_router`: the platform keeps assembling the router's
@@ -49,9 +50,10 @@ const RouterForm: React.FC<RouterFormProps> = ({ index, mode }) => {
     () =>
       resolvePDModeRouter(mode, {
         backend_version: backendVersion,
-        image_name: imageName
+        image_name: imageName,
+        roles
       }),
-    [mode, backendVersion, imageName]
+    [mode, backendVersion, imageName, roles]
   );
   const connectionArgs = router?.connection_args || [];
   const tunableArgs = router?.tunable_args || [];

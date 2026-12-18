@@ -519,7 +519,7 @@ export default {
   'benchmark.detail.instanceName': 'Имя экземпляра',
   'benchmark.detail.members.title': 'Участники',
   'benchmark.detail.members.role': 'Роль',
-  'benchmark.detail.members.injected': 'Внедрённые параметры',
+  'benchmark.detail.members.autoInjected': 'Внедрено автоматически',
   'benchmark.detail.members.endpoint': 'Точка входа',
   'benchmark.detail.configure': 'Конфигурация',
   'benchmark.detail.config.deployment': 'Развёртывание',

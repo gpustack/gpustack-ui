@@ -5,6 +5,49 @@ import { Flex, Table } from 'antd';
 import React from 'react';
 import { useDetailContext } from '../../config/detail-context';
 
+const envEntries = (env?: Record<string, string> | null): string[] =>
+  Object.entries(env || {}).map(([key, value]) => `${key}=${value}`);
+
+// A member's launch setting in two parts: what the user configured and what
+// GPUStack added on top. Labelled only when both are present, so a member with
+// one kind reads as a plain list.
+const LaunchConfig: React.FC<{
+  configured: string[];
+  injected: string[];
+  render: (item: string) => React.ReactNode;
+}> = ({ configured, injected, render }) => {
+  const intl = useIntl();
+  if (!configured.length && !injected.length) {
+    return '-';
+  }
+  const labelled = configured.length > 0 && injected.length > 0;
+  const group = (labelId: string, items: string[]) =>
+    items.length > 0 && (
+      <Flex vertical gap={4}>
+        {labelled && (
+          <span style={{ color: 'var(--ant-color-text-tertiary)' }}>
+            {intl.formatMessage({ id: labelId })}
+          </span>
+        )}
+        <Flex gap={'4px 8px'} wrap="wrap">
+          {items.map((item, index) => (
+            // A flag can repeat on one command line, so the text alone is
+            // not a unique key.
+            <React.Fragment key={`${item}-${index}`}>
+              {render(item)}
+            </React.Fragment>
+          ))}
+        </Flex>
+      </Flex>
+    );
+  return (
+    <Flex vertical gap={8}>
+      {group('models.instance.params.configured', configured)}
+      {group('benchmark.detail.members.autoInjected', injected)}
+    </Flex>
+  );
+};
+
 // What differs BETWEEN the members of one deployment.
 //
 // The card above this one describes the deployment as a whole, reading one
@@ -12,13 +55,13 @@ import { useDetailContext } from '../../config/detail-context';
 // group genuinely shares.
 //
 // It is wrong for everything in this table. Role, placement, the version the
-// engine actually reported, the parameters the server injected and the
-// environment each member ran with are per member — and on a disaggregated
-// group they are exactly what a reader is looking for, because prefill and
-// decode are configured differently on purpose (`env` and
-// `backend_parameters` are overridable per role for that reason; on Ascend
-// 910B2 they differ down to `HCCL_CONNECT_TIMEOUT`). Reading them off one
-// member would state one role's configuration as the whole deployment's.
+// engine actually reported, the parameters and the environment each member
+// ran with are per member — and on a disaggregated group they are exactly
+// what a reader is looking for, because prefill and decode are configured
+// differently on purpose (`env` and `backend_parameters` are overridable per
+// role for that reason; on Ascend 910B2 they differ down to
+// `HCCL_CONNECT_TIMEOUT`). Reading them off one member would state one role's
+// configuration as the whole deployment's.
 //
 // Hidden for a single-member deployment: one row restating the card above it is
 // noise.
@@ -103,45 +146,37 @@ const DeploymentMembers: React.FC = () => {
       }
     },
     {
-      // The parameters the server added on top of the model's own — the PD
-      // wiring (which role, which peer, which transfer channel) lives here, so
-      // this column is where prefill and decode visibly diverge.
-      title: intl.formatMessage({ id: 'benchmark.detail.members.injected' }),
-      dataIndex: 'injected_backend_parameters',
-      width: 320,
-      render: (params: string[]) =>
-        params?.length ? (
-          <Flex gap={'4px 8px'} wrap="wrap">
-            {params.map((param: string) => (
-              <span key={param}>{param}</span>
-            ))}
-          </Flex>
-        ) : (
-          '-'
-        )
+      // What the member's engine was started with: its own parameters (the
+      // deployment's, or its role's override — a router replaces them with
+      // its recipe's) and the ones the server added for PD wiring.
+      title: intl.formatMessage({ id: 'models.form.backend_parameters' }),
+      dataIndex: 'backend_parameters',
+      width: 360,
+      render: (params: string[], record: any) => (
+        <LaunchConfig
+          configured={params || []}
+          injected={record.injected_backend_parameters || []}
+          render={(param) => <span>{param}</span>}
+        />
+      )
     },
     {
-      // Per-role overrides land here, and on a PD group they are where prefill
-      // and decode actually diverge — measured on Ascend 910B2 they differ down
-      // to `HCCL_CONNECT_TIMEOUT` (120 vs 1200). The status this replaced was
-      // the one column that said nothing about the configuration: every member
-      // of a finished run is `running`, and a member that was not would have
-      // failed the run rather than shown up here with a different word.
+      // Per-role overrides land in `env`, and on a PD group they are where
+      // prefill and decode actually diverge — measured on Ascend 910B2 they
+      // differ down to `HCCL_CONNECT_TIMEOUT` (120 vs 1200). `injected_env` is
+      // what GPUStack set on top (NIXL side channel, UCX devices, backend
+      // defaults), so the two together are the environment the member ran
+      // with. Credential values arrive masked.
       title: intl.formatMessage({ id: 'models.form.env' }),
       dataIndex: 'env',
-      width: 320,
-      render: (env: Record<string, string>) => {
-        const entries = Object.entries(env || {});
-        return entries.length ? (
-          <Flex gap={'4px 8px'} wrap="wrap">
-            {entries.map(([key, value]) => (
-              <ThemeTag key={key}>{`${key}=${value}`}</ThemeTag>
-            ))}
-          </Flex>
-        ) : (
-          '-'
-        );
-      }
+      width: 360,
+      render: (env: Record<string, string>, record: any) => (
+        <LaunchConfig
+          configured={envEntries(env)}
+          injected={envEntries(record.injected_env)}
+          render={(entry) => <ThemeTag>{entry}</ThemeTag>}
+        />
+      )
     }
   ];
 

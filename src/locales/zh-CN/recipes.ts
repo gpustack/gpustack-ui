@@ -32,6 +32,13 @@ export default {
   'models.recipe.hardware': '硬件',
   'models.recipe.checkpoint': '版本',
   'models.recipe.strategy': '策略',
+  'models.recipe.parallel.single': '单卡',
+  'models.recipe.parallel.tensor': '张量并行',
+  'models.recipe.parallel.pipeline': '流水线并行',
+  'models.recipe.parallel.data': '数据并行',
+  'models.recipe.parallel.prefillContext': '预填充上下文并行',
+  'models.recipe.parallel.dataAttention': '注意力数据并行',
+  'models.recipe.parallel.expert': '专家并行',
   'models.recipe.advanced': '高级',
   'models.recipe.advanced.tips': '性能调优',
   'models.recipe.advanced.batchedTokens':

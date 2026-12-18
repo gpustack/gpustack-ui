@@ -26,6 +26,8 @@ import { routerCommandSource } from '../../utils/pd-router-command';
 import BackendParametersList from '../backend-parameters-list';
 import { findBackendOption } from '../find-backend-option';
 import RouterCommandHelp from '../router-command-help';
+import { RoleVolumeMounts, RoleVolumeMountsMode } from '../volume-mounts-list';
+import { isRouterIsolatedForVolumeMounts } from '../volume-mounts-utils';
 import LaunchCommandPreview from './launch-command-preview';
 import OverrideSection from './override-section';
 import {
@@ -192,6 +194,35 @@ const RouterForm: React.FC<RouterFormProps> = ({
         : (resolved?.backend ?? concreteRouterTypes[0] ?? routerTypes[0]);
   const isMotorRouter = effectiveRouter === mindieMotorBackend;
   const runCommandRequired = isCustomTransport && !isMotorRouter;
+  const routerMountsConfirmedIsolated = isRouterIsolatedForVolumeMounts({
+    isCustomTransport,
+    isCustomImage,
+    effectiveRouter,
+    imageSource: resolved?.image_source
+  });
+  const showRouterVolumeMounts =
+    !routerMountsConfirmedIsolated &&
+    (isCustomTransport ||
+      isCustomImage ||
+      resolved?.image_source === 'engine' ||
+      Boolean(role?.volume_mounts_override) ||
+      role?.volume_mounts != null);
+
+  React.useEffect(() => {
+    if (
+      routerMountsConfirmedIsolated &&
+      (role?.volume_mounts_override || role?.volume_mounts != null)
+    ) {
+      form.setFieldValue(path('volume_mounts_override'), false);
+      form.setFieldValue(path('volume_mounts'), null);
+    }
+  }, [
+    routerMountsConfirmedIsolated,
+    role?.volume_mounts_override,
+    role?.volume_mounts,
+    form,
+    index
+  ]);
 
   const formatRouterLabel = (name: string) => {
     if (name === backendOptionsMap.custom) {
@@ -612,7 +643,21 @@ const RouterForm: React.FC<RouterFormProps> = ({
                   }
                 />
               )
-            }
+            },
+            ...(showRouterVolumeMounts
+              ? [
+                  {
+                    title: intl.formatMessage({
+                      id: 'models.form.volumeMounts'
+                    }),
+                    description: intl.formatMessage({
+                      id: 'models.form.volumeMounts.role.tips'
+                    }),
+                    titleExtra: <RoleVolumeMountsMode index={index} />,
+                    footer: <RoleVolumeMounts index={index} />
+                  }
+                ]
+              : [])
           ]}
         ></SystemManaged>
         <LaunchCommandPreview tokens={resolved?.launch_preview} />

@@ -3,6 +3,7 @@ import { useIntl } from '@umijs/max';
 import { Col, Descriptions, Flex, Row, Typography } from 'antd';
 import dayjs from 'dayjs';
 import PDPlanArtifacts from '../../components/pd/plan-artifacts';
+import { formatVolumeMountSummary } from '../../forms/volume-mounts-utils';
 import DeploymentCacheSummary from '../components/deployment-cache-summary';
 import { AccessPolicyField } from '../components/route-summary-fields';
 import { useDetail } from '../config/context';
@@ -132,6 +133,27 @@ const ConfigurationTab = ({
                 key: 'lora',
                 label: intl.formatMessage({ id: 'models.form.lora.label' }),
                 children: <LoraListValue loraList={data.lora_list} />
+              }
+            ]
+          : []),
+        ...(data.volume_mounts?.length
+          ? [
+              {
+                key: 'volumeMounts',
+                label: intl.formatMessage({ id: 'models.form.volumeMounts' }),
+                children: (
+                  <Flex vertical gap={4} align="flex-end">
+                    {data.volume_mounts.map((mount, idx) => (
+                      <Typography.Text
+                        key={`${mount.mount_path}-${idx}`}
+                        code
+                        style={{ fontSize: 'var(--font-size-code)' }}
+                      >
+                        {formatVolumeMountSummary(mount)}
+                      </Typography.Text>
+                    ))}
+                  </Flex>
+                )
               }
             ]
           : []),

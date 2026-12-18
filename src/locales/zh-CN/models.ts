@@ -1086,5 +1086,38 @@ export default {
     '补建成员后，GPUStack 会重建 Router；期间服务可能短暂不可用，正在处理的请求可能中断。',
   'models.pd.instance.delete.manual':
     'GPUStack 会补建成员。请同步更新你维护的 Router 的成员地址和 bootstrap 信息，必要时重启 Router。',
-  'models.pd.membership.updating': '正在加载 Router 成员'
+  'models.pd.membership.updating': '正在加载 Router 成员',
+  'models.form.volumeMounts': '卷挂载',
+  'models.form.volumeMounts.tips.k8s':
+    'Kubernetes PVC 挂载需引用工作负载命名空间下已存在的 PVC。',
+  'models.form.volumeMounts.add': '添加卷挂载',
+  'models.form.volumeMounts.type': '挂载类型',
+  'models.form.volumeMounts.type.hostPath': '宿主机路径',
+  'models.form.volumeMounts.type.pvc': 'Kubernetes PVC',
+  'models.form.volumeMounts.hostPath': '宿主机路径',
+  'models.form.volumeMounts.hostPath.rootNotAllowed':
+    '不能将根目录 / 作为宿主机挂载路径',
+  'models.form.volumeMounts.claimName': 'PVC 名称',
+  'models.form.volumeMounts.claimName.invalid':
+    'PVC 名称必须符合 DNS-1123 规范',
+  'models.form.volumeMounts.subPath': '子路径',
+  'models.form.volumeMounts.subPath.invalid':
+    '子路径必须为相对路径且不能包含 ..',
+  'models.form.volumeMounts.mountPath': '容器挂载路径',
+  'models.form.volumeMounts.mountPath.duplicate': '容器挂载路径不能重复',
+  'models.form.volumeMounts.mountPath.reserved':
+    '容器挂载路径与系统保留目录冲突',
+  'models.form.volumeMounts.path.absolute': '路径必须是以 / 开头的绝对路径',
+  'models.form.volumeMounts.path.traversal': '路径不能包含上级目录引用（..）',
+  'models.form.volumeMounts.pvc.k8sOnly': '仅 Kubernetes 集群支持挂载 PVC',
+  'models.form.volumeMounts.readOnly': '只读挂载',
+  'models.form.volumeMounts.role.tips':
+    '默认继承部署级卷挂载，也可为该角色单独覆盖挂载列表。',
+  'models.form.volumeMounts.role.inherit': '继承',
+  'models.form.volumeMounts.role.override': '覆盖',
+  'models.form.volumeMounts.role.overrideEmpty': '已覆盖为空',
+  'models.form.volumeMounts.role.inheritingCount':
+    '当前继承部署级的 {count} 项卷挂载。',
+  'models.form.volumeMounts.role.inheritingNone':
+    '当前继承部署级卷挂载（暂未配置）。'
 };

@@ -39,6 +39,9 @@ export const useInitLLmMeta = (
   const [paramsConfig, setParamsConfig] =
     useState<ParamsSchema[]>(defaultParamsConfig);
   const initializedRef = useRef(false);
+  const hasMaxTokensField = defaultParamsConfig.some(
+    (item) => item.name === 'max_tokens'
+  );
 
   const getMaxTokens = (meta: any) => {
     const { max_model_len, n_ctx, n_slot, max_total_tokens } = meta || {};
@@ -82,7 +85,8 @@ export const useInitLLmMeta = (
           'max_total_tokens'
         ]),
         seed: obj.seed === -1 ? null : obj.seed,
-        max_tokens: tokensRes.defaultFormValue
+        // The context window bounds the chat slider but gives no output limit.
+        max_tokens: hasMaxTokensField ? undefined : tokensRes.defaultFormValue
       }),
       meta: {
         ...obj,
@@ -110,10 +114,6 @@ export const useInitLLmMeta = (
     });
 
     // update max_tokens in paramsConfig when model change, because max_tokens value depend on model meta
-    const hasMaxTokensField = defaultParamsConfig.some(
-      (item) => item.name === 'max_tokens'
-    );
-
     if (!hasMaxTokensField) {
       const config = defaultParamsConfig.map((item) => {
         return {
@@ -136,8 +136,14 @@ export const useInitLLmMeta = (
         return;
       }
 
-      // a cleared optional param (e.g. reasoning_effort) is left out of the request
-      setParams(_.omitBy(allValues, _.isUndefined));
+      // Compare needs the cleared key to reset other panels on Apply to all.
+      // JSON serialization still omits an undefined max_tokens.
+      setParams(
+        _.omitBy(
+          allValues,
+          (value, key) => key !== 'max_tokens' && _.isUndefined(value)
+        )
+      );
       setFormValues(allValues);
     }
   );

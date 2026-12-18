@@ -38,9 +38,20 @@ export const ChatParamsConfig: ParamsSchema[] = [
       isLocalized: true
     },
     attrs: {
+      min: 1,
       step: 1,
       labelWidth: 314,
       inputnumber: true
+    },
+    formItemAttrs: {
+      // The slider's number input emits zero when cleared.
+      normalize(value: number | null | undefined) {
+        return value || undefined;
+      },
+      // Keep both controls empty when switching away from a manual limit.
+      getValueProps(value: number | undefined) {
+        return { value: value ?? null };
+      }
     },
     initAttrs: (meta: any) => {
       return {

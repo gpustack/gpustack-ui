@@ -1,6 +1,7 @@
 import { Spin } from 'antd';
 import React, {
   forwardRef,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -27,15 +28,35 @@ import { ChatParamsConfig } from './params-config';
 interface MessageProps {
   modelList: Global.BaseOption<string>[];
   loaded?: boolean;
+  refreshModels?: (options?: {
+    force?: boolean;
+  }) => Promise<Global.BaseOption<string>[] | null>;
   ref?: any;
 }
 
 const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
-  const { modelList } = props;
+  const { modelList, refreshModels } = props;
   const [systemMessage, setSystemMessage] = useState('');
   const [show, setShow] = useState(false);
   const [collapse, setCollapse] = useState(false);
   const scroller = useRef<any>(null);
+  const activeSubmitEpochRef = useRef<number | null>(null);
+  const submitEpochRef = useRef(0);
+  const mountedRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const invalidatePendingSubmit = () => {
+    submitEpochRef.current += 1;
+    activeSubmitEpochRef.current = null;
+    setRefreshing(false);
+  };
 
   const {
     submitMessage,
@@ -50,6 +71,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   const {
     handleOnValuesChange,
     handleOnModelChange,
+    syncModelMeta,
     formRef,
     setParams,
     paramsConfig,
@@ -98,15 +120,61 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
     return message;
   };
 
-  const handleSendMessage = async (message: Omit<MessageItem, 'uid'>) => {
+  const handleModelChange = (val: string) => {
+    if (refreshing) {
+      return;
+    }
+    invalidatePendingSubmit();
+    handleOnModelChange(val);
+    refreshModels?.();
+  };
+
+  const handleStop = () => {
+    invalidatePendingSubmit();
+    handleStopConversation();
+  };
+
+  const handleClearMessages = () => {
+    invalidatePendingSubmit();
+    handleClear();
+  };
+
+  const handleSendMessage = (message: Omit<MessageItem, 'uid'>) => {
+    if (activeSubmitEpochRef.current === submitEpochRef.current) {
+      return false;
+    }
     const currentMessage = generateValidMessage(message);
-    submitMessage({
-      system: systemMessage
-        ? { role: Roles.System, content: systemMessage }
-        : undefined,
-      current: currentMessage,
-      parameters
-    });
+    const epoch = submitEpochRef.current;
+    activeSubmitEpochRef.current = epoch;
+    setRefreshing(true);
+
+    void (async () => {
+      try {
+        const latestModels = refreshModels
+          ? await refreshModels({ force: true })
+          : null;
+        if (!mountedRef.current || epoch !== submitEpochRef.current) {
+          return;
+        }
+        const nextParameters = syncModelMeta(latestModels ?? undefined);
+        submitMessage({
+          system: systemMessage
+            ? { role: Roles.System, content: systemMessage }
+            : undefined,
+          current: currentMessage,
+          parameters: nextParameters
+        });
+      } finally {
+        if (activeSubmitEpochRef.current === epoch) {
+          activeSubmitEpochRef.current = null;
+          if (mountedRef.current) {
+            setRefreshing(false);
+          }
+        }
+      }
+    })();
+
+    return true;
   };
 
   const handleCloseViewCode = () => {
@@ -162,13 +230,14 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             }}
             actions={['clear', 'layout', 'role', 'upload', 'add', 'paste']}
             defaultChecked={false}
-            loading={loading}
+            loading={loading || refreshing}
             disabled={!parameters.model}
+            addDisabled={refreshing}
             isEmpty={!messageList.length}
             handleSubmit={handleSendMessage}
             addMessage={handleAddNewMessage}
-            handleAbortFetch={handleStopConversation}
-            clearAll={handleClear}
+            handleAbortFetch={handleStop}
+            clearAll={handleClearMessages}
           />
         </div>
       </div>
@@ -176,8 +245,9 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
         <DataForm
           ref={formRef}
           meta={modelMeta}
+          modelDisabled={refreshing}
           onValuesChange={handleOnValuesChange}
-          onModelChange={handleOnModelChange}
+          onModelChange={handleModelChange}
           paramsConfig={paramsConfig}
           initialValues={llmInitialValues}
           modelList={modelList}

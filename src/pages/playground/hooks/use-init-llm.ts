@@ -33,12 +33,50 @@ export const useInitLLmMeta = (
   const formRef = useRef<any>(null);
   const [searchParams] = useSearchParams();
   const [modelMeta, setModelMeta] = useState<any>({});
-  const [parameters, setParams] = useState<any>({
+  const [parameters, setParamsState] = useState<any>({
     model: ''
   });
   const [paramsConfig, setParamsConfig] =
     useState<ParamsSchema[]>(defaultParamsConfig);
   const initializedRef = useRef(false);
+  const parametersRef = useRef<any>({
+    model: ''
+  });
+  const modelMetaRef = useRef<any>({});
+  const lastDefaultMaxTokensRef = useRef<number | undefined>(undefined);
+  const maxTokensCustomizedRef = useRef(false);
+
+  const setParams = useMemoizedFn((next: any) => {
+    if (typeof next === 'function') {
+      const resolved = next(parametersRef.current);
+      parametersRef.current = resolved;
+      setParamsState(resolved);
+      return;
+    }
+    parametersRef.current = next;
+    setParamsState(next);
+  });
+
+  const updateMaxTokensConfig = (maxTokens: number) => {
+    const hasMaxTokensField = defaultParamsConfig.some(
+      (item) => item.name === 'max_tokens'
+    );
+
+    if (hasMaxTokensField) {
+      const config = defaultParamsConfig.map((item) => {
+        return {
+          ...item,
+          attrs:
+            item.name === 'max_tokens'
+              ? { ...item.attrs, max: maxTokens }
+              : {
+                  ...item.attrs
+                }
+        };
+      });
+      setParamsConfig(config);
+    }
+  };
 
   const getMaxTokens = (meta: any) => {
     const { max_model_len, n_ctx, n_slot, max_total_tokens } = meta || {};
@@ -97,43 +135,90 @@ export const useInitLLmMeta = (
 
   const handleOnModelChange = useMemoizedFn((val: string) => {
     if (!val) return;
-    const model = modelList.find((item) => item.value === val);
-    const { form: initialData, meta } = extractLLMMeta(model?.meta);
+    const selectedModel = modelList.find((item) => item.value === val);
+    const { form: initialData, meta } = extractLLMMeta(selectedModel?.meta);
+    const nextParams = {
+      ...initialData,
+      model: val
+    };
+    modelMetaRef.current = meta;
+    lastDefaultMaxTokensRef.current = initialData.max_tokens;
+    maxTokensCustomizedRef.current = false;
     setModelMeta(meta);
-    setFormValues({
-      ...initialData,
-      model: val
-    });
-    setParams({
-      ...initialData,
-      model: val
-    });
-
-    // update max_tokens in paramsConfig when model change, because max_tokens value depend on model meta
-    const hasMaxTokensField = defaultParamsConfig.some(
-      (item) => item.name === 'max_tokens'
-    );
-
-    if (!hasMaxTokensField) {
-      const config = defaultParamsConfig.map((item) => {
-        return {
-          ...item,
-          attrs:
-            item.name === 'max_tokens'
-              ? { ...item.attrs, max: meta.max_tokens }
-              : {
-                  ...item.attrs
-                }
-        };
-      });
-      setParamsConfig(config);
-    }
+    setFormValues(nextParams);
+    setParams(nextParams);
+    updateMaxTokensConfig(meta.max_tokens);
   });
+
+  const syncModelMeta = useMemoizedFn(
+    (sourceList: Global.BaseOption<string>[] = modelList) => {
+      const currentParams = parametersRef.current;
+      const currentModel = currentParams?.model;
+      if (!currentModel || !sourceList.length) {
+        return currentParams;
+      }
+
+      const matched = sourceList.find((item) => item.value === currentModel);
+      if (!matched) {
+        return currentParams;
+      }
+
+      const { form: initialData, meta } = extractLLMMeta(matched.meta);
+      const prevMaxTokens = modelMetaRef.current?.max_tokens;
+      const prevDefaultMaxTokens = lastDefaultMaxTokensRef.current;
+      const nextMaxTokens = meta.max_tokens;
+      const nextDefaultMaxTokens = initialData.max_tokens;
+
+      const metaChanged =
+        nextMaxTokens !== prevMaxTokens ||
+        nextDefaultMaxTokens !== prevDefaultMaxTokens;
+      const currentMaxTokens = currentParams.max_tokens;
+      const exceedsContextWindow =
+        typeof currentMaxTokens === 'number' &&
+        currentMaxTokens >= nextMaxTokens;
+
+      if (!metaChanged && !exceedsContextWindow) {
+        return currentParams;
+      }
+
+      if (metaChanged) {
+        modelMetaRef.current = meta;
+        setModelMeta(meta);
+        updateMaxTokensConfig(nextMaxTokens);
+        lastDefaultMaxTokensRef.current = nextDefaultMaxTokens;
+      }
+
+      const isUntouchedDefault =
+        metaChanged &&
+        !maxTokensCustomizedRef.current &&
+        currentMaxTokens === prevDefaultMaxTokens;
+
+      if (
+        typeof currentMaxTokens === 'number' &&
+        (isUntouchedDefault || exceedsContextWindow)
+      ) {
+        maxTokensCustomizedRef.current = false;
+        const nextParams = {
+          ...currentParams,
+          max_tokens: nextDefaultMaxTokens
+        };
+        setParams(nextParams);
+        setFormValues({ max_tokens: nextDefaultMaxTokens });
+        return nextParams;
+      }
+
+      return currentParams;
+    }
+  );
 
   const handleOnValuesChange = useMemoizedFn(
     (changeValues: Record<string, any>, allValues: Record<string, any>) => {
       if (changeValues.model) {
         return;
+      }
+
+      if (_.has(changeValues, 'max_tokens')) {
+        maxTokensCustomizedRef.current = true;
       }
 
       // a cleared optional param (e.g. reasoning_effort) is left out of the request
@@ -143,25 +228,31 @@ export const useInitLLmMeta = (
   );
 
   useEffect(() => {
-    if (initializedRef.current || !modelList.length) {
+    if (!modelList.length) {
       return;
     }
-    let defaultModel = model;
-    if (isChat) {
-      defaultModel =
-        searchParams.get('model') || model || modelList?.[0]?.value;
+    if (!initializedRef.current) {
+      let defaultModel = model;
+      if (isChat) {
+        defaultModel =
+          searchParams.get('model') || model || modelList?.[0]?.value;
+      }
+
+      if (defaultModel) {
+        handleOnModelChange(defaultModel);
+        initializedRef.current = true;
+      }
+      return;
     }
 
-    if (defaultModel && modelList.length && !initializedRef.current) {
-      handleOnModelChange(defaultModel);
-      initializedRef.current = true;
-    }
+    syncModelMeta(modelList);
   }, [modelList, isChat, model]);
 
   return {
     extractLLMMeta,
     handleOnModelChange,
     handleOnValuesChange,
+    syncModelMeta,
     setModelMeta,
     setParams,
     setParamsConfig,

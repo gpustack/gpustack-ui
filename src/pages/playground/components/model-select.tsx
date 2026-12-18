@@ -9,7 +9,7 @@ const ModelSelect: React.FC<{
   showModelSelector?: boolean;
 }> = ({ title, showModelSelector = true }) => {
   const intl = useIntl();
-  const { onModelChange, modelList } = useFormContext();
+  const { onModelChange, modelList, modelDisabled } = useFormContext();
   return (
     <>
       <h3 className="m-b-20  font-size-14 line-24 font-500">
@@ -36,6 +36,7 @@ const ModelSelect: React.FC<{
         >
           <SealSelect
             required
+            disabled={modelDisabled}
             description={intl.formatMessage({
               id: 'playground.model.noavailable.tips2'
             })}

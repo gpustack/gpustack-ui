@@ -372,23 +372,26 @@ test('sending a chat message refreshes stale route metadata before submitting an
   modelQueryCount = 0;
   submittedPayloads.length = 0;
   let routeContextLen = 262144;
-  let shouldFailFetch = false;
+  let rejectPendingFetch: ((err: Error) => void) | null = null;
+  let deferNextFetch = false;
 
-  currentModelsResponse = async () => {
-    if (shouldFailFetch) {
-      throw new Error('network error');
+  currentModelsResponse = () => {
+    if (deferNextFetch) {
+      return new Promise((_, reject) => {
+        rejectPendingFetch = reject;
+      });
     }
-    return {
+    return Promise.resolve({
       data: [
         {
           id: 'qa7213-manual',
           meta: { max_model_len: routeContextLen }
         }
       ]
-    };
+    });
   };
 
-  await withDom(async ({ container }) => {
+  await withDom(async ({ dom, container }) => {
     const { createRoot } = await import('react-dom/client');
     const { default: Playground } = await import('../index');
     const root = createRoot(container);
@@ -417,13 +420,31 @@ test('sending a chat message refreshes stale route metadata before submitting an
       assert.equal(maxTokensInput.value, '4096');
       assert.equal(maxTokensInput.dataset.max, '8192');
 
-      // If a later refresh fails, submission still proceeds with cached params.
-      shouldFailFetch = true;
+      // If a later refresh fails after a parameter edit during the in-flight request,
+      // submission falls back to the latest ref-backed parameters instead of stale state.
+      deferNextFetch = true;
       const originalConsoleError = console.error;
       console.error = noop;
       try {
         await act(async () => {
           sendButton.click();
+        });
+
+        const tempInput = container.querySelector<HTMLInputElement>(
+          'input[aria-label="Temperature"]'
+        )!;
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(
+            dom.window.HTMLInputElement.prototype,
+            'value'
+          )?.set?.call(tempInput, '0.3');
+          tempInput.dispatchEvent(
+            new dom.window.Event('input', { bubbles: true })
+          );
+        });
+
+        await act(async () => {
+          rejectPendingFetch?.(new Error('network error'));
         });
       } finally {
         console.error = originalConsoleError;
@@ -431,6 +452,7 @@ test('sending a chat message refreshes stale route metadata before submitting an
 
       assert.equal(submittedPayloads.length, 2);
       assert.equal(submittedPayloads[1].parameters.max_tokens, 4096);
+      assert.equal(submittedPayloads[1].parameters.temperature, 0.3);
     } finally {
       await act(async () => root.unmount());
     }

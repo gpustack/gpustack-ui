@@ -1,0 +1,506 @@
+import { JSDOM } from 'jsdom';
+import assert from 'node:assert/strict';
+import test, { mock } from 'node:test';
+import { act, forwardRef, createElement as h, useRef } from 'react';
+
+const noop = () => {};
+const childrenOnly = ({ children }: any) => children;
+
+let currentModelsResponse: () => Promise<{ data: any[] }> = async () => ({
+  data: []
+});
+let modelQueryCount = 0;
+const submittedPayloads: any[] = [];
+const compareSubmitCalls: {
+  instanceId: symbol;
+  message: any;
+  latestModels: any;
+}[] = [];
+let compareMountedCount = 0;
+
+mock.module('ahooks', {
+  namedExports: {
+    useMemoizedFn: (fn: (...args: any[]) => any) => fn
+  }
+});
+
+mock.module('@umijs/max', {
+  namedExports: {
+    useIntl: () => ({
+      locale: 'en-US',
+      formatMessage: ({ id }: { id: string }) => id
+    }),
+    useSearchParams: () => [new URLSearchParams('')],
+    request: async (url: string) => {
+      if (url.endsWith('/models')) {
+        modelQueryCount += 1;
+        return currentModelsResponse();
+      }
+      return {};
+    }
+  }
+});
+
+mock.module('react-hotkeys-hook', {
+  namedExports: {
+    useHotkeys: noop
+  }
+});
+
+mock.module('@gpustack/core-ui', {
+  namedExports: {
+    useWindowResize: () => ({ size: { width: 1440, height: 900 } }),
+    useOverlayScroller: () => ({
+      initialize: noop,
+      updateScrollerPosition: noop
+    }),
+    Select: forwardRef((props: any, ref) =>
+      h(
+        'select',
+        {
+          ref,
+          'aria-label': 'Model',
+          value: props.value ?? '',
+          onChange: (event: any) => props.onChange?.(event.target.value)
+        },
+        (props.options || []).map((option: any) =>
+          h('option', { key: option.value, value: option.value }, option.label)
+        )
+      )
+    ),
+    FieldComponent: (props: any) =>
+      h('input', {
+        'aria-label':
+          typeof props.label === 'string' ? props.label : props.label?.text,
+        'data-max': props.max ?? '',
+        value: props.value ?? '',
+        onChange: (event: any) => props.onChange?.(Number(event.target.value))
+      })
+  }
+});
+
+mock.module('../../../_components/page-box', {
+  namedExports: {
+    HeaderLeft: childrenOnly,
+    HeaderRight: childrenOnly,
+    usePageContentStyle: noop
+  }
+});
+
+mock.module(
+  new URL('../../hooks/use-assistant-context.ts', import.meta.url).href,
+  {
+    defaultExport: noop
+  }
+);
+
+mock.module(
+  new URL('../../hooks/use-chat-completion.ts', import.meta.url).href,
+  {
+    defaultExport: () => ({
+      submitMessage: (payload: any) => {
+        submittedPayloads.push(payload);
+      },
+      submitToolOutputs: (payload: any) => {
+        submittedPayloads.push(payload);
+      },
+      handleStopConversation: noop,
+      handleAddNewMessage: noop,
+      handleClear: noop,
+      setMessageList: noop,
+      tokenResult: null,
+      messageList: [],
+      pendingToolCalls: null,
+      loading: false
+    })
+  }
+);
+
+mock.module(
+  new URL('../../components/message-input.tsx', import.meta.url).href,
+  {
+    defaultExport: (props: any) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          'data-testid': 'send-btn',
+          disabled: props.disabled,
+          onClick: () =>
+            props.handleSubmit?.({ role: 'user', content: 'hello' })
+        },
+        'Send'
+      )
+  }
+);
+
+mock.module(
+  new URL('../../components/multiple-chat/message-content.tsx', import.meta.url)
+    .href,
+  {
+    defaultExport: () => null
+  }
+);
+
+mock.module(
+  new URL('../../components/multiple-chat/system-message.tsx', import.meta.url)
+    .href,
+  {
+    defaultExport: () => null
+  }
+);
+
+mock.module(
+  new URL('../../components/reference-params.tsx', import.meta.url).href,
+  {
+    defaultExport: () => null
+  }
+);
+
+mock.module(
+  new URL('../../components/right-container.tsx', import.meta.url).href,
+  {
+    defaultExport: childrenOnly
+  }
+);
+
+mock.module(
+  new URL('../../components/tools-config/index.tsx', import.meta.url).href,
+  {
+    defaultExport: () => null
+  }
+);
+
+mock.module(
+  new URL('../../components/view-common-code.tsx', import.meta.url).href,
+  {
+    defaultExport: () => null
+  }
+);
+
+mock.module(
+  new URL('../../components/view-code-buttons.tsx', import.meta.url).href,
+  {
+    defaultExport: () => null
+  }
+);
+
+mock.module(
+  new URL('../../components/empty-models.tsx', import.meta.url).href,
+  {
+    defaultExport: () => h('div', { 'data-testid': 'empty-models' })
+  }
+);
+
+mock.module(
+  new URL('../../components/multiple-chat/active-models.tsx', import.meta.url)
+    .href,
+  {
+    defaultExport: ({ modelSelections, setModelRefs }: any) => {
+      const mountedIdsRef = useRef<Set<symbol>>(new Set());
+      return h(
+        'div',
+        { 'data-testid': 'active-models' },
+        modelSelections.map((item: any) => {
+          if (!mountedIdsRef.current.has(item.instanceId)) {
+            mountedIdsRef.current.add(item.instanceId);
+            compareMountedCount += 1;
+          }
+          setModelRefs(item.instanceId, {
+            submit: (message: any, latestModels: any) => {
+              compareSubmitCalls.push({
+                instanceId: item.instanceId,
+                message,
+                latestModels
+              });
+            },
+            abortFetch: noop,
+            addNewMessage: noop,
+            clear: noop,
+            setSystemMessage: noop
+          });
+          return h('div', { key: `${item.value}-${item.uid}` }, item.value);
+        })
+      );
+    }
+  }
+);
+
+for (const stylesheet of [
+  'play-ground.less',
+  'ground-llm.less',
+  'system-message-wrap.less',
+  'multiple-chat.less'
+]) {
+  mock.module(new URL(`../../style/${stylesheet}`, import.meta.url).href, {
+    defaultExport: {}
+  });
+}
+
+async function withDom(
+  run: (ctx: { dom: JSDOM; container: HTMLElement }) => Promise<void>
+) {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', {
+    url: 'http://localhost/'
+  });
+  const globals = [
+    'window',
+    'document',
+    'navigator',
+    'ResizeObserver',
+    'IS_REACT_ACT_ENVIRONMENT',
+    ...Object.getOwnPropertyNames(dom.window).filter(
+      (key) => !(key in globalThis)
+    )
+  ];
+  const saved = globals.map((key) =>
+    Object.getOwnPropertyDescriptor(globalThis, key)
+  );
+  class ResizeObserverStub {
+    observe = noop;
+    unobserve = noop;
+    disconnect = noop;
+  }
+  globals.forEach((key) =>
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      value:
+        key === 'IS_REACT_ACT_ENVIRONMENT'
+          ? true
+          : key === 'ResizeObserver'
+            ? ResizeObserverStub
+            : (dom.window as any)[key]
+    })
+  );
+  dom.window.matchMedia = (query) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: noop,
+    removeListener: noop,
+    addEventListener: noop,
+    removeEventListener: noop,
+    dispatchEvent: () => false
+  });
+
+  try {
+    await run({ dom, container: dom.window.document.getElementById('root')! });
+  } finally {
+    globals.forEach((key, index) => {
+      const descriptor = saved[index];
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete (globalThis as any)[key];
+    });
+    dom.window.close();
+  }
+}
+
+test('tab focus refreshes model metadata (deduplicated) and updates Max Tokens automatically', async () => {
+  modelQueryCount = 0;
+  submittedPayloads.length = 0;
+  let routeContextLen = 262144;
+  let resolveSecondFetch: ((value: { data: any[] }) => void) | null = null;
+
+  currentModelsResponse = () => {
+    if (modelQueryCount === 1) {
+      return Promise.resolve({
+        data: [
+          {
+            id: 'qa7213-manual',
+            meta: { max_model_len: routeContextLen }
+          }
+        ]
+      });
+    }
+    return new Promise((resolve) => {
+      resolveSecondFetch = resolve;
+    });
+  };
+
+  await withDom(async ({ dom, container }) => {
+    const { createRoot } = await import('react-dom/client');
+    const { default: Playground } = await import('../index');
+    const root = createRoot(container);
+
+    try {
+      await act(async () => root.render(h(Playground)));
+
+      const maxTokensInput = container.querySelector<HTMLInputElement>(
+        'input[aria-label="Max Tokens"]'
+      )!;
+      assert.equal(modelQueryCount, 1);
+      assert.equal(maxTokensInput.value, '131072');
+      assert.equal(maxTokensInput.dataset.max, '262144');
+
+      // Simulate switching back to the Playground tab (visibilitychange + focus).
+      routeContextLen = 8192;
+      Object.defineProperty(dom.window.document, 'visibilityState', {
+        configurable: true,
+        value: 'visible'
+      });
+
+      await act(async () => {
+        dom.window.document.dispatchEvent(
+          new dom.window.Event('visibilitychange')
+        );
+        dom.window.dispatchEvent(new dom.window.Event('focus'));
+      });
+
+      // Simultaneous visibilitychange + focus share one in-flight request.
+      assert.equal(modelQueryCount, 2);
+
+      await act(async () => {
+        resolveSecondFetch?.({
+          data: [
+            {
+              id: 'qa7213-manual',
+              meta: { max_model_len: routeContextLen }
+            }
+          ]
+        });
+      });
+
+      assert.equal(maxTokensInput.value, '4096');
+      assert.equal(maxTokensInput.dataset.max, '8192');
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
+test('sending a chat message refreshes stale route metadata before submitting and falls back on refresh failure', async () => {
+  modelQueryCount = 0;
+  submittedPayloads.length = 0;
+  let routeContextLen = 262144;
+  let shouldFailFetch = false;
+
+  currentModelsResponse = async () => {
+    if (shouldFailFetch) {
+      throw new Error('network error');
+    }
+    return {
+      data: [
+        {
+          id: 'qa7213-manual',
+          meta: { max_model_len: routeContextLen }
+        }
+      ]
+    };
+  };
+
+  await withDom(async ({ container }) => {
+    const { createRoot } = await import('react-dom/client');
+    const { default: Playground } = await import('../index');
+    const root = createRoot(container);
+
+    try {
+      await act(async () => root.render(h(Playground)));
+
+      const maxTokensInput = container.querySelector<HTMLInputElement>(
+        'input[aria-label="Max Tokens"]'
+      )!;
+      assert.equal(maxTokensInput.value, '131072');
+
+      // Route switches via REST API without leaving or focusing the browser tab.
+      routeContextLen = 8192;
+
+      const sendButton = container.querySelector<HTMLButtonElement>(
+        'button[data-testid="send-btn"]'
+      )!;
+      await act(async () => {
+        sendButton.click();
+      });
+
+      assert.equal(submittedPayloads.length, 1);
+      assert.equal(submittedPayloads[0].parameters.model, 'qa7213-manual');
+      assert.equal(submittedPayloads[0].parameters.max_tokens, 4096);
+      assert.equal(maxTokensInput.value, '4096');
+      assert.equal(maxTokensInput.dataset.max, '8192');
+
+      // If a later refresh fails, submission still proceeds with cached params.
+      shouldFailFetch = true;
+      const originalConsoleError = console.error;
+      console.error = noop;
+      try {
+        await act(async () => {
+          sendButton.click();
+        });
+      } finally {
+        console.error = originalConsoleError;
+      }
+
+      assert.equal(submittedPayloads.length, 2);
+      assert.equal(submittedPayloads[1].parameters.max_tokens, 4096);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
+test('MultiCompare preserves mounted panels across modelList refreshes and refreshes once before submit', async () => {
+  compareSubmitCalls.length = 0;
+  compareMountedCount = 0;
+
+  const initialModels = [
+    { value: 'route-a', label: 'route-a', meta: { max_model_len: 262144 } },
+    { value: 'route-b', label: 'route-b', meta: { max_model_len: 32768 } }
+  ];
+  const updatedModels = [
+    { value: 'route-a', label: 'route-a', meta: { max_model_len: 8192 } },
+    { value: 'route-b', label: 'route-b', meta: { max_model_len: 32768 } }
+  ];
+
+  let refreshCount = 0;
+  const refreshModels = async () => {
+    refreshCount += 1;
+    return updatedModels;
+  };
+
+  await withDom(async ({ container }) => {
+    const { createRoot } = await import('react-dom/client');
+    const { default: MultiCompare } =
+      await import('../../components/multiple-chat/index');
+    const root = createRoot(container);
+
+    try {
+      await act(async () =>
+        root.render(
+          h(MultiCompare, {
+            active: true,
+            loaded: true,
+            modelList: initialModels,
+            refreshModels
+          })
+        )
+      );
+      assert.equal(compareMountedCount, 2);
+
+      // Re-rendering with refreshed modelList must not recreate panel instances.
+      await act(async () =>
+        root.render(
+          h(MultiCompare, {
+            active: true,
+            loaded: true,
+            modelList: updatedModels,
+            refreshModels
+          })
+        )
+      );
+      assert.equal(compareMountedCount, 2);
+
+      const sendButton = container.querySelector<HTMLButtonElement>(
+        'button[data-testid="send-btn"]'
+      )!;
+      await act(async () => {
+        sendButton.click();
+      });
+
+      assert.equal(refreshCount, 1);
+      assert.equal(compareSubmitCalls.length, 2);
+      assert.deepEqual(compareSubmitCalls[0].latestModels, updatedModels);
+      assert.deepEqual(compareSubmitCalls[1].latestModels, updatedModels);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});

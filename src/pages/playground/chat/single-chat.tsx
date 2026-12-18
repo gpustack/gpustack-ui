@@ -1,6 +1,7 @@
 import { Spin } from 'antd';
 import React, {
   forwardRef,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -33,11 +34,14 @@ interface MessageProps {
   active: boolean;
   modelList: Global.BaseOption<string>[];
   loaded?: boolean;
+  refreshModels?: (options?: {
+    force?: boolean;
+  }) => Promise<Global.BaseOption<string>[] | null>;
   ref?: any;
 }
 
 const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
-  const { modelList, active } = props;
+  const { modelList, active, refreshModels } = props;
   const [systemMessage, setSystemMessage] = useState('');
   const [toolsState, setToolsState] = useState<{
     tools: PlaygroundToolItem[];
@@ -49,6 +53,16 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   const [show, setShow] = useState(false);
   const [collapse, setCollapse] = useState(false);
   const scroller = useRef<any>(null);
+  const submittingRef = useRef(false);
+  const submitEpochRef = useRef(0);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const {
     submitMessage,
@@ -65,6 +79,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
   const {
     handleOnValuesChange,
     handleOnModelChange,
+    syncModelMeta,
     formRef,
     setParams,
     paramsConfig,
@@ -121,28 +136,81 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
     return message;
   };
 
+  const handleModelChange = (val: string) => {
+    submitEpochRef.current += 1;
+    handleOnModelChange(val);
+    refreshModels?.();
+  };
+
+  const handleStop = () => {
+    submitEpochRef.current += 1;
+    handleStopConversation();
+  };
+
+  const handleClearMessages = () => {
+    submitEpochRef.current += 1;
+    handleClear();
+  };
+
+  const resolveRequestParameters = async () => {
+    let nextParameters = parameters;
+    if (refreshModels) {
+      const latestModels = await refreshModels({ force: true });
+      if (latestModels) {
+        nextParameters = syncModelMeta(latestModels);
+      }
+    }
+    return {
+      ...nextParameters,
+      ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
+    };
+  };
+
   const handleSendMessage = async (message: Omit<MessageItem, 'uid'>) => {
-    if (pendingToolCalls) {
+    if (pendingToolCalls || submittingRef.current) {
       return;
     }
     const currentMessage = generateValidMessage(message);
-    submitMessage({
-      system: systemMessage
-        ? { role: Roles.System, content: systemMessage }
-        : undefined,
-      current: currentMessage,
-      parameters: requestParameters
-    });
+    const epoch = submitEpochRef.current;
+    submittingRef.current = true;
+    try {
+      const latestParameters = await resolveRequestParameters();
+      if (!mountedRef.current || epoch !== submitEpochRef.current) {
+        return;
+      }
+      submitMessage({
+        system: systemMessage
+          ? { role: Roles.System, content: systemMessage }
+          : undefined,
+        current: currentMessage,
+        parameters: latestParameters
+      });
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
-  const handleSubmitToolOutputs = (outputs: ToolOutputSubmission[]) => {
-    submitToolOutputs({
-      outputs,
-      system: systemMessage
-        ? { role: Roles.System, content: systemMessage }
-        : undefined,
-      parameters: requestParameters
-    });
+  const handleSubmitToolOutputs = async (outputs: ToolOutputSubmission[]) => {
+    if (submittingRef.current) {
+      return;
+    }
+    const epoch = submitEpochRef.current;
+    submittingRef.current = true;
+    try {
+      const latestParameters = await resolveRequestParameters();
+      if (!mountedRef.current || epoch !== submitEpochRef.current) {
+        return;
+      }
+      submitToolOutputs({
+        outputs,
+        system: systemMessage
+          ? { role: Roles.System, content: systemMessage }
+          : undefined,
+        parameters: latestParameters
+      });
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   const handleCloseViewCode = () => {
@@ -205,8 +273,8 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             isEmpty={!messageList.length}
             handleSubmit={handleSendMessage}
             addMessage={handleAddNewMessage}
-            handleAbortFetch={handleStopConversation}
-            clearAll={handleClear}
+            handleAbortFetch={handleStop}
+            clearAll={handleClearMessages}
           />
         </div>
       </div>
@@ -215,7 +283,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
           ref={formRef}
           meta={modelMeta}
           onValuesChange={handleOnValuesChange}
-          onModelChange={handleOnModelChange}
+          onModelChange={handleModelChange}
           paramsConfig={paramsConfig}
           initialValues={llmInitialValues}
           modelList={modelList}

@@ -141,7 +141,8 @@ export const useInitLLmMeta = (
       setParams(
         _.omitBy(
           allValues,
-          (value, key) => key !== 'max_tokens' && _.isUndefined(value)
+          (value: unknown, key: string) =>
+            key !== 'max_tokens' && _.isUndefined(value)
         )
       );
       setFormValues(allValues);

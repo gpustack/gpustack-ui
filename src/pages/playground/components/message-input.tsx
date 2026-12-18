@@ -100,7 +100,7 @@ const layoutOptions = [
 
 interface MessageInputProps {
   ref?: any;
-  handleSubmit: (params: CurrentMessage) => void;
+  handleSubmit: (params: CurrentMessage) => void | boolean | Promise<void>;
   handleAbortFetch: () => void;
   updateLayout?: (value: { span: number; count: number }) => void;
   clearAll: () => void;
@@ -201,7 +201,13 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
       });
     };
     const handleSendMessage = () => {
-      handleSubmit({ ...message });
+      if (loading || isDisabled) {
+        return;
+      }
+      const result = handleSubmit({ ...message });
+      if (result === false) {
+        return;
+      }
       if (shouldResetMessage) {
         resetMessage();
       }

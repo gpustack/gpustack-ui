@@ -284,7 +284,8 @@ export const RecipeFitRank: Record<RecipeFit, number> = {
 export const RecipeSourceLabels: Record<string, string> = {
   'vllm-recipes': 'vLLM Recipes',
   'vllm-omni': 'vLLM-Omni Recipes',
-  'sgl-cookbook': 'SGLang Cookbook'
+  'sgl-cookbook': 'SGLang Cookbook',
+  'gpustack-recipes': 'GPUStack'
 };
 
 // The recipe of configurations for any model, as it is addressed and named.
@@ -728,7 +729,8 @@ export const deploymentTitles = (
 const UPSTREAM_PROJECTS: Record<string, string> = {
   'vllm-recipes': 'vLLM',
   'vllm-omni': 'vLLM-Omni',
-  'sgl-cookbook': 'SGLang'
+  'sgl-cookbook': 'SGLang',
+  'gpustack-recipes': 'GPUStack'
 };
 
 /**

@@ -20,12 +20,16 @@ interface MultiCompareProps {
   active: boolean;
   modelList: (Global.BaseOption<string> & { type?: string })[];
   loaded?: boolean;
+  refreshModels?: (options?: {
+    force?: boolean;
+  }) => Promise<Global.BaseOption<string>[] | null>;
 }
 
 const MultiCompare: React.FC<MultiCompareProps> = ({
   modelList,
   loaded,
-  active
+  active,
+  refreshModels
 }) => {
   const { initialize } = useOverlayScroller();
   const [loadingStatus, setLoadingStatus] = useState<Record<symbol, boolean>>(
@@ -55,6 +59,24 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
   const modelsCounterMap = useRef<Record<string, number>>({});
   const modelRefs = useRef<any>({});
   const chatListScrollRef = useRef<any>(null);
+  const initializedSelectionsRef = useRef(false);
+  const activeSubmitEpochRef = useRef<number | null>(null);
+  const submitEpochRef = useRef(0);
+  const mountedRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const invalidatePendingSubmit = useCallback(() => {
+    submitEpochRef.current += 1;
+    activeSubmitEpochRef.current = null;
+    setRefreshing(false);
+  }, []);
   const boxHeight = `calc(100vh - var(--app-banner-height, 0px) - ${HEADER_HEIGHT}px - 2px - var(--page-header-height) - var(--page-content-padding) - var(--page-content-padding))`;
   const [actions, setActions] = useState<MessageItemAction[]>([
     'upload',
@@ -92,14 +114,41 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
   };
 
   const handleSubmit = (currentMessage: CurrentMessage) => {
-    if (hasPendingTools) {
-      return;
+    if (
+      hasPendingTools ||
+      !modelList.length ||
+      activeSubmitEpochRef.current === submitEpochRef.current
+    ) {
+      return false;
     }
-    const modelRefList = Object.getOwnPropertySymbols(modelRefs.current);
-    modelRefList.forEach((instanceId: symbol) => {
-      const ref = modelRefs.current[instanceId];
-      ref?.submit(currentMessage);
-    });
+    const epoch = submitEpochRef.current;
+    activeSubmitEpochRef.current = epoch;
+    setRefreshing(true);
+
+    void (async () => {
+      try {
+        const latestModels = refreshModels
+          ? await refreshModels({ force: true })
+          : null;
+        if (!mountedRef.current || epoch !== submitEpochRef.current) {
+          return;
+        }
+        const modelRefList = Object.getOwnPropertySymbols(modelRefs.current);
+        modelRefList.forEach((instanceId: symbol) => {
+          const ref = modelRefs.current[instanceId];
+          ref?.submit(currentMessage, latestModels);
+        });
+      } finally {
+        if (activeSubmitEpochRef.current === epoch) {
+          activeSubmitEpochRef.current = null;
+          if (mountedRef.current) {
+            setRefreshing(false);
+          }
+        }
+      }
+    })();
+
+    return true;
   };
 
   const handleAddMessage = (message: CurrentMessage) => {
@@ -114,6 +163,7 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
   };
 
   const handleAbortFetch = () => {
+    invalidatePendingSubmit();
     const modelRefList = Object.getOwnPropertySymbols(modelRefs.current);
     modelRefList.forEach((instanceId: symbol) => {
       const ref = modelRefs.current[instanceId];
@@ -151,6 +201,7 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
   };
 
   const handleClearAll = () => {
+    invalidatePendingSubmit();
     const modelRefList = Object.getOwnPropertySymbols(modelRefs.current);
     modelRefList.forEach((instanceId: symbol) => {
       const ref = modelRefs.current[instanceId];
@@ -184,6 +235,7 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
   };
 
   const handleDeleteModel = (instanceId: symbol) => {
+    invalidatePendingSubmit();
     const newModelList = modelSelections.filter(
       (model) => model.instanceId !== instanceId
     );
@@ -196,6 +248,7 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
   const handleUpdateModelSelections = (
     list: (Global.BaseOption<string> & { instanceId: symbol })[]
   ) => {
+    invalidatePendingSubmit();
     const newList = list.map((item) => {
       return {
         ...item,
@@ -268,11 +321,17 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
   };
 
   const updateLayout = (value: { span: number; count: number }) => {
+    invalidatePendingSubmit();
     setSpans(value);
     handleUpdateModelList(value);
   };
 
   useEffect(() => {
+    if (!modelList.length || initializedSelectionsRef.current) {
+      return;
+    }
+
+    initializedSelectionsRef.current = true;
     modelRefs.current = {};
     let list = _.take(modelList, spans.count);
     if (list.length < spans.count && list.length > 0) {
@@ -305,13 +364,16 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
   return (
     <div className="multiple-chat" style={{ height: boxHeight }}>
       <div className="chat-list" ref={chatListScrollRef}>
-        {modelList.length > 0 ? (
+        {modelList.length > 0 || modelSelections.length > 0 ? (
           <CompareContext.Provider
             value={{
               spans,
               globalParams,
               loadingStatus,
               modelFullList: modelList,
+              refreshing,
+              refreshModels,
+              invalidatePendingSubmit,
               actions,
               handleApplySystemChangeToAll,
               setGlobalParams,
@@ -339,14 +401,15 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
       </div>
       <div>
         <MessageInput
-          loading={isLoading}
+          loading={isLoading || refreshing}
           disabled={
             isLoading ||
+            refreshing ||
             hasPendingTools ||
             !modelSelections.length ||
             !modelList.length
           }
-          addDisabled={hasPendingTools}
+          addDisabled={hasPendingTools || refreshing}
           handleSubmit={handleSubmit}
           addMessage={handleAddMessage}
           handleAbortFetch={handleAbortFetch}

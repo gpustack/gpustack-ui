@@ -752,6 +752,12 @@ test.describe('a verification mark names who gave it', () => {
       'models.recipe.verification.upstream-verified'
     ],
     [
+      'GPUStack as the provider of a maintained configuration',
+      'upstream-provided',
+      'gpustack-recipes',
+      'models.recipe.verification.upstream-provided.by:GPUStack'
+    ],
+    [
       'GPUStack for its own',
       'gpustack-verified',
       'gpustack-catalog',

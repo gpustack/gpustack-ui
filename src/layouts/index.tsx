@@ -283,10 +283,12 @@ export default (props: any) => {
     [route, location.pathname]
   );
 
-  // For the menu only: `matchedRoute` keeps reading the original `route`, so
-  // page titles and the 403/404 handling do not depend on what the menu hides.
-  // Memoized also because ProLayout deletes the names of unaccessible routes
-  // in place, after which a group could no longer be told from a page.
+  // For ProLayout's menu only: `matchedRoute` keeps reading the original
+  // `route` so `<Exception>` 403/404 handling stays decoupled from menu
+  // visibility, while page titles keep working because `hideEmptyMenuGroups`
+  // only marks empty groups `hideInMenu` rather than removing nodes from
+  // ProLayout's `breadcrumbMap`. Memoized to avoid re-deriving `menuRoute` on
+  // unrelated layout re-renders while `route` is unchanged.
   const menuRoute = useMemo(() => {
     if (!route?.children) {
       return route;

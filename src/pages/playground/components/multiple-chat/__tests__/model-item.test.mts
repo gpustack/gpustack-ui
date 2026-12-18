@@ -250,15 +250,20 @@ test('ModelItem panel Clear invalidates pending tool-output refresh and refreshi
     });
     assert.equal(toolOutputSubmissions.length, 0);
 
-    // While Compare is refreshing, panel model selector and delete menu item are disabled.
+    // While Compare is refreshing, panel model selector and clear/delete menu items are disabled.
     await renderItem(true);
     const select = container.querySelector<HTMLSelectElement>(
       'select[aria-label="Panel Model"]'
     )!;
+    const clearMenuBtnWhileRefreshing =
+      container.querySelector<HTMLButtonElement>(
+        'button[data-testid="menu-clear"]'
+      )!;
     const deleteMenuBtn = container.querySelector<HTMLButtonElement>(
       'button[data-testid="menu-delete"]'
     )!;
     assert.equal(select.disabled, true);
+    assert.equal(clearMenuBtnWhileRefreshing.disabled, true);
     assert.equal(deleteMenuBtn.disabled, true);
     assert.equal(invalidated, 0);
   } finally {

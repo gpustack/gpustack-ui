@@ -10,10 +10,13 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const paths = process.argv.slice(2).filter((argument) => argument !== '--');
 
 if (paths.includes('--help')) {
-  console.log('Usage: pnpm test [file-or-directory ...]');
+  console.log(
+    'Usage: pnpm test [-- --test-shard=index/total] [file-or-directory ...]'
+  );
   process.exit(0);
 }
 
+const shard = paths[0]?.startsWith('--test-shard=') ? paths.shift() : null;
 const unsupportedOption = paths.find((argument) => argument.startsWith('-'));
 if (unsupportedOption) {
   console.error(
@@ -87,6 +90,7 @@ for (const group of groups) {
       'tsx',
       '--test',
       '--test-force-exit',
+      ...(shard ? [shard] : []),
       ...group.files.map((file) => relative(projectRoot, file))
     ],
     { cwd: projectRoot, stdio: 'inherit' }

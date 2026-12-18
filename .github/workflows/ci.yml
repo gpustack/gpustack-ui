@@ -13,91 +13,76 @@ on:
       - 'main'
       - 'v*-dev'
 
-env:
-  NODE_VERSION: '22'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   deps:
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 30
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout
+      - &checkout
+        name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Setup Pnpm
+      - &setup-pnpm
+        name: Setup Pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 9.3.0
-      - name: Setup Node
+      - &setup-node
+        name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
-      - name: Deps
+      - &install
+        name: Deps
         run: scripts/deps
         env:
           LOCK: true
-      - name: Archive Modules
-        timeout-minutes: 5
-        uses: actions/cache/save@v4
-        with:
-          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          path: |
-            ${{ github.workspace }}/node_modules
 
   build:
-    needs:
-      - deps
     if: github.event_name == 'pull_request'
     timeout-minutes: 30
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Setup Pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9.3.0
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-      - name: Unarchive Node Modules
-        timeout-minutes: 5
-        uses: actions/cache/restore@v4
-        with:
-          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          path: |
-            ${{ github.workspace }}/node_modules
+      - *checkout
+      - *setup-pnpm
+      - *setup-node
+      - *install
       - name: Build
         run: scripts/build
+
+  test:
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 30
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - *checkout
+      - *setup-pnpm
+      - *setup-node
+      - *install
       - name: Test
-        run: pnpm test
+        run: pnpm test -- --test-shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   build-publish:
-    needs:
-      - deps
     if: github.event_name == 'push'
     timeout-minutes: 30
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Unarchive Node Modules
-        timeout-minutes: 5
-        uses: actions/cache/restore@v4
-        with:
-          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          path: |
-            ${{ github.workspace }}/node_modules
+      - *checkout
+      - *setup-pnpm
+      - *setup-node
+      - *install
       - name: Build
         run: scripts/build
       - name: Determine Version

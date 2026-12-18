@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const projectRoot = fileURLToPath(new URL('../', import.meta.url));
+const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 const passingTest = (name, checks = '') => `
   import assert from 'node:assert/strict';
   import test from 'node:test';
@@ -82,6 +82,27 @@ test('discovers tests automatically and isolates ESM import conditions', (contex
   ]) {
     assert.match(result.stdout, new RegExp(`ok \\d+ - ${name}`));
   }
+});
+
+test('shards cover each standard and ESM test exactly once', (context) => {
+  const names = [
+    'one.test.ts',
+    'two.test.ts',
+    'three.test.mts',
+    'four.test.mts'
+  ];
+  const run = createProject(
+    context,
+    Object.fromEntries(names.map((name) => [`src/${name}`, passingTest(name)]))
+  );
+  const executed = [1, 2].flatMap((index) => {
+    const result = run(`--test-shard=${index}/2`);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const matches = [...result.stdout.matchAll(/^ok \d+ - (.+)$/gm)];
+    assert.equal(matches.length, 2);
+    return matches.map((match) => match[1]);
+  });
+  assert.deepEqual(executed.sort(), names.sort());
 });
 
 test('selects a single file and deduplicates overlapping paths', (context) => {

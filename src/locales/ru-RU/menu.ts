@@ -63,5 +63,6 @@ export default {
   'menu.gateway.providers': 'Провайдеры',
   'menu.gateway.audit': 'Аудит',
   'menu.gateway.mcp': 'MCP',
-  'menu.gateway.plugins': 'Плагины'
+  'menu.gateway.plugins': 'Плагины',
+  'menu.settings.priorityClasses': 'Классы приоритета'
 };

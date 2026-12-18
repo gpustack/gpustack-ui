@@ -423,6 +423,22 @@ export const ExtraContent = ({
           intl.locale
         )}
       />
+      {/* The host's Settings page, which a plugin extends through
+          `AppPlugin.settings` rather than by owning the page. A plugin that
+          still ships a `GlobalSettings` component -- the enterprise plugin
+          before it moved its sections onto this page -- draws its own gear
+          here, so the host draws one only when none does, never two. For
+          platform administrators only, as the page is. */}
+      {!plugin?.components?.GlobalSettings &&
+        initialState?.currentUser?.is_admin && (
+          <IconWrapper
+            type="button"
+            aria-label={intl.formatMessage({ id: 'common.button.settings' })}
+            onClick={() => history.push('/settings')}
+          >
+            <IconFont type="icon-settings-02" className="font-size-16" />
+          </IconWrapper>
+        )}
       <PluginExtraField name="GlobalSettings" />
       <DropdownActions
         menu={{ ...userMenu }}

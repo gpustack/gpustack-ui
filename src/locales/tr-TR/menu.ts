@@ -63,7 +63,8 @@ export default {
   'menu.gateway.providers': 'Sağlayıcılar',
   'menu.gateway.audit': 'Denetim',
   'menu.gateway.mcp': 'MCP',
-  'menu.gateway.plugins': 'Eklentiler'
+  'menu.gateway.plugins': 'Eklentiler',
+  'menu.settings.priorityClasses': 'Öncelik Sınıfları'
 };
 
 // ========== To-Do: Translate Keys (Remove After Translation) ==========

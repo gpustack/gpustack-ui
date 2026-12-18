@@ -501,6 +501,8 @@ export default {
     '更换推理后端会重置后端参数、自定义镜像和运行命令。环境变量将被清空或替换为新后端的默认值。',
   'models.form.backend': '后端',
   'models.form.backend_parameters': '后端参数',
+  'models.form.backend_parameters.priorityScheduling.tips':
+    '在引擎中开启优先级调度。开启「启用请求优先级」后，GPUStack 会自行让引擎以优先级调度启动；这里写了调度策略，则以这里的为准。',
   'models.instance.params.configured': '用户配置',
   'models.instance.params.autoInjected': '自动注入参数',
   'models.search.gguf.tips':
@@ -593,6 +595,9 @@ export default {
     '当推理服务自身实现了 Anthropic Messages API（如较新版本的 vLLM）时开启，/v1/messages 请求将被原样转发。保持关闭时 /v1/messages 仍然可用，但会先转换为 /v1/chat/completions。',
   'models.form.restart.onerror': '错误时重启',
   'models.form.restart.onerror.tips': '当发生错误时，将自动尝试恢复。',
+  'models.form.requestPriorityMode': '启用请求优先级',
+  'models.form.requestPriorityMode.tips':
+    '为部署的每个 vLLM / SGLang 引擎开启优先级调度，并由网关按调用方的优先级档位调度请求。在运行中的部署上修改会重启其实例。需要 vLLM 0.9.2+ 或 SGLang 0.5.3+；更早版本的引擎不会开启优先级调度，请求也不带优先级。',
   'models.form.check.params': '正在校验配置...',
   'models.form.check.pdResourceEstimate': '资源估算',
   'models.form.check.passed': '兼容性检查通过',

@@ -70,6 +70,7 @@ export interface ListItem {
   // built-ins while still accepting plugin-defined values.
   access_policy: 'public' | 'authed' | 'allowed_users' | (string & {});
   native_anthropic_api?: boolean;
+  request_priority_mode?: RequestPriorityMode;
   generic_proxy?: boolean;
   gpu_selector?: {
     gpu_ids?: string[] | null;
@@ -539,6 +540,10 @@ export interface PDPlanCommit extends PDCommitContext {
   preview_token: string;
 }
 
+// How the gateway hands a caller's request priority to the deployment's
+// engine. The server's own enum; see `RequestPriorityModeValueMap`.
+export type RequestPriorityMode = 'OFF' | 'AUTO' | 'INCREASE' | 'DECREASE';
+
 export interface FormData {
   pd_plan_commit?: PDPlanCommit;
   image_name?: string | null;
@@ -546,6 +551,7 @@ export interface FormData {
   enable_model_route?: boolean;
   backend: string;
   native_anthropic_api?: boolean;
+  request_priority_mode?: RequestPriorityMode;
   restart_on_error?: boolean;
   env?: Record<string, any>;
   size?: number;

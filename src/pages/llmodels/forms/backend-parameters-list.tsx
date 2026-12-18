@@ -1,8 +1,9 @@
 import { commonParameterHints } from '@/pages/backends/config/version-fields';
 import { getDocumentationUrl } from '@/utils/documentation';
+import { QuestionCircleOutlined } from '@ant-design/icons';
 import { AutoComplete, ListInput } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Alert, Flex, Form, Typography } from 'antd';
+import { Alert, Flex, Form, Tooltip, Typography } from 'antd';
 import _ from 'lodash';
 import { useMemo, useState } from 'react';
 import { backendParamsHolderTips, getBackendParamsTips } from '../config';
@@ -24,6 +25,27 @@ import {
   useDefaultSuppressions
 } from './roles/optional-defaults';
 import { parameterFlag, parameterRows } from './roles/reseed-injection';
+
+// The engine flags that turn request-priority scheduling on: both spellings
+// of vLLM's policy flag, and SGLang's own switch. With request priority
+// enabled, the worker adds the flag itself unless a row here already names a
+// policy, which is then the one the engine is started on -- which is why a
+// row carrying one gets a hint. They are matched by flag name alone, the way
+// the server reads them.
+const PRIORITY_SCHEDULING_FLAGS = new Set([
+  '--scheduling-policy',
+  '--schedule-policy',
+  '--enable-priority-scheduling'
+]);
+
+// A "?" beside a parameter row, on the pattern of a form label's own.
+const ParameterHint: React.FC<{ tip: string }> = ({ tip }) => (
+  <Tooltip title={tip} placement="top">
+    <QuestionCircleOutlined
+      style={{ color: 'var(--ant-color-text-tertiary)', flexShrink: 0 }}
+    />
+  </Tooltip>
+);
 
 // ListInput owns adding, removing and pasting rows; each input owns its status.
 const ParameterInput = ({
@@ -280,6 +302,25 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
                 invalid={conflicts.includes(data.value)}
               />
             );
+            const priorityHint = PRIORITY_SCHEDULING_FLAGS.has(
+              parameterFlag(data.value) ?? ''
+            ) ? (
+              <ParameterHint
+                tip={intl.formatMessage({
+                  id: 'models.form.backend_parameters.priorityScheduling.tips'
+                })}
+              />
+            ) : null;
+            // A hinted row keeps the input flexible and the icon fixed, as
+            // the editable-defaults row below already does for its note.
+            const hintedInput = priorityHint ? (
+              <Flex align="center" gap={4} style={{ flex: 1, minWidth: 0 }}>
+                {input}
+                {priorityHint}
+              </Flex>
+            ) : (
+              input
+            );
             return optionalDefaults ? (
               <Flex
                 align="center"
@@ -287,7 +328,7 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
                 wrap
                 style={{ flex: 1, minWidth: 0 }}
               >
-                {input}
+                {hintedInput}
                 {data.value && (
                   <Typography.Text
                     type="secondary"
@@ -303,7 +344,7 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
                 )}
               </Flex>
             ) : (
-              input
+              hintedInput
             );
           }}
           description={

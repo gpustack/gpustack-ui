@@ -121,6 +121,9 @@ const AddModal: React.FC<AddModalProps> = ({
       try {
         const data = {
           ..._.omit(formdata, ['allowed_type']),
+          // A cleared class clears the stored one: the server only writes
+          // fields the client set, so an empty choice is sent as ``null``.
+          request_priority_class_id: formdata.request_priority_class_id ?? null,
           allowed_model_names:
             formdata.allowed_type === 'all' ||
             !formdata.scope?.includes('inference')
@@ -198,7 +201,8 @@ const AddModal: React.FC<AddModalProps> = ({
         scope: normalizedScope,
         allowed_type: normalizedAllowedModelNames.length ? 'custom' : 'all',
         expires_in: parseExpireValue(currentData as ListItem),
-        allowed_model_names: normalizedAllowedModelNames
+        allowed_model_names: normalizedAllowedModelNames,
+        request_priority_class_id: currentData.request_priority_class_id ?? null
       });
     }
 

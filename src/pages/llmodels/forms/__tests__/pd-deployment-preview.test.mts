@@ -4,7 +4,10 @@ import { createRequire } from 'node:module';
 import { mock, test, type TestContext } from 'node:test';
 import { Fragment, act, createElement, useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { PDResolvedPlan } from '../../apis/pd-deployments';
+import type {
+  PDDeploymentDraft,
+  PDResolvedPlan
+} from '../../apis/pd-deployments';
 import type { PDEvaluationState } from '../../components/deployment/evaluation-panel';
 import type { PDPlanCommit } from '../../config/types';
 import type { PDPlanReview } from '../pd-deployment-preview';
@@ -368,6 +371,52 @@ test('role speculation invalidates the PD preview and saves the latest pairing',
     const review = await saveReviewRef.current!.reviewForSave();
     assert.equal(review.commit?.preview_token, 'disabled');
     assert.equal(pending.length, 2);
+  } finally {
+    await unmount();
+    pending.length = 0;
+  }
+});
+
+test('volume mount edits refresh the preview and distinguish inheritance from an empty role override', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { form, saveReviewRef, unmount } = await mount(undefined, true);
+  try {
+    const rolePath = ['roles', 1, 'volume_mounts'];
+    await act(async () => {
+      form.setFieldValue('volume_mounts', []);
+      form.setFieldValue(rolePath, null);
+    });
+    await waitForPreview(context);
+    assert.equal(pending.length, 0);
+
+    const mounts = [
+      { type: 'host_path', host_path: '/data', mount_path: '/output' }
+    ];
+    await act(async () => form.setFieldValue('volume_mounts', mounts));
+    await waitForPreview(context);
+    assert.equal(pending.length, 1);
+    assert.deepEqual(
+      (pending[0].data as PDDeploymentDraft).deployment.volume_mounts,
+      mounts
+    );
+    await act(async () => pending[0].resolve(compatible('inherited')));
+
+    await act(async () => form.setFieldValue(rolePath, []));
+    await waitForPreview(context);
+    assert.equal(pending.length, 2);
+    assert.deepEqual(
+      (pending[1].data as PDDeploymentDraft).deployment.roles?.[1]
+        .volume_mounts,
+      []
+    );
+    await act(async () => pending[1].resolve(compatible('empty-override')));
+    await act(async () => form.setFieldValue(rolePath, null));
+    await waitForPreview(context);
+    assert.equal(pending.length, 3);
+    await act(async () => pending[2].resolve(compatible('restored')));
+    const review = await saveReviewRef.current!.reviewForSave();
+    assert.equal(review.commit?.preview_token, 'restored');
+    assert.equal(pending.length, 3);
   } finally {
     await unmount();
     pending.length = 0;

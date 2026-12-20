@@ -355,7 +355,8 @@ const Clusters: React.FC = () => {
           [ProviderValueMap.Docker]: 'add_worker',
           [ProviderValueMap.Kubernetes]: 'register_cluster',
           [ProviderValueMap.DigitalOcean]: 'addPool',
-          [ProviderValueMap.Shuihua]: 'addPool'
+          [ProviderValueMap.Shuihua]: 'addPool',
+          [ProviderValueMap.Fluence]: 'addPool'
         };
         handleSelect(
           actionMap[targetCluster.provider as string],

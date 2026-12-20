@@ -3,6 +3,7 @@ import { PageAction } from '@/config';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import type { PageActionType } from '@/config/types';
 import useTableFetch from '@/hooks/use-table-fetch';
+import { CloudServerOutlined } from '@ant-design/icons';
 import {
   DeleteModal,
   FilterBar,
@@ -53,6 +54,13 @@ const addActions = [
     value: ProviderValueMap.Shuihua,
     // No tint: this mark carries its own brand fill, unlike the glyph above.
     icon: <ShuihuaIcon />
+  },
+  {
+    label: ProviderLabelMap[ProviderValueMap.Fluence],
+    locale: false,
+    key: ProviderValueMap.Fluence,
+    value: ProviderValueMap.Fluence,
+    icon: <CloudServerOutlined style={{ color: 'var(--ant-blue-6)' }} />
   }
 ];
 

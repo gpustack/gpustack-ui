@@ -2,12 +2,14 @@ import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import { useState } from 'react';
 import { BenchmarkListItem as ListItem } from '../config/types';
+import { createCloneSubmitter } from '../services/clone-benchmark';
 
 const useCreateBenchmark = () => {
   const [openModalStatus, setOpenModalStatus] = useState<{
     open: boolean;
     action: PageActionType;
     currentData?: ListItem;
+    submitClone?: ReturnType<typeof createCloneSubmitter>;
     title: string;
   }>({
     open: false,
@@ -22,7 +24,11 @@ const useCreateBenchmark = () => {
       open: true,
       title: title,
       action,
-      currentData: row
+      currentData: row,
+      submitClone:
+        action === PageAction.CREATE && row
+          ? createCloneSubmitter(row.name)
+          : undefined
     });
   };
 

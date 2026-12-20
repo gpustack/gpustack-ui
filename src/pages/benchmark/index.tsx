@@ -13,7 +13,6 @@ import {
 import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import { message } from 'antd';
-import { isAxiosError } from 'axios';
 import _ from 'lodash';
 import { useEffect } from 'react';
 import PageBox from '../_components/page-box';
@@ -37,7 +36,7 @@ import useColumnSettings from './hooks/use-column-settings';
 import useCreateBenchmark from './hooks/use-create-benchmark';
 import useViewLogs from './hooks/use-view-logs';
 import {
-  createBenchmarkClone,
+  cloneErrorMessage,
   genBenchmarkCloneName
 } from './services/clone-benchmark';
 import { useExportBenchmark } from './services/use-export-benchmark';
@@ -124,8 +123,7 @@ const Benchmark: React.FC = () => {
     // Expand `slo_targets`, strip UI-only fields (`dataset_worker_*`,
     // `sharegpt_filter_enabled`), and normalize `env` (omitting empty objects).
     const params = prepareBenchmarkSubmitParams(data) as FormData;
-    const { action, currentData } = openBenchmarkModalStatus;
-    const clone = action === PageAction.CREATE && currentData;
+    const { action, currentData, submitClone } = openBenchmarkModalStatus;
     try {
       if (action === PageAction.EDIT) {
         await updateBenchmark({
@@ -134,8 +132,8 @@ const Benchmark: React.FC = () => {
           },
           id: currentData!.id
         });
-      } else if (clone) {
-        await createBenchmarkClone(params, clone.name);
+      } else if (submitClone) {
+        await submitClone(params);
       } else {
         await createBenchmark({ data: params });
       }
@@ -143,16 +141,12 @@ const Benchmark: React.FC = () => {
       closeBenchmarkModal();
       message.success(intl.formatMessage({ id: 'common.message.success' }));
     } catch (error) {
-      if (clone) {
-        // Automatic retries suppress intermediate errors. Show only the final failure.
-        if (params.name === clone.name) {
-          message.error(
-            (isAxiosError<{ message: string }>(error) &&
-              error.response?.data?.message) ||
-              (error instanceof Error && error.message) ||
-              intl.formatMessage({ id: 'common.text.error' })
-          );
-        }
+      if (submitClone) {
+        // Clone requests suppress intermediate errors. Report the final failure once.
+        message.error(
+          cloneErrorMessage(error) ||
+            intl.formatMessage({ id: 'common.text.error' })
+        );
         return false;
       }
       closeBenchmarkModal();

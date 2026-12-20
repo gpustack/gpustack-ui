@@ -55,6 +55,7 @@ import PDPreviewResult, {
   isLowNoisePDMetadata
 } from './pd-preview-result';
 import { rolesForTopology, syncConductorRole } from './roles/transform';
+import { normalizeVolumeMountsForPayload } from './volume-mounts-utils';
 
 interface PreviewOutcome {
   resolution?: PDDeploymentResolution;
@@ -236,6 +237,7 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
     run_command,
     backend_parameters,
     env,
+    volume_mounts,
     extended_kv_cache,
     speculative_config,
     roles
@@ -263,6 +265,7 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
           run_command: normalizeText(role.run_command),
           backend_parameters: normalizeStringList(role.backend_parameters),
           env: normalizeRecord(role.env),
+          volume_mounts: role.volume_mounts ?? null,
           env_mode: role.env_mode || (role.env == null ? 'merge' : 'replace'),
           extended_kv_cache: normalizeKVCache(role.extended_kv_cache),
           speculative_config:
@@ -294,6 +297,7 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
       run_command: normalizeText(run_command),
       backend_parameters: normalizeStringList(backend_parameters),
       env: normalizeRecord(env),
+      volume_mounts: normalizeVolumeMountsForPayload(volume_mounts),
       extended_kv_cache: normalizeKVCache(extended_kv_cache),
       speculative_config: speculative_config?.enabled
         ? normalizeRecord(speculative_config)

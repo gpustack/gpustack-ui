@@ -424,10 +424,6 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     // Replace `env` via setFieldValue rather than setFieldsValue (which deep-merges
     // plain objects and would carry stale keys across reused drawer openings).
     form.setFieldValue('env', currentEnv ? { ...currentEnv } : {});
-    // Treat a clone's generated name as "auto" so switching profile/model still
-    // refreshes it; an edit's existing name is left as user-owned.
-    lastAutoNameRef.current =
-      action === PageAction.CREATE ? currentData.name : '';
   }, [form, currentData, action, open]);
 
   // Plain CREATE: once the profiles config is fetched from the backend, seed the
@@ -474,7 +470,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
           profilesOptions: profilesOptions,
           datasetList: datasetList,
           currentData,
-          applyAutoName,
+          applyAutoName: currentData ? undefined : applyAutoName,
           groupKeys,
           onGroupChange: handleGroupChange
         }}

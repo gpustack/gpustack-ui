@@ -36,6 +36,7 @@ export default {
   'models.recipe.checkpoint': 'Вариант',
   'models.recipe.strategy': 'Стратегия',
   'models.recipe.parallel.single': 'Один GPU',
+  'models.recipe.parallel.multiStage': 'Многоэтапное развёртывание',
   'models.recipe.parallel.tensor': 'Тензорный параллелизм',
   'models.recipe.parallel.pipeline': 'Конвейерный параллелизм',
   'models.recipe.parallel.data': 'Параллелизм по данным',

@@ -33,6 +33,7 @@ export default {
   'models.recipe.checkpoint': '版本',
   'models.recipe.strategy': '策略',
   'models.recipe.parallel.single': '单卡',
+  'models.recipe.parallel.multiStage': '多阶段部署',
   'models.recipe.parallel.tensor': '张量并行',
   'models.recipe.parallel.pipeline': '流水线并行',
   'models.recipe.parallel.data': '数据并行',

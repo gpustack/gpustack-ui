@@ -36,6 +36,7 @@ export default {
   'models.recipe.checkpoint': 'バリアント',
   'models.recipe.strategy': '戦略',
   'models.recipe.parallel.single': 'シングル GPU',
+  'models.recipe.parallel.multiStage': 'マルチステージ',
   'models.recipe.parallel.tensor': 'テンソル並列',
   'models.recipe.parallel.pipeline': 'パイプライン並列',
   'models.recipe.parallel.data': 'データ並列',

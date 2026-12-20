@@ -17,33 +17,56 @@ export function genBenchmarkCloneName(source: string): string {
   return name === source ? `${prefix}-${formatSuffix(suffix + 1)}` : name;
 }
 
-export async function createBenchmarkClone(
-  data: BenchmarkCreate,
-  suggestedName: string
-) {
-  if (data.name !== suggestedName) {
-    return createBenchmark({ data });
+export function cloneErrorMessage(error: unknown): string | undefined {
+  if (isAxiosError(error)) {
+    const data = error.response?.data;
+    const detail = Array.isArray(data?.detail)
+      ? data.detail[0]?.msg
+      : data?.detail;
+    if (typeof detail === 'string' && detail) return detail;
+    return data?.error?.message || data?.message || error.message;
   }
+  return error instanceof Error ? error.message : undefined;
+}
 
-  // Only a rejected name is safe to retry. A timeout may already have started a run.
-  const prefix = suggestedName.slice(0, -4);
-  const suffix = Number(suggestedName.slice(-4));
-  for (let attempt = 0; ; attempt++) {
-    const name = prefix + formatSuffix(suffix + attempt);
-    try {
-      return await createBenchmark(
-        { data: { ...data, name } },
-        { skipErrorHandler: true }
-      );
-    } catch (error) {
-      if (
-        attempt >= 2 ||
-        !isAxiosError<{ reason: string }>(error) ||
-        error.response?.status !== 409 ||
-        error.response.data?.reason !== 'AlreadyExists'
-      ) {
-        throw error;
+// Each drawer owns its submission history. A lost response can mean that the
+// server already started the run, including under a fallback suffix.
+export function createCloneSubmitter(suggestedName: string) {
+  let unconfirmedName: string | undefined;
+
+  return async (data: BenchmarkCreate) => {
+    const useSuggestion = data.name === suggestedName;
+    const canRetry = useSuggestion && !unconfirmedName;
+    let name = useSuggestion ? (unconfirmedName ?? suggestedName) : data.name;
+
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await createBenchmark(
+          { data: { ...data, name } },
+          { skipErrorHandler: true }
+        );
+      } catch (error) {
+        const response = isAxiosError<{ reason: string }>(error)
+          ? error.response
+          : undefined;
+        if (
+          useSuggestion &&
+          (!response?.status ||
+            response.status >= 500 ||
+            response.status === 408)
+        ) {
+          unconfirmedName = name;
+        }
+        if (
+          !canRetry ||
+          attempt >= 2 ||
+          response?.status !== 409 ||
+          response.data?.reason !== 'AlreadyExists'
+        ) {
+          throw error;
+        }
+        name = name.slice(0, -4) + formatSuffix(Number(name.slice(-4)) + 1);
       }
     }
-  }
+  };
 }

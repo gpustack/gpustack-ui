@@ -22,7 +22,7 @@ mock.module('@gpustack/core-ui', {
 
 const { default: LocalUserForm } = await import('../local-user-form.tsx');
 
-function renderLogin(command: string, firstTime = true) {
+function renderLogin(command: string | null | undefined, firstTime = true) {
   function Login() {
     const [form] = Form.useForm();
     return createElement(LocalUserForm, {
@@ -30,7 +30,9 @@ function renderLogin(command: string, firstTime = true) {
       handleLogin: () => {},
       loginOption: {
         first_time_setup: firstTime,
-        get_initial_password_command: command
+        ...(command === undefined
+          ? {}
+          : { get_initial_password_command: command })
       }
     });
   }
@@ -60,3 +62,15 @@ test('other commands and returning users get no Compose instructions', () => {
     /dockerContainerHint|initial_admin_password/
   );
 });
+
+for (const [label, command] of [
+  ['missing', undefined],
+  ['null', null],
+  ['empty', '']
+] as const) {
+  test(`first login hides instructions when the command is ${label}`, () => {
+    const html = renderLogin(command);
+    assert.match(html, /type="password"/);
+    assert.ok(!/getInitialPassword|dockerContainerHint|<pre/.test(html));
+  });
+}

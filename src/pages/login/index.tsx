@@ -56,7 +56,7 @@ const useStyles = createStyles(({ token, css }) => ({
     }
   `,
   formContainer: css`
-    min-height: calc(100vh - 64px);
+    flex: 1;
     padding-top: 64px;
     width: 100%;
   `

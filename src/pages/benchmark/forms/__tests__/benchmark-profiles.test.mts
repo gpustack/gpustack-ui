@@ -390,6 +390,21 @@ for (const loadType of ['fixed_rate', 'concurrency']) {
   });
 }
 
+test('profile changes preserve both suggested and edited clone names', async () => {
+  const view = await render({
+    currentData: { name: 'run-4821', profile: 'Custom', dataset_name: 'Random' }
+  });
+  try {
+    await view.changeProfile('Max Throughput');
+    assert.equal(form.getFieldValue('name'), 'run-4821');
+    await view.set({ name: 'my-variant' });
+    await view.changeProfile('Meet Latency SLO');
+    assert.equal(form.getFieldValue('name'), 'my-variant');
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('named profiles retain their distinct API defaults and submit Auto Tune', async () => {
   const view = await render();
   try {
@@ -403,6 +418,7 @@ test('named profiles retain their distinct API defaults and submit Auto Tune', a
       true
     );
     await view.changeProfile('Meet Latency SLO');
+    assert.match(form.getFieldValue('name'), /-meet-latency-slo-/);
     assert.equal(form.getFieldValue('load_type'), 'concurrency');
     assert.equal(form.getFieldValue('dataset_input_tokens'), 128);
     assert.equal(form.getFieldValue('max_points'), 18);

@@ -573,6 +573,7 @@ test('builder translates GPUStack parallelism and keeps upstream labels', () => 
   });
   const options = [
     option('single_gpu'),
+    option('multi_stage'),
     option('single_node_tp', 'TP=4'),
     option('single_node_tp_ep', 'TP=2, EP'),
     option('single_node_unknown'),
@@ -586,6 +587,7 @@ test('builder translates GPUStack parallelism and keeps upstream labels', () => 
     strategyOptions(options, format).map((o) => o.label),
     [
       'single',
+      'multiStage',
       'tensor (TP=4)',
       'tensor + expert (TP=2, EP)',
       'Server label',

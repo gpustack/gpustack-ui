@@ -820,6 +820,9 @@ const strategyLabel = (variant: RecipeVariant, format: FormatMessage) => {
   if (strategy === 'single_gpu') {
     return format({ id: 'models.recipe.parallel.single' });
   }
+  if (strategy === 'multi_stage') {
+    return format({ id: 'models.recipe.parallel.multiStage' });
+  }
   // Only GPUStack's single-worker strategies encode parallel axes in the key.
   const axes = strategy?.startsWith('single_node_')
     ? strategy.slice('single_node_'.length).split('_')

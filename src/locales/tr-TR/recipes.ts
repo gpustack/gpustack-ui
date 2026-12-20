@@ -40,6 +40,7 @@ export default {
   'models.recipe.checkpoint': 'Varyant',
   'models.recipe.strategy': 'Strateji',
   'models.recipe.parallel.single': 'Tek GPU',
+  'models.recipe.parallel.multiStage': 'Çok aşamalı',
   'models.recipe.parallel.tensor': 'Tensör paralelliği',
   'models.recipe.parallel.pipeline': 'Ardışık düzen paralelliği',
   'models.recipe.parallel.data': 'Veri paralelliği',

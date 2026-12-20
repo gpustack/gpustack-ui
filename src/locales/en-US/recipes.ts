@@ -35,6 +35,7 @@ export default {
   'models.recipe.checkpoint': 'Variant',
   'models.recipe.strategy': 'Strategy',
   'models.recipe.parallel.single': 'Single GPU',
+  'models.recipe.parallel.multiStage': 'Multi-stage',
   'models.recipe.parallel.tensor': 'Tensor Parallel',
   'models.recipe.parallel.pipeline': 'Pipeline Parallel',
   'models.recipe.parallel.data': 'Data Parallel',

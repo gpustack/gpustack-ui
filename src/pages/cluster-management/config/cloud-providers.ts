@@ -59,6 +59,12 @@ export type OSImageOption = {
   description: string;
   vendor: string;
   regions: string[];
+  /**
+   * Instance types (`InstanceTypeOption.value`) this image can boot, for a
+   * provider whose images are listed per instance type rather than globally.
+   * Absent means every instance type.
+   */
+  instanceTypes?: string[];
   specInfo: Record<string, any>;
 };
 
@@ -102,11 +108,13 @@ export interface CloudProviderAdapter {
   /**
    * OS images that can run on the instance type the user picked in a node
    * pool (GPU vendor / GPU count rules). Return the list unchanged when the
-   * provider has no such constraint.
+   * provider has no such constraint. `instanceType` is the picked
+   * `InstanceTypeOption.value`, for providers that list images per type.
    */
   matchOSImages: (
     list: OSImageOption[],
-    instanceSpec: Record<string, any>
+    instanceSpec: Record<string, any>,
+    instanceType?: string
   ) => OSImageOption[];
   /**
    * Where the user goes to create the secret, if the provider documents such
@@ -333,9 +341,149 @@ const shuihuaAdapter: CloudProviderAdapter = {
   tokenDocUrl: 'https://hub.do.top/cn/signin'
 };
 
+// ===================== Fluence =====================
+
+/**
+ * Fluence's GPU API (`/v3/gpu`, `X-API-KEY`, see the backend's
+ * `cloud_providers/fluence.py`). Its traits:
+ *
+ *   - no regions to pick: the backend ignores `region`, and each offer already
+ *     sits in one place (reported as a label such as `NO-2`);
+ *   - an instance type is a VM *offer* (its UUID is the pool's
+ *     `instance_type`), and only offers that take a startup script can be
+ *     bootstrapped, so the rest are left out;
+ *   - there is no image endpoint. Every offer lists the `osImages` it can boot,
+ *     so the image list is read from the same offers payload and narrowed to
+ *     the picked offer in `matchOSImages`;
+ *   - no block storage through GPUStack yet, so pools cannot attach volumes.
+ *
+ * Lists come as `{ items, pagination }`.
+ */
+const FLUENCE_OFFERS = {
+  path: '/v3/gpu/offers',
+  params: { workload: 'vm', perPage: 500 }
+};
+
+const fluenceOffers = (res: any): any[] =>
+  (res?.items || []).filter(
+    (item: any) =>
+      item?.id &&
+      item.workload === 'vm' &&
+      item.hardware?.gpu &&
+      item.capabilities?.startupScript &&
+      // A sold-out offer can be neither picked nor booted, so its images
+      // must not widen the list either.
+      (item.availability?.status || 'available') === 'available'
+  );
+
+const fluenceVendor = (slug: string) => {
+  const distro = _.toLower(_.split(slug, '-')[0]);
+  return distro === 'almalinux' ? 'almaLinux' : distro;
+};
+
+// `ubuntu-24.04-cuda12.8-docker` -> [cuda major, cuda minor] so the newest
+// CUDA build with Docker preinstalled sorts first, and so becomes the default.
+const fluenceImageRank = (slug: string) => {
+  const cuda = slug.match(/cuda(\d+)\.(\d+)/);
+  return [
+    slug.endsWith('-docker') ? 1 : 0,
+    cuda ? 1 : 0,
+    cuda ? Number(cuda[1]) : 0,
+    cuda ? Number(cuda[2]) : 0,
+    slug.includes('24.04') ? 1 : 0
+  ];
+};
+
+const compareRank = (a: number[], b: number[]) => {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return b[i] - a[i];
+  }
+  return 0;
+};
+
+const fluenceAdapter: CloudProviderAdapter = {
+  supportsVolumes: false,
+  secretLabelId: 'apikeys.form.apikey',
+  proxy: {
+    instanceTypes: FLUENCE_OFFERS,
+    // Same payload as the instance types; see `parseOSImages`.
+    osImages: FLUENCE_OFFERS
+  },
+  volatileSpecKeys: ['pricePerHour'],
+  parseInstanceTypes: (res: any) =>
+    fluenceOffers(res).map((item: any) => {
+      const gpu = item.hardware.gpu;
+      const count = gpu.count || 1;
+      const model = gpu.displayName || _.toUpper(gpu.model || '');
+      const regionLabel = item.region?.label || '';
+      const price = item.price?.perHour
+        ? `${item.price.currency === 'USD' ? '$' : ''}${item.price.perHour}/h`
+        : '';
+      const specInfo = {
+        vram: gpu.vramGib ? `${gpu.vramGib} GiB` : '',
+        vcpus: item.hardware.vcpu || 0,
+        ram: item.hardware.memoryGib ? `${item.hardware.memoryGib} GiB` : '',
+        bootDisk: item.hardware.storage?.localGib
+          ? `${item.hardware.storage.localGib} GiB`
+          : '',
+        region: regionLabel,
+        pricePerHour: price
+      };
+      const description = `${model} ${count}X`;
+      const specText = [
+        specInfo.vram && `${specInfo.vram} VRAM`,
+        specInfo.vcpus && `${specInfo.vcpus} vCPUs`,
+        specInfo.ram && `${specInfo.ram} RAM`,
+        regionLabel,
+        price
+      ]
+        .filter(Boolean)
+        .join(' / ');
+      return {
+        count,
+        label: specText ? `${description} - ${specText}` : description,
+        // `pool.instance_type` is the offer id on the backend.
+        value: item.id,
+        description,
+        specInfo,
+        vendor: _.toLower(gpu.vendor || ''),
+        regions: []
+      };
+    }),
+  parseOSImages: (res: any) => {
+    // One option per image, remembering which offers can boot it.
+    const bySlug = new Map<string, string[]>();
+    fluenceOffers(res).forEach((offer: any) => {
+      (offer.osImages || []).forEach((slug: string) => {
+        bySlug.set(slug, [...(bySlug.get(slug) || []), offer.id]);
+      });
+    });
+    return Array.from(bySlug.entries())
+      .sort(([a], [b]) => compareRank(fluenceImageRank(a), fluenceImageRank(b)))
+      .map(([slug, instanceTypes]) => ({
+        label: slug,
+        value: slug,
+        // `pool.os_image` is the `osImage` sent on create.
+        os_image: slug,
+        name: slug,
+        description: slug,
+        vendor: fluenceVendor(slug),
+        specInfo: {},
+        regions: [],
+        instanceTypes
+      }));
+  },
+  matchOSImages: (list, _instanceSpec, instanceType) =>
+    instanceType
+      ? list.filter((item) => item.instanceTypes?.includes(instanceType))
+      : list,
+  tokenDocUrl: 'https://console.fluence.ai'
+};
+
 export const cloudProviderAdapters: Record<string, CloudProviderAdapter> = {
   [ProviderValueMap.DigitalOcean]: digitalOceanAdapter,
-  [ProviderValueMap.Shuihua]: shuihuaAdapter
+  [ProviderValueMap.Shuihua]: shuihuaAdapter,
+  [ProviderValueMap.Fluence]: fluenceAdapter
 };
 
 /**

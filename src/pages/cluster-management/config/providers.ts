@@ -1,3 +1,4 @@
+import { CloudServerOutlined } from '@ant-design/icons';
 import { icons } from '@gpustack/core-ui';
 import React from 'react';
 import { ProviderLabelMap, ProviderValueMap } from '.';
@@ -44,6 +45,17 @@ export default [
     // No `color` here: unlike its siblings this mark carries its own brand
     // fill. See the icon note in `config/index.ts`.
     icon: React.createElement(ShuihuaIcon),
+    group: 'clusters.create.provider.cloud'
+  },
+  {
+    label: ProviderLabelMap[ProviderValueMap.Fluence],
+    locale: false,
+    value: ProviderValueMap.Fluence,
+    key: ProviderValueMap.Fluence,
+    // A generic cloud glyph: the iconfont set has no Fluence mark.
+    icon: React.createElement(CloudServerOutlined, {
+      style: { color: 'var(--ant-blue-6)' }
+    }),
     group: 'clusters.create.provider.cloud'
   },
   {

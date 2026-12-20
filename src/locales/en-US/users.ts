@@ -46,5 +46,7 @@ export default {
   'users.status.deactivate': 'Deactivate Account',
   'users.status.inactiveAccount': 'Inactive Account',
   'users.login.getInitialPassword':
-    'Run the following command on your GPUStack Server to retrieve the initial admin password.'
+    'Run the following command on your GPUStack Server to retrieve the initial admin password.',
+  'users.login.dockerContainerHint':
+    'For Quickstart, replace gpustack-server with gpustack. For a custom name, use the server container name or ID from docker ps.'
 };

@@ -19,7 +19,7 @@ import {
 } from '@/utils/localstore/index';
 import { CoreUIProvider } from '@gpustack/core-ui';
 import { request, useIntl, useModel, useNavigate } from '@umijs/max';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, Flex } from 'antd';
 import { createStyles } from 'antd-style';
 import CryptoJS from 'crypto-js';
 import { useAtom } from 'jotai';
@@ -56,7 +56,8 @@ const useStyles = createStyles(({ token, css }) => ({
     }
   `,
   formContainer: css`
-    height: calc(100vh - 64px);
+    min-height: calc(100vh - 64px);
+    padding-top: 64px;
     width: 100%;
   `
 }));
@@ -80,14 +81,11 @@ const Box = styled.div`
 
 const FormWrapper = styled.div`
   margin: 0 auto;
-  margin-top: 50vh;
   width: 400px;
-  transform: translateY(-50%);
   position: relative;
   z-index: 999;
   border-radius: var(--border-radius-modal);
   height: max-content;
-  max-height: 660px;
   padding: 40px;
   background-color: var(--color-modal-content-bg);
   box-shadow: var(--color-modal-box-shadow);
@@ -231,7 +229,7 @@ const Login = () => {
           <CustomLoginComponent kit={kit} />
         ) : (
           <Box>
-            <div className={styles.formContainer}>
+            <Flex align="center" className={styles.formContainer}>
               <FormWrapper>
                 {userInfo?.require_password_change && !credentialLost ? (
                   <PasswordForm />
@@ -239,7 +237,7 @@ const Login = () => {
                   <LoginForm />
                 )}
               </FormWrapper>
-            </div>
+            </Flex>
             <Footer />
           </Box>
         )}

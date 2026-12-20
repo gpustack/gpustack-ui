@@ -60,6 +60,7 @@ const LocalUserForm: React.FC<LocalUserFormProps> = (props) => {
     if (!loginOption?.first_time_setup) {
       return null;
     }
+    const command = loginOption.get_initial_password_command;
     return (
       <div className={styles.commandInfo}>
         <Divider style={{ marginTop: 16, marginBottom: 12 }} />
@@ -67,12 +68,18 @@ const LocalUserForm: React.FC<LocalUserFormProps> = (props) => {
           <InfoCircleOutlined className="icon" />
           <span className="info">
             {intl.formatMessage({ id: 'users.login.getInitialPassword' })}
+            {command?.startsWith('docker exec gpustack-server ') && (
+              <>
+                <br />
+                {intl.formatMessage({ id: 'users.login.dockerContainerHint' })}
+              </>
+            )}
           </span>
         </div>
         <HighlightCode
           theme="dark"
-          code={loginOption.get_initial_password_command}
-          copyValue={loginOption.get_initial_password_command}
+          code={command}
+          copyValue={command}
           lang="bash"
         ></HighlightCode>
       </div>

@@ -44,5 +44,7 @@ export default {
   'users.status.deactivate': '停用账户',
   'users.status.inactiveAccount': '停用账户',
   'users.login.getInitialPassword':
-    '在 GPUStack Server 节点运行以下命令以获取初始管理员密码。'
+    '在 GPUStack Server 节点运行以下命令以获取初始管理员密码。',
+  'users.login.dockerContainerHint':
+    '按快速入门安装时，请将 gpustack-server 换成 gpustack。如使用自定义名称，请运行 docker ps 查看服务端容器名称或 ID。'
 };

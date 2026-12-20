@@ -47,5 +47,7 @@ export default {
   'users.status.deactivate': 'アカウントを無効化',
   'users.status.inactiveAccount': '無効なアカウント',
   'users.login.getInitialPassword':
-    'GPUStack Server で次のコマンドを実行し、管理者の初期パスワードを取得してください。'
+    'GPUStack Server で次のコマンドを実行し、管理者の初期パスワードを取得してください。',
+  'users.login.dockerContainerHint':
+    'クイックスタートの場合は gpustack-server を gpustack に置き換えてください。別の名前を指定した場合は、docker ps でサーバーのコンテナ名または ID を確認してください。'
 };

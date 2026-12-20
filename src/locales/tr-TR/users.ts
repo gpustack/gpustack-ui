@@ -47,5 +47,7 @@ export default {
   'users.status.deactivate': 'Hesabı Devre Dışı Bırak',
   'users.status.inactiveAccount': 'Pasif Hesap',
   'users.login.getInitialPassword':
-    'Başlangıç yönetici şifresini almak için GPUStack Sunucunuzda aşağıdaki komutu çalıştırın.'
+    'Başlangıç yönetici şifresini almak için GPUStack Sunucunuzda aşağıdaki komutu çalıştırın.',
+  'users.login.dockerContainerHint':
+    'Hızlı başlangıç için gpustack-server yerine gpustack yazın. Özel ad kullandıysanız docker ps çıktısındaki sunucu konteynerinin adını veya kimliğini girin.'
 };

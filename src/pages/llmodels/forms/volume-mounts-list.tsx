@@ -475,7 +475,8 @@ export const RoleVolumeMountsMode: React.FC<{ index: number }> = ({
   const { action, onValuesChange } = useFormContext();
   const overridePath = ['roles', index, 'volume_mounts_override'];
   const isOverride = Boolean(
-    Form.useWatch(overridePath, { form, preserve: true })
+    Form.useWatch(overridePath, { form, preserve: true }) ??
+    form.getFieldValue(overridePath)
   );
 
   const handleModeChange = (mode: string) => {
@@ -490,6 +491,8 @@ export const RoleVolumeMountsMode: React.FC<{ index: number }> = ({
           Array.isArray(inherited) ? inherited.map((item) => ({ ...item })) : []
         );
       }
+    } else {
+      form.setFieldValue(['roles', index, 'volume_mounts'], null);
     }
     if (action === PageAction.EDIT) {
       const rolesPatch: any[] = [];
@@ -535,14 +538,22 @@ export const RoleVolumeMounts: React.FC<{ index: number }> = ({ index }) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
   const rolePrefix = useMemo(() => ['roles', index], [index]);
-  const isOverride = Boolean(
-    Form.useWatch(['roles', index, 'volume_mounts_override'], {
-      form,
-      preserve: true
-    })
+  const overridePath = useMemo(
+    () => ['roles', index, 'volume_mounts_override'],
+    [index]
   );
-  const deploymentMounts: DeploymentVolumeMount[] =
-    Form.useWatch('volume_mounts', { form, preserve: true }) || EMPTY_MOUNTS;
+  const isOverride = Boolean(
+    Form.useWatch(overridePath, { form, preserve: true }) ??
+    form.getFieldValue(overridePath)
+  );
+  const watchedDeploymentMounts =
+    Form.useWatch('volume_mounts', { form, preserve: true }) ??
+    form.getFieldValue('volume_mounts');
+  const deploymentMounts: DeploymentVolumeMount[] = Array.isArray(
+    watchedDeploymentMounts
+  )
+    ? watchedDeploymentMounts
+    : EMPTY_MOUNTS;
 
   if (!isOverride) {
     return (

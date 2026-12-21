@@ -104,7 +104,12 @@ const baseRequiredFields = ['name', 'source'];
 
 const pdRequiredFields = ['disaggregation', 'roles'];
 
-const advancedRequiredFields = ['backend', 'image_name', 'run_command'];
+const advancedRequiredFields = [
+  'backend',
+  'image_name',
+  'run_command',
+  'volume_mounts'
+];
 
 const scheduleRequiredFields = [
   'gpu_selector',

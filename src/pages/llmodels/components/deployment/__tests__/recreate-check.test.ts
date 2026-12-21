@@ -780,3 +780,123 @@ test('editing Auto gpu_selector.label_selector triggers recreation warning while
     );
   }
 });
+
+test('PD recreate check normalizes deployment volume_mounts and treats undefined role mounts as null', () => {
+  const originalPD = {
+    name: 'qwen-pd',
+    backend: 'vLLM',
+    disaggregation: { mode: 'vllm-nixl', vendor: null },
+    volume_mounts: [
+      {
+        type: 'host_path',
+        host_path: '/mnt/data',
+        mount_path: '/data',
+        claim_name: null,
+        sub_path: null,
+        read_only: false
+      }
+    ],
+    roles: [
+      { name: 'prefill', replicas: 1, volume_mounts: null },
+      { name: 'decode', replicas: 1, volume_mounts: null }
+    ]
+  };
+
+  // 4-key form item matches 6-key API payload when Advanced is collapsed (store holds mounts).
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        name: 'qwen-pd',
+        backend: 'vLLM',
+        disaggregation: { mode: 'vllm-nixl' }
+      },
+      allStoreValues: {
+        ...originalPD,
+        volume_mounts: [
+          {
+            type: 'host_path',
+            host_path: '/mnt/data',
+            mount_path: '/data',
+            read_only: false
+          }
+        ]
+      },
+      originalValues: originalPD
+    }),
+    false
+  );
+
+  // Changing deployment volume_mounts in store while Advanced is collapsed still triggers recreate.
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        name: 'qwen-pd',
+        backend: 'vLLM',
+        disaggregation: { mode: 'vllm-nixl' }
+      },
+      allStoreValues: {
+        ...originalPD,
+        volume_mounts: [
+          {
+            type: 'host_path',
+            host_path: '/mnt/other',
+            mount_path: '/data',
+            read_only: false
+          }
+        ]
+      },
+      originalValues: originalPD
+    }),
+    true
+  );
+
+  // Role toggled Inherit -> Override -> Inherit leaves volume_mounts undefined in store; matches null.
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        name: 'qwen-pd',
+        backend: 'vLLM',
+        disaggregation: { mode: 'vllm-nixl' }
+      },
+      allStoreValues: {
+        ...originalPD,
+        roles: [
+          {
+            name: 'prefill',
+            replicas: 1,
+            volume_mounts_override: false,
+            volume_mounts: undefined
+          },
+          { name: 'decode', replicas: 1, volume_mounts: null }
+        ]
+      },
+      originalValues: originalPD
+    }),
+    false
+  );
+
+  // Explicit empty array override [] remains distinct from null inherit.
+  assert.equal(
+    hasRecreateRelevantChanges({
+      currentValues: {
+        name: 'qwen-pd',
+        backend: 'vLLM',
+        disaggregation: { mode: 'vllm-nixl' }
+      },
+      allStoreValues: {
+        ...originalPD,
+        roles: [
+          {
+            name: 'prefill',
+            replicas: 1,
+            volume_mounts_override: true,
+            volume_mounts: []
+          },
+          { name: 'decode', replicas: 1, volume_mounts: null }
+        ]
+      },
+      originalValues: originalPD
+    }),
+    true
+  );
+});

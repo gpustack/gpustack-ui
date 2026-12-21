@@ -41,14 +41,16 @@ test('Intel Docker worker registration enables CDI policy and mounts /var/run/cd
   assert.ok(!args.includes('--runtime'));
 });
 
-test('Intel Docker env check probes the DRM render node', () => {
+test('Intel Docker env check probes the DRM render node and notes discrete GPUs only', () => {
   const cmd = dockerEnvCommandMap[GPUDriverMap.INTEL];
   assert.ok(cmd.includes('/dev/dri/renderD*'));
   assert.ok(!cmd.includes('/dev/dri/card*'));
+  assert.ok(cmd.includes('integrated-only GPUs are not reported'));
 });
 
-test('Intel Kubernetes env check looks for NFD-labelled Intel GPU nodes, not a RuntimeClass', () => {
+test('Intel Kubernetes env check looks for operator and NFD Intel GPU labels, not a RuntimeClass', () => {
   const cmd = generateKubernetesEnvCommand(GPUDriverMap.INTEL);
+  assert.ok(cmd.includes('feature.gpustack.ai/pci-intel.present=true'));
   assert.ok(
     cmd.includes('feature.node.kubernetes.io/pci-03_8086.present=true')
   );
@@ -66,10 +68,18 @@ const runKubernetesEnvCheck = (kubectlBody: string) =>
     { encoding: 'utf8' }
   );
 
-test('Intel Kubernetes env check passes when a node is labelled as an Intel GPU node', () => {
-  const result = runKubernetesEnvCheck("printf '%s' node/gpu-0");
-  assert.equal(result.status, 0);
-  assert.ok(result.stdout.includes('GPU nodes found'));
+test('Intel Kubernetes env check passes when any supported Intel GPU label matches', () => {
+  for (const label of [
+    'feature.gpustack.ai/pci-intel.present=true',
+    'feature.node.kubernetes.io/pci-03_8086.present=true',
+    'intel.feature.node.kubernetes.io/gpu=true'
+  ]) {
+    const result = runKubernetesEnvCheck(
+      `case "$*" in *"${label}"*) printf '%s' node/gpu-0;; esac`
+    );
+    assert.equal(result.status, 0, `expected pass for label ${label}`);
+    assert.ok(result.stdout.includes('GPU nodes found'));
+  }
 });
 
 test('Intel Kubernetes env check fails when no node is labelled', () => {

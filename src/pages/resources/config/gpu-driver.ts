@@ -206,7 +206,7 @@ const generateNvidiaDockerEnvCommand = (config: {
   return `${config.driver} >/dev/null 2>&1 && echo "${config.label} driver OK" || (echo "${config.label} driver issue"; exit 1) && sudo docker info 2>/dev/null | grep -q "${runtimeCheck}" && echo "${config.label} Container Toolkit OK" || (echo "${config.label} Container Toolkit not configured"; exit 1)`;
 };
 
-// avaliable for Hygon、Iluvatar、MetaX 、Cambricon、T-Head、Intel
+// avaliable for Hygon、Iluvatar、MetaX 、Cambricon、T-Head
 const generateHygonDockerEnvCommand = (config: {
   label: string;
   value: string;
@@ -216,18 +216,25 @@ const generateHygonDockerEnvCommand = (config: {
   return `${config.driver} >/dev/null 2>&1 && echo "${config.label} driver OK" || (echo "${config.label} driver issue"; exit 1)`;
 };
 
+const generateIntelDockerEnvCommand = (config: {
+  label: string;
+  driver: string;
+}) => {
+  return `${config.driver} >/dev/null 2>&1 && echo "${config.label} driver OK (discrete GPUs only; integrated-only GPUs are not reported)" || (echo "${config.label} driver issue"; exit 1)`;
+};
+
 // available for Kubernetes
 export const generateKubernetesEnvCommand = (gpu: string) => {
   const config = GPUsConfigs[gpu] || {};
   if (gpu === GPUDriverMap.INTEL) {
-    // Intel has no container runtime hook, hence no RuntimeClass to look for:
-    // the worker and its model pods run privileged and see the host's /dev/dri.
-    // Check instead that NFD labelled a node as an Intel GPU node: either the
-    // class-scoped label published by the chart's NodeFeatureRule, or Intel's
-    // own label. A cluster that selects its Intel nodes with other labels
-    // (`worker.intel.nodeSelector`) does not match either, hence the hint.
-    // A kubectl failure is reported as such, not as missing labels.
-    return `(nodes="$(kubectl get nodes -l feature.node.kubernetes.io/pci-03_8086.present=true -o name && kubectl get nodes -l intel.feature.node.kubernetes.io/gpu=true -o name)" || { echo "${config.label} kubectl cannot list the nodes, please check the cluster access"; exit 1; }; [ -n "$nodes" ] || { echo "${config.label} no node is labelled as an Intel GPU node, is Node Feature Discovery installed? A cluster that uses its own node labels sets worker.intel.nodeSelector instead"; exit 1; }; echo "${config.label} GPU nodes found (no RuntimeClass required)")`;
+    // Intel has no container runtime hook, hence no RuntimeClass to look for.
+    // Check instead that NFD labelled a node as an Intel GPU node: the
+    // operator's label (`feature.gpustack.ai/pci-intel.present=true`), the
+    // chart's class-scoped NodeFeatureRule label, or Intel's own label. A
+    // cluster that selects its Intel nodes with other labels
+    // (`worker.intel.nodeSelector`) does not match any of these, hence the
+    // hint. A kubectl failure is reported as such, not as missing labels.
+    return `(nodes="$(kubectl get nodes -l feature.gpustack.ai/pci-intel.present=true -o name && kubectl get nodes -l feature.node.kubernetes.io/pci-03_8086.present=true -o name && kubectl get nodes -l intel.feature.node.kubernetes.io/gpu=true -o name)" || { echo "${config.label} kubectl cannot list the nodes, please check the cluster access"; exit 1; }; [ -n "$nodes" ] || { echo "${config.label} no node is labelled as an Intel GPU node, is Node Feature Discovery installed? A cluster that uses its own node labels sets worker.intel.nodeSelector instead"; exit 1; }; echo "${config.label} GPU nodes found (no RuntimeClass required)")`;
   }
   return `kubectl get runtimeclass ${config.runtime} > /dev/null 2>&1  && echo "${config.label} runtimeclass registered" || (echo "${config.label} runtimeclass issue"; exit 1)`;
 };
@@ -260,7 +267,7 @@ export const dockerEnvCommandMap = {
   [GPUDriverMap.THEAD]: generateHygonDockerEnvCommand(
     GPUsConfigs[GPUDriverMap.THEAD]
   ),
-  [GPUDriverMap.INTEL]: generateHygonDockerEnvCommand(
+  [GPUDriverMap.INTEL]: generateIntelDockerEnvCommand(
     GPUsConfigs[GPUDriverMap.INTEL]
   )
 };

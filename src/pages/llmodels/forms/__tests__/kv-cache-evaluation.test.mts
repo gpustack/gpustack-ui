@@ -800,6 +800,193 @@ test('engine warnings allow the evaluated draft only and never override hard fai
   }
 });
 
+test('placement shortfalls allow explicit submission without loosening hard failures', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const root = createRoot(find('#root'));
+  const check = createRef<CompatibilityCheck>();
+  const spec = {
+    cluster_id: 1,
+    source,
+    local_path: '/models/test',
+    replicas: 2,
+    distributed_inference_across_workers: false
+  } as FormData;
+  const run = async (result: Partial<EvaluateResult>) => {
+    evaluate = async () => ({ results: [{ compatible: false, ...result }] });
+    await act(async () => check.current!.handleDoEvalute(spec));
+    await act(async () => context.mock.timers.tick(300));
+    return deploymentSubmitState(check.current!.warningStatus);
+  };
+  const claim = { ram: 100, vram: 200 };
+  const partial = {
+    requested_replicas: 2,
+    placeable_replicas: 1,
+    instances: []
+  };
+  try {
+    await act(async () => root.render(h(EvaluationStatus, { ref: check })));
+    const shortage = {
+      resource_claim_by_cluster_id: {},
+      compatibility_messages: ['No placement'],
+      scheduling_messages: ['Busy'],
+      validation_warnings: ['Engine warning']
+    };
+    assert.deepEqual(await run(shortage), {
+      blocked: false,
+      engineWarning: true,
+      showExtraButton: true
+    });
+    assert.equal(check.current!.warningStatus.title, 'No placement');
+    assert.match(find('output').textContent!, /Busy/);
+    assert.match(find('output').textContent!, /Engine warning/);
+    assert.ok(
+      deploymentSubmitState(check.current!.warningStatus, {
+        visible: true,
+        severity: 'error',
+        resolution: { status: 'mismatch', can_commit: false, candidates: [] }
+      }).blocked
+    );
+    for (const result of [
+      {
+        ...shortage,
+        scheduling_messages: [],
+        role_resource_demands_by_cluster_id: {
+          1: [{ role: 'prefill', replicas: 2, placeable: 1, ...claim }]
+        }
+      },
+      {
+        placement_preview: partial,
+        scheduling_messages: ['Short one replica']
+      },
+      {
+        error: true,
+        error_message: 'Preview capped',
+        resource_claim: claim,
+        resource_claim_by_cluster_id: { 1: claim }
+      }
+    ]) {
+      assert.equal((await run(result)).showExtraButton, true);
+      assert.ok(find('output').textContent);
+    }
+    for (const result of [
+      { compatibility_messages: ['Invalid parameters'] },
+      {
+        resource_claim_by_cluster_id: {},
+        compatibility_messages: ['Invalid KV cache']
+      },
+      { ...shortage, error: true },
+      {
+        placement_preview: {
+          ...partial,
+          instances: [
+            {
+              workers: [
+                { worker_name: 'a', gpu_indexes: [0] },
+                { worker_name: 'b', gpu_indexes: [0] }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        placement_preview: { ...partial, placeable_replicas: 2 },
+        scheduling_messages: ['Invalid topology']
+      }
+    ]) {
+      assert.ok((await run(result)).blocked);
+      assert.ok(check.current!.warningStatus.onRetry);
+    }
+  } finally {
+    evaluate = evaluateModel;
+    await act(async () => root.unmount());
+  }
+});
+
+test('failed evaluations retry the same draft only until edited or closed', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const root = createRoot(find('#root'));
+  const check = createRef<CompatibilityCheck>();
+  const tick = () => act(async () => context.mock.timers.tick(300));
+  const run = (local_path: string) =>
+    act(async () =>
+      check.current!.handleOnValuesChange({
+        changedValues: { local_path },
+        allValues: { cluster_id: 1, source, local_path, replicas: 1 },
+        source
+      })
+    );
+  try {
+    await act(async () => root.render(h(EvaluationStatus, { ref: check })));
+    request.mock.resetCalls();
+    evaluate = async () => {
+      throw new Error('offline');
+    };
+    await run('/models/first');
+    await tick();
+    assert.ok(deploymentSubmitState(check.current!.warningStatus).blocked);
+    const retry = check.current!.warningStatus.onRetry;
+    assert.ok(retry);
+    evaluate = async () => ({ results: [{ compatible: true }] });
+    await act(async () => {
+      retry();
+      retry();
+    });
+    assert.equal(requests().length, 2);
+    assert.deepEqual(
+      requests()[0].arguments[1].data,
+      requests()[1].arguments[1].data
+    );
+    assert.ok(deploymentSubmitState(check.current!.warningStatus).blocked);
+    await tick();
+    assert.equal(
+      deploymentSubmitState(check.current!.warningStatus).blocked,
+      false
+    );
+    evaluate = async () => ({
+      results: [{ compatible: false, error: true, error_message: 'failed' }]
+    });
+    await run('/models/second');
+    await tick();
+    const stale = check.current!.warningStatus.onRetry;
+    assert.ok(stale);
+    await run('/models/third');
+    await tick();
+    await act(async () => stale());
+    assert.equal(requests().length, 4);
+    const closed = check.current!.warningStatus.onRetry;
+    assert.ok(closed);
+    check.current!.cancelEvaluate();
+    await act(async () => closed());
+    assert.equal(requests().length, 4);
+    const refresh = mock.fn();
+    await act(async () =>
+      check.current!.handleOnValuesChange({
+        changedValues: {},
+        allValues: {
+          cluster_id: 1,
+          source,
+          local_path: '/models/last',
+          replicas: 1
+        },
+        source,
+        onRetry: refresh
+      })
+    );
+    await tick();
+    const retryForm = check.current!.warningStatus.onRetry!;
+    await act(async () => {
+      retryForm();
+      retryForm();
+    });
+    assert.equal(refresh.mock.callCount(), 1);
+    assert.equal(requests().length, 5);
+    assert.equal(check.current!.warningStatus.type, 'transition');
+  } finally {
+    evaluate = evaluateModel;
+    await act(async () => root.unmount());
+  }
+});
+
 test('debounced evaluation skips an empty cluster but checks an unknown worker count', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const root = createRoot(find('#root'));

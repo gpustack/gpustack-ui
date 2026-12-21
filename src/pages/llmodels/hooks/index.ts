@@ -27,6 +27,7 @@ import { rolesFormToPayload } from '../forms/roles/transform';
 import { derivesNativeAnthropicApi, generateGPUIds } from '../utils';
 import {
   hasIncompleteCustomRuntime,
+  isPlacementAdvisory,
   type EvaluationChangeOptions
 } from '../utils/model-evaluation';
 import useCheckBackend from './use-check-backend';
@@ -40,6 +41,7 @@ export type MessageStatus = {
   isDefault?: boolean;
   message: string | string[];
   evaluateResult?: EvaluateResult;
+  onRetry?: () => void;
 };
 
 export interface ModelFileOption {
@@ -472,7 +474,8 @@ export const useCheckCompatibility = () => {
   };
 
   const handleCheckCompatibility = (
-    evaluateResult: EvaluateResult | null
+    evaluateResult: EvaluateResult | null,
+    draft?: FormData
   ): MessageStatus => {
     console.log('handleCheckCompatibility', clusterList, evaluateResult);
     if (!evaluateResult) {
@@ -495,14 +498,14 @@ export const useCheckCompatibility = () => {
     } = evaluateResult || {};
     const warnings = validation_warnings ?? [];
 
-    // error message
-    if (error) {
+    const advisory = draft && isPlacementAdvisory(evaluateResult, draft);
+    if (error && !advisory) {
       return {
         show: true,
         type: 'danger',
         message: error_message
           ? `${intl.formatMessage({ id: 'models.search.evaluate.error' })}${error_message}`
-          : intl.formatMessage({ id: 'models.form.evaluationBlocked' })
+          : intl.formatMessage({ id: 'models.form.pd.preview.failed' })
       };
     }
 
@@ -541,13 +544,28 @@ export const useCheckCompatibility = () => {
       ? [formatGroupDemand(roleDemands), ...roleDemands.map(formatRoleDemand)]
       : [];
 
+    const diagnostics = [
+      ...demandMessages,
+      ...(scheduling_messages ?? [])
+    ].filter(Boolean);
     let msgData = {
-      title: scheduling_messages?.length > 0 ? compatibilityMessage : '',
-      message:
-        scheduling_messages?.length > 0
-          ? [...demandMessages.filter(Boolean), ...scheduling_messages]
-          : compatibilityMessage
+      title: diagnostics.length ? compatibilityMessage : '',
+      message: diagnostics.length ? diagnostics : compatibilityMessage
     };
+
+    if (advisory) {
+      const reason =
+        error_message ||
+        msgData.message ||
+        intl.formatMessage({ id: 'models.form.pd.preview.failed' });
+      return {
+        show: true,
+        type: 'warning',
+        title: msgData.title,
+        message: _.uniq(warnings.concat(reason)),
+        evaluateResult
+      };
+    }
 
     if (compatible !== true) {
       return {
@@ -616,9 +634,12 @@ export const useCheckCompatibility = () => {
 
   const handleShowCompatibleAlert = (
     evaluateResult: EvaluateResult | null,
-    options?: WarningStausOptions
+    options?: WarningStausOptions & { draft?: FormData; onRetry?: () => void }
   ) => {
-    const result = handleCheckCompatibility(evaluateResult);
+    const result = handleCheckCompatibility(evaluateResult, options?.draft);
+    if (result.type === 'danger' || evaluateResult?.compatible === false) {
+      result.onRetry = options?.onRetry;
+    }
     if (updateStatusTimer.current) {
       clearTimeout(updateStatusTimer.current);
     }
@@ -691,21 +712,31 @@ export const useCheckCompatibility = () => {
 
   const handleDoEvalute = async (
     formData: FormData,
-    roles?: ReturnType<typeof rolesFormToPayload>
+    roles?: ReturnType<typeof rolesFormToPayload>,
+    retryDraft?: () => void
   ) => {
     cancelEvaluate();
     const currentRequestId = requestIdRef.current;
+    const policy = readPolicy();
     const evalutionData = await handleEvaluate(formData, roles);
     if (currentRequestId !== requestIdRef.current) return null;
+    const onRetry = () => {
+      if (currentRequestId !== requestIdRef.current || policy !== readPolicy())
+        return;
+      invalidateEvaluation();
+      if (retryDraft) retryDraft();
+      else void handleDoEvalute(formData, roles);
+    };
     if (evalutionData === null) {
       clearCacheFormValues();
       setWarningStatus({
         show: true,
         type: 'danger',
-        message: intl.formatMessage({ id: 'models.form.evaluationBlocked' })
+        message: intl.formatMessage({ id: 'models.form.pd.preview.failed' }),
+        onRetry
       });
     } else if (evalutionData) {
-      handleShowCompatibleAlert(evalutionData);
+      handleShowCompatibleAlert(evalutionData, { draft: formData, onRetry });
     }
     return evalutionData ?? null;
   };
@@ -733,8 +764,9 @@ export const useCheckCompatibility = () => {
     allValues: any;
     source: string;
     options?: EvaluationChangeOptions;
+    onRetry?: () => void;
   }) => {
-    const { allValues, options } = params;
+    const { allValues, options, onRetry } = params;
     if (options?.policyChanged) clearCacheFormValues();
     const roles = rolesFormToPayload(allValues.roles, allValues);
     if (
@@ -785,7 +817,7 @@ export const useCheckCompatibility = () => {
       return new Promise<EvaluateResult | null | undefined>((resolve) => {
         const timer = setTimeout(() => {
           cancelScheduledEvaluation.current = undefined;
-          resolve(handleDoEvalute(draft, roles));
+          resolve(handleDoEvalute(draft, roles, onRetry));
         }, 300);
         cancelScheduledEvaluation.current = () => {
           clearTimeout(timer);
@@ -796,7 +828,7 @@ export const useCheckCompatibility = () => {
     const pending =
       options?.debounce && canEvaluateCluster(draft.cluster_id)
         ? scheduleEvaluation()
-        : handleDoEvalute(draft, roles);
+        : handleDoEvalute(draft, roles, onRetry);
     cacheFormValuesRef.current = _.cloneDeep(evaluatedValues);
     pendingEvaluation.current = pending;
     try {

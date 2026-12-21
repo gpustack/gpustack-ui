@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'ワーカーを読み込めませんでした。',
   'models.instance.workloads.state.pending': '待機中',
   'models.instance.workloads.state.running': '実行中',
   'models.instance.workloads.state.stopped': '停止済み',

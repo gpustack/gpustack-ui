@@ -1,4 +1,4 @@
-import { clusterListAtom, workerListAtom } from '@/atoms/models';
+import { clusterListAtom } from '@/atoms/models';
 import { queryClusterList } from '@/pages/cluster-management/apis';
 import { ClusterListItem } from '@/pages/cluster-management/config/types';
 import { queryWorkersList } from '@/pages/resources/apis';
@@ -8,24 +8,13 @@ import {
 } from '@/pages/resources/config';
 import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { useAtom } from 'jotai';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { queryGPUList } from '../apis';
 import { ManualGPUModeMap, ScheduleValueMap } from '../config';
-import { GPUListItem, ListItem } from '../config/types';
+import { ClusterOption, GPUListItem, ListItem } from '../config/types';
 import { rolesSpecToForm } from '../forms/roles/transform';
 
-/**
- * The one shape of a worker option, shared by both writers of
- * `workerListAtom`.
- *
- * 🔴 There are two, and that is what this exists for: `getWorkerOptionList`
- * (deploy form) and `getWorkerList` (model-file flow) both overwrite the same
- * atom. When only one of them carried `vendors`, whichever ran last decided
- * whether the PD-mode gate had any accelerator facts to work with — and with
- * an empty set the gate passes everything, so an Ascend-only recipe stayed
- * selectable on an NVIDIA cluster with no error anywhere.
- */
 const toWorkerOption = (item: WorkerListItem) => ({
   label: item.name,
   value: item.id,
@@ -33,21 +22,12 @@ const toWorkerOption = (item: WorkerListItem) => ({
   state: item.state,
   id: item.id,
   labels: item.labels || {},
-  name: item.name,
-  // Accelerator manufacturer slugs, from `status.gpu_devices[].vendor`. The
-  // cluster list only carries `provider` (Docker / Kubernetes), which is the
-  // infrastructure provider rather than the vendor, so this is the only place
-  // a form can learn what the cluster actually has.
-  vendors: Array.from(
-    new Set(
-      (item.status?.gpu_devices || [])
-        .map((device) => (device.vendor || '').toLowerCase())
-        .filter(Boolean)
-    )
-  )
+  name: item.name
 });
 
 type EmptyObject = Record<never, never>;
+
+const EMPTY_CLUSTER_LIST: ClusterOption[] = [];
 
 export type CascaderOption<T extends object = EmptyObject> = {
   label: string;
@@ -59,10 +39,17 @@ export type CascaderOption<T extends object = EmptyObject> = {
 } & Partial<T>;
 
 export const useGenerateGPUOptions = () => {
+  const inventoryRequest = useRef(0);
+  const inventoryController = useRef<AbortController>();
+  const [vendorsByCluster, setVendorsByCluster] = useState<
+    Record<number, string[]>
+  >({});
   const [gpuOptions, setGpuOptions] = useState<CascaderOption[]>([]);
   const [workerLabelOptions, setWorkerLabelOptions] = useState<
     CascaderOption[]
   >([]);
+
+  useEffect(() => () => inventoryController.current?.abort(), []);
 
   const generateCascaderGPUOptions = (
     gpuList: GPUListItem[],
@@ -151,21 +138,54 @@ export const useGenerateGPUOptions = () => {
     signal?: AbortSignal;
   }): Promise<CascaderOption[]> => {
     const { clusterId, signal } = params || {};
-    const query = { page: -1, cluster_id: clusterId };
-    const [gpuData, workerData] = await Promise.all([
-      queryGPUList(query, { signal }),
-      queryWorkersList(query, { signal })
-    ]);
-    signal?.throwIfAborted();
-    const gpuList = generateCascaderGPUOptions(gpuData.items, workerData.items);
-    const labelOptions = generateWorkerSelectorOptions(workerData.items);
-    setGpuOptions(gpuList);
-    setWorkerLabelOptions(labelOptions);
-    return gpuList;
+    const request = ++inventoryRequest.current;
+    inventoryController.current?.abort();
+    const controller = new AbortController();
+    inventoryController.current = controller;
+    setGpuOptions([]);
+    setWorkerLabelOptions([]);
+    setVendorsByCluster({});
+    if (!clusterId) return [];
+    if (signal?.aborted) {
+      controller.abort(signal.reason);
+      signal.throwIfAborted();
+    }
+    const onAbort = () => controller.abort(signal?.reason);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      const query = { page: -1, cluster_id: clusterId };
+      const [gpuData, workerData] = await Promise.all([
+        queryGPUList(query, { signal: controller.signal }),
+        queryWorkersList(query, { signal: controller.signal })
+      ]);
+      signal?.throwIfAborted();
+      if (controller.signal.aborted || request !== inventoryRequest.current)
+        return [];
+      // The deployment drawer owns this inventory. An unrelated model-file
+      // picker must not change which PD transports the selected cluster permits.
+      const gpuItems = gpuData?.items ?? [];
+      const workerItems = workerData?.items ?? [];
+      const vendors = gpuItems
+        .map((device) => device.vendor?.toLowerCase())
+        .filter(Boolean);
+      setVendorsByCluster({ [clusterId]: [...new Set(vendors)] });
+      const gpuList = generateCascaderGPUOptions(gpuItems, workerItems);
+      const labelOptions = generateWorkerSelectorOptions(workerItems);
+      setGpuOptions(gpuList);
+      setWorkerLabelOptions(labelOptions);
+      return gpuList;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (controller.signal.aborted) return [];
+      throw error;
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+    }
   };
 
   return {
     getGPUOptionList,
+    vendorsByCluster,
     gpuOptions,
     workerLabelOptions
   };
@@ -188,17 +208,10 @@ export const useGenerateWorkerOptions = () => {
         state: string;
         labels: Record<string, string>;
         cluster_id: number;
-        // Accelerator manufacturer slugs this worker reports, from
-        // `status.gpu_devices[].vendor`. Carried so a form can tell which
-        // accelerators a cluster actually has — the cluster list itself only
-        // has `provider` (Docker / Kubernetes), which is the infrastructure
-        // provider, not the vendor.
-        vendors: string[];
       }
     >[]
   >([]);
   const [, setClusterListAtom] = useAtom(clusterListAtom);
-  const [, setWorkerListAtom] = useAtom(workerListAtom);
 
   const generateCascaderWorkerOptions = (
     workerList: WorkerListItem[],
@@ -280,7 +293,6 @@ export const useGenerateWorkerOptions = () => {
 
     setWorkersList(workerOptions);
     setClusterList(clusterOptions);
-    setWorkerListAtom(workerOptions);
     setClusterListAtom(clusterOptions);
   };
   return {
@@ -292,24 +304,9 @@ export const useGenerateWorkerOptions = () => {
 };
 
 export default function useFormInitialValues() {
-  const { getGPUOptionList, gpuOptions } = useGenerateGPUOptions();
   const [, setClusterListAtom] = useAtom(clusterListAtom);
-  const [, setWorkerListAtom] = useAtom(workerListAtom);
 
-  const [clusterList, setClusterList] = useState<
-    Global.BaseOption<
-      number,
-      {
-        provider: string;
-        state: string;
-        is_default: boolean;
-        gpu_instance_enabled?: boolean;
-        owner_principal_id?: number;
-      }
-    >[]
-  >([]);
-
-  const [workerList, setWorkerList] = useState<WorkerListItem[]>([]);
+  const [clusterList, setClusterList] = useState<ClusterOption[] | null>();
 
   const getClusterList = async (): Promise<Global.BaseOption<number>[]> => {
     try {
@@ -348,25 +345,9 @@ export default function useFormInitialValues() {
       return list;
     } catch (error) {
       console.error('Failed to fetch cluster list:', error);
-      setClusterList([]);
+      setClusterList(null);
       setClusterListAtom([]);
       return [];
-    }
-  };
-
-  // get worker list
-  const getWorkerList = async (): Promise<any> => {
-    try {
-      const data = await queryWorkersList({ page: -1 });
-      const list = data.items?.map(toWorkerOption) || [];
-      setWorkerList(data.items);
-      setWorkerListAtom(list);
-      return data;
-    } catch (error) {
-      // ingore
-      setWorkerList([]);
-      setWorkerListAtom([]);
-      return {};
     }
   };
 
@@ -402,12 +383,10 @@ export default function useFormInitialValues() {
   };
 
   return {
-    getGPUOptionList,
     generateFormValues,
     getClusterList,
-    getWorkerList,
-    workerList,
-    clusterList,
-    gpuOptions
+    clusterList: clusterList ?? EMPTY_CLUSTER_LIST,
+    clustersLoading: clusterList === undefined,
+    clustersLoaded: Array.isArray(clusterList)
   };
 }

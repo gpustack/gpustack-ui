@@ -1,4 +1,3 @@
-import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { AutoTooltip, ExpandedRowGrid } from '@gpustack/core-ui';
 import dayjs from 'dayjs';
 import React from 'react';
@@ -15,7 +14,6 @@ import { getGPUTypeSelector } from '../instance-cells/vgpu-info';
 
 interface InstanceItemProps {
   instanceData: ModelInstanceListItem;
-  workerList: WorkerListItem[];
   modelData?: any;
   showRole?: boolean;
   // undefined = not read (no cache service, or metrics unavailable);
@@ -32,7 +30,6 @@ interface InstanceItemProps {
 
 const InstanceItem: React.FC<InstanceItemProps> = ({
   instanceData,
-  workerList,
   modelData,
   showRole = true,
   cacheHitRate,
@@ -83,7 +80,6 @@ const InstanceItem: React.FC<InstanceItemProps> = ({
         <CPUOffloadingCell record={instanceData}></CPUOffloadingCell>
         <DistributeInfoCell
           record={instanceData}
-          workerList={workerList}
           gpuTypeSelector={getGPUTypeSelector(instanceData, modelData)}
         ></DistributeInfoCell>
       </ExpandedRowGrid.Cell>
@@ -96,7 +92,6 @@ const InstanceItem: React.FC<InstanceItemProps> = ({
         <DownloadingStatusCell
           backend={modelData?.backend}
           distributed_servers={instanceData.distributed_servers}
-          workerList={workerList}
           record={instanceData}
         ></DownloadingStatusCell>
       </ExpandedRowGrid.Cell>

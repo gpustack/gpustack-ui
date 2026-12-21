@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'Не удалось загрузить воркеры.',
   'models.instance.workloads.state.pending': 'В ожидании',
   'models.instance.workloads.state.running': 'Выполняется',
   'models.instance.workloads.state.stopped': 'Остановлено',

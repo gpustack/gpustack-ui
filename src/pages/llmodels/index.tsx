@@ -1,4 +1,5 @@
 import { HeaderLeft, usePageContentStyle } from '@/pages/_components/page-box';
+import { queryWorker } from '@/pages/resources/apis';
 import { IconFont } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
@@ -7,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DeploymentsContext } from './config/deploments-context';
 import ModelView from './deployments';
 import useFormInitialValues from './hooks/use-form-initial-values';
+import { createWorkerLookup } from './hooks/use-instance-workers';
 import InstanceView from './instance-view';
 
 const TabsValueMap = {
@@ -20,18 +22,16 @@ const LLModels: React.FC = () => {
     generateFormValues,
     clusterList,
     getClusterList,
-    getWorkerList,
-    workerList
+    clustersLoaded,
+    clustersLoading
   } = useFormInitialValues();
+  const [lookupWorker] = useState(() => createWorkerLookup(queryWorker));
   const [activeKey, setActiveKey] = useState(TabsValueMap.ModelView);
   const modelViewRef = useRef<any>(null);
   const instanceViewRef = useRef<any>(null);
 
   useEffect(() => {
-    const getData = async () => {
-      await Promise.all([getClusterList(), getWorkerList()]);
-    };
-    getData();
+    void getClusterList();
   }, []);
 
   const handleTabChange = useMemoizedFn((key: string) => {
@@ -117,7 +117,9 @@ const LLModels: React.FC = () => {
         value={{
           generateFormValues,
           clusterList,
-          workerList
+          lookupWorker,
+          clustersLoading,
+          clustersLoaded
         }}
       >
         <Tabs

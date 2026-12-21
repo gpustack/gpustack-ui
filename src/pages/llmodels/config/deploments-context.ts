@@ -1,17 +1,12 @@
-import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { createContext, useContext } from 'react';
-import { ListItem as ModelListItem } from '../config/types';
+import type { createWorkerLookup } from '../hooks/use-instance-workers';
+import type { ClusterOption, ListItem as ModelListItem } from './types';
 
 interface DeploymentsContextProps {
-  clusterList: Global.BaseOption<
-    number,
-    {
-      provider: string;
-      state: string;
-      is_default: boolean;
-    }
-  >[];
-  workerList: WorkerListItem[];
+  clusterList: ClusterOption[];
+  clustersLoaded?: boolean;
+  clustersLoading?: boolean;
+  lookupWorker?: ReturnType<typeof createWorkerLookup>;
   generateFormValues: (
     data: ModelListItem,
     gpuOptions: any
@@ -20,7 +15,6 @@ interface DeploymentsContextProps {
 
 export const DeploymentsContext = createContext<DeploymentsContextProps>({
   clusterList: [],
-  workerList: [],
   generateFormValues: () => ({})
 });
 

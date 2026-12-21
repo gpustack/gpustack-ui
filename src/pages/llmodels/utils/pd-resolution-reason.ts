@@ -14,15 +14,19 @@ const previewPrefix = 'models.form.pd.preview.';
 export const isEngineValidationWarning = ({ code }: PDResolutionReason) =>
   code === 'engine_validation_warning';
 
-export function getPDResolutionReasons(resolution?: PDDeploymentResolution) {
-  if (!resolution) return [];
-  const { plan, candidates, status, reasons } = resolution;
-  if (reasons?.length) return reasons;
-  const chosen = plan
+export function getPDResolutionCandidate(resolution: PDDeploymentResolution) {
+  const { plan, candidates, status } = resolution;
+  if (!candidates?.length) return undefined;
+  return plan
     ? candidates.find(({ router }) => router === plan.router)
     : (candidates.find((candidate) => candidate.status === status) ??
-      candidates[0]);
-  return chosen?.reasons ?? [];
+        candidates[0]);
+}
+
+export function getPDResolutionReasons(resolution?: PDDeploymentResolution) {
+  if (!resolution) return [];
+  if (resolution.reasons?.length) return resolution.reasons;
+  return getPDResolutionCandidate(resolution)?.reasons ?? [];
 }
 
 const inlineAdvisoryCodes = new Set([

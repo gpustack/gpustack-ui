@@ -19,6 +19,7 @@ import {
   formatPDReasonSetting,
   formatPDResolutionReason,
   getPDAdvisoryMessageKey,
+  getPDResolutionCandidate,
   getPDResolutionReasons,
   isEngineValidationWarning,
   isInlinePDAdvisory,
@@ -272,16 +273,13 @@ export function PDPreviewSummary({
   const settingLabel = (setting: string) =>
     formatPDReasonSetting(setting, intl.formatMessage);
 
-  const { plan, candidates, status } = resolution;
+  const { plan, status } = resolution;
   const committable =
     !!plan &&
     (resolution.can_commit === true ||
       (status === 'satisfied' && resolution.can_commit !== false));
   const blockedConfirmation = status === 'needs_confirmation' && !committable;
-  const chosen = plan
-    ? candidates.find(({ router }) => router === plan.router)
-    : (candidates.find((candidate) => candidate.status === status) ??
-      candidates[0]);
+  const chosen = getPDResolutionCandidate(resolution);
   const reasons = getPDResolutionReasons(resolution);
   const checks = displayChecks(reasons);
   const nonLowNoiseReasons = reasons.filter(

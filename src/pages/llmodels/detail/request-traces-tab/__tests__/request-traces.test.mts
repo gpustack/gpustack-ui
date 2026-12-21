@@ -901,3 +901,59 @@ test('pagination exposes a bounded page-size selector, resets cursors on size ch
   assert.equal(lastPagination?.hideOnSinglePage, true);
   assert.equal(document.querySelector('.ant-pagination'), null);
 });
+
+test('changing modelId without remounting resets local filters, pagination, and open details', async (t) => {
+  request.mock.mockImplementation(async (path, { params }) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (!path.endsWith('/request-traces')) {
+      return { request: row, spans: [], span_count: 0 };
+    }
+    return {
+      items: [row],
+      cursor: `first-${params?.page_size ?? 10}`,
+      next_cursor: 'next'
+    };
+  });
+  const root = createRoot(document.getElementById('root')!);
+  t.after(() => act(async () => root.unmount()));
+  const renderWithoutKey = (modelId: number) =>
+    act(async () => {
+      root.render(
+        createElement(
+          ConfigProvider,
+          { theme: { token: { motion: false } } },
+          createElement(RequestTracesTab, { modelId, tenant })
+        )
+      );
+    });
+
+  await renderWithoutKey(7);
+  await select('httpStatus', '5xx');
+  await typeIdentifier('req-old');
+  await act(async () => {
+    lastPagination.onChange(1, 20);
+  });
+  await click(
+    document.querySelector<HTMLElement>('.ant-pagination-next button')!
+  );
+  await click(button('trace-request'));
+  assert.ok(document.querySelector('[role="dialog"]'));
+  assert.equal(lastPagination?.current, 2);
+  assert.equal(lastPagination?.pageSize, 20);
+
+  // Switch modelId in place (no key change): local UI state resets to match the fresh fetch.
+  await renderWithoutKey(8);
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.equal(selectField('httpStatus')?.value, '');
+  assert.equal(
+    document.querySelector<HTMLInputElement>(
+      'input[placeholder="requestTracing.identifierPlaceholder"]'
+    )?.value,
+    ''
+  );
+  assert.equal(lastPagination?.current, 1);
+  assert.equal(lastPagination?.pageSize, 10);
+  assert.equal(listQueries().at(-1)?.http_status, undefined);
+  assert.equal(listQueries().at(-1)?.q, undefined);
+  assert.equal(listQueries().at(-1)?.page_size, 10);
+});

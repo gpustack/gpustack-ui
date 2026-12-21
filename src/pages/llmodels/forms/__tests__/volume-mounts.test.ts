@@ -38,6 +38,8 @@ test('path normalization, traversal, reserved targets, and subPath match backend
   assert.equal(isForbiddenContainerMountPath('/proc/self'), true);
   assert.equal(isForbiddenContainerMountPath('/sys/fs'), true);
   assert.equal(isForbiddenContainerMountPath('/dev/shm'), true);
+  assert.equal(isForbiddenContainerMountPath('/gpustack'), true);
+  assert.equal(isForbiddenContainerMountPath('/gpustack/supervisor.py'), true);
   assert.equal(isForbiddenContainerMountPath('/var/lib'), true);
   assert.equal(isForbiddenContainerMountPath('/var/lib/gpustack'), true);
   assert.equal(isForbiddenContainerMountPath('/var/lib/gpustack/cache'), true);

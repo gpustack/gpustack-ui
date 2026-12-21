@@ -9,6 +9,7 @@ export const FORBIDDEN_CONTAINER_MOUNT_PATHS = [
   '/proc',
   '/sys',
   '/dev',
+  '/gpustack',
   '/var/lib/gpustack'
 ] as const;
 

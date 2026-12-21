@@ -90,10 +90,7 @@ const roleRecreateCompareCustomizer = (
   val2: any,
   key?: string | number | symbol
 ) => {
-  if (
-    key === 'volume_mounts' &&
-    Array.isArray(val1) !== Array.isArray(val2)
-  ) {
+  if (key === 'volume_mounts' && Array.isArray(val1) !== Array.isArray(val2)) {
     return false;
   }
   return recreateCompareCustomizer(val1, val2);
@@ -176,7 +173,9 @@ const normalizeModelLevelForPDCompare = (
         ? normalizeStructuredObject(value, disaggregationKeys)
         : key === 'gather'
           ? normalizeStructuredObject(value)
-          : stripUndefined(value);
+          : key === 'volume_mounts'
+            ? normalizeVolumeMountsForPayload(value)
+            : stripUndefined(value);
     if (!isNilOrEmpty(cleaned)) {
       acc[key] = cleaned;
     }
@@ -234,6 +233,7 @@ const normalizeRolesForRecreateCheck = (
     ROLE_STRUCTURED_OBJECT_FIELDS.forEach((field) => {
       normalized[field] = normalizeStructuredObject(normalized[field]);
     });
+    normalized.volume_mounts = normalized.volume_mounts ?? null;
     return stripUndefined(normalized);
   });
 };
@@ -278,10 +278,21 @@ export const hasRecreateRelevantChanges = ({
 
   if (currentHasPD && originalHasPD) {
     const currentEnv = resolveFieldValue(current, original, 'env');
+    const hasVolumeMounts =
+      'volume_mounts' in store ||
+      'volume_mounts' in current ||
+      'volume_mounts' in original;
+    const currentVolumeMounts =
+      'volume_mounts' in store
+        ? store.volume_mounts
+        : 'volume_mounts' in current
+          ? current.volume_mounts
+          : original.volume_mounts;
     const currentModelFields = _.omit(
       {
         ...current,
-        env: currentEnv
+        env: currentEnv,
+        ...(hasVolumeMounts ? { volume_mounts: currentVolumeMounts } : {})
       },
       PD_MODEL_LEVEL_OMIT_FIELDS
     );

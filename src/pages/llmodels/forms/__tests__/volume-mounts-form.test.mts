@@ -2,7 +2,7 @@ import type { FormInstance } from 'antd';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
-import { act, createElement, Fragment } from 'react';
+import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
 mock.module('@gpustack/core-ui', {
@@ -72,16 +72,19 @@ mock.module('@umijs/max', {
   }
 });
 
-mock.module(new URL('../volume-mounts-list.module.less', import.meta.url).href, {
-  defaultExport: {
-    listWrapper: 'list-wrapper',
-    itemGrid: 'item-grid',
-    typeCell: 'type-cell',
-    fullRightCell: 'full-right-cell',
-    halfCell: 'half-cell',
-    readonlyCell: 'readonly-cell'
+mock.module(
+  new URL('../volume-mounts-list.module.less', import.meta.url).href,
+  {
+    defaultExport: {
+      listWrapper: 'list-wrapper',
+      itemGrid: 'item-grid',
+      typeCell: 'type-cell',
+      fullRightCell: 'full-right-cell',
+      halfCell: 'half-cell',
+      readonlyCell: 'readonly-cell'
+    }
   }
-});
+);
 
 const dom = new JSDOM('<div id="root"></div>');
 Object.defineProperties(globalThis, {
@@ -111,7 +114,8 @@ dom.window.matchMedia = () =>
 
 const { Form, Input } = await import('antd');
 const { FormContext } = await import('../../config/form-context.ts');
-const { default: VolumeMountsList } = await import('../volume-mounts-list.tsx');
+const { default: VolumeMountsList, RoleVolumeMountsMode } =
+  await import('../volume-mounts-list.tsx');
 
 const container = document.getElementById('root')!;
 const root = createRoot(container);
@@ -260,9 +264,7 @@ test('validator rejects PVC mount after switching cluster from Kubernetes to Doc
 test('validator rejects reserved mount paths, traversal, and normalized duplicates', async () => {
   const cases: Array<{ mounts: any[]; expectedError: string }> = [
     {
-      mounts: [
-        { type: 'host_path', host_path: '/mnt/a', mount_path: '/proc' }
-      ],
+      mounts: [{ type: 'host_path', host_path: '/mnt/a', mount_path: '/proc' }],
       expectedError: 'models.form.volumeMounts.mountPath.reserved'
     },
     {
@@ -307,4 +309,76 @@ test('validator rejects reserved mount paths, traversal, and normalized duplicat
       `Expected ${expectedError} for ${JSON.stringify(mounts)}`
     );
   }
+});
+
+test('RoleVolumeMountsMode switching back to inherit clears role volume_mounts to null before notifying', async () => {
+  let formRef!: FormInstance;
+  const changes: Array<{ changed: any; all: any }> = [];
+
+  const Harness = () => {
+    const [form] = Form.useForm();
+    formRef = form;
+    return createElement(
+      FormContext.Provider,
+      {
+        value: {
+          action: 'edit',
+          clusterList,
+          onValuesChange: (changed: any, all: any) => {
+            changes.push({ changed, all });
+          }
+        } as any
+      },
+      createElement(
+        Form,
+        {
+          form,
+          initialValues: {
+            cluster_id: 1,
+            roles: [
+              {
+                name: 'prefill',
+                volume_mounts_override: true,
+                volume_mounts: [
+                  {
+                    type: 'host_path',
+                    host_path: '/mnt/data',
+                    mount_path: '/data',
+                    read_only: false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        createElement(RoleVolumeMountsMode, { index: 0 })
+      )
+    );
+  };
+
+  await act(async () => {
+    root.render(createElement(Harness));
+  });
+
+  const inheritRadio = [
+    ...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+  ].find((input) =>
+    input
+      .closest('label')
+      ?.textContent?.includes('models.form.volumeMounts.role.inherit')
+  )!;
+  assert.ok(inheritRadio);
+
+  await act(async () => {
+    inheritRadio.click();
+  });
+
+  assert.equal(
+    formRef.getFieldValue(['roles', 0, 'volume_mounts_override']),
+    false
+  );
+  assert.equal(formRef.getFieldValue(['roles', 0, 'volume_mounts']), null);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].changed.roles[0].volume_mounts_override, false);
+  assert.equal(changes[0].changed.roles[0].volume_mounts, null);
 });

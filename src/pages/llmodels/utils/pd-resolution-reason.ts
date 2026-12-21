@@ -99,11 +99,19 @@ export const getPDAdvisoryMessageKey = (code: string) =>
 export const isInlinePDAdvisory = (reason: PDResolutionReason) =>
   isEngineValidationWarning(reason) || inlineAdvisoryCodes.has(reason.code);
 
+const fullSettingMessageKeys: Record<string, string> = {
+  volume_mounts: 'models.form.volumeMounts'
+};
+
 export function formatPDReasonSetting(
   setting: string | null | undefined,
   formatMessage: FormatMessage
 ): string {
   if (!setting) return '';
+  const fullKey = fullSettingMessageKeys[setting];
+  if (fullKey) {
+    return formatMessage({ id: fullKey });
+  }
   const key = settingMessageKeys[setting];
   return key ? formatMessage({ id: `${previewPrefix}${key}` }) : setting;
 }

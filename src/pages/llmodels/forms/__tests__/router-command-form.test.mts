@@ -853,7 +853,14 @@ test('custom router exposes volume mounts and switching to MindIE-Motor clears o
 
 test('editing PD router preserves saved volume_mounts ([] and non-empty) across async plan resolution', async () => {
   for (const savedMounts of [
-    [{ type: 'host_path', host_path: '/mnt/cfg', mount_path: '/cfg', read_only: true }],
+    [
+      {
+        type: 'host_path',
+        host_path: '/mnt/cfg',
+        mount_path: '/cfg',
+        read_only: true
+      }
+    ],
     []
   ]) {
     const container = document.createElement('div');
@@ -888,7 +895,9 @@ test('editing PD router preserves saved volume_mounts ([] and non-empty) across 
     };
     try {
       // Initial render before async preview resolves must NOT wipe saved mounts.
-      await act(async () => root.render(createElement(Harness, { resolved: undefined })));
+      await act(async () =>
+        root.render(createElement(Harness, { resolved: undefined }))
+      );
       assert.equal(
         ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
         true
@@ -941,5 +950,99 @@ test('editing PD router preserves saved volume_mounts ([] and non-empty) across 
     } finally {
       await act(async () => root.unmount());
     }
+  }
+});
+
+test('switching router image mode to auto or switching router type clears volume_mounts immediately', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const ref = createRef<FormInstance>();
+  const Harness = () => {
+    const [form] = Form.useForm();
+    (ref as any).current = form;
+    return createElement(
+      Form,
+      {
+        form,
+        initialValues: {
+          disaggregation: { mode: 'sglang-mooncake', topology: 'pd' },
+          roles: [
+            {
+              name: 'router',
+              replicas: 1,
+              backend: 'SGLang Model Gateway',
+              image_name: 'my-org/gw:v1',
+              overrides: { backend: true },
+              volume_mounts_override: true,
+              volume_mounts: [
+                {
+                  type: 'host_path',
+                  host_path: '/mnt/cfg',
+                  mount_path: '/cfg',
+                  read_only: true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      createElement(RouterForm, {
+        index: 0,
+        modeName: 'sglang-mooncake',
+        routerFamilies: ['sgl-router', 'SGLang Model Gateway']
+      })
+    );
+  };
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.ok(
+      container.querySelector('[data-testid="router-volume-mounts-0"]')
+    );
+
+    // Switch back from custom image to auto without waiting for preview resolution.
+    const autoRadio = [
+      ...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+    ].find((input) =>
+      input
+        .closest('label')
+        ?.textContent?.includes('models.form.roles.router.imageAuto')
+    )!;
+    assert.ok(autoRadio);
+    await act(async () => {
+      autoRadio.click();
+    });
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
+      false
+    );
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts']),
+      null
+    );
+
+    // Re-seed mounts and switch router type -> also clears mounts immediately.
+    await act(async () => {
+      ref.current!.setFieldValue(['roles', 0, 'volume_mounts_override'], true);
+      ref.current!.setFieldValue(['roles', 0, 'volume_mounts'], []);
+    });
+    const typeSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="models.form.roles.router.type"]'
+    )!;
+    await act(async () => {
+      typeSelect.value = 'sgl-router';
+      typeSelect.dispatchEvent(
+        new dom.window.Event('change', { bubbles: true })
+      );
+    });
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
+      false
+    );
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts']),
+      null
+    );
+  } finally {
+    await act(async () => root.unmount());
   }
 });

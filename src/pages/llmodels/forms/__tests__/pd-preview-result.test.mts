@@ -17,13 +17,61 @@ mock.module('@umijs/max', {
 });
 const {
   default: PDPreviewResult,
+  PDPreviewSummary,
   formatPDReasonSetting,
   formatPDResolutionReason,
   getStartupDetails,
   groupReasons
 } = await import('../pd-preview-result.tsx');
+const { getPDResolutionReasons } =
+  await import('../../utils/pd-resolution-reason.ts');
 const { formatLaunchCommand, formatLaunchCommandLine } =
   await import('../roles/reseed-injection.ts');
+
+test('PD summaries tolerate missing candidates with and without a plan', () => {
+  const reason = { code: 'invalid_roles', message: 'Invalid roles' };
+  for (const plan of [null, { router: 'selected', roles: {} }]) {
+    for (const fields of [{}, { candidates: null }]) {
+      const resolution = {
+        status: 'mismatch',
+        plan,
+        ...fields
+      } as unknown as PDDeploymentResolution;
+      assert.deepEqual(getPDResolutionReasons(resolution), []);
+      const html = renderToStaticMarkup(
+        createElement(PDPreviewSummary, {
+          resolution: { ...resolution, reasons: [reason] },
+          onOpenDetails: () => {}
+        })
+      );
+      assert.match(html, /data-status="error"/);
+    }
+  }
+});
+
+test('PD reasons prioritize the top level, selected router, matching status and first candidate', () => {
+  const top = [{ code: 'top', message: 'Top level' }];
+  const first = [{ code: 'first', message: 'First router' }];
+  const second = [{ code: 'second', message: 'Second router' }];
+  const resolution: PDDeploymentResolution = {
+    status: 'mismatch',
+    candidates: [
+      { router: 'a', status: 'satisfied', reasons: first, role_versions: {} },
+      { router: 'b', status: 'mismatch', reasons: second, role_versions: {} }
+    ]
+  };
+  const plan = { router: 'a' } as PDResolvedPlan;
+  assert.deepEqual(
+    getPDResolutionReasons({ ...resolution, plan, reasons: top }),
+    top
+  );
+  assert.deepEqual(getPDResolutionReasons({ ...resolution, plan }), first);
+  assert.deepEqual(getPDResolutionReasons(resolution), second);
+  assert.deepEqual(
+    getPDResolutionReasons({ ...resolution, status: 'needs_confirmation' }),
+    first
+  );
+});
 
 test('startup details reflect recipe connectors and Router metadata when provided', () => {
   const previewPlan = {

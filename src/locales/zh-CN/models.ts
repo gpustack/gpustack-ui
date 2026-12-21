@@ -594,7 +594,7 @@ export default {
     '命中的引擎兼容性规则将显示为警告。资源和平台限制仍然生效，引擎可能无法启动。',
   'models.form.roles.inheritModel': '继承模型设置',
   'models.engineValidation.warning': '引擎兼容性警告',
-  'models.form.deployAnyway': '坚持部署',
+  'models.form.deployAnyway': '仍然部署',
   'models.form.evaluationBlocked': '无法部署此配置，请检查模型参数和可用资源。',
   'models.form.submit.anyway': '仍然提交',
   'models.form.evaluating': '评估模型兼容性中...',

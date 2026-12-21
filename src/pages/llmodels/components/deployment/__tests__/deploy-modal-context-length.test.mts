@@ -320,6 +320,19 @@ test('local_path, backend switch, cluster switch, and manual clear follow defaul
     });
     assert.deepEqual(store.backend_parameters, ['--max-model-len=16384']);
 
+    // A retry refreshes the recommendation for the selected cluster.
+    nextEvaluateResult = {
+      compatible: true,
+      default_spec: { backend_parameters: ['--max-model-len=32768'] }
+    };
+    await act(async () => evaluatedPayloads.at(-1).onRetry());
+    assert.equal(evaluatedPayloads.at(-1).allValues.cluster_id, 1);
+    assert.equal(
+      evaluatedPayloads.at(-1).allValues.scheduler_validation,
+      'warn'
+    );
+    assert.deepEqual(store.backend_parameters, ['--max-model-len=32768']);
+
     // 3. Switching backend from vLLM to SGLang replaces with --context-length.
     nextEvaluateResult = {
       compatible: true,
@@ -549,16 +562,23 @@ test('selecting a GGUF model file omits backend_parameters and keeps refs in syn
   });
 
   try {
-    nextEvaluateResult = {
-      compatible: true,
-      default_spec: { backend_parameters: ['--max-model-len=32768'] }
-    };
+    nextEvaluateResult = null;
     await act(async () => {
       await hfModelFileProps.onSelectFile(
         { fakeName: 'model-q4_k_m.gguf' },
         { requestModelId: 1, manual: true }
       );
     });
+    assert.deepEqual(store.backend_parameters, []);
+    nextEvaluateResult = {
+      compatible: true,
+      default_spec: { backend_parameters: ['--max-model-len=32768'] }
+    };
+    await act(async () => evaluatedPayloads.at(-1).onRetry());
+    assert.equal(
+      evaluatedPayloads.at(-1).allValues.huggingface_filename,
+      'model-q4_k_m.gguf'
+    );
     assert.equal(
       evaluatedPayloads.at(-1).allValues.backend_parameters,
       undefined

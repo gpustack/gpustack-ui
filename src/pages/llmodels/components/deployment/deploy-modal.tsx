@@ -22,11 +22,7 @@ import {
 import { ClusterOption, FormData, SourceType } from '../../config/types';
 import { backendOptionsMap } from '../../constants/backend-parameters';
 import DataForm from '../../forms';
-import {
-  MessageStatus,
-  useCheckCompatibility,
-  useSelectModel
-} from '../../hooks';
+import { useCheckCompatibility, useSelectModel } from '../../hooks';
 import useCheckBackend from '../../hooks/use-check-backend';
 import {
   deploymentSubmitState,
@@ -254,7 +250,14 @@ const AddModal: FC<AddModalProps> = (props) => {
         requestDefaults
       ),
       source: data.source,
-      options: data.options
+      options: data.options,
+      // Reapply server defaults only if the current form still accepts them.
+      onRetry: () =>
+        handleOnValuesChange({
+          ...data,
+          allValues: getEvaluationValues(),
+          options: undefined
+        })
     });
 
     if (
@@ -347,7 +350,8 @@ const AddModal: FC<AddModalProps> = (props) => {
           allValues,
           requestDefaults
         ),
-        source: props.source
+        source: props.source,
+        onRetry: () => onSelectFile(item, modelInfo, requestModelId)
       });
 
       // for cancel evaluate request case or stale session
@@ -466,9 +470,11 @@ const AddModal: FC<AddModalProps> = (props) => {
     }
   };
 
-  const handleCancelFiles = () => {
-    cancelEvaluate();
+  const beginModelSelection = () => {
     modelFileRef.current?.cancelRequest();
+    unlockWarningStatus();
+    // Revoke the previous result before the deferred placement check starts.
+    invalidateEvaluation();
   };
 
   const generateNameValue = (
@@ -498,10 +504,8 @@ const AddModal: FC<AddModalProps> = (props) => {
     ) {
       return;
     }
-    handleCancelFiles();
+    beginModelSelection();
     setIsGGUF(item.isGGUF);
-    clearCacheFormValues();
-    unlockWarningStatus();
     setEvaluteState({
       state: EvaluateProccess.model,
       requestModelId: updateRequestModelId()
@@ -535,17 +539,9 @@ const AddModal: FC<AddModalProps> = (props) => {
 
     updateSelectedModel(item);
 
-    const warningStatus: MessageStatus = {
-      show: true,
-      title: '',
-      type: 'transition',
-      message: intl.formatMessage({ id: 'models.form.evaluating' })
-    };
-
     if (item.isGGUF) {
       fetchModelFiles();
     }
-    setWarningStatus(warningStatus, { override: true });
   };
 
   const handleOnSelectModelAfterEvaluate = (item: any, manual?: boolean) => {
@@ -563,7 +559,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       state: EvaluateProccess.model,
       requestModelId: updateRequestModelId()
     });
-    handleCancelFiles();
+    beginModelSelection();
     const modelInfo = onSelectModel(item, {
       source: props.source,
       flatBackendOptions: flatBackendOptionsRef.current
@@ -776,6 +772,14 @@ const AddModal: FC<AddModalProps> = (props) => {
         forceRefreshDefaults: initialParams.length === 0
       });
     } else {
+      // Search and editing can finish while the drawer loads its options.
+      // Keep the parameters that the selected model was evaluated with.
+      if (
+        userEditedBackendParamsRef.current ||
+        currentSelectedModel.current.evaluated
+      ) {
+        return;
+      }
       const backend = checkOnlyAscendNPU(gpuOptions)
         ? backendOptionsMap.ascendMindie
         : backendOptionsMap.vllm;
@@ -838,7 +842,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       openSessionIdRef.current += 1;
       updateRequestModelId();
       cancelEvaluate();
-      setSelectedModel({});
+      updateSelectedModel({});
       setPDEvaluation(null);
       setWarningStatus({
         show: false,

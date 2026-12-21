@@ -11,10 +11,8 @@ import { Button, Flex, Typography } from 'antd';
 import React, { useCallback, useMemo } from 'react';
 import type { PDDeploymentResolution } from '../../apis/pd-deployments';
 import { PDPreviewSummary } from '../../forms/pd-preview-result';
-import {
-  getPDResolutionReasons,
-  isEngineValidationWarning
-} from '../../utils/pd-resolution-reason';
+import type { MessageStatus } from '../../hooks';
+import { deploymentSubmitState } from '../../utils/model-evaluation';
 
 export type EvaluationSeverity =
   | 'error'
@@ -37,13 +35,7 @@ export interface PDEvaluationState {
   onOpenDetails?: () => void;
 }
 
-export interface ResourceWarningStatus {
-  show: boolean;
-  title?: string;
-  isHtml?: boolean;
-  type?: Global.MessageType;
-  message: string | string[];
-}
+export type ResourceWarningStatus = MessageStatus;
 
 interface DeploymentEvaluationPanelProps {
   pdEvaluation?: PDEvaluationState | null;
@@ -250,14 +242,27 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
     if (hasResource) onCloseWarning?.();
   };
 
+  const { blocked, engineWarning } = deploymentSubmitState(
+    warningStatus ?? { show: false, message: '' },
+    pdEvaluation
+  );
   const canClose =
-    pdEvaluation?.resolution?.can_commit !== false &&
-    !getPDResolutionReasons(pdEvaluation?.resolution).some(
-      isEngineValidationWarning
-    ) &&
+    !blocked &&
+    !engineWarning &&
     (!hasResource || Boolean(onCloseWarning)) &&
-    ((hasPD && Boolean(pdEvaluation?.onDismiss)) ||
-      (hasResource && resSev !== 'loading'));
+    (!hasPD || Boolean(pdEvaluation?.onDismiss));
+
+  const renderRetry = (onRetry?: () => void) =>
+    onRetry && (
+      <Button
+        type="link"
+        size="small"
+        style={{ paddingInline: 4, height: 22 }}
+        onClick={onRetry}
+      >
+        {intl.formatMessage({ id: 'common.button.retry' })}
+      </Button>
+    );
 
   const closeButton = canClose ? (
     <Button
@@ -282,26 +287,6 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
       onOpenDetails
     } = pdEvaluation;
 
-    const showCloseHere = Boolean(closeButton);
-    const closeOnConflict = showCloseHere && Boolean(savedRevisionConflict);
-    const closeOnChecking =
-      showCloseHere && !savedRevisionConflict && Boolean(checking);
-    const closeOnLegacy =
-      showCloseHere && !savedRevisionConflict && !checking && Boolean(legacy);
-    const closeOnFailed =
-      showCloseHere &&
-      !savedRevisionConflict &&
-      !checking &&
-      !legacy &&
-      Boolean(failed);
-    const closeOnResolution =
-      showCloseHere &&
-      !savedRevisionConflict &&
-      !checking &&
-      !legacy &&
-      !failed &&
-      Boolean(resolution);
-
     return (
       <Flex vertical gap={6} style={{ padding: '6px 12px' }}>
         {savedRevisionConflict && (
@@ -310,7 +295,6 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
             <Typography.Text style={{ ...wrapText, flex: '1 1 0' }}>
               {label('savedRevisionChanged')}
             </Typography.Text>
-            {closeOnConflict ? closeButton : null}
           </Flex>
         )}
         {checking && (
@@ -327,7 +311,6 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
                 {label('checking')}
               </Typography.Text>
             </Flex>
-            {closeOnChecking ? closeButton : null}
           </Flex>
         )}
         {legacy && (
@@ -335,7 +318,7 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
             <Typography.Text type="secondary" style={{ flex: '1 1 0' }}>
               {label('legacy')}
             </Typography.Text>
-            {closeOnLegacy ? closeButton : null}
+            {closeButton}
           </Flex>
         )}
         {failed && (
@@ -345,17 +328,8 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
               {label('failed')}
             </Typography.Text>
             <Flex gap={4} align="center" style={{ flexShrink: 0 }}>
-              {onRetry && (
-                <Button
-                  type="link"
-                  size="small"
-                  style={{ paddingInline: 4, height: 22 }}
-                  onClick={onRetry}
-                >
-                  {intl.formatMessage({ id: 'common.button.retry' })}
-                </Button>
-              )}
-              {closeOnFailed ? closeButton : null}
+              {renderRetry(onRetry)}
+              {!legacy && closeButton}
             </Flex>
           </Flex>
         )}
@@ -365,7 +339,9 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
             resolution={resolution}
             embedded
             onOpenDetails={() => onOpenDetails?.()}
-            onClose={closeOnResolution ? handleCloseAll : undefined}
+            onClose={
+              canClose && !legacy && !failed ? handleCloseAll : undefined
+            }
           />
         )}
       </Flex>
@@ -416,6 +392,7 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
             >
               {resourceMessageNode}
             </div>
+            {renderRetry(warningStatus.onRetry)}
             {!title && showCloseHere ? closeButton : null}
           </Flex>
         </Flex>

@@ -2,6 +2,7 @@ import { getRequestId, setRquestId } from '@/atoms/models';
 import { BaseSelect, ColumnWrapper, createAxiosToken } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Pagination } from 'antd';
+import { isCancel } from 'axios';
 import _ from 'lodash';
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
@@ -297,7 +298,12 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
       });
 
       setIsEvaluating(true);
-      const evaluations = await getEvaluateResults(repoList);
+      // A batch supplies optional defaults. With none, each selection still
+      // runs its own placement check, including later clicks on this page.
+      const evaluations = await getEvaluateResults(repoList).catch((error) => {
+        if (isCancel(error)) throw error;
+        return [];
+      });
       if (requestIdRef.current !== currentRequestId) return;
       const resultList = list.map((item, index) => {
         return {
@@ -326,8 +332,7 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
       if (currentItem && !currentItem.isGGUF) {
         onSelectModelAfterEvaluate?.(currentItem);
       }
-    } catch (error) {
-      // cancel the corrponding request
+    } catch {
       if (requestIdRef.current === currentRequestId) {
         setIsEvaluating(false);
       }

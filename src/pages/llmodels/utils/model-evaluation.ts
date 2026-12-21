@@ -1,5 +1,5 @@
 import type { PDEvaluationState } from '../components/deployment/evaluation-panel';
-import type { FormData } from '../config/types';
+import type { EvaluateResult, FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import type { MessageStatus } from '../hooks';
 import {
@@ -49,6 +49,42 @@ export const shouldSkipModelEvaluation = (
   const value = env?.[SKIP_MODEL_EVALUATION_ENV];
   return typeof value === 'string' && value.length > 0;
 };
+
+// The evaluator uses compatible=false for both rejected inputs and a
+// deployment that cannot be placed right now. Only the latter can be queued.
+export function isPlacementAdvisory(result: EvaluateResult, draft: FormData) {
+  if (result.compatible !== false) return false;
+  const { placement_preview: preview, resource_claim_by_cluster_id: claims } =
+    result;
+  if (result.error) {
+    // Hitting the replica simulation limit preserves the first placement's
+    // estimate. Other evaluation failures return no resource claims.
+    return Boolean(
+      draft.replicas > 1 &&
+      !preview &&
+      !result.compatibility_messages?.length &&
+      claims?.[draft.cluster_id]
+    );
+  }
+  if (preview) {
+    return (
+      preview.placeable_replicas < preview.requested_replicas &&
+      !result.compatibility_messages?.length &&
+      !(
+        draft.distributed_inference_across_workers === false &&
+        preview.instances?.some((instance) => instance.workers.length > 1)
+      )
+    );
+  }
+  // Pre-placement rejections have no claim map. A local cache check can
+  // also empty the map, but emits no scheduling diagnostics or role demand.
+  return Boolean(
+    claims &&
+    Object.keys(claims).length === 0 &&
+    (result.scheduling_messages?.length ||
+      result.role_resource_demands_by_cluster_id?.[draft.cluster_id]?.length)
+  );
+}
 
 export function deploymentSubmitState(
   resource: MessageStatus,

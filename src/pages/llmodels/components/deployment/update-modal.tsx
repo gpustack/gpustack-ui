@@ -366,12 +366,16 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
               warningStatus={
                 realAction === PageAction.EDIT ? warningStatus : undefined
               }
-              onCloseWarning={() => {
-                setWarningStatus({
-                  show: false,
-                  message: ''
-                });
-              }}
+              onCloseWarning={
+                blocked || engineWarning
+                  ? undefined
+                  : () => {
+                      setWarningStatus({
+                        show: false,
+                        message: ''
+                      });
+                    }
+              }
             />
             <ModalFooter
               style={ModalFooterStyle}

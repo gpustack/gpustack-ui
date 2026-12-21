@@ -1,3 +1,4 @@
+import { CanceledError } from 'axios';
 import { atom } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
@@ -36,6 +37,7 @@ let search: any;
 let footer: any;
 let results: any;
 let requestId = 0;
+let deferSelection = false;
 mock.module('@gpustack/core-ui', {
   namedExports: {
     BaseSelect: empty,
@@ -47,7 +49,11 @@ mock.module('@gpustack/core-ui', {
       return null;
     },
     createAxiosToken: () => ({ cancel: empty }),
-    useDeferredRequest: (run: any) => ({ run })
+    useDeferredRequest: (run: any, delay: number) => ({
+      run: deferSelection
+        ? (...args: any[]) => setTimeout(() => run(...args), delay)
+        : run
+    })
   }
 });
 mock.module('@umijs/max', {
@@ -122,11 +128,16 @@ mock.module(new URL('../evaluation-panel.tsx', import.meta.url).href, {
     warningStatus.show ? warningStatus.message : null
 });
 let values: any;
+let editForm: (changed: any, values: any) => void;
 mock.module(new URL('../../../forms/index.tsx', import.meta.url).href, {
-  defaultExport: forwardRef(({ onOk }: any, ref) => {
+  defaultExport: forwardRef(({ onOk, onValuesChange }: any, ref) => {
+    editForm = onValuesChange;
     const form = {
       getFieldsValue: () => ({ ...values }),
       getFieldValue: (name: string) => values[name],
+      setFieldValue: (name: string, value: any) => {
+        values[name] = value;
+      },
       setFieldsValue: (fields: any) => Object.assign(values, fields)
     };
     useImperativeHandle(ref, () => ({
@@ -230,6 +241,131 @@ test('a late failure cannot clear a newer selection or interrupt its evaluation'
   await act(async () => footer.onOk());
   assert.equal(onOk.mock.calls[0].arguments[0].huggingface_repo_id, 'org/C');
 });
+
+test('a failed batch evaluates only the selection and guards later manual selections until placement returns', async (t) => {
+  deferSelection = true;
+  t.after(() => {
+    deferSelection = false;
+  });
+  query.mock.mockImplementationOnce(async () => [
+    { id: 'B', name: 'org/B' },
+    { id: 'A', name: 'org/A' }
+  ]);
+  evaluate.mock.resetCalls();
+  evaluate.mock.mockImplementationOnce(async () => {
+    throw new Error('Batch unavailable');
+  });
+  const { tick, onOk } = await mount(t);
+  const requests = () =>
+    evaluate.mock.calls.map(({ arguments: [data] }) =>
+      data.model_specs.map((spec: any) => spec.huggingface_repo_id)
+    );
+  assert.equal(footer.okBtnProps.disabled, true);
+  assert.equal(results.isEvaluating, false);
+  await tick(100);
+  assert.deepEqual(requests(), [['org/B', 'org/A'], ['org/B']]);
+  assert.equal(
+    evaluate.mock.calls.at(-1)!.arguments[0].include_placement,
+    true
+  );
+  await tick(300);
+  assert.equal(footer.okBtnProps.disabled, false);
+  await act(async () => results.onSelect(results.resultList[1]));
+  assert.equal(values.huggingface_repo_id, 'org/A');
+  assert.equal(footer.okBtnProps.disabled, true);
+  await act(async () => footer.onOk());
+  assert.equal(onOk.mock.callCount(), 0);
+  await act(async () => results.onSelect(results.resultList[1]));
+  await tick(100);
+  assert.deepEqual(requests(), [['org/B', 'org/A'], ['org/B'], ['org/A']]);
+  await tick(300);
+  assert.match(document.body.textContent!, /incompatible A/);
+  assert.equal(footer.okBtnProps.disabled, true);
+});
+
+test('late drawer defaults and batch failure preserve the manually evaluated parameters', async (t) => {
+  const pending = Promise.withResolvers<any>();
+  evaluate.mock.resetCalls();
+  evaluate.mock.mockImplementationOnce(() => pending.promise);
+  const { tick } = await mount(t);
+  const params = { backend_parameters: ['--tensor-parallel-size=3'] };
+  Object.assign(values, params);
+  await act(async () => editForm(params, { ...values }));
+  await tick(300);
+  await act(async () => pending.reject(new Error('Batch unavailable')));
+  await tick(300);
+  assert.equal(evaluate.mock.callCount(), 2);
+  assert.deepEqual(values.backend_parameters, params.backend_parameters);
+  assert.match(document.body.textContent!, /incompatible A/);
+  assert.equal(footer.okBtnProps.disabled, true);
+});
+
+test('late drawer defaults preserve the selected model recommendation after a batch failure', async (t) => {
+  evaluate.mock.resetCalls();
+  evaluate.mock.mockImplementationOnce(async () => {
+    throw new Error('Batch unavailable');
+  });
+  const backend_parameters = ['--max-model-len=8192'];
+  evaluate.mock.mockImplementationOnce(
+    async () => ({
+      results: [{ compatible: true, default_spec: { backend_parameters } }]
+    }),
+    1
+  );
+  const { tick } = await mount(t);
+  assert.deepEqual(values.backend_parameters, backend_parameters);
+  await tick(300);
+  assert.deepEqual(values.backend_parameters, backend_parameters);
+  assert.equal(footer.okBtnProps.disabled, false);
+});
+
+test('an empty search leaves the selected model eligible for a failed batch fallback', async (t) => {
+  const pending = Promise.withResolvers<any>();
+  evaluate.mock.mockImplementationOnce(() => pending.promise);
+  const { tick, searchAgain } = await mount(t);
+  query.mock.mockImplementationOnce(async () => []);
+  await searchAgain();
+  await act(async () => pending.reject(new Error('Batch unavailable')));
+  await tick(300);
+  assert.equal(results.resultList.length, 0);
+  assert.equal(values.huggingface_repo_id, 'org/A');
+  assert.match(document.body.textContent!, /incompatible A/);
+});
+
+for (const event of ['unmount', 'cancellation', 'GGUF selection']) {
+  test(`a failed batch does not trigger placement after ${event}`, async (t) => {
+    const { default: SearchModel } =
+      await import('../../model-source/search-model.tsx');
+    if (event === 'GGUF selection') {
+      query.mock.mockImplementationOnce(async () => [
+        { id: 'A', name: 'org/A', tags: ['gguf'] }
+      ]);
+    }
+    const pending = Promise.withResolvers<any>();
+    evaluate.mock.mockImplementationOnce(() => pending.promise);
+    const onSelectModelAfterEvaluate = mock.fn();
+    const root = createRoot(document.getElementById('root')!);
+    await act(async () =>
+      root.render(
+        h(SearchModel, {
+          modelSource: 'huggingface',
+          onSelectModel: empty,
+          onSelectModelAfterEvaluate
+        })
+      )
+    );
+    if (event === 'unmount') await act(async () => root.unmount());
+    else t.after(async () => act(async () => root.unmount()));
+    await act(async () =>
+      pending.reject(
+        event === 'cancellation'
+          ? new CanceledError()
+          : new Error('Batch unavailable')
+      )
+    );
+    assert.equal(onSelectModelAfterEvaluate.mock.callCount(), 0);
+  });
+}
 
 test('ModelScope ignores stale page failures and still clears a failed download selection', async (t) => {
   const { default: SearchModel } =

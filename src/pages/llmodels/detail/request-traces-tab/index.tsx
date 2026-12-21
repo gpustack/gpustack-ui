@@ -73,6 +73,8 @@ export default function RequestTracesTab({
     intl.formatMessage({ id: `requestTracing.${key}` }, values);
   const [filtersForm] = Form.useForm<TraceFilters>();
   const scope = Form.useWatch('scope', filtersForm) ?? defaultFilters.scope;
+  const scopeKey = JSON.stringify([tenant, modelId]);
+  const prevScopeKey = useRef(scopeKey);
   const activeFilters = useRef(defaultFilters);
   const pageCursors = useRef<string[]>([]);
   const [page, setPage] = useState(1);
@@ -84,6 +86,8 @@ export default function RequestTracesTab({
   const tracingEnabled = !!capabilities?.tracing_enabled;
   const listAvailable =
     tracingEnabled && !!capabilities?.trace_query_configured;
+  const listAvailableRef = useRef(listAvailable);
+  listAvailableRef.current = listAvailable;
   const modelInstances = instances.data ?? [];
   const plainDeployment = model.data != null && !isPDModel(model.data);
   const instancesForScope = (scope: TraceScope) =>
@@ -114,12 +118,22 @@ export default function RequestTracesTab({
       applyRef.current(values);
     }, identifierDebounceMs)
   );
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (prevScopeKey.current !== scopeKey) {
+      prevScopeKey.current = scopeKey;
       debouncedIdentifierApply.cancel();
-    },
-    [debouncedIdentifierApply, modelId, tenant]
-  );
+      activeFilters.current = defaultFilters;
+      pageCursors.current = [];
+      pageSizeRef.current = tracePageSize;
+      setPage(1);
+      setPageSize(tracePageSize);
+      setSelected(null);
+      if (listAvailableRef.current) filtersForm.resetFields();
+    }
+    return () => {
+      debouncedIdentifierApply.cancel();
+    };
+  }, [debouncedIdentifierApply, filtersForm, scopeKey]);
   const apply = (values: TraceFilters) => {
     debouncedIdentifierApply.cancel();
     const next = { ...values, q: values.q || undefined };

@@ -1,3 +1,4 @@
+import type { SchedulerValidation } from '@/atoms/system';
 import type { BackendVersionDefinition } from '@/pages/backends/config/types';
 import type { PDDeploymentResolution } from '../apis/pd-deployments';
 
@@ -20,6 +21,7 @@ export interface SpeculativeConfig {
 }
 
 export interface ListItem {
+  scheduler_validation?: SchedulerValidation | null;
   pd_revision_status?: PDRevisionStatus | null;
   pd_running_plan?: PDPlanSummary | null;
   revision_history_limit?: number;
@@ -137,6 +139,7 @@ export interface ListItem {
 // Parameters use whole-list overrides. Roles can select key-by-key inheritance
 // for environment variables through env_mode.
 export interface RoleSpec {
+  scheduler_validation?: SchedulerValidation | null;
   name: string;
   replicas: number;
   backend?: string | null;
@@ -545,6 +548,7 @@ export interface PDPlanCommit extends PDCommitContext {
 export type RequestPriorityMode = 'OFF' | 'AUTO' | 'INCREASE' | 'DECREASE';
 
 export interface FormData {
+  scheduler_validation?: SchedulerValidation | null;
   pd_plan_commit?: PDPlanCommit;
   image_name?: string | null;
   run_command?: string | null;
@@ -721,6 +725,10 @@ export interface ModelCacheMetrics {
 }
 
 export interface ModelInstanceListItem {
+  scheduler_validation_result?: {
+    mode: SchedulerValidation;
+    warnings: string[];
+  } | null;
   // Instance runtime generation, shared by all its workloads.
   restart_count?: number | null;
   // --- PD ---
@@ -918,6 +926,8 @@ export interface CatalogSpec {
 }
 
 export interface EvaluateSpec {
+  roles?: RoleSpec[] | null;
+  scheduler_validation?: SchedulerValidation | null;
   source?: string;
   cluster_id?: number;
   huggingface_repo_id?: string;
@@ -967,13 +977,14 @@ export interface PlacementPreview {
 }
 
 export interface EvaluateResult {
+  validation_warnings?: string[] | null;
   placement_preview?: PlacementPreview | null;
   compatible: boolean;
   compatibility_messages: string[];
   scheduling_messages: string[];
   default_spec: Record<string, any>;
-  error?: boolean;
-  error_message?: string;
+  error?: boolean | null;
+  error_message?: string | null;
   resource_claim?: {
     ram: number;
     vram: number;

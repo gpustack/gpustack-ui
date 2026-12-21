@@ -40,7 +40,10 @@ import { backendOptionsMap } from '../../constants/backend-parameters';
 import DataForm from '../../forms';
 import { useCheckCompatibility } from '../../hooks';
 import useFormInitialValues from '../../hooks/use-form-initial-values';
-import { generateGPUIds } from '../../utils';
+import {
+  deploymentSubmitState,
+  type EvaluationChangeOptions
+} from '../../utils/model-evaluation';
 import { enterRecipeGroup, leaveRecipeGroup } from '../recipe/apply-roles';
 import {
   loadGenericOptions,
@@ -112,10 +115,11 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   } = props || {};
   const {
     setWarningStatus,
-    handleDoEvalute,
     cancelEvaluate,
+    invalidateEvaluation,
     clearCacheFormValues,
-    submitAnyway,
+    beginSubmission,
+    isSubmissionCurrent,
     handleOnValuesChange,
     warningStatus
   } = useCheckCompatibility();
@@ -173,10 +177,12 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     )?.default_backend_param || [];
 
   const handleSumit = () => {
-    if (submitloadingRef.current || !isClusterReady()) {
+    if (blocked || submitloadingRef.current || !isClusterReady()) {
       return;
     }
+    beginSubmission();
     submitloadingRef.current = true;
+    setLoading(true);
     form.current?.submit?.();
   };
 
@@ -188,48 +194,44 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       message.error(intl.formatMessage({ id: 'models.catalog.nogpus.tips' }));
       return;
     }
-    submitAnyway.current = true;
     handleSumit();
   };
 
   const onFinishFailed = () => {
     submitloadingRef.current = false;
+    setLoading(false);
   };
 
-  const generateSubmitData = (formData: FormData) => {
-    const gpuSelector = generateGPUIds(formData);
-    return getCatalogFormValues(form.current, {
-      ..._.omit(formData, ['scheduleType', 'manualGpuMode', 'pdMode']),
-      ...gpuSelector
-    });
-  };
-
-  const handleCheckCompatibility = async (formData: FormData) => {
-    if (noCompatibleGPUs()) {
-      return;
-    }
-    handleDoEvalute(formData);
-  };
-
-  const handleCheckFormData = () => {
-    const values = form.current?.getFieldsValue();
-    const allValues = generateSubmitData(values);
-    handleCheckCompatibility(allValues);
-  };
-
-  const onValuesChange = async (changedValues: any, allValues: any) => {
-    if (!isClusterReady() || noCompatibleGPUs()) {
-      return;
-    }
-    handleOnValuesChange?.({
+  const evaluateValues = (
+    changedValues: any,
+    allValues: any,
+    options?: EvaluationChangeOptions
+  ) =>
+    handleOnValuesChange({
       changedValues,
       allValues: getCatalogFormValues(form.current, allValues),
-      source: props.source
+      source: props.source,
+      options
     });
+
+  const handleCheckFormData = () => {
+    const values =
+      form.current?.getEvaluationValues?.() ?? form.current?.getFieldsValue();
+    evaluateValues({}, values);
+  };
+
+  const onValuesChange = (
+    changedValues: any,
+    allValues: any,
+    options?: EvaluationChangeOptions
+  ) => {
+    if (isClusterReady() && !noCompatibleGPUs()) {
+      evaluateValues(changedValues, allValues, options);
+    }
   };
 
   const handleBackendChange = (backend: string) => {
-    if (!isClusterReady()) return;
+    if (!isClusterReady() || noCompatibleGPUs()) return;
     const defaultBackendParameters = backendDefaults(backend);
 
     form.current?.setFieldsValue({
@@ -630,11 +632,13 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   const handleOk = async (values: FormData) => {
     const data = getCatalogFormValues(form.current, values);
     if (
+      blocked ||
+      !isSubmissionCurrent() ||
       !isClusterReady() ||
       data.cluster_id !== clusterRequestRef.current?.clusterId ||
       warnIfNoCompatibleGPUs()
     ) {
-      submitloadingRef.current = false;
+      onFinishFailed();
       return;
     }
     setLoading(true);
@@ -647,17 +651,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleCancel = () => {
+    cancelEvaluate();
     cancelClusterRequest();
     onCancel?.();
   };
 
-  const showExtraButton =
-    (warningStatus.show &&
-      warningStatus.type !== 'success' &&
-      warningStatus.type !== 'transition') ||
-    (Boolean(pdEvaluation?.visible) &&
-      (pdEvaluation?.severity === 'warning' ||
-        pdEvaluation?.severity === 'error'));
+  const { blocked, showExtraButton, engineWarning } = deploymentSubmitState(
+    warningStatus,
+    pdEvaluation
+  );
 
   useEffect(() => {
     getClusterList();
@@ -680,6 +682,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     return () => {
       cancelClusterRequest();
       cancelEvaluate();
+      clearCacheFormValues();
+      onFinishFailed();
       legacy.current = [];
       appliedFields.current = [];
       setIsGGUF(false);
@@ -740,29 +744,35 @@ const AddModal: React.FC<AddModalProps> = (props) => {
                 <DeploymentEvaluationPanel
                   pdEvaluation={pdEvaluation}
                   warningStatus={warningStatus}
-                  onCloseWarning={() => {
-                    setWarningStatus({
-                      show: false,
-                      message: ''
-                    });
-                  }}
+                  onCloseWarning={
+                    blocked || engineWarning
+                      ? undefined
+                      : () => {
+                          setWarningStatus({
+                            show: false,
+                            message: ''
+                          });
+                        }
+                  }
                 />
                 <ModalFooter
                   onCancel={handleCancel}
                   onOk={handleSumit}
                   loading={loading || clusterLoading}
-                  okBtnProps={{ disabled: !isClusterReady() }}
+                  okBtnProps={{ disabled: blocked || !isClusterReady() }}
                   showOkBtn={!showExtraButton}
                   extra={
                     showExtraButton && (
                       <Button
                         type="primary"
-                        loading={clusterLoading}
+                        loading={loading || clusterLoading}
                         disabled={!isClusterReady()}
                         onClick={handleSubmitAnyway}
                       >
                         {intl.formatMessage({
-                          id: 'models.form.submit.anyway'
+                          id: engineWarning
+                            ? 'models.form.deployAnyway'
+                            : 'models.form.submit.anyway'
                         })}
                       </Button>
                     )
@@ -778,9 +788,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
           >
             <>
               <DataForm
+                open={open}
                 fields={EMPTY_FIELDS}
                 source={source}
                 action={action}
+                onEvaluationDirty={() => {
+                  if (isClusterReady() && !noCompatibleGPUs()) {
+                    invalidateEvaluation();
+                  }
+                }}
                 onPDEvaluationChange={setPDEvaluation}
                 onOk={handleOk}
                 onFinishFailed={onFinishFailed}

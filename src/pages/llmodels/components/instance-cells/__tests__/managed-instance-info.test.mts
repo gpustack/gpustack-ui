@@ -44,6 +44,8 @@ let displayedStatus: any;
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: pass,
+    TooltipOverlayScroller: ({ title, children }: any) =>
+      createElement(Fragment, null, title, children),
     IconFont: empty,
     GrafanaIcon: empty,
     DropdownActions: ({ children, menu }: any) => {
@@ -198,6 +200,31 @@ const record = (distributed_servers?: any) =>
     port: 8000,
     distributed_servers
   }) as ModelInstanceListItem;
+
+test('instance warnings require actual rule hits and preserve each message', async () => {
+  const { default: EngineValidationWarning } =
+    await import('../engine-validation-warning.tsx');
+  const render = (scheduler_validation_result?: unknown) =>
+    renderToStaticMarkup(
+      createElement(EngineValidationWarning, {
+        record: { scheduler_validation_result } as ModelInstanceListItem
+      })
+    );
+  for (const result of [
+    undefined,
+    null,
+    { mode: 'warn' },
+    { mode: 'warn', warnings: [] }
+  ]) {
+    assert.equal(render(result), '');
+  }
+  const html = render({
+    mode: 'warn',
+    warnings: ['vision heads 16 / TP 3', 'KV layout mismatch']
+  });
+  assert.match(html, /vision heads 16 \/ TP 3/);
+  assert.match(html, /KV layout mismatch/);
+});
 
 test('legacy and an empty managed manifest keep distinct API semantics', () => {
   assert.equal(workloadInfo(record()), null);

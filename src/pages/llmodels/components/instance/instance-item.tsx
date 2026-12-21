@@ -7,6 +7,7 @@ import ActionsCell from '../instance-cells/actions-cell';
 import CPUOffloadingCell from '../instance-cells/cpu-offloading-cell';
 import DistributeInfoCell from '../instance-cells/distribute-info-cell';
 import DownloadingStatusCell from '../instance-cells/downloading-status-cell';
+import EngineValidationWarning from '../instance-cells/engine-validation-warning';
 import InstanceStatusCell from '../instance-cells/instance-status-cell';
 import KVCacheDegradedCell from '../instance-cells/kv-cache-degraded-cell';
 import NameCell from '../instance-cells/name-cell';
@@ -88,6 +89,7 @@ const InstanceItem: React.FC<InstanceItemProps> = ({
           record={instanceData}
           onSelect={handleChildSelect}
         />
+        <EngineValidationWarning record={instanceData} />
         <KVCacheDegradedCell record={instanceData}></KVCacheDegradedCell>
         <DownloadingStatusCell
           backend={modelData?.backend}

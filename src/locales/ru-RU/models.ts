@@ -615,6 +615,17 @@ export default {
     'Вставьте несколько строк текста, где каждая строка содержит пару ключ-значение. Ключ и значение разделяются знаком равенства (=), а разные пары — символами новой строки.',
   'models.form.files': 'Файлы',
   'models.table.status': 'Статус',
+  'models.form.validationPolicyUnavailable':
+    'Не удалось загрузить политику проверки совместимости движка.',
+  'models.form.skipEngineValidation':
+    'Пропустить проверку совместимости движка',
+  'models.form.skipEngineValidation.tips':
+    'Проблемы совместимости движка отображаются как предупреждения. Ограничения ресурсов и платформы сохраняются. Движок может не запуститься.',
+  'models.form.roles.inheritModel': 'Наследовать настройку модели',
+  'models.engineValidation.warning': 'Предупреждение о совместимости движка',
+  'models.form.deployAnyway': 'Всё равно развернуть',
+  'models.form.evaluationBlocked':
+    'Не удаётся развернуть эту конфигурацию. Проверьте параметры модели и доступные ресурсы.',
   'models.form.submit.anyway': 'Отправить в любом случае',
   'models.form.evaluating': 'Анализ совместимости модели',
   'models.form.incompatible': 'Обнаружена несовместимость',

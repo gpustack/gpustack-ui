@@ -614,6 +614,16 @@ export default {
     '複数行のテキストを貼り付けます。各行にはキーと値のペアが含まれ、キーと値は=記号で区切られ、異なるキーと値のペアは改行文字で区切られます。',
   'models.form.files': 'ファイル',
   'models.table.status': 'ステータス',
+  'models.form.validationPolicyUnavailable':
+    'エンジンの互換性チェック設定を読み込めませんでした。',
+  'models.form.skipEngineValidation': 'エンジンの互換性チェックをスキップ',
+  'models.form.skipEngineValidation.tips':
+    'エンジンの互換性の問題を警告として表示します。リソースとプラットフォームの制限は引き続き適用され、エンジンが起動しない場合があります。',
+  'models.form.roles.inheritModel': 'モデル設定を継承',
+  'models.engineValidation.warning': 'エンジンの互換性に関する警告',
+  'models.form.deployAnyway': 'このままデプロイ',
+  'models.form.evaluationBlocked':
+    'この構成ではデプロイできません。モデルのパラメーターと利用可能なリソースを確認してください。',
   'models.form.submit.anyway': 'このまま送信',
   'models.form.evaluating': 'モデルの互換性を評価中',
   'models.form.incompatible': '互換性の問題が検出されました',

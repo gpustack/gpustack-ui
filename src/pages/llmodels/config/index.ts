@@ -439,12 +439,16 @@ export const DO_NOT_NOTIFY_RECREATE = [
   'replicas',
   'description',
   'native_anthropic_api',
+  'scheduler_validation',
   'scaling_schedule'
 ];
 
 // Per-role fields that apply live without recreating existing instances.
 // Scaling prefill/decode replicas converges per role via _sync_replicas_per_role.
-export const DO_NOT_NOTIFY_RECREATE_ROLE_FIELDS = ['replicas'];
+export const DO_NOT_NOTIFY_RECREATE_ROLE_FIELDS = [
+  'replicas',
+  'scheduler_validation'
+];
 
 // How the gateway hands a caller's request priority to the engine. The form
 // is one switch, off or on: on is `AUTO`, and the server does the rest --

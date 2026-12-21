@@ -612,6 +612,16 @@ export default {
     'Birden fazla satır metin yapıştırın, her satırda bir anahtar-değer çifti olmalıdır. Anahtar ve değer = işareti ile ayrılır, farklı anahtar-değer çiftleri satır sonları ile ayrılır.',
   'models.form.files': 'dosyalar',
   'models.table.status': 'Durum',
+  'models.form.validationPolicyUnavailable':
+    'Motor uyumluluk denetimi ilkesi yüklenemedi.',
+  'models.form.skipEngineValidation': 'Motor uyumluluk denetimlerini atla',
+  'models.form.skipEngineValidation.tips':
+    'Motor uyumluluk sorunları uyarı olarak gösterilir. Kaynak ve platform sınırları geçerliliğini korur. Motor başlatılamayabilir.',
+  'models.form.roles.inheritModel': 'Model ayarını devral',
+  'models.engineValidation.warning': 'Motor uyumluluk uyarısı',
+  'models.form.deployAnyway': 'Yine de dağıt',
+  'models.form.evaluationBlocked':
+    'Bu yapılandırma dağıtılamıyor. Model parametrelerini ve kullanılabilir kaynakları kontrol edin.',
   'models.form.submit.anyway': 'Yine de Gönder',
   'models.form.evaluating': 'Model Uyumluluğu Değerlendiriliyor',
   'models.form.incompatible': 'Uyumsuzluk Tespit Edildi',

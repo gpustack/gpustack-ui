@@ -199,7 +199,10 @@ const normalizeRolesForRecreateCheck = (
   roles: RoleFormItem[] | null | undefined,
   env: Record<string, any> | null | undefined
 ) => {
-  const payload = rolesFormToPayload(liftFlatRoleGpuIds(roles), { env });
+  const runtimeRoles = roles?.map((role) =>
+    _.omit(role, 'scheduler_validation')
+  );
+  const payload = rolesFormToPayload(liftFlatRoleGpuIds(runtimeRoles), { env });
   if (!payload?.length) {
     return null;
   }

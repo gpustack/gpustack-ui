@@ -1,5 +1,20 @@
 import { atom } from 'jotai';
 
+export type SchedulerValidation = 'strict' | 'warn';
+type SchedulerValidationState =
+  | SchedulerValidation
+  | 'unavailable'
+  | null
+  | undefined;
+
+// null means the public API leaves the choice to the model.
+export const schedulerValidationAtom =
+  atom<SchedulerValidationState>(undefined);
+
+export const effectiveSchedulerValidation = (
+  state: SchedulerValidationState
+) => (state === 'unavailable' ? undefined : state);
+
 export interface SystemConfig {
   grafana_url: string;
   disable_builtin_observability: boolean;

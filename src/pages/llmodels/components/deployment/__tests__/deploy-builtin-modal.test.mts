@@ -29,6 +29,7 @@ let getBackendOptions = async (_params: {
 let appliedBackendOptions: any[];
 let getCatalogSpecs = async (_params: any) => ({ items: clone(specs) });
 const evaluated = mock.fn(clone);
+const invalidateEvaluation = mock.fn();
 let leaveGroup = async () => {};
 
 // The drawer deploys a card through its recipe: a spec stands for the
@@ -141,10 +142,11 @@ mock.module(new URL('../../../hooks/index.ts', import.meta.url).href, {
   namedExports: {
     useCheckCompatibility: () => ({
       setWarningStatus: empty,
-      handleDoEvalute: evaluated,
+      invalidateEvaluation,
       cancelEvaluate: empty,
       clearCacheFormValues: empty,
-      submitAnyway: { current: false },
+      beginSubmission: empty,
+      isSubmissionCurrent: () => true,
       handleOnValuesChange: ({ allValues }: any) => evaluated(allValues),
       warningStatus: compatibilityStatus
     })
@@ -311,13 +313,6 @@ const assertSourceAndRuntime = (values: any) => {
   assert.equal(values.run_command, 'serve-B');
   assert.equal(values.cluster_id, 2);
   assert.equal(values.name, 'catalog-model');
-  for (const key of ['scheduleType', 'manualGpuMode', 'pdMode']) {
-    assert.equal(
-      Object.hasOwn(values, key),
-      false,
-      `${key} is a UI-only field`
-    );
-  }
 };
 
 test('cluster catalog evaluation uses committed PD clears and pinned replicas', async () => {
@@ -333,7 +328,7 @@ test('cluster catalog evaluation uses committed PD clears and pinned replicas', 
   assertSourceAndRuntime(values);
 });
 
-test('ordinary manual vGPU evaluation normalizes selectors and removes UI-only fields', async () => {
+test('ordinary manual vGPU sends the schedule mode with the selector to the shared evaluator', async () => {
   const values = await fetchClusterSpec(
     false,
     {
@@ -347,13 +342,12 @@ test('ordinary manual vGPU evaluation normalizes selectors and removes UI-only f
     { manualGpuMode: 'vgpu' }
   );
   assert.equal(values.replicas, 7);
-  assert.equal(values.gpu_selector, null);
-  assert.equal(values.worker_selector, null);
+  assert.equal(values.scheduleType, 'manual');
+  assert.equal(values.manualGpuMode, 'vgpu');
   assert.deepEqual(values.gpu_type_selector, {
     type: 'type-B',
     accelerator_sliced_memory_percentage: 50,
-    accelerator_sliced_cores_percentage: 25,
-    accelerator_partitioned_profile: null
+    accelerator_sliced_cores_percentage: 25
   });
   assert.equal(values.extended_kv_cache.enabled, true);
   assertSourceAndRuntime(values);
@@ -392,9 +386,16 @@ for (const hasMatchingSpec of [true, false]) {
         );
         await act(async () => selectCluster(2));
         evaluated.mock.resetCalls();
+        invalidateEvaluation.mock.resetCalls();
         const env = { ...store.env, GPUSTACK_SKIP_MODEL_EVALUATION: 'false' };
         store.env = env;
-        await act(async () => childProps.onValuesChange({ env }, clone(store)));
+        await act(async () =>
+          childProps.onValuesChange({ env }, clone(store), { debounce: true })
+        );
+        if (!hasMatchingSpec) {
+          childProps.onEvaluationDirty();
+          assert.equal(invalidateEvaluation.mock.callCount(), 0);
+        }
         assert.deepEqual(
           pickDefault.mock.calls.map(({ arguments: [, , options] }) => [
             options.clusterId
@@ -694,6 +695,12 @@ test('catalog footer offers Submit Anyway only after an evaluation reports a war
   const { root, render } = await renderCatalog(empty);
   try {
     assert.equal(footerProps.showOkBtn, true);
+    assert.equal(footerProps.extra, false);
+    assert.equal(footerProps.okBtnProps.disabled, true);
+
+    compatibilityStatus = { show: true, type: 'danger' };
+    await render(true);
+    assert.equal(footerProps.okBtnProps.disabled, true);
     assert.equal(footerProps.extra, false);
 
     compatibilityStatus = { show: true, type: 'warning' };

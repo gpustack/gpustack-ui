@@ -10,6 +10,7 @@ import {
 import { useIntl } from '@umijs/max';
 import { Button, Flex, Typography } from 'antd';
 import useGrafanaLink from '../../../resources/hooks/use-grafana-link';
+import EngineValidationWarning from '../../components/instance-cells/engine-validation-warning';
 import ViewLogsModal from '../../components/view-logs-modal';
 import {
   InstanceStatusMap,
@@ -57,35 +58,38 @@ const InstancesTab = () => {
           instance.download_progress === 100;
         return (
           <Flex vertical gap={4} align="flex-start">
-            <StatusTag
-              download={
-                value === InstanceStatusMap.Downloading
-                  ? { percent: instance.download_progress }
-                  : undefined
-              }
-              extra={
-                value === InstanceStatusMap.Error && instance.worker_id ? (
-                  <Button
-                    type="link"
-                    size="small"
-                    style={{ paddingInline: 0 }}
-                    onClick={() => openViewLogsModal(instance)}
-                  >
-                    {t('logs')}
-                  </Button>
-                ) : null
-              }
-              statusValue={{
-                status:
-                  instanceStatus[
-                    downloadCompleted ? InstanceStatusMap.Running : value
-                  ] || instanceStatus[InstanceStatusMap.Unknown],
-                text:
-                  InstanceStatusMapValue[value] ||
-                  InstanceStatusMapValue[InstanceStatusMap.Unknown],
-                message: downloadCompleted ? '' : instance.state_message
-              }}
-            />
+            <Flex align="center" gap={4}>
+              <StatusTag
+                download={
+                  value === InstanceStatusMap.Downloading
+                    ? { percent: instance.download_progress }
+                    : undefined
+                }
+                extra={
+                  value === InstanceStatusMap.Error && instance.worker_id ? (
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ paddingInline: 0 }}
+                      onClick={() => openViewLogsModal(instance)}
+                    >
+                      {t('logs')}
+                    </Button>
+                  ) : null
+                }
+                statusValue={{
+                  status:
+                    instanceStatus[
+                      downloadCompleted ? InstanceStatusMap.Running : value
+                    ] || instanceStatus[InstanceStatusMap.Unknown],
+                  text:
+                    InstanceStatusMapValue[value] ||
+                    InstanceStatusMapValue[InstanceStatusMap.Unknown],
+                  message: downloadCompleted ? '' : instance.state_message
+                }}
+              />
+              <EngineValidationWarning record={instance} />
+            </Flex>
             {instance.draining_since && (
               <Typography.Text type="secondary">
                 {t('draining')}

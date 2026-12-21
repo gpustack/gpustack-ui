@@ -15,6 +15,7 @@ import { rehydrateRoleGpuIds } from '../../forms/roles/transform';
 import { getScalingSchedulePayload } from '../../forms/scaling-schedule';
 import { useCheckCompatibility } from '../../hooks';
 import { generateGPUSelector } from '../../utils';
+import { deploymentSubmitState } from '../../utils/model-evaluation';
 import DeploymentEvaluationPanel, {
   type PDEvaluationState
 } from './evaluation-panel';
@@ -76,7 +77,6 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
   } = useCheckCompatibility();
 
   const formRef = useRef<any>(null);
-  const submitAnyway = useRef<boolean>(false);
   const originFormData = useRef<any>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [pdEvaluation, setPDEvaluation] = useState<PDEvaluationState | null>(
@@ -180,8 +180,12 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
     }, 100);
   };
 
+  const { blocked, engineWarning } = deploymentSubmitState(
+    warningStatus,
+    pdEvaluation
+  );
   const handleSumit = () => {
-    if (submitloadingRef.current) {
+    if (blocked || submitloadingRef.current) {
       return;
     }
     submitloadingRef.current = true;
@@ -191,11 +195,6 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
     // registered — the reason to press Save again.
     setLoading(true);
     formRef.current?.submit();
-  };
-
-  const handleSubmitAnyway = async () => {
-    submitAnyway.current = true;
-    handleSumit();
   };
 
   const onFinishFailed = () => {
@@ -379,11 +378,18 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
               onCancel={onCancel}
               onOk={handleSumit}
               loading={loading}
+              okBtnProps={{ disabled: blocked }}
+              okText={
+                engineWarning && realAction === PageAction.COPY
+                  ? intl.formatMessage({ id: 'models.form.deployAnyway' })
+                  : undefined
+              }
             ></ModalFooter>
           </>
         }
       >
         <DataForm
+          open={open}
           expectedSavedRevision={expectedSavedRevision}
           onPDEvaluationChange={setPDEvaluation}
           modelId={

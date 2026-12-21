@@ -24,6 +24,7 @@ const createDeferred = <T = any,>() => {
 };
 
 let store: any = {};
+const invalidateEvaluation = mock.fn();
 let childProps: any;
 let searchModelProps: any;
 let hfModelFileProps: any;
@@ -98,11 +99,13 @@ mock.module(new URL('../../../hooks/index.ts', import.meta.url).href, {
       setWarningStatus: empty,
       handleBackendChangeBefore: () => backendChangeBeforeResult,
       cancelEvaluate: empty,
+      invalidateEvaluation,
       unlockWarningStatus: empty,
       handleOnValuesChange: handleOnValuesChangeBefore,
       clearCacheFormValues: empty,
       warningStatus: { show: false, message: '' },
-      submitAnyway: { current: false }
+      beginSubmission: empty,
+      isSubmissionCurrent: () => true
     }),
     useSelectModel: () => ({
       onSelectModel: () => ({
@@ -183,6 +186,10 @@ const DataForm = forwardRef((props: any, ref) => {
   useImperativeHandle(ref, () => ({
     form: formApi,
     ...formApi,
+    getEvaluationValues: () => ({
+      ...clone(store),
+      scheduler_validation: 'warn'
+    }),
     applyRuntimeChoice: empty,
     resetFields: empty,
     submit: empty,
@@ -400,6 +407,46 @@ test('selecting a Hugging Face model fetches server default context length via o
   }
 });
 
+test('a late policy change keeps search defaults pending until the selected model is evaluated', async () => {
+  resetHarness({ source: 'huggingface', cluster_id: 1 });
+  const { unmount } = await mount({
+    title: 'Deploy HF',
+    open: true,
+    action: 'create',
+    source: 'huggingface',
+    deploymentType: 'modelList',
+    clusterList: baseClusterList,
+    onOk: empty,
+    onCancel: empty
+  });
+  try {
+    const item = { name: 'Qwen/Qwen3', isGGUF: false };
+    await act(async () => searchModelProps.onSelectModel(item));
+    const count = evaluatedPayloads.length;
+    invalidateEvaluation.mock.resetCalls();
+    await act(async () =>
+      childProps.onValuesChange({}, clone(store), { policyChanged: true })
+    );
+    assert.equal(invalidateEvaluation.mock.callCount(), 1);
+    assert.equal(evaluatedPayloads.length, count);
+    await act(async () =>
+      searchModelProps.onSelectModelAfterEvaluate({
+        ...item,
+        evaluated: true,
+        evaluateResult: { default_spec: { env: { RECOMMENDED: 'true' } } }
+      })
+    );
+    assert.equal(evaluatedPayloads.length, count + 1);
+    assert.equal(evaluatedPayloads.at(-1).allValues.env.RECOMMENDED, 'true');
+    assert.equal(
+      evaluatedPayloads.at(-1).allValues.scheduler_validation,
+      'warn'
+    );
+  } finally {
+    await unmount();
+  }
+});
+
 test('toggling PD on skips model-level writes and toggling PD off resumes default refreshes', async () => {
   resetHarness({
     source: 'local_path',
@@ -561,6 +608,10 @@ test('modelFiles deployment seeds defaults when initial params are empty and pre
     onCancel: empty
   });
   try {
+    assert.equal(
+      evaluatedPayloads.at(-1).allValues.scheduler_validation,
+      'warn'
+    );
     assert.equal(
       evaluatedPayloads.at(-1).allValues.backend_parameters,
       undefined

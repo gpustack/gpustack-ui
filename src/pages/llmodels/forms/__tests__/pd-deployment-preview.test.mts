@@ -1,5 +1,6 @@
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { mock, test, type TestContext } from 'node:test';
 import { Fragment, act, createElement, useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -160,6 +161,8 @@ mock.module('../roles/kv-conductor-form.tsx', {
 const { default: Roles } = await import('../roles/index.tsx');
 const { rolesFormToPayload } = await import('../roles/transform.ts');
 
+const { schedulerValidationAtom } = await import('../../../../atoms/system.ts');
+
 const container = document.getElementById('root')!;
 const mode = 'vllm-nixl';
 const commitContext = {
@@ -209,7 +212,7 @@ async function mount(
     roles: form.getFieldValue('roles').map(({ name }: { name: string }) => name)
   }));
   let form: any;
-  function Fixture() {
+  function Fixture({ open = true }: { open?: boolean }) {
     const [pdEvaluation, setPDEvaluation] = useState<PDEvaluationState | null>(
       null
     );
@@ -233,6 +236,7 @@ async function mount(
           }
         },
         createElement(PDDeploymentPreview, {
+          open,
           buildDraft: () => ({
             deployment: form?.getFieldsValue(true) ?? {
               cluster_id: 1,
@@ -258,9 +262,55 @@ async function mount(
     planUpdate,
     saveReviewRef,
     topologyChange,
+    setOpen: (open: boolean) =>
+      act(async () => root.render(createElement(Fixture, { open }))),
     unmount: () => act(async () => root.unmount())
   };
 }
+
+test('closing keeps topology controls through the animation but cancels preview work and cached authorization', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { setOpen, saveReviewRef, unmount } = await mount();
+  try {
+    const topology = () =>
+      container.querySelector('[aria-label$=".preview.topology"]');
+    const control = topology();
+    assert.ok(control);
+    await setOpen(false);
+    assert.equal(topology(), control);
+    await waitForPreview(context);
+    assert.equal(pending.length, 0);
+    await setOpen(true);
+    await waitForPreview(context);
+    const first = pending[0];
+    await setOpen(false);
+    assert.ok(first.signal.aborted);
+    await setOpen(true);
+    await act(async () => first.resolve(compatible('stale')));
+    await waitForPreview(context);
+    await act(async () => pending[1].resolve(compatible('previous')));
+    assert.equal(
+      (await saveReviewRef.current!.reviewForSave()).commit?.preview_token,
+      'previous'
+    );
+    await setOpen(false);
+    assert.equal(
+      (await saveReviewRef.current!.reviewForSave()).commit,
+      undefined
+    );
+    await setOpen(true);
+    await waitForPreview(context);
+    assert.equal(pending.length, 3);
+    await act(async () => pending[2].resolve(compatible('current')));
+    assert.equal(
+      (await saveReviewRef.current!.reviewForSave()).commit?.preview_token,
+      'current'
+    );
+  } finally {
+    await unmount();
+    pending.length = 0;
+  }
+});
 
 test('Save cannot use a compatible result for inputs edited during preflight', async () => {
   const { form, planUpdate, saveReviewRef, unmount } = await mount();
@@ -393,6 +443,116 @@ test('automatic preview waits until the selected model source is complete', asyn
     );
   } finally {
     await unmount();
+    pending.length = 0;
+  }
+});
+
+test('changing model and role validation refreshes PD warnings and binds only the latest draft', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { form, saveReviewRef, unmount } = await mount();
+  try {
+    await waitForPreview(context);
+    await act(async () => form.setFieldValue('scheduler_validation', 'warn'));
+    await waitForPreview(context);
+    assert.equal(pending[0].signal.aborted, true);
+    assert.equal(
+      (pending[1].data as any).deployment.scheduler_validation,
+      'warn'
+    );
+    const path = ['roles', 0, 'scheduler_validation'];
+    await act(async () => form.setFieldValue(path, 'strict'));
+    await waitForPreview(context);
+    assert.equal(pending[1].signal.aborted, true);
+    assert.equal(
+      (pending[2].data as any).deployment.roles[0].scheduler_validation,
+      'strict'
+    );
+    await act(async () => form.setFieldValue(path, null));
+    await waitForPreview(context);
+    assert.equal(
+      (pending[3].data as any).deployment.roles[0].scheduler_validation,
+      null
+    );
+    const warning = 'Prefill and Decode have different KV layouts.';
+    await act(async () =>
+      pending[3].resolve({
+        ...compatible('current'),
+        can_commit: true,
+        reasons: [{ code: 'engine_validation_warning', message: warning }]
+      })
+    );
+    await act(async () => pending[2].resolve(compatible('stale')));
+    assert.equal(
+      container.querySelector('[role="status"]')?.getAttribute('data-status'),
+      'warning'
+    );
+    assert.ok(container.textContent?.includes(warning));
+    const result = await saveReviewRef.current!.reviewForSave();
+    assert.deepEqual(result.commit, {
+      ...commitContext,
+      preview_token: 'current'
+    });
+  } finally {
+    await unmount();
+    pending.length = 0;
+  }
+});
+
+test('a late platform policy replaces PD approval and shows why a satisfied plan is blocked', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const store = createRequire(import.meta.url)('jotai').getDefaultStore();
+  const { saveReviewRef, unmount } = await mount();
+  const warning = {
+    code: 'engine_validation_warning',
+    message: 'Role advisory'
+  };
+  const blocked = {
+    ...compatible('must-not-commit'),
+    can_commit: false,
+    plan: { ...compatible('').plan, router: 'vLLM Router' },
+    reasons: null,
+    candidates: [
+      {
+        router: 'vLLM Router',
+        status: 'satisfied',
+        reasons: [
+          {
+            code: 'engine_validation_error',
+            message: 'Platform blocked this layout'
+          },
+          warning
+        ]
+      }
+    ]
+  };
+  try {
+    await waitForPreview(context);
+    await act(async () => store.set(schedulerValidationAtom, 'unavailable'));
+    assert.equal(pending[0].signal.aborted, false);
+    await act(async () => pending[0].resolve(compatible('old-policy')));
+    assert.equal(
+      (await saveReviewRef.current!.reviewForSave()).commit?.preview_token,
+      'old-policy'
+    );
+    await act(async () => store.set(schedulerValidationAtom, 'strict'));
+    await waitForPreview(context);
+    await act(async () => pending[1].resolve(blocked));
+    assert.equal(
+      container.querySelector('[data-status]')?.getAttribute('data-status'),
+      'error'
+    );
+    assert.ok(container.textContent?.includes('Platform blocked this layout'));
+    assert.ok(container.textContent?.includes(warning.message));
+    let review!: ReturnType<PDPlanReview['reviewForSave']>;
+    await act(async () => {
+      review = saveReviewRef.current!.reviewForSave();
+    });
+    await act(async () => pending[2].resolve(blocked));
+    assert.equal((await review).legacyAllowed, false);
+    assert.equal((await review).commit, undefined);
+  } finally {
+    await unmount();
+    store.set(schedulerValidationAtom, undefined);
     pending.length = 0;
   }
 });
@@ -945,6 +1105,7 @@ test('Save commits directly for mismatch with can_commit true and fallback plan,
     );
     const blocked = await blockedPromise;
     assert.equal(blocked.commit, undefined);
+    assert.equal(blocked.legacyAllowed, false);
   } finally {
     await unmount();
     pending.length = 0;
@@ -2665,7 +2826,7 @@ test('needs_confirmation with version_mismatch and can_commit true displays warn
   }
 });
 
-test('KV Events onOk does not stamp a 4-role fingerprint onto a 3-role preview_token when syncConductorRole adds kv-conductor', async (context) => {
+test('KV Events keeps the signed three-role draft until the generated Conductor is customized', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const transport = 'vllm-ascend-mooncake';
   recipeItems = [
@@ -2768,8 +2929,7 @@ test('KV Events onOk does not stamp a 4-role fingerprint onto a 3-role preview_t
   };
 
   try {
-    // 1. Explicit router.backend = 'MindIE-Motor': syncConductorRole adds kv-conductor to payload
-    //    so confirmed draft has 4 roles while the proposal preview_token was signed for 3 roles.
+    // Explicit Motor and Auto both use a generated Conductor until customized.
     await act(async () =>
       root.render(
         createElement(ExplicitMotorFixture, { routerBackend: 'MindIE-Motor' })
@@ -2802,7 +2962,13 @@ test('KV Events onOk does not stamp a 4-role fingerprint onto a 3-role preview_t
     await waitForPreview(context, 300);
     assert.equal(pending.length, 2);
 
-    // reviewForSave MUST re-preview with the 4-role draft instead of reusing tok-3-role.
+    assert.deepEqual(await saveReviewRef.current!.reviewForSave(), {
+      handled: true,
+      commit: { ...commitContext, preview_token: 'tok-3-role' }
+    });
+    await act(async () =>
+      form.setFieldValue(['roles', 3, 'worker_selector'], { zone: 'cpu' })
+    );
     let saving!: ReturnType<PDPlanReview['reviewForSave']>;
     await act(async () => {
       saving = saveReviewRef.current!.reviewForSave();
@@ -2810,7 +2976,7 @@ test('KV Events onOk does not stamp a 4-role fingerprint onto a 3-role preview_t
     assert.equal(
       pending.length,
       3,
-      'reviewForSave must re-preview when syncConductorRole mutated the payload from 3 to 4 roles'
+      'reviewForSave must re-preview a configured Conductor'
     );
     assert.deepEqual(
       (pending[2].data as any).deployment.roles.map((r: any) => r.name),
@@ -2825,7 +2991,7 @@ test('KV Events onOk does not stamp a 4-role fingerprint onto a 3-role preview_t
     await act(async () => root.unmount());
     pending.length = 0;
 
-    // 2. Auto router (no explicit router.backend): rolesFormToPayload drops uncustomized
+    // Auto router (no explicit router.backend): rolesFormToPayload drops uncustomized
     //    kv-conductor so the confirmed draft fingerprint matches the proposal -> reuses cleanly.
     const root2 = createRoot(container);
     try {

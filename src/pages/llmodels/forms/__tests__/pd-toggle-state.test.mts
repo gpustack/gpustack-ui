@@ -1,4 +1,3 @@
-import { atom } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
@@ -131,9 +130,6 @@ mock.module(new URL('../../../../config/index.ts', import.meta.url).href, {
     PageAction: { CREATE: 'create', EDIT: 'edit', COPY: 'copy' },
     StatusMaps: {}
   }
-});
-mock.module(new URL('../../../../atoms/models.ts', import.meta.url).href, {
-  namedExports: { workerListAtom: atom([]) }
 });
 mock.module(
   new URL('../../../cluster-management/config/index.ts', import.meta.url).href,

@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'Çalışanlar yüklenemedi.',
   'models.table.loadFailed': 'Dağıtımlar yüklenemedi.',
   'models.table.resourcesLoadFailed': 'Kümeler veya çalışanlar yüklenemedi.',
   'models.table.resourcesForbidden':

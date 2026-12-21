@@ -1,4 +1,3 @@
-import { workerListAtom } from '@/atoms/models';
 import { InfoCircleFilled } from '@ant-design/icons';
 import {
   AlertBlockInfo,
@@ -9,7 +8,6 @@ import {
 import { useIntl } from '@umijs/max';
 import { Alert, Flex, Form, Modal, Switch, Tooltip, Typography } from 'antd';
 import { createStyles } from 'antd-style';
-import { useAtomValue } from 'jotai';
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { queryModelSpanningRoles, resolvePDMode } from '../apis';
@@ -246,10 +244,10 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   const form = Form.useFormInstance<FormData>();
   const { getRuleMessage } = useAppUtils();
   const [modal, modalContext] = Modal.useModal();
-  const { isGGUF, flatBackendOptions, onValuesChange } = useFormContext();
+  const { isGGUF, flatBackendOptions, onValuesChange, vendorsByCluster } =
+    useFormContext();
   const { pdModes, getPDModes, buildOptions, isCustomMode, findMode } =
     useQueryPDModes();
-  const workerList = useAtomValue(workerListAtom);
 
   // useWatch subscribes after the first render. Read the saved inputs now so
   // that subscription hydration is not mistaken for a user changing them.
@@ -1163,14 +1161,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     const skipRuntimeCheck = shouldSkipModelEvaluation(
       form.getFieldValue('env')
     );
-    const clusterVendors = Array.from(
-      new Set(
-        workerList
-          .filter((worker) => worker.cluster_id === currentClusterId)
-          .flatMap((worker) => worker.vendors || [])
-          .map((vendor) => vendor.toLowerCase())
-      )
-    );
+    const clusterVendors = vendorsByCluster?.[currentClusterId] ?? [];
     const selectedVendor = form
       .getFieldValue(['disaggregation', 'vendor'])
       ?.toLowerCase();

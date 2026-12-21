@@ -155,7 +155,6 @@ mock.module(
   {
     defaultExport: () => ({
       getClusterList: empty,
-      getWorkerList: empty,
       clusterList: []
     })
   }

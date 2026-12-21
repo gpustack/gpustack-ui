@@ -183,8 +183,13 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   const { getScrollElementScrollableHeight } = useWrapperContext();
   const { backendOptions, flatBackendOptions, getBackendOptions } =
     useQueryBackends();
-  const { getGPUOptionList, gpuOptions, workerLabelOptions, gpuLabelOptions } =
-    useGenerateGPUOptions();
+  const {
+    getGPUOptionList,
+    gpuOptions,
+    vendorsByCluster,
+    workerLabelOptions,
+    gpuLabelOptions
+  } = useGenerateGPUOptions();
   const [form] = Form.useForm();
   const { imageModePicked, setImageModePicked, applyRuntimeChoice } =
     useRuntimeChoiceMode(form, initialValues);
@@ -1298,6 +1303,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         action: action,
         realAction: realAction,
         gpuOptions: gpuOptions,
+        vendorsByCluster,
         clusterList: clusterList,
         backendOptions: backendOptions,
         flatBackendOptions: flatBackendOptions,

@@ -31,8 +31,7 @@ const queryDeploymentList = mock.fn(async () => ({
 const queryClusters = mock.fn(async () => ({ items: [] as any[] }));
 const queryWorkers = mock.fn(async () => ({ items: [] as any[] }));
 const TestDeploymentsContext = createContext<any>({
-  clusterList: [],
-  workerList: []
+  clusterList: []
 });
 const row = { id: 1, model_id: 2, name: 'instance' };
 let selectedRows: any[] = [];
@@ -140,8 +139,7 @@ moduleMock('../../../atoms/models.ts', {
   namedExports: {
     modelsExpandKeysAtom: {},
     modelsSessionAtom: {},
-    clusterListAtom: {},
-    workerListAtom: {}
+    clusterListAtom: {}
   }
 });
 moduleMock('../../../config/index.ts', { namedExports: { PageAction: {} } });
@@ -196,7 +194,7 @@ moduleMock('../../cluster-management/apis/index.ts', {
   namedExports: { queryClusterList: queryClusters }
 });
 moduleMock('../../resources/apis/index.ts', {
-  namedExports: { queryWorkersList: queryWorkers }
+  namedExports: { queryWorkersList: queryWorkers, queryWorker: queryWorkers }
 });
 moduleMock('../../resources/config/index.ts', {
   namedExports: { WorkerStatusMap: {}, WorkerStatusMapValue: {} }
@@ -332,6 +330,7 @@ test('Deployments shows load failures and retries deployment and resource data i
     return { items: [{ id: 1, name: 'Ascend cluster' }] };
   });
   queryClusters.mock.resetCalls();
+  queryWorkers.mock.resetCalls();
   try {
     await act(async () => root.render(createElement(DeploymentsPage)));
     assert.match(
@@ -358,6 +357,7 @@ test('Deployments shows load failures and retries deployment and resource data i
     await act(async () => retry!.click());
     assert.equal(document.querySelector('[role="alert"]'), null);
     assert.equal(queryClusters.mock.callCount(), 3);
+    assert.equal(queryWorkers.mock.callCount(), 0);
   } finally {
     await act(async () => root.unmount());
     dom.window.close();
@@ -366,6 +366,7 @@ test('Deployments shows load failures and retries deployment and resource data i
 
 for (const [mode, expected] of [
   ['confirmed no clusters', 'noresult.resources.cluster'],
+  ['confirmed no workers', 'noresult.resources.worker'],
   ['confirmed no deployments', 'noresult.deployments.title'],
   ['forbidden deployments', 'common.permission.403'],
   ['forbidden clusters', 'models.table.resourcesForbidden']
@@ -387,15 +388,23 @@ for (const [mode, expected] of [
       if (mode === 'forbidden clusters') throw forbidden;
       return {
         items:
-          mode === 'confirmed no clusters' ? [] : [{ id: 1, name: 'Ascend' }]
+          mode === 'confirmed no clusters'
+            ? []
+            : [
+                {
+                  id: 1,
+                  name: 'Ascend',
+                  workers: mode === 'confirmed no workers' ? 0 : 1000,
+                  ready_workers: 0
+                }
+              ]
       };
     });
-    queryWorkers.mock.mockImplementation(async () => ({
-      items: [{ id: 1, cluster_id: 1, name: 'Worker' }]
-    }));
+    queryWorkers.mock.resetCalls();
     try {
       await act(async () => root.render(createElement(DeploymentsPage)));
       assert.ok(document.body.textContent?.includes(expected));
+      assert.equal(queryWorkers.mock.callCount(), 0);
       assert.equal(
         !!document.querySelector('[role="alert"]'),
         mode.startsWith('forbidden')

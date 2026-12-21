@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'Worker 加载失败。',
   'models.table.loadFailed': '无法加载部署列表。',
   'models.table.resourcesLoadFailed': '无法加载部分集群或 Worker 信息。',
   'models.table.resourcesForbidden': '你无权查看部分集群或 Worker 信息。',

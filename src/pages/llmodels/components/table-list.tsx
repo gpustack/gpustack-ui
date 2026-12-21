@@ -152,12 +152,8 @@ const Models: React.FC<ModelsProps> = ({
   total,
   targetList = []
 }) => {
-  const {
-    generateFormValues,
-    clusterList,
-    workerList,
-    deploymentResourcesStatus
-  } = useDeploymentsContext();
+  const { generateFormValues, clusterList, deploymentResourcesStatus } =
+    useDeploymentsContext();
   const [searchParams] = useSearchParams();
   const page = searchParams.get('page');
   const { saveScrollHeight, restoreScrollHeight } = useBodyScroll();
@@ -195,12 +191,10 @@ const Models: React.FC<ModelsProps> = ({
   const [openDeployModal, setOpenDeployModal] = useState<{
     show: boolean;
     width: number | string;
-    hasLinuxWorker?: boolean;
     source: SourceType;
     isGGUF?: boolean;
   }>({
     show: false,
-    hasLinuxWorker: false,
     width: 600,
     isGGUF: false,
     source: modelSourceMap.huggingface_value as SourceType
@@ -619,7 +613,6 @@ const Models: React.FC<ModelsProps> = ({
           list={list}
           currentExpanded={options.currentExpanded}
           modelData={options.parent}
-          workerList={workerList}
           handleChildSelect={handleChildSelect}
           gridTemplate={options.gridTemplate}
           prefixWidth={options.prefixWidth}
@@ -627,7 +620,7 @@ const Models: React.FC<ModelsProps> = ({
         ></Instances>
       );
     },
-    [workerList]
+    [handleChildSelect]
   );
 
   const handleClickDropdown = (item: any) => {
@@ -641,15 +634,8 @@ const Models: React.FC<ModelsProps> = ({
     }
 
     const config = modalConfig[item.key];
-    const hasLinuxWorker = workerList.some(
-      (worker) => _.toLower(worker.labels?.os) === 'linux'
-    );
-
     if (config) {
-      setOpenDeployModal({
-        ...config,
-        hasLinuxWorker: hasLinuxWorker
-      });
+      setOpenDeployModal(config);
     }
   };
 
@@ -765,7 +751,9 @@ const Models: React.FC<ModelsProps> = ({
     iconType: 'icon-rocket-launch1',
     title: intl.formatMessage({ id: 'noresult.deployments.title' }),
     noClusters: !clusterList.length,
-    noWorkers: workerList.length === 0 && clusterList.length > 0,
+    noWorkers:
+      clusterList.length > 0 &&
+      clusterList.every((cluster) => cluster.workers === 0),
     defaultContent: {
       subTitle: intl.formatMessage({ id: 'noresult.deployments.subTitle' }),
       noFoundText: intl.formatMessage({ id: 'noresult.mymodels.nofound' }),
@@ -927,7 +915,6 @@ const Models: React.FC<ModelsProps> = ({
         source={openDeployModal.source}
         width={openDeployModal.width}
         isGGUF={openDeployModal.isGGUF}
-        hasLinuxWorker={openDeployModal.hasLinuxWorker}
         clusterList={clusterList}
         onCancel={handleDeployModalCancel}
         onOk={handleCreateModel}

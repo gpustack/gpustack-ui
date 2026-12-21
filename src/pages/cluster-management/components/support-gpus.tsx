@@ -2,6 +2,7 @@ import ascendLogo from '@/assets/logo/ascend.png';
 import CambriconPNG from '@/assets/logo/cambricon.png';
 import hyponPNG from '@/assets/logo/hygon.png';
 import iluvatarWEBP from '@/assets/logo/Iluvatar.png';
+import intelLogo from '@/assets/logo/intel.png';
 import metaxLogo from '@/assets/logo/metax.png';
 import mooreLogo from '@/assets/logo/moore-logo.png';
 import nvidiaLogo from '@/assets/logo/nvidia.png';
@@ -246,6 +247,17 @@ export const useSupportedGPUList = () => {
           height={22}
         />
       )
+    },
+    {
+      label: intl.formatMessage({ id: 'vendor.intel' }),
+      hiddenTitle: true,
+      extra: intl.formatMessage({ id: 'common.tag.experimental' }),
+      value: GPUDriverMap.INTEL,
+      key: GPUDriverMap.INTEL,
+      locale: false,
+      notes: AddWorkerDockerNotes[GPUDriverMap.INTEL],
+      link: 'installation/requirements/#intel-gpu',
+      icon: <ProviderImage src={intelLogo} height={24} />
     }
   ].map((item) => ({
     ...item,
@@ -271,9 +283,10 @@ const SupportedHardware: React.FC<SupportedHardwareProps> = ({
       }))
     : supportedHardPlatforms;
 
-  // Appended last so the 9 vendors keep their order and the 5-column grid
-  // fills to exactly two rows — which also puts the CPU card in the last cell,
-  // with the divider falling between it and the vendor beside it.
+  const GRID_COLS = 5;
+
+  // Appended last so GPU vendors keep their order. Only draw the left vertical
+  // divider when the CPU card shares a row with a vendor card.
   const platforms = includeCPU
     ? [
         ...platformsWithDisabled,
@@ -283,12 +296,12 @@ const SupportedHardware: React.FC<SupportedHardwareProps> = ({
           value: CPU_NODE_KEY,
           key: CPU_NODE_KEY,
           locale: false,
-          dividerBefore: true,
+          dividerBefore: platformsWithDisabled.length % GRID_COLS !== 0,
           tooltip: intl.formatMessage({
             id: 'clusters.addworker.cpuNode.tips'
           }),
           // Text only — the vendor cards are logos, so an icon here would read
-          // as a tenth brand rather than as the odd one out. Bold to carry the
+          // as another brand rather than as the odd one out. Bold to carry the
           // weight the logos have.
           icon: <span style={{ fontSize: 15, fontWeight: 600 }}>CPU Node</span>
         }
@@ -304,7 +317,7 @@ const SupportedHardware: React.FC<SupportedHardwareProps> = ({
         dataList={platforms}
         clickable={clickable}
         showTooltip={true}
-        cols={5}
+        cols={GRID_COLS}
       />
     </Box>
   );

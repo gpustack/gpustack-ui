@@ -16,12 +16,15 @@ import { Tooltip } from 'antd';
 import _ from 'lodash';
 import React, { useEffect } from 'react';
 import { CACHE_METRICS_WINDOW, isPDModel } from '../../config';
-import { useDeploymentsContext } from '../../config/deploments-context';
 import {
   DistributedServerItem,
   ModelInstanceListItem
 } from '../../config/types';
 import { useGPUTypeDisplayName } from '../../hooks/use-gpu-type-display-name';
+import {
+  useInstanceWorkers,
+  workerIdentity
+} from '../../hooks/use-instance-workers';
 import '../../style/instance-item.less';
 import { calcTotalVram } from '../../utils';
 import { configurationChangeMessage } from '../../utils/instance-recreation';
@@ -75,15 +78,16 @@ const WorkerInfoContent: React.FC<NameCellProps> = ({
     record.distributed_servers?.subordinate_workers || [];
   const isDistributed = subordinateWorkers.length > 0;
 
-  const { workerList = [] } = useDeploymentsContext();
+  const workerList = useInstanceWorkers(record);
+  const worker = workerIdentity(record, workerList);
   const workloads = workloadInfoEntries(record, workerList);
 
   let workerIp = '-';
-  if (record.worker_ip) {
+  if (worker.ip) {
     workerIp =
       workloads === null && record.port
-        ? `${record.worker_ip}:${record.port}`
-        : record.worker_ip;
+        ? `${worker.ip}:${record.port}`
+        : worker.ip;
   }
 
   const gpuIndexes = [...(record.gpu_indexes || [])].sort((a, b) => a - b);
@@ -129,7 +133,7 @@ const WorkerInfoContent: React.FC<NameCellProps> = ({
         ? 'models.instance.mainworker'
         : 'models.instance.worker',
       icon: <IconFont type="icon-server-fill" />,
-      value: record.worker_name
+      value: worker.name
     },
     {
       label: 'models.instance.workerip',

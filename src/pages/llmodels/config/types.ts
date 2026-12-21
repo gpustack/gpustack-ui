@@ -653,12 +653,11 @@ interface ComputedResourceClaim {
 }
 
 export interface DistributedServerItem {
+  worker_name?: string | null;
   worker_ip?: string | null;
   gpu_indexes?: number[] | null;
   pid: number;
   port: number;
-  // Numeric on the wire (ModelInstanceSubordinateWorker.worker_id), so it
-  // matches a worker's `id` by identity in the worker-list lookup.
   worker_id: number;
   computed_resource_claim: ComputedResourceClaim;
 }

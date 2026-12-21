@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'Could not load workers.',
   'models.table.loadFailed': 'Could not load deployments.',
   'models.table.resourcesLoadFailed': 'Could not load clusters or workers.',
   'models.table.resourcesForbidden':

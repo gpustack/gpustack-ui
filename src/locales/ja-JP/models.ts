@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'ワーカーを読み込めませんでした。',
   'models.table.loadFailed': 'デプロイを読み込めませんでした。',
   'models.table.resourcesLoadFailed':
     'クラスターまたはワーカーを読み込めませんでした。',

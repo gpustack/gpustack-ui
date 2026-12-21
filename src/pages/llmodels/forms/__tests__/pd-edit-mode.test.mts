@@ -1,7 +1,5 @@
-import { atom } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { after, mock, test } from 'node:test';
 import { act, createElement, forwardRef, Fragment, useContext } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -159,10 +157,7 @@ const deferredResolution = () => {
   });
   return { promise, resolve, reject };
 };
-const workerListAtom = atom<any[]>([]);
-// tsx loads source modules through CommonJS, which owns a separate Jotai
-// default store from the test runner's ESM import.
-const { getDefaultStore } = createRequire(import.meta.url)('jotai');
+let vendorsByCluster: Record<number, string[]>;
 const mixedWorkers = [{ cluster_id: 1, vendors: ['nvidia', 'ascend'] }];
 const transportSelect = () =>
   dom.window.document.querySelector<HTMLSelectElement>(
@@ -238,9 +233,6 @@ mock.module(new URL('../../../../config/index.ts', import.meta.url).href, {
     StatusMaps: {}
   }
 });
-mock.module(new URL('../../../../atoms/models.ts', import.meta.url).href, {
-  namedExports: { workerListAtom }
-});
 mock.module(
   new URL('../../../cluster-management/config/index.ts', import.meta.url).href,
   {
@@ -275,6 +267,7 @@ mock.module(
   {
     namedExports: {
       useGenerateGPUOptions: () => ({
+        vendorsByCluster,
         gpuOptions: [],
         workerLabelOptions: [],
         getGPUOptionList: async () => {}
@@ -415,7 +408,10 @@ const renderForm = async ({
   extraInitialValues?: Record<string, any>;
   onValuesChange?: (changedValues: any, allValues: any) => void;
 } = {}) => {
-  getDefaultStore().set(workerListAtom, workers);
+  vendorsByCluster = {};
+  for (const worker of workers) {
+    (vendorsByCluster[worker.cluster_id] ??= []).push(...worker.vendors);
+  }
   const root = createRoot(dom.window.document.getElementById('root')!);
   const ref: any = { current: null };
   const submitted = mock.fn(clone);

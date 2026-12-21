@@ -1,4 +1,3 @@
-import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { convertFileSize } from '@/utils';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import {
@@ -19,6 +18,10 @@ import {
   ModelInstanceListItem
 } from '../../config/types';
 import { useGPUTypeDisplayName } from '../../hooks/use-gpu-type-display-name';
+import {
+  useInstanceWorkers,
+  workerIdentity
+} from '../../hooks/use-instance-workers';
 import { formatGPUTypeAllocation } from './vgpu-info';
 
 const GPUIndexWrapper = styled.span`
@@ -45,7 +48,6 @@ const useStyles = createStyles(({ css }) => ({
 
 interface DistributeInfoCellProps {
   record: ModelInstanceListItem;
-  workerList: WorkerListItem[];
   // The instance's effective vGPU selector, including any role override.
   // When set, the tooltip table gains a vGPU column. Every worker of this
   // instance holds one slice of the same InstanceType.
@@ -109,7 +111,6 @@ const calcTotalVram = (vram: Record<string, number>) => {
 
 const DistributedServerList: React.FC<DistributeInfoCellProps> = ({
   record,
-  workerList,
   gpuTypeSelector
 }) => {
   const intl = useIntl();
@@ -145,11 +146,13 @@ const DistributedServerList: React.FC<DistributeInfoCellProps> = ({
     return [...distributeCols.slice(0, 3), vgpuCol, ...distributeCols.slice(3)];
   }, [vgpuAllocation]);
 
+  const workers = useInstanceWorkers(record);
+  const main = workerIdentity(record, workers);
   const list = _.map(serverList, (item: DistributedServerItem) => {
-    const data = _.find(workerList, { id: item.worker_id });
+    const data = workerIdentity(item, workers);
     return {
-      worker_name: data?.name,
-      worker_ip: data?.ip,
+      worker_name: data.name,
+      worker_ip: data.ip,
       port: '',
       is_main: false,
       vram: calcTotalVram(item.computed_resource_claim?.vram || {}),
@@ -162,8 +165,8 @@ const DistributedServerList: React.FC<DistributeInfoCellProps> = ({
 
   const mainWorker = [
     {
-      worker_name: `${record.worker_name}`,
-      worker_ip: `${record.worker_ip}`,
+      worker_name: main.name,
+      worker_ip: main.ip,
       port: '',
       vram: calcTotalVram(record.computed_resource_claim?.vram || {}),
       is_main: true,
@@ -185,9 +188,8 @@ const DistributedServerList: React.FC<DistributeInfoCellProps> = ({
 
 const DistributeInfoCell: React.FC<{
   record: ModelInstanceListItem;
-  workerList: WorkerListItem[];
   gpuTypeSelector?: GPUTypeSelector | null;
-}> = ({ record, workerList, gpuTypeSelector }) => {
+}> = ({ record, gpuTypeSelector }) => {
   const intl = useIntl();
   const distributed_servers: DistributedServers | undefined =
     record?.distributed_servers;
@@ -212,7 +214,6 @@ const DistributeInfoCell: React.FC<{
       title={
         <DistributedServerList
           record={record}
-          workerList={workerList}
           gpuTypeSelector={gpuTypeSelector}
         ></DistributedServerList>
       }

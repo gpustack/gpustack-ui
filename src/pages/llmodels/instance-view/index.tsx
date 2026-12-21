@@ -144,7 +144,7 @@ const InstanceView = forwardRef<unknown, { active?: boolean }>(
       defaultQueryParams: { page: -1 },
       pauseOnHidden: false
     });
-    const { clusterList, workerList } = useDeploymentsContext();
+    const { clusterList } = useDeploymentsContext();
     const { openViewLogsModal, openViewLogsModalStatus, closeViewLogsModal } =
       useViewInstanceLogs();
 
@@ -216,7 +216,8 @@ const InstanceView = forwardRef<unknown, { active?: boolean }>(
     const handleonClusterChange = (value: number) => {
       handleQueryChange({
         page: 1,
-        cluster_id: value
+        cluster_id: value,
+        worker_id: undefined
       });
     };
 
@@ -227,7 +228,7 @@ const InstanceView = forwardRef<unknown, { active?: boolean }>(
       });
     };
 
-    const handleOnWorkerChange = (value: number) => {
+    const handleOnWorkerChange = (value?: number) => {
       handleQueryChange({
         page: 1,
         worker_id: value
@@ -237,8 +238,7 @@ const InstanceView = forwardRef<unknown, { active?: boolean }>(
     const columns = useInstanceColumns({
       handleSelect,
       clusterList,
-      modelList: modelSource.dataList,
-      workerList
+      modelList: modelSource.dataList
     });
 
     return (
@@ -259,7 +259,7 @@ const InstanceView = forwardRef<unknown, { active?: boolean }>(
                 handleWorkerChange={handleOnWorkerChange}
                 handleSearch={handleSearch}
                 clusterList={clusterList}
-                workerList={workerList}
+                clusterId={queryParams.cluster_id}
                 filterOptions={filterOptions}
               ></LeftFilters>
             }

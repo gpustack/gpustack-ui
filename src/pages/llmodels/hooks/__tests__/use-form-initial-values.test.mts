@@ -7,8 +7,7 @@ import { createRoot } from 'react-dom/client';
 
 mock.module(new URL('../../../../atoms/models.ts', import.meta.url).href, {
   namedExports: {
-    clusterListAtom: atom([]),
-    workerListAtom: atom([])
+    clusterListAtom: atom([])
   }
 });
 mock.module(

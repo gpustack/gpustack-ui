@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'Çalışanlar yüklenemedi.',
   'models.instance.workloads.state.pending': 'Bekliyor',
   'models.instance.workloads.state.running': 'Çalışıyor',
   'models.instance.workloads.state.stopped': 'Durduruldu',

@@ -118,7 +118,7 @@ mock.module(new URL('../../../../config/index.ts', import.meta.url).href, {
   }
 });
 mock.module(new URL('../../../../atoms/models.ts', import.meta.url).href, {
-  namedExports: { clusterListAtom: atom([]), workerListAtom: atom([{ id: 1 }]) }
+  namedExports: { clusterListAtom: atom([{ value: 1, workers: 1 }]) }
 });
 mock.module(new URL('../../../resources/apis/index.ts', import.meta.url).href, {
   namedExports: { queryModelFilesList: async () => ({ items: [] }) }

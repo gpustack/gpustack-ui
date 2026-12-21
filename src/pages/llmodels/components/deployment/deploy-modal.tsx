@@ -80,7 +80,6 @@ const FormWrapper = styled.div`
 
 type AddModalProps = {
   title: string;
-  hasLinuxWorker?: boolean;
   action: PageActionType;
   open: boolean;
   source: SourceType;
@@ -107,7 +106,6 @@ const AddModal: FC<AddModalProps> = (props) => {
     open,
     onOk,
     onCancel,
-    hasLinuxWorker,
     source,
     action,
     width = 600,
@@ -661,7 +659,6 @@ const AddModal: FC<AddModalProps> = (props) => {
             <>
               <ColWrapper>
                 <SearchModel
-                  hasLinuxWorker={hasLinuxWorker}
                   modelSource={props.source}
                   onSelectModel={handleOnSelectModel}
                   onSelectModelAfterEvaluate={handleOnSelectModelAfterEvaluate}

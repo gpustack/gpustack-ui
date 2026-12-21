@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'Worker 加载失败。',
   'models.instance.workloads.state.pending': '等待中',
   'models.instance.workloads.state.running': '运行中',
   'models.instance.workloads.state.stopped': '已停止',

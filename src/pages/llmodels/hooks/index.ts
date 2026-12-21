@@ -1,10 +1,14 @@
 import { clusterListAtom } from '@/atoms/models';
+import {
+  effectiveSchedulerValidation,
+  schedulerValidationAtom
+} from '@/atoms/system';
 import { queryModelFilesList } from '@/pages/resources/apis';
 import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { convertFileSize } from '@/utils';
 import { createAxiosToken } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useStore } from 'jotai';
 import _ from 'lodash';
 import { useEffect, useRef, useState } from 'react';
 import { evaluationsModelSpec } from '../apis';
@@ -21,6 +25,10 @@ import {
 } from '../constants/backend-parameters';
 import { rolesFormToPayload } from '../forms/roles/transform';
 import { derivesNativeAnthropicApi, generateGPUIds } from '../utils';
+import {
+  hasIncompleteCustomRuntime,
+  type EvaluationChangeOptions
+} from '../utils/model-evaluation';
 import useCheckBackend from './use-check-backend';
 import useRecognizeAudio from './use-recognize-audio';
 
@@ -133,9 +141,18 @@ export const useCheckCompatibility = () => {
   const intl = useIntl();
   const cacheFormValuesRef = useRef<any>({});
   const checkTokenRef = useRef<any>(null);
-  const submitAnyway = useRef<boolean>(false);
+  const policyStore = useStore();
+  const readPolicy = () =>
+    effectiveSchedulerValidation(policyStore.get(schedulerValidationAtom));
+  const submission = useRef<{
+    requestId: number;
+    policy: ReturnType<typeof readPolicy>;
+  }>();
   const requestIdRef = useRef(0);
   const updateStatusTimer = useRef<any>(null);
+  const cancelScheduledEvaluation = useRef<() => void>();
+  const pendingEvaluation =
+    useRef<Promise<EvaluateResult | null | undefined>>();
   const isLockWarningStatus = useRef<boolean>(false);
   const clusterList = useAtomValue(clusterListAtom);
   const [warningStatus, setWarningStatus] = useState<MessageStatus>({
@@ -203,14 +220,18 @@ export const useCheckCompatibility = () => {
     };
   };
 
-  const handleEvaluate = async (data: any) => {
+  // Unknown counts still need a server verdict. Only a confirmed zero
+  // is enough to rule out placement on the selected cluster locally.
+  const canEvaluateCluster = (clusterId?: number) =>
+    Boolean(clusterId) &&
+    clusterList.find((item) => item.value === clusterId)?.workers !== 0;
+
+  const handleEvaluate = async (
+    data: FormData,
+    roles = rolesFormToPayload(data.roles, data)
+  ) => {
     try {
-      const cluster = clusterList.find(
-        (item) => item.value === data.cluster_id
-      );
-      // Unknown counts still need a server verdict. Only a confirmed zero
-      // is enough to rule out placement on the selected cluster locally.
-      if (!data.cluster_id || cluster?.workers === 0) {
+      if (!canEvaluateCluster(data.cluster_id)) {
         setWarningStatus({
           show: true,
           title: '',
@@ -232,6 +253,7 @@ export const useCheckCompatibility = () => {
       const evalution = await evaluationsModelSpec(
         {
           cluster_id: data.cluster_id,
+          include_placement: true,
           model_specs: [
             {
               // scaling_schedule has no bearing on resource/compatibility
@@ -240,6 +262,7 @@ export const useCheckCompatibility = () => {
               ..._.omit(data, [
                 'scheduleType',
                 'manualGpuMode',
+                'pdMode',
                 'scaling_schedule',
                 // Assembled below instead of passed through: a role is held in
                 // FORM shape — the override switches, the router's managed
@@ -280,9 +303,9 @@ export const useCheckCompatibility = () => {
               // the roles alone are enough to price the group. The next
               // evaluation — the resolution itself triggers one — carries the
               // recipe.
-              ...(data.roles?.length
+              ...(roles?.length
                 ? {
-                    roles: rolesFormToPayload(data.roles, data),
+                    roles,
                     disaggregation: data.disaggregation?.mode
                       ? data.disaggregation
                       : null
@@ -316,7 +339,7 @@ export const useCheckCompatibility = () => {
           token: checkTokenRef.current.token
         }
       );
-      return evalution.results?.[0];
+      return evalution.results?.[0] ?? null;
     } catch (error) {
       return null;
     }
@@ -467,15 +490,19 @@ export const useCheckCompatibility = () => {
       role_resource_demands_by_cluster_id,
       cluster_id,
       error,
-      error_message
+      error_message,
+      validation_warnings
     } = evaluateResult || {};
+    const warnings = validation_warnings ?? [];
 
     // error message
     if (error) {
       return {
         show: true,
         type: 'danger',
-        message: `${intl.formatMessage({ id: 'models.search.evaluate.error' })}${error_message}`
+        message: error_message
+          ? `${intl.formatMessage({ id: 'models.search.evaluate.error' })}${error_message}`
+          : intl.formatMessage({ id: 'models.form.evaluationBlocked' })
       };
     }
 
@@ -488,7 +515,7 @@ export const useCheckCompatibility = () => {
 
     const hasClaim = resourceClaimMap.has(`${cluster_id}`);
 
-    let compatibilityMessage = compatibility_messages.join(' ');
+    let compatibilityMessage = (compatibility_messages ?? []).join(' ');
 
     compatibilityMessage = compatibilityMessage.startsWith(
       `The model file path you specified does not exist on the GPUStack server. It's recommended`
@@ -521,6 +548,17 @@ export const useCheckCompatibility = () => {
           ? [...demandMessages.filter(Boolean), ...scheduling_messages]
           : compatibilityMessage
     };
+
+    if (compatible !== true) {
+      return {
+        ...msgData,
+        show: true,
+        type: 'danger',
+        message:
+          msgData.message ||
+          intl.formatMessage({ id: 'models.form.evaluationBlocked' })
+      };
+    }
 
     let noResourceClaim = false;
 
@@ -563,11 +601,17 @@ export const useCheckCompatibility = () => {
           };
     }
 
-    return {
-      show: noResourceClaim ? false : !compatible || hasClaim,
-      type: !compatible ? 'warning' : 'success',
-      ...msgData
-    };
+    const showClaim = hasClaim && !noResourceClaim;
+    if (warnings.length) {
+      return {
+        show: true,
+        type: 'warning',
+        title: intl.formatMessage({ id: 'models.engineValidation.warning' }),
+        message: showClaim ? warnings.concat(msgData.message) : warnings,
+        evaluateResult
+      };
+    }
+    return { show: showClaim, type: 'success', ...msgData };
   };
 
   const handleShowCompatibleAlert = (
@@ -602,6 +646,7 @@ export const useCheckCompatibility = () => {
 
   const clearCacheFormValues = () => {
     cacheFormValuesRef.current = {};
+    pendingEvaluation.current = undefined;
   };
 
   const updateShowWarning = (params: {
@@ -644,21 +689,25 @@ export const useCheckCompatibility = () => {
     return warningMessage;
   };
 
-  const handleDoEvalute = async (formData: FormData) => {
-    const currentRequestId = updateRequestId();
-    const evalutionData = await handleEvaluate(formData);
-    if (currentRequestId === requestIdRef.current && evalutionData) {
-      handleShowCompatibleAlert?.(evalutionData);
-      return evalutionData;
+  const handleDoEvalute = async (
+    formData: FormData,
+    roles?: ReturnType<typeof rolesFormToPayload>
+  ) => {
+    cancelEvaluate();
+    const currentRequestId = requestIdRef.current;
+    const evalutionData = await handleEvaluate(formData, roles);
+    if (currentRequestId !== requestIdRef.current) return null;
+    if (evalutionData === null) {
+      clearCacheFormValues();
+      setWarningStatus({
+        show: true,
+        type: 'danger',
+        message: intl.formatMessage({ id: 'models.form.evaluationBlocked' })
+      });
+    } else if (evalutionData) {
+      handleShowCompatibleAlert(evalutionData);
     }
-    return null;
-  };
-
-  const noLocalPathValue = (allValues: any) => {
-    return (
-      allValues.source === modelSourceMap.local_path_value &&
-      !allValues.local_path
-    );
+    return evalutionData ?? null;
   };
 
   // Evaluation needs a model reference. The basic form seeds a default cluster
@@ -667,13 +716,13 @@ export const useCheckCompatibility = () => {
   const noModelSelected = (allValues: any) => {
     switch (allValues.source) {
       case modelSourceMap.huggingface_value:
-        return !allValues.huggingface_repo_id;
+        return !allValues.huggingface_repo_id?.trim();
       case modelSourceMap.modelscope_value:
-        return !allValues.model_scope_model_id;
+        return !allValues.model_scope_model_id?.trim();
       case modelSourceMap.ollama_library_value:
-        return !allValues.ollama_library_model_name;
+        return !allValues.ollama_library_model_name?.trim();
       case modelSourceMap.local_path_value:
-        return !allValues.local_path;
+        return !allValues.local_path?.trim();
       default:
         return false;
     }
@@ -683,35 +732,22 @@ export const useCheckCompatibility = () => {
     changedValues: any;
     allValues: any;
     source: string;
+    options?: EvaluationChangeOptions;
   }) => {
-    const { allValues, source } = params;
-    if (_.isEqual(cacheFormValuesRef.current, allValues)) {
-      return;
-    }
+    const { allValues, options } = params;
+    if (options?.policyChanged) clearCacheFormValues();
+    const roles = rolesFormToPayload(allValues.roles, allValues);
     if (
-      noLocalPathValue(allValues) ||
       noModelSelected(allValues) ||
-      !allValues.replicas
+      !allValues.replicas ||
+      hasIncompleteCustomRuntime({
+        ...allValues,
+        roles
+      })
     ) {
       cancelEvaluate();
       clearCacheFormValues();
       setWarningStatus({ show: false, message: '' });
-      return;
-    }
-
-    // when custom backend, and no run_command or image_name, skip evaluate
-    if (
-      backendOptionsMap.custom === allValues.backend &&
-      (!allValues.run_command || !allValues.image_name)
-    ) {
-      cancelEvaluate();
-      clearCacheFormValues();
-      setWarningStatus({
-        show: false,
-        type: 'warning',
-        isHtml: true,
-        message: ''
-      });
       return;
     }
 
@@ -734,13 +770,41 @@ export const useCheckCompatibility = () => {
       return;
     }
 
-    cacheFormValuesRef.current = _.cloneDeep(allValues);
-    const gpuSelector = generateGPUIds(allValues);
-    return await handleDoEvalute({
+    const draft = {
       ...allValues,
-      ...gpuSelector,
-      replicas: allValues.replicas || 0
-    });
+      ...generateGPUIds(allValues)
+    };
+    // An empty env row is a UI draft until it has a key. Normalized roles
+    // also keep an untouched override or injected default out of this check.
+    const evaluatedValues = { ...draft, env: draft.env ?? {}, roles };
+    if (_.isEqual(cacheFormValuesRef.current, evaluatedValues)) {
+      return pendingEvaluation.current;
+    }
+    const scheduleEvaluation = () => {
+      invalidateEvaluation();
+      return new Promise<EvaluateResult | null | undefined>((resolve) => {
+        const timer = setTimeout(() => {
+          cancelScheduledEvaluation.current = undefined;
+          resolve(handleDoEvalute(draft, roles));
+        }, 300);
+        cancelScheduledEvaluation.current = () => {
+          clearTimeout(timer);
+          resolve(undefined);
+        };
+      });
+    };
+    const pending =
+      options?.debounce && canEvaluateCluster(draft.cluster_id)
+        ? scheduleEvaluation()
+        : handleDoEvalute(draft, roles);
+    cacheFormValuesRef.current = _.cloneDeep(evaluatedValues);
+    pendingEvaluation.current = pending;
+    try {
+      return await pending;
+    } finally {
+      if (pendingEvaluation.current === pending)
+        pendingEvaluation.current = undefined;
+    }
   };
 
   // trigger from local_path change or backend change
@@ -764,9 +828,21 @@ export const useCheckCompatibility = () => {
     return res;
   };
 
+  const invalidateEvaluation = () => {
+    cancelEvaluate();
+    clearCacheFormValues();
+    setWarningStatus({
+      show: true,
+      type: 'transition',
+      message: intl.formatMessage({ id: 'models.form.evaluating' })
+    });
+  };
+
   const cancelEvaluate = () => {
     // update the requestId to cancel the current evaluation
     updateRequestId();
+    cancelScheduledEvaluation.current?.();
+    cancelScheduledEvaluation.current = undefined;
     checkTokenRef.current?.cancel();
     checkTokenRef.current = null;
     clearTimeout(updateStatusTimer.current);
@@ -788,13 +864,24 @@ export const useCheckCompatibility = () => {
     setWarningStatus: updateWarningStatus,
     unlockWarningStatus,
     cancelEvaluate,
+    invalidateEvaluation,
     handleBackendChangeBefore,
     handleOnValuesChange: handleOnValuesChange,
     handleEvaluateOnChange: handleOnValuesChange,
     clearCacheFormValues,
     warningStatus,
     checkTokenRef,
-    submitAnyway
+    // Form validation and PD save review are asynchronous. A new evaluation
+    // or a closed drawer invalidates the click even if the result was valid.
+    beginSubmission: () => {
+      submission.current = {
+        requestId: requestIdRef.current,
+        policy: readPolicy()
+      };
+    },
+    isSubmissionCurrent: () =>
+      submission.current?.requestId === requestIdRef.current &&
+      submission.current.policy === readPolicy()
   };
 };
 

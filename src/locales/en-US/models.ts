@@ -604,6 +604,16 @@ export default {
     'Paste multiple lines of text, with each line containing a key-value pair. The key and value are separated by an = sign, and different key-value pairs are separated by newline characters.',
   'models.form.files': 'files',
   'models.table.status': 'Status',
+  'models.form.validationPolicyUnavailable':
+    'Could not load the engine validation policy.',
+  'models.form.skipEngineValidation': 'Skip engine compatibility checks',
+  'models.form.skipEngineValidation.tips':
+    'Engine compatibility issues appear as warnings. Resource and platform limits still apply, and the engine may fail to start.',
+  'models.form.roles.inheritModel': 'Inherit model setting',
+  'models.engineValidation.warning': 'Engine compatibility warning',
+  'models.form.deployAnyway': 'Deploy anyway',
+  'models.form.evaluationBlocked':
+    'Cannot deploy this configuration. Check the model parameters and available resources.',
   'models.form.submit.anyway': 'Submit Anyway',
   'models.form.evaluating': 'Evaluating Model Compatibility',
   'models.form.incompatible': 'Incompatibility Detected',

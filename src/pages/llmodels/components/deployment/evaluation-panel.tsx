@@ -11,6 +11,10 @@ import { Button, Flex, Typography } from 'antd';
 import React, { useCallback, useMemo } from 'react';
 import type { PDDeploymentResolution } from '../../apis/pd-deployments';
 import { PDPreviewSummary } from '../../forms/pd-preview-result';
+import {
+  getPDResolutionReasons,
+  isEngineValidationWarning
+} from '../../utils/pd-resolution-reason';
 
 export type EvaluationSeverity =
   | 'error'
@@ -214,15 +218,17 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
 
   const resourceMessageNode = useMemo(() => {
     if (!hasResource || !warningStatus) return null;
-    const { message } = warningStatus;
+    const { message, isHtml } = warningStatus;
+    const renderMessage = (text: string) =>
+      isHtml ? handleLinkMessage(text) : text;
     if (typeof message === 'string') {
-      return handleLinkMessage(message);
+      return renderMessage(message);
     }
     if (Array.isArray(message)) {
       return (
         <Flex vertical gap={4}>
           {message.map((item, index) => (
-            <div key={index}>{handleLinkMessage(item)}</div>
+            <div key={index}>{renderMessage(item)}</div>
           ))}
         </Flex>
       );
@@ -245,8 +251,13 @@ const DeploymentEvaluationPanel: React.FC<DeploymentEvaluationPanelProps> = ({
   };
 
   const canClose =
-    (hasPD && Boolean(pdEvaluation?.onDismiss)) ||
-    (hasResource && Boolean(onCloseWarning) && resSev !== 'loading');
+    pdEvaluation?.resolution?.can_commit !== false &&
+    !getPDResolutionReasons(pdEvaluation?.resolution).some(
+      isEngineValidationWarning
+    ) &&
+    (!hasResource || Boolean(onCloseWarning)) &&
+    ((hasPD && Boolean(pdEvaluation?.onDismiss)) ||
+      (hasResource && resSev !== 'loading'));
 
   const closeButton = canClose ? (
     <Button

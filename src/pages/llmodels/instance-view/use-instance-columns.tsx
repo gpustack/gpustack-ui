@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 import ActionsCell from '../components/instance-cells/actions-cell';
 import DistributeInfoCell from '../components/instance-cells/distribute-info-cell';
 import DownloadingStatusCell from '../components/instance-cells/downloading-status-cell';
+import EngineValidationWarning from '../components/instance-cells/engine-validation-warning';
 import InstanceStatusCell from '../components/instance-cells/instance-status-cell';
 import NameCell, {
   NameCellProps
@@ -222,6 +223,7 @@ const useInstancesColumns = (options: {
         render: (text: string, record: ListItem) => (
           <span style={{ gap: 4 }} className="flex-center">
             <InstanceStatusCell record={record} onSelect={handleSelect} />
+            <EngineValidationWarning record={record} />
             <DownloadingStatusCell
               backend={record?.backend}
               distributed_servers={record.distributed_servers}

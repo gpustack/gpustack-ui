@@ -1,5 +1,8 @@
 import { backendDisplayName } from '@/pages/backends/config/backend-kind';
-import type { PDResolutionReason } from '../apis/pd-deployments';
+import type {
+  PDDeploymentResolution,
+  PDResolutionReason
+} from '../apis/pd-deployments';
 
 type FormatMessage = (
   descriptor: { id: string },
@@ -7,6 +10,20 @@ type FormatMessage = (
 ) => string;
 
 const previewPrefix = 'models.form.pd.preview.';
+
+export const isEngineValidationWarning = ({ code }: PDResolutionReason) =>
+  code === 'engine_validation_warning';
+
+export function getPDResolutionReasons(resolution?: PDDeploymentResolution) {
+  if (!resolution) return [];
+  const { plan, candidates, status, reasons } = resolution;
+  if (reasons?.length) return reasons;
+  const chosen = plan
+    ? candidates.find(({ router }) => router === plan.router)
+    : (candidates.find((candidate) => candidate.status === status) ??
+      candidates[0]);
+  return chosen?.reasons ?? [];
+}
 
 const inlineAdvisoryCodes = new Set([
   'image_input_unconfirmed',
@@ -75,8 +92,8 @@ export const isLowNoisePDMetadata = ({ code }: PDResolutionReason) =>
 export const getPDAdvisoryMessageKey = (code: string) =>
   advisoryMessageKeys[code];
 
-export const isInlinePDAdvisory = ({ code }: PDResolutionReason) =>
-  inlineAdvisoryCodes.has(code);
+export const isInlinePDAdvisory = (reason: PDResolutionReason) =>
+  isEngineValidationWarning(reason) || inlineAdvisoryCodes.has(reason.code);
 
 export function formatPDReasonSetting(
   setting: string | null | undefined,

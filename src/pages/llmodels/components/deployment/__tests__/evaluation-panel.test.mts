@@ -240,6 +240,7 @@ test('single resource section renders safe http/https links with target="_blank"
       warningStatus: {
         show: true,
         type: 'danger',
+        isHtml: true,
         message:
           'Check <a href="https://example.com/docs?a=1">docs</a> and <A href="http://example.org/guide" target="_self">guide</A>.'
       },
@@ -293,9 +294,8 @@ test('renders plain messages without links and neutralizes XSS payloads as plain
   assert.equal(panel.querySelectorAll('img').length, 0);
   assert.equal(panel.querySelectorAll('script').length, 0);
   const links = [...panel.querySelectorAll('a')];
-  assert.equal(links.length, 1);
-  assert.equal(links[0].getAttribute('href'), 'https://example.com');
-  assert.equal(links[0].getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(links.length, 0);
+  assert.ok(panel.textContent?.includes(payloads[3]));
   assert.match(panel.textContent || '', /Plain text resource warning/);
   assert.match(
     panel.textContent || '',

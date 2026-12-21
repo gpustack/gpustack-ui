@@ -7,6 +7,48 @@ import {
   isRoleNonRecreateOnlyChange
 } from '../recreate-check';
 
+test('validation preference edits do not recreate existing instances', () => {
+  const roles = [
+    { name: 'prefill', replicas: 1, scheduler_validation: 'strict' }
+  ];
+  assert.ok(
+    isRoleNonRecreateOnlyChange({ roles: [{ scheduler_validation: 'warn' }] })
+  );
+  assert.equal(
+    hasRecreateRelevantChanges({
+      originalValues: { roles, scheduler_validation: null },
+      currentValues: {
+        roles: [{ ...roles[0], scheduler_validation: null }],
+        scheduler_validation: 'warn'
+      }
+    }),
+    false
+  );
+});
+
+test('a validation-only Conductor added to an Auto router does not require recreation', () => {
+  const original = {
+    roles: [{ name: 'router', replicas: 1 }],
+    disaggregation: {
+      mode: 'vllm-ascend-mooncake',
+      features: ['kv_event_routing']
+    }
+  };
+  assert.equal(
+    hasRecreateRelevantChanges({
+      originalValues: original,
+      currentValues: {
+        ...original,
+        roles: [
+          ...original.roles,
+          { name: 'kv-conductor', replicas: 1, scheduler_validation: 'warn' }
+        ]
+      }
+    }),
+    false
+  );
+});
+
 const injectedPrefill = {
   params: [
     '--kv-transfer-config {"kv_connector":"NixlConnector","kv_role":"kv_both"}',

@@ -142,8 +142,8 @@ export const isConductorCustomized = (role?: RoleFormItem | null): boolean => {
     (role.resources?.memory != null &&
       role.resources.memory !== defaults.memory);
   return Boolean(
-    role.image_name ||
-    role.run_command ||
+    role.image_name?.trim() ||
+    role.run_command?.trim() ||
     role.backend_parameters?.length ||
     !_.isEmpty(role.env) ||
     !_.isEmpty(role.worker_selector) ||
@@ -243,7 +243,9 @@ export const rolesSpecToForm = (
       : normalizedRole.gpu_selector;
 
     return {
-      ...role,
+      ...(role.name === RoleValueMap.KVConductor
+        ? _.omit(role, 'scheduler_validation')
+        : role),
       ...(role.speculative_config?.enabled &&
         role.speculative_config.algorithm === SpeculativeAlgorithmMap.MTP &&
         role.speculative_config.draft_model && {
@@ -368,6 +370,9 @@ const roleFormToPayload = (
 
   const payload: Record<string, any> = {
     name: role.name,
+    // Independent of the engine override groups. An explicit strict must
+    // survive even if it currently matches the deployment default.
+    ..._.pick(role, 'scheduler_validation'),
     // The router is single-replica in this release; everything else is the x
     // and the y of xPyD.
     replicas: isRouter ? 1 : (role.replicas ?? 1)
@@ -491,7 +496,10 @@ export const rolesFormToPayload = (
   const intent: DisaggregationSpec | null | undefined =
     modelValues?.disaggregation;
   const router = roles.find(({ name }) => name === RoleValueMap.Router);
-  const conductor = roles.find(({ name }) => name === RoleValueMap.KVConductor);
+  const normalized = roles.map(stripUntouchedInjection);
+  const conductor = normalized.find(
+    ({ name }) => name === RoleValueMap.KVConductor
+  );
   const isManagedConductor = isManagedConductorTransport(intent);
   const isCustomConductor =
     isCustomConductorTransport(intent) &&
@@ -501,10 +509,19 @@ export const rolesFormToPayload = (
   const explicitNonMotorRouter =
     !!router?.backend && router.backend !== mindieMotorBackend;
   const conductorCustomized = isConductorCustomized(conductor);
+  // Managed Motor synthesizes the default role. Explicit presence opts in
+  // to a configured runtime, so preserve it on edit and for custom transport.
+  const keepExplicitConductor =
+    router?.backend === mindieMotorBackend &&
+    (isCustomConductor ||
+      intent === undefined ||
+      savedRoles?.some(({ name }) => name === RoleValueMap.KVConductor));
   const keepConductor =
     conductorAllowed &&
     !explicitNonMotorRouter &&
-    (!router || router.backend === mindieMotorBackend || conductorCustomized);
+    (router
+      ? conductorCustomized || keepExplicitConductor
+      : intent === undefined);
   const pinMotorRouter =
     keepConductor &&
     !isCustomConductor &&
@@ -513,8 +530,8 @@ export const rolesFormToPayload = (
     conductorCustomized;
   const retained = (
     keepConductor
-      ? roles
-      : roles.filter(({ name }) => name !== RoleValueMap.KVConductor)
+      ? normalized
+      : normalized.filter(({ name }) => name !== RoleValueMap.KVConductor)
   ).map((role) =>
     pinMotorRouter && role.name === RoleValueMap.Router
       ? ({
@@ -531,7 +548,6 @@ export const rolesFormToPayload = (
     const index = RoleOrder.indexOf(role.name);
     return index === -1 ? RoleOrder.length : index;
   })
-    .map(stripUntouchedInjection)
     .map(splitStructuredValues)
     .map(stripDefaultResources)
     .map((role: RoleFormItem) => demoteUntouchedGroups(role, modelValues))
@@ -566,10 +582,16 @@ const stripUntouchedInjection = (role: RoleFormItem): RoleFormItem => {
   const injected = (role as Record<string, any>).__injected as
     | { params?: string[]; env?: Record<string, string> }
     | undefined;
+  const parameters =
+    role.name === RoleValueMap.KVConductor
+      ? role.backend_parameters?.filter((line) => line.trim())
+      : role.backend_parameters;
   if (!injected) {
-    return role;
+    return parameters === role.backend_parameters
+      ? role
+      : { ...role, backend_parameters: parameters };
   }
-  const params = (role.backend_parameters || []).filter(
+  const params = (parameters || []).filter(
     (line: string) => !(injected.params || []).includes(line)
   );
   const env = Object.fromEntries(

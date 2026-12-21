@@ -1,5 +1,9 @@
 import { hideModalTemporarilyAtom } from '@/atoms/settings';
-import { systemConfigAtom } from '@/atoms/system';
+import {
+  schedulerValidationAtom,
+  systemConfigAtom,
+  type SchedulerValidation
+} from '@/atoms/system';
 import { initialPasswordAtom, userAtom } from '@/atoms/user';
 import {
   clearAtomStorage,
@@ -29,6 +33,7 @@ export const login = async (
 };
 
 export const logout = async (userInfo?: any) => {
+  resetSchedulerValidation();
   let res: any;
   try {
     res = await request(`${AUTH_API}/logout`, {
@@ -80,10 +85,58 @@ export type ExternalAuth = {
   display_name: string;
 };
 
-export const fetchAuthConfig = async () => {
+export const fetchAuthConfig = async (
+  options: {
+    skipErrorHandler?: boolean;
+    signal?: AbortSignal;
+  } = {}
+) => {
   return request<{
+    scheduler_validation?: SchedulerValidation | null;
     external_auth: ExternalAuth | null;
     first_time_setup: boolean;
     get_initial_password_command: string;
-  }>(AUTH_CONFIG_API);
+  }>(AUTH_CONFIG_API, options);
+};
+
+let schedulerValidationSession = 0;
+let schedulerValidationRequest: AbortController | undefined;
+
+export const getSchedulerValidationSession = () => schedulerValidationSession;
+
+export const resetSchedulerValidation = () => {
+  schedulerValidationSession += 1;
+  schedulerValidationRequest?.abort();
+  schedulerValidationRequest = undefined;
+  setAtomStorage(schedulerValidationAtom, undefined);
+};
+
+// Deployment editors need the public setting even without admin /config access.
+export const fetchSchedulerValidation = async (
+  session = schedulerValidationSession
+) => {
+  if (session !== schedulerValidationSession) return;
+  schedulerValidationRequest?.abort();
+  const controller = new AbortController();
+  schedulerValidationRequest = controller;
+  try {
+    const config = await fetchAuthConfig({
+      skipErrorHandler: true,
+      signal: controller.signal
+    });
+    if (!controller.signal.aborted) {
+      setAtomStorage(
+        schedulerValidationAtom,
+        config?.scheduler_validation ?? null
+      );
+    }
+  } catch {
+    if (!controller.signal.aborted) {
+      setAtomStorage(schedulerValidationAtom, 'unavailable');
+    }
+  } finally {
+    if (schedulerValidationRequest === controller) {
+      schedulerValidationRequest = undefined;
+    }
+  }
 };

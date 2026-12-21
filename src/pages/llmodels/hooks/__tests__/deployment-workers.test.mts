@@ -1,4 +1,4 @@
-import { atom, getDefaultStore, useAtom, useAtomValue } from 'jotai';
+import { atom, getDefaultStore, useAtom, useAtomValue, useStore } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
@@ -50,7 +50,9 @@ const gpus = mock.fn(async ({ cluster_id }: any, options?: any) => {
 
 const mockModule = (path: string, namedExports: object) =>
   mock.module(new URL(path, import.meta.url).href, { namedExports });
-mock.module('jotai', { namedExports: { useAtom, useAtomValue } });
+mock.module('jotai', {
+  namedExports: { atom, useAtom, useAtomValue, useStore }
+});
 const clusterListAtom = atom<any[]>([]);
 mockModule('../../../../atoms/models.ts', { clusterListAtom });
 const clusters = async () => ({

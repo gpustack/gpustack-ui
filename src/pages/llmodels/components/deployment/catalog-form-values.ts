@@ -10,7 +10,12 @@ export function getCatalogFormValues<T extends Partial<FormData>>(
   // roles and selectors, including an explicit null when PD is disabled.
   const stored = form?.getFieldsValue?.(true) ?? {};
   const result = {
-    ...omit(stored, ['scheduleType', 'manualGpuMode', 'pdMode']),
+    ...omit(stored, [
+      'scheduleType',
+      'manualGpuMode',
+      'pdMode',
+      'scheduler_validation'
+    ]),
     ...values
   };
   if (!result.roles?.length) {

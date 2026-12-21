@@ -15,6 +15,7 @@ import { requestPriorityFamily } from '../utils/request-priority';
 import BackendParametersList from './backend-parameters-list';
 import ModelLoraList from './model-lora-list';
 import { deploymentEngineBackends } from './roles/transform';
+import SchedulerValidationField from './scheduler-validation-field';
 
 const AdvanceConfig = ({
   pdActive,
@@ -182,6 +183,7 @@ const AdvanceConfig = ({
           ></CheckboxField>
         </Form.Item>
       )}
+      <SchedulerValidationField />
       <Form.Item<FormData>
         name="restart_on_error"
         valuePropName="checked"

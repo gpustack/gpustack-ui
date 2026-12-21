@@ -85,6 +85,7 @@ const CustomBackend: React.FC<CustomBackendProps> = ({ namePrefix }) => {
             rules={[
               {
                 required: true,
+                whitespace: true,
                 transform: (value) =>
                   value ?? (legacyOverride ? parentImage : value),
                 message: getRuleMessage('input', 'backend.imageName')
@@ -109,6 +110,7 @@ const CustomBackend: React.FC<CustomBackendProps> = ({ namePrefix }) => {
             rules={[
               {
                 required: true,
+                whitespace: true,
                 transform: (value) =>
                   value ?? (legacyOverride ? parentCommand : value),
                 message: getRuleMessage('input', 'backend.runCommand')

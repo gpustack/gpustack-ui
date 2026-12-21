@@ -79,6 +79,15 @@ A user interaction should clearly show: what request fires, which states update,
 
 Prefer action-driven updates, explicit handlers, and localized state transitions over effect-driven synchronization, cross-hook implicit updates, and reactive chains between states.
 
+## 9. Filter changes trigger queries directly
+
+List and table filters must take effect on change — never require clicking a Search/Submit button for filter edits to update results, because leaving stale rows visible after changing a filter is misleading.
+
+- **Discrete controls** (`Select`, time range, status, toggle, etc.): trigger the query immediately in the change handler and reset pagination to page 1.
+- **Text search inputs**: trigger queries as the user types or pastes with a debounce (typically 300–400 ms); pressing Enter or clicking Search should cancel any pending debounce and query immediately.
+- **Search and Reset buttons** (when present): keep Search as an explicit refresh/immediate trigger and Reset as a one-shot reset to defaults — neither should be required for an individual filter change to apply.
+- **Cancellation and race protection**: cancel pending debounced queries on immediate actions (dropdown change, Search, Reset, page-size change, unmount, or scope switch) and abort superseded in-flight requests (or guard with a request generation) so rapid edits never stack backend scans or let stale responses overwrite newer results.
+
 # Styles
 
 **Future direction (apply to all new code):** avoid `styled-components`. Prefer:

@@ -22,6 +22,7 @@ export default {
   'menu.models.providers': 'Провайдеры',
   'menu.models.instances': 'Экземпляры',
   'menu.models.routes': 'Маршруты',
+  'menu.models.mcpServers': 'MCP-серверы',
   'menu.models.usage': 'Использование',
   'menu.modelCatalog': 'Каталог',
   'menu.resources': 'Ресурсы',

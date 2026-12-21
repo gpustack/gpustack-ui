@@ -50,5 +50,6 @@ export const PaginationKey = {
   Recipes: 'Recipes',
   UsageDetails: 'UsageDetails',
   MyRequests: 'MyRequests',
-  PriorityClasses: 'PriorityClasses'
+  PriorityClasses: 'PriorityClasses',
+  McpServers: 'McpServers'
 };

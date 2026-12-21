@@ -230,6 +230,28 @@ const baseRoutes = [
         redirect: '/gateway/routes'
       },
       {
+        name: 'mcpServers',
+        path: '/models/mcp-servers',
+        key: 'mcpServers',
+        icon: 'icon-captive_portal',
+        selectedIcon: 'icon-captive_portal',
+        defaultIcon: 'icon-captive_portal',
+        access: 'canSeeOrgAdmin',
+        component: './gateway/mcp/index'
+      },
+      {
+        name: 'mcpServerDetail',
+        path: '/models/mcp-servers/detail',
+        key: 'mcpServerDetail',
+        icon: 'icon-captive_portal',
+        selectedIcon: 'icon-captive_portal',
+        defaultIcon: 'icon-captive_portal',
+        access: 'canSeeOrgAdmin',
+        hideInMenu: true,
+        component: './gateway/mcp/detail'
+      },
+      {
+        name: 'providers',
         path: '/models/providers',
         redirect: '/gateway/providers'
       },

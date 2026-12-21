@@ -23,6 +23,7 @@ export default {
   'menu.models.providers': 'プロバイダー',
   'menu.models.instances': 'インスタンス',
   'menu.models.routes': 'ルート',
+  'menu.models.mcpServers': 'MCP サーバー',
   'menu.models.usage': '使用量',
   'menu.resources': 'リソース',
   'menu.apikeys': 'APIキー',

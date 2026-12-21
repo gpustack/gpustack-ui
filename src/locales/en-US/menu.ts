@@ -23,6 +23,7 @@ export default {
   'menu.models.providers': 'Providers',
   'menu.models.instances': 'Instances',
   'menu.models.routes': 'Routes',
+  'menu.models.mcpServers': 'MCP Servers',
   'menu.models.usage': 'Usage',
   'menu.modelCatalog': 'Catalog',
   'menu.resources': 'Resources',

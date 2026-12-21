@@ -352,17 +352,21 @@ const McpForm = forwardRef<any, McpFormProps>(
             description={intl.formatMessage({ id: 'mcp.form.enabled.tips' })}
           />
         </Form.Item>
-        <Form.Item noStyle>
-          <Button loading={probing} onClick={handleProbe}>
-            {intl.formatMessage({ id: 'mcp.form.probe' })}
-          </Button>
-        </Form.Item>
-        {probeResult && (
-          <AlertBlockInfo
-            type={probeResult.ok ? 'success' : 'danger'}
-            style={{ marginTop: 12 }}
-            message={probeResult.message}
-          />
+        {isCreate && (
+          <>
+            <Form.Item noStyle>
+              <Button loading={probing} onClick={handleProbe}>
+                {intl.formatMessage({ id: 'mcp.form.probe' })}
+              </Button>
+            </Form.Item>
+            {probeResult && (
+              <AlertBlockInfo
+                type={probeResult.ok ? 'success' : 'danger'}
+                style={{ marginTop: 12 }}
+                message={probeResult.message}
+              />
+            )}
+          </>
         )}
       </Form>
     );

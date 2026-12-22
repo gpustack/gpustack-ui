@@ -20,7 +20,8 @@ import {
   builtInBackendFields,
   customBackendFields,
   json2Yaml,
-  yaml2Json
+  yaml2Json,
+  yamlTemplate
 } from '../config';
 import { FormData, ListItem, VersionConfigs } from '../config/types';
 import {
@@ -256,7 +257,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       if (
         draft &&
         (action === PageAction.EDIT ||
-          draft.backend_family !== undefined ||
+          draft.backend_family != null ||
           (draft.backend_name && draft.backend_name !== '-custom') ||
           draft.version_configs?.some(
             (version) => version.version_no || version.image_name
@@ -289,6 +290,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         setSyncedYamlContent(yaml);
         editorRef.current?.setContent(yaml);
         generatedYaml.current = yaml;
+      } else if (
+        draft?.backend_family === null &&
+        generatedYaml.current !== undefined
+      ) {
+        // Clearing the only choice in a new draft also clears its generated
+        // YAML. A hand-edited document has no generated snapshot to replace.
+        setSyncedYamlContent(null);
+        editorRef.current?.setContent(yamlTemplate);
+        generatedYaml.current = yamlTemplate;
       }
     } else {
       if (

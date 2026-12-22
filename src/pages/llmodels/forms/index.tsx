@@ -60,6 +60,7 @@ import { knownCacheService } from '../services/use-query-cache-services';
 import { useQueryContextLength } from '../services/use-query-context-length';
 import { derivesNativeAnthropicApi, generateGPUIds } from '../utils';
 import {
+  isBackendDefinitionMissing,
   resolveBackendEngine,
   supportsEnginePerformance
 } from '../utils/backend-engine';
@@ -748,30 +749,38 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   // generate the data is available for the backend including the gpu_ids
   const buildPayload = (formdata: FormData) => {
     const data = _.cloneDeep(formdata);
-    // A mode reaches the server only where the deployment's engines can be
-    // saved with it. A role's engine or a model picked from the search list
-    // changes the engines without passing the backend dropdown's handler,
-    // which is the one place that settles the mode as it happens. An engine
-    // that takes none unmounts the field, and the form keeps no unmounted
-    // field: the stored mode is read then, so a deployment switched off the
-    // engines it was on for is sent `OFF` rather than left with a mode the
-    // server would merge back and refuse.
+    // A role edit can change the engines without using the backend dropdown.
+    // Derive the mode from the live engines even when the switch is unmounted.
     const storedMode =
       action === PageAction.EDIT
         ? initialValues?.request_priority_mode
         : undefined;
     const priorityMode = data.request_priority_mode ?? storedMode;
     if (priorityMode) {
-      data.request_priority_mode = requestPriorityModeForFamily(
-        priorityMode,
-        requestPriorityFamily(
-          deploymentEngineBackends(
-            { ...data, roles: form.getFieldValue('roles') },
-            pdEffects.enabled
-          ),
-          flatBackendOptions
-        )
+      const backends = deploymentEngineBackends(
+        { ...data, roles: form.getFieldValue('roles') },
+        pdEffects.enabled
       );
+      const known = backends.filter(
+        (name) => !isBackendDefinitionMissing(name, flatBackendOptions)
+      );
+      const family = requestPriorityFamily(known, flatBackendOptions);
+      const missing = known.length !== backends.length;
+      // A missing row hides the switch too. Preserve an untouched edit unless
+      // the known engines already rule out priority (unsupported or mixed).
+      const keepStoredMode =
+        missing &&
+        storedMode &&
+        realAction !== PageAction.COPY &&
+        !requestPriorityModeChosenRef.current &&
+        (!known.length || family) &&
+        _.isEqual(
+          backends,
+          deploymentEngineBackends(initialValues, initialPDEnabled)
+        );
+      data.request_priority_mode = keepStoredMode
+        ? storedMode
+        : requestPriorityModeForFamily(priorityMode, missing ? null : family);
     }
     if (canUseLocalValidation()) {
       data.scheduler_validation = form.getFieldValue('scheduler_validation');

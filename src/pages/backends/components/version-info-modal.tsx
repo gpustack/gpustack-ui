@@ -69,7 +69,7 @@ const VersionInfoModal: React.FC<VersionInfoModalProps> = ({
             {intl.formatMessage({ id: 'backend.versions' })}
           </span>
           {currentData?.backend_family && (
-            <span>
+            <span className="font-size-13 font-400 text-secondary">
               {intl.formatMessage({ id: 'backend.form.family' })}:{' '}
               {currentData.backend_family}
             </span>

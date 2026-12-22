@@ -892,6 +892,20 @@ export default {
   'models.instance.startHistory': 'История запусков',
   'models.instance.startHistory.tips':
     'Показывает логи запуска до последнего перезапуска, вызванного ошибкой.',
+  'models.instance.logs.waiting': 'Ожидание журналов…',
+  'models.instance.logs.waitTimeout':
+    'Время ожидания журналов истекло. Повторите попытку.',
+  'models.instance.logs.workerUnreachable':
+    'Не удалось подключиться к воркеру.',
+  'models.instance.logs.workerTimeout':
+    'Время ожидания ответа от воркера истекло.',
+  'models.instance.logs.historyUnavailable':
+    'Журналы выбранного запуска больше недоступны.',
+  'models.instance.logs.historyChanged':
+    'Экземпляр перезапущен. Этот воркер не может продолжить чтение журналов выбранного ранее запуска.',
+  'models.instance.logs.emptySnapshot': 'В журнале этого запуска нет записей.',
+  'models.instance.logs.requestFailed':
+    'Не удалось загрузить журналы экземпляра.',
   'models.instance.logs.downloading': 'Загрузка… {size}',
   'models.instance.logs.downloadingPercent': 'Загрузка… {percent}%',
   'models.form.lora.label': 'Адаптеры LoRA',

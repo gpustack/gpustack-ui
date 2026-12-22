@@ -1208,11 +1208,13 @@ export type ModelInstanceLogQuery =
     };
 
 export interface InstanceRestartCount {
-  main_worker_id: number;
+  main_worker_id: number | null;
   workers: {
     worker_id: number;
     name: string;
+    current_restart_count?: number | null;
     restarts: {
+      restart_count?: number | null;
       previous: boolean;
       started_at: string | null;
       containers: string[];

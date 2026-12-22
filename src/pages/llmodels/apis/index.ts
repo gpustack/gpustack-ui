@@ -305,9 +305,13 @@ export async function updateModelInstance(params: {
   });
 }
 
-export async function queryModelInstanceDetail(id: number) {
+export async function queryModelInstanceDetail(
+  id: number,
+  options?: { signal?: AbortSignal; skipErrorHandler?: boolean }
+) {
   return request(`${MODEL_INSTANCE_API}/${id}`, {
-    method: 'GET'
+    method: 'GET',
+    ...options
   });
 }
 

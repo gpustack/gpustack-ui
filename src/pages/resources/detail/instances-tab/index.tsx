@@ -277,6 +277,8 @@ export default function InstancesTab({
             modelId={logs.currentData.modelId}
             tail={logs.currentData.tail}
             status={logs.currentData.status}
+            restartCount={logs.currentData.restartCount}
+            workerId={logs.currentData.workerId}
             onCancel={closeViewLogsModal}
           />
         )}

@@ -885,6 +885,19 @@ export default {
   'models.instance.startHistory': 'Çalıştırma Geçmişi',
   'models.instance.startHistory.tips':
     'Hata kaynaklı son yeniden başlatmadan önceki çalıştırmanın günlüklerini gösterir.',
+  'models.instance.logs.waiting': 'Günlükler bekleniyor…',
+  'models.instance.logs.waitTimeout':
+    'Günlükler beklenirken zaman aşımı oluştu. Tekrar deneyin.',
+  'models.instance.logs.workerUnreachable': 'Çalışana bağlanılamıyor.',
+  'models.instance.logs.workerTimeout':
+    'Çalışana gönderilen istek zaman aşımına uğradı.',
+  'models.instance.logs.historyUnavailable':
+    'Seçilen çalıştırmanın günlükleri artık kullanılamıyor.',
+  'models.instance.logs.historyChanged':
+    'Örnek yeniden başlatıldı. Bu çalışan önceden seçilen çalıştırmanın günlüklerini okumaya devam edemiyor.',
+  'models.instance.logs.emptySnapshot':
+    'Bu çalıştırmada günlük çıktısı üretilmedi.',
+  'models.instance.logs.requestFailed': 'Örnek günlükleri yüklenemedi.',
   'models.instance.logs.downloading': 'İndiriliyor… {size}',
   'models.instance.logs.downloadingPercent': 'İndiriliyor… {percent}%',
   'models.form.lora.label': 'LoRA Adaptörleri',

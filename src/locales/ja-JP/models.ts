@@ -892,6 +892,20 @@ export default {
   'models.instance.startHistory': '実行履歴',
   'models.instance.startHistory.tips':
     '直近のエラーによる再起動前の実行ログを表示します。',
+  'models.instance.logs.waiting': 'ログの生成を待っています…',
+  'models.instance.logs.waitTimeout':
+    'ログの待機がタイムアウトしました。再試行してください。',
+  'models.instance.logs.workerUnreachable': 'Worker に接続できません。',
+  'models.instance.logs.workerTimeout':
+    'Worker へのリクエストがタイムアウトしました。',
+  'models.instance.logs.historyUnavailable':
+    '選択した実行のログは利用できなくなりました。',
+  'models.instance.logs.historyChanged':
+    'インスタンスが再起動したため、この Worker では選択した過去のログを引き続き読み込めません。',
+  'models.instance.logs.emptySnapshot':
+    'この実行ではログが出力されませんでした。',
+  'models.instance.logs.requestFailed':
+    'インスタンスのログを読み込めませんでした。',
   'models.instance.logs.downloading': 'ダウンロード中… {size}',
   'models.instance.logs.downloadingPercent': 'ダウンロード中… {percent}%',
   'models.form.lora.label': 'LoRA アダプター',

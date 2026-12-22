@@ -35,8 +35,6 @@ import { useLocalAuth } from './hooks/use-local-auth';
 import { useSSOAuth } from './hooks/use-sso-auth';
 import { checkDefaultPage } from './utils';
 
-const COLOR_LINK = '#1677ff';
-
 const useStyles = createStyles(({ token, css }) => ({
   header: css`
     display: flex;

@@ -64,7 +64,7 @@ const McpServers: React.FC = () => {
     // exposes no MCP watch stream.
     polling: true,
     API: MCP_SERVERS,
-    contentForDelete: 'menu.models.mcpServers'
+    contentForDelete: 'menu.gateway.mcp'
   });
 
   const openCreate = () => {
@@ -116,7 +116,7 @@ const McpServers: React.FC = () => {
         title: intl.formatMessage({ id: 'models.button.accessSettings' })
       });
     } else if (val === 'detail') {
-      navigate(`/models/mcp-servers/detail?id=${row.id}`);
+      navigate(`/gateway/mcp/detail?id=${row.id}`);
     }
   });
 

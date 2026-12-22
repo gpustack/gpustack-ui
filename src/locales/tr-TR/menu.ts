@@ -22,7 +22,6 @@ export default {
   'menu.models.benchmarkDetail': 'Kıyaslama Detayları',
   'menu.models.providers': 'Sağlayıcılar',
   'menu.models.routes': 'Yönlendirmeler',
-  'menu.models.mcpServers': 'MCP Sunucuları',
   'menu.models.usage': 'Kullanım',
   'menu.modelCatalog': 'Katalog',
   'menu.resources': 'Kaynaklar',
@@ -64,6 +63,7 @@ export default {
   'menu.gateway.providers': 'Sağlayıcılar',
   'menu.gateway.audit': 'Denetim',
   'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcpDetail': 'MCP Sunucusu',
   'menu.gateway.plugins': 'Eklentiler',
   'menu.settings.priorityClasses': 'Öncelik Sınıfları'
 };

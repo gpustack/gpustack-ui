@@ -1,5 +1,4 @@
 export default {
-  'menu.models.mcpServers': 'MCP サーバー',
   'mcp.button.add': 'MCP サーバーを追加',
   'mcp.button.viewTools': 'ツールを表示',
   'mcp.table.slug': 'スラッグ',

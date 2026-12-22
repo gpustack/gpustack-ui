@@ -167,6 +167,14 @@ const baseRoutes = [
         component: './gateway/mcp'
       },
       {
+        name: 'mcpDetail',
+        path: '/gateway/mcp/detail',
+        key: 'gatewayMcpDetail',
+        access: 'canSeeOrgAdmin',
+        hideInMenu: true,
+        component: './gateway/mcp/detail'
+      },
+      {
         name: 'plugins',
         path: '/gateway/plugins',
         key: 'gatewayPlugins',
@@ -230,25 +238,15 @@ const baseRoutes = [
         redirect: '/gateway/routes'
       },
       {
-        name: 'mcpServers',
+        // The page moved to the Gateway group; the old URL stays reachable.
         path: '/models/mcp-servers',
-        key: 'mcpServers',
-        icon: 'icon-captive_portal',
-        selectedIcon: 'icon-captive_portal',
-        defaultIcon: 'icon-captive_portal',
-        access: 'canSeeOrgAdmin',
-        component: './gateway/mcp/index'
+        redirect: '/gateway/mcp'
       },
       {
-        name: 'mcpServerDetail',
+        // keepQuery carries the id param of old detail links through the move.
         path: '/models/mcp-servers/detail',
-        key: 'mcpServerDetail',
-        icon: 'icon-captive_portal',
-        selectedIcon: 'icon-captive_portal',
-        defaultIcon: 'icon-captive_portal',
-        access: 'canSeeOrgAdmin',
-        hideInMenu: true,
-        component: './gateway/mcp/detail'
+        redirect: '/gateway/mcp/detail',
+        keepQuery: true
       },
       {
         name: 'providers',

@@ -1,5 +1,5 @@
 import { AlertBlockInfo, CopyButton, StatusTag } from '@gpustack/core-ui';
-import { useIntl, useNavigate, useSearchParams } from '@umijs/max';
+import { Link, useIntl, useSearchParams } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import { Button, Spin, Tabs } from 'antd';
 import dayjs from 'dayjs';
@@ -51,7 +51,6 @@ const CodeBlock: React.FC<{ value?: string }> = ({ value }) => (
 
 const McpDetail: React.FC = () => {
   const intl = useIntl();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const id = Number(searchParams.get('id'));
   const [detail, setDetail] = useState<McpServerItem | null>(null);
@@ -101,8 +100,11 @@ const McpDetail: React.FC = () => {
 
   const breadcrumbItems = [
     {
-      title: <a>{intl.formatMessage({ id: 'menu.models.mcpServers' })}</a>,
-      onClick: () => navigate(-1)
+      title: (
+        <Link to="/gateway/mcp">
+          {intl.formatMessage({ id: 'menu.gateway.mcp' })}
+        </Link>
+      )
     },
     {
       title: detail?.name ?? ''

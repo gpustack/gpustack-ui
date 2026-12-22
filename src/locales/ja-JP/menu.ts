@@ -23,7 +23,6 @@ export default {
   'menu.models.providers': 'プロバイダー',
   'menu.models.instances': 'インスタンス',
   'menu.models.routes': 'ルート',
-  'menu.models.mcpServers': 'MCP サーバー',
   'menu.models.usage': '使用量',
   'menu.resources': 'リソース',
   'menu.apikeys': 'APIキー',
@@ -64,6 +63,7 @@ export default {
   'menu.gateway.providers': 'プロバイダー',
   'menu.gateway.audit': '監査',
   'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcpDetail': 'MCP サーバー',
   'menu.gateway.plugins': 'プラグイン',
   'menu.settings.priorityClasses': '優先度クラス'
 };

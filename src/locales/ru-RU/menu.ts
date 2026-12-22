@@ -22,7 +22,6 @@ export default {
   'menu.models.providers': 'Провайдеры',
   'menu.models.instances': 'Экземпляры',
   'menu.models.routes': 'Маршруты',
-  'menu.models.mcpServers': 'MCP-серверы',
   'menu.models.usage': 'Использование',
   'menu.modelCatalog': 'Каталог',
   'menu.resources': 'Ресурсы',
@@ -64,6 +63,7 @@ export default {
   'menu.gateway.providers': 'Провайдеры',
   'menu.gateway.audit': 'Аудит',
   'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcpDetail': 'MCP-сервер',
   'menu.gateway.plugins': 'Плагины',
   'menu.settings.priorityClasses': 'Классы приоритета'
 };

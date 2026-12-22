@@ -1,5 +1,4 @@
 export default {
-  'menu.models.mcpServers': 'MCP 服务',
   'mcp.button.add': '添加 MCP 服务',
   'mcp.button.viewTools': '查看工具',
   'mcp.table.slug': 'Slug',

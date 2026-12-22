@@ -23,7 +23,6 @@ export default {
   'menu.models.providers': 'Providers',
   'menu.models.instances': 'Instances',
   'menu.models.routes': 'Routes',
-  'menu.models.mcpServers': 'MCP Servers',
   'menu.models.usage': 'Usage',
   'menu.modelCatalog': 'Catalog',
   'menu.resources': 'Resources',
@@ -64,6 +63,7 @@ export default {
   'menu.gateway.providers': 'Providers',
   'menu.gateway.audit': 'Audit',
   'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcpDetail': 'MCP Server',
   'menu.gateway.plugins': 'Plugins',
   'menu.settings.priorityClasses': 'Priority Classes'
 };

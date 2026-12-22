@@ -75,6 +75,7 @@ export const backendDefaultVersion = (
 
 const EXPORT_TOP_LEVEL_FIELDS = [
   'backend_name',
+  'backend_family',
   'description',
   'default_version',
   'is_built_in',
@@ -162,6 +163,10 @@ export const buildBackendExportData = (item: ListItem) => {
     string,
     any
   >;
+
+  if (data.backend_family == null) {
+    delete data.backend_family;
+  }
 
   if (data.version_configs && typeof data.version_configs === 'object') {
     data.version_configs = mapValues(data.version_configs, (v: any) =>

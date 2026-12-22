@@ -20,6 +20,9 @@ export default {
   'backend.export.yaml': 'YAML をエクスポート',
   'backend.mode.form': 'フォームモード',
   'backend.mode.yaml': 'YAML モード',
+  'backend.form.family': '互換エンジン',
+  'backend.form.family.tips':
+    'このバックエンドがエンジンの起動引数と分散推論に対応している場合のみ選択してください。',
   'backend.form.healthCheckPath': 'ヘルスチェックのパス',
   'backend.form.defaultEntrypoint': 'イメージのデフォルトエントリーポイント',
   'backend.form.defaultExecuteCommand': 'デフォルトの実行コマンド',

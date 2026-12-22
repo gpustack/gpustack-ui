@@ -726,15 +726,14 @@ export default {
   'models.mymodels.status.degrade': 'Hazır Değil',
   'models.mymodels.status.active': 'Hazır',
   'models.form.kvCache.tips':
-    'Genişletilmiş KV önbellek ve spekülatif çözümleme yalnızca yerleşik altyapılarda (vLLM / SGLang) kullanılabilir. Etkinleştirmek için lütfen altyapıyı değiştirin.',
-  'models.form.kvCache.tips2':
-    'Yalnızca yerleşik çıkarım altyapıları (vLLM veya SGLang) kullanılırken desteklenir.',
+    'Genişletilmiş KV önbellek ve spekülatif çözümleme için vLLM veya SGLang motoru gerekir. Uyumlu bir altyapı seçin.',
+  'models.form.kvCache.tips2': 'vLLM veya SGLang motoru gerekir.',
   'models.form.kvCache.backend': 'Önbellek Altyapısı',
   'models.form.kvCache.local': 'Süreç İçi Önbellek',
   'models.form.kvCache.service.tips':
     'Yalnızca aynı kümede bulunan ve seçilen altyapıyla uyumlu önbellek hizmetleri listelenir.',
-  'models.form.kvCache.shared.builtinBackends':
-    'Önbellek Hizmeti yalnızca yerleşik vLLM ve SGLang arka uçlarıyla desteklenir.',
+  'models.form.kvCache.shared.compatibleBackends':
+    'Önbellek hizmetleri için vLLM veya SGLang motoru gerekir.',
   'models.kvCache.degraded.tips':
     'Bu örnek için paylaşılan KV önbelleği etkin değil',
   'models.kvCache.endpointDead.tips':

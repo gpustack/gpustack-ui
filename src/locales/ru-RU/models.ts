@@ -733,15 +733,14 @@ export default {
   'models.mymodels.status.degrade': 'Не готов',
   'models.mymodels.status.active': 'Готов',
   'models.form.kvCache.tips':
-    'Расширенный KV-кэш и спекулятивное декодирование доступны только для встроенных бэкендов (vLLM / SGLang). Пожалуйста, переключите бэкенд, чтобы включить их.',
-  'models.form.kvCache.tips2':
-    'Поддерживается только при использовании встроенных бэкендов вывода (vLLM или SGLang).',
+    'Для расширенного KV-кэша и спекулятивного декодирования нужен движок vLLM или SGLang. Выберите совместимый бэкенд.',
+  'models.form.kvCache.tips2': 'Требуется движок vLLM или SGLang.',
   'models.form.kvCache.backend': 'Бэкенд кеширования',
   'models.form.kvCache.local': 'Кеш внутри процесса',
   'models.form.kvCache.service.tips':
     'Показаны только сервисы кеширования из того же кластера, совместимые с выбранным бэкендом.',
-  'models.form.kvCache.shared.builtinBackends':
-    'Сервис кеширования поддерживается только для встроенных бэкендов vLLM и SGLang.',
+  'models.form.kvCache.shared.compatibleBackends':
+    'Для сервисов кеширования нужен движок vLLM или SGLang.',
   'models.kvCache.degraded.tips':
     'Общий KV-кеш не активен для этого экземпляра',
   'models.kvCache.endpointDead.tips':

@@ -15,6 +15,7 @@ import type { queryPDRecipes } from '../apis/pd-deployments';
 import {
   ManualGPUModeMap,
   PD_CAPABLE_BACKENDS,
+  PD_ELIGIBLE_BACKENDS,
   PDEnableValueMap,
   RoleLabelMap,
   RoleValueMap,
@@ -274,11 +275,19 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   const deployment = form.getFieldsValue(true);
   const membershipRoles = rolesFormToPayload(roles, deployment);
   const engines = pdEngineConfigs(membershipRoles, deployment);
-  const resolverBackends = pdResolverBackends(membershipRoles, deployment);
+  const resolverBackends = pdResolverBackends(
+    membershipRoles,
+    deployment,
+    flatBackendOptions
+  );
   const backendKey = JSON.stringify(resolverBackends);
   const currentBackendInputs = () => {
     const values = form.getFieldsValue(true);
-    return pdResolverBackends(rolesFormToPayload(values.roles, values), values);
+    return pdResolverBackends(
+      rolesFormToPayload(values.roles, values),
+      values,
+      flatBackendOptions
+    );
   };
   const membershipNotice = membershipUpdateNotice(
     findMode(mode),
@@ -376,10 +385,8 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   // their own engines here). The mode dropdown already disables the recipes
   // that do not target this engine; this note is what tells the user why only
   // Custom is left.
-  const pdCapableBackend = engineBackends.some(
-    (engineBackend) =>
-      flatBackendOptions.find((item) => item.value === engineBackend)
-        ?.isBuiltIn && PD_CAPABLE_BACKENDS.includes(engineBackend as string)
+  const pdCapableBackend = resolverBackends.some(
+    (engine) => engine && PD_CAPABLE_BACKENDS.includes(engine)
   );
 
   /**
@@ -489,7 +496,15 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   // answer for the current one and silently overwrites the mode field.
   const resolveSession = useRef(0);
   const toggleSession = useRef(0);
-  const resolutionInputs = useRef({ backendKey, clusterId });
+  // Wait for the family before checking a saved recipe. Loading the catalog
+  // is not a user switch to a different engine.
+  const awaitingDefinitions =
+    !flatBackendOptions.length &&
+    engineBackends.some((name) => name && !PD_ELIGIBLE_BACKENDS.includes(name));
+  const resolutionInputs = useRef({
+    backendKey: awaitingDefinitions ? undefined : backendKey,
+    clusterId
+  });
 
   /**
    * One atomic write: local state, the form field, and the published effects.
@@ -711,9 +726,12 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
      * `active` flipping false→true IS the action here, which is why this
      * belongs on this effect rather than on a fetch-function dependency.
      */
+    if (awaitingDefinitions) return;
     const clusterChanged = resolutionInputs.current.clusterId !== clusterId;
     const inputsChanged =
-      resolutionInputs.current.backendKey !== backendKey || clusterChanged;
+      (resolutionInputs.current.backendKey !== undefined &&
+        resolutionInputs.current.backendKey !== backendKey) ||
+      clusterChanged;
     resolutionInputs.current = { backendKey, clusterId };
     if (clusterChanged) {
       const currentDisaggregation: DisaggregationSpec | undefined =
@@ -747,7 +765,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
       // Its response must not recreate the disaggregation value just cleared.
       resolveSession.current += 1;
     };
-  }, [active, backendKey, clusterId]);
+  }, [active, awaitingDefinitions, backendKey, clusterId]);
 
   // Mount is the one transition no handler can report: editing a model that is
   // already disaggregated arrives with its replicas locked and its mode

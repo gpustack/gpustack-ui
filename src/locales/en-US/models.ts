@@ -720,15 +720,14 @@ export default {
   'models.mymodels.status.degrade': 'Not Ready',
   'models.mymodels.status.active': 'Ready',
   'models.form.kvCache.tips':
-    'Extended KV cache and speculative decoding are only available with built-in backends (vLLM / SGLang), Please switch the backend to enable them.',
-  'models.form.kvCache.tips2':
-    'Only supported when using built-in inference backends (vLLM or SGLang).',
+    'Extended KV cache and speculative decoding require a vLLM or SGLang engine. Select a compatible backend to enable them.',
+  'models.form.kvCache.tips2': 'Requires a vLLM or SGLang engine.',
   'models.form.kvCache.backend': 'Cache Backend',
   'models.form.kvCache.local': 'In-Process Cache',
   'models.form.kvCache.service.tips':
     'Only cache services in the same cluster and compatible with the selected backend are listed.',
-  'models.form.kvCache.shared.builtinBackends':
-    'Cache Service is only supported with the built-in vLLM and SGLang backends.',
+  'models.form.kvCache.shared.compatibleBackends':
+    'Cache services require a vLLM or SGLang engine.',
   'models.kvCache.degraded.tips':
     'Shared KV cache is not active for this instance',
   'models.kvCache.endpointDead.tips':

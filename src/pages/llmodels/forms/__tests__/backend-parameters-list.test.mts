@@ -181,7 +181,8 @@ test('parameter hints follow the router executable while engine roles retain eng
   const render = async (
     backend: string,
     router?: PDMode['router'],
-    ordinary = false
+    ordinary = false,
+    family?: 'vLLM' | 'SGLang'
   ) => {
     await act(async () => {
       root.render(
@@ -190,7 +191,11 @@ test('parameter hints follow the router executable while engine roles retain eng
           {
             value: {
               flatBackendOptions: [
-                { value: backend, common_parameters: [commonParameter] }
+                {
+                  value: backend,
+                  backend_family: family,
+                  common_parameters: [commonParameter]
+                }
               ],
               onValuesChange
             } as any
@@ -290,11 +295,13 @@ test('parameter hints follow the router executable while engine roles retain eng
       assert.equal(container.querySelector('a'), null);
     }
 
-    for (const [backend, flag, placeholder] of [
-      ['vLLM', '--max-model-len', 'vllm'],
-      ['SGLang', '--context-length', 'sglang']
-    ]) {
-      await render(backend);
+    for (const [backend, flag, placeholder, family] of [
+      ['vLLM', '--max-model-len', 'vllm', undefined],
+      ['SGLang', '--context-length', 'sglang', undefined],
+      ['vendor-vllm', '--max-model-len', 'vllm', 'vLLM'],
+      ['vendor-sglang', '--context-length', 'sglang', 'SGLang']
+    ] as const) {
+      await render(backend, undefined, false, family);
       assert.ok(option(flag));
       assert.ok(option(commonParameter));
       assert.equal(
@@ -303,7 +310,7 @@ test('parameter hints follow the router executable while engine roles retain eng
       );
       assert.equal(
         container.querySelector('a')?.getAttribute('href'),
-        externalBackendLinks[backend]
+        externalBackendLinks[family ?? backend]
       );
     }
 
@@ -345,7 +352,7 @@ test('parameter hints follow the router executable while engine roles retain eng
       await currentForm.validateFields();
     });
 
-    await render('vLLM', undefined, true);
+    await render('vendor-vllm', undefined, true, 'vLLM');
     await act(async () => {
       currentForm.setFieldsValue({
         roles: [],

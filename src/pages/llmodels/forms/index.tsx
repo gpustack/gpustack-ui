@@ -59,6 +59,10 @@ import useQueryBackends from '../hooks/use-query-backends';
 import { knownCacheService } from '../services/use-query-cache-services';
 import { useQueryContextLength } from '../services/use-query-context-length';
 import { derivesNativeAnthropicApi, generateGPUIds } from '../utils';
+import {
+  resolveBackendEngine,
+  supportsEnginePerformance
+} from '../utils/backend-engine';
 import { getDeploymentFormReplicas } from '../utils/deployment-lifecycle';
 import type { EvaluationChangeOptions } from '../utils/model-evaluation';
 import { SKIP_MODEL_EVALUATION_ENV } from '../utils/model-evaluation';
@@ -79,6 +83,7 @@ import {
 import AdvanceConfig from './advance-config';
 import type { BackendSwitchBaseline } from './backend-switch-confirm';
 import BasicForm from './basic';
+import { findBackendOption } from './find-backend-option';
 import { normalizeLoraAdapter } from './lora-form-values';
 import PDDeploymentPreview, {
   type PDPlanReview
@@ -311,8 +316,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
    * see what they have and turn it off themselves.
    */
   const backend = Form.useWatch('backend', form) ?? initialValues?.backend;
+  const engine = resolveBackendEngine(
+    backend,
+    findBackendOption(flatBackendOptions, backend)
+  );
   const pdEligible =
-    PD_ELIGIBLE_BACKENDS.includes(backend as string) || pdEffects.enabled;
+    PD_ELIGIBLE_BACKENDS.includes(engine ?? '') || pdEffects.enabled;
 
   /**
    * What the model-level fields held before PD cleared them.
@@ -594,31 +603,6 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     };
   };
 
-  // `option` is absent when the backend was picked for the user rather than
-  // from the dropdown: local-path-source forces one on a .gguf path and looks
-  // it up in the loaded options, which come up empty for a cluster that does
-  // not offer it. Absent reads as not-built-in throughout, which is the safe
-  // answer for every switch below.
-  const updateKVCacheConfig = (backend: string, option?: BackendOption) => {
-    if (
-      !option?.isBuiltIn ||
-      ![backendOptionsMap.SGLang, backendOptionsMap.vllm].includes(backend)
-    ) {
-      return {
-        extended_kv_cache: {
-          enabled: false
-        },
-        speculative_config: {
-          enabled: false
-        }
-      };
-    }
-    // both vLLM and SGLang attach to shared cache services; a saved
-    // shared selection survives switching between them (availability is
-    // re-checked by the KV cache form's own options sync)
-    return {};
-  };
-
   const handleBackendChange = async (
     val: string,
     option?: BackendOption,
@@ -639,7 +623,13 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       nextDefaults
     ).map((engine) => engine.backend);
     const clearPD = !(engineBackends.length ? engineBackends : [val]).every(
-      (engineBackend) => PD_ELIGIBLE_BACKENDS.includes(engineBackend)
+      (name) =>
+        PD_ELIGIBLE_BACKENDS.includes(
+          resolveBackendEngine(
+            name,
+            name === val ? option : findBackendOption(flatBackendOptions, name)
+          ) ?? ''
+        )
     );
     const keepPD =
       !clearPD &&
@@ -701,7 +691,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       // The same engines the field is shown for and the payload is settled
       // on: an ordinary deployment's own backend, or the engine roles under
       // PD, the router left out.
-      deploymentEngineBackends(nextDefaults, pdEffects.enabled)
+      deploymentEngineBackends(nextDefaults, keepPD),
+      flatBackendOptions
     );
     const requestPriorityModeChosen =
       requestPriorityModeChosenRef.current ||
@@ -725,10 +716,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
             priorityFamily
           )
         : defaultRequestPriorityMode(priorityFamily),
-      ...updateKVCacheConfig(val, option),
       ...updateGPUSelector(val)
     });
-
+    if (!supportsEnginePerformance(val, option)) {
+      form.setFieldValue('extended_kv_cache', { enabled: false });
+      form.setFieldValue('speculative_config', { enabled: false });
+    }
     // A recipe applies its complete configuration after switching engines.
     // Only an independent backend selection should request new defaults.
     if (!isCurrent) onBackendChange?.(val);
@@ -775,7 +768,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
           deploymentEngineBackends(
             { ...data, roles: form.getFieldValue('roles') },
             pdEffects.enabled
-          )
+          ),
+          flatBackendOptions
         )
       );
     }

@@ -1,18 +1,23 @@
 import { RequestPriorityModeValueMap } from '../config';
-import type { RequestPriorityMode } from '../config/types';
+import type { BackendOption, RequestPriorityMode } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
+import { resolveBackendEngine } from './backend-engine';
 
 // The engine families the gateway can translate a request priority into.
-// Judged by backend name alone: a custom backend that declares one of the
-// two families is translated for on the server, but nothing in the backend
-// list says which, so the form does not offer the mode there.
 export type RequestPriorityFamily =
   | typeof backendOptionsMap.vllm
   | typeof backendOptionsMap.SGLang;
 
 export const requestPriorityFamily = (
-  engineBackends: readonly (string | null | undefined)[]
+  backends: readonly (string | null | undefined)[],
+  options?: readonly Pick<BackendOption, 'value' | 'backend_family'>[]
 ): RequestPriorityFamily | null => {
+  const engineBackends = backends.map((name) =>
+    resolveBackendEngine(
+      name,
+      options?.find((option) => option.value === name)
+    )
+  );
   if (!engineBackends.length) return null;
   // Every engine has to be of the one family: a mixed group has no
   // translation that is right for all of its members.

@@ -20,6 +20,9 @@ export default {
   'backend.export.yaml': 'Экспорт YAML',
   'backend.mode.form': 'Режим формы',
   'backend.mode.yaml': 'Режим YAML',
+  'backend.form.family': 'Совместимый движок',
+  'backend.form.family.tips':
+    'Выберите движок, только если бэкенд поддерживает его параметры запуска и распределённый инференс.',
   'backend.form.healthCheckPath': 'Путь проверки работоспособности',
   'backend.form.defaultEntrypoint': 'Точка входа образа по умолчанию',
   'backend.form.defaultExecuteCommand': 'Команда выполнения по умолчанию',

@@ -160,7 +160,10 @@ mock.module(
   {
     defaultExport: () => ({
       backendOptions: [],
-      flatBackendOptions: [{ value: 'vLLM', isBuiltIn: true }],
+      flatBackendOptions: [
+        { value: 'vLLM', isBuiltIn: true },
+        { value: 'vendor-vllm', isBuiltIn: false, backend_family: 'vLLM' }
+      ],
       getBackendOptions: async () => {}
     })
   }
@@ -481,6 +484,41 @@ test('enabling role speculation syncs the signature so typing a draft model wait
     const [spec] = requests()[0].arguments[1].data.model_specs;
     assert.equal(spec.roles[0].speculative_config.draft_model, 'o');
     assert.equal(spec.roles[0].speculative_config.num_draft_tokens, 6);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('compatible PD roles evaluate cache and speculation with the configured backend name', async () => {
+  const root = createRoot(find('#root'));
+  const formRef = { current: null as any };
+  try {
+    await act(async () =>
+      root.render(
+        h(Harness, {
+          formRef,
+          initialValues: {
+            backend: 'vendor-vllm',
+            roles: createDefaultRoles(),
+            disaggregation: { mode: 'vllm-nixl' }
+          }
+        })
+      )
+    );
+    await settle();
+    const [cache, speculation] = document.querySelectorAll<HTMLButtonElement>(
+      '.section-title button[role="switch"]'
+    );
+    assert.equal(cache.disabled, false);
+    assert.equal(speculation.disabled, false);
+    request.mock.resetCalls();
+    await act(async () => speculation.click());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 550)));
+    const [spec] = requests().at(-1)!.arguments[1].data.model_specs;
+    assert.equal(spec.backend, 'vendor-vllm');
+    assert.equal(spec.roles[0].backend, null);
+    assert.equal(spec.roles[0].speculative_config.enabled, true);
+    assert.equal('backend_family' in spec, false);
   } finally {
     await act(async () => root.unmount());
   }

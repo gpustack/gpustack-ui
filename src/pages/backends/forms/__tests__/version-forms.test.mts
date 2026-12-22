@@ -37,27 +37,19 @@ mock.module('@umijs/max', {
 mock.module('@ant-design/icons', {
   namedExports: { MinusOutlined: box, PlusOutlined: box }
 });
-mock.module(new URL('../../config/index.ts', import.meta.url).href, {
-  namedExports: {
-    BackendSourceLabelMap: {},
-    BackendSourceValueMap: {
-      CUSTOM: 'custom',
-      BUILTIN: 'built_in',
-      COMMUNITY: 'community'
-    },
-    frameworks: [
-      { label: 'CUDA', value: 'cuda' },
-      { label: 'CPU', value: 'cpu' }
-    ],
-    getGpuColor: () => 'default',
-    TagColorMap: {}
-  }
-});
+for (const logo of ['ascend', 'sglang', 'vllm', 'voxbox']) {
+  mock.module(
+    new URL(`../../../../assets/logo/${logo}.png`, import.meta.url).href,
+    { defaultExport: logo }
+  );
+}
 mock.module('@gpustack/core-ui', {
   namedExports: {
+    icons: {},
     AutoTooltip: box,
     BaseSelect: box,
-    CollapseContainer: ({ children }: any) => createElement('div', null, children),
+    CollapseContainer: ({ children }: any) =>
+      createElement('div', null, children),
     CopyButton: ({ children }: any) => createElement('button', null, children),
     Input: {
       Input: ({ label, trim, placeholder }: any) =>
@@ -78,8 +70,11 @@ mock.module('@gpustack/core-ui', {
       createElement('div', { 'data-list-input': label }),
     MetadataList: ({ label }: any) =>
       createElement('div', { 'data-metadata-list': label }),
-    Select: ({ label }: any) =>
-      createElement('div', { 'data-seal-select': label }),
+    Select: ({ label, options }: any) =>
+      createElement('div', {
+        'data-seal-select': label,
+        'data-options': options?.map((option: any) => option.value).join(',')
+      }),
     Textarea: ({ label, placeholder }: any) =>
       createElement('textarea', { 'data-label': label, placeholder }),
     ThemeTag: ({ children }: any) => createElement('span', null, children),
@@ -125,14 +120,51 @@ mock.module('antd', {
     Typography: { Text: box }
   }
 });
-mock.module(new URL('../basic.tsx', import.meta.url).href, {
-  defaultExport: () => createElement('div', { 'data-basic-form': 'true' })
+mock.module(new URL('../../styles/form.less', import.meta.url).href, {
+  defaultExport: {}
 });
+mock.module(
+  new URL('../../../../components/plugin-extra-fields.tsx', import.meta.url)
+    .href,
+  {
+    defaultExport: () => null
+  }
+);
 
 const { FormContext } = await import('../../config/form-context.ts');
+const { default: BasicForm } = await import('../basic.tsx');
 const { default: BackendForm } = await import('../index.tsx');
 const { default: VersionsForm } = await import('../versions-config.tsx');
 const { VersionItem } = await import('../version-info.tsx');
+
+test('only custom backend forms offer an engine family selector', () => {
+  for (const [action, backendSource] of [
+    ['create', 'custom'],
+    ['edit', 'custom'],
+    ['edit', 'community'],
+    ['edit', 'built_in']
+  ] as const) {
+    const html = renderToStaticMarkup(
+      createElement(
+        FormContext.Provider,
+        {
+          value: { action, backendSource, showCustomSuffix: false }
+        },
+        createElement(BasicForm)
+      )
+    );
+    if (backendSource === 'custom') {
+      assert.match(
+        html,
+        /data-seal-select="backend.form.family" data-options=",vLLM,SGLang"/
+      );
+    }
+    assert.equal(
+      html.includes('data-field="backend_family"'),
+      backendSource === 'custom'
+    );
+  }
+});
 
 test('Engine create and edit render standard version fields without router or KV Conductor sections', () => {
   watchedVersion = {};
@@ -213,7 +245,8 @@ test('BackendForm renders BasicForm and VersionsForm without KV Conductor summar
       onFinish: () => {}
     })
   );
-  assert.match(html, /data-basic-form="true"/);
+  assert.match(html, /data-field="backend_name"/);
+  assert.doesNotMatch(html, /data-field="backend_family"/);
   assert.match(html, /data-seal-select="backend\.framework"/);
   assert.doesNotMatch(html, /data-motor-kv-conductor-summary|kvConductor/);
 });

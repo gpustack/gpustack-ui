@@ -209,6 +209,7 @@ test('buildBackendExportData strips non-schema fields so exported YAML conforms 
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-02T00:00:00Z',
     backend_name: 'my-backend-custom',
+    backend_family: 'vLLM',
     backend_source: 'custom',
     icon: 'https://example.com/icon.png',
     enabled: true,
@@ -253,6 +254,7 @@ test('buildBackendExportData strips non-schema fields so exported YAML conforms 
     }
   } as any);
 
+  assert.equal(exported.backend_family, 'vLLM');
   for (const key of Object.keys(exported)) {
     assert.ok(
       allowedTopLevel.has(key),

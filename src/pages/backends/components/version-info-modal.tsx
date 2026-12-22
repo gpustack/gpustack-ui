@@ -68,6 +68,12 @@ const VersionInfoModal: React.FC<VersionInfoModalProps> = ({
           <span style={{ fontSize: 14 }}>
             {intl.formatMessage({ id: 'backend.versions' })}
           </span>
+          {currentData?.backend_family && (
+            <span>
+              {intl.formatMessage({ id: 'backend.form.family' })}:{' '}
+              {currentData.backend_family}
+            </span>
+          )}
           <Button
             onClick={addVersion}
             type="link"

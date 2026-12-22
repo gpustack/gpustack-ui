@@ -730,15 +730,14 @@ export default {
   'models.mymodels.status.degrade': '準備未完了',
   'models.mymodels.status.active': '準備完了',
   'models.form.kvCache.tips':
-    '拡張 KV キャッシュと投機的デコードは、内蔵バックエンド（vLLM / SGLang）でのみ利用できます。有効にするにはバックエンドを切り替えてください。',
-  'models.form.kvCache.tips2':
-    '内蔵推論バックエンド（vLLM または SGLang）を使用する場合のみ対応しています。',
+    '拡張 KV キャッシュと投機的デコードには vLLM または SGLang エンジンが必要です。互換性のあるバックエンドを選択してください。',
+  'models.form.kvCache.tips2': 'vLLM または SGLang エンジンが必要です。',
   'models.form.kvCache.backend': 'キャッシュバックエンド',
   'models.form.kvCache.local': 'プロセス内キャッシュ',
   'models.form.kvCache.service.tips':
     '同じクラスターにあり、選択したバックエンドと互換性のあるキャッシュサービスのみを表示します。',
-  'models.form.kvCache.shared.builtinBackends':
-    'キャッシュサービスは、内蔵の vLLM および SGLang バックエンドでのみ利用できます。',
+  'models.form.kvCache.shared.compatibleBackends':
+    'キャッシュサービスには vLLM または SGLang エンジンが必要です。',
   'models.kvCache.degraded.tips':
     'このインスタンスでは共有 KV キャッシュが有効になっていません',
   'models.kvCache.endpointDead.tips':

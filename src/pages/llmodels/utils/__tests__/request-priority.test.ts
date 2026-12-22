@@ -21,6 +21,13 @@ test('a priority is translated for one engine family, and only when every engine
   assert.equal(requestPriorityFamily([]), null);
 });
 
+test('a declared backend shares priority translation only with its own family', () => {
+  const options = [{ value: 'vendor-vllm', backend_family: 'vLLM' }] as const;
+  assert.equal(requestPriorityFamily(['vendor-vllm', vLLM], options), vLLM);
+  assert.equal(requestPriorityFamily(['vendor-vllm', SGLang], options), null);
+  assert.equal(requestPriorityFamily(['vendor-vllm']), null);
+});
+
 test('the form is one switch, off and on, for every engine it fits', () => {
   // On is AUTO: the server starts the engine on priority scheduling and
   // follows the direction the engine reads a priority in, so no direction

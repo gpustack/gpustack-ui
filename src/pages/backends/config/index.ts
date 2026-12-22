@@ -29,6 +29,12 @@ export const builtInBackendLogos: Record<string, string> = {
   [backendOptionsMap.voxBox]: VoxBoxLogo
 };
 
+export const backendFamilyOptions = [
+  { label: 'common.options.none', value: '', locale: true },
+  { label: backendOptionsMap.vllm, value: backendOptionsMap.vllm },
+  { label: backendOptionsMap.SGLang, value: backendOptionsMap.SGLang }
+];
+
 export const BackendSourceValueMap = {
   CUSTOM: 'custom',
   BUILTIN: 'built_in',
@@ -229,6 +235,7 @@ export const customIcons = [
  * custom backend fields for config yaml
  */
 export const customBackendFields = [
+  'backend_family',
   'description',
   'default_entrypoint',
   'health_check_path',
@@ -328,6 +335,8 @@ export const yamlTemplate = `# ----------------------------------------
 # backend_name: 
 #   - required
 #   - must be endwith '-custom'
+# backend_family:
+#   - optional: vLLM or SGLang for compatible engines, null to clear
 # version_configs:
 #   - image_name: required
 #   - run_command: optional
@@ -338,6 +347,7 @@ export const yamlTemplate = `# ----------------------------------------
 #   - env: optional, map of env key and value
 
 backend_name: vllm-custom
+# backend_family: vLLM
 description: this is my custom vllm backend
 default_version: v0.11.0
 health_check_path: /v1/models
@@ -373,6 +383,8 @@ export const backendSourceTemplate = `# A YAML list of community backend configs
 # Required per entry:
 #   backend_name     unique name of the backend
 #   version_configs  map of version name -> config, each with an image_name
+#
+# Optional: backend_family (vLLM or SGLang) for compatible engines.
 #
 # Example:
 #

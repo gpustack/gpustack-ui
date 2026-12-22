@@ -878,6 +878,16 @@ export default {
   'models.instance.startHistory': 'Run History',
   'models.instance.startHistory.tips':
     'Shows logs from the run before the last error-triggered restart.',
+  'models.instance.logs.waiting': 'Waiting for logs…',
+  'models.instance.logs.waitTimeout': 'Timed out waiting for logs. Try again.',
+  'models.instance.logs.workerUnreachable': 'Cannot connect to the Worker.',
+  'models.instance.logs.workerTimeout': 'The Worker request timed out.',
+  'models.instance.logs.historyUnavailable':
+    'Logs for the selected run are no longer available.',
+  'models.instance.logs.historyChanged':
+    'The instance restarted. This Worker cannot continue reading the previously selected run.',
+  'models.instance.logs.emptySnapshot': 'This run produced no log output.',
+  'models.instance.logs.requestFailed': 'Could not load instance logs.',
   'models.instance.logs.downloading': 'Downloading… {size}',
   'models.instance.logs.downloadingPercent': 'Downloading… {percent}%',
   'models.form.lora.label': 'LoRA Adapters',

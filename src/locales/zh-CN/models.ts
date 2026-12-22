@@ -842,6 +842,15 @@ export default {
   'models.instance.startHistory': '运行记录',
   'models.instance.startHistory.tips':
     '显示上一次因错误自动重启之前的那次运行的日志。',
+  'models.instance.logs.waiting': '正在等待日志生成…',
+  'models.instance.logs.waitTimeout': '等待日志超时，请重试。',
+  'models.instance.logs.workerUnreachable': '无法连接到 Worker。',
+  'models.instance.logs.workerTimeout': '请求 Worker 超时。',
+  'models.instance.logs.historyUnavailable': '所选历史轮次的日志已不可用。',
+  'models.instance.logs.historyChanged':
+    '实例已重启，当前 Worker 无法继续读取原先选定的历史日志。',
+  'models.instance.logs.emptySnapshot': '此次运行没有日志输出。',
+  'models.instance.logs.requestFailed': '无法读取实例日志。',
   'models.instance.logs.downloading': '正在下载… {size}',
   'models.instance.logs.downloadingPercent': '正在下载… {percent}%',
   'models.form.lora.label': 'LoRA 适配器',

@@ -291,6 +291,8 @@ const InstanceView = forwardRef<unknown, { active?: boolean }>(
         </PageBox>
         <ViewLogsModal
           status={openViewLogsModalStatus.currentData.status}
+          restartCount={openViewLogsModalStatus.currentData.restartCount}
+          workerId={openViewLogsModalStatus.currentData.workerId}
           url={openViewLogsModalStatus.currentData.url}
           tail={openViewLogsModalStatus.currentData.tail}
           id={openViewLogsModalStatus.currentData.id}

@@ -15,7 +15,6 @@ import type { queryPDRecipes } from '../apis/pd-deployments';
 import {
   ManualGPUModeMap,
   PD_CAPABLE_BACKENDS,
-  PD_ELIGIBLE_BACKENDS,
   PDEnableValueMap,
   RoleLabelMap,
   RoleValueMap,
@@ -32,6 +31,7 @@ import {
 } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useQueryPDModes, { transportLabel } from '../hooks/use-query-pd-modes';
+import { isBackendDefinitionMissing } from '../utils/backend-engine';
 import { shouldSkipModelEvaluation } from '../utils/model-evaluation';
 import { pdBackendVersionWarning } from '../utils/pd-cache-services';
 import { membershipUpdateNotice } from '../utils/pd-membership';
@@ -498,9 +498,9 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   const toggleSession = useRef(0);
   // Wait for the family before checking a saved recipe. Loading the catalog
   // is not a user switch to a different engine.
-  const awaitingDefinitions =
-    !flatBackendOptions.length &&
-    engineBackends.some((name) => name && !PD_ELIGIBLE_BACKENDS.includes(name));
+  const awaitingDefinitions = engineBackends.some((name) =>
+    isBackendDefinitionMissing(name, flatBackendOptions)
+  );
   const resolutionInputs = useRef({
     backendKey: awaitingDefinitions ? undefined : backendKey,
     clusterId
@@ -1203,7 +1203,11 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
         : undefined;
     const options = currentBackends.map((engineBackend) =>
       buildOptions(
-        engineBackend,
+        // A cached catalog can arrive before the backend definitions. Defer
+        // only the unknown engine's match, keeping vendor and sibling checks.
+        isBackendDefinitionMissing(engineBackend, flatBackendOptions)
+          ? undefined
+          : engineBackend,
         skipRuntimeCheck
           ? undefined
           : usePartition

@@ -84,6 +84,7 @@ mock.module('@gpustack/core-ui/yaml-editor', {
   namedExports: {
     preloadYamlEditor: () => {},
     YamlEditor: forwardRef((props: any, ref: any) => {
+      if (!yamlEditorValue) yamlEditorValue = props.value;
       yamlEditorValidateMessage = props.validateMessage || '';
       useImperativeHandle(ref, () => ({
         getValue: () => yamlEditorValue,
@@ -145,6 +146,7 @@ after(() => dom.window.close());
 
 const { createRoot } = await import('react-dom/client');
 const { default: AddModal } = await import('../components/add-modal.tsx');
+const { yamlTemplate } = await import('../config/index.ts');
 
 function resetState() {
   capturedFormProps = undefined;
@@ -596,9 +598,17 @@ test('a family selected before naming a backend survives Form and YAML changes',
       })
     );
   });
+  formDraft = { backend_name: '-custom', backend_family: null };
+  await act(async () => clickButton('[data-tab-btn="yaml"]'));
+  assert.equal(yamlEditorValue, yamlTemplate);
+  await act(async () => clickButton('[data-tab-btn="form"]'));
   formDraft = { backend_name: '-custom', backend_family: 'vLLM' };
   await act(async () => clickButton('[data-tab-btn="yaml"]'));
   assert.equal((jsYaml.load(yamlEditorValue) as any)?.backend_family, 'vLLM');
+  await act(async () => clickButton('[data-tab-btn="form"]'));
+  formDraft.backend_family = null;
+  await act(async () => clickButton('[data-tab-btn="yaml"]'));
+  assert.equal(yamlEditorValue, yamlTemplate);
 
   for (const family of ['SGLang', null]) {
     yamlEditorValue = jsYaml.dump({
@@ -612,7 +622,9 @@ test('a family selected before naming a backend survives Form and YAML changes',
     formDraft = formSetFieldsCalls.at(-1);
     assert.equal(formDraft.backend_family, family);
     await act(async () => clickButton('[data-tab-btn="yaml"]'));
-    assert.equal((jsYaml.load(yamlEditorValue) as any).backend_family, family);
+    const roundTrip = jsYaml.load(yamlEditorValue) as any;
+    assert.equal(roundTrip.backend_family, family);
+    assert.equal(roundTrip.version_configs.v1.image_name, 'img:v1');
   }
 });
 

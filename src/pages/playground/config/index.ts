@@ -48,45 +48,34 @@ export const formatMessageParams = (messageList: any[]) => {
 };
 
 /**
- * Strips inline `<think>...</think>` (including unclosed `<think>...` or orphan
- * leading `...</think>`) blocks from historical assistant message content so
- * prior reasoning is never re-injected into subsequent API requests or View Code.
+ * Strips leading `<think>...</think>` (including leading unclosed `<think>...`)
+ * blocks from historical assistant message content so prior reasoning is never
+ * re-injected into subsequent API requests or View Code, without disturbing
+ * literal `<think>` / `</think>` mentions inside normal response prose.
  */
 export const stripAssistantReasoning = (content: string): string => {
   if (!content) return '';
-  if (!content.includes('<think>') && !content.includes('</think>')) {
+  if (!content.includes('<think>')) {
     return content;
   }
 
-  let cursor = 0;
-  let collecting = false;
-  let visible = '';
+  let remaining = content;
+  let stripped = false;
 
-  while (cursor < content.length) {
-    const startIndex = content.indexOf('<think>', cursor);
-    const endIndex = content.indexOf('</think>', cursor);
-
-    if (!collecting) {
-      if (endIndex !== -1 && (startIndex === -1 || endIndex < startIndex)) {
-        visible = '';
-        cursor = endIndex + 8;
-      } else if (startIndex !== -1) {
-        visible += content.slice(cursor, startIndex);
-        collecting = true;
-        cursor = startIndex + 7;
-      } else {
-        visible += content.slice(cursor);
-        break;
-      }
-    } else if (endIndex !== -1) {
-      collecting = false;
-      cursor = endIndex + 8;
-    } else {
+  while (true) {
+    const trimmedLeft = remaining.trimStart();
+    if (!trimmedLeft.startsWith('<think>')) {
       break;
     }
+    stripped = true;
+    const endIndex = trimmedLeft.indexOf('</think>', 7);
+    if (endIndex === -1) {
+      return '';
+    }
+    remaining = trimmedLeft.slice(endIndex + 8);
   }
 
-  return visible.trimStart();
+  return stripped ? remaining.trimStart() : content;
 };
 
 const sanitizeToolCallsForRequest = (toolCalls: ToolCallItem[]) =>
@@ -107,7 +96,9 @@ export const generateMessagesByListContent = (
   return messageList.map((item: MessageItem) => {
     const normalizedContent =
       item.role === Roles.Assistant
-        ? stripAssistantReasoning(item.content || '')
+        ? item.reasoning_content
+          ? item.content || ''
+          : stripAssistantReasoning(item.content || '')
         : item.content;
 
     // image

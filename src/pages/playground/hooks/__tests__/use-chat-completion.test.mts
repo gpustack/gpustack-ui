@@ -557,6 +557,85 @@ test('retrying a failed custom tool continuation preserves initial turn usage wi
   });
 });
 
+test('idle stop preserves pending turn usage and switching models resets accumulated turn usage', async () => {
+  await withChatHook(async ({ getCurrent, setNextFetch }) => {
+    let callNum = 0;
+
+    setNextFetch(async () => {
+      callNum += 1;
+      if (callNum === 1) {
+        return sseResponse(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode(
+                  'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_m1","type":"function","function":{"name":"lookup_order","arguments":"{\\"order_id\\":\\"A1\\"}"}}]}}]}\n\n'
+                )
+              );
+              controller.enqueue(
+                encoder.encode(
+                  'data: {"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":30,"total_tokens":130}}\n\n'
+                )
+              );
+              controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+              controller.close();
+            }
+          })
+        );
+      }
+      return sseResponse(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                'data: {"choices":[{"delta":{"content":"Done."}}]}\n\n'
+              )
+            );
+            controller.enqueue(
+              encoder.encode(
+                'data: {"choices":[],"usage":{"prompt_tokens":80,"completion_tokens":20,"total_tokens":100}}\n\n'
+              )
+            );
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          }
+        })
+      );
+    });
+
+    await act(async () => {
+      await getCurrent().submitMessage({
+        current: { role: 'user', content: 'Check order A1' },
+        parameters: { model: 'model-a' },
+        builtinToolNames: new Set()
+      });
+    });
+
+    // Calling stop while idle (e.g. during metadata refresh) must NOT drop paused turn usage
+    await act(async () => {
+      getCurrent().handleStopConversation();
+    });
+    assert.equal(getCurrent().tokenResult?.total_tokens, 130);
+
+    // Switching to a different model before submitting tool output must NOT sum model-a + model-b tokens
+    await act(async () => {
+      await getCurrent().submitToolOutputs({
+        outputs: [
+          {
+            tool_call_id: 'call_m1',
+            name: 'lookup_order',
+            content: '{"status":"OK"}'
+          }
+        ],
+        parameters: { model: 'model-b' },
+        builtinToolNames: new Set()
+      });
+    });
+
+    assert.equal(getCurrent().tokenResult?.total_tokens, 100);
+  });
+});
+
 test('built-in calculator auto-executes when present in builtinToolNames and accumulates usage (#7357, #7359)', async () => {
   await withChatHook(async ({ getCurrent, setNextFetch }) => {
     let callNum = 0;

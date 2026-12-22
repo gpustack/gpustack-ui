@@ -68,13 +68,45 @@ test('evaluateMathExpression handles large integers accurately, normalizes Unico
   assert.equal(evaluateMathExpression('1234567890123 + 1'), 1234567890124);
   assert.equal(evaluateMathExpression('sqrt(2^60)'), 1073741824);
 
+  // Negative decimals must return JS numbers, not strings
+  assert.strictEqual(evaluateMathExpression('-0.5'), -0.5);
+  assert.strictEqual(evaluateMathExpression('0.5 - 1'), -0.5);
+  assert.strictEqual(evaluateMathExpression('-1 / 4'), -0.25);
+
+  // Large exact values combined with floats or transcendental functions work smoothly
+  assert.equal(evaluateMathExpression('log10(1e18)'), 18);
+  assert.equal(evaluateMathExpression('6.022e23 / 7'), 6.022e23 / 7);
+  assert.equal(evaluateMathExpression('sqrt(1e17)'), Math.sqrt(1e17));
+  assert.equal(evaluateMathExpression('1e20 / 3'), 1e20 / 3);
+  assert.equal(evaluateMathExpression('max(2^60, pi)'), 2 ** 60);
+
+  // Tight bit-length estimation & high-power / high-scale decimal handling
+  assert.equal(evaluateMathExpression('2^513'), (2n ** 513n).toString());
+  assert.equal(evaluateMathExpression('2^1000'), (2n ** 1000n).toString());
+  assert.equal(evaluateMathExpression('10^300'), (10n ** 300n).toString());
+  assert.equal(typeof evaluateMathExpression('1.1^100'), 'number');
+  assert.equal(typeof evaluateMathExpression('1 / 2^512'), 'number');
+  assert.ok(String(evaluateMathExpression('1 / 2^512')).length < 30);
+
+  // Small non-terminating rational with >1000-bit denominator preserves non-zero float
+  const tinyRatio = evaluateMathExpression('1 / (3 * 1e300 * 2^20)');
+  assert.equal(typeof tinyRatio, 'number');
+  assert.ok(typeof tinyRatio === 'number' && tinyRatio > 0);
+
   // Unicode & fullwidth mathematical symbols (#7359)
   assert.equal(evaluateMathExpression('(125 + 35) × 6'), 960);
   assert.equal(evaluateMathExpression('18 ÷ 3'), 6);
   assert.equal(evaluateMathExpression('18 − 3'), 15);
   assert.equal(evaluateMathExpression('18 – 3'), 15);
-  assert.equal(evaluateMathExpression('（125 ＋ 35）＊ 6'), 960);
+  assert.equal(evaluateMathExpression('（１２５ ＋ ３５）× ６'), 960);
+  assert.equal(evaluateMathExpression('１２．５ ＋ ０．５'), 13);
   assert.equal(evaluateMathExpression('round(π * 100) / 100'), 3.14);
+  assert.throws(
+    () => evaluateMathExpression('ππ'),
+    /Unexpected trailing tokens/
+  );
+  // Must not use NFKC (3² must not silently become 32)
+  assert.throws(() => evaluateMathExpression('3²'), /Unexpected character/);
 
   // Prototype-chain identifiers & deep nesting DoS must be safely rejected
   assert.throws(
@@ -91,12 +123,8 @@ test('evaluateMathExpression handles large integers accurately, normalizes Unico
     /nesting is too deep/i
   );
 
-  // Explicit precision/overflow errors instead of silent wrong results
+  // Explicit overflow errors instead of silent wrong results
   assert.throws(() => evaluateMathExpression('9 ^ 9 ^ 9'), /precision|finite/i);
-  assert.throws(
-    () => evaluateMathExpression('sin(9007199254740993)'),
-    /precision/i
-  );
 
   // Built-in calculator JSON output emits unrounded RFC 8259 numbers
   const bigCalc = executeBuiltinTool(
@@ -439,6 +467,33 @@ test('parseCustomToolJson validates OpenAI format, shorthand format, and rejects
     assert.equal(withStrictFalse.definition.function.strict, false);
   }
 
+  const withStrictNull = parseCustomToolJson(
+    JSON.stringify({
+      name: 'lookup_order',
+      strict: null,
+      parameters: {
+        type: 'object',
+        properties: { any_payload: true },
+        required: []
+      }
+    })
+  );
+  assert.equal(withStrictNull.ok, true);
+  if (withStrictNull.ok) {
+    assert.equal('strict' in withStrictNull.definition.function, false);
+  }
+
+  const overflowDefault = parseCustomToolJson(
+    '{"name":"lookup_order","parameters":{"type":"object","properties":{"n":{"type":"number","default":1e400}}}}'
+  );
+  assert.equal(overflowDefault.ok, false);
+  if (!overflowDefault.ok) {
+    assert.equal(
+      overflowDefault.errorKey,
+      'playground.tools.error.schemaMustBeNumber'
+    );
+  }
+
   const badStrict = parseCustomToolJson(
     JSON.stringify({
       name: 'lookup_order',
@@ -478,6 +533,38 @@ test('isBuiltinToolSchemaCompatible and getActiveBuiltinToolNames separate built
   };
   assert.equal(
     isBuiltinToolSchemaCompatible('calculator', customCalcDef),
+    false
+  );
+
+  // Optional expression/location (missing from required) must not be classified as built-in
+  const optionalCalcDef = {
+    type: 'function' as const,
+    function: {
+      name: 'calculator',
+      parameters: {
+        type: 'object',
+        properties: { expression: { type: 'string' } },
+        required: []
+      }
+    }
+  };
+  assert.equal(
+    isBuiltinToolSchemaCompatible('calculator', optionalCalcDef),
+    false
+  );
+
+  const optionalWeatherDef = {
+    type: 'function' as const,
+    function: {
+      name: 'get_weather',
+      parameters: {
+        type: 'object',
+        properties: { location: { type: 'string' } }
+      }
+    }
+  };
+  assert.equal(
+    isBuiltinToolSchemaCompatible('get_weather', optionalWeatherDef),
     false
   );
 

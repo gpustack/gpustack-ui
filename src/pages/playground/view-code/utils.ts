@@ -31,6 +31,7 @@ export const formatCurlArgs = (
 
 const toPyLiteral = (val: any, indent = 2, level = 0): string => {
   if (val === null) return 'None';
+  if (typeof val === 'number' && !Number.isFinite(val)) return 'None';
   if (typeof val === 'boolean') return val ? 'True' : 'False';
   if (typeof val === 'string') return JSON.stringify(val);
   if (Array.isArray(val)) {

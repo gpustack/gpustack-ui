@@ -312,6 +312,39 @@ export default {
     '"{name}" という名前のツールは既に存在します。',
   'playground.tools.error.invalidParameters':
     '関数の "parameters" は JSON Schema オブジェクトである必要があります。',
+  'playground.tools.error.invalidDescription':
+    '関数の "description" は文字列である必要があります。',
+  'playground.tools.error.invalidStrict':
+    '関数の "strict" は真偽値である必要があります。',
+  'playground.tools.error.schemaMustBeObject':
+    '{field} はオブジェクトである必要があります。',
+  'playground.tools.error.schemaMustBeObjectType':
+    '{field} は "object" である必要があります。',
+  'playground.tools.error.schemaInvalidType':
+    '{field} は有効な JSON Schema 型（string、number、integer、boolean、object、array、null）またはそれらの配列である必要があります。',
+  'playground.tools.error.schemaMustBeString':
+    '{field} は文字列である必要があります。',
+  'playground.tools.error.schemaMustBeBoolean':
+    '{field} は真偽値である必要があります。',
+  'playground.tools.error.schemaMustBeNumber':
+    '{field} は数値である必要があります。',
+  'playground.tools.error.schemaMustBePositiveNumber':
+    '{field} は正の数値である必要があります。',
+  'playground.tools.error.schemaMustBeNonNegativeInteger':
+    '{field} は 0 以上の整数である必要があります。',
+  'playground.tools.error.schemaMustBeStringArray':
+    '{field} は文字列の配列である必要があります。',
+  'playground.tools.error.schemaMustBeNonEmptyArray':
+    '{field} は空でない配列である必要があります。',
+  'playground.tools.error.schemaMustBeSchemaArray':
+    '{field} は空でないスキーマオブジェクトの配列である必要があります。',
+  'playground.tools.error.schemaInvalidItems':
+    '{field} はスキーマオブジェクトまたはスキーマオブジェクトの配列である必要があります。',
+  'playground.tools.error.schemaInvalidAdditionalProperties':
+    '{field} は真偽値またはスキーマオブジェクトである必要があります。',
+  'playground.tools.error.schemaTooDeep': '{field} のネストが深すぎます。',
+  'playground.tools.error.emptyMockOutput':
+    'モックツール出力は空にできません。',
   'playground.tools.status.calling': '呼び出し中...',
   'playground.tools.status.completed': '完了',
   'playground.tools.status.error': 'エラー',

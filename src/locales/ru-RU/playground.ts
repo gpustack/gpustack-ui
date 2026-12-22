@@ -308,6 +308,37 @@ export default {
     'Инструмент с именем "{name}" уже существует.',
   'playground.tools.error.invalidParameters':
     'Поле "parameters" должно быть объектом JSON Schema.',
+  'playground.tools.error.invalidDescription':
+    'Поле "description" должно быть строкой.',
+  'playground.tools.error.invalidStrict':
+    'Поле "strict" должно быть логическим значением.',
+  'playground.tools.error.schemaMustBeObject': '{field} должно быть объектом.',
+  'playground.tools.error.schemaMustBeObjectType':
+    '{field} должно быть равно "object".',
+  'playground.tools.error.schemaInvalidType':
+    '{field} должно быть допустимым типом JSON Schema (string, number, integer, boolean, object, array, null) или массивом таких типов.',
+  'playground.tools.error.schemaMustBeString': '{field} должно быть строкой.',
+  'playground.tools.error.schemaMustBeBoolean':
+    '{field} должно быть логическим значением.',
+  'playground.tools.error.schemaMustBeNumber': '{field} должно быть числом.',
+  'playground.tools.error.schemaMustBePositiveNumber':
+    '{field} должно быть положительным числом.',
+  'playground.tools.error.schemaMustBeNonNegativeInteger':
+    '{field} должно быть неотрицательным целым числом.',
+  'playground.tools.error.schemaMustBeStringArray':
+    '{field} должно быть массивом строк.',
+  'playground.tools.error.schemaMustBeNonEmptyArray':
+    '{field} должно быть непустым массивом.',
+  'playground.tools.error.schemaMustBeSchemaArray':
+    '{field} должно быть непустым массивом объектов схемы.',
+  'playground.tools.error.schemaInvalidItems':
+    '{field} должно быть объектом схемы или массивом объектов схемы.',
+  'playground.tools.error.schemaInvalidAdditionalProperties':
+    '{field} должно быть логическим значением или объектом схемы.',
+  'playground.tools.error.schemaTooDeep':
+    '{field} превышает максимальную глубину вложенности.',
+  'playground.tools.error.emptyMockOutput':
+    'Мок-результат инструмента не может быть пустым.',
   'playground.tools.status.calling': 'Вызов...',
   'playground.tools.status.completed': 'Готово',
   'playground.tools.status.error': 'Ошибка',

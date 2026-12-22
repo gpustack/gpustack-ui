@@ -30,6 +30,7 @@ export interface ToolFunctionDefinition {
   name: string;
   description?: string;
   parameters?: Record<string, any>;
+  strict?: boolean;
 }
 
 export interface ChatToolDefinition {
@@ -42,6 +43,8 @@ export interface PlaygroundToolItem {
   name: string;
   description?: string;
   definition: ChatToolDefinition;
+  /** True only when created/maintained from a built-in example with compatible schema. */
+  isBuiltin?: boolean;
 }
 
 export interface ToolCallItem {
@@ -51,10 +54,14 @@ export interface ToolCallItem {
     name: string;
     arguments: string;
   };
+  /** Internal UI snapshot indicating whether this call was dispatched as a built-in tool; stripped before API serialization. */
+  isBuiltin?: boolean;
 }
 
 export interface MessageItem {
   content: string;
+  /** Internal UI reasoning text kept separate from content; stripped before API serialization. */
+  reasoning_content?: string;
   imgs?: { uid: string | number; dataUrl: string }[];
   audio?: AudioData[];
   role: string;

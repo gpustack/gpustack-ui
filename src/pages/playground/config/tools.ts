@@ -147,15 +147,30 @@ const JSON_SCHEMA_NODE_DEF = {
         }
       ]
     },
-    description: { type: 'string' },
     title: { type: 'string' },
+    description: { type: 'string' },
+    pattern: { type: 'string' },
+    format: { type: 'string' },
+    $ref: { type: 'string' },
+    uniqueItems: { type: 'boolean' },
+    minimum: { type: 'number' },
+    maximum: { type: 'number' },
+    exclusiveMinimum: { oneOf: [{ type: 'number' }, { type: 'boolean' }] },
+    exclusiveMaximum: { oneOf: [{ type: 'number' }, { type: 'boolean' }] },
+    multipleOf: { type: 'number', exclusiveMinimum: 0 },
+    minLength: { type: 'integer', minimum: 0 },
+    maxLength: { type: 'integer', minimum: 0 },
+    minItems: { type: 'integer', minimum: 0 },
+    maxItems: { type: 'integer', minimum: 0 },
+    minProperties: { type: 'integer', minimum: 0 },
+    maxProperties: { type: 'integer', minimum: 0 },
     properties: {
       type: 'object',
-      additionalProperties: { $ref: '#/$defs/jsonSchema' }
+      additionalProperties: { $ref: '#/$defs/subSchema' }
     },
     required: {
       type: 'array',
-      items: { type: 'string' }
+      items: { type: 'string', minLength: 1 }
     },
     enum: {
       type: 'array',
@@ -163,29 +178,45 @@ const JSON_SCHEMA_NODE_DEF = {
     },
     items: {
       oneOf: [
-        { $ref: '#/$defs/jsonSchema' },
-        { type: 'array', items: { $ref: '#/$defs/jsonSchema' } }
+        { $ref: '#/$defs/subSchema' },
+        { type: 'array', items: { $ref: '#/$defs/subSchema' } }
       ]
     },
-    additionalProperties: {
-      oneOf: [{ type: 'boolean' }, { $ref: '#/$defs/jsonSchema' }]
-    },
+    additionalProperties: { $ref: '#/$defs/subSchema' },
     anyOf: {
       type: 'array',
       minItems: 1,
-      items: { $ref: '#/$defs/jsonSchema' }
+      items: { $ref: '#/$defs/subSchema' }
     },
     oneOf: {
       type: 'array',
       minItems: 1,
-      items: { $ref: '#/$defs/jsonSchema' }
+      items: { $ref: '#/$defs/subSchema' }
     },
     allOf: {
       type: 'array',
       minItems: 1,
-      items: { $ref: '#/$defs/jsonSchema' }
+      items: { $ref: '#/$defs/subSchema' }
     },
-    not: { $ref: '#/$defs/jsonSchema' }
+    not: { $ref: '#/$defs/subSchema' },
+    $defs: {
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/subSchema' }
+    },
+    definitions: {
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/subSchema' }
+    }
+  }
+};
+
+const ROOT_PARAMETERS_SCHEMA_DEF = {
+  ...JSON_SCHEMA_NODE_DEF,
+  properties: {
+    ...JSON_SCHEMA_NODE_DEF.properties,
+    type: {
+      const: 'object'
+    }
   }
 };
 
@@ -195,7 +226,11 @@ export const CUSTOM_TOOL_JSON_SCHEMA = {
   description:
     'OpenAI function tool definition ({ type: "function", function: { name, description, parameters, strict } }) or shorthand ({ name, description, parameters, strict }).',
   $defs: {
-    jsonSchema: JSON_SCHEMA_NODE_DEF
+    jsonSchema: JSON_SCHEMA_NODE_DEF,
+    subSchema: {
+      oneOf: [{ type: 'boolean' }, { $ref: '#/$defs/jsonSchema' }]
+    },
+    rootParametersSchema: ROOT_PARAMETERS_SCHEMA_DEF
   },
   properties: {
     type: {
@@ -217,11 +252,11 @@ export const CUSTOM_TOOL_JSON_SCHEMA = {
           description: 'Clear description of what the function does.'
         },
         parameters: {
-          $ref: '#/$defs/jsonSchema',
+          $ref: '#/$defs/rootParametersSchema',
           description: 'JSON Schema object describing function arguments.'
         },
         strict: {
-          type: 'boolean',
+          type: ['boolean', 'null'],
           description:
             'Whether to enable strict schema adherence when generating function arguments.'
         }
@@ -235,10 +270,10 @@ export const CUSTOM_TOOL_JSON_SCHEMA = {
       type: 'string'
     },
     parameters: {
-      $ref: '#/$defs/jsonSchema'
+      $ref: '#/$defs/rootParametersSchema'
     },
     strict: {
-      type: 'boolean'
+      type: ['boolean', 'null']
     }
   }
 };
@@ -274,6 +309,10 @@ export const validateJsonSchema = (
       errorKey: 'playground.tools.error.schemaTooDeep',
       errorParams: { field: path }
     };
+  }
+
+  if (!isRoot && typeof schema === 'boolean') {
+    return null;
   }
 
   if (!isPlainObject(schema)) {
@@ -462,7 +501,10 @@ export const validateJsonSchema = (
         );
         if (err) return err;
       }
-    } else if (isPlainObject(schema.items)) {
+    } else if (
+      typeof schema.items === 'boolean' ||
+      isPlainObject(schema.items)
+    ) {
       const err = validateJsonSchema(
         schema.items,
         `${path}.items`,
@@ -552,6 +594,35 @@ export type ParseCustomToolResult =
       errorParams?: Record<string, string>;
     };
 
+const findNonFiniteNumberPath = (
+  value: unknown,
+  path: string,
+  depth = 0
+): string | null => {
+  if (depth > MAX_SCHEMA_DEPTH) return null;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? null : path;
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      const found = findNonFiniteNumberPath(
+        value[i],
+        `${path}[${i}]`,
+        depth + 1
+      );
+      if (found) return found;
+    }
+    return null;
+  }
+  if (isPlainObject(value)) {
+    for (const [k, v] of Object.entries(value)) {
+      const found = findNonFiniteNumberPath(v, `${path}.${k}`, depth + 1);
+      if (found) return found;
+    }
+  }
+  return null;
+};
+
 export const parseCustomToolJson = (
   raw: string,
   existingNames?: Set<string>
@@ -614,7 +685,11 @@ export const parseCustomToolJson = (
     };
   }
 
-  if (fnObj.strict !== undefined && typeof fnObj.strict !== 'boolean') {
+  if (
+    fnObj.strict !== undefined &&
+    fnObj.strict !== null &&
+    typeof fnObj.strict !== 'boolean'
+  ) {
     return {
       ok: false,
       errorKey: 'playground.tools.error.invalidStrict'
@@ -638,6 +713,17 @@ export const parseCustomToolJson = (
         ok: false,
         errorKey: schemaError.errorKey,
         errorParams: schemaError.errorParams
+      };
+    }
+    const nonFinitePath = findNonFiniteNumberPath(
+      fnObj.parameters,
+      'parameters'
+    );
+    if (nonFinitePath) {
+      return {
+        ok: false,
+        errorKey: 'playground.tools.error.schemaMustBeNumber',
+        errorParams: { field: nonFinitePath }
       };
     }
   }
@@ -694,12 +780,14 @@ export const isBuiltinToolSchemaCompatible = (
   if (builtinKey === 'calculator') {
     return (
       isStringSchema(props.expression) &&
+      required.includes('expression') &&
       required.every((key) => key === 'expression')
     );
   }
   if (builtinKey === 'get_weather') {
     return (
       isStringSchema(props.location) &&
+      required.includes('location') &&
       required.every((key) => key === 'location' || key === 'unit')
     );
   }

@@ -107,8 +107,19 @@ test('generateMessagesByListContent strips assistant reasoning_content, inline <
     {
       uid: 6,
       role: Roles.Assistant,
-      content: '<think>Final verification</think>\n\nOrder A6741 is shipped.',
+      content: '<think>Final verification</think>\n\nOrder A6741 is shipped.'
+    },
+    {
+      uid: 7,
+      role: Roles.Assistant,
+      content:
+        'Use `<think>` tags like <think>this</think> and </think> in prompts.',
       reasoning_content: 'Structured reasoning'
+    },
+    {
+      uid: 8,
+      role: Roles.Assistant,
+      content: 'Use `<think>` tags like <think>this</think> in prompts.'
     }
   ]);
 
@@ -152,6 +163,15 @@ test('generateMessagesByListContent strips assistant reasoning_content, inline <
     {
       role: 'assistant',
       content: 'Order A6741 is shipped.'
+    },
+    {
+      role: 'assistant',
+      content:
+        'Use `<think>` tags like <think>this</think> and </think> in prompts.'
+    },
+    {
+      role: 'assistant',
+      content: 'Use `<think>` tags like <think>this</think> in prompts.'
     }
   ]);
 });

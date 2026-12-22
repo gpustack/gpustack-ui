@@ -47,8 +47,10 @@ export default function useChatCompletion(
   const contentRef = useRef<string>('');
   const reasonContentRef = useRef<string>('');
   const toolCallsRef = useRef<ToolCallItem[]>([]);
+  const inFlightRef = useRef<boolean>(false);
   const pendingTurnUsageRef = useRef<{
     assistantUid: number;
+    model?: string;
     usage: Record<string, any>;
   } | null>(null);
   const messageListLengthCache = useRef<number>(0);
@@ -88,9 +90,11 @@ export default function useChatCompletion(
 
   const handleStopConversation = () => {
     controllerRef.current?.abort?.('stop');
-    pendingTurnUsageRef.current = null;
+    if (inFlightRef.current) {
+      pendingTurnUsageRef.current = null;
+      setTokenResult(null);
+    }
     setLoading(false);
-    setTokenResult(null);
   };
 
   const resetPerRequestCache = () => {
@@ -324,7 +328,7 @@ export default function useChatCompletion(
       // Pause here if any tool call requires manual mock output from the user.
       if (hasPendingCustomTool) {
         pendingTurnUsageRef.current = accumulatedUsage
-          ? { assistantUid, usage: accumulatedUsage }
+          ? { assistantUid, model: parameters?.model, usage: accumulatedUsage }
           : null;
         return { receivedAnyAssistantChunk, hadError: false };
       }
@@ -358,6 +362,7 @@ export default function useChatCompletion(
     const signal = controllerRef.current.signal;
 
     try {
+      inFlightRef.current = true;
       setLoading(true);
       pendingTurnUsageRef.current = null;
       setTokenResult(null);
@@ -392,6 +397,7 @@ export default function useChatCompletion(
         );
       }
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   };
@@ -414,11 +420,13 @@ export default function useChatCompletion(
     const pendingTurn = getPendingToolCalls(previousMessages);
     const initialUsage =
       pendingTurn &&
-      pendingTurnUsageRef.current?.assistantUid === pendingTurn.assistantUid
+      pendingTurnUsageRef.current?.assistantUid === pendingTurn.assistantUid &&
+      pendingTurnUsageRef.current?.model === parameters?.model
         ? pendingTurnUsageRef.current.usage
         : null;
 
     try {
+      inFlightRef.current = true;
       setLoading(true);
       setTokenResult(initialUsage);
 
@@ -460,6 +468,7 @@ export default function useChatCompletion(
         );
       }
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   };

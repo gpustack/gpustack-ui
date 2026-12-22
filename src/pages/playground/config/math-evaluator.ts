@@ -1,7 +1,8 @@
 // ============================================================================
 // Safe Recursive-Descent Math Expression Evaluator (no eval / new Function)
-// Uses exact BigInt rational arithmetic when possible and guards against
-// silent floating-point precision loss or runaway exponentiation.
+// Uses exact BigInt rational arithmetic when representable within bounds and
+// falls back cleanly to IEEE-754 floating-point for transcendental/large-scale
+// computations while guarding against DoS and non-finite results.
 // ============================================================================
 
 type MathToken =
@@ -31,12 +32,16 @@ export interface MathEvaluationResult {
   jsonLiteral: string;
 }
 
+class ExactMagnitudeOverflowError extends Error {}
+
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const MAX_EXACT_BITS = 1024;
 const MAX_EXACT_MAGNITUDE = 1n << BigInt(MAX_EXACT_BITS);
-const MAX_LITERAL_EXPONENT = 300;
+const MAX_LITERAL_EXPONENT = 308;
 const MAX_POWER_EXPONENT = 1024n;
 const MAX_EXPR_DEPTH = 64;
+const MAX_EXACT_DECIMAL_SCALE = 20;
+const MAX_EXACT_DECIMAL_CHARS = 32;
 
 const UNICODE_SYMBOL_MAP = new Map<string, string>([
   // Multiplication
@@ -64,15 +69,22 @@ const UNICODE_SYMBOL_MAP = new Map<string, string>([
   ['\uff3e', '^'], // ＾
   ['\uff08', '('], // （
   ['\uff09', ')'], // ）
-  ['\uff0c', ','] // ，
+  ['\uff0c', ','], // ，
+  ['\uff0e', '.'] // ．
 ]);
 
 export const normalizeMathExpression = (input: string): string => {
   let out = '';
   for (let i = 0; i < input.length; i += 1) {
     const ch = input[i];
+    const code = ch.charCodeAt(0);
+    // Fullwidth digits ０-９ (U+FF10..U+FF19) -> ASCII 0-9 without using NFKC
+    if (code >= 0xff10 && code <= 0xff19) {
+      out += String.fromCharCode(code - 0xff10 + 48);
+      continue;
+    }
     if (ch === '\u03c0') {
-      out += 'pi';
+      out += ' pi ';
       continue;
     }
     out += UNICODE_SYMBOL_MAP.get(ch) ?? ch;
@@ -86,6 +98,14 @@ const bitLengthBigInt = (n: bigint): number => {
   const abs = absBigInt(n);
   if (abs === 0n) return 0;
   return abs.toString(2).length;
+};
+
+const log2BigIntApprox = (n: bigint): number => {
+  const abs = absBigInt(n);
+  if (abs <= 1n) return 0;
+  const bits = bitLengthBigInt(abs);
+  if (bits <= 53) return Math.log2(Number(abs));
+  return Math.log2(Number(abs >> BigInt(bits - 53))) + (bits - 53);
 };
 
 const gcdBigInt = (a: bigint, b: bigint): bigint => {
@@ -116,7 +136,9 @@ const makeExact = (num: bigint, den = 1n): ExactValue => {
   n /= g;
   d /= g;
   if (absBigInt(n) >= MAX_EXACT_MAGNITUDE || d >= MAX_EXACT_MAGNITUDE) {
-    throw new Error('Result exceeds supported numerical precision');
+    throw new ExactMagnitudeOverflowError(
+      'Result exceeds supported numerical precision'
+    );
   }
   return { kind: 'exact', num: n, den: d };
 };
@@ -127,6 +149,50 @@ const makeFloat = (value: number): FloatValue => {
   }
   return { kind: 'float', value };
 };
+
+const exactToFloat = (a: ExactValue): number => {
+  if (a.num === 0n) return 0;
+  const sign = a.num < 0n ? -1 : 1;
+  const absNum = absBigInt(a.num);
+  const numBits = bitLengthBigInt(absNum);
+  const denBits = bitLengthBigInt(a.den);
+
+  if (numBits < 1000 && denBits < 1000) {
+    const val = (sign * Number(absNum)) / Number(a.den);
+    if (!Number.isFinite(val)) {
+      throw new Error('Result is not a finite number');
+    }
+    return val;
+  }
+
+  // Ratio-preserving scaling so small ratios (e.g. 1 / (3 * 2^1005)) never
+  // silently underflow their numerator to 0 before conversion.
+  const shift = denBits - numBits + 56;
+  const quotient =
+    shift >= 0
+      ? (absNum << BigInt(shift)) / a.den
+      : absNum / (a.den << BigInt(-shift));
+
+  let val = sign * Number(quotient);
+  let remaining = -shift;
+  while (remaining > 1022) {
+    val *= 2 ** 1022;
+    remaining -= 1022;
+  }
+  while (remaining < -1022) {
+    val *= 2 ** -1022;
+    remaining += 1022;
+  }
+  val *= 2 ** remaining;
+
+  if (!Number.isFinite(val)) {
+    throw new Error('Result is not a finite number');
+  }
+  return val;
+};
+
+const toFloat = (v: MathValue): number =>
+  v.kind === 'float' ? v.value : exactToFloat(v);
 
 const parseDecimalLiteralToExact = (raw: string): ExactValue => {
   const match = raw.match(/^([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$/);
@@ -140,7 +206,9 @@ const parseDecimalLiteralToExact = (raw: string): ExactValue => {
   }
   const expPart = match[3] ? Number.parseInt(match[3], 10) : 0;
   if (!Number.isFinite(expPart) || Math.abs(expPart) > MAX_LITERAL_EXPONENT) {
-    throw new Error('Number exceeds supported numerical precision');
+    throw new ExactMagnitudeOverflowError(
+      'Number exceeds supported numerical precision'
+    );
   }
 
   const digits = `${intPart}${fracPart}`.replace(/^0+/, '') || '0';
@@ -150,7 +218,9 @@ const parseDecimalLiteralToExact = (raw: string): ExactValue => {
 
   const scale = expPart - fracPart.length;
   if (Math.abs(scale) > MAX_LITERAL_EXPONENT) {
-    throw new Error('Number exceeds supported numerical precision');
+    throw new ExactMagnitudeOverflowError(
+      'Number exceeds supported numerical precision'
+    );
   }
 
   const mantissa = BigInt(digits);
@@ -158,6 +228,17 @@ const parseDecimalLiteralToExact = (raw: string): ExactValue => {
     return makeExact(mantissa * 10n ** BigInt(scale), 1n);
   }
   return makeExact(mantissa, 10n ** BigInt(-scale));
+};
+
+const parseNumericToken = (raw: string): MathValue => {
+  try {
+    return parseDecimalLiteralToExact(raw);
+  } catch (err) {
+    if (err instanceof ExactMagnitudeOverflowError) {
+      return makeFloat(Number(raw));
+    }
+    throw err;
+  }
 };
 
 const exactAdd = (a: ExactValue, b: ExactValue): ExactValue =>
@@ -233,6 +314,20 @@ const exactSqrtBigInt = (n: bigint): bigint | null => {
   return x * x === n ? x : null;
 };
 
+const tryExactOrFloat = (
+  exactOp: () => ExactValue,
+  floatOp: () => number
+): MathValue => {
+  try {
+    return exactOp();
+  } catch (err) {
+    if (err instanceof ExactMagnitudeOverflowError) {
+      return makeFloat(floatOp());
+    }
+    throw err;
+  }
+};
+
 const exactPow = (base: ExactValue, expInt: bigint): ExactValue => {
   if (expInt === 0n) {
     return { kind: 'exact', num: 1n, den: 1n };
@@ -250,15 +345,19 @@ const exactPow = (base: ExactValue, expInt: bigint): ExactValue => {
 
   const absExp = absBigInt(expInt);
   if (absExp > MAX_POWER_EXPONENT) {
-    throw new Error('Result exceeds supported numerical precision');
+    throw new ExactMagnitudeOverflowError(
+      'Result exceeds supported numerical precision'
+    );
   }
 
-  const maxOperandBits = Math.max(
-    bitLengthBigInt(base.num),
-    bitLengthBigInt(base.den)
+  const maxLog2 = Math.max(
+    log2BigIntApprox(base.num),
+    log2BigIntApprox(base.den)
   );
-  if (maxOperandBits * Number(absExp) > MAX_EXACT_BITS) {
-    throw new Error('Result exceeds supported numerical precision');
+  if (maxLog2 * Number(absExp) >= MAX_EXACT_BITS) {
+    throw new ExactMagnitudeOverflowError(
+      'Result exceeds supported numerical precision'
+    );
   }
 
   const numPow = base.num ** absExp;
@@ -266,31 +365,15 @@ const exactPow = (base: ExactValue, expInt: bigint): ExactValue => {
   return expInt > 0n ? makeExact(numPow, denPow) : makeExact(denPow, numPow);
 };
 
-const exactToFloatUnchecked = (a: ExactValue): number => {
-  const numBits = bitLengthBigInt(a.num);
-  const denBits = bitLengthBigInt(a.den);
-  const shift = Math.max(numBits, denBits) - 1000;
-  if (shift > 0) {
-    const s = BigInt(shift);
-    return Number(a.num >> s) / Number(a.den >> s);
+const powValues = (base: MathValue, exp: MathValue): MathValue => {
+  if (base.kind === 'exact' && exp.kind === 'exact' && exp.den === 1n) {
+    return tryExactOrFloat(
+      () => exactPow(base, exp.num),
+      () => Math.pow(exactToFloat(base), exactToFloat(exp))
+    );
   }
-  return Number(a.num) / Number(a.den);
+  return makeFloat(Math.pow(toFloat(base), toFloat(exp)));
 };
-
-const exactToSafeFloat = (a: ExactValue): number => {
-  const intPart = absBigInt(a.num / a.den);
-  if (intPart > MAX_SAFE_BIGINT) {
-    throw new Error('Expression exceeds supported floating-point precision');
-  }
-  const val = exactToFloatUnchecked(a);
-  if (!Number.isFinite(val)) {
-    throw new Error('Result is not a finite number');
-  }
-  return val;
-};
-
-const toSafeFloat = (v: MathValue): number =>
-  v.kind === 'float' ? v.value : exactToSafeFloat(v);
 
 const formatTerminatingDecimal = (a: ExactValue): string | null => {
   let d = a.den;
@@ -309,6 +392,11 @@ const formatTerminatingDecimal = (a: ExactValue): string | null => {
   }
 
   const scale = Math.max(twos, fives);
+  // Avoid emitting excessively verbose decimals (e.g. 1.1^100 or 1/2^512)
+  if (scale > MAX_EXACT_DECIMAL_SCALE) {
+    return null;
+  }
+
   const sign = a.num < 0n ? '-' : '';
   let scaled = absBigInt(a.num);
   if (scale > twos) {
@@ -325,7 +413,13 @@ const formatTerminatingDecimal = (a: ExactValue): string | null => {
   const raw = scaled.toString().padStart(scale + 1, '0');
   const intStr = raw.slice(0, raw.length - scale);
   const fracStr = raw.slice(raw.length - scale).replace(/0+$/, '');
-  return fracStr ? `${sign}${intStr}.${fracStr}` : `${sign}${intStr}`;
+  const formatted = fracStr
+    ? `${sign}${intStr}.${fracStr}`
+    : `${sign}${intStr}`;
+  if (formatted.length > MAX_EXACT_DECIMAL_CHARS) {
+    return null;
+  }
+  return formatted;
 };
 
 const cleanFloatResult = (result: number): number => {
@@ -375,20 +469,24 @@ const formatMathResult = (value: MathValue): MathEvaluationResult => {
       const asNum = Number(terminating);
       if (Number.isFinite(asNum)) {
         try {
-          const roundTrip = parseDecimalLiteralToExact(String(asNum));
-          if (roundTrip.num === value.num && roundTrip.den === value.den) {
-            return { value: asNum, jsonLiteral: String(asNum) };
+          const roundTrip = parseDecimalLiteralToExact(String(Math.abs(asNum)));
+          if (
+            roundTrip.num === absBigInt(value.num) &&
+            roundTrip.den === value.den
+          ) {
+            const normalizedNum = Object.is(asNum, -0) ? 0 : asNum;
+            return { value: normalizedNum, jsonLiteral: String(normalizedNum) };
           }
         } catch {
-          // Fall through to exact string
+          // Fall through to exact decimal string
         }
       }
     }
     return { value: terminating, jsonLiteral: terminating };
   }
 
-  // Non-terminating rational (e.g., 1/3): convert to float if integer part is safe
-  const floatVal = exactToSafeFloat(value);
+  // Non-terminating or high-scale rational (e.g. 1/3, 1.1^100, 1/2^512)
+  const floatVal = exactToFloat(value);
   return {
     value: floatVal,
     jsonLiteral: String(floatVal)
@@ -419,7 +517,10 @@ const evalMathFunction = (name: string, args: MathValue[]): MathValue => {
       requireArgCount(1);
       const x = args[0];
       return x.kind === 'exact'
-        ? exactRound(x)
+        ? tryExactOrFloat(
+            () => exactRound(x),
+            () => Math.round(exactToFloat(x))
+          )
         : makeFloat(Math.round(x.value));
     }
     case 'floor': {
@@ -441,7 +542,7 @@ const evalMathFunction = (name: string, args: MathValue[]): MathValue => {
           exactCompare(cur, acc) < 0 ? cur : acc
         );
       }
-      return makeFloat(Math.min(...args.map(toSafeFloat)));
+      return makeFloat(Math.min(...args.map(toFloat)));
     }
     case 'max': {
       if (!args.length) throw new Error('max requires at least 1 argument');
@@ -450,15 +551,11 @@ const evalMathFunction = (name: string, args: MathValue[]): MathValue => {
           exactCompare(cur, acc) > 0 ? cur : acc
         );
       }
-      return makeFloat(Math.max(...args.map(toSafeFloat)));
+      return makeFloat(Math.max(...args.map(toFloat)));
     }
     case 'pow': {
       requireArgCount(2);
-      const [base, exp] = args;
-      if (base.kind === 'exact' && exp.kind === 'exact' && exp.den === 1n) {
-        return exactPow(base, exp.num);
-      }
-      return makeFloat(Math.pow(toSafeFloat(base), toSafeFloat(exp)));
+      return powValues(args[0], args[1]);
     }
     case 'sqrt': {
       requireArgCount(1);
@@ -473,27 +570,27 @@ const evalMathFunction = (name: string, args: MathValue[]): MathValue => {
           return makeExact(rootNum, rootDen);
         }
       }
-      return makeFloat(Math.sqrt(toSafeFloat(x)));
+      return makeFloat(Math.sqrt(toFloat(x)));
     }
     case 'sin':
       requireArgCount(1);
-      return makeFloat(Math.sin(toSafeFloat(args[0])));
+      return makeFloat(Math.sin(toFloat(args[0])));
     case 'cos':
       requireArgCount(1);
-      return makeFloat(Math.cos(toSafeFloat(args[0])));
+      return makeFloat(Math.cos(toFloat(args[0])));
     case 'tan':
       requireArgCount(1);
-      return makeFloat(Math.tan(toSafeFloat(args[0])));
+      return makeFloat(Math.tan(toFloat(args[0])));
     case 'log':
     case 'ln':
       requireArgCount(1);
-      return makeFloat(Math.log(toSafeFloat(args[0])));
+      return makeFloat(Math.log(toFloat(args[0])));
     case 'log10':
       requireArgCount(1);
-      return makeFloat(Math.log10(toSafeFloat(args[0])));
+      return makeFloat(Math.log10(toFloat(args[0])));
     case 'exp':
       requireArgCount(1);
-      return makeFloat(Math.exp(toSafeFloat(args[0])));
+      return makeFloat(Math.exp(toFloat(args[0])));
     default:
       throw new Error(`Unsupported function "${name}"`);
   }
@@ -655,11 +752,22 @@ export const evaluateMathExpressionDetailed = (
       consume();
       const right = parseMulDiv();
       if (left.kind === 'exact' && right.kind === 'exact') {
-        left =
-          token.value === '+' ? exactAdd(left, right) : exactSub(left, right);
+        const lExact = left;
+        const rExact = right;
+        left = tryExactOrFloat(
+          () =>
+            token.value === '+'
+              ? exactAdd(lExact, rExact)
+              : exactSub(lExact, rExact),
+          () => {
+            const l = exactToFloat(lExact);
+            const r = exactToFloat(rExact);
+            return token.value === '+' ? l + r : l - r;
+          }
+        );
       } else {
-        const l = toSafeFloat(left);
-        const r = toSafeFloat(right);
+        const l = toFloat(left);
+        const r = toFloat(right);
         left = makeFloat(token.value === '+' ? l + r : l - r);
       }
     }
@@ -679,16 +787,29 @@ export const evaluateMathExpressionDetailed = (
       consume();
       const right = parseUnary();
       if (left.kind === 'exact' && right.kind === 'exact') {
-        if (token.value === '*') {
-          left = exactMul(left, right);
-        } else if (token.value === '/') {
-          left = exactDiv(left, right);
-        } else {
-          left = exactMod(left, right);
-        }
+        const lExact = left;
+        const rExact = right;
+        left = tryExactOrFloat(
+          () => {
+            if (token.value === '*') return exactMul(lExact, rExact);
+            if (token.value === '/') return exactDiv(lExact, rExact);
+            return exactMod(lExact, rExact);
+          },
+          () => {
+            const l = exactToFloat(lExact);
+            const r = exactToFloat(rExact);
+            if (token.value === '*') return l * r;
+            if (token.value === '/') {
+              if (r === 0) throw new Error('Division by zero');
+              return l / r;
+            }
+            if (r === 0) throw new Error('Modulo by zero');
+            return l % r;
+          }
+        );
       } else {
-        const l = toSafeFloat(left);
-        const r = toSafeFloat(right);
+        const l = toFloat(left);
+        const r = toFloat(right);
         if (token.value === '*') {
           left = makeFloat(l * r);
         } else if (token.value === '/') {
@@ -720,14 +841,7 @@ export const evaluateMathExpressionDetailed = (
     if (token?.type === 'op' && token.value === '^') {
       consume();
       const exponent = withDepth(() => parseUnary()); // right-associative, supports negative exponents like 2^-3
-      if (
-        base.kind === 'exact' &&
-        exponent.kind === 'exact' &&
-        exponent.den === 1n
-      ) {
-        return exactPow(base, exponent.num);
-      }
-      return makeFloat(Math.pow(toSafeFloat(base), toSafeFloat(exponent)));
+      return powValues(base, exponent);
     }
     return base;
   };
@@ -740,7 +854,7 @@ export const evaluateMathExpressionDetailed = (
 
     if (token.type === 'number') {
       consume();
-      return parseDecimalLiteralToExact(token.raw);
+      return parseNumericToken(token.raw);
     }
 
     if (token.type === 'paren' && token.value === '(') {

@@ -7,6 +7,7 @@ type UserSettings = {
   theme: 'light' | 'realDark';
   mode: 'light' | 'realDark' | 'auto';
   colorPrimary: string;
+  colorLink?: string;
   isDarkTheme: boolean;
   collapsed: boolean;
   hideAddResourceModal?: boolean;
@@ -53,6 +54,7 @@ export const userSettingsHelperAtom = atom(
     set(userSettingsAtom, {
       ...newSettings,
       colorPrimary: newSettings.colorPrimary || COLOR_PRIMARY,
+      colorLink: newSettings.colorLink || undefined,
       isDarkTheme: newSettings.theme === 'realDark'
     });
   }

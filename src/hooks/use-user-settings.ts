@@ -28,9 +28,10 @@ export default function useUserSettings() {
     () =>
       getThemeConfig({
         theme: userSettings.theme,
-        colorPrimary: userSettings.colorPrimary
+        colorPrimary: userSettings.colorPrimary,
+        colorLink: userSettings.colorLink
       }),
-    [userSettings.theme, userSettings.colorPrimary]
+    [userSettings.theme, userSettings.colorPrimary, userSettings.colorLink]
   );
 
   const setTheme = (mode: Theme) => {

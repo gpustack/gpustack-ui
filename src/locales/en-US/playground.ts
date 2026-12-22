@@ -304,6 +304,34 @@ export default {
     'A tool named "{name}" already exists.',
   'playground.tools.error.invalidParameters':
     'Function "parameters" must be a JSON Schema object.',
+  'playground.tools.error.invalidDescription':
+    'Function "description" must be a string.',
+  'playground.tools.error.invalidStrict':
+    'Function "strict" must be a boolean.',
+  'playground.tools.error.schemaMustBeObject': '{field} must be an object.',
+  'playground.tools.error.schemaMustBeObjectType': '{field} must be "object".',
+  'playground.tools.error.schemaInvalidType':
+    '{field} must be a valid JSON Schema type (string, number, integer, boolean, object, array, null) or an array of those types.',
+  'playground.tools.error.schemaMustBeString': '{field} must be a string.',
+  'playground.tools.error.schemaMustBeBoolean': '{field} must be a boolean.',
+  'playground.tools.error.schemaMustBeNumber': '{field} must be a number.',
+  'playground.tools.error.schemaMustBePositiveNumber':
+    '{field} must be a positive number.',
+  'playground.tools.error.schemaMustBeNonNegativeInteger':
+    '{field} must be a non-negative integer.',
+  'playground.tools.error.schemaMustBeStringArray':
+    '{field} must be an array of strings.',
+  'playground.tools.error.schemaMustBeNonEmptyArray':
+    '{field} must be a non-empty array.',
+  'playground.tools.error.schemaMustBeSchemaArray':
+    '{field} must be a non-empty array of schema objects.',
+  'playground.tools.error.schemaInvalidItems':
+    '{field} must be a schema object or an array of schema objects.',
+  'playground.tools.error.schemaInvalidAdditionalProperties':
+    '{field} must be a boolean or a schema object.',
+  'playground.tools.error.schemaTooDeep':
+    '{field} exceeds the maximum nesting depth.',
+  'playground.tools.error.emptyMockOutput': 'Mock tool output cannot be empty.',
   'playground.tools.status.calling': 'Calling...',
   'playground.tools.status.completed': 'Completed',
   'playground.tools.status.error': 'Error',

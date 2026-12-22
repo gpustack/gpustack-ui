@@ -29,7 +29,10 @@ import DataForm from '../../chat/forms';
 import { ChatParamsConfig } from '../../chat/params-config';
 import { Roles, generateMessagesByListContent } from '../../config';
 import CompareContext from '../../config/compare-context';
-import { buildRequestToolsParams } from '../../config/tools';
+import {
+  buildRequestToolsParams,
+  getActiveBuiltinToolNames
+} from '../../config/tools';
 import {
   MessageItem,
   ModelSelectionItem,
@@ -190,7 +193,11 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
       parameters: {
         ...nextParameters,
         ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
-      }
+      },
+      builtinToolNames: getActiveBuiltinToolNames(
+        toolsState.tools,
+        toolsState.toolsEnabled
+      )
     });
   };
 
@@ -216,7 +223,11 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
         parameters: {
           ...nextParameters,
           ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
-        }
+        },
+        builtinToolNames: getActiveBuiltinToolNames(
+          toolsState.tools,
+          toolsState.toolsEnabled
+        )
       });
     } finally {
       if (activeToolSubmitEpochRef.current === epoch) {

@@ -82,6 +82,7 @@ const MessageContent: React.FC<MessageContentProps> = ({
                 editable={editable}
                 actions={actions}
                 showTitle={showTitle}
+                isLastMessage={index === messageList.length - 1}
                 toolResultsByCallId={toolResultsByCallId}
                 isPendingToolTurn={pendingTurn?.assistantUid === item.uid}
                 onSubmitToolOutputs={onSubmitToolOutputs}

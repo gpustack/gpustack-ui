@@ -16,6 +16,7 @@ interface MessageItemProps {
   editable?: boolean;
   loading?: boolean;
   showTitle?: boolean;
+  isLastMessage?: boolean;
   actions?: MessageItemAction[];
   toolResultsByCallId?: Map<string, MessageItem>;
   isPendingToolTurn?: boolean;
@@ -107,6 +108,7 @@ const ContentItem: React.FC<MessageItemProps> = ({
   data,
   editable,
   showTitle = true,
+  isLastMessage = false,
   toolResultsByCallId,
   isPendingToolTurn,
   onSubmitToolOutputs,
@@ -148,19 +150,57 @@ const ContentItem: React.FC<MessageItemProps> = ({
         result: ''
       };
     }
-    if (!thinkerRef.current && showMarkdown) {
+    if (!showMarkdown) {
+      return {
+        thought: '',
+        isThinking: false,
+        result: data.content
+      };
+    }
+
+    const structuredThought = (data.reasoning_content || '').trim();
+    const contentText = data.content || '';
+    const hasInlineThink =
+      contentText.includes('<think>') || contentText.includes('</think>');
+
+    if (structuredThought && !hasInlineThink) {
+      return {
+        thought: structuredThought,
+        isThinking: Boolean(
+          isLastMessage && !contentText && !data.tool_calls?.length
+        ),
+        result: contentText
+      };
+    }
+
+    if (!thinkerRef.current) {
       thinkerRef.current = new ThinkParser();
     }
-    if (showMarkdown) {
-      const res = thinkerRef.current.parse(data.content);
-      return res;
+    const parsed = thinkerRef.current.parse(contentText);
+    if (!structuredThought) {
+      return {
+        ...parsed,
+        isThinking: Boolean(isLastMessage && parsed.isThinking)
+      };
     }
     return {
-      thought: '',
-      isThinking: false,
-      result: data.content
+      thought: parsed.thought
+        ? `${structuredThought}\n\n${parsed.thought}`
+        : structuredThought,
+      isThinking: Boolean(
+        isLastMessage &&
+        (parsed.isThinking || (!parsed.result && !data.tool_calls?.length))
+      ),
+      result: parsed.result
     };
-  }, [data.content, showMarkdown, data.role]);
+  }, [
+    data.content,
+    data.reasoning_content,
+    data.tool_calls?.length,
+    showMarkdown,
+    data.role,
+    isLastMessage
+  ]);
 
   const renderTitle = useMemo(() => {
     if (!showTitle) {

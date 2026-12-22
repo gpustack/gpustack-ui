@@ -47,6 +47,10 @@ export default function useChatCompletion(
   const contentRef = useRef<string>('');
   const reasonContentRef = useRef<string>('');
   const toolCallsRef = useRef<ToolCallItem[]>([]);
+  const pendingTurnUsageRef = useRef<{
+    assistantUid: number;
+    usage: Record<string, any>;
+  } | null>(null);
   const messageListLengthCache = useRef<number>(0);
 
   const setMessageId = () => {
@@ -54,21 +58,9 @@ export default function useChatCompletion(
     return messageId.current;
   };
 
-  const formatContent = (data: {
-    content: string;
-    reasoningContent: string;
-  }) => {
-    if (data.reasoningContent && !data.content) {
-      return `<think>${data.reasoningContent}`;
-    }
-    if (data.reasoningContent && data.content) {
-      return `<think>${data.reasoningContent}</think>${data.content}`;
-    }
-    return data.content;
-  };
-
   const handleClear = () => {
     controllerRef.current?.abort?.('clear');
+    pendingTurnUsageRef.current = null;
     setLoading(false);
     setMessageList([]);
     setTokenResult(null);
@@ -96,6 +88,7 @@ export default function useChatCompletion(
 
   const handleStopConversation = () => {
     controllerRef.current?.abort?.('stop');
+    pendingTurnUsageRef.current = null;
     setLoading(false);
     setTokenResult(null);
   };
@@ -110,12 +103,16 @@ export default function useChatCompletion(
     initialMessages: MessageItem[];
     system?: { role: string; content: string };
     parameters: any;
+    builtinToolNames?: Set<string>;
+    initialUsage?: Record<string, any> | null;
     signal: AbortSignal;
   }): Promise<{ receivedAnyAssistantChunk: boolean; hadError: boolean }> => {
-    const { system, parameters, signal } = params;
+    const { system, parameters, builtinToolNames, signal } = params;
     let workingMessages = [...params.initialMessages];
     let toolRound = 0;
-    let accumulatedUsage: Record<string, any> | null = null;
+    let accumulatedUsage: Record<string, any> | null = params.initialUsage
+      ? { ...params.initialUsage }
+      : null;
     let receivedAnyAssistantChunk = false;
 
     while (!signal.aborted) {
@@ -226,15 +223,21 @@ export default function useChatCompletion(
             reasonContentRef.current + deltaReasoningContent;
           contentRef.current = contentRef.current + deltaContent;
 
-          const content = formatContent({
-            content: contentRef.current,
-            reasoningContent: reasonContentRef.current
-          });
-
-          const currentToolCalls = toolCallsRef.current.filter(Boolean);
+          const currentToolCalls = toolCallsRef.current
+            .filter(Boolean)
+            .map((call) => ({
+              ...call,
+              isBuiltin: Boolean(
+                builtinToolNames?.has(call.function.name) &&
+                isBuiltinTool(call.function.name)
+              )
+            }));
           const assistantMessage: MessageItem = {
             role: Roles.Assistant,
-            content,
+            content: contentRef.current,
+            ...(reasonContentRef.current
+              ? { reasoning_content: reasonContentRef.current }
+              : {}),
             uid: assistantUid,
             ...(currentToolCalls.length ? { tool_calls: currentToolCalls } : {})
           };
@@ -263,15 +266,20 @@ export default function useChatCompletion(
       const finalizedToolCalls = finalizeToolCalls(
         toolCallsRef.current,
         assistantUid
-      );
-      const finalContent = formatContent({
-        content: contentRef.current,
-        reasoningContent: reasonContentRef.current
-      });
+      ).map((call) => ({
+        ...call,
+        isBuiltin: Boolean(
+          builtinToolNames?.has(call.function.name) &&
+          isBuiltinTool(call.function.name)
+        )
+      }));
 
       const completedAssistantMessage: MessageItem = {
         role: Roles.Assistant,
-        content: finalContent,
+        content: contentRef.current,
+        ...(reasonContentRef.current
+          ? { reasoning_content: reasonContentRef.current }
+          : {}),
         uid: assistantUid,
         ...(finalizedToolCalls.length ? { tool_calls: finalizedToolCalls } : {})
       };
@@ -281,6 +289,7 @@ export default function useChatCompletion(
 
       // No tool calls -> conversation turn is finished.
       if (!finalizedToolCalls.length) {
+        pendingTurnUsageRef.current = null;
         return { receivedAnyAssistantChunk, hadError: false };
       }
 
@@ -290,7 +299,7 @@ export default function useChatCompletion(
       let hasPendingCustomTool = false;
 
       for (const call of finalizedToolCalls) {
-        if (isBuiltinTool(call.function.name)) {
+        if (call.isBuiltin && isBuiltinTool(call.function.name)) {
           const execResult = executeBuiltinTool(
             call.function.name,
             call.function.arguments
@@ -314,6 +323,9 @@ export default function useChatCompletion(
 
       // Pause here if any tool call requires manual mock output from the user.
       if (hasPendingCustomTool) {
+        pendingTurnUsageRef.current = accumulatedUsage
+          ? { assistantUid, usage: accumulatedUsage }
+          : null;
         return { receivedAnyAssistantChunk, hadError: false };
       }
 
@@ -339,6 +351,7 @@ export default function useChatCompletion(
     current?: Omit<MessageItem, 'uid'>;
     system?: { role: string; content: string };
     parameters: any;
+    builtinToolNames?: Set<string>;
   }) => {
     controllerRef.current?.abort?.('cancel');
     controllerRef.current = new AbortController();
@@ -346,9 +359,10 @@ export default function useChatCompletion(
 
     try {
       setLoading(true);
+      pendingTurnUsageRef.current = null;
       setTokenResult(null);
 
-      const { current, parameters, system } = params;
+      const { current, parameters, system, builtinToolNames } = params;
 
       const appendedCurrent: MessageItem[] = current
         ? [
@@ -366,6 +380,8 @@ export default function useChatCompletion(
         initialMessages,
         system,
         parameters,
+        builtinToolNames,
+        initialUsage: null,
         signal
       });
     } catch (error) {
@@ -384,18 +400,27 @@ export default function useChatCompletion(
     outputs: ToolOutputSubmission[];
     system?: { role: string; content: string };
     parameters: any;
+    builtinToolNames?: Set<string>;
   }) => {
-    const { outputs, system, parameters } = params;
-    if (!outputs.length) return;
+    const { outputs, system, parameters, builtinToolNames } = params;
+    if (!outputs.length || outputs.some((item) => !item.content?.trim())) {
+      return;
+    }
 
     controllerRef.current?.abort?.('cancel');
     controllerRef.current = new AbortController();
     const signal = controllerRef.current.signal;
     const previousMessages = messageList;
+    const pendingTurn = getPendingToolCalls(previousMessages);
+    const initialUsage =
+      pendingTurn &&
+      pendingTurnUsageRef.current?.assistantUid === pendingTurn.assistantUid
+        ? pendingTurnUsageRef.current.usage
+        : null;
 
     try {
       setLoading(true);
-      setTokenResult(null);
+      setTokenResult(initialUsage);
 
       const toolMessages: MessageItem[] = outputs.map((item) => ({
         uid: setMessageId(),
@@ -412,6 +437,8 @@ export default function useChatCompletion(
         initialMessages,
         system,
         parameters,
+        builtinToolNames,
+        initialUsage,
         signal
       });
 

@@ -9,6 +9,8 @@ import {
   CUSTOM_TOOL_JSON_SCHEMA,
   EXAMPLE_TOOL_TEMPLATES,
   NEW_TOOL_TEMPLATE,
+  formatJsonStrict,
+  isBuiltinToolSchemaCompatible,
   parseCustomToolJson
 } from '../../config/tools';
 import { ChatToolDefinition, PlaygroundToolItem } from '../../config/types';
@@ -62,7 +64,10 @@ interface CustomToolModalProps {
   editingTool?: PlaygroundToolItem | null;
   existingNames: Set<string>;
   onCancel: () => void;
-  onSave: (definition: ChatToolDefinition, editingId?: string) => void;
+  onSave: (
+    definition: ChatToolDefinition,
+    options: { editingId?: string; isBuiltin: boolean }
+  ) => void;
 }
 
 const CustomToolModal: React.FC<CustomToolModalProps> = ({
@@ -85,9 +90,9 @@ const CustomToolModal: React.FC<CustomToolModalProps> = ({
     if (!open) return;
     if (editingTool) {
       setRawJson(JSON.stringify(editingTool.definition.function, null, 2));
-      const matched = EXAMPLE_TOOL_TEMPLATES.find(
-        (item) => item.name === editingTool.name
-      );
+      const matched = editingTool.isBuiltin
+        ? EXAMPLE_TOOL_TEMPLATES.find((item) => item.name === editingTool.name)
+        : undefined;
       setSelectedExample(matched?.key);
     } else {
       setRawJson(JSON.stringify(NEW_TOOL_TEMPLATE, null, 2));
@@ -106,7 +111,7 @@ const CustomToolModal: React.FC<CustomToolModalProps> = ({
 
   const handleFormat = () => {
     try {
-      const formatted = JSON.stringify(JSON.parse(rawJson), null, 2);
+      const formatted = formatJsonStrict(rawJson, 2);
       setRawJson(formatted);
       setErrorMessage(null);
     } catch (err: any) {
@@ -133,8 +138,13 @@ const CustomToolModal: React.FC<CustomToolModalProps> = ({
       return;
     }
 
+    const isBuiltin = isBuiltinToolSchemaCompatible(
+      selectedExample,
+      parsed.definition
+    );
+
     setErrorMessage(null);
-    onSave(parsed.definition, editingTool?.id);
+    onSave(parsed.definition, { editingId: editingTool?.id, isBuiltin });
   };
 
   const exampleOptions = EXAMPLE_TOOL_TEMPLATES.map((item) => ({

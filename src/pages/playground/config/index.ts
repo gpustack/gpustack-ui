@@ -1,7 +1,7 @@
 import { GPUSTACK_API_BASE_URL } from '@/config/settings';
 import _ from 'lodash';
 import { CREAT_IMAGE_API } from '../apis';
-import { AudioData, MessageItem } from './types';
+import { AudioData, MessageItem, ToolCallItem } from './types';
 
 export const Roles = {
   User: 'user',
@@ -47,12 +47,69 @@ export const formatMessageParams = (messageList: any[]) => {
   return result;
 };
 
+/**
+ * Strips inline `<think>...</think>` (including unclosed `<think>...` or orphan
+ * leading `...</think>`) blocks from historical assistant message content so
+ * prior reasoning is never re-injected into subsequent API requests or View Code.
+ */
+export const stripAssistantReasoning = (content: string): string => {
+  if (!content) return '';
+  if (!content.includes('<think>') && !content.includes('</think>')) {
+    return content;
+  }
+
+  let cursor = 0;
+  let collecting = false;
+  let visible = '';
+
+  while (cursor < content.length) {
+    const startIndex = content.indexOf('<think>', cursor);
+    const endIndex = content.indexOf('</think>', cursor);
+
+    if (!collecting) {
+      if (endIndex !== -1 && (startIndex === -1 || endIndex < startIndex)) {
+        visible = '';
+        cursor = endIndex + 8;
+      } else if (startIndex !== -1) {
+        visible += content.slice(cursor, startIndex);
+        collecting = true;
+        cursor = startIndex + 7;
+      } else {
+        visible += content.slice(cursor);
+        break;
+      }
+    } else if (endIndex !== -1) {
+      collecting = false;
+      cursor = endIndex + 8;
+    } else {
+      break;
+    }
+  }
+
+  return visible.trimStart();
+};
+
+const sanitizeToolCallsForRequest = (toolCalls: ToolCallItem[]) =>
+  toolCalls.map((call) => ({
+    id: call.id,
+    type: call.type,
+    function: {
+      name: call.function.name,
+      arguments: call.function.arguments
+    }
+  }));
+
 export const generateMessagesByListContent = (
   messageList: any[],
   multimodal?: boolean
 ) => {
   if (!messageList.length) return [];
   return messageList.map((item: MessageItem) => {
+    const normalizedContent =
+      item.role === Roles.Assistant
+        ? stripAssistantReasoning(item.content || '')
+        : item.content;
+
     // image
     if (item.imgs?.length || item.audio?.length) {
       const content: any[] = [];
@@ -68,45 +125,27 @@ export const generateMessagesByListContent = (
 
       // audio
       if (item.audio?.length) {
-        _.each(item.audio, (item: AudioData) => {
+        _.each(item.audio, (audioItem: AudioData) => {
           content.push({
             type: 'input_audio',
             input_audio: {
-              data: item.base64,
-              format: item.format
+              data: audioItem.base64,
+              format: audioItem.format
             }
           });
         });
       }
 
-      if (item.content) {
+      if (normalizedContent) {
         content.push({
           type: 'text',
-          text: item.content
+          text: normalizedContent
         });
       }
 
       return {
         role: item.role,
         content: content
-      };
-    }
-
-    // for multimodal model, if there is text content but no image or audio, also send as multimodal format
-    if (
-      multimodal &&
-      item.content &&
-      !item.imgs?.length &&
-      !item.audio?.length
-    ) {
-      return {
-        role: item.role,
-        content: [
-          {
-            type: 'text',
-            text: item.content
-          }
-        ]
       };
     }
 
@@ -121,20 +160,48 @@ export const generateMessagesByListContent = (
     if (item.role === Roles.Assistant && item.tool_calls?.length) {
       return {
         role: Roles.Assistant,
-        content: item.content ? item.content : null,
-        tool_calls: item.tool_calls
+        content: normalizedContent.trim() ? normalizedContent : null,
+        tool_calls: sanitizeToolCallsForRequest(item.tool_calls)
       };
     }
 
-    return _.omit(item, [
+    // for multimodal model, if there is text content but no image or audio, also send as multimodal format
+    if (
+      multimodal &&
+      normalizedContent &&
+      !item.imgs?.length &&
+      !item.audio?.length
+    ) {
+      return {
+        role: item.role,
+        content: [
+          {
+            type: 'text',
+            text: normalizedContent
+          }
+        ]
+      };
+    }
+
+    const baseMessage = _.omit(item, [
       'uid',
       'imgs',
       'audio',
       'name',
       'title',
       'tool_calls',
-      'tool_call_id'
+      'tool_call_id',
+      'reasoning_content'
     ]);
+
+    if (item.role === Roles.Assistant) {
+      return {
+        ...baseMessage,
+        content: normalizedContent
+      };
+    }
+
+    return baseMessage;
   });
 };
 

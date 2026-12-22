@@ -1,5 +1,8 @@
 import type { SchedulerValidation } from '@/atoms/system';
-import type { BackendVersionDefinition } from '@/pages/backends/config/types';
+import type {
+  BackendFamily,
+  BackendVersionDefinition
+} from '@/pages/backends/config/types';
 import type { PDDeploymentResolution } from '../apis/pd-deployments';
 
 export type DeploymentVolumeMountType = 'host_path' | 'pvc';
@@ -1074,6 +1077,7 @@ export interface BackendGroupOption {
 }
 
 export interface BackendOption {
+  backend_family?: BackendFamily | null;
   value: string;
   label: string;
   title?: string;
@@ -1126,6 +1130,7 @@ export interface AccessControlFormData {
 }
 
 export interface BackendItem {
+  backend_family?: BackendFamily | null;
   backend_name: string;
   from_config: boolean;
   default_version: string;

@@ -168,7 +168,10 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       }
     );
 
-    if (currentData?.is_built_in) {
+    if (
+      currentData?.is_built_in ||
+      backendSource === BackendSourceValueMap.BUILTIN
+    ) {
       return json2Yaml(_.pick(copyValues, builtInBackendFields));
     }
     return json2Yaml(
@@ -233,6 +236,11 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       onSubmit({
         ...values,
         ...preservedBuiltInFields,
+        // Community backends have no family selector to submit YAML edits.
+        ...(backendSource === BackendSourceValueMap.COMMUNITY &&
+          formContent.backend_family !== currentData?.backend_family && {
+            backend_family: formContent.backend_family
+          }),
         parameter_format: values.parameter_format || null,
         default_version: defaultVersion,
         // @ts-ignore
@@ -248,6 +256,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       if (
         draft &&
         (action === PageAction.EDIT ||
+          draft.backend_family !== undefined ||
           (draft.backend_name && draft.backend_name !== '-custom') ||
           draft.version_configs?.some(
             (version) => version.version_no || version.image_name
@@ -307,6 +316,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
             ? { default_version: currentData?.default_version }
             : {}),
           built_in_version_configs: currentData?.built_in_version_configs,
+          // The update API keeps an omitted family and clears an explicit null.
+          backend_family: currentData?.backend_family,
           ...yaml,
           backend_name:
             action === PageAction.EDIT

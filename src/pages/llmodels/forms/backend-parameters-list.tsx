@@ -20,6 +20,7 @@ import {
   conflictingExternalLBParameters,
   hasConflictingExternalLB
 } from '../constants/backend-parameters/vllm';
+import { resolveBackendEngine } from '../utils/backend-engine';
 import {
   RestoreDefaults,
   useDefaultSuppressions
@@ -140,9 +141,11 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
   // model's engine it will actually run — so fall back to it, otherwise the
   // role's list would offer no suggestions at all. Without a prefix both
   // watches read the same field and the fallback is a no-op.
-  const roleBackend = Form.useWatch(path('backend'), form);
-  const modelBackend = Form.useWatch('backend', form);
-  const backend = roleBackend ?? modelBackend;
+  const roleBackend = Form.useWatch(path('backend'), { form, preserve: true });
+  const modelBackend = Form.useWatch('backend', { form, preserve: true });
+  const name = roleBackend?.trim() || modelBackend;
+  const selected = flatBackendOptions?.find((item) => item.value === name);
+  const backend = resolveBackendEngine(name, selected) ?? '';
   const parameters = Form.useWatch(path('backend_parameters'), form);
   const env = Form.useWatch('env', { form, preserve: true });
   const roles = Form.useWatch('roles', { form, preserve: true });
@@ -190,10 +193,9 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
       value: string;
       opts?: { label: any; value: any }[];
     }>;
-    const selected = flatBackendOptions?.find((o) => o.value === backend);
     const extra = commonParameterHints(selected?.common_parameters);
     return _.uniqBy([...extra, ...builtIn], 'value');
-  }, [backend, flatBackendOptions, routerConfig, routerHints]);
+  }, [backend, selected, routerConfig, routerHints]);
 
   const handleBackendParametersOnBlur = () => {
     onValuesChange?.({}, form.getFieldsValue());
@@ -264,7 +266,7 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
               }
             }
           : {})}
-        dependencies={['env', 'roles', 'disaggregation']}
+        dependencies={['backend', 'env', 'roles', 'disaggregation']}
         rules={[
           {
             validator: async (_, value) => {

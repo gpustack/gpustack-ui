@@ -15,16 +15,37 @@ let addAdapter: () => void;
 let adapterRows: any[];
 let adapterOptions: LoraOptionGroup[] = [];
 let mountAdvanced = true;
-// Driven by a real input event, which is what marks the mode as the user's.
-const ModeField = ({ value, onChange }: any) =>
-  createElement('input', {
-    id: 'request-priority-mode',
-    value: value ?? '',
-    onInput: (event: any) => onChange(event.target.value)
-  });
 const modes = [
   { name: 'vllm-nixl', backends: ['vLLM'], display_name: 'vLLM + NIXL' },
+  { name: 'vllm-other', backends: ['vLLM'], display_name: 'vLLM + Other' },
   { name: 'sglang-nixl', backends: ['SGLang'], display_name: 'SGLang + NIXL' }
+];
+const backendItems = [
+  ...['vLLM', 'SGLang', 'llama-box'].map((backend_name) => ({
+    backend_name,
+    backend_source: 'built_in',
+    is_built_in: true,
+    versions: [{ version: '0.18.0' }]
+  })),
+  {
+    backend_name: 'plain-engine',
+    backend_source: 'custom',
+    is_built_in: false
+  },
+  {
+    backend_name: 'vendor-vllm',
+    backend_source: 'community',
+    is_built_in: false,
+    backend_family: 'vLLM',
+    default_backend_param: ['--vendor-default=1'],
+    versions: [{ version: 'nightly' }]
+  },
+  {
+    backend_name: 'vendor-sglang',
+    backend_source: 'custom',
+    is_built_in: false,
+    backend_family: 'SGLang'
+  }
 ];
 const defaultResolution = async ({ backend }: any) => ({
   mode: modes.find((mode) => mode.backends.includes(backend))?.name,
@@ -38,6 +59,14 @@ const resolutionRequests = mock.fn((params: any) => resolveMode(params));
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AlertBlockInfo: ({ message }: any) => createElement('div', null, message),
+    CheckboxField: ({ label, checked, onChange }: any) =>
+      createElement('input', {
+        type: 'checkbox',
+        'aria-label': label,
+        checked: checked ?? false,
+        onChange
+      }),
+    LabelSelector: empty,
     CollapsePanel: ({ items, activeKey }: any) =>
       items.map((item: any) => {
         if (item.key === 'advanced') {
@@ -58,7 +87,7 @@ mock.module('@gpustack/core-ui', {
       adapterRows = dataList.map(
         (item: any, index: number) => children(item, index).props
       );
-      return null;
+      return createElement('div', { 'data-field': 'lora_list' });
     },
     IconFont: empty,
     LabelInfo: empty,
@@ -107,21 +136,17 @@ mock.module(new URL('../../apis/index.ts', import.meta.url).href, {
   namedExports: {
     resolvePDMode: resolutionRequests,
     queryPDModes: async () => ({ items: modes }),
+    queryBackendList: async () => ({ items: backendItems }),
     queryModelSpanningRoles: spanningRequests
   }
 });
 mock.module(
-  new URL('../../hooks/use-query-backends.ts', import.meta.url).href,
+  new URL('../../../backends/config/index.ts', import.meta.url).href,
   {
-    defaultExport: () => ({
-      backendOptions: [],
-      flatBackendOptions: ['vLLM', 'SGLang', 'llama-box'].map((value) => ({
-        value,
-        isBuiltIn: true,
-        versions: [{ value: '0.18.0', label: '0.18.0' }]
-      })),
-      getBackendOptions: async () => {}
-    })
+    namedExports: {
+      BackendSourceValueMap: { CUSTOM: 'custom', USER_DEFINED: 'user_defined' },
+      BackendSourceLabelMap: {}
+    }
   }
 );
 mock.module(
@@ -215,27 +240,29 @@ mock.module(
   new URL('../../services/use-query-lora-list.ts', import.meta.url).href,
   { defaultExport: () => ({ dataList: adapterOptions, fetchData() {} }) }
 );
-const { default: ModelLoraList } = await import('../model-lora-list');
-mock.module(new URL('../advance-config.tsx', import.meta.url).href, {
-  defaultExport: ({ pdActive }: any) =>
+mock.module(new URL('../backend-parameters-list.tsx', import.meta.url).href, {
+  defaultExport: () =>
     createElement(
-      'div',
-      null,
-      createElement(
-        Form.Item,
-        { name: 'request_priority_mode' },
-        createElement(ModeField)
-      ),
-      pdActive
-        ? null
-        : createElement(
-            'div',
-            { 'data-field': 'lora_list' },
-            createElement(ModelLoraList)
-          )
+      Form.Item,
+      { name: 'backend_parameters' },
+      createElement(InputField)
     )
 });
+mock.module(
+  new URL('../../../_components/doc-link.tsx', import.meta.url).href,
+  {
+    defaultExport: empty
+  }
+);
+mock.module(
+  new URL('../../../model-routes/config/index.ts', import.meta.url).href,
+  {
+    namedExports: { genericReferLink: '' }
+  }
+);
 for (const path of [
+  '../../../_components/category-select.tsx',
+  '../volume-mounts-list.tsx',
   '../performance.tsx',
   '../schedule-type.tsx',
   '../scheduled-scaling.tsx',
@@ -250,7 +277,8 @@ const renderForm = async (
   savedRoles = false,
   loraList: any[] = [],
   backend = 'vLLM',
-  localPath?: string
+  localPath?: string,
+  savedMode = 'vllm-nixl'
 ) => {
   const root = createRoot(dom.window.document.getElementById('root')!);
   const ref: any = { current: null };
@@ -268,7 +296,7 @@ const renderForm = async (
     local_path: localPath,
     name: 'model',
     ...(savedRoles
-      ? { roles: createDefaultRoles(), disaggregation: { mode: 'vllm-nixl' } }
+      ? { roles: createDefaultRoles(), disaggregation: { mode: savedMode } }
       : {})
   };
   await act(async () =>
@@ -290,6 +318,7 @@ const renderForm = async (
       })
     )
   );
+  await act(async () => ref.current.getBackendOptions({ cluster_id: 1 }));
   const toggle = async () => {
     await act(async () =>
       (
@@ -308,7 +337,9 @@ const renderForm = async (
     await act(async () => {
       ref.current.form.setFieldValue('backend', backend);
       pending = context.onBackendChange(backend, {
-        isBuiltIn: true,
+        ...context.flatBackendOptions.find(
+          (option: any) => option.value === backend
+        ),
         default_env,
         ...extraOption
       });
@@ -324,6 +355,128 @@ const renderForm = async (
   };
   return { root, ref, evaluated, changed, toggle, changeBackend, submit };
 };
+
+for (const [backend, engine, mode] of [
+  ['vendor-vllm', 'vLLM', 'vllm-nixl'],
+  ['vendor-sglang', 'SGLang', 'sglang-nixl']
+]) {
+  test(`${backend} uses ${engine} controls and keeps its identity in ordinary and PD payloads`, async () => {
+    const { root, ref, toggle, changeBackend, submit } = await renderForm();
+    const distributed = () =>
+      dom.window.document.querySelector<HTMLInputElement>(
+        '[aria-label="resources.form.enableDistributedInferenceAcrossWorkers"]'
+      );
+    try {
+      await changeBackend(backend);
+      const option = context.flatBackendOptions.find(
+        (item: any) => item.value === backend
+      );
+      assert.equal(option.backend_family, engine);
+      assert.equal(option.isBuiltIn, false);
+      assert.ok(
+        context.backendOptions
+          .find((item: any) => item.value === option.backend_source)
+          .options.includes(option)
+      );
+      assert.ok(distributed());
+      if (option.versions.length) {
+        await act(async () =>
+          ref.current.form.setFieldValue(
+            'backend_version',
+            option.versions[0].value
+          )
+        );
+      }
+      const ordinary = await submit();
+      assert.equal(ordinary.backend, backend);
+      if (option.versions.length)
+        assert.equal(ordinary.backend_version, 'nightly');
+      assert.equal(ref.current.getEvaluationValues().backend, backend);
+      assert.equal(ordinary.distributed_inference_across_workers, true);
+      assert.equal(ordinary.native_anthropic_api, false);
+      assert.equal(ordinary.request_priority_mode, 'AUTO');
+      assert.equal('backend_family' in ordinary, false);
+      assert.deepEqual(
+        ordinary.backend_parameters,
+        option.default_backend_param ?? []
+      );
+
+      await act(async () => distributed()!.click());
+      assert.equal(
+        ref.current.getEvaluationValues().distributed_inference_across_workers,
+        false
+      );
+      assert.equal(
+        (await submit()).distributed_inference_across_workers,
+        false
+      );
+      await toggle();
+      const pd = await submit();
+      assert.equal(pd.disaggregation.mode, mode);
+      assert.equal(pd.backend, backend);
+      assert.ok(pd.roles.every((role: any) => role.backend == null));
+
+      await changeBackend('plain-engine');
+      assert.equal(distributed(), null);
+      assert.equal(ref.current.form.getFieldValue('roles'), null);
+      assert.equal(ref.current.form.getFieldValue('disaggregation'), null);
+      const generic = await submit();
+      assert.deepEqual(generic.backend_parameters, []);
+      assert.equal(generic.distributed_inference_across_workers, undefined);
+      assert.equal(dom.window.document.querySelector('[role="switch"]'), null);
+      await changeBackend(backend);
+      assert.equal(distributed()?.checked, true);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+}
+
+test('loading an independent backend definition preserves its saved compatible recipe', async () => {
+  resolutionRequests.mock.resetCalls();
+  const { root, ref, submit } = await renderForm(
+    true,
+    [],
+    'vendor-vllm',
+    undefined,
+    'vllm-other'
+  );
+  try {
+    const payload = await submit();
+    assert.equal(payload.disaggregation.mode, 'vllm-other');
+    assert.deepEqual(
+      resolutionRequests.mock.calls.map(
+        ({ arguments: [params] }) => params.backend
+      ),
+      ['vLLM']
+    );
+    const form = ref.current.form;
+    await act(async () =>
+      form.setFieldValue(
+        'roles',
+        form.getFieldValue('roles').map((role: any) =>
+          role.name === 'router'
+            ? role
+            : {
+                ...role,
+                backend: 'vendor-sglang',
+                overrides: { ...role.overrides, backend: true }
+              }
+        )
+      )
+    );
+    const updated = await submit();
+    assert.equal(updated.backend, 'vendor-vllm');
+    assert.equal(updated.disaggregation.mode, 'sglang-nixl');
+    assert.ok(
+      updated.roles
+        .filter((role: any) => role.name !== 'router')
+        .every((role: any) => role.backend === 'vendor-sglang')
+    );
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
 
 for (const savedRoles of [false, true]) {
   test(`backend round trip clears PD and allows rebuilding named roles (${savedRoles ? 'edit' : 'create'})`, async () => {
@@ -989,11 +1142,10 @@ test('switching engines settles the request priority mode on the new engines', a
     const mode = () => ref.current.form.getFieldValue('request_priority_mode');
     const choose = async (value: string) => {
       await act(async () => {
-        const input = dom.window.document.getElementById(
-          'request-priority-mode'
-        ) as any;
-        input.value = value;
-        input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+        const input = dom.window.document.querySelector<HTMLInputElement>(
+          '[aria-label="models.form.requestPriorityMode"]'
+        )!;
+        if (input.checked !== (value === 'AUTO')) input.click();
       });
     };
     // An ordinary deployment's engines are its backend alone: the PD role

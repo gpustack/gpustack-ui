@@ -69,6 +69,7 @@ export default function useQueryBackends() {
             'default_entrypoint',
             'health_check_path',
             'backend_source',
+            'backend_family',
             'is_built_in',
             'default_backend_param',
             'default_env',

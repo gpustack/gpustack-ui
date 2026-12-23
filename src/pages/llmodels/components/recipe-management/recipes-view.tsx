@@ -7,6 +7,7 @@ import {
 } from '@/utils/download-stream';
 import { SearchOutlined } from '@ant-design/icons';
 import {
+  AutoTooltip,
   DropdownButtons,
   Table as SealTable,
   icons,
@@ -15,7 +16,7 @@ import {
   type TableOrder
 } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
-import { useDebounceFn } from 'ahooks';
+import { useDebounceFn, useSize } from 'ahooks';
 import {
   Button,
   Checkbox,
@@ -42,15 +43,17 @@ import {
   CustomRecipeRecord,
   RecipeDetail,
   RecipeSourceFilter,
-  RecipeSourceLabels,
+  RecipeSources,
   RecipeVariant,
   RecipeVariantRow,
   RecipeVendorLabels,
   TITLE_SEPARATOR,
+  recipeSourceLabel,
   titleTail,
   variantTitle,
   verificationLabel
 } from '../../config/recipes';
+import RecipeSource from '../recipe/recipe-source';
 import {
   VariantFormValues,
   copyName,
@@ -65,6 +68,8 @@ import { saveCustomVariant } from './save-variant';
 const VERIFIED = ['upstream-verified', 'gpustack-verified'];
 const BACKENDS = ['vLLM', 'SGLang', 'MindIE', 'VoxBox'];
 const PAGE_SIZE = 20;
+// Reserve space for long recipe and model names beside the other columns.
+const MIN_WIDTH_WITH_VERSION = 1400;
 
 interface Filters {
   search: string;
@@ -106,10 +111,9 @@ interface DrawerState {
 }
 
 /**
- * Every configuration a deployment can use, flat, its model a column: those
- * for any model first. Anyone who deploys can deploy one; admins and Org
- * owners add their own, copy any other to start from, and edit or delete
- * theirs. An Org owner's belong to the Org, which alone sees them.
+ * List deployable configurations with custom recipes first. Admins and
+ * Org owners can create, clone, edit and delete their own configurations.
+ * Recipes created by an Org owner are visible only within that Org.
  */
 const RecipesView: React.FC<{
   onDeploy?: (recipe: { id: string; title: string }, variant: string) => void;
@@ -130,6 +134,9 @@ const RecipesView: React.FC<{
   const [loadend, setLoadend] = useState(false);
   const [drawer, setDrawer] = useState<DrawerState>({ open: false });
   const [sort, setSort] = useState<Sort>({});
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const availableWidth = useSize(toolbarRef)?.width ?? 0;
+  const compact = availableWidth < MIN_WIDTH_WITH_VERSION;
   const rowSelection = useTableRowSelection();
   const selected = rowSelection.selectedRowKeys;
   const [importing, setImporting] = useState(false);
@@ -251,13 +258,6 @@ const RecipesView: React.FC<{
     }
   };
 
-  const sourceLabel = (source: string) =>
-    RecipeSourceLabels[source] ||
-    intl.formatMessage({
-      id: `models.recipe.manage.source.${source}`,
-      defaultMessage: source
-    });
-
   const handleSubmit = async (values: VariantFormValues) => {
     const ticket = drawerRequest.current;
     try {
@@ -355,7 +355,7 @@ const RecipesView: React.FC<{
 
   const renderSource = (variant: RecipeVariant) => (
     <Space size={4} wrap>
-      <span>{sourceLabel(variant.origin.source)}</span>
+      <RecipeSource origin={variant.origin} />
       {VERIFIED.includes(variant.verification) && (
         <Tooltip title={verificationLabel(variant, intl.formatMessage)}>
           <Tag variant="filled" color="success" style={{ marginInlineEnd: 0 }}>
@@ -461,45 +461,53 @@ const RecipesView: React.FC<{
       // The key, as YAML and the API name it, on hover: one of your own
       // shows its name already.
       render: (_: unknown, row: RecipeVariantRow) => (
-        <Tooltip
+        <AutoTooltip
+          ghost
+          minWidth={0}
+          showTitle={row.variant.origin.source !== CUSTOM_RECIPE_SOURCE}
           title={
             row.variant.origin.source === CUSTOM_RECIPE_SOURCE
-              ? ''
+              ? undefined
               : row.variant.name
           }
-          placement="topLeft"
+          tooltipProps={{ placement: 'topLeft' }}
         >
-          <span>{variantTitle(row.variant, intl.formatMessage)}</span>
-        </Tooltip>
+          {variantTitle(row.variant, intl.formatMessage)}
+        </AutoTooltip>
       )
     },
     {
       title: intl.formatMessage({ id: 'models.recipe.manage.model' }),
       dataIndex: 'model',
       key: 'model',
-      minWidth: 160,
+      minWidth: 232,
       sorter: true,
       sortOrder: sort.field === 'model' ? sort.order : null,
-      render: (_: unknown, row: RecipeVariantRow) =>
-        row.generic
-          ? intl.formatMessage({ id: 'models.recipe.manage.any' })
-          : row.recipe_title
+      render: (_: unknown, row: RecipeVariantRow) => (
+        <AutoTooltip ghost>
+          {row.generic
+            ? intl.formatMessage({ id: 'models.recipe.manage.any' })
+            : row.recipe_title}
+        </AutoTooltip>
+      )
     },
     {
       title: intl.formatMessage({ id: 'models.recipe.manage.version' }),
       dataIndex: 'backend_version',
       key: 'backend_version',
-      minWidth: 210,
+      width: 200,
+      defaultHidden: compact,
       sorter: true,
       sortOrder: sort.field === 'backend_version' ? sort.order : null,
-      render: (_: unknown, row: RecipeVariantRow) =>
-        row.variant.backend_version || '-'
+      render: (_: unknown, row: RecipeVariantRow) => (
+        <AutoTooltip ghost>{row.variant.backend_version || '-'}</AutoTooltip>
+      )
     },
     {
       title: intl.formatMessage({ id: 'models.recipe.manage.sourceColumn' }),
       dataIndex: 'source',
       key: 'source',
-      minWidth: 180,
+      minWidth: 256,
       sorter: true,
       sortOrder: sort.field === 'source' ? sort.order : null,
       render: (_: unknown, row: RecipeVariantRow) => renderSource(row.variant)
@@ -511,26 +519,29 @@ const RecipesView: React.FC<{
       hideable: false,
       resizable: false,
       width: 150,
-      render: (_: unknown, row: RecipeVariantRow) => {
-        const items = actionsOf(row);
-        return items.length ? (
-          <DropdownButtons
-            items={items}
-            onSelect={(key) => handleAction(key, row)}
-          />
-        ) : null;
-      }
+      render: (_: unknown, row: RecipeVariantRow) => (
+        <DropdownButtons
+          items={actionsOf(row)}
+          onSelect={(key) => handleAction(key, row)}
+        />
+      )
     }
   ];
 
   return (
     <>
-      <Flex justify="space-between" gap={16} wrap style={{ marginBottom: 16 }}>
-        <Space size={12} wrap>
+      <Flex
+        ref={toolbarRef}
+        justify="space-between"
+        gap={compact ? 8 : 16}
+        wrap
+        style={{ marginBottom: 16 }}
+      >
+        <Space size={compact ? 6 : 12} wrap>
           <Input
             allowClear
             prefix={<SearchOutlined />}
-            style={{ width: 230 }}
+            style={{ width: compact ? 210 : 230 }}
             placeholder={intl.formatMessage({
               id: 'models.recipe.manage.search'
             })}
@@ -539,34 +550,20 @@ const RecipesView: React.FC<{
           />
           <Select<RecipeSourceFilter>
             allowClear
-            style={{ width: 160 }}
+            style={{ width: compact ? 166 : 176 }}
             value={filters.source}
             onChange={(source) => changeFilters({ source })}
             placeholder={intl.formatMessage({
               id: 'models.recipe.manage.filter.all'
             })}
-            options={[
-              {
-                label: intl.formatMessage({
-                  id: 'models.recipe.manage.filter.platform'
-                }),
-                value: 'platform'
-              },
-              {
-                label: intl.formatMessage({
-                  id: 'models.recipe.manage.filter.custom'
-                }),
-                value: 'custom'
-              },
-              {
-                label: intl.formatMessage({ id: 'models.recipe.generic' }),
-                value: 'generic'
-              }
-            ]}
+            options={RecipeSources.map((value) => ({
+              value,
+              label: recipeSourceLabel(value, intl.formatMessage)
+            }))}
           />
           <Select
             allowClear
-            style={{ width: 140 }}
+            style={{ width: compact ? 100 : 140 }}
             value={filters.backend}
             onChange={(backend) => changeFilters({ backend })}
             placeholder={intl.formatMessage({ id: 'models.form.backend' })}
@@ -574,7 +571,7 @@ const RecipesView: React.FC<{
           />
           <Select
             allowClear
-            style={{ width: 140 }}
+            style={{ width: compact ? 120 : 140 }}
             value={filters.vendor}
             onChange={(vendor) => changeFilters({ vendor })}
             placeholder={intl.formatMessage({
@@ -591,7 +588,11 @@ const RecipesView: React.FC<{
             {intl.formatMessage({ id: 'models.recipe.manage.verifiedOnly' })}
           </Checkbox>
         </Space>
-        <Space size={12} wrap>
+        <Space
+          size={compact ? 6 : 12}
+          wrap
+          style={{ marginInlineStart: 'auto' }}
+        >
           {canManage && (
             <Button onClick={() => setImporting(true)}>
               {intl.formatMessage({ id: 'models.button.importYaml' })}

@@ -2,8 +2,9 @@ import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mock, test } from 'node:test';
-import { act, createElement, Fragment } from 'react';
+import { act, createElement, forwardRef, Fragment } from 'react';
 import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 // Keep the real debounced hook under the ESM test runner.
 const require = createRequire(import.meta.url);
@@ -14,12 +15,21 @@ mock.module(requireAhooks.resolve('tslib'), {
   defaultExport: tslib
 });
 
+let availableWidth = 1200;
+mock.module('ahooks', {
+  namedExports: {
+    useDebounceFn: require('ahooks').useDebounceFn,
+    useSize: () => ({ width: availableWidth })
+  }
+});
+
 const empty = () => null;
 const container = ({ children }: any) =>
   createElement(Fragment, null, children);
 const error = mock.fn();
 const clearSelections = mock.fn();
 let table: any;
+let sourceFilter: any;
 let search: (event: { target: { value: string } }) => void;
 const requests: any[] = [];
 const page = {
@@ -30,6 +40,7 @@ let response = async () => page;
 
 mock.module('@gpustack/core-ui', {
   namedExports: {
+    AutoTooltip: container,
     DropdownButtons: empty,
     icons: {},
     useTableRowSelection: () => ({ selectedRowKeys: [], clearSelections }),
@@ -43,12 +54,18 @@ mock.module('antd', {
   namedExports: {
     Button: empty,
     Checkbox: empty,
-    Flex: container,
+    Flex: forwardRef<HTMLDivElement, { children?: React.ReactNode }>(
+      ({ children }, ref) => createElement('div', { ref }, children)
+    ),
     Modal: {},
-    Select: empty,
+    Select: (props: any) => {
+      if (props.placeholder === 'models.recipe.manage.filter.all')
+        sourceFilter = props;
+      return null;
+    },
     Space: container,
     Tag: empty,
-    Tooltip: empty,
+    Tooltip: container,
     message: { error },
     Input: ({ onChange }: any) => {
       search = onChange;
@@ -86,7 +103,9 @@ mock.module(local('../recipe-variant-drawer.tsx'), {
   namedExports: { __esModule: true, default: empty, emptyVariantForm: empty }
 });
 
-test('recipe search keeps the active sort and reports only current list failures', async () => {
+const mount = async (width = 1200) => {
+  availableWidth = width;
+  response = async () => page;
   const dom = new JSDOM('<div id="root"></div>');
   Object.assign(globalThis, {
     window: dom.window,
@@ -95,9 +114,74 @@ test('recipe search keeps the active sort and reports only current list failures
   });
   const { default: RecipesView } = await import('../recipes-view');
   const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(createElement(RecipesView)));
+  return async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+  };
+};
+
+test('the source filter requests the five groups shown in the list', async (t) => {
+  t.after(await mount());
+  assert.deepEqual(
+    Object.fromEntries(
+      sourceFilter.options.map(({ value, label }: any) => [value, label])
+    ),
+    {
+      gpustack: 'GPUStack',
+      vllm: 'vLLM Recipes',
+      sglang: 'SGLang Cookbook',
+      community: 'models.recipe.manage.community',
+      custom: 'models.recipe.manage.source.custom'
+    }
+  );
+  await act(async () => sourceFilter.onChange('vllm'));
+  assert.equal(requests.at(-1).source, 'vllm');
+  assert.equal(requests.at(-1).origin, undefined);
+  assert.equal(requests.at(-1).page, 1);
+  await act(async () => sourceFilter.onChange(undefined));
+  assert.equal(requests.at(-1).source, undefined);
+});
+
+test('the model column keeps the full checkpoint name and the generic label', async (t) => {
+  t.after(await mount());
+  const model = table.columns.find((column: any) => column.key === 'model');
+  const title = 'DeepSeek-V4.1-Flash-1214';
+  assert.equal(
+    renderToStaticMarkup(model.render(null, { recipe_title: title })),
+    title
+  );
+  assert.equal(
+    renderToStaticMarkup(model.render(null, { generic: true })),
+    'models.recipe.manage.any'
+  );
+});
+
+for (const width of [1200, 1400, 1800]) {
+  test(`version column visibility follows the table width at ${width}px`, async (t) => {
+    t.after(await mount(width));
+    const column = table.columns.find(
+      (item: any) => item.key === 'backend_version'
+    );
+    assert.equal(column.defaultHidden, width < 1400);
+    assert.equal(column.sorter, true);
+    assert.equal(
+      renderToStaticMarkup(
+        column.render(null, { variant: { backend_version: '==0.18.1' } })
+      ),
+      '==0.18.1'
+    );
+    assert.equal(
+      renderToStaticMarkup(column.render(null, { variant: {} })),
+      '-'
+    );
+  });
+}
+
+test('recipe search keeps the active sort and reports only current list failures', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const unmount = await mount();
   try {
-    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
-    await act(async () => root.render(createElement(RecipesView)));
     assert.equal(table.dataSource.length, 1);
     await act(async () =>
       table.onTableSort({ columnKey: 'title', order: 'descend' })
@@ -140,8 +224,7 @@ test('recipe search keeps the active sort and reports only current list failures
     assert.deepEqual(table.dataSource, []);
     assert.equal(clearSelections.mock.callCount(), 1);
   } finally {
-    await act(async () => root.unmount());
+    await unmount();
     mock.timers.reset();
-    dom.window.close();
   }
 });

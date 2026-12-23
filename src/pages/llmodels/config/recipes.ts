@@ -64,6 +64,8 @@ export interface RecipeFeature {
 }
 
 export interface RecipeOrigin {
+  community?: boolean;
+  contributor?: string | null;
   custom_recipe_id?: number | null;
   owner_principal_id?: number | null;
   revision?: number | null;
@@ -281,7 +283,10 @@ export const RecipeFitRank: Record<RecipeFit, number> = {
   incompatible: 2
 };
 
-export const RecipeSourceLabels: Record<string, string> = {
+const RecipeSourceLabels: Record<string, string> = {
+  gpustack: 'GPUStack',
+  vllm: 'vLLM Recipes',
+  sglang: 'SGLang Cookbook',
   'vllm-recipes': 'vLLM Recipes',
   'vllm-omni': 'vLLM-Omni Recipes',
   'sgl-cookbook': 'SGLang Cookbook',
@@ -308,7 +313,44 @@ export interface RecipeVariantRow {
   variant: RecipeVariant;
 }
 
-export type RecipeSourceFilter = 'platform' | 'custom' | 'generic';
+export const RecipeSources = [
+  'gpustack',
+  'vllm',
+  'sglang',
+  'community',
+  CUSTOM_RECIPE_SOURCE
+] as const;
+
+export type RecipeSourceFilter = (typeof RecipeSources)[number];
+
+const RecipeSourceGroups: Record<string, RecipeSourceFilter> = {
+  'gpustack-recipes': 'gpustack',
+  [CATALOG_RECIPE_SOURCE]: 'gpustack',
+  'vllm-recipes': 'vllm',
+  'vllm-omni': 'vllm',
+  'sgl-cookbook': 'sglang',
+  [CUSTOM_CATALOG_RECIPE_SOURCE]: CUSTOM_RECIPE_SOURCE
+};
+
+export function recipeSourceGroup(source: string) {
+  return RecipeSourceGroups[source] ?? source;
+}
+
+export function recipeSourceLabel(
+  source: string,
+  formatMessage: FormatMessage
+) {
+  return (
+    RecipeSourceLabels[source] ||
+    formatMessage({
+      id:
+        source === 'community'
+          ? 'models.recipe.manage.community'
+          : `models.recipe.manage.source.${source}`,
+      defaultMessage: source
+    })
+  );
+}
 
 /** A recipe managed in the UI: one model and the configurations added. */
 export interface CustomRecipeRecord {
@@ -600,7 +642,7 @@ export const RecipeModeLabels: Record<string, string> = {
 export const TITLE_SEPARATOR = ' · ';
 
 type FormatMessage = (
-  descriptor: { id: string },
+  descriptor: { id: string; defaultMessage?: string },
   values?: Record<string, any>
 ) => string;
 

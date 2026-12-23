@@ -1,4 +1,15 @@
 export default {
+  'models.recipe.contribute.action': 'Tarif öner',
+  'models.recipe.contribute.title': 'GPUStack topluluğuna tarif öner',
+  'models.recipe.contribute.export':
+    'Paylaşmak istediğiniz yapılandırmaları seçin ve YAML Dışa Aktar düğmesine tıklayın.',
+  'models.recipe.contribute.review':
+    'Dosyayı kontrol edin. Kimlik bilgilerini, özel model adlarını, yerel yolları ve dahili adresleri kaldırın.',
+  'models.recipe.contribute.paste':
+    'YAML içeriğinin tamamını GitHub Issue formuna yapıştırın. Varsa donanım bilgilerini ve test sonuçlarını ekleyin.',
+  'models.recipe.contribute.notice':
+    'Issue herkese açık olacaktır. Doğrulamadan sonra proje yöneticilerinin incelemesi için otomatik olarak bir taslak PR açılır.',
+  'models.recipe.contribute.create': 'GitHub Issue oluştur',
   'models.recipe.title': 'Tarif',
   'models.recipe.identifying': 'Tarif belirleniyor...',
   'models.recipe.waiting.model': 'Tarifini bulmak için bir model seçin',

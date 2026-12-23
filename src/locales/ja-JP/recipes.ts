@@ -1,4 +1,15 @@
 export default {
+  'models.recipe.contribute.action': 'レシピを提供',
+  'models.recipe.contribute.title': 'GPUStack コミュニティにレシピを提供',
+  'models.recipe.contribute.export':
+    '共有する構成を選び、「YAML をエクスポート」をクリックします。',
+  'models.recipe.contribute.review':
+    'ファイルを確認し、認証情報、非公開モデル名、ローカルパス、内部アドレスを削除します。',
+  'models.recipe.contribute.paste':
+    'GitHub Issue フォームに YAML 全文を貼り付けます。ハードウェア環境やテスト結果も記載できます。',
+  'models.recipe.contribute.notice':
+    'Issue は公開されます。検証に合格すると、メンテナーがレビューするためのドラフト PR が自動作成されます。',
+  'models.recipe.contribute.create': 'GitHub Issue を作成',
   'models.recipe.title': 'レシピ',
   'models.recipe.identifying': 'レシピを識別しています...',
   'models.recipe.waiting.model': 'モデルを選択するとレシピを検索します',

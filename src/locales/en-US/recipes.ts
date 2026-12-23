@@ -1,4 +1,15 @@
 export default {
+  'models.recipe.contribute.action': 'Contribute Recipe',
+  'models.recipe.contribute.title': 'Contribute a recipe to GPUStack',
+  'models.recipe.contribute.export':
+    'Select the configurations you want to share and click Export YAML.',
+  'models.recipe.contribute.review':
+    'Check the file and remove credentials, private model names, local paths and internal addresses.',
+  'models.recipe.contribute.paste':
+    'Paste the full YAML into the GitHub issue form. Include your hardware and test results if available.',
+  'models.recipe.contribute.notice':
+    'The issue is public. After validation, a draft pull request opens automatically for maintainers to review.',
+  'models.recipe.contribute.create': 'Create GitHub Issue',
   'models.recipe.title': 'Recipe',
   'models.recipe.identifying': 'Identifying the recipe...',
   'models.recipe.waiting.model': 'Select a model to find its recipe',

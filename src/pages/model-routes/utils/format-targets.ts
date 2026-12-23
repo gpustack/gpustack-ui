@@ -1,10 +1,6 @@
 import _ from 'lodash';
 import type { FormData, RouteTargetFormItem } from '../config/types';
-import { findFallbackRow } from './fallback-target';
-
-// The codes a fallback row gets when nothing is stored on it yet. The UI has
-// no field for them, so this is only the default for a freshly pointed row.
-const DEFAULT_FALLBACK_STATUS_CODES = ['4xx', '5xx'];
+import { fallbackStatusCodes, findFallbackRow } from './fallback-target';
 
 const normalizeTarget = (
   target: RouteTargetFormItem | null | undefined
@@ -47,12 +43,10 @@ export const formatTargets = (values: FormData): RouteTargetFormItem[] => {
     // alive when its row is gone), else the default pair. The UI has no
     // field for the codes, so a route configured with e.g. ["5xx"] through
     // the API must keep them on an unrelated save.
-    const storedCodes =
-      findFallbackRow(fallbackTarget, storedTargets)?.fallback_status_codes ??
-      fallbackTarget.fallback_status_codes;
-    const fallbackCodes = storedCodes?.length
-      ? storedCodes
-      : DEFAULT_FALLBACK_STATUS_CODES;
+    const fallbackCodes = fallbackStatusCodes(
+      findFallbackRow(fallbackTarget, storedTargets),
+      fallbackTarget
+    );
 
     // The row the codes go to, by the pointer's identity: a row added in
     // this form by its rowKey, a stored row by its id (several targets

@@ -7,6 +7,8 @@ import { createRoot } from 'react-dom/client';
 const models = [
   {
     id: 179,
+    replicas: 4,
+    ready_replicas: 2,
     name: 'qwen3-8b',
     lora_list: [
       { lora_name: 'devops', lora_repo_name: 'AMaslovskyi/qwen-devops-lora' },
@@ -148,6 +150,17 @@ test('prefixes stripped LoRA names with base model name and leaves provider targ
           },
           isLora: true
         }
+      ]
+    );
+
+    assert.deepEqual(
+      deployments.children?.map((child) => child.replicaCounts),
+      [
+        { ready: 2, total: 4 },
+        { ready: 2, total: 4 },
+        { ready: 2, total: 4 },
+        null,
+        null
       ]
     );
 

@@ -6,12 +6,15 @@ import { useIntl } from '@umijs/max';
 import _ from 'lodash';
 import { useEffect, useState } from 'react';
 
+import { deploymentReplicas, type ReplicaCounts } from '../services/replicas';
+
 // A locally deployed decision model (source B of the decision-service
 // picker): the model id written to `modelId`, plus the name used to seed
 // `decisionModel`.
 export interface DecisionServiceModel {
   id: number;
   name: string;
+  replicaCounts?: ReplicaCounts | null;
 }
 
 // Same option shape as the route-target picker (use-target-source-models):
@@ -24,6 +27,7 @@ export interface DecisionCascaderOption {
   parent?: boolean;
   isParent?: boolean;
   providerType?: string;
+  replicaCounts?: ReplicaCounts | null;
   source?: string;
   data?: {
     [key: string]: any;
@@ -75,7 +79,8 @@ const useDecisionServiceProviders = () => {
           setLocalModels(
             (res?.items || []).map((item) => ({
               id: item.id,
-              name: item.name
+              name: item.name,
+              replicaCounts: deploymentReplicas(item)
             }))
           );
         }
@@ -98,6 +103,7 @@ const useDecisionServiceProviders = () => {
       children: localModels.map((item) => ({
         label: item.name,
         value: item.id,
+        replicaCounts: item.replicaCounts,
         data: { model_id: item.id },
         source: 'deployment'
       }))

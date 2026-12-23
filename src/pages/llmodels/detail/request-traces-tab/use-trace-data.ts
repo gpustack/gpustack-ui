@@ -27,7 +27,11 @@ function useSnapshot<T>(store: ScopedResource<T>) {
   return useSyncExternalStore(store.subscribe, () => store.snapshot);
 }
 
-export function useTraceData(modelId: number, tenant: string) {
+export function useTraceData(
+  modelId: number,
+  tenant: string,
+  initialFilters = defaultFilters
+) {
   const [stores] = useState(() => ({
     capabilities: new ScopedResource<TraceCapabilities>(),
     rows: new ScopedResource<TracePage>(),
@@ -82,7 +86,7 @@ export function useTraceData(modelId: number, tenant: string) {
   };
   useEffect(() => {
     activeScope.current = scope;
-    void refresh(defaultFilters, tracePageSize);
+    void refresh(initialFilters, tracePageSize);
     return () => {
       activeScope.current = null;
       pendingRefresh.current = null;

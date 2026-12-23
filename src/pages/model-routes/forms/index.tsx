@@ -1,6 +1,7 @@
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import { modelCategoriesMap } from '@/pages/llmodels/config';
+import { categoryOptions } from '@/pages/llmodels/config/categories';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import {
   CollapsePanel,
@@ -11,19 +12,22 @@ import {
   useWrapperContext
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Flex, Form, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Flex, Form, Modal, Spin, Tooltip, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import _ from 'lodash';
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState
+} from 'react';
 import { queryModelRouteDetail } from '../apis';
 import TargetGroupsSection, {
   GroupsSummary
 } from '../components/lb-policy/target-groups-section';
-import {
-  LB_DEFAULT_GROUP_NAME,
-  LB_FORM_MODE,
-  LB_POLICY_PLUGINS
-} from '../config';
+import { LB_DEFAULT_GROUP_NAME, LB_FORM_MODE } from '../config';
 import FormContext from '../config/form-context';
 import type { FormData } from '../config/types';
 import {
@@ -34,10 +38,12 @@ import {
 } from '../config/types';
 import useEditTargets from '../hooks/use-edit-targets';
 import { formatTargets } from '../utils/format-targets';
+import { emptyGroupRow, isCatchAllGroup } from '../utils/lb-groups';
 import { buildPluginsPayload, toFormPlugins } from '../utils/lb-plugins';
+import type { TargetLabels } from '../utils/route-preview';
 import Basic from './basic';
-import LbPolicySection from './lb-policy';
-import Targets from './targets';
+import LbPolicySection, { ModeSummary } from './lb-policy';
+import Targets, { TargetActions, TargetSummary } from './targets';
 
 interface ProviderFormProps {
   ref?: any;
@@ -59,99 +65,53 @@ const TABKeysMap = {
   TARGETS: 'targets'
 };
 
-// `fields` are matched against errorFields[].name[0] (useFinishFailed), so a
-// nested error under `plugins` opens every section that owns a piece of it.
 const requiredFields = {
   [TABKeysMap.BASIC]: {
     sort: 1,
-    fields: ['name']
+    fields: ['name', 'categories', 'description', 'generic_proxy']
   },
   [TABKeysMap.LB_POLICY]: {
     sort: 2,
     fields: ['lb_policy_mode', 'plugins']
   },
   [TABKeysMap.LB_GROUPS]: {
-    sort: 3,
-    fields: ['plugins']
+    sort: 4,
+    fields: ['lb_groups']
   },
   [TABKeysMap.TARGETS]: {
-    sort: 4,
-    fields: ['targets']
+    sort: 3,
+    fields: ['targets', 'fallback_target']
   }
 };
 
-// The Route By label's summary, right after the title with a dot between:
-// `Route By · Target Weight` when no policy is enabled, `Route By · Round Robin` in policy
-// mode with nothing switched on (the gateway then falls back to round
-// robin, which the (?) explains), otherwise one tag per enabled plugin,
-// each plugin its own colour. Reads the store; a mirror, never edits.
-const ROUTE_BY_TAG_COLORS: Record<keyof typeof LB_POLICY_PLUGINS, string> = {
-  'session-affinity': 'blue',
-  'least-load': 'green',
-  'decision-service': 'purple'
-};
-
-const RouteBySummary = () => {
-  const intl = useIntl();
-  const form = Form.useFormInstance<FormData>();
-  const mode = Form.useWatch('lb_policy_mode', form);
-  const plugins = Form.useWatch('plugins', form);
-  const isPolicy = mode === LB_FORM_MODE.policy;
-  const enabledPlugins = isPolicy
-    ? (
-        Object.keys(LB_POLICY_PLUGINS) as (keyof typeof LB_POLICY_PLUGINS)[]
-      ).filter((name) => !!plugins?.[name]?.enabled)
-    : [];
-  const muted = { color: 'var(--ant-color-text-tertiary)' };
-  return (
-    <Flex component="span" align="center" gap={6}>
-      <span style={muted}>·</span>
-      {!isPolicy ? (
-        <Typography.Text style={muted}>
-          {intl.formatMessage({ id: 'routes.lb.routeBy.weight' })}
-        </Typography.Text>
-      ) : enabledPlugins.length === 0 ? (
-        <Flex component="span" align="center" gap={2}>
-          <Typography.Text style={muted}>
-            {intl.formatMessage({ id: 'routes.lb.routeBy.rr' })}
-          </Typography.Text>
-          <Tooltip
-            title={intl.formatMessage({ id: 'routes.lb.routeBy.rr.tips' })}
-          >
-            <QuestionCircleOutlined
-              style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary)' }}
-            />
-          </Tooltip>
-        </Flex>
-      ) : (
-        enabledPlugins.map((name) => (
-          <Tag
-            key={name}
-            bordered={false}
-            color={ROUTE_BY_TAG_COLORS[name]}
-            style={{ marginInlineEnd: 0, fontWeight: 400 }}
-          >
-            {intl.formatMessage({ id: LB_POLICY_PLUGINS[name].titleId })}
-          </Tag>
-        ))
-      )}
-    </Flex>
+function BasicSummary() {
+  const form = Form.useFormInstance();
+  const name = Form.useWatch('name', form);
+  const categories = Form.useWatch('categories', form);
+  const category = categoryOptions.find(
+    (option) => option.value === categories?.[0]
   );
-};
+  return name ? (
+    <Typography.Text
+      type="secondary"
+      ellipsis
+      style={{ maxWidth: '60%', fontWeight: 400 }}
+    >
+      · {name}
+      {category && ' · ' + category.label}
+    </Typography.Text>
+  ) : null;
+}
 
-// Each collapse item is one box (header and body share a fill), so the
-// body's own padding cannot separate boxes: only a margin on the item can.
+// The panel header supplies the gap before its contents.
 const useStyles = createStyles(({ css }) => ({
   sections: css`
-    > .ant-collapse > .ant-collapse-item {
+    > .ant-collapse > .ant-collapse-item-active {
       margin-bottom: var(--ant-margin-sm);
     }
-  `,
-  // A section that is always open: no inset of its own, so its fields start
-  // at the drawer edge exactly as the fields of every other form do, and
-  // the gap to the next section is the same as between collapse items.
-  plain: css`
-    margin-bottom: var(--ant-margin-sm);
+    .ant-collapse-collapsible-header > .ant-collapse-title {
+      flex: 1;
+    }
   `
 }));
 
@@ -178,6 +138,26 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   // Monotonic drawer-session token; guards the async edition init against
   // writing a stale response into a newer session.
   const initSessionRef = useRef(0);
+  const originalMode = useRef<string>();
+  const [pending, setPending] = useState<FormData>();
+  const [preview, setPreview] = useState(false);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
+    action === PageAction.EDIT ? 'loading' : 'ready'
+  );
+  const [info, setInfo] = useState<TargetLabels>({ labels: [] });
+  const onLabels = useCallback(
+    (labels: string[], ready?: (boolean | undefined)[]) =>
+      setInfo({ labels, ready }),
+    []
+  );
+  const isEdit = action === PageAction.EDIT;
+  const initialTab = isEdit ? TABKeysMap.LB_POLICY : TABKeysMap.BASIC;
+  const [selectedTab, setSelectedTab] = useState(initialTab);
+  const initialKeys = [
+    TABKeysMap.LB_POLICY,
+    TABKeysMap.TARGETS,
+    ...(isEdit ? [] : [TABKeysMap.BASIC])
+  ];
   const {
     activeKey,
     collapseKeys,
@@ -185,18 +165,9 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     handleOnCollapseChange,
     updateActiveKey
   } = useScrollActiveChange({
-    initalActiveKeys: [
-      TABKeysMap.BASIC,
-      TABKeysMap.LB_POLICY,
-      TABKeysMap.LB_GROUPS,
-      TABKeysMap.TARGETS
-    ],
-    // Every section starts collapsed: each header carries a summary of
-    // what it holds, and a failed submit still opens the ones with errors
-    // through useFinishFailed.
-    initialCollapseKeys: []
+    initalActiveKeys: initialKeys,
+    initialCollapseKeys: initialKeys
   });
-
   const segmentOptions = [
     {
       value: TABKeysMap.BASIC,
@@ -211,18 +182,25 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       field: 'lb_policy_mode'
     },
     {
-      value: TABKeysMap.LB_GROUPS,
-      label: intl.formatMessage({ id: 'routes.lb.groups.title' }),
-      icon: <IconFont type="icon-layers" />,
-      field: 'lb_groups'
-    },
-    {
       value: TABKeysMap.TARGETS,
       label: intl.formatMessage({ id: 'routes.form.target.title' }),
       icon: <IconFont type="icon-language" />,
       field: 'targets'
+    },
+    {
+      value: TABKeysMap.LB_GROUPS,
+      label: intl.formatMessage({ id: 'routes.lb.groups.title' }),
+      icon: <IconFont type="icon-layers" />,
+      field: 'lb_groups'
     }
   ];
+
+  // A selected tab consumes repeat clicks. Only highlight expanded panels
+  // so a click always opens the matching section, even with every panel shut.
+  const visibleTab = collapseKeys.includes(selectedTab)
+    ? selectedTab
+    : (segmentOptions.find(({ value }) => collapseKeys.includes(value))
+        ?.value ?? '');
 
   const handleOnFinish = (values: FormData) => {
     // Round-robin and policy both hand every target to the gateway's
@@ -263,6 +241,13 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       targets: normalized,
       ...(plugins ? { plugins } : {})
     };
+    if (
+      originalMode.current &&
+      originalMode.current !== values.lb_policy_mode
+    ) {
+      setPending(data);
+      return;
+    }
     onFinish(data);
   };
 
@@ -271,6 +256,9 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     if (!open) {
       form.resetFields();
       originalPluginsRef.current = undefined;
+      originalMode.current = undefined;
+      setPending(undefined);
+      setPreview(false);
       // Invalidate any in-flight edition init: its response must not write
       // into a drawer session that has since closed or switched routes.
       initSessionRef.current += 1;
@@ -278,38 +266,28 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     }
 
     const initSession = ++initSessionRef.current;
+    handleActiveChange(initialKeys);
+    setSelectedTab(initialTab);
+    setLoadState(isEdit ? 'loading' : 'ready');
     // Every session starts without a fallback; the edition init sets the
     // route's own below when it has one. Create and register have none to
     // set, and a session opened for another route while this form is still
     // mounted must not carry the previous route's pointer over.
     targetsRef.current?.resetFallbackValues?.();
 
-    const initDataList = async (targets: RouteTargetFormItem[]) => {
-      // init targets form list
-      targetsRef.current?.initDataList(
-        targets?.map((ep) => ({
-          weight: ep.weight,
-          value: ep.model_id
-            ? [
-                'deployments',
-                ep.overridden_model_name
-                  ? `${ep.model_id}_lora_${ep.overridden_model_name}`
-                  : ep.model_id
-              ]
-            : [ep.provider_id, ep.overridden_model_name]
-        })) || []
-      );
-    };
-
     const initEditionForm = async () => {
       const [targetList, detail] = await Promise.all([
         fetchTargets(currentData!.id),
-        queryModelRouteDetail(currentData!.id).catch(() => null)
+        queryModelRouteDetail(currentData!.id)
       ]);
       // The drawer may have closed or reopened for another route while the
       // requests were in flight; a stale write would poison the form AND the
       // original snapshots the next save diffs against.
       if (initSession !== initSessionRef.current) {
+        return;
+      }
+      if (!detail) {
+        setLoadState('error');
         return;
       }
       const { targets, fallbackTarget } = generateTargetData(targetList);
@@ -319,29 +297,47 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       // init form values
       // Prefer the server-derived `lb_mode` (persisted to meta at reconcile
       // time, never derived client-side per the API contract). Weight
-      // derivation is only the fallback for a failed detail fetch / null
+      // derivation is only the fallback for a null
       // mode (no usable target). The detail response carries the key inside
       // `meta`; the top-level field is kept as a defensive fallback.
       const lbMode = (detail?.meta?.lb_mode ?? detail?.lb_mode) as
         | LbMode
         | null
         | undefined;
+      const mode =
+        lbMode != null
+          ? lbMode === 'weighted'
+            ? LB_FORM_MODE.weighted
+            : LB_FORM_MODE.policy
+          : targets.some(
+                (target) =>
+                  target !== fallbackTarget && (target.weight ?? 0) > 0
+              )
+            ? LB_FORM_MODE.weighted
+            : LB_FORM_MODE.policy;
+      originalMode.current = mode;
+      const formPlugins = toFormPlugins(plugins);
       form.setFieldsValue({
         ...currentData,
-        targets: targets,
+        targets,
         fallback_target: fallbackTarget,
-        lb_policy_mode:
-          lbMode != null
-            ? lbMode === 'weighted'
-              ? LB_FORM_MODE.weighted
-              : LB_FORM_MODE.policy
-            : targets.some((target) => (target.weight ?? 0) > 0)
-              ? LB_FORM_MODE.weighted
-              : LB_FORM_MODE.policy,
-        plugins: toFormPlugins(plugins) as any
+        lb_policy_mode: mode,
+        plugins: formPlugins
       });
-
-      initDataList(targets);
+      const groups = formPlugins?.lb?.groups;
+      if (
+        groups?.some(
+          (group: ReturnType<typeof emptyGroupRow>) => !isCatchAllGroup(group)
+        ) ||
+        (groups?.length &&
+          targets.some(
+            (t) => t !== fallbackTarget && !t.groups?.includes(groups[0].name)
+          ))
+      ) {
+        updateActiveKey([TABKeysMap.LB_GROUPS]);
+      }
+      setLoadState('ready');
+      targetsRef.current?.initDataList();
 
       // init fallback value
       if (fallbackTarget) {
@@ -360,10 +356,7 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     };
 
     const initRegisterForm = () => {
-      // Rows registered from the provider page join the `default` catch-all
-      // here. The create seeding (TargetGroupsSection) joins the rows it
-      // finds -- but child effects run first, so it found none; left alone,
-      // the seeded group would have no member and block the save.
+      // Provider registration supplies the initial members of the catch-all.
       const targets: FormData['targets'] = (
         currentData?.routeTargets || []
       ).map((target) => ({
@@ -374,12 +367,14 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         ...currentData,
         targets
       });
-      initDataList(targets);
+      targetsRef.current?.initDataList();
     };
 
     // --- register from provider page ---
     if (action === PageAction.EDIT && currentData) {
-      initEditionForm();
+      initEditionForm().catch(() => {
+        if (initSession === initSessionRef.current) setLoadState('error');
+      });
     } else if (realAction === 'register' && currentData) {
       initRegisterForm();
     }
@@ -396,24 +391,30 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   });
 
   const handleFinishFailed = (errorInfo: any) => {
-    handleOnFinishFailed(errorInfo);
-    // The groups' rules live under `plugins`, like the policy cards' own, so
-    // the matcher above -- by name[0] and lowest sort -- opens Route By for
-    // an error that is the groups'. Theirs name `plugins.lb`; open and
-    // scroll to Target Groups for those.
-    const groupsFailed = (errorInfo?.errorFields || []).some(
-      (field: any) =>
-        field?.name?.[0] === 'plugins' && field?.name?.[1] === 'lb'
+    // LB settings are stored together but edited in different sections.
+    const errorFields = errorInfo.errorFields.map(
+      (field: { name: (string | number)[] }) => {
+        const [root, plugin, setting] = field.name;
+        if (root !== 'plugins' || plugin !== 'lb') return field;
+        return {
+          ...field,
+          name: [setting === 'groups' ? 'lb_groups' : 'targets']
+        };
+      }
     );
-    if (groupsFailed) {
-      updateActiveKey([TABKeysMap.LB_GROUPS]);
-      onTargetChange(TABKeysMap.LB_GROUPS);
-    }
+    handleOnFinishFailed({ ...errorInfo, errorFields });
     onFinishFailed?.(errorInfo);
   };
 
   useImperativeHandle(ref, () => ({
+    preview: () => {
+      if (loadState === 'ready') setPreview(true);
+    },
     submit: () => {
+      if (loadState !== 'ready') {
+        onFinishFailed?.({});
+        return;
+      }
       form.submit();
     },
     resetFields: () => {
@@ -424,10 +425,12 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   return (
     <ScrollSpyTabs
       ref={scrollTabsRef}
-      defaultTarget="basic"
+      value={visibleTab}
+      onChange={setSelectedTab}
+      onScrollChange={setSelectedTab}
       segmentOptions={segmentOptions}
       activeKey={activeKey}
-      setActiveKey={handleActiveChange}
+      setActiveKey={updateActiveKey}
       segmentedTop={{
         top: 0,
         offsetTop: 40
@@ -444,99 +447,163 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
           initialValues={{
             categories: [modelCategoriesMap.llm],
             meta: {},
-            lb_policy_mode: LB_FORM_MODE.weighted
+            lb_policy_mode: LB_FORM_MODE.weighted,
+            ...(!isEdit && {
+              plugins: {
+                lb: {
+                  groups: [{ ...emptyGroupRow(), name: LB_DEFAULT_GROUP_NAME }]
+                }
+              }
+            })
           }}
         >
-          <div className={styles.sections}>
-            {/* Basic and Route Targets are plain sections: always open, no
-                summary to hide behind a header. Route By and Target Groups
-                stay collapsible (closed by default) because their headers
-                summarise them well enough to leave shut. */}
-            <div className={styles.plain} data-field="basic">
-              <Basic />
-            </div>
-            <CollapsePanel
-              activeKey={collapseKeys}
-              onChange={handleOnCollapseChange}
-              items={[
-                {
-                  key: TABKeysMap.LB_POLICY,
-                  label: (
-                    <Flex component="span" align="center" gap={6}>
-                      <span>
+          {loadState === 'error' && (
+            <Alert
+              type="error"
+              showIcon
+              title={intl.formatMessage({ id: 'routes.lb.preview.loadError' })}
+            />
+          )}
+          <Spin spinning={loadState === 'loading'}>
+            <div
+              className={styles.sections}
+              style={loadState === 'error' ? { display: 'none' } : undefined}
+            >
+              <CollapsePanel
+                activeKey={collapseKeys}
+                accordion={false}
+                onChange={handleOnCollapseChange}
+                items={[
+                  {
+                    key: TABKeysMap.BASIC,
+                    label: (
+                      <Flex align="center" gap={8}>
+                        {intl.formatMessage({ id: 'common.title.basicInfo' })}
+                        {!collapseKeys.includes(TABKeysMap.BASIC) && (
+                          <BasicSummary />
+                        )}
+                      </Flex>
+                    ),
+                    forceRender: true,
+                    children: (
+                      <div data-field="basic">
+                        <Basic />
+                      </div>
+                    )
+                  },
+                  {
+                    key: TABKeysMap.LB_POLICY,
+                    label: (
+                      <Flex component="span" align="center" gap="small">
                         {intl.formatMessage({ id: 'routes.lb.routeBy' })}
-                      </span>
-                      <RouteBySummary />
-                    </Flex>
-                  ),
-                  // forceRender: the plugins' Form.Items must be registered
-                  // even when the panel was never opened, or a submit would
-                  // drop their stored keys (the payload reads the store).
-                  forceRender: true,
-                  children: (
-                    <LbPolicySection
-                      onModeChange={(mode) =>
-                        targetsRef.current?.handleLbModeChange(mode)
-                      }
-                      getTargetModelNames={() =>
-                        targetsRef.current?.getTargetModelNames?.() || []
-                      }
-                    />
-                  )
-                },
-                {
-                  key: TABKeysMap.LB_GROUPS,
-                  label: (
-                    <Flex
-                      component="span"
-                      align="center"
-                      gap="var(--ant-padding-xs)"
-                    >
-                      <span>
-                        {intl.formatMessage({ id: 'routes.lb.groups.title' })}
-                      </span>
-                      <Tooltip
-                        title={intl.formatMessage({
-                          id: 'routes.lb.groups.tips'
-                        })}
-                      >
-                        <QuestionCircleOutlined
-                          style={{
-                            fontSize: 12,
-                            color: 'var(--ant-color-text-tertiary)'
-                          }}
+                        {!collapseKeys.includes(TABKeysMap.LB_POLICY) && (
+                          <ModeSummary />
+                        )}
+                      </Flex>
+                    ),
+                    forceRender: true,
+                    children: (
+                      <LbPolicySection
+                        onModeChange={(mode) =>
+                          targetsRef.current?.handleLbModeChange(mode)
+                        }
+                        getTargetModelNames={() =>
+                          targetsRef.current?.getTargetModelNames?.() || []
+                        }
+                      />
+                    )
+                  },
+                  {
+                    key: TABKeysMap.TARGETS,
+                    label: (
+                      <Flex component="span" align="center" gap="small">
+                        {intl.formatMessage({ id: 'routes.form.target.title' })}
+                        {!collapseKeys.includes(TABKeysMap.TARGETS) && (
+                          <TargetSummary />
+                        )}
+                      </Flex>
+                    ),
+                    collapsible: 'header',
+                    extra: collapseKeys.includes(TABKeysMap.TARGETS) && (
+                      <TargetActions
+                        onAdd={(backup) =>
+                          targetsRef.current?.addTarget(backup)
+                        }
+                      />
+                    ),
+                    forceRender: true,
+                    children: (
+                      <div data-field="targets">
+                        <Targets
+                          ref={targetsRef}
+                          onTargetLabelsChange={onLabels}
                         />
-                      </Tooltip>
-                      <GroupsSummary />
-                    </Flex>
-                  ),
-                  forceRender: true,
-                  children: (
-                    <TargetGroupsSection
-                      // Keyed by drawer session: the section's list and editor
-                      // are local state that a form reset does not reach, so
-                      // closing and reopening (create or an edit without
-                      // groups) must remount it -- or the stale rows would show
-                      // and edit a list the store no longer holds, and the
-                      // create seeding would not run again.
-                      key={
-                        open
-                          ? `${action}-${currentData?.id ?? 'new'}`
-                          : 'closed'
-                      }
-                      getTargetsByModel={() =>
-                        targetsRef.current?.getTargetsByModel?.() || []
-                      }
-                      seedDefault={action === PageAction.CREATE}
-                    />
-                  )
-                }
-              ]}
-            ></CollapsePanel>
-            <div className={styles.plain} data-field="targets">
-              <Targets ref={targetsRef}></Targets>
+                      </div>
+                    )
+                  },
+                  {
+                    key: TABKeysMap.LB_GROUPS,
+                    label: (
+                      <Flex component="span" align="center" gap={8}>
+                        <span>
+                          {intl.formatMessage({ id: 'routes.lb.groups.title' })}
+                        </span>
+                        <Tooltip
+                          title={intl.formatMessage({
+                            id: 'routes.lb.groups.tips'
+                          })}
+                        >
+                          <QuestionCircleOutlined
+                            style={{
+                              fontSize: 12,
+                              color: 'var(--ant-color-text-tertiary)'
+                            }}
+                          />
+                        </Tooltip>
+                        {!collapseKeys.includes(TABKeysMap.LB_GROUPS) && (
+                          <GroupsSummary />
+                        )}
+                      </Flex>
+                    ),
+                    forceRender: true,
+                    children: (
+                      <TargetGroupsSection
+                        key={
+                          open
+                            ? action + '-' + (currentData?.id ?? 'new')
+                            : 'closed'
+                        }
+                        info={info}
+                        preview={preview}
+                        closePreview={() => setPreview(false)}
+                      />
+                    )
+                  }
+                ]}
+              />
             </div>
-          </div>
+          </Spin>
+          {pending && (
+            <Modal
+              open
+              title={intl.formatMessage({ id: 'routes.lb.preview.confirm' })}
+              onCancel={() => {
+                setPending(undefined);
+                onFinishFailed?.({});
+              }}
+              onOk={() => {
+                setPending(undefined);
+                onFinish(pending);
+              }}
+            >
+              {intl.formatMessage({
+                id:
+                  originalMode.current === LB_FORM_MODE.weighted
+                    ? 'routes.lb.preview.toPolicy'
+                    : 'routes.lb.preview.toWeight'
+              })}
+            </Modal>
+          )}
         </Form>
       </FormContext.Provider>
     </ScrollSpyTabs>

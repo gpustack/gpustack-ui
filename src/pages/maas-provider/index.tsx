@@ -9,9 +9,9 @@ import {
   Table as SealTable,
   type TableOrder
 } from '@gpustack/core-ui';
-import { useIntl } from '@umijs/max';
+import { useIntl, useNavigate, useSearchParams } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { message } from 'antd';
+import { Button, message } from 'antd';
 import _ from 'lodash';
 import PageBox from '../_components/page-box';
 import {
@@ -29,6 +29,14 @@ import useProviderColumns from './hooks/use-provider-columns';
 import useRegisterRoute from './hooks/use-register-route';
 
 const MaasProvider: React.FC = () => {
+  const [params] = useSearchParams();
+  const value = Number(params.get('provider_id'));
+  const id = Number.isSafeInteger(value) && value > 0 ? value : undefined;
+  return <ProviderList key={id || 'all'} providerId={id} />;
+};
+
+const ProviderList = ({ providerId }: { providerId?: number }) => {
+  const navigate = useNavigate();
   const {
     dataSource,
     rowSelection,
@@ -43,6 +51,7 @@ const MaasProvider: React.FC = () => {
     handleNameChange
   } = useTableFetch<ListItem>({
     key: PaginationKey.Providers,
+    defaultQueryParams: { provider_id: providerId },
     fetchAPI: queryMaasProviders,
     deleteAPI: deleteProvider,
     watch: false,
@@ -104,6 +113,10 @@ const MaasProvider: React.FC = () => {
   };
 
   const handleSelect = useMemoizedFn((val: any, row: ListItem) => {
+    if (val === 'linkedRoutes') {
+      navigate('/gateway/routes?provider_id=' + row.id);
+      return;
+    }
     if (val === 'edit') {
       handleEditProvider(row);
     } else if (val === 'delete') {
@@ -157,6 +170,16 @@ const MaasProvider: React.FC = () => {
     <>
       <PageBox>
         <FilterBar
+          left={
+            providerId ? (
+              <Button
+                type="link"
+                onClick={() => navigate('/gateway/providers')}
+              >
+                {intl.formatMessage({ id: 'routes.observe.clear' })}
+              </Button>
+            ) : undefined
+          }
           showSelect={false}
           widths={{ input: 300 }}
           buttonText={intl.formatMessage({ id: 'providers.button.add' })}

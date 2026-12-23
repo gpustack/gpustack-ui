@@ -11,12 +11,19 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { MenuProps, Tooltip } from 'antd';
+import { Flex, MenuProps, Tooltip, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
+import {
+  CapacityCell,
+  StateCell,
+  TrafficCell
+} from '../components/observation-cells';
 import { LbModeStatusMap } from '../config';
+import type { RouteObservation } from '../config/observations';
 import { RouteItem } from '../config/types';
 import type { ModelRouteConfigAction } from '../plugin';
+import { useObservationText } from './use-observation-text';
 
 // Plugin slot: enterprise plugins can contribute extra columns to the
 // route-list table via `modelRoutes.extraColumns`. `placement` decides
@@ -45,6 +52,10 @@ type RankedAction = {
 };
 
 interface ColumnsHookProps {
+  summaries?: Map<number, RouteObservation> | null;
+  unavailable: boolean;
+  attention: boolean;
+  open: (id: number) => void;
   handleSelect: (val: string, record: RouteItem) => void;
   configActions?: ModelRouteConfigAction[];
   // Dispatches a click for a plugin-contributed dropdown entry to the
@@ -52,27 +63,17 @@ interface ColumnsHookProps {
   onConfigAction?: (actionKey: string, record: RouteItem) => void;
 }
 
-// SealTable's grid is 24 units. With the built-in `targets` column
-// contributing slack (preferred 10, min 4), there's room for plugin
-// columns up to a combined span of 6 before we have to take from
-// other built-ins. Layout above this threshold is preserved by also
-// shrinking `createTime` (min 2 — the date string ellipsizes
-// gracefully); `name` and `operation` stay fixed so the action
-// dropdown alignment isn't disturbed. Plugins whose combined span
-// would exceed what these reductions can absorb fall back to their
-// declared widths and may visibly wrap — that's a plugin-author
-// concern, not a host one.
-const TARGETS_PREFERRED_SPAN = 8;
-const TARGETS_MIN_SPAN = 4;
-const CREATE_TIME_PREFERRED_SPAN = 5;
-const CREATE_TIME_MIN_SPAN = 2;
-
 const useAccessColumns = ({
+  summaries,
+  unavailable,
+  attention,
+  open,
   handleSelect,
   configActions = [],
   onConfigAction
 }: ColumnsHookProps): TableColumnProps[] => {
   const intl = useIntl();
+  const t = useObservationText();
   // Merge the route-specific `modelRoutes.extraColumns` slot with the
   // generic per-page `listExtraColumns.modelRoutes` slot — both feed
   // the same splice point, so plugins can pick whichever slot fits
@@ -164,23 +165,27 @@ const useAccessColumns = ({
   );
 
   return useMemo(() => {
-    // When plugin columns are present we first steal width from
-    // `targets` (down to its 4-unit min), then from `createTime`
-    // (down to 2). Stays within the 24-unit grid as long as the
-    // combined plugin span is ≤ 9.
-    const pluginSpan = pluginColumns.reduce((sum, c) => sum + (c.span ?? 4), 0);
-    const targetsSpan = Math.max(
-      TARGETS_MIN_SPAN,
-      TARGETS_PREFERRED_SPAN - pluginSpan
-    );
-    const overflow = Math.max(
-      0,
-      pluginSpan - (TARGETS_PREFERRED_SPAN - TARGETS_MIN_SPAN)
-    );
-    const createTimeSpan = Math.max(
-      CREATE_TIME_MIN_SPAN,
-      CREATE_TIME_PREFERRED_SPAN - overflow
-    );
+    const lookup = (record: RouteItem & { observation?: RouteObservation }) =>
+      summaries?.get(record.id) ?? record.observation;
+    const renderMode = (record: RouteItem) => {
+      const lbMode = record.lb_mode ?? record.meta?.lb_mode;
+      if (!lbMode)
+        return record.targets > 0
+          ? intl.formatMessage({ id: 'routes.lb.mode.policy' })
+          : null;
+      const label = LbModeStatusMap[lbMode];
+      if (!label) return null;
+      const text = intl.formatMessage({ id: label.textId });
+      return lbMode === 'invalid' ? (
+        <Tooltip
+          title={intl.formatMessage({ id: 'routes.lb.mode.invalid.tooltip' })}
+        >
+          <Typography.Text type="warning">{text}</Typography.Text>
+        </Tooltip>
+      ) : (
+        text
+      );
+    };
     const pluginColsRendered: TableColumnProps[] = pluginColumns.map((c) => ({
       title: intl.formatMessage({ id: c.titleId }),
       dataIndex: c.key,
@@ -207,77 +212,88 @@ const useAccessColumns = ({
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         hideable: false,
-        sorter: tableSorter(1),
+        sorter: attention ? false : tableSorter(1),
         span: 5,
         minWidth: 200,
         render: (text: string, record: RouteItem) => (
-          <span className="flex-center" style={{ maxWidth: '100%' }}>
-            <AutoTooltip ghost title={text}>
-              <span className="m-r-5 text-primary">{text}</span>
-            </AutoTooltip>
-            <ModelTag categoryKey={record.categories?.[0]}></ModelTag>
-          </span>
+          <Flex vertical style={{ minWidth: 0, width: '100%' }}>
+            <Typography.Paragraph
+              className="text-primary"
+              ellipsis={{ rows: 2, tooltip: text }}
+              style={{
+                margin: 0,
+                whiteSpace: 'normal',
+                wordBreak: 'normal',
+                overflowWrap: 'anywhere'
+              }}
+            >
+              {text}
+            </Typography.Paragraph>
+            <Flex align="center" gap="var(--ant-margin-xxs)" wrap>
+              <Typography.Text type="secondary" className="font-size-12">
+                {renderMode(record)}
+              </Typography.Text>
+              <ModelTag categoryKey={record.categories?.[0]} />
+            </Flex>
+          </Flex>
         )
       },
       ...afterName,
       {
         title: intl.formatMessage({ id: 'routes.table.routeTargets' }),
         dataIndex: 'targets',
-        span: targetsSpan,
-        minWidth: 100,
-        render: (value: number, record: RouteItem) => (
-          <span>
-            {record.ready_targets} / {value}
-          </span>
-        )
+        span: 6,
+        minWidth: 255,
+        hideable: false,
+        render: (value: number, record: RouteItem) => {
+          const summary = lookup(record);
+          return summary ? (
+            <CapacityCell control={summary.control} />
+          ) : (
+            <Typography.Text type="secondary">
+              {record.ready_targets} / {value}
+            </Typography.Text>
+          );
+        }
       },
       {
-        title: intl.formatMessage({ id: 'routes.table.lbMode' }),
-        dataIndex: 'lb_mode',
-        span: 3,
-        // Width floor sized for the longest localized badge text ("Weighted
-        // routing") — the grid needs a floor to know when to start scrolling.
-        minWidth: 110,
-        render: (value: string, record: RouteItem) => {
-          // The watch stream's UPDATE payload does NOT lift `meta.lb_mode`
-          // to the row's top level the way the list endpoint does (verified
-          // against the API), and the watch merge replaces rows wholesale —
-          // so a streamed row arrives with a null top-level `lb_mode` while
-          // the value sits in `meta`. Fall back to `meta.lb_mode` there.
-          const lbMode = record.lb_mode ?? record.meta?.lb_mode;
-          if (!lbMode) {
-            // Plain round-robin has no server mode, but belongs to the form's
-            // Policy choice. Routes without targets still have no mode to show.
-            return record.targets > 0
-              ? intl.formatMessage({ id: 'routes.lb.mode.policy' })
-              : null;
-          }
-          const statusValue = LbModeStatusMap[lbMode];
-          if (!statusValue) {
-            return null;
-          }
-          const text = intl.formatMessage({ id: statusValue.textId });
-          // A plain text column — not a status badge. Only "invalid" needs to
-          // explain itself; the healthy modes are self-describing.
-          if (lbMode === 'invalid') {
-            return (
-              <Tooltip
-                title={intl.formatMessage({
-                  id: 'routes.lb.mode.invalid.tooltip'
-                })}
-              >
-                <span>{text}</span>
-              </Tooltip>
-            );
-          }
-          return text;
+        title: t('status'),
+        dataIndex: 'runtime',
+        minWidth: 155,
+        span: 4,
+        hideable: false,
+        render: (_: unknown, record: RouteItem) => {
+          const summary = lookup(record);
+          return summary ? (
+            <StateCell ob={summary} />
+          ) : (
+            <Typography.Text type="secondary">
+              {unavailable ? t('unavailable') : '—'}
+            </Typography.Text>
+          );
+        }
+      },
+      {
+        title: t('traffic'),
+        dataIndex: 'traffic',
+        minWidth: 195,
+        span: 5,
+        hideable: false,
+        render: (_: unknown, record: RouteItem) => {
+          const summary = lookup(record);
+          return summary ? (
+            <TrafficCell ob={summary} open={() => open(record.id)} />
+          ) : (
+            '—'
+          );
         }
       },
       ...beforeTime,
       {
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
-        sorter: tableSorter(6),
+        defaultHidden: true,
+        sorter: attention ? false : tableSorter(6),
         width: 180,
         render: (value: string) => (
           <AutoTooltip ghost minWidth={20}>
@@ -302,7 +318,16 @@ const useAccessColumns = ({
         )
       }
     ];
-  }, [intl, pluginColumns, filterActions, onSelectAction]);
+  }, [
+    intl,
+    summaries,
+    unavailable,
+    attention,
+    open,
+    pluginColumns,
+    filterActions,
+    onSelectAction
+  ]);
 };
 
 export default useAccessColumns;

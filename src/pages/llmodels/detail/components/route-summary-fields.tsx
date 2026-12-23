@@ -1,10 +1,13 @@
 import { icons, StatusDot, TextAttribute, ThemeTag } from '@gpustack/core-ui';
 import { Link, useIntl } from '@umijs/max';
 import { Button, Flex, Popover, Typography } from 'antd';
+import { summaries } from '../../../model-routes/apis/observations';
 import {
   TargetStatus,
   TargetStatusValueMap
 } from '../../../model-routes/config';
+import { useObservation } from '../../../model-routes/hooks/use-observation';
+import { observedState } from '../../../model-routes/services/observations';
 import {
   formatAccessPolicy,
   normalizeAccessPolicy
@@ -43,12 +46,34 @@ const PolicyTag = ({ label }: { label: string }) => (
   </ThemeTag>
 );
 
+function RouteRole({ route }: { route: ModelRouteSummary }) {
+  const intl = useIntl();
+  return (
+    <TextAttribute>
+      {[
+        route.has_primary_target &&
+          intl.formatMessage({ id: 'routes.observe.primary' }),
+        route.has_backup_target &&
+          intl.formatMessage({ id: 'routes.observe.backup' })
+      ]
+        .filter(Boolean)
+        .join(' / ')}
+    </TextAttribute>
+  );
+}
+
 const RouteListPopoverContent = ({
   routes
 }: {
   routes: ModelRouteSummary[];
 }) => {
   const intl = useIntl();
+  const ids = routes.map((r) => r.route_id);
+  const { data, error } = useObservation(
+    ids.join(','),
+    (signal) => summaries(ids, signal, false),
+    0
+  );
   const t = (key: string) =>
     intl.formatMessage({ id: `modelMonitoring.${key}` });
 
@@ -63,6 +88,7 @@ const RouteListPopoverContent = ({
           const status =
             TargetStatus[route.state] ||
             TargetStatus[TargetStatusValueMap.Unavailable];
+          const ob = data?.get(route.route_id);
           const policyLabel = formatAccessPolicy(route.access_policy, intl);
           return (
             <Flex
@@ -77,12 +103,21 @@ const RouteListPopoverContent = ({
                 wrap
                 style={{ minWidth: 0, flex: 1 }}
               >
-                <StatusDot
-                  statusValue={{ status, text: route.route_name }}
-                  styles={statusDotStyles}
-                />
-                {route.is_primary && routes.length > 1 && (
-                  <TextAttribute>{t('primaryRoute')}</TextAttribute>
+                <Link
+                  to={`/gateway/routes?route_id=${route.route_id}&tab=impact`}
+                >
+                  <StatusDot
+                    statusValue={{ status, text: route.route_name }}
+                    styles={statusDotStyles}
+                  />
+                </Link>
+                <RouteRole route={route} />
+                {ob && !error && (
+                  <Typography.Text type="secondary">
+                    {intl.formatMessage({
+                      id: 'routes.observe.' + observedState(ob)
+                    })}
+                  </Typography.Text>
                 )}
                 {route.is_lora && (
                   <TextAttribute>{t('loraRoute')}</TextAttribute>
@@ -132,10 +167,15 @@ export const ModelRouteField = ({
     TargetStatus[primary.state] ||
     TargetStatus[TargetStatusValueMap.Unavailable];
   const primaryDot = (
-    <StatusDot
-      statusValue={{ status: primaryStatus, text: primary.route_name }}
-      styles={statusDotStyles}
-    />
+    <Link to={`/gateway/routes?route_id=${primary.route_id}&tab=impact`}>
+      <Flex align="center" gap="small">
+        <StatusDot
+          statusValue={{ status: primaryStatus, text: primary.route_name }}
+          styles={statusDotStyles}
+        />
+        <RouteRole route={primary} />
+      </Flex>
+    </Link>
   );
   if (routes.length === 1) return primaryDot;
   return (
@@ -144,6 +184,7 @@ export const ModelRouteField = ({
       <Popover
         trigger={['hover', 'click']}
         placement="bottomRight"
+        destroyOnHidden
         content={<RouteListPopoverContent routes={routes} />}
       >
         <Button

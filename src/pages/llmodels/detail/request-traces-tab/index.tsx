@@ -6,7 +6,7 @@ import {
   NoResult,
   Table as SealTable
 } from '@gpustack/core-ui';
-import { useIntl } from '@umijs/max';
+import { useIntl, useSearchParams } from '@umijs/max';
 import {
   Alert,
   Button,
@@ -75,13 +75,25 @@ export default function RequestTracesTab({
   const scope = Form.useWatch('scope', filtersForm) ?? defaultFilters.scope;
   const scopeKey = JSON.stringify([tenant, modelId]);
   const prevScopeKey = useRef(scopeKey);
-  const activeFilters = useRef(defaultFilters);
+  const [params] = useSearchParams();
+  const [initialFilters] = useState<TraceFilters>(() => {
+    const end = Number(params.get('trace_end'));
+    if (
+      params.get('tab') !== 'request-traces' ||
+      !Number.isSafeInteger(end) ||
+      end < 900 ||
+      end > Date.now() / 1000 + 60
+    )
+      return defaultFilters;
+    return { ...defaultFilters, range: { start: end - 900, end } };
+  });
+  const activeFilters = useRef(initialFilters);
   const pageCursors = useRef<string[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(tracePageSize);
   const pageSizeRef = useRef(tracePageSize);
   const [selected, setSelected] = useState<TraceRecord | null>(null);
-  const trace = useTraceData(modelId, tenant);
+  const trace = useTraceData(modelId, tenant, initialFilters);
   const capabilities = trace.capabilities.data;
   const tracingEnabled = !!capabilities?.tracing_enabled;
   const listAvailable =
@@ -360,7 +372,7 @@ export default function RequestTracesTab({
         <>
           <Form
             form={filtersForm}
-            initialValues={defaultFilters}
+            initialValues={initialFilters}
             layout="horizontal"
             className={styles.filterForm}
             onFinish={apply}
@@ -415,6 +427,7 @@ export default function RequestTracesTab({
                   type="default"
                   onClick={() => {
                     filtersForm.resetFields();
+                    filtersForm.setFieldsValue(defaultFilters);
                     apply(defaultFilters);
                   }}
                 >

@@ -70,6 +70,7 @@ beforeEach(() => {
 mock.module('@umijs/max', {
   namedExports: {
     request,
+    useSearchParams: () => [new URLSearchParams()],
     useIntl: () => ({
       locale: 'en-US',
       formatMessage: ({ id }: { id: string }) => id

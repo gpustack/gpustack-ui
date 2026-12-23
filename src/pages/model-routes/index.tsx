@@ -16,15 +16,16 @@ import {
   useExpandedRowKeys,
   useWatchList
 } from '@gpustack/core-ui';
-import { useIntl } from '@umijs/max';
+import { useIntl, useSearchParams } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { message } from 'antd';
+import { Button, message } from 'antd';
 import { useAtom } from 'jotai';
 import _ from 'lodash';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PageBox from '../_components/page-box';
 import { queryModelsList } from '../llmodels/apis';
 import AccessControlModal from '../llmodels/components/access-control-modal';
+import { useMonitoringTenant } from '../llmodels/hooks/use-monitoring-tenant';
 import {
   MODEL_ROUTES,
   MODEL_ROUTE_TARGETS,
@@ -36,11 +37,15 @@ import {
   setRouteTargetAsFallback,
   updateModelRoute
 } from './apis';
+import { attentionPage } from './apis/observations';
 import AddRouteModal from './components/add-route-modal';
+import ObservationDrawer from './components/observation-drawer';
 import RouteTargets from './components/route-targets';
 import { FormData, RouteItem as ListItem } from './config/types';
 import useAccessControl from './hooks/use-access-control';
 import useCreateRoute from './hooks/use-create-route';
+import { useRouteObservations } from './hooks/use-observation';
+import { useObservationText } from './hooks/use-observation-text';
 import useOpenPlayground from './hooks/use-open-playground';
 import useRoutesColumns from './hooks/use-routes-columns';
 import useTargetSourceModels from './hooks/use-target-source-models';
@@ -50,8 +55,40 @@ import {
   getModelRouteConfigActions,
   type ModelRouteConfigActionController
 } from './plugin';
+import { parseRouteQuery } from './services/observations';
+import { fallbackStatusCodes } from './utils/fallback-target';
 
 const ModelRoutes: React.FC = () => {
+  const [params] = useSearchParams();
+  const tenant = useMonitoringTenant();
+  return <RouteTable key={JSON.stringify([tenant, parseRouteQuery(params)])} />;
+};
+
+const RouteTable: React.FC = () => {
+  const [params, setParams] = useSearchParams();
+  const { ids, attention } = parseRouteQuery(params);
+  const t = useObservationText();
+  const drawerId =
+    Number(params.get('inspect')) ||
+    (params.get('tab') === 'impact' ? ids.route_id : 0);
+  const open = useMemoizedFn((id: number) => {
+    const next = new URLSearchParams(params);
+    next.set('inspect', String(id));
+    next.delete('tab');
+    setParams(next);
+  });
+  const close = () => {
+    const next = new URLSearchParams(params);
+    ['inspect', 'tab'].forEach((key) => next.delete(key));
+    setParams(next, { replace: true });
+  };
+  const changeFilter = (kind?: string) => {
+    const next = new URLSearchParams(params);
+    if (kind) next.set('attention', kind);
+    else next.delete('attention');
+    setParams(next);
+  };
+  const filtered = !!attention || !!ids.model_id || !!ids.provider_id;
   // Single source of truth for plugin data lifecycle. Every successful
   // table fetch updates this atomically: `routeIds` mirrors the rows
   // currently visible (so plugins can bulk-fetch per-row data without
@@ -70,7 +107,9 @@ const ModelRoutes: React.FC = () => {
   // Wraps `queryModelRoutes` so the plugin context updates in lockstep
   // with the table data — no separate "bump after save" signal needed.
   const fetchAPI = useMemoizedFn(async (params: any, options?: any) => {
-    const res = await queryModelRoutes(params, options);
+    const res = attention
+      ? await attentionPage(attention, params, options?.token)
+      : await queryModelRoutes(params, options);
     setPluginContext((prev) => ({
       routeIds: (res.items ?? []).map((r: ListItem) => r.id),
       refreshToken: prev.refreshToken + 1
@@ -94,7 +133,10 @@ const ModelRoutes: React.FC = () => {
     key: PaginationKey.Routes,
     fetchAPI,
     deleteAPI: deleteModelRoute,
-    watch: true,
+    defaultQueryParams: ids,
+    ...(filtered
+      ? { watch: false as const, polling: true, pollingInterval: 60000 }
+      : { watch: true as const }),
     API: MODEL_ROUTES,
     contentForDelete: 'menu.models.routes'
   });
@@ -128,7 +170,12 @@ const ModelRoutes: React.FC = () => {
   );
   const [modelList, setModelsList] = useState<Global.BaseOption<number>[]>([]);
 
-  console.log('dataSource', dataSource);
+  const summaries = useRouteObservations(
+    dataSource.dataList.map((item) => item.id),
+    pluginContext.refreshToken,
+    filtered
+  );
+  const selected = dataSource.dataList.find((row) => row.id === drawerId);
 
   useEffect(() => {
     const fetchModels = async () => {
@@ -261,6 +308,7 @@ const ModelRoutes: React.FC = () => {
       async onOk() {
         await deleteModelRouteTarget(row.id);
         deleteItemFromCache?.(row.id);
+        summaries.load();
       }
     });
   };
@@ -271,9 +319,10 @@ const ModelRoutes: React.FC = () => {
         await setRouteTargetAsFallback({
           id: record.id,
           data: {
-            fallback_status_codes: ['4xx', '5xx']
+            fallback_status_codes: fallbackStatusCodes()
           }
         });
+        summaries.load();
         message.success(intl.formatMessage({ id: 'common.message.success' }));
       } else if (val === 'delete') {
         handleDeleteTarget(record);
@@ -285,8 +334,11 @@ const ModelRoutes: React.FC = () => {
     list: any,
     options: { parent?: any; [key: string]: any }
   ) => {
+    const summary =
+      summaries.data?.get(options.parent?.id) ?? options.parent?.observation;
     return (
       <RouteTargets
+        control={summary?.control}
         modelList={modelList}
         dataList={list}
         onSelect={onChildSelect}
@@ -339,6 +391,10 @@ const ModelRoutes: React.FC = () => {
   });
 
   const columns = useRoutesColumns({
+    summaries: summaries.error ? null : summaries.data,
+    unavailable: !!summaries.error,
+    attention: !!attention,
+    open,
     handleSelect,
     configActions,
     onConfigAction: handleConfigAction
@@ -348,8 +404,19 @@ const ModelRoutes: React.FC = () => {
     <>
       <PageBox>
         <FilterBar
-          showSelect={false}
-          widths={{ input: 300 }}
+          showSelect
+          selectHolder={t('filter')}
+          selectOptions={[{ value: 'control', label: t('filter.control') }]}
+          selectProps={{ value: attention || undefined, allowClear: true }}
+          handleSelectChange={changeFilter}
+          left={
+            Object.keys(ids).length ? (
+              <Button type="link" onClick={() => setParams({})}>
+                {t('clear')}
+              </Button>
+            ) : undefined
+          }
+          widths={{ input: 230, select: 190 }}
           buttonText={intl.formatMessage({ id: 'routes.button.add' })}
           rowSelection={rowSelection}
           handleInputChange={handleNameChange}
@@ -365,6 +432,7 @@ const ModelRoutes: React.FC = () => {
         >
           <SealTable
             tableName={PaginationKey.Routes}
+            scroll={{ x: true }}
             rowKey="id"
             emptyMinHeight="calc(100vh - 300px)"
             loadChildren={loadChildrenData}
@@ -413,6 +481,15 @@ const ModelRoutes: React.FC = () => {
           ></SealTable>
         </TableProvider>
       </PageBox>
+      {Number.isSafeInteger(drawerId) && drawerId > 0 && (
+        <ObservationDrawer
+          key={drawerId}
+          routeId={drawerId}
+          name={selected?.name}
+          modelList={modelList}
+          onClose={close}
+        />
+      )}
       <AddRouteModal
         open={openRouteModalStatus.open}
         realAction={openRouteModalStatus.realAction}

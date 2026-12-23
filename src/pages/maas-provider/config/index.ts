@@ -31,6 +31,11 @@ export const rowActionList = [
     icon: icons.EditOutlined
   },
   {
+    key: 'linkedRoutes',
+    label: 'routes.observe.linkedRoutes',
+    icon: icons.CaptivePortal
+  },
+  {
     key: 'registerRoute',
     label: 'routes.button.add',
     icon: icons.CaptivePortal

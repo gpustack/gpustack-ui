@@ -1,7 +1,7 @@
-import { QuestionCircleOutlined } from '@ant-design/icons';
-import { IconFont, InputNumber } from '@gpustack/core-ui';
+import { QuestionCircleOutlined, RightOutlined } from '@ant-design/icons';
+import { InputNumber } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Divider, Flex, Form, Tooltip } from 'antd';
+import { Button, Flex, Form, Tooltip, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import { useState } from 'react';
 import { LB_RESELECTIONS } from '../config';
@@ -58,33 +58,27 @@ const useStyles = createStyles(({ css }) => ({
   `
 }));
 
-// The budgets are the LB plugin's own knobs (it enforces them per tier in
-// the wasm context role), so they sit with the targets and apply in both
-// routing modes. Only a route that re-selects somewhere (either budget
-// above 0) auto-reveals the Advanced seam; an unset budget answers after
-// the tier's first attempt.
-const ReselectionBudgetField = () => {
+interface Props {
+  backupCodes?: string;
+  external?: boolean;
+}
+
+const ReselectionBudgetField = ({ backupCodes, external }: Props) => {
   const intl = useIntl();
   const { styles } = useStyles();
   const form = Form.useFormInstance<FormData>();
-  // Watched, not read once at mount: a route opened for edit fills the
-  // store after this field mounts, so the stored budgets must be able to
-  // open the seam once they arrive.
-  const inGroup = Form.useWatch(budgetPath('max_reselections'), form);
-  const fallback = Form.useWatch(budgetPath('fallback_max_reselections'), form);
-  const [opened, setOpened] = useState(false);
-  const open = opened || (inGroup as number) > 0 || (fallback as number) > 0;
-
-  // Seed an unset budget with the default so the input shows a number and
-  // the PUT compares equal to what is stored.
-  const seedDefaults = () => {
-    BUDGETS.forEach(({ key, defaultValue }) => {
-      if (form.getFieldValue(budgetPath(key)) == null) {
-        form.setFieldValue(budgetPath(key), defaultValue);
-      }
-    });
-  };
-
+  const primary = Form.useWatch(budgetPath('max_reselections'), form);
+  const backup = Form.useWatch(budgetPath('fallback_max_reselections'), form);
+  // Keep watching late-arriving settings even while collapsed. Looking at
+  // advanced settings should never write a per-route override.
+  const [expanded, setExpanded] = useState<boolean>();
+  const open = expanded ?? ((primary ?? 0) > 0 || (backup ?? 0) > 0);
+  const status = !backupCodes
+    ? 'noBackup'
+    : (primary ?? 0) > 0
+      ? 'backupRetry'
+      : 'backupHint';
+  const t = (id: string) => intl.formatMessage({ id });
   const label = (labelId: string, tipsId: string) => (
     <span>
       {intl.formatMessage({ id: labelId })}
@@ -101,49 +95,61 @@ const ReselectionBudgetField = () => {
     </span>
   );
 
-  // The two fields stay mounted, hidden while the seam is shut: useWatch
-  // sees registered fields only, so a route opened for edit -- whose store
-  // fills after this field mounts -- could not reveal the seam if the
-  // fields were mounted only once it was open. No shouldUpdate wrapper then:
-  // the watches above re-render this field for the two budgets alone, not
-  // for every input in the form.
   return (
-    <div style={{ marginTop: open ? 'var(--ant-margin)' : 0 }}>
-      {!open && (
-        <Divider style={{ marginBottom: 0 }}>
-          <Button
-            type="text"
-            size="small"
-            aria-expanded={false}
-            className={styles.advancedToggle}
-            onClick={() => {
-              setOpened(true);
-              seedDefaults();
-            }}
-          >
-            <Flex component="span" align="center" gap="var(--ant-padding-xxs)">
-              {intl.formatMessage({ id: 'routes.form.target.advanced' })}
-              <IconFont type="icon-down" style={{ fontSize: 12 }} />
-            </Flex>
-          </Button>
-        </Divider>
-      )}
+    <div style={{ marginTop: 'var(--ant-margin-xs)' }}>
+      <Flex align="center" justify="space-between" wrap gap="small">
+        <Typography.Text
+          type="secondary"
+          style={{ fontSize: 'var(--ant-font-size-sm)' }}
+        >
+          {intl.formatMessage(
+            { id: 'routes.form.target.' + status },
+            { codes: backupCodes }
+          )}
+          {external && (
+            <Typography.Text type="warning" style={{ fontSize: 'inherit' }}>
+              {' '}
+              {t('routes.observe.externalWarning')}
+            </Typography.Text>
+          )}
+        </Typography.Text>
+        <Button
+          type="text"
+          size="small"
+          aria-expanded={open}
+          className={styles.advancedToggle}
+          onClick={() => setExpanded(!open)}
+        >
+          {t('routes.form.target.advanced')}
+          <RightOutlined rotate={open ? 90 : 0} style={{ fontSize: 12 }} />
+        </Button>
+      </Flex>
       <div
         className={styles.fields}
-        style={open ? undefined : { display: 'none' }}
+        style={
+          open ? { marginTop: 'var(--ant-margin-xs)' } : { display: 'none' }
+        }
       >
-        {BUDGETS.map(({ key, labelId, tipsId }) => (
+        {BUDGETS.map(({ key, labelId, tipsId, defaultValue }) => (
           <Form.Item key={key} name={budgetPath(key)} noStyle>
             <InputNumber
               label={label(labelId, tipsId)}
               min={LB_RESELECTIONS.min}
               max={LB_RESELECTIONS.max}
+              disabled={key === 'fallback_max_reselections' && !backupCodes}
+              placeholder={String(defaultValue)}
               precision={0}
               controls={false}
               style={{ width: '100%' }}
             />
           </Form.Item>
         ))}
+        <Typography.Text
+          type="secondary"
+          style={{ gridColumn: '1 / -1', fontSize: 'var(--ant-font-size-sm)' }}
+        >
+          {t('routes.form.target.reselectionHint')}
+        </Typography.Text>
       </div>
     </div>
   );

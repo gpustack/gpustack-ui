@@ -377,6 +377,9 @@ const DetailShell = ({
 
 const ModelDetail = () => {
   const [params, setSearchParams] = useSearchParams();
+  const access = useAccess();
+  const linkedTrace =
+    params.get('tab') === 'request-traces' && access.canSeeAdmin;
   const tenant = useMonitoringTenant();
   const id = Number(params.get('id'));
   const intl = useIntl();
@@ -386,10 +389,15 @@ const ModelDetail = () => {
       id={id}
       tenant={tenant}
       initialTab={
-        params.get('tab') === 'configuration' ? 'configuration' : 'overview'
+        linkedTrace
+          ? 'request-traces'
+          : params.get('tab') === 'configuration'
+            ? 'configuration'
+            : 'overview'
       }
       onSyncTabParam={(nextTab) => {
         const current = params.get('tab');
+        if (nextTab === 'request-traces' && linkedTrace) return;
         if (nextTab === 'configuration') {
           if (current === 'configuration') return;
           const next = new URLSearchParams(params);
@@ -400,11 +408,13 @@ const ModelDetail = () => {
         if (!params.has('tab')) return;
         const next = new URLSearchParams(params);
         next.delete('tab');
+        next.delete('trace_end');
         setSearchParams(next, { replace: true });
       }}
       replaceId={(nextId) => {
         const next = new URLSearchParams(params);
         next.set('id', String(nextId));
+        next.delete('trace_end');
         if (next.get('tab') !== 'configuration') next.delete('tab');
         setSearchParams(next, { replace: true });
       }}

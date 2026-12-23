@@ -1,4 +1,5 @@
 import { PageActionType } from '@/config/types';
+import { ExperimentOutlined } from '@ant-design/icons';
 import {
   AlertBlockInfo,
   FormDrawer,
@@ -6,13 +7,12 @@ import {
   useSubmitLock
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
+import { Button } from 'antd';
 import React, { useRef } from 'react';
 import { FormData, RouteItem as ListItem } from '../config/types';
 import ModelRouteForm from '../forms';
 
-// Wide enough for the policy section's two columns (scoring plugins beside
-// target groups) and the targets list's tooltips; 220px is the side nav, so
-// the drawer never covers it on a narrow screen.
+// Leave the navigation visible while giving model names the available width.
 const ROUTE_DRAWER_WIDTH = 'min(1080px, calc(100vw - 220px))';
 
 type AddModalProps = {
@@ -74,6 +74,14 @@ const AddProvider: React.FC<AddModalProps> = ({
             ></AlertBlockInfo>
           )}
           <ModalFooter
+            extra={
+              <Button
+                icon={<ExperimentOutlined />}
+                onClick={() => form.current?.preview()}
+              >
+                {intl.formatMessage({ id: 'routes.lb.preview.title' })}
+              </Button>
+            }
             onOk={handleSubmit}
             onCancel={onCancel}
             loading={loading}

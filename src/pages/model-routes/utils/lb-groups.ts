@@ -109,10 +109,18 @@ export const emptyHeaderRow = (): LbGroupHeaderFormItem => ({
   value: ''
 });
 
-// The first free `group-N` name: N counts from 1 and skips names the rows
-// already use, so deleting a group lets its number be reused.
-export const nextGroupName = (rows?: LbGroupFormItem[]): string => {
-  const used = new Set((rows || []).map((row) => row?.name?.trim()));
+// Targets can reference names supplied independently by API clients. Reusing
+// such a name would make an unselected target a member of the new rule.
+export const nextGroupName = (
+  rows: LbGroupFormItem[] = [],
+  targets: Array<{ groups?: string[] }> = [],
+  preferred?: string
+): string => {
+  const used = new Set(rows.map((row) => row?.name?.trim()));
+  for (const target of targets) {
+    for (const name of target?.groups ?? []) used.add(name.trim());
+  }
+  if (preferred && !used.has(preferred)) return preferred;
   let n = 1;
   while (used.has(`${LB_GROUP_AUTO_NAME}${n}`)) {
     n += 1;

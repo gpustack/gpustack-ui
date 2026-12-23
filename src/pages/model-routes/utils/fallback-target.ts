@@ -61,3 +61,17 @@ export const findFallbackRow = (
   }
   return (rows || []).find((target) => isSameTarget(target, pointer));
 };
+
+// The editor, preview and save payload must agree on which responses can
+// trigger fallback. Only a newly appointed backup gets the default pair.
+export function fallbackStatusCodes(
+  target?: RouteTargetFormItem | null,
+  pointer?: RouteTargetFormItem | null
+): string[] {
+  const stored =
+    target?.fallback_status_codes ?? pointer?.fallback_status_codes;
+  return stored?.length ? stored : ['4xx', '5xx'];
+}
+
+export const fallbackCodeLabel = (locale: string, codes: string[]) =>
+  new Intl.ListFormat(locale, { type: 'disjunction' }).format(codes);

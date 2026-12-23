@@ -3,18 +3,19 @@ import { ProviderEnum } from '@/pages/maas-provider/config/providers';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import {
   AutoTooltip,
-  Input as CoreInput,
   MetadataList,
   Cascader as SealCascader,
   Textarea
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Flex, Form, Tag, Tooltip, Typography } from 'antd';
+import { Button, Flex, Form, Input, Tooltip, Typography } from 'antd';
 import { useState } from 'react';
 import type { FormData } from '../../config/types';
 import type { DecisionCascaderOption } from '../../hooks/use-decision-service-providers';
 import useDecisionServiceProviders from '../../hooks/use-decision-service-providers';
+import useTargetPicker from '../../hooks/use-target-picker';
 import type { CriteriaFormItem } from '../../utils/lb-plugins';
+import ReplicaCount from '../replica-count';
 import PolicyPluginSection from './policy-plugin-section';
 
 interface DecisionServiceFieldsProps {
@@ -85,11 +86,19 @@ const LabelWithHelp = ({
 const renderSelectedSource = (labels: any[], option: any) => {
   const text = labels.join(' / ');
   return (
-    <Flex component="span" align="center" gap={8}>
+    <Flex
+      component="span"
+      align="center"
+      gap={8}
+      style={{ minWidth: 0, maxWidth: '100%' }}
+    >
       <ProviderLogo provider={option?.[0]?.providerType as string} />
-      <AutoTooltip ghost maxWidth={300} title={<span>{text}</span>}>
+      <AutoTooltip ghost minWidth={0} title={<span>{text}</span>}>
         <span>{text}</span>
       </AutoTooltip>
+      {option?.[1]?.data?.model_id != null && (
+        <ReplicaCount counts={option[1].replicaCounts} />
+      )}
     </Flex>
   );
 };
@@ -102,16 +111,21 @@ const renderSourceOption = ({ data }: { data: DecisionCascaderOption }) => {
     return (
       <Flex component="span" align="center" gap={8}>
         <ProviderLogo provider={data.providerType as string} />
-        <AutoTooltip ghost maxWidth={105}>
+        <AutoTooltip ghost minWidth={0}>
           <span>{data.label}</span>
         </AutoTooltip>
       </Flex>
     );
   }
   return (
-    <AutoTooltip ghost>
-      <span>{data.label}</span>
-    </AutoTooltip>
+    <Flex component="span" align="center" gap={8}>
+      <AutoTooltip ghost minWidth={0} style={{ flex: 1 }}>
+        <span>{data.label}</span>
+      </AutoTooltip>
+      {data.data?.model_id != null && (
+        <ReplicaCount counts={data.replicaCounts} />
+      )}
+    </Flex>
   );
 };
 
@@ -269,42 +283,41 @@ const DecisionServiceSummary = ({ editing }: { editing: boolean }) => {
     modelId != null ? item.value === modelId : item.value === decisionModel
   );
   const sourceText = group
-    ? `${group.label} / ${child?.label ?? ''}`
+    ? `${group.label} / ${child?.label ?? decisionModel ?? ''}`
     : decisionModel || '';
-  const secondary = { fontSize: 'var(--ant-font-size-sm)' };
   return (
     <>
-      <Flex align="center" gap={4} wrap>
-        <Typography.Text type="secondary" style={secondary}>
-          {intl.formatMessage({ id: 'routes.lb.systemone.provider' })}:
-        </Typography.Text>
-        {sourceText ? (
-          <Flex component="span" align="center" gap={6}>
-            <ProviderLogo provider={group?.providerType as string} />
-            <span>{sourceText}</span>
-          </Flex>
-        ) : (
-          <Typography.Text type="secondary" style={secondary}>
-            {intl.formatMessage({ id: 'routes.lb.systemone.provider.unset' })}
-          </Typography.Text>
-        )}
-      </Flex>
-      <Flex align="center" gap={4} wrap>
-        <Typography.Text type="secondary" style={secondary}>
-          {intl.formatMessage({ id: 'routes.lb.systemone.criteria' })}:
-        </Typography.Text>
-        {criteria.length === 0 && (
-          <Typography.Text type="secondary" style={secondary}>
-            {intl.formatMessage({ id: 'routes.lb.systemone.criteria.empty' })}
-          </Typography.Text>
-        )}
-        {criteria.map((item: CriteriaFormItem, index: number) => (
-          <Tag key={index} title={item?.description}>
-            {item?.name?.trim() ||
-              intl.formatMessage({ id: 'common.table.name' })}
-          </Tag>
+      {sourceText ? (
+        <Flex
+          align="center"
+          gap="var(--ant-padding-xs)"
+          style={{ minWidth: 0 }}
+        >
+          <ProviderLogo provider={group?.providerType as string} />
+          <AutoTooltip ghost minWidth={0} title={sourceText}>
+            {sourceText}
+          </AutoTooltip>
+          {modelId != null && <ReplicaCount counts={child?.replicaCounts} />}
+        </Flex>
+      ) : (
+        intl.formatMessage({ id: 'routes.lb.systemone.provider.unset' })
+      )}
+      <Tooltip
+        title={criteria.map((item: CriteriaFormItem) => (
+          <div key={item.name}>
+            {item.name} · {item.description}
+          </div>
         ))}
-      </Flex>
+      >
+        <span>
+          {criteria.length
+            ? intl.formatMessage(
+                { id: 'routes.lb.systemone.criteria.count' },
+                { count: criteria.length }
+              )
+            : intl.formatMessage({ id: 'routes.lb.systemone.criteria.empty' })}
+        </span>
+      </Tooltip>
       {/* The two ruled fields' errors, on the card while the editor is
           shut: a stored configuration that no longer passes (a source
           without its engine alias, both ids set) fails the drawer's Save,
@@ -407,6 +420,7 @@ const DecisionServiceEditor = ({
     return groups;
   };
   const pickerOptions = buildPickerOptions();
+  const picker = useTargetPicker(pickerOptions, sourceValue);
 
   const handleSourceChange = (value: any[], selectedOptions: any[]) => {
     const selected =
@@ -471,7 +485,6 @@ const DecisionServiceEditor = ({
           allowClear
           required
           showSearch
-          expandTrigger="hover"
           multiple={false}
           alwaysFocus
           maxTagCount={1}
@@ -480,7 +493,6 @@ const DecisionServiceEditor = ({
             id: 'routes.lb.systemone.provider.required'
           })}
           options={pickerOptions}
-          value={sourceValue}
           onChange={handleSourceChange}
           displayRender={renderSelectedSource}
           optionNode={renderSourceOption}
@@ -490,25 +502,7 @@ const DecisionServiceEditor = ({
               tipsId="routes.lb.systemone.provider.tips"
             />
           }
-          // Floating popup, not the pinned `.cascader-popup-wrapper`: the LB
-          // card renders with overflow hidden and the decision-service section
-          // sits at its bottom, so a popup parented to the trigger would be
-          // clipped — it goes to document.body and antd positions it. The
-          // pinned variant's `inset: 53px` would land a body-rendered popup
-          // at the top-left of the page.
-          classNames={{
-            popup: { root: 'cascader-popup-floating gpu-selector' }
-          }}
-          styles={{
-            popup: {
-              listItem: {
-                padding: '5px 10px',
-                width: '100%',
-                maxWidth: 'none',
-                boxSizing: 'border-box'
-              }
-            }
-          }}
+          {...picker}
         />
       </Form.Item>
       {/* The hidden providerId field's error (DecisionServiceRegistrar keeps
@@ -594,39 +588,40 @@ const DecisionServiceEditor = ({
         }
       >
         {(item: CriteriaFormItem, index: number) => (
-          // Same proportions as a session-key row: narrow fixed key (140,
-          // like the source Select) + flexible value input.
-          <Flex gap={10} align="center" style={{ flex: 1, minWidth: 0 }}>
-            <CoreInput.Input
-              trim={false}
-              value={item?.name ?? ''}
-              placeholder={intl.formatMessage({
-                id: 'routes.lb.systemone.criteria.modelPlaceholder'
-              })}
-              style={{ width: 140, flex: 'none' }}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          <Flex gap="small" align="center" style={{ flex: 1, minWidth: 0 }}>
+            {(['name', 'description'] as const).map((field) => {
+              const label = intl.formatMessage({
+                id:
+                  field === 'name'
+                    ? 'routes.lb.systemone.criteria.modelPlaceholder'
+                    : 'routes.lb.systemone.criteria.descPlaceholder'
+              });
+              const update = (value: string) =>
                 updateCriteria(
                   criteria.map((row, i) =>
-                    i === index ? { ...row, name: e.target.value } : row
+                    i === index ? { ...row, [field]: value } : row
                   )
-                )
-              }
-            />
-            <CoreInput.Input
-              trim={false}
-              value={item?.description ?? ''}
-              placeholder={intl.formatMessage({
-                id: 'routes.lb.systemone.criteria.descPlaceholder'
-              })}
-              style={{ flex: 1, minWidth: 0 }}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                updateCriteria(
-                  criteria.map((row, i) =>
-                    i === index ? { ...row, description: e.target.value } : row
-                  )
-                )
-              }
-            />
+                );
+              return (
+                <Input
+                  key={field}
+                  autoComplete="off"
+                  aria-label={label}
+                  title={item?.[field]}
+                  placeholder={label}
+                  value={item?.[field] ?? ''}
+                  style={{
+                    flex: field === 'name' ? '0 0 42%' : 1,
+                    minWidth: 0
+                  }}
+                  onChange={(e) => update(e.target.value)}
+                  onBlur={(e) => {
+                    const value = e.target.value.trim();
+                    if (value !== e.target.value) update(value);
+                  }}
+                />
+              );
+            })}
           </Flex>
         )}
       </MetadataList>

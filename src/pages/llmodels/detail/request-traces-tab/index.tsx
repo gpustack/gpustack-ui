@@ -1,3 +1,4 @@
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import { getDocumentationUrl } from '@/utils/documentation';
 import {
   AutoTooltip,
@@ -7,17 +8,7 @@ import {
   Table as SealTable
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import {
-  Alert,
-  Button,
-  ConfigProvider,
-  Empty,
-  Flex,
-  Form,
-  Input,
-  Skeleton,
-  Typography
-} from 'antd';
+import { Alert, Button, Empty, Flex, Form, Input, Typography } from 'antd';
 import _ from 'lodash';
 import { useEffect, useRef, useState } from 'react';
 import { isPDModel, RoleValueMap } from '../../config';
@@ -86,8 +77,10 @@ export default function RequestTracesTab({
   const tracingEnabled = !!capabilities?.tracing_enabled;
   const listAvailable =
     tracingEnabled && !!capabilities?.trace_query_configured;
-  const listAvailableRef = useRef(listAvailable);
-  listAvailableRef.current = listAvailable;
+  const capabilitiesPending = !capabilities && !trace.capabilities.error;
+  const showListSurface = listAvailable || capabilitiesPending;
+  const showListSurfaceRef = useRef(showListSurface);
+  showListSurfaceRef.current = showListSurface;
   const modelInstances = instances.data ?? [];
   const plainDeployment = model.data != null && !isPDModel(model.data);
   const instancesForScope = (scope: TraceScope) =>
@@ -128,7 +121,7 @@ export default function RequestTracesTab({
       setPage(1);
       setPageSize(tracePageSize);
       setSelected(null);
-      if (listAvailableRef.current) filtersForm.resetFields();
+      if (showListSurfaceRef.current) filtersForm.resetFields();
     }
     return () => {
       debouncedIdentifierApply.cancel();
@@ -205,7 +198,11 @@ export default function RequestTracesTab({
     void trace.loadDetail(row, activeFilters.current.scope);
   };
 
-  if (!capabilities && !trace.capabilities.error) return <Skeleton active />;
+  const rowsPending =
+    listAvailable &&
+    !trace.rows.data &&
+    !trace.rows.error &&
+    trace.capabilities.error == null;
 
   const columns = [
     {
@@ -304,7 +301,11 @@ export default function RequestTracesTab({
   const searchLimitReached =
     rowsErrorResponse?.status === 503 &&
     rowsErrorResponse.data?.details?.code === 'trace_search_limit';
-  const loading = trace.capabilities.loading || trace.rows.loading;
+  const loading =
+    capabilitiesPending ||
+    trace.capabilities.loading ||
+    trace.rows.loading ||
+    rowsPending;
   const documentationLink = (
     <Button
       type="link"
@@ -335,6 +336,7 @@ export default function RequestTracesTab({
       )}
       {capabilities && !tracingEnabled && (
         <NoResult
+          minHeight="calc(100vh - 300px)"
           loadend
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           title={t('tracingDisabled')}
@@ -356,114 +358,116 @@ export default function RequestTracesTab({
         />
       )}
 
-      {listAvailable && (
+      {showListSurface && (
         <>
-          <Form
-            form={filtersForm}
-            initialValues={defaultFilters}
-            layout="horizontal"
-            className={styles.filterForm}
-            onFinish={apply}
-            onValuesChange={handleFiltersChange}
-          >
-            <Flex gap={12} align="start" wrap="wrap">
-              <Form.Item className={styles.scope} name="scope">
-                <BaseSelect
-                  aria-label={t('scope')}
-                  options={scopes.map(({ value, label }) => ({
-                    value,
-                    label: t(label)
-                  }))}
-                />
-              </Form.Item>
-              <Form.Item className={styles.identifier} name="q">
-                <Input
-                  allowClear
-                  aria-label={t('identifier')}
-                  placeholder={t('identifierPlaceholder')}
-                />
-              </Form.Item>
-              <Form.Item className={styles.range} name="range">
-                <TraceTimeRangeControl />
-              </Form.Item>
-              {scope !== 'engine' && (
-                <Form.Item className={styles.httpStatus} name="http_status">
+          <ToolbarConfigProvider>
+            <Form
+              form={filtersForm}
+              initialValues={defaultFilters}
+              layout="horizontal"
+              className={styles.filterForm}
+              onFinish={apply}
+              onValuesChange={handleFiltersChange}
+            >
+              <Flex gap={8} align="start" wrap="wrap">
+                <Form.Item className={styles.scope} name="scope">
                   <BaseSelect
-                    allowClear
-                    aria-label={t('httpStatus')}
-                    placeholder={t('allHttpStatuses')}
-                    options={httpStatusFilters.map((value) => ({
+                    aria-label={t('scope')}
+                    options={scopes.map(({ value, label }) => ({
                       value,
-                      label: value === 'disconnected' ? t(value) : value
+                      label: t(label)
                     }))}
                   />
                 </Form.Item>
-              )}
-              <Form.Item className={styles.instance} name="instance_id">
-                <BaseSelect
-                  allowClear
-                  aria-label={t('instance')}
-                  placeholder={t('allInstances')}
-                  options={instanceOptions}
-                />
-              </Form.Item>
-              <Flex gap={8} align="center">
-                <Button type="primary" htmlType="submit">
-                  {t('search')}
-                </Button>
-                <Button
-                  type="default"
-                  onClick={() => {
-                    filtersForm.resetFields();
-                    apply(defaultFilters);
-                  }}
-                >
-                  {t('reset')}
-                </Button>
-              </Flex>
-            </Flex>
-          </Form>
-          <Typography.Text strong>{t('recentRecords')}</Typography.Text>
-          {loading || rows.length || page > 1 || nextCursor ? (
-            <ConfigProvider
-              theme={{ components: { Table: { cellPaddingInline: 8 } } }}
-            >
-              <SealTable
-                rowKey="key"
-                columns={columns}
-                loading={loading}
-                dataSource={rows.map((row) => ({
-                  ...row,
-                  key: traceRecordKey(row)
-                }))}
-                empty={
-                  error != null || loading ? (
-                    <></>
-                  ) : (
-                    <Empty
-                      description={t(nextCursor ? 'emptyPage' : 'noRecords')}
+                <Form.Item className={styles.identifier} name="q">
+                  <Input
+                    allowClear
+                    aria-label={t('identifier')}
+                    placeholder={t('identifierPlaceholder')}
+                  />
+                </Form.Item>
+                <Form.Item className={styles.range} name="range">
+                  <TraceTimeRangeControl />
+                </Form.Item>
+                {scope !== 'engine' && (
+                  <Form.Item className={styles.httpStatus} name="http_status">
+                    <BaseSelect
+                      allowClear
+                      aria-label={t('httpStatus')}
+                      placeholder={t('allHttpStatuses')}
+                      options={httpStatusFilters.map((value) => ({
+                        value,
+                        label: value === 'disconnected' ? t(value) : value
+                      }))}
                     />
-                  )
-                }
-                pagination={{
-                  size: 'middle',
-                  current: page,
-                  pageSize,
-                  pageSizeOptions: tracePageSizeOptions,
-                  // The next cursor makes one additional page reachable.
-                  total: page * pageSize + (nextCursor ? 1 : 0),
-                  disabled: loading,
-                  showLessItems: true,
-                  showSizeChanger: true,
-                  hideOnSinglePage: pageSize === tracePageSize,
-                  onChange: changePage
-                }}
-                scroll={{ x: true }}
-              />
-            </ConfigProvider>
-          ) : error == null ? (
-            <Empty description={t('noRecords')} />
-          ) : null}
+                  </Form.Item>
+                )}
+                <Form.Item className={styles.instance} name="instance_id">
+                  <BaseSelect
+                    allowClear
+                    aria-label={t('instance')}
+                    placeholder={t('allInstances')}
+                    options={instanceOptions}
+                  />
+                </Form.Item>
+                <Flex gap={8} align="center">
+                  <Button type="primary" htmlType="submit">
+                    {t('search')}
+                  </Button>
+                  <Button
+                    type="default"
+                    onClick={() => {
+                      filtersForm.resetFields();
+                      apply(defaultFilters);
+                    }}
+                  >
+                    {t('reset')}
+                  </Button>
+                </Flex>
+              </Flex>
+            </Form>
+          </ToolbarConfigProvider>
+          <Typography.Text strong>{t('recentRecords')}</Typography.Text>
+          {(error == null ||
+            loading ||
+            rows.length > 0 ||
+            page > 1 ||
+            nextCursor) && (
+            <SealTable
+              rowKey="key"
+              columns={columns}
+              loading={loading}
+              dataSource={rows.map((row) => ({
+                ...row,
+                key: traceRecordKey(row)
+              }))}
+              emptyMinHeight="max(240px, calc(100vh - 520px))"
+              empty={
+                error != null || loading ? (
+                  <></>
+                ) : (
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description={t(nextCursor ? 'emptyPage' : 'noRecords')}
+                  />
+                )
+              }
+              pagination={{
+                size: 'middle',
+                current: page,
+                pageSize,
+                pageSizeOptions: tracePageSizeOptions,
+                // The next cursor makes one additional page reachable.
+                total: page * pageSize + (nextCursor ? 1 : 0),
+                disabled: loading,
+                showLessItems: true,
+                showSizeChanger: true,
+                hideOnSinglePage: pageSize === tracePageSize,
+                onChange: changePage
+              }}
+              scroll={{ x: true }}
+            />
+          )}
           <TraceDetails
             row={selected}
             state={trace.detail}

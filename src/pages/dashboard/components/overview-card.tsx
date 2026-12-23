@@ -7,8 +7,8 @@ export default function OverviewCard({ children }: { children: ReactNode }) {
       style={{
         height: '100%',
         minWidth: 0,
-        paddingBlock: 'var(--ant-padding)',
-        paddingInline: 'var(--ant-padding-lg)'
+        paddingBlock: 16,
+        paddingInline: 20
       }}
     >
       {children}

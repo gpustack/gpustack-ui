@@ -14,7 +14,6 @@ import {
   AvailabilityNotice,
   RequestNotice
 } from '../../components/metric-state';
-import MonitoringViewControl from '../../components/monitoring-view-control';
 import ObservationNotes from '../../components/observation-notes';
 import PDMonitoringContent, {
   type PDChartSpec
@@ -24,6 +23,10 @@ import ResourceTable from '../../components/resource-table';
 import ScopeToolbar from '../../components/scope-toolbar';
 import { useDetail } from '../../config/context';
 import { useMonitoringExpansion } from '../../hooks/use-monitoring-expansion';
+import {
+  useStableAvailability,
+  useStableVisibilityMetrics
+} from '../../hooks/use-stable-visibility-metrics';
 import type { ChartCursor } from '../../utils/chart-context';
 import {
   canOmitMetric,
@@ -117,8 +120,24 @@ const PDMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
     changeScope({ view });
   };
   const metrics = runtime.data?.metrics || {};
+  const visibilityIdentity = `${model.key ?? ''}:${id}:${model.data?.cluster_id ?? ''}:${model.data?.owner_principal_id ?? ''}`;
+  const visibilityRuntimeMetrics = useStableVisibilityMetrics(
+    visibilityIdentity,
+    runtime
+  );
+  const visibilityResourceMetrics = useStableVisibilityMetrics(
+    visibilityIdentity,
+    resources
+  );
+  const runtimeAvailability = useStableAvailability(
+    visibilityIdentity,
+    runtime
+  );
   const cacheFeatures = pdCacheFeaturesFromModel(model.data);
-  const allMetrics = { ...metrics, ...resources.data?.metrics };
+  const allMetrics = {
+    ...visibilityRuntimeMetrics,
+    ...visibilityResourceMetrics
+  };
   const configuredRouter = model.data?.roles?.find(
     (role) => role.name === 'router'
   );
@@ -131,7 +150,7 @@ const PDMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
   const showRouterTiming =
     router?.trim().toLowerCase() !== mindieMotorBackend.toLowerCase();
   const groups = monitoringObservationGroups(
-    metrics,
+    visibilityRuntimeMetrics,
     true,
     model.data?.backend,
     cacheFeatures,
@@ -184,7 +203,9 @@ const PDMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
       colorDomain={colorDomain}
       rateWindowSeconds={runtime.data?.rate_window_seconds}
       showSummary={false}
-      compactEmpty={compactMetricEmpty(spec.metric)}
+      compactEmpty={compactMetricEmpty(
+        spec.metric ?? allMetrics[spec.metricKey]
+      )}
       interaction={interaction}
     />
   );
@@ -235,32 +256,33 @@ const PDMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
       data-model-monitor-layout
       data-pd-model-monitoring
     >
-      <div className={navStyles.panel} data-model-monitor-panel>
+      <div className={navStyles.toolbarBar}>
         <ScopeToolbar
           embedded
+          showViewControl
+          onViewChange={changeView}
           extra={
             <ObservationNotes
               metrics={allMetrics}
               groups={groups}
               size="middle"
+              iconOnly
             />
           }
         />
-        <SectionNavigation
-          embedded
-          sections={sections}
-          expanded={expanded}
-          onOpen={openSection}
-          onChange={changeExpanded}
-          contextNote={t('runtimeHistory') + ' ' + t('hardwareHistory')}
-          extra={<MonitoringViewControl compact onChange={changeView} />}
-        />
       </div>
-      <PDRoleOverview variant="monitoring" />
       <RequestNotice state={runtime} showLoading={false} />
       <AvailabilityNotice
-        available={runtime.data?.available}
-        reason={runtime.data?.reason}
+        available={runtimeAvailability.available}
+        reason={runtimeAvailability.reason}
+      />
+      <PDRoleOverview variant="monitoring" />
+      <SectionNavigation
+        sections={sections}
+        expanded={expanded}
+        onOpen={openSection}
+        onChange={changeExpanded}
+        contextNote={t('runtimeHistory') + ' ' + t('hardwareHistory')}
       />
       {runtime.data && (
         <PDMonitoringContent

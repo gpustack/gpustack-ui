@@ -273,7 +273,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             >
               <SystemMessage
                 style={{
-                  borderRadius: 'var(--border-radius-mini)',
+                  borderRadius: 'var(--border-radius-container)',
                   overflow: 'hidden'
                 }}
                 systemMessage={systemMessage}
@@ -305,9 +305,10 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
         )}
         <div className="ground-left-footer">
           <MessageInput
+            variant="card"
             defaultSize={{
-              minRows: 5,
-              maxRows: 5
+              minRows: 2,
+              maxRows: 6
             }}
             actions={['clear', 'layout', 'role', 'upload', 'add', 'paste']}
             defaultChecked={false}

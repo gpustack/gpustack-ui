@@ -23,10 +23,14 @@ type ColumnDef = {
   title: React.ReactNode;
   dataIndex?: string | string[];
   key: string;
+  width?: number | string;
   sorter?: boolean;
   ellipsis?: { showTitle: boolean };
   render?: (text: any, record: ListItem) => React.ReactNode;
 };
+
+const formatCount = (value?: number | null) =>
+  typeof value === 'number' ? value.toLocaleString() : (value ?? '-');
 
 const useModelsColumns = (): ColumnDef[] => {
   const intl = useIntl();
@@ -50,6 +54,7 @@ const useModelsColumns = (): ColumnDef[] => {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: ['route', 'label'],
         key: 'route_name',
+        width: 230,
         render: (text: string, record: ListItem) => (
           <span className="flex items-center gap-8">
             <AutoTooltip
@@ -76,8 +81,8 @@ const useModelsColumns = (): ColumnDef[] => {
         dataIndex: 'input_tokens',
         key: 'input_tokens',
         sorter: true,
-        render: (text: string[], record: ListItem) => (
-          <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
@@ -89,8 +94,8 @@ const useModelsColumns = (): ColumnDef[] => {
         dataIndex: 'input_cached_tokens',
         key: 'input_cached_tokens',
         sorter: true,
-        render: (text: number, record: ListItem) => (
-          <AutoTooltip ghost>{text ?? '-'}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
@@ -98,8 +103,8 @@ const useModelsColumns = (): ColumnDef[] => {
         dataIndex: 'output_tokens',
         key: 'output_tokens',
         sorter: true,
-        render: (text: string[], record: ListItem) => (
-          <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
@@ -110,7 +115,9 @@ const useModelsColumns = (): ColumnDef[] => {
         ellipsis: {
           showTitle: false
         },
-        render: (text: number) => <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
+        )
       },
       {
         title: intl.formatMessage({ id: 'usage.filter.apiRequests' }),
@@ -120,13 +127,16 @@ const useModelsColumns = (): ColumnDef[] => {
         ellipsis: {
           showTitle: false
         },
-        render: (text: number) => <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
+        )
       },
       ...beforeLastActive,
       {
         title: intl.formatMessage({ id: 'usage.table.lastActive' }),
         dataIndex: 'last_active',
         key: 'last_active',
+        width: 130,
         ellipsis: {
           showTitle: false
         },

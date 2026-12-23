@@ -80,7 +80,7 @@ const StyledCard = styled(TemplateCard)`
   &:hover {
     .operations {
       background-color: var(--ant-color-fill-tertiary);
-      border-radius: var(--ant-border-radius-lg);
+      border-radius: var(--ant-border-radius);
     }
   }
 `;
@@ -192,7 +192,7 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
       return (
         <LogoImg
           src={imageLogo.logo}
-          height={imageLogo.type === 'ubuntu' ? 26 : 22}
+          height={imageLogo.type === 'ubuntu' ? 24 : 22}
         />
       );
     }
@@ -203,7 +203,7 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
         return (
           <IconFont
             type="icon-amd-logo"
-            style={{ fontSize: 36, color: 'var(--ant-color-text)' }}
+            style={{ fontSize: 24, color: 'var(--ant-color-text)' }}
           />
         );
       case manfacturerValueMap.ASCEND:
@@ -276,7 +276,7 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
   return (
     <StyledCard
       clickable={false}
-      hoverable={true}
+      hoverable={false}
       disabled={false}
       height={126}
       ghost

@@ -209,7 +209,7 @@ const useUsersColumns = ({
         ),
         dataIndex: 'request_priority_class_name',
         key: 'request_priority_class_name',
-        minWidth: 150,
+        minWidth: 166,
         // The same coloured tag an API key's class uses, so one class reads
         // the same in both lists, with the policy beside it. Read-only here:
         // both are edited in the add/edit drawer, with the rest of the
@@ -219,7 +219,13 @@ const useUsersColumns = ({
           !record.request_priority_class_name ? (
             <>-</>
           ) : (
-            <>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6
+              }}
+            >
               <ThemeTag
                 color={getRequestPriorityColor(record.request_priority)}
                 style={{ marginInlineEnd: 0 }}
@@ -234,7 +240,7 @@ const useUsersColumns = ({
                   })}
                 </TextAttribute>
               )}
-            </>
+            </span>
           )
       },
       {
@@ -272,7 +278,7 @@ const useUsersColumns = ({
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
         key: 'created_at',
-        minWidth: 160,
+        minWidth: 180,
         sorter: tableSorter(5),
         render: (text: number) => (
           <AutoTooltip ghost>

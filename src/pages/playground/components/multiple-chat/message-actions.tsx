@@ -25,6 +25,7 @@ import useAddImage from '../../hooks/use-add-image';
 interface MessageActionsProps {
   data: MessageItem;
   actions: MessageItemAction[];
+  editable?: boolean;
   loading?: boolean;
   updateMessage?: (message: MessageItem) => void;
   onDelete?: () => void;
@@ -34,6 +35,7 @@ interface MessageActionsProps {
 const MessageActions: React.FC<MessageActionsProps> = ({
   actions,
   data,
+  editable,
   loading,
   updateMessage,
   onDelete,
@@ -110,7 +112,8 @@ const MessageActions: React.FC<MessageActionsProps> = ({
               ></UploadAudio>
             )}
             {actions.includes('edit') &&
-              data.role === Roles.Assistant &&
+              (data.role === Roles.Assistant ||
+                (data.role === Roles.User && editable)) &&
               (!data.tool_calls?.length || Boolean(data.content)) && (
                 <Tooltip
                   title={intl.formatMessage({ id: 'common.button.edit' })}

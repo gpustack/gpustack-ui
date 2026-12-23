@@ -29,7 +29,7 @@ const StyledCard = styled(TemplateCard)`
   &:hover {
     .operations {
       background-color: var(--ant-color-fill-tertiary);
-      border-radius: var(--ant-border-radius-lg);
+      border-radius: var(--ant-border-radius);
     }
   }
 `;

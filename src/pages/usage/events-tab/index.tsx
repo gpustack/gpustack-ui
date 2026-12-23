@@ -11,13 +11,14 @@
 import { type StatusType } from '@/config/types';
 import {
   AutoTooltip,
+  BaseSelect,
   Table as SealTable,
   SimpleSelect,
   StatusDot
 } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { Input, Select } from 'antd';
+import { Input } from 'antd';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -144,7 +145,7 @@ const ResourceEvents: React.FC = () => {
       resource_name: params.nameQuery || undefined,
       event_types: params.eventTypes,
       page: params.page,
-      perPage: 50
+      perPage: params.perPage
     });
   });
 
@@ -255,9 +256,9 @@ const ResourceEvents: React.FC = () => {
                 id: 'usage.events.resourceName'
               })}
               onChange={(e) => onNameChange(e.target.value)}
-              style={{ width: 200 }}
+              style={{ flex: 1, minWidth: 130, maxWidth: 180 }}
             />
-            <Select
+            <BaseSelect
               allowClear
               placeholder={intl.formatMessage({
                 id: 'usage.events.resourceType'
@@ -265,7 +266,7 @@ const ResourceEvents: React.FC = () => {
               value={queryParams.resourceType}
               onChange={(v) => fetchEvents({ resourceType: v, page: 1 })}
               options={RESOURCE_TYPE_OPTIONS}
-              style={{ minWidth: 200 }}
+              style={{ width: 140 }}
             />
             <SimpleSelect
               mode="multiple"
@@ -278,10 +279,11 @@ const ResourceEvents: React.FC = () => {
               value={queryParams.eventTypes}
               onChange={(v) => fetchEvents({ eventTypes: v, page: 1 })}
               options={EVENT_TYPE_OPTIONS}
-              style={{ width: 240 }}
               styles={{
                 wrapper: {
-                  flex: 'unset'
+                  flex: 1,
+                  minWidth: 130,
+                  maxWidth: 160
                 }
               }}
             />
@@ -289,22 +291,27 @@ const ResourceEvents: React.FC = () => {
         }
       />
 
-      <div style={{ marginTop: 24 }}>
+      <div style={{ marginTop: 16 }}>
         <SealTable
           tableName="UsageEvents"
           rowKey="id"
           dataSource={data?.items ?? []}
           columns={columns as any}
           loading={loading}
+          emptyMinHeight="calc(100vh - 340px)"
           scroll={{ x: true }}
           pagination={{
             size: 'middle',
             current: queryParams.page,
-            pageSize: data?.pagination?.perPage ?? 50,
+            pageSize: queryParams.perPage,
             total: data?.pagination?.total ?? 0,
-            showSizeChanger: false,
+            showSizeChanger: true,
             hideOnSinglePage: queryParams.perPage === 50,
-            onChange: (p) => fetchEvents({ page: p })
+            onChange: (p, size) =>
+              fetchEvents({
+                page: size !== queryParams.perPage ? 1 : p,
+                perPage: size
+              })
           }}
         />
       </div>

@@ -412,6 +412,18 @@ test('unsupported and compact historical empty states retain the same card headi
     assert.ok(html.includes('Change generation metric'));
     assert.ok(!html.includes('data-chart'));
   }
+
+  // Reloading with cleared metric keeps compact empty height when compactEmpty is true
+  const reloadingHtml = renderToStaticMarkup(
+    createElement(MetricChart, {
+      metricKey: 'tpot',
+      title: 'Generation duration',
+      compactEmpty: true,
+      metric: undefined
+    })
+  );
+  assert.ok(reloadingHtml.includes('modelMonitoring.state.no_data'));
+  assert.ok(!reloadingHtml.includes('data-empty'));
 });
 
 test('multi-GPU memory shares entity colors with utilization and power in lines, legend and tooltip', () => {
@@ -436,7 +448,7 @@ test('multi-GPU memory shares entity colors with utilization and power in lines,
     } as any)
   );
   const colors = options.series.map((item: any) => item.lineStyle.color);
-  assert.deepEqual(colors, ['#2563eb', '#16a34a', '#8b939e', '#8b939e']);
+  assert.deepEqual(colors, ['#1d74f5', '#22c55e', '#8b939e', '#8b939e']);
   const legend = new JSDOM(html).window.document.querySelectorAll(
     '[aria-label="modelMonitoring.seriesLegend"] button'
   );
@@ -588,7 +600,7 @@ test('backend aggregate names may repeat while histogram statistics retain indep
   assert.deepEqual(options.legend.data, names);
   assert.deepEqual(
     options.series.map((series: any) => series.lineStyle.color),
-    ['#2563eb', '#16a34a', '#7c3aed', '#e0a800']
+    ['#1d74f5', '#60a5fa', '#4f6ef7', '#9333ea']
   );
   for (const statistic of ['Avg', 'P50', 'P95', 'P99'])
     assert.ok(names.some((name: string) => name.includes(statistic)));
@@ -809,7 +821,7 @@ test('PD aggregate gauges keep fixed role colors and use solid lines', () => {
   );
   assert.deepEqual(
     ['prefill', 'decode', 'router'].map((role) => byRole[role].color),
-    ['#2563eb', '#16a34a', '#7c3aed']
+    ['#1d74f5', '#22c55e', '#9333ea']
   );
   assert.equal(
     new Set(
@@ -859,7 +871,7 @@ test('comparison measures remain distinguishable even when both series share the
     );
     assert.deepEqual(
       options.series.map((series: any) => series.lineStyle.color),
-      ['#2563eb', '#16a34a']
+      ['#1d74f5', '#22c55e']
     );
     assert.equal(
       options.series[0].lineStyle.type,

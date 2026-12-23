@@ -244,3 +244,23 @@ test('Workers host CPU and Memory columns render placeholders when status.cpu or
   assert.equal(memHtml, '<span class="flex-center flex-full">-</span>');
   assert.doesNotMatch(memHtml, /info-column/);
 });
+
+test('Cluster detail workers table hides cluster and operation columns', () => {
+  let keys: string[] = [];
+  const Harness = () => {
+    const columns = useWorkerColumns({
+      clusterData: { list: [], data: {} },
+      loadend: true,
+      firstLoad: true,
+      sortOrder: [],
+      source: 'clusterDetail',
+      handleSelect: () => {},
+      onLabelFilter: () => {}
+    });
+    keys = columns.map((c) => String(c.dataIndex));
+    return null;
+  };
+  renderToStaticMarkup(createElement(Harness));
+  assert.equal(keys.includes('cluster_id'), false);
+  assert.equal(keys.includes('operation'), false);
+});

@@ -42,7 +42,7 @@ import {
 import { App, Button, ConfigProvider, Flex, Modal } from 'antd';
 import { useAtom } from 'jotai';
 import 'overlayscrollbars/overlayscrollbars.css';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { matchPath } from 'react-router-dom';
 import { PageContainerInner } from '../pages/_components/page-box';
 import AccessLayout from './access-layout';
@@ -70,6 +70,70 @@ const loginPath = DEFAULT_ENTER_PAGE.login;
 
 const GPU_SERVICE_MENU_KEY = 'gpuService';
 const GPU_SERVICE_MENU_PATH = '/gpu-service';
+
+const MODAL_CONFIG = { mask: { blur: false } };
+const DRAWER_CONFIG = { mask: { blur: false } };
+const PRO_LAYOUT_CONTENT_STYLE = { paddingBlock: 0, paddingInline: 0 };
+const USER_CONFIG = { title: '', locale: true };
+const NOT_FOUND_FALLBACK = <span>404 not found</span>;
+
+interface MainContentShellProps {
+  matchedRoute: any;
+  notFound: React.ReactNode;
+  noFound?: React.ReactNode;
+  unAccessible?: React.ReactNode;
+  noAccessible?: React.ReactNode;
+  showAssistant: boolean;
+  standaloneAssistant: boolean;
+  renderOutlet: boolean;
+  assistantActionContainer: HTMLSpanElement | null;
+  setAssistantActionContainer: React.Dispatch<
+    React.SetStateAction<HTMLSpanElement | null>
+  >;
+}
+
+const MainContentShell = memo(
+  ({
+    matchedRoute,
+    notFound,
+    noFound,
+    unAccessible,
+    noAccessible,
+    showAssistant,
+    standaloneAssistant,
+    renderOutlet,
+    assistantActionContainer,
+    setAssistantActionContainer
+  }: MainContentShellProps) => (
+    <Flex vertical style={{ height: '100vh', overflow: 'hidden' }}>
+      <PluginExtraFields name="GlobalBanner" />
+      <Flex style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        <Flex vertical style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+          <Exception
+            route={matchedRoute}
+            notFound={notFound}
+            noFound={noFound}
+            unAccessible={unAccessible}
+            noAccessible={noAccessible}
+          >
+            <PageContainerInner
+              assistantActionRef={
+                showAssistant ? setAssistantActionContainer : undefined
+              }
+            >
+              <div style={standaloneAssistant ? { height: '100%' } : undefined}>
+                {renderOutlet && <Outlet />}
+              </div>
+            </PageContainerInner>
+          </Exception>
+        </Flex>
+        {showAssistant && (
+          <Assistant actionContainer={assistantActionContainer} />
+        )}
+      </Flex>
+    </Flex>
+  )
+);
 
 export const filterMenuDataByGpuService = <
   T extends { key?: string; path?: string }
@@ -145,7 +209,54 @@ export default (props: any) => {
   const location = useLocation();
   const navigate = useNavigate();
   const intl = useIntl();
-  const coreUIProviderProps = getCoreUIProviderProps(userSettings, intl);
+  const coreUIProviderProps = useMemo(
+    () =>
+      getCoreUIProviderProps(
+        {
+          theme: userSettings.theme,
+          isDarkTheme: userSettings.isDarkTheme
+        },
+        intl
+      ),
+    [userSettings.theme, userSettings.isDarkTheme, intl]
+  );
+  const coreUIHooks = useMemo(
+    () => ({
+      ...coreUIProviderProps.hooks,
+      useCurrentUser,
+      useTableFetch
+    }),
+    [coreUIProviderProps.hooks]
+  );
+  const coreUIServices = useMemo(
+    () => ({
+      request: request,
+      router: {
+        push: (path: string) => navigate(path),
+        replace: (path: string) => navigate(path, { replace: true }),
+        goBack: () => navigate(-1)
+      }
+    }),
+    [navigate]
+  );
+  const coreUILocalStore = useMemo(
+    () => ({
+      readColumnSettings,
+      writeColumnSettings,
+      readState,
+      writeState
+    }),
+    []
+  );
+  const coreUIAccess = useMemo(() => ({ Access, useAccess }), []);
+  const menuConfig = useMemo(
+    () => ({
+      locale: true,
+      type: 'group' as const,
+      collapsedWidth: 56
+    }),
+    []
+  );
   const { clientRoutes } = useAppData();
   const requestResourceRef = useRef<boolean>(false);
 
@@ -203,11 +314,6 @@ export default (props: any) => {
     };
   }, [username, setInitialState]);
 
-  const userConfig = {
-    title: '',
-    locale: true
-  };
-
   const formatMessage = (args: { id: string }) => {
     return intl.formatMessage({ id: args.id });
   };
@@ -235,7 +341,7 @@ export default (props: any) => {
     },
     showVersion: () => {},
     showShortcuts: () => {},
-    notFound: <span>404 not found</span>
+    notFound: NOT_FOUND_FALLBACK
   };
 
   const ConsoleGuard = getGPUStackPlugin()?.components?.ConsoleGuard;
@@ -253,19 +359,21 @@ export default (props: any) => {
       collapsed: !userSettings.collapsed
     });
   };
-  const newRoutes = filterRoutes(
-    // @ts-ignore
-    clientRoutes.filter((route) => route.id === 'max-tabs'),
-    (route) => {
-      return (
-        (!!route.isLayout && route.id !== '@@/global-layout') ||
-        !!route.isWrapper
-      );
-    }
-  );
-
   const role = initialState?.currentUser?.is_admin ? 'admin' : 'user';
-  const [route] = useAccessMarkedRoutes(mapRoutes(newRoutes, role));
+  const mappedRoutes = useMemo(() => {
+    const newRoutes = filterRoutes(
+      // @ts-ignore
+      clientRoutes.filter((route) => route.id === 'max-tabs'),
+      (route) => {
+        return (
+          (!!route.isLayout && route.id !== '@@/global-layout') ||
+          !!route.isWrapper
+        );
+      }
+    );
+    return mapRoutes(newRoutes, role);
+  }, [clientRoutes, role]);
+  const [route] = useAccessMarkedRoutes(mappedRoutes);
 
   // `route` MUST stay in the deps. `useAccessMarkedRoutes` re-marks
   // `unaccessible` whenever the access instance changes, and access is
@@ -382,16 +490,8 @@ export default (props: any) => {
     <ConfigProvider
       componentSize="large"
       theme={themeData}
-      modal={{
-        mask: {
-          blur: false
-        }
-      }}
-      drawer={{
-        mask: {
-          blur: false
-        }
-      }}
+      modal={MODAL_CONFIG}
+      drawer={DRAWER_CONFIG}
     >
       {/* Supplies ConfigProvider-aware ``modal`` / ``message`` /
           ``notification`` to any component that asks for them with
@@ -418,27 +518,11 @@ export default (props: any) => {
       <App component={false}>
         <CoreUIProvider
           {...coreUIProviderProps}
-          hooks={{
-            ...coreUIProviderProps.hooks,
-            useCurrentUser,
-            useTableFetch
-          }}
-          services={{
-            request: request,
-            router: {
-              push: (path: string) => navigate(path),
-              replace: (path: string) => navigate(path, { replace: true }),
-              goBack: () => navigate(-1)
-            }
-          }}
-          localStore={{
-            readColumnSettings,
-            writeColumnSettings,
-            readState,
-            writeState
-          }}
+          hooks={coreUIHooks}
+          services={coreUIServices}
+          localStore={coreUILocalStore}
+          access={coreUIAccess}
           slots={coreUISlots}
-          access={{ Access, useAccess }}
         >
           <Guard key={currentUser?.id} {...guardProps}>
             <DarkMask></DarkMask>
@@ -449,22 +533,25 @@ export default (props: any) => {
               breadcrumbRender={false}
               route={menuRoute}
               location={location}
-              title={userConfig.title}
+              title={USER_CONFIG.title}
               navTheme={userSettings.theme}
               layout="side"
-              contentStyle={{
-                paddingBlock: 0,
-                paddingInline: 0
-              }}
+              contentStyle={PRO_LAYOUT_CONTENT_STYLE}
               openKeys={false}
               disableMobile={true}
               siderWidth={220}
               menuFooterRender={() => (
                 <Button
                   style={{
-                    color: 'var(--color-sider-item-text)'
+                    color: 'var(--ant-color-text-secondary)',
+                    width: 32,
+                    height: 32,
+                    borderRadius: 'var(--border-radius-lg)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
                   }}
-                  size="small"
+                  size="middle"
                   type={'text'}
                   onClick={handleToggleCollapse}
                 >
@@ -479,55 +566,38 @@ export default (props: any) => {
               collapsed={userSettings.collapsed}
               onPageChange={onPageChange}
               formatMessage={formatMessage}
-              menu={{
-                locale: true,
-                type: 'group'
-              }}
+              menu={menuConfig}
               splitMenus={true}
-              logo={userSettings.collapsed ? <SLogoIcon /> : <LogoIcon />}
+              logo={
+                <span
+                  className={
+                    collapsed
+                      ? 'sider-brand-logo-stage sider-brand-logo-stage-collapsed'
+                      : 'sider-brand-logo-stage'
+                  }
+                >
+                  <LogoIcon />
+                  <SLogoIcon />
+                </span>
+              }
               menuContentRender={menuContentRender}
               {...runtimeConfig}
               ErrorBoundary={ErrorBoundary}
             >
-              <Flex vertical style={{ height: '100vh', overflow: 'hidden' }}>
-                <PluginExtraFields name="GlobalBanner" />
-                <Flex style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-                  <Flex
-                    vertical
-                    style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}
-                  >
-                    <Exception
-                      route={matchedRoute}
-                      notFound={runtimeConfig?.notFound}
-                      noFound={runtimeConfig?.noFound}
-                      unAccessible={runtimeConfig?.unAccessible}
-                      noAccessible={runtimeConfig?.noAccessible}
-                    >
-                      <PageContainerInner
-                        assistantActionRef={
-                          showAssistant
-                            ? setAssistantActionContainer
-                            : undefined
-                        }
-                      >
-                        <div
-                          style={
-                            standaloneAssistant ? { height: '100%' } : undefined
-                          }
-                        >
-                          {(!standaloneAssistant ||
-                            (username && !requiresPasswordChange)) && (
-                            <Outlet />
-                          )}
-                        </div>
-                      </PageContainerInner>
-                    </Exception>
-                  </Flex>
-                  {showAssistant && (
-                    <Assistant actionContainer={assistantActionContainer} />
-                  )}
-                </Flex>
-              </Flex>
+              <MainContentShell
+                matchedRoute={matchedRoute}
+                notFound={runtimeConfig?.notFound}
+                noFound={runtimeConfig?.noFound}
+                unAccessible={runtimeConfig?.unAccessible}
+                noAccessible={runtimeConfig?.noAccessible}
+                showAssistant={showAssistant}
+                standaloneAssistant={standaloneAssistant}
+                renderOutlet={Boolean(
+                  !standaloneAssistant || (username && !requiresPasswordChange)
+                )}
+                assistantActionContainer={assistantActionContainer}
+                setAssistantActionContainer={setAssistantActionContainer}
+              />
               {NoResourceModal}
               {contextHolder}
             </ProLayout>

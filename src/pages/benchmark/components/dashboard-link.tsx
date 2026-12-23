@@ -44,11 +44,9 @@ const DashboardLink: React.FC<{ id?: number }> = ({ id }) => {
       title={intl.formatMessage({ id: 'benchmark.detail.monitoring.tips' })}
     >
       <Button
-        type="text"
-        size="middle"
         onClick={handleClick}
         icon={
-          <Flex align="center">
+          <Flex component="span" align="center" aria-hidden>
             <GrafanaIcon
               style={{
                 width: 16,
@@ -58,7 +56,7 @@ const DashboardLink: React.FC<{ id?: number }> = ({ id }) => {
           </Flex>
         }
       >
-        <Flex gap={8} align="center">
+        <Flex gap={6} align="center">
           <span>
             {intl.formatMessage({ id: 'benchmark.detail.monitoring' })}
           </span>

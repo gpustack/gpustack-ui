@@ -44,6 +44,20 @@ mock.module('@umijs/max', {
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: element,
+    BaseSelect: (props: any) => {
+      selectProps.push(props);
+      return createElement(
+        'select',
+        { value: props.value },
+        (props.options || []).map((option: any) =>
+          createElement(
+            'option',
+            { key: option.value, value: option.value },
+            option.label
+          )
+        )
+      );
+    },
     SectionTitle: element,
     StatusDot: ({ statusValue }: any) =>
       createElement(

@@ -34,3 +34,14 @@ export const FONT_FAMILY = [
   "'Segoe UI Symbol'",
   "'Noto Color Emoji'"
 ].join(', ');
+
+export const FONT_FAMILY_CODE = [
+  'ui-monospace',
+  "'SFMono-Regular'",
+  'Menlo',
+  'Monaco',
+  'Consolas',
+  "'Liberation Mono'",
+  "'Courier New'",
+  'monospace'
+].join(', ');

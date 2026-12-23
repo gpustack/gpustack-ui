@@ -270,7 +270,7 @@ const KVCache: React.FC = () => {
           handleInputChange={handleNameChange}
           handleSearch={handleSearch}
           right={
-            <Space size={16}>
+            <Space size={12}>
               {/* Gated here rather than inside the entry: a `Space` item that
                   renders nothing still takes its gap. */}
               {showSourceEntry && (

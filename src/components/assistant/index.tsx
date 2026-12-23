@@ -295,7 +295,7 @@ function AssistantWorkspace({
             <Button
               type="text"
               size="small"
-              icon={<AssistantIcon size={24} />}
+              icon={<AssistantIcon size={20} />}
               className={styles.headerAction}
               style={{ width: 28, height: 28 }}
               aria-label={t('title')}

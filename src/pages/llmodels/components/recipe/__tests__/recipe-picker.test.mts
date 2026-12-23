@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 
 let select: any;
 let modal: any;
+let modalProps: any;
 let browseDetail: any;
 const evaluateRecipe = mock.fn();
 const renderRecipe = mock.fn();
@@ -21,6 +22,29 @@ mock.module('@ant-design/icons', {
     InfoCircleOutlined: empty,
     RightOutlined: empty,
     WarningOutlined: empty
+  }
+});
+mock.module('@gpustack/core-ui', {
+  namedExports: {
+    ModalFooter: empty,
+    ScrollerModal: (props: any) => {
+      modal = props;
+      modalProps = props;
+      const footer =
+        typeof props.footer === 'function'
+          ? props.footer(null, {
+              CancelBtn: () =>
+                createElement('button', null, props.cancelText),
+              OkBtn: () =>
+                createElement(
+                  'button',
+                  { disabled: props.okButtonProps.disabled },
+                  props.okText
+                )
+            })
+          : props.footer;
+      return createElement('div', null, props.children, footer);
+    }
   }
 });
 mock.module('antd', {
@@ -119,6 +143,8 @@ test('picker isolates searches and loading across clusters and shows an absent g
     );
   try {
     await render(true, 1);
+    assert.equal(modalProps.centered, true);
+    assert.equal(modalProps.maxContentHeight, 'calc(100vh - 200px)');
     await act(async () => {
       select.onChange('pending');
       select.onSearch('cancelled');
@@ -252,7 +278,7 @@ for (const generic of [false, true]) {
         );
         assert.equal(onDeploy.mock.callCount(), 0);
       } else {
-        assert.equal(modal.footer, undefined);
+        assert.notEqual(typeof modal.footer, 'function');
         assert.deepEqual(onDeploy.mock.calls[0].arguments[0], {
           recipeId,
           backend: 'vLLM',

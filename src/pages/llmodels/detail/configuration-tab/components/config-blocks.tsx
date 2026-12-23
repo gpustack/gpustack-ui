@@ -34,6 +34,20 @@ export const descriptionStyles = {
   }
 } as const;
 
+export const verticalDescriptionStyles = {
+  label: {
+    fontSize: 12,
+    lineHeight: 1.4,
+    overflowWrap: 'anywhere'
+  },
+  content: {
+    alignItems: 'center',
+    minHeight: 24,
+    minWidth: 0,
+    overflowWrap: 'anywhere'
+  }
+} as const;
+
 export const MASKED_SECRET = '••••••••';
 
 const tagStyle = {
@@ -235,13 +249,15 @@ export const GPUAllocationValue = ({
   gpuTypeSelector,
   gpuTypeDisplayNames,
   inherited = false,
-  emptyLabel
+  emptyLabel,
+  align = 'flex-end'
 }: {
   gpuSelector?: RoleSpec['gpu_selector'] | ListItem['gpu_selector'];
   gpuTypeSelector?: GPUTypeSelector | null;
   gpuTypeDisplayNames?: Record<string, string>;
   inherited?: boolean;
   emptyLabel?: string;
+  align?: 'flex-start' | 'flex-end';
 }) => {
   const intl = useIntl();
   const inheritedTag = inherited ? (
@@ -257,7 +273,7 @@ export const GPUAllocationValue = ({
       gpuTypeDisplayNames?.[gpuTypeSelector.type]
     );
     return (
-      <Flex align="center" justify="flex-end" gap={4} wrap>
+      <Flex align="center" justify={align} gap={4} wrap>
         <ThemeTag style={tagStyle}>{label}</ThemeTag>
         {inheritedTag}
       </Flex>
@@ -267,8 +283,8 @@ export const GPUAllocationValue = ({
   const gpuIds = (gpuSelector?.gpu_ids || []).filter(Boolean);
   if (gpuIds.length) {
     return (
-      <Flex align="center" justify="flex-end" gap={4} wrap>
-        <TagList items={gpuIds} code />
+      <Flex align="center" justify={align} gap={4} wrap>
+        <TagList items={gpuIds} code align={align} />
         {inheritedTag}
       </Flex>
     );
@@ -277,8 +293,8 @@ export const GPUAllocationValue = ({
   const labelTags = formatRecordTags(gpuSelector?.label_selector);
   if (labelTags.length) {
     return (
-      <Flex align="center" justify="flex-end" gap={4} wrap>
-        <TagList items={labelTags} code />
+      <Flex align="center" justify={align} gap={4} wrap>
+        <TagList items={labelTags} code align={align} />
         {inheritedTag}
       </Flex>
     );
@@ -293,14 +309,16 @@ export const GPUAllocationValue = ({
 };
 
 export const LoraListValue = ({
-  loraList
+  loraList,
+  align = 'flex-end'
 }: {
   loraList?: ListItem['lora_list'] | null;
+  align?: 'flex-start' | 'flex-end';
 }) => {
   const items = loraList || [];
   if (!items.length) return <>—</>;
   return (
-    <Flex vertical gap={4} align="flex-end" style={{ minWidth: 0 }}>
+    <Flex vertical gap={4} align={align} style={{ minWidth: 0 }}>
       {items.map((adapter, index) => {
         const { name, target } = formatLoraAdapter(adapter);
         return (
@@ -314,9 +332,11 @@ export const LoraListValue = ({
 };
 
 export const ScalingScheduleValue = ({
-  schedule
+  schedule,
+  align = 'flex-end'
 }: {
   schedule?: ScalingSchedule | null;
+  align?: 'flex-start' | 'flex-end';
 }) => {
   const intl = useIntl();
   if (!schedule || !hasScalingScheduleConfig(schedule)) {
@@ -329,10 +349,11 @@ export const ScalingScheduleValue = ({
       ? 'models.scaling.paused'
       : 'common.button.enabled';
   const rules = schedule.rules || [];
+  const textAlign = align === 'flex-start' ? 'start' : 'end';
 
   return (
-    <Flex vertical gap={6} align="flex-end" style={{ minWidth: 0 }}>
-      <Flex align="center" justify="flex-end" gap={6} wrap>
+    <Flex vertical gap={6} align={align} style={{ minWidth: 0 }}>
+      <Flex align="center" justify={align} gap={6} wrap>
         <ThemeTag style={tagStyle}>
           {intl.formatMessage({ id: statusId })}
         </ThemeTag>
@@ -343,14 +364,14 @@ export const ScalingScheduleValue = ({
         )}
       </Flex>
       {rules.length > 0 && (
-        <Flex vertical gap={4} align="flex-end" style={{ minWidth: 0 }}>
+        <Flex vertical gap={4} align={align} style={{ minWidth: 0 }}>
           {rules.map((rule, index) => (
             <Typography.Text
               key={`${rule.start_cron}-${index}`}
               style={{
                 fontSize: 12,
                 overflowWrap: 'anywhere',
-                textAlign: 'end'
+                textAlign
               }}
             >
               {formatScalingRuleSummary(intl, rule)}

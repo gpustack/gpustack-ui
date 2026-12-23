@@ -157,12 +157,16 @@ const tagEntries = (tags?: Record<string, string> | null): [string, string][] =>
 
 export const Text: React.FC<{
   value: string | null | undefined;
-  maxWidth: number;
+  maxWidth: number | string;
   secondary?: boolean;
 }> = ({ value, maxWidth, secondary }) => (
   <AutoTooltip
     ghost
-    style={{ maxWidth, color: secondary ? SECONDARY_COLOR : undefined }}
+    style={{
+      maxWidth,
+      minWidth: 0,
+      color: secondary ? SECONDARY_COLOR : undefined
+    }}
   >
     <span>{value || '-'}</span>
   </AutoTooltip>
@@ -173,17 +177,18 @@ export const Text: React.FC<{
 // the convention every Usage table shares.
 export const EntityText: React.FC<{
   entity: UsageDetailsEntity | null;
-  maxWidth: number;
+  maxWidth: number | string;
   secondary?: boolean;
 }> = ({ entity, maxWidth, secondary }) => {
   if (!entity) return <span>-</span>;
   return (
-    <Flex align="center" gap={4} style={{ minWidth: 0 }}>
+    <Flex align="center" gap={4} style={{ minWidth: 0, maxWidth: '100%' }}>
       {entity.deleted && <DeletedMark />}
       <AutoTooltip
         ghost
         style={{
           maxWidth,
+          minWidth: 0,
           color: entity.deleted
             ? 'var(--ant-color-text-tertiary)'
             : secondary
@@ -453,14 +458,14 @@ const SourceCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
     // them: the arrow is in the middle of the cell whatever the two names
     // weigh, and a long name gives up its own half (ellipsised, the full
     // text on hover) rather than pushing the arrow aside.
-    <Flex align="center" gap={6} style={{ minWidth: 0, width: '100%' }}>
+    <Flex align="center" gap={8} style={{ minWidth: 0, width: '100%' }}>
       {/* Nothing on the left for a direct call: the arrow then leads from
           the caller to what answered. A route deleted before the row was
           written keeps its id, so it is named ``#id`` and marked like every
           other deleted entity — not left blank, which would read as a call
           that was never routed. */}
-      <Flex style={{ flex: '1 1 0', minWidth: 0 }}>
-        {record.route && <EntityText entity={record.route} maxWidth={200} />}
+      <Flex style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden' }}>
+        {record.route && <EntityText entity={record.route} maxWidth="100%" />}
       </Flex>
       {/* The route leads to what answered: the brand colour on the arrow
           is the one accent the cell gets. */}
@@ -475,13 +480,17 @@ const SourceCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
         vertical
         align="flex-end"
         gap={2}
-        style={{ flex: '1 1 0', minWidth: 0 }}
+        style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden' }}
       >
-        <Flex align="center" gap={6} style={{ minWidth: 0 }}>
-          {hasLogo && <ProviderLogo provider={logoType} />}
+        <Flex align="center" gap={6} style={{ maxWidth: '100%', minWidth: 0 }}>
+          {hasLogo && (
+            <span style={{ display: 'inline-flex', flexShrink: 0 }}>
+              <ProviderLogo provider={logoType} />
+            </span>
+          )}
           {/* Both kinds of target name their line the same way: the model
               that answered, under the logo of what served it. */}
-          <Text value={record.model_name} maxWidth={200} />
+          <Text value={record.model_name} maxWidth="100%" />
         </Flex>
         {/* The subtitle says where it ran: the provider's own name for an
             external provider, the cluster for a deployment. Both are
@@ -507,7 +516,7 @@ const SourceCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
               tabIndex={0}
               className="text-tertiary"
               style={{
-                maxWidth: 260,
+                maxWidth: '100%',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',

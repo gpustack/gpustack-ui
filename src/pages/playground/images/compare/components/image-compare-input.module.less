@@ -1,13 +1,49 @@
 .input {
   flex: none;
-  border-top: 1px solid var(--ant-color-border-secondary);
-  padding: var(--ant-padding-xs) var(--ant-padding);
+  padding: 8px var(--layout-content-inlinepadding) 16px;
+}
+
+.card {
+  width: 100%;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--border-radius-container);
+  border: 1px solid var(--ant-color-border);
+  background-color: var(--ant-color-bg-container);
+  box-shadow: var(--ant-box-shadow-tertiary);
+  transition:
+    border-color var(--ant-motion-duration-mid) var(--ant-motion-ease-in-out),
+    box-shadow var(--ant-motion-duration-mid) var(--ant-motion-ease-in-out);
+
+  &:hover {
+    border-color: var(--ant-color-primary-hover);
+  }
+
+  &:focus-within {
+    border-color: var(--ant-color-primary);
+    box-shadow: 0 0 0 var(--ant-control-outline-width)
+      var(--ant-control-outline);
+  }
 
   textarea {
-    padding-inline: 0;
+    padding: 0;
+    font-size: var(--font-size-base);
+    line-height: 22px;
   }
 }
 
 .toolbar {
-  padding-bottom: var(--ant-padding-xxs);
+  min-height: 32px;
+}
+
+:global(html[data-theme='realDark']) {
+  .card {
+    background-color: var(--ant-color-fill-quaternary);
+    box-shadow: none;
+
+    &:focus-within {
+      box-shadow: 0 0 0 var(--ant-control-outline-width)
+        var(--ant-control-outline);
+    }
+  }
 }

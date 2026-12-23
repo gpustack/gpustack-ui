@@ -67,7 +67,10 @@ export default function MonitoringTab() {
   const hasMultipleGroups = groups.length > 1;
   return (
     <Flex vertical gap={16} data-model-monitor-layout>
-      <div className={navStyles.panel} data-model-monitor-panel>
+      <div
+        className={hasMultipleGroups ? navStyles.panel : navStyles.toolbarBar}
+        data-model-monitor-panel={hasMultipleGroups ? '' : undefined}
+      >
         <ScopeToolbar
           embedded
           extra={
@@ -110,7 +113,7 @@ export default function MonitoringTab() {
             </Typography.Text>
           }
         >
-          <MetricGrid charts={group.charts} />
+          <MetricGrid charts={group.charts} compactEmpty />
         </MonitoringSectionCard>
       ))}
     </Flex>

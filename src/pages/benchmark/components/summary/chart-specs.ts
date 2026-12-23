@@ -62,13 +62,13 @@ export const buildChartSpecs = (
           name: iqr,
           lo: (p) => p.ttftP25,
           hi: (p) => p.ttftP75,
-          fill: C.blueBand,
-          swatch: C.blueSwatch
+          fill: C.amberBand,
+          swatch: C.amberSwatch
         }
       ],
       series: [
-        { name: p50, value: (p) => p.ttftP50, color: C.blue },
-        { name: p99, value: (p) => p.ttftP99, color: C.red, dashed: true }
+        { name: p50, value: (p) => p.ttftP50, color: C.amber },
+        { name: p99, value: (p) => p.ttftP99, color: C.violet, dashed: true }
       ]
     },
     // 2. Did the run apply the load it was configured with — the sanity check the
@@ -104,7 +104,7 @@ export const buildChartSpecs = (
             {
               name: t('benchmark.detail.chart.legend.actual'),
               value: (p) => p.conc,
-              color: C.blue
+              color: C.green
             }
           ],
           y2: {
@@ -167,7 +167,7 @@ export const buildChartSpecs = (
             {
               name: t('benchmark.detail.chart.legend.achieved'),
               value: (p) => p.achievedRate,
-              color: C.blue
+              color: C.green
             }
           ]
         },
@@ -188,20 +188,20 @@ export const buildChartSpecs = (
           name: t('benchmark.detail.chart.legend.generation'),
           lo: (p) => p.ttft,
           hi: (p) => (p.latency == null ? null : p.latency * 1000),
-          fill: C.violetBand,
-          swatch: C.violetSwatch
+          fill: C.blueBand,
+          swatch: C.blueSwatch
         }
       ],
       series: [
         {
           name: t('benchmark.detail.avg.ttft'),
           value: (p) => p.ttft,
-          color: C.red
+          color: C.amber
         },
         {
           name: t('benchmark.detail.avg.reqLatency'),
           value: (p) => (p.latency == null ? null : p.latency * 1000),
-          color: C.violet
+          color: C.blue
         }
       ]
     },
@@ -216,7 +216,7 @@ export const buildChartSpecs = (
       log: true,
       fmt: fmtMs,
       marks: true,
-      series: [{ name: 'TTFT p99', value: (p) => p.ttftP99, color: C.blue }],
+      series: [{ name: 'TTFT p99', value: (p) => p.ttftP99, color: C.amber }],
       x: {
         name: t('benchmark.detail.chart.axis.throughput'),
         value: (p) => p.tps,
@@ -240,12 +240,12 @@ export const buildChartSpecs = (
         {
           name: t('benchmark.detail.percentile.input'),
           value: (p) => p.inTps,
-          color: C.green
+          color: C.blueMid
         },
         {
           name: t('benchmark.detail.percentile.output'),
           value: (p) => p.outTps,
-          color: C.amber
+          color: C.blueLight
         }
       ]
     },
@@ -263,7 +263,7 @@ export const buildChartSpecs = (
         {
           name: t('benchmark.detail.chart.legend.perRequest'),
           value: (p) => (p.tps == null || !p.conc ? null : p.tps / p.conc),
-          color: C.violet
+          color: C.blue
         }
       ],
       x: {
@@ -290,13 +290,13 @@ export const buildChartSpecs = (
           name: iqr,
           lo: (p) => p.latP25,
           hi: (p) => p.latP75,
-          fill: C.violetBand,
-          swatch: C.violetSwatch
+          fill: C.blueBand,
+          swatch: C.blueSwatch
         }
       ],
       series: [
-        { name: p50, value: (p) => p.latP50, color: C.violet },
-        { name: p99, value: (p) => p.latP99, color: C.red, dashed: true }
+        { name: p50, value: (p) => p.latP50, color: C.blue },
+        { name: p99, value: (p) => p.latP99, color: C.violet, dashed: true }
       ]
     },
     // 8. How decode speed degrades with load. NOT a stutter chart: guidellm
@@ -313,9 +313,9 @@ export const buildChartSpecs = (
       log: true,
       fmt: fmtMs,
       series: [
-        { name: p50, value: (p) => p.tpotP50, color: C.blue },
-        { name: p90, value: (p) => p.tpotP90, color: C.green },
-        { name: p99, value: (p) => p.tpotP99, color: C.red }
+        { name: p50, value: (p) => p.tpotP50, color: C.blueSky },
+        { name: p90, value: (p) => p.tpotP90, color: C.blue },
+        { name: p99, value: (p) => p.tpotP99, color: C.violet }
       ]
     }
   ];
@@ -337,9 +337,9 @@ export const buildChartSpecs = (
       log: true,
       fmt: fmtMs,
       series: [
-        { name: p50, value: (p) => p.itlP50, color: C.blue },
-        { name: p90, value: (p) => p.itlP90, color: C.green },
-        { name: p99, value: (p) => p.itlP99, color: C.red }
+        { name: p50, value: (p) => p.itlP50, color: C.blueSky },
+        { name: p90, value: (p) => p.itlP90, color: C.blue },
+        { name: p99, value: (p) => p.itlP99, color: C.violet }
       ]
     });
   }

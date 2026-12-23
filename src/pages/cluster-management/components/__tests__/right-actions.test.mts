@@ -36,7 +36,7 @@ test('without a plugin the original monitoring/add/delete layout and disabled st
   plugin = undefined;
   assert.equal(
     render(),
-    '<div data-size="16"><span>monitor</span><button>clusters.button.add</button><button disabled=""><span>common.button.delete</span></button></div>'
+    '<div data-size="12"><span>monitor</span><button>clusters.button.add</button><button disabled=""><span>common.button.delete</span></button></div>'
   );
 });
 test('optional contribution sits after monitoring and immediately before add, sharing the existing cluster list', () => {

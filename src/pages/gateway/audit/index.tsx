@@ -27,7 +27,6 @@ import useExportUsage from '@/pages/usage/services/use-export-usage';
 import { Table as SealTable } from '@gpustack/core-ui';
 import { useAccess, useIntl, useSearchParams } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -341,39 +340,32 @@ const Audit: React.FC = () => {
           onExport={handleExport}
           exporting={estimating || exporting}
         />
-        {/* The same 8px inline cell padding the Request Traces table uses: with
-          two-line cells the rows are taller than usual, and the default
-          padding made an already wide table read as sparse. */}
-        {/* The gap the Usage page leaves between its filter bar and the table;
-          the cards that used to occupy it are gone. */}
-        <div style={{ marginTop: 24 }}>
-          <ConfigProvider
-            theme={{ components: { Table: { cellPaddingInline: 8 } } }}
-          >
-            <SealTable
-              // Names the table so its column preferences (which columns, how
-              // wide) persist like every other list's, and turns on the column
-              // settings popover, drag-to-resize and the row-number column
-              // that come with a named table.
-              tableName={PaginationKey.UsageDetails}
-              rowKey="id"
-              columns={columns}
-              dataSource={data?.items ?? []}
-              loading={loading}
-              // `true` widens the row to the columns' own floors and scrolls past
-              // that.
-              scroll={{ x: true }}
-              pagination={{
-                size: 'middle',
-                showSizeChanger: true,
-                pageSize: queryParams.perPage,
-                current: queryParams.page,
-                total: data?.pagination?.total ?? 0,
-                hideOnSinglePage: queryParams.perPage === DEFAULT_PER_PAGE,
-                onChange: handlePageChange
-              }}
-            />
-          </ConfigProvider>
+        {/* Align with the standard 16px FilterBar-to-table gap used across
+          other list pages (e.g. Routes and Providers). */}
+        <div style={{ marginTop: 16 }}>
+          <SealTable
+            // Names the table so its column preferences (which columns, how
+            // wide) persist like every other list's, and turns on the column
+            // settings popover, drag-to-resize and the row-number column
+            // that come with a named table.
+            tableName={PaginationKey.UsageDetails}
+            rowKey="id"
+            columns={columns}
+            dataSource={data?.items ?? []}
+            loading={loading}
+            // `true` widens the row to the columns' own floors and scrolls past
+            // that.
+            scroll={{ x: true }}
+            pagination={{
+              size: 'middle',
+              showSizeChanger: true,
+              pageSize: queryParams.perPage,
+              current: queryParams.page,
+              total: data?.pagination?.total ?? 0,
+              hideOnSinglePage: queryParams.perPage === DEFAULT_PER_PAGE,
+              onChange: handlePageChange
+            }}
+          />
         </div>
       </div>
     </PageBox>

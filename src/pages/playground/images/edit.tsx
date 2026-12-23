@@ -464,9 +464,10 @@ const GroundImages: React.FC<MessageProps> = forwardRef((props, ref) => {
         footer={
           <div style={{ width: 389 }}>
             <MessageInput
+              variant="card"
               actions={[]}
               defaultSize={{
-                minRows: 5,
+                minRows: 2,
                 maxRows: 5
               }}
               ref={inputRef}

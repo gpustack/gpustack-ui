@@ -98,7 +98,7 @@ const useGPUColumns = (props: {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         hideable: false,
-        minWidth: 200,
+        minWidth: 240,
         span: 2,
         sorter: tableSorter(1),
         render: (text: string, record: GPUDeviceItem) => (
@@ -145,17 +145,21 @@ const useGPUColumns = (props: {
         render: (text: string) => <span>{text}</span>
       },
       ...pluginRendered,
-      {
-        title: intl.formatMessage({ id: 'clusters.title' }),
-        dataIndex: 'cluster_id',
-        minWidth: 120,
-        sorter: tableSorter(3),
-        render: (text: number) => (
-          <AutoTooltip ghost>
-            {clusterList.find((item) => item.value === text)?.label}
-          </AutoTooltip>
-        )
-      },
+      ...(source === 'clusterDetail'
+        ? []
+        : [
+            {
+              title: intl.formatMessage({ id: 'clusters.title' }),
+              dataIndex: 'cluster_id',
+              minWidth: 120,
+              sorter: tableSorter(3),
+              render: (text: number) => (
+                <AutoTooltip ghost>
+                  {clusterList.find((item) => item.value === text)?.label}
+                </AutoTooltip>
+              )
+            }
+          ]),
       {
         title: intl.formatMessage({ id: 'resources.worker' }),
         dataIndex: 'worker_name',

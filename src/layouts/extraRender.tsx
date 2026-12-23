@@ -97,6 +97,15 @@ const DropdownWrapper = styled.div`
   background-color: var(--ant-color-bg-elevated);
   border-radius: var(--ant-border-radius-lg);
   padding: var(--ant-padding-xs);
+
+  html[data-theme='realDark'] & {
+    border: 1px solid var(--color-border-overlay);
+
+    .ant-dropdown-menu {
+      border: none;
+    }
+  }
+
   .ant-dropdown-menu {
     padding: 0;
     box-shadow: none;
@@ -378,7 +387,8 @@ export const ExtraContent = ({
           size="small"
           onClick={showVersion}
           style={{
-            color: 'var(--ant-color-text-tertiary)'
+            color: 'var(--ant-color-text-tertiary)',
+            borderRadius: 'var(--border-radius-lg)'
           }}
         >
           {version.version}

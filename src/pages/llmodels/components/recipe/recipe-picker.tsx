@@ -5,13 +5,13 @@ import {
   RightOutlined,
   WarningOutlined
 } from '@ant-design/icons';
+import { ModalFooter, ScrollerModal } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import {
   Alert,
   Checkbox,
   Empty,
   Flex,
-  Modal,
   type ModalProps,
   Select,
   Spin,
@@ -69,6 +69,17 @@ import { RecipeFitBadge, RecipeVerificationTag } from './fit-badge';
 import RecipeSource from './recipe-source';
 
 const useStyles = createStyles(({ css, token }) => ({
+  content: css`
+    display: flex;
+    flex-direction: column;
+    min-height: min(680px, calc(100vh - 200px));
+  `,
+  spinBody: css`
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  `,
   header: css`
     margin-bottom: 12px;
   `,
@@ -1080,9 +1091,11 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   };
 
   return (
-    <Modal
+    <ScrollerModal
       open={open}
+      centered={true}
       width={960}
+      maxContentHeight="calc(100vh - 200px)"
       destroyOnHidden
       title={[
         intl.formatMessage({ id: 'models.recipe.builder' }),
@@ -1099,15 +1112,6 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       cancelText={
         browse ? intl.formatMessage({ id: 'common.button.close' }) : undefined
       }
-      footer={
-        previewOnly
-          ? previewFooter(
-              intl.formatMessage({
-                id: 'models.recipe.manage.anyModelDeployTips'
-              })
-            )
-          : undefined
-      }
       okText={intl.formatMessage({
         id: browse ? 'common.button.deploy' : 'models.recipe.apply'
       })}
@@ -1115,143 +1119,178 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         disabled: previewOnly || !selected || loading || evaluating,
         loading: applying
       }}
-    >
-      {(!browse || generic) && (
-        <div className={styles.header}>
-          {!browse && (
-            <Select
-              disabled={applying}
-              showSearch={!fromCatalog}
-              style={{ width: '100%', marginBottom: 6 }}
-              value={recipeId}
-              placeholder={intl.formatMessage({ id: 'models.recipe.search' })}
-              options={recipeOptions}
-              filterOption={false}
-              onSearch={
-                fromCatalog
-                  ? undefined
-                  : (text) => search(text, ++searchRequest.current)
-              }
-              onChange={handleRecipeChange}
-            />
-          )}
-          {generic ? (
-            <div className={styles.muted}>
-              {intl.formatMessage({ id: 'models.recipe.generic.tips' })}
-            </div>
-          ) : (
-            detail && <div className={styles.muted}>{detail.description}</div>
-          )}
-        </div>
-      )}
-      <Spin spinning={loading || evaluating || applying}>
-        {recipeId && !loading && !evaluating && variants.length === 0 && (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={intl.formatMessage({
-              id: 'models.recipe.noVariants'
+      footer={
+        previewOnly ? (
+          previewFooter(
+            intl.formatMessage({
+              id: 'models.recipe.manage.anyModelDeployTips'
+            })
+          )
+        ) : (
+          <ModalFooter
+            onOk={handleApply}
+            onCancel={onCancel}
+            loading={applying}
+            okText={intl.formatMessage({
+              id: browse ? 'common.button.deploy' : 'models.recipe.apply'
             })}
+            cancelText={
+              browse
+                ? intl.formatMessage({ id: 'common.button.close' })
+                : undefined
+            }
+            cancelBtnProps={{ disabled: applying }}
+            okBtnProps={{
+              disabled: previewOnly || !selected || loading || evaluating
+            }}
           />
-        )}
-        {detail && backends.length > 0 && (
-          <div className={styles.panel}>
-            {renderRow(
-              intl.formatMessage({ id: 'models.recipe.backend' }),
-              <div className={styles.pills}>
-                {backends.map((b) => (
-                  <button
-                    type="button"
-                    aria-pressed={b.backend === backend}
-                    key={b.backend}
-                    className={cx(
-                      styles.pill,
-                      b.backend === backend && styles.pillActive
-                    )}
-                    onClick={() => handleBackendChange(b.backend)}
-                  >
-                    <RecipeFitBadge fit={b.fit} showText={false} />
-                    {b.backend}
-                  </button>
-                ))}
-              </div>
+        )
+      }
+    >
+      <div className={styles.content}>
+        {(!browse || generic) && (
+          <div className={styles.header}>
+            {!browse && (
+              <Select
+                disabled={applying}
+                showSearch={!fromCatalog}
+                style={{ width: '100%', marginBottom: 6 }}
+                value={recipeId}
+                placeholder={intl.formatMessage({ id: 'models.recipe.search' })}
+                options={recipeOptions}
+                filterOption={false}
+                onSearch={
+                  fromCatalog
+                    ? undefined
+                    : (text) => search(text, ++searchRequest.current)
+                }
+                onChange={handleRecipeChange}
+              />
             )}
-            {variants.length > 0 && (
-              <>
-                {renderRow(
-                  intl.formatMessage({ id: 'models.recipe.hardware' }),
-                  renderHardware()
-                )}
-                {/* A configuration for any model names no checkpoint: the
-                    deployment's model is the one it runs. */}
-                {rows.checkpoint.some((o) => o.variant.repo_id) &&
-                  renderRow(
-                    intl.formatMessage({ id: 'models.recipe.checkpoint' }),
-                    renderCheckpoints()
-                  )}
-                {strategies.length > 0 &&
-                  renderRow(
-                    intl.formatMessage({ id: 'models.recipe.strategy' }),
-                    renderStrategies()
-                  )}
-                {candidates.length > 1 &&
-                  detail &&
-                  renderRow(
-                    intl.formatMessage({ id: 'models.recipe.title' }),
-                    <Select
-                      style={{ width: '100%' }}
-                      value={selected?.name}
-                      options={candidates.map((v) => ({
-                        value: v.name,
-                        label: v.title || variantTitle(v, intl.formatMessage)
-                      }))}
-                      onChange={(name) =>
-                        selectVariant(
-                          candidates.find((v) => v.name === name),
-                          detail,
-                          choices
-                        )
-                      }
-                    />
-                  )}
-                {features.length > 0 &&
-                  renderRow(
-                    intl.formatMessage({ id: 'models.recipe.features' }),
-                    <div className={styles.pills}>
-                      {features.map(renderFeature)}
-                    </div>
-                  )}
-                {advancedOptions.length > 0 &&
-                  renderRow(
-                    intl.formatMessage({ id: 'models.recipe.advanced' }),
-                    renderAdvanced()
-                  )}
-              </>
+            {generic ? (
+              <div className={styles.muted}>
+                {intl.formatMessage({ id: 'models.recipe.generic.tips' })}
+              </div>
+            ) : (
+              detail && <div className={styles.muted}>{detail.description}</div>
             )}
           </div>
         )}
-        {renderSummary()}
-        {notes.length > 0 && (
-          <Flex vertical gap={8} style={{ marginTop: 12 }}>
-            {notes.map((note) => (
-              <Alert
-                key={JSON.stringify([note.title, note.body])}
-                type="info"
-                showIcon
-                message={note.title}
-                description={
-                  <Typography.Paragraph
-                    ellipsis={{ rows: 3, expandable: true }}
-                    style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}
-                  >
-                    {note.body}
-                  </Typography.Paragraph>
-                }
+        <Spin
+          spinning={loading || evaluating || applying}
+          wrapperClassName={styles.spinBody}
+        >
+          <div className={styles.spinBody}>
+            {recipeId && !loading && !evaluating && variants.length === 0 && (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={intl.formatMessage({
+                  id: 'models.recipe.noVariants'
+                })}
               />
-            ))}
-          </Flex>
-        )}
-      </Spin>
-    </Modal>
+            )}
+            {detail && backends.length > 0 && (
+              <div className={styles.panel}>
+                {renderRow(
+                  intl.formatMessage({ id: 'models.recipe.backend' }),
+                  <div className={styles.pills}>
+                    {backends.map((b) => (
+                      <button
+                        type="button"
+                        aria-pressed={b.backend === backend}
+                        key={b.backend}
+                        className={cx(
+                          styles.pill,
+                          b.backend === backend && styles.pillActive
+                        )}
+                        onClick={() => handleBackendChange(b.backend)}
+                      >
+                        <RecipeFitBadge fit={b.fit} showText={false} />
+                        {b.backend}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {variants.length > 0 && (
+                  <>
+                    {renderRow(
+                      intl.formatMessage({ id: 'models.recipe.hardware' }),
+                      renderHardware()
+                    )}
+                    {/* A configuration for any model names no checkpoint: the
+                    deployment's model is the one it runs. */}
+                    {rows.checkpoint.some((o) => o.variant.repo_id) &&
+                      renderRow(
+                        intl.formatMessage({ id: 'models.recipe.checkpoint' }),
+                        renderCheckpoints()
+                      )}
+                    {strategies.length > 0 &&
+                      renderRow(
+                        intl.formatMessage({ id: 'models.recipe.strategy' }),
+                        renderStrategies()
+                      )}
+                    {candidates.length > 1 &&
+                      detail &&
+                      renderRow(
+                        intl.formatMessage({ id: 'models.recipe.title' }),
+                        <Select
+                          style={{ width: '100%' }}
+                          value={selected?.name}
+                          options={candidates.map((v) => ({
+                            value: v.name,
+                            label:
+                              v.title || variantTitle(v, intl.formatMessage)
+                          }))}
+                          onChange={(name) =>
+                            selectVariant(
+                              candidates.find((v) => v.name === name),
+                              detail,
+                              choices
+                            )
+                          }
+                        />
+                      )}
+                    {features.length > 0 &&
+                      renderRow(
+                        intl.formatMessage({ id: 'models.recipe.features' }),
+                        <div className={styles.pills}>
+                          {features.map(renderFeature)}
+                        </div>
+                      )}
+                    {advancedOptions.length > 0 &&
+                      renderRow(
+                        intl.formatMessage({ id: 'models.recipe.advanced' }),
+                        renderAdvanced()
+                      )}
+                  </>
+                )}
+              </div>
+            )}
+            {renderSummary()}
+            {notes.length > 0 && (
+              <Flex vertical gap={8} style={{ marginTop: 12 }}>
+                {notes.map((note) => (
+                  <Alert
+                    key={JSON.stringify([note.title, note.body])}
+                    type="info"
+                    showIcon
+                    message={note.title}
+                    description={
+                      <Typography.Paragraph
+                        ellipsis={{ rows: 3, expandable: true }}
+                        style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}
+                      >
+                        {note.body}
+                      </Typography.Paragraph>
+                    }
+                  />
+                ))}
+              </Flex>
+            )}
+          </div>
+        </Spin>
+      </div>
+    </ScrollerModal>
   );
 };
 

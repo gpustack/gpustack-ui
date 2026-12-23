@@ -10,7 +10,7 @@
     bottom: 10px;
     display: flex;
     right: 10px;
-    background-color: var(--color-white-1);
+    background-color: var(--ant-color-bg-container);
     box-shadow: var(--ant-box-shadow-tertiary);
     align-items: center;
     padding: 1px 4px;
@@ -22,11 +22,17 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background-color: var(--ant-color-fill-tertiary);
+    background-color: var(--ant-color-fill-quaternary);
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: var(--border-radius-container);
     padding-right: 20px;
     cursor: pointer;
+    transition: border-color var(--ant-motion-duration-fast)
+      var(--ant-motion-ease-out);
 
     &:hover {
+      border-color: var(--ant-color-border);
+
       .clear-btn {
         display: block;
       }
@@ -47,10 +53,10 @@
 
   .sys-content {
     flex: 1;
-    height: 38px;
+    height: 36px;
     width: 300px;
     line-height: 18px;
-    padding: 10px 14px;
+    padding: 9px 14px;
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;

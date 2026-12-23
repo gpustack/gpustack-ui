@@ -5,10 +5,12 @@ import {
   filenameFromDisposition,
   readResponseError
 } from '@/utils/download-stream';
-import { SearchOutlined } from '@ant-design/icons';
+import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import {
   AutoTooltip,
+  BaseSelect,
   DropdownButtons,
+  PageTools,
   Table as SealTable,
   icons,
   useTableRowSelection,
@@ -20,10 +22,8 @@ import { useDebounceFn, useSize } from 'ahooks';
 import {
   Button,
   Checkbox,
-  Flex,
   Input,
   Modal,
-  Select,
   Space,
   Tag,
   Tooltip,
@@ -68,7 +68,7 @@ import { saveCustomVariant } from './save-variant';
 
 const VERIFIED = ['upstream-verified', 'gpustack-verified'];
 const BACKENDS = ['vLLM', 'SGLang', 'MindIE', 'VoxBox'];
-const PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 20;
 // Reserve space for long recipe and model names beside the other columns.
 const MIN_WIDTH_WITH_VERSION = 1400;
 
@@ -125,6 +125,7 @@ const RecipesView: React.FC<{
   const [rows, setRows] = useState<RecipeVariantRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [filters, setFilters] = useState<Filters>({
     search: '',
     verified: false
@@ -169,14 +170,15 @@ const RecipesView: React.FC<{
   const load = async (
     nextPage = page,
     nextFilters = filters,
-    nextSort = sort
+    nextSort = sort,
+    nextPageSize = pageSize
   ) => {
     const requestId = ++requestRef.current;
     setLoading(true);
     try {
       const list = await queryRecipeVariants({
         page: nextPage,
-        perPage: PAGE_SIZE,
+        perPage: nextPageSize,
         search: nextFilters.search.trim() || undefined,
         source: nextFilters.source,
         backend: nextFilters.backend,
@@ -188,10 +190,10 @@ const RecipesView: React.FC<{
         return;
       }
       const count = list.pagination?.total || 0;
-      const lastPage = Math.max(1, Math.ceil(count / PAGE_SIZE));
+      const lastPage = Math.max(1, Math.ceil(count / nextPageSize));
       if (!list.items?.length && nextPage > lastPage) {
         setPage(lastPage);
-        await load(lastPage, nextFilters, nextSort);
+        await load(lastPage, nextFilters, nextSort, nextPageSize);
         return;
       }
       setRows(list.items || []);
@@ -460,8 +462,8 @@ const RecipesView: React.FC<{
       dataIndex: 'title',
       key: 'title',
       hideable: false,
-      minWidth: 280,
-      span: 3,
+      minWidth: 260,
+      span: 5,
       sorter: true,
       sortOrder: sort.field === 'title' ? sort.order : null,
       // The key, as YAML and the API name it, on hover: one of your own
@@ -555,97 +557,116 @@ const RecipesView: React.FC<{
 
   return (
     <>
-      <Flex
-        ref={toolbarRef}
-        justify="space-between"
-        gap={compact ? 8 : 16}
-        wrap
-        style={{ marginBottom: 16 }}
-      >
-        <Space size={compact ? 6 : 12} wrap>
-          <Input
-            allowClear
-            prefix={<SearchOutlined />}
-            style={{ width: compact ? 210 : 230 }}
-            placeholder={intl.formatMessage({
-              id: 'models.recipe.manage.search'
-            })}
-            value={filters.search}
-            onChange={(e) => changeFilters({ search: e.target.value })}
-          />
-          <Select<RecipeSourceFilter>
-            allowClear
-            style={{ width: compact ? 166 : 176 }}
-            value={filters.source}
-            onChange={(source) => changeFilters({ source })}
-            placeholder={intl.formatMessage({
-              id: 'models.recipe.manage.filter.all'
-            })}
-            options={RecipeSources.map((value) => ({
-              value,
-              label: recipeSourceLabel(value, intl.formatMessage)
-            }))}
-          />
-          <Select
-            allowClear
-            style={{ width: compact ? 100 : 140 }}
-            value={filters.backend}
-            onChange={(backend) => changeFilters({ backend })}
-            placeholder={intl.formatMessage({ id: 'models.form.backend' })}
-            options={BACKENDS.map((b) => ({ label: b, value: b }))}
-          />
-          <Select
-            allowClear
-            style={{ width: compact ? 120 : 140 }}
-            value={filters.vendor}
-            onChange={(vendor) => changeFilters({ vendor })}
-            placeholder={intl.formatMessage({
-              id: 'models.recipe.manage.vendor'
-            })}
-            options={Object.entries(RecipeVendorLabels).map(
-              ([value, label]) => ({ label, value })
-            )}
-          />
-          <Checkbox
-            checked={filters.verified}
-            onChange={(e) => changeFilters({ verified: e.target.checked })}
-          >
-            {intl.formatMessage({ id: 'models.recipe.manage.verifiedOnly' })}
-          </Checkbox>
-        </Space>
-        <Space
-          size={compact ? 6 : 12}
-          wrap
-          style={{ marginInlineStart: 'auto' }}
-        >
-          <ContributeRecipe />
-          {canManage && (
-            <Button onClick={() => setImporting(true)}>
-              {intl.formatMessage({ id: 'models.button.importYaml' })}
-            </Button>
-          )}
-          <Tooltip
-            title={
-              selected.length
-                ? ''
-                : intl.formatMessage({ id: 'models.recipe.manage.exportTips' })
-            }
-          >
-            <Button
-              disabled={!selected.length}
-              onClick={() => handleExport(selected)}
-            >
-              {intl.formatMessage({ id: 'models.button.exportYaml' })}
-              {selected.length ? ` (${selected.length})` : ''}
-            </Button>
-          </Tooltip>
-          {canManage && (
-            <Button type="primary" onClick={openNew}>
-              {intl.formatMessage({ id: 'models.recipe.manage.new' })}
-            </Button>
-          )}
-        </Space>
-      </Flex>
+      <div ref={toolbarRef}>
+        <PageTools
+          marginTop={0}
+          marginBottom={16}
+          style={{ flexWrap: 'wrap', gap: compact ? 8 : 16 }}
+          left={
+            <Space size={compact ? 6 : 8} wrap>
+              <Input
+                allowClear
+                prefix={
+                  <SearchOutlined
+                    style={{ color: 'var(--ant-color-text-placeholder)' }}
+                  />
+                }
+                style={{ width: compact ? 210 : 230 }}
+                placeholder={intl.formatMessage({
+                  id: 'models.recipe.manage.search'
+                })}
+                value={filters.search}
+                onChange={(e) => changeFilters({ search: e.target.value })}
+              />
+              <BaseSelect
+                allowClear
+                style={{ width: compact ? 166 : 176 }}
+                value={filters.source}
+                onChange={(source) =>
+                  changeFilters({
+                    source: source as RecipeSourceFilter | undefined
+                  })
+                }
+                placeholder={intl.formatMessage({
+                  id: 'models.recipe.manage.filter.all'
+                })}
+                options={RecipeSources.map((value) => ({
+                  value,
+                  label: recipeSourceLabel(value, intl.formatMessage)
+                }))}
+              />
+              <BaseSelect
+                allowClear
+                style={{ width: compact ? 100 : 140 }}
+                value={filters.backend}
+                onChange={(backend) =>
+                  changeFilters({ backend: backend as string | undefined })
+                }
+                placeholder={intl.formatMessage({ id: 'models.form.backend' })}
+                options={BACKENDS.map((b) => ({ label: b, value: b }))}
+              />
+              <BaseSelect
+                allowClear
+                style={{ width: compact ? 120 : 140 }}
+                value={filters.vendor}
+                onChange={(vendor) =>
+                  changeFilters({ vendor: vendor as string | undefined })
+                }
+                placeholder={intl.formatMessage({
+                  id: 'models.recipe.manage.vendor'
+                })}
+                options={Object.entries(RecipeVendorLabels).map(
+                  ([value, label]) => ({ label, value })
+                )}
+              />
+              <Checkbox
+                checked={filters.verified}
+                onChange={(e) => changeFilters({ verified: e.target.checked })}
+              >
+                {intl.formatMessage({
+                  id: 'models.recipe.manage.verifiedOnly'
+                })}
+              </Checkbox>
+            </Space>
+          }
+          right={
+            <Space size={compact ? 6 : 12} wrap>
+              <ContributeRecipe />
+              {canManage && (
+                <Button onClick={() => setImporting(true)}>
+                  {intl.formatMessage({ id: 'models.button.importYaml' })}
+                </Button>
+              )}
+              <Tooltip
+                title={
+                  selected.length
+                    ? ''
+                    : intl.formatMessage({
+                        id: 'models.recipe.manage.exportTips'
+                      })
+                }
+              >
+                <Button
+                  disabled={!selected.length}
+                  onClick={() => handleExport(selected)}
+                >
+                  {intl.formatMessage({ id: 'models.button.exportYaml' })}
+                  {selected.length ? ` (${selected.length})` : ''}
+                </Button>
+              </Tooltip>
+              {canManage && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={openNew}
+                >
+                  {intl.formatMessage({ id: 'models.recipe.manage.new' })}
+                </Button>
+              )}
+            </Space>
+          }
+        />
+      </div>
       <SealTable
         tableName={PaginationKey.Recipes}
         rowKey="key"
@@ -659,15 +680,19 @@ const RecipesView: React.FC<{
         scroll={{ x: true }}
         onTableSort={handleTableSort}
         pagination={{
+          size: 'middle',
           current: page,
-          pageSize: PAGE_SIZE,
+          pageSize,
           total,
-          showSizeChanger: false,
-          hideOnSinglePage: true,
-          onChange: (next) => {
+          showSizeChanger: true,
+          hideOnSinglePage: pageSize === DEFAULT_PAGE_SIZE,
+          onChange: (next, nextSize) => {
             cancelSearch();
-            setPage(next);
-            load(next);
+            const resolvedSize = nextSize ?? pageSize;
+            const resolvedPage = resolvedSize !== pageSize ? 1 : next;
+            setPage(resolvedPage);
+            setPageSize(resolvedSize);
+            load(resolvedPage, filters, sort, resolvedSize);
           }
         }}
       />

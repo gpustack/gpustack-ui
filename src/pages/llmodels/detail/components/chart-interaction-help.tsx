@@ -21,13 +21,7 @@ const ChartInteractionHelp = ({
       content={
         <Flex vertical gap={8}>
           <strong>{t('chartInteractionHelp')}</strong>
-          {[
-            'legendInteractionHelp',
-            'legendMultiSelectionHelp',
-            'legendValuesHelp',
-            'valuesHelp',
-            'chartInspectionHelp'
-          ].map((key) => (
+          {['legendValuesHelp', 'valuesHelp'].map((key) => (
             <span key={key}>
               {key === 'legendValuesHelp' && legendValuesNote
                 ? legendValuesNote

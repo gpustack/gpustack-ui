@@ -73,7 +73,17 @@ const ValidityAlert: React.FC = () => {
           ? 'benchmark.detail.summary.results'
           : 'benchmark.detail.validity.title'
       )}
-      description={<ul style={{ margin: 0, paddingLeft: 18 }}>{warnings}</ul>}
+      description={
+        <ul
+          style={
+            warnings.length === 1
+              ? { margin: 0, paddingLeft: 0, listStyle: 'none' }
+              : { margin: 0, paddingLeft: 18 }
+          }
+        >
+          {warnings}
+        </ul>
+      }
     />
   );
 };

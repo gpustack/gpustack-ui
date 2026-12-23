@@ -63,7 +63,10 @@ export default function MonitoringTab() {
 
   return (
     <Flex vertical gap={16} data-model-monitor-layout>
-      <div className={navStyles.panel} data-model-monitor-panel>
+      <div
+        className={hasMultipleGroups ? navStyles.panel : navStyles.toolbarBar}
+        data-model-monitor-panel={hasMultipleGroups ? '' : undefined}
+      >
         <ClusterScopeToolbar
           embedded
           extra={!hasMultipleGroups ? <ClusterChartHelp /> : undefined}
@@ -75,6 +78,7 @@ export default function MonitoringTab() {
             expanded={expanded}
             onOpen={open}
             onChange={changeExpanded}
+            sectionIdPrefix="cluster-monitor"
             help={<ClusterChartHelp />}
           />
         )}
@@ -102,7 +106,7 @@ export default function MonitoringTab() {
             </Typography.Text>
           }
         >
-          <ClusterMetricGrid charts={group.charts} />
+          <ClusterMetricGrid charts={group.charts} compactEmpty />
         </MonitoringSectionCard>
       ))}
     </Flex>

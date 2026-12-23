@@ -573,11 +573,25 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
   }, []);
 
   return (
-    <div style={{ width: '100%' }}>
-      <div className={SearchStyle['search-bar']}>{renderHFSearch()}</div>
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0
+      }}
+    >
+      <div className={SearchStyle['search-bar']} style={{ flexShrink: 0 }}>
+        {renderHFSearch()}
+      </div>
       <ColumnWrapper
-        maxHeight={'calc(100vh - 210px)'}
         styles={{
+          wrapper: {
+            flex: 1,
+            minHeight: 0,
+            height: 'auto'
+          },
           container: {
             paddingTop: 0
           }

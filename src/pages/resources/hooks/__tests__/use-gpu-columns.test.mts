@@ -202,3 +202,22 @@ test('GPUs Operations column toggles start/stop maintenance action by state', ()
   );
   assert.match(maintOps, /data-keys="edit,stop_maintenance"/);
 });
+
+test('Cluster detail GPUs table hides cluster and operations columns', () => {
+  let keys: string[] = [];
+  const Harness = () => {
+    const columns = useGPUColumns({
+      clusterList: [],
+      loadend: true,
+      firstLoad: true,
+      sortOrder: [],
+      source: 'clusterDetail',
+      handleSelect: () => {}
+    });
+    keys = columns.map((c) => String(c.dataIndex));
+    return null;
+  };
+  renderToStaticMarkup(createElement(Harness));
+  assert.equal(keys.includes('cluster_id'), false);
+  assert.equal(keys.includes('operations'), false);
+});

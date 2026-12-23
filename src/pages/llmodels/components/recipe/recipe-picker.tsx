@@ -46,7 +46,6 @@ import {
   RecipeRenderResult,
   RecipeSelection,
   RecipeSelectionKeys,
-  RecipeSourceLabels,
   RecipeVariant,
   RecipeVariantFit,
   RecipeVendorLabels,
@@ -67,6 +66,7 @@ import {
   withAdvanced
 } from '../../config/recipes';
 import { RecipeFitBadge, RecipeVerificationTag } from './fit-badge';
+import RecipeSource from './recipe-source';
 
 const useStyles = createStyles(({ css, token }) => ({
   header: css`
@@ -970,24 +970,11 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
             )}
             <RecipeVerificationTag variant={selected} />
           </Flex>
-          {selected.origin.url && /^https?:\/\//i.test(selected.origin.url) && (
-            <a
-              href={selected.origin.url}
-              target="_blank"
-              rel="noreferrer"
-              className={styles.muted}
-            >
-              {intl.formatMessage(
-                { id: 'models.recipe.from' },
-                {
-                  source:
-                    RecipeSourceLabels[selected.origin.source] ||
-                    selected.origin.source
-                }
-              )}{' '}
-              <ExportOutlined />
-            </a>
-          )}
+          <RecipeSource
+            origin={selected.origin}
+            linkOnly
+            className={styles.muted}
+          />
         </Flex>
         {fitNotices(selected, selectedFit?.fit).map(({ id, values }) => (
           <div key={id} className={styles.notice}>

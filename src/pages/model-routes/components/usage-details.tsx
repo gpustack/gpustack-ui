@@ -21,7 +21,7 @@ import {
   type TargetResult
 } from '../config/observations';
 import { useObservationText } from '../hooks/use-observation-text';
-import { percent, reportedCounts } from '../services/observations';
+import { percent, reportedCounts, usageHint } from '../services/observations';
 
 function TargetLink({
   target,
@@ -71,17 +71,24 @@ function TargetLink({
 
 function Trend({
   counts,
-  minutes
+  minutes,
+  backupUnknown
 }: {
   counts: ReportCounts;
   minutes: RouteDetails['minutes'];
+  backupUnknown: boolean;
 }) {
   const t = useObservationText();
   const high = Math.max(1, ...minutes.map((row) => row.requests));
-  const series = ['primary_success', 'backup_success', 'no_success'] as const;
+  const series = (
+    ['primary_success', 'backup_success', 'no_success'] as const
+  ).filter((key) => !backupUnknown || key !== 'backup_success');
   const single = minutes.length === 1;
   const coolColors = useCoolColors();
-  const colors = [...coolColors(2), 'var(--color-status-warning-dot)'];
+  const colors = [
+    ...coolColors(backupUnknown ? 1 : 2),
+    'var(--color-status-warning-dot)'
+  ];
   return (
     <Card size="small" title={t(single ? 'outcomes' : 'trend')}>
       <Flex vertical gap="small">
@@ -183,6 +190,8 @@ export default function UsageDetails({
   const counts = reportedCounts(data);
   const names = new Map(modelList.map((model) => [model.value, model.label]));
   const { usage, as_of, route_id } = data;
+  const partial = usage?.status === 'partial';
+  const backupUnknown = partial && !counts?.backup_requests;
   const end = usage?.end ?? as_of;
   const auditParams = new URLSearchParams({
     route_id: String(route_id),
@@ -205,12 +214,7 @@ export default function UsageDetails({
         <Alert
           showIcon
           type={usage.status === 'limited' ? 'warning' : 'info'}
-          title={t(
-            'hint.' +
-              (usage.status === 'limited'
-                ? (usage.limit_reason ?? 'limited')
-                : usage.status)
-          )}
+          title={t(usageHint(usage))}
           description={
             usage.status === 'limited' && minutes > 1 ? (
               <Flex wrap gap="small">
@@ -234,9 +238,9 @@ export default function UsageDetails({
       {(!usage || (usage.status === 'available' && !counts)) && (
         <Typography.Text type="secondary">{t('unavailable')}</Typography.Text>
       )}
-      {counts && counts.unknown > 0 && (
+      {data.window && data.window.unknown > 0 && (
         <Typography.Text type="secondary">
-          {t('excluded', { count: counts.unknown })}
+          {t('excluded', { count: data.window.unknown })}
         </Typography.Text>
       )}
       {counts &&
@@ -249,9 +253,13 @@ export default function UsageDetails({
                     <Card size="small">
                       <Statistic
                         title={t(key)}
-                        value={counts[key]}
+                        value={
+                          backupUnknown && key !== 'requests'
+                            ? '—'
+                            : counts[key]
+                        }
                         suffix={
-                          key === 'backup_requests' ? (
+                          key === 'backup_requests' && !partial ? (
                             <Typography.Text type="secondary">
                               {percent(counts.backup_requests, counts.requests)}
                             </Typography.Text>
@@ -280,7 +288,11 @@ export default function UsageDetails({
               )}
             </Flex>
             {!!data.minutes.length && (
-              <Trend counts={counts} minutes={data.minutes} />
+              <Trend
+                counts={counts}
+                minutes={data.minutes}
+                backupUnknown={backupUnknown}
+              />
             )}
             {data.targets.length > 0 && (
               <Card size="small" title={t('byTarget')}>
@@ -303,10 +315,12 @@ export default function UsageDetails({
                         }
                       />
                       <Typography.Text type="secondary">
-                        {t('targetCounts', {
-                          requests: row.requests,
-                          success: row.success
-                        })}
+                        {partial && !row.requests
+                          ? t('insufficient')
+                          : t('targetCounts', {
+                              requests: row.requests,
+                              success: row.success
+                            })}
                       </Typography.Text>
                     </Flex>
                   ))}
@@ -316,7 +330,7 @@ export default function UsageDetails({
           </>
         ) : (
           <Typography.Text type="secondary">
-            {counts.unknown ? t('insufficient') : t('noReports')}
+            {partial || counts.unknown ? t('insufficient') : t('noReports')}
           </Typography.Text>
         ))}
       <Typography.Text type="secondary" className="font-size-12">

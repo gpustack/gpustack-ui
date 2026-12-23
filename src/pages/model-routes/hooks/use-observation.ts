@@ -8,8 +8,9 @@ import { summaries } from '../apis/observations';
 // generations, including requests that overlap a tenant or page change.
 export function useObservation<T>(
   key: string,
-  fetcher: (signal: AbortSignal) => Promise<T>,
-  interval = 60000
+  fetcher: (signal: AbortSignal, manual: boolean) => Promise<T>,
+  interval = 60000,
+  pauseRefresh?: (value: T) => boolean
 ) {
   const tenant = useMonitoringTenant();
   const scope = JSON.stringify([tenant, key]);
@@ -19,28 +20,28 @@ export function useObservation<T>(
     () => resource.snapshot,
     () => resource.snapshot
   );
-  const current = useRef(fetcher);
-  current.current = fetcher;
-  const load = () => {
+  const current = useRef({ fetcher, pauseRefresh });
+  current.current = { fetcher, pauseRefresh };
+  const load = (manual: boolean) => {
+    const { data, loading } = resource.snapshot;
+    if (!manual && (loading || (data && current.current.pauseRefresh?.(data))))
+      return;
     if (key && !document.hidden && tenant === modelTenantKey())
       void resource.load(
         scope,
-        current.current,
+        (signal) => current.current.fetcher(signal, manual),
         () => tenant === modelTenantKey()
       );
   };
   useEffect(() => {
     if (!key) return;
-    void load();
-    const timer = interval
-      ? window.setInterval(() => {
-          if (!resource.snapshot.loading) void load();
-        }, interval)
-      : undefined;
-    document.addEventListener('visibilitychange', load);
+    const refresh = () => load(false);
+    refresh();
+    const timer = interval ? window.setInterval(refresh, interval) : undefined;
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', load);
+      document.removeEventListener('visibilitychange', refresh);
       resource.reset();
     };
   }, [scope, interval]);
@@ -51,7 +52,7 @@ export function useObservation<T>(
         // Never flash the previous healthy state during that interval.
         data: result.stale ? null : result.data,
         error: result.error || result.stale,
-        load
+        load: () => load(true)
       }
     : {
         ...result,
@@ -59,7 +60,7 @@ export function useObservation<T>(
         error: null,
         stale: false,
         loading: Boolean(key),
-        load
+        load: () => load(true)
       };
 }
 

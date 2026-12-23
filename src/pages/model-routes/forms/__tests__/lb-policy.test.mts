@@ -148,6 +148,15 @@ const click = async (selector: string) => {
 const selectMode = (index: number) =>
   click('[role="radio"]:nth-of-type(' + index + ')');
 const hint = () => document.querySelector('[aria-live="polite"]')?.textContent;
+const typeValue = (input: HTMLInputElement, value: string) =>
+  act(async () => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      'value'
+    )!.set!.call(input, value);
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
 
 test('mode and influence controls keep saved weights and group definitions while switching', async () => {
   const { form, unmount } = await setup();
@@ -181,7 +190,30 @@ test('mode and influence controls keep saved weights and group definitions while
   }
 });
 
-test('edited session keys trim whitespace, keep their order on save and revert on cancel', async () => {
+test('clearing an influence removes the override and displays the plugin default', async () => {
+  const { form, unmount } = await setup();
+  try {
+    await selectMode(2);
+    await click('button[aria-label="load"]');
+    await click('input[type="checkbox"]');
+    const input = document.querySelector<HTMLInputElement>(
+      'input[aria-label="load routes.lb.influence"]'
+    );
+    assert.ok(input);
+    assert.equal(input.value, '1.6');
+    await typeValue(input, '');
+    await act(async () => input.blur());
+    assert.equal(
+      form.getFieldValue(['plugins', 'least-load', 'weight']),
+      undefined
+    );
+    assert.equal(Number(input.value), 1);
+  } finally {
+    await unmount();
+  }
+});
+
+test('edited session keys trim on blur, keep their order on save and revert on cancel', async () => {
   const { form, unmount } = await setup();
   try {
     await selectMode(2);
@@ -196,13 +228,9 @@ test('edited session keys trim whitespace, keep their order on save and revert o
       );
       assert.ok(input);
       assert.equal(input.value, 'session-id');
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(
-          window.HTMLInputElement.prototype,
-          'value'
-        )!.set!.call(input, '  x-client-id  ');
-        input.dispatchEvent(new window.Event('input', { bubbles: true }));
-      });
+      await typeValue(input, '  x-client-id  ');
+      assert.equal(input.value, '  x-client-id  ');
+      await act(async () => input.blur());
       assert.equal(input.value, 'x-client-id');
       await click('button[aria-label="routes.lb.sessionKeys.down1"]');
       assert.equal(keys()[0].type, 'bodyKey');

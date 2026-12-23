@@ -76,8 +76,10 @@ export default {
     'İstatistikler şu anda kullanılamıyor. Daha sonra tekrar deneyin.',
   'routes.observe.hint.insufficient':
     'Çağrı rolleri belirlenemedi. Hedef eşlemesini ve son yapılandırma değişikliklerini kontrol edin.',
+  'routes.observe.hint.attempts':
+    'Aynı isteğe ait bildirimler birleştirilebilir. Bazı yeniden denemeler veya yedek çağrıları kayıtlarda eksik olabilir.',
   'routes.observe.hint.partial':
-    'Yalnızca tanımlanabilen istekler gösterilir. Bazı zaman aralıkları veya istekler dahil edilmedi.',
+    'Bazı hedefler veya istekler dahil edilemedi. Yalnızca doğrulanmış sayılar gösteriliyor.',
   'routes.observe.requests': 'Bildirilen istekler',
   'routes.observe.backup_requests': 'Yedek kullanıldı',
   'routes.observe.backup_success': 'Yedek başarı bildirimi',
@@ -103,7 +105,7 @@ export default {
   'routes.observe.hint.volume':
     'Bu zaman aralığında tam istatistik gösterilemeyecek kadar çok kullanım kaydı var.',
   'routes.observe.hint.timeout':
-    'Sorgu zaman aşımına uğradı. Daha sonra tekrar deneyin.',
+    'Sorgu zaman aşımına uğradı. Yenileyerek tekrar deneyin.',
   'routes.observe.traffic': 'Son 15 dakika',
   'routes.observe.details': 'Rota etkinliği',
   'routes.observe.unavailable': 'Rota verileri kullanılamıyor',

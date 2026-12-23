@@ -303,8 +303,8 @@ const DecisionServiceSummary = ({ editing }: { editing: boolean }) => {
         intl.formatMessage({ id: 'routes.lb.systemone.provider.unset' })
       )}
       <Tooltip
-        title={criteria.map((item: CriteriaFormItem) => (
-          <div key={item.name}>
+        title={criteria.map((item: CriteriaFormItem, index: number) => (
+          <div key={`${item.name}-${index}`}>
             {item.name} · {item.description}
           </div>
         ))}

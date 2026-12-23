@@ -74,8 +74,10 @@ export default {
     '現在集計できません。しばらくしてから再試行してください。',
   'routes.observe.hint.insufficient':
     '呼び出し先の役割を判別できません。ターゲットの対応関係と最近の設定変更を確認してください。',
+  'routes.observe.hint.attempts':
+    '同じリクエストの利用報告が統合され、再試行や予備への呼び出しが記録に残らない場合があります。',
   'routes.observe.hint.partial':
-    '識別可能なリクエストのみ表示します。対象外の時間帯またはリクエストがあります。',
+    '一部のターゲットまたはリクエストは集計対象外です。確認できた件数のみ表示します。',
   'routes.observe.requests': '報告されたリクエスト',
   'routes.observe.backup_requests': '予備を使用',
   'routes.observe.backup_success': '予備の成功報告',
@@ -100,7 +102,7 @@ export default {
   'routes.observe.hint.volume':
     'この期間は利用明細が多すぎるため、完全な統計を表示できません。',
   'routes.observe.hint.timeout':
-    '集計がタイムアウトしました。しばらくしてから再試行してください。',
+    '集計がタイムアウトしました。更新して再試行してください。',
   'routes.observe.traffic': '直近15分',
   'routes.observe.details': 'ルートの稼働状況',
   'routes.observe.unavailable': 'ルート情報を取得できません',

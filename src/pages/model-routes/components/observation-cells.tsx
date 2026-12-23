@@ -4,7 +4,12 @@ import { Button, Flex, Tooltip, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { RoleCapacity, RouteObservation } from '../config/observations';
 import { useObservationText } from '../hooks/use-observation-text';
-import { observedState, tone, trafficState } from '../services/observations';
+import {
+  observedState,
+  tone,
+  trafficState,
+  usageHint
+} from '../services/observations';
 import { poolReplicas } from '../services/replicas';
 import css from './observation-cells.module.less';
 import ReplicaCount from './replica-count';
@@ -91,9 +96,7 @@ export const TrafficCell = ({ ob, open }: CellProps) => {
   const usage = ob.usage;
   const latest = state === 'backupObserved' && usage?.last_backup_at;
   const hint =
-    usage && usage.status !== 'available'
-      ? t('hint.' + (usage.limit_reason ?? usage.status))
-      : t('details');
+    usage && usage.status !== 'available' ? t(usageHint(usage)) : t('details');
   return (
     <Flex vertical align="start">
       <Tooltip

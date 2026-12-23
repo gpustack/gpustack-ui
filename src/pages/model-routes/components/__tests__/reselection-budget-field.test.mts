@@ -149,7 +149,14 @@ test('new route budgets are set even when Advanced stays collapsed', async () =>
     );
     await act(async () => toggle()!.click());
     assert.equal(toggle()?.getAttribute('aria-expanded'), 'true');
-    assert.equal(inputProps.at(-1).disabled, true);
+    const backup = inputProps.at(-1);
+    assert.ok(!backup.disabled);
+    await act(async () => backup.onChange(0));
+    assert.equal(
+      form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
+      0
+    );
+    assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 2);
   } finally {
     await unmount();
   }
@@ -187,7 +194,7 @@ test('a route without a budget stays collapsed until the seam is opened', async 
       ),
       'every input is a whole number in 0..100'
     );
-    assert.equal(inputProps.at(-1).disabled, true);
+    assert.ok(!inputProps.at(-1).disabled);
     await act(async () => toggle()!.click());
     assert.equal(toggle()?.getAttribute('aria-expanded'), 'false');
   } finally {
@@ -240,7 +247,7 @@ test('a configured backup exposes its independent budget', async () => {
   });
   try {
     assert.equal(toggle()?.getAttribute('aria-expanded'), 'true');
-    assert.equal(inputProps.at(-1).disabled, false);
+    assert.ok(!inputProps.at(-1).disabled);
     assert.equal(
       form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
       2

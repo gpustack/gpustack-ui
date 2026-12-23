@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, beforeEach, mock, test, type TestContext } from 'node:test';
@@ -35,7 +36,7 @@ after(() => win.close());
 
 type RequestOptions = {
   signal: AbortSignal;
-  params: { window_minutes: ObservationWindow };
+  params: { window_minutes: ObservationWindow; retry_timeout?: boolean };
 };
 const request = mock.fn(
   async (
@@ -161,8 +162,86 @@ function requestedWindows() {
 function limited(limit_reason: UsageEvidence['limit_reason']) {
   return {
     route_id: 9,
-    usage: { status: 'limited', limit_reason, end: '2026-12-23T01:30:00Z' }
+    usage: {
+      status: 'limited',
+      limit_reason,
+      start: '2026-12-23T01:15:00Z',
+      end: '2026-12-23T01:30:00Z'
+    }
   };
+}
+
+test('a timeout keeps both time bounds and waits for an explicit retry', async (t) => {
+  const timers = t.mock.method(win, 'setInterval', () => 1);
+  const response = limited('timeout');
+  request.mock.mockImplementationOnce(async () => response);
+  await openDrawer(t);
+  const interval = [response.usage.start, response.usage.end]
+    .map((value) => dayjs(value).format('YYYY-MM-DD HH:mm:ss'))
+    .join(' – ');
+  assert.ok(container.textContent!.includes(interval));
+  const tick = timers.mock.calls.find((call) => call.arguments[1] === 60000)!
+    .arguments[0] as () => void;
+  await act(async () => {
+    tick();
+    document.dispatchEvent(new win.Event('visibilitychange'));
+  });
+  assert.equal(request.mock.callCount(), 1);
+  assert.equal(
+    request.mock.calls[0].arguments[1].params.retry_timeout,
+    undefined
+  );
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        'header [aria-label="routes.observe.refresh"]'
+      )!
+      .click()
+  );
+  assert.equal(request.mock.calls[1].arguments[1].params.retry_timeout, true);
+  assert.match(container.textContent!, /routes\.observe\.trend/);
+});
+
+for (const attempts of [true, false]) {
+  test(`partial data hides unconfirmed backup totals (missing attempts: ${attempts})`, async (t) => {
+    const counts = {
+      requests: 1,
+      primary_success: 0,
+      no_success: 1,
+      backup_requests: 0,
+      backup_success: 0,
+      unknown: 0
+    };
+    const { start, end } = limited(null).usage;
+    request.mock.mockImplementationOnce(async () => ({
+      route_id: 9,
+      usage: {
+        status: 'partial',
+        start,
+        end,
+        attempts_may_be_missing: attempts
+      },
+      window: counts,
+      minutes: [{ start, ...counts }],
+      targets: []
+    }));
+    await openDrawer(t);
+    assert.ok(
+      container.textContent!.includes(
+        'routes.observe.hint.' + (attempts ? 'attempts' : 'partial')
+      )
+    );
+    assert.deepEqual(
+      [...container.querySelectorAll('.ant-statistic-content')].map(
+        (el) => el.textContent
+      ),
+      ['1', '—', '—']
+    );
+    assert.doesNotMatch(
+      container.textContent!,
+      /0%|routes\.observe\.backup_success 0/
+    );
+  });
 }
 
 test('refresh follows the route name in the shared drawer title and does not close it', async (t) => {

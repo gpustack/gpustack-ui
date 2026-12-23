@@ -34,10 +34,15 @@ export default function ObservationDrawer({
     };
   }, []);
   const [minutes, setMinutes] = useState<ObservationWindow>(15);
-  const { data, error, loading, load } = useObservation(
+  const { data, error, loading, load } = useObservation<RouteDetails>(
     JSON.stringify([routeId, minutes]),
-    (signal) =>
-      observe<RouteDetails>('/' + routeId, signal, { window_minutes: minutes })
+    (signal, manual) =>
+      observe<RouteDetails>('/' + routeId, signal, {
+        window_minutes: minutes,
+        ...(manual && { retry_timeout: true })
+      }),
+    60000,
+    (value) => value.usage?.status === 'limited'
   );
   return (
     <GSDrawer
@@ -84,11 +89,19 @@ export default function ObservationDrawer({
           />
           {data && !error && (
             <Typography.Text type="secondary">
-              {t('asOf', {
-                time: dayjs(data.usage?.end || data.as_of).format(
-                  'YYYY-MM-DD HH:mm:ss'
-                )
-              })}
+              {data.usage?.start ? (
+                <>
+                  {dayjs(data.usage.start).format('YYYY-MM-DD HH:mm:ss')}
+                  {' – '}
+                  {dayjs(data.usage.end).format('YYYY-MM-DD HH:mm:ss')}
+                </>
+              ) : (
+                t('asOf', {
+                  time: dayjs(data.usage?.end || data.as_of).format(
+                    'YYYY-MM-DD HH:mm:ss'
+                  )
+                })
+              )}
             </Typography.Text>
           )}
         </Flex>

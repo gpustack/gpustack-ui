@@ -19,6 +19,7 @@ export type ObservationWindow = (typeof observationWindows)[number];
 
 export interface UsageEvidence {
   limit_reason?: 'volume' | 'timeout' | null;
+  attempts_may_be_missing?: boolean;
   status: 'available' | 'partial' | 'insufficient' | 'limited';
   start: string;
   end: string;

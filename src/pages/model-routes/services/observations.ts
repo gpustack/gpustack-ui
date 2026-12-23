@@ -1,4 +1,8 @@
-import type { RouteDetails, RouteObservation } from '../config/observations';
+import type {
+  RouteDetails,
+  RouteObservation,
+  UsageEvidence
+} from '../config/observations';
 
 export const parseRouteQuery = (params: URLSearchParams) => {
   const ids: Record<string, number> = {};
@@ -61,6 +65,12 @@ export function reportedCounts({ usage, window }: RouteDetails) {
   return usage && ['available', 'partial'].includes(usage.status)
     ? window
     : null;
+}
+
+export function usageHint(usage: UsageEvidence) {
+  if (usage.status === 'partial' && usage.attempts_may_be_missing)
+    return 'hint.attempts';
+  return 'hint.' + (usage.limit_reason ?? usage.status);
 }
 
 export function splitIDs(ids: number[]) {

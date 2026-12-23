@@ -190,8 +190,12 @@ function SessionKeyEditor() {
                 id: 'routes.lb.sessionKeys.keyPlaceholder'
               })}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                update(index, { key: e.target.value.trim() })
+                update(index, { key: e.target.value })
               }
+              onBlur={(e) => {
+                const key = e.target.value.trim();
+                if (key !== e.target.value) update(index, { key });
+              }}
             />
             {[-1, 1].map((by) => {
               const title = intl.formatMessage(

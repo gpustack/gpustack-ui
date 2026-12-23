@@ -135,7 +135,6 @@ const ReselectionBudgetField = ({ creating, backupCodes, external }: Props) => {
               label={label(labelId, tipsId)}
               min={LB_RESELECTIONS.min}
               max={LB_RESELECTIONS.max}
-              disabled={key === 'fallback_max_reselections' && !backupCodes}
               placeholder="0"
               precision={0}
               controls={false}

@@ -73,8 +73,10 @@ export default {
   'routes.observe.hint.limited': 'Statistics are unavailable. Try again later.',
   'routes.observe.hint.insufficient':
     'Call roles are uncertain. Check the target mapping or recent configuration changes.',
+  'routes.observe.hint.attempts':
+    'Usage reports for the same request can be combined. Some retries or backup calls may be missing.',
   'routes.observe.hint.partial':
-    'Only identifiable requests are shown. Some intervals or requests are excluded.',
+    'Some targets or requests could not be included. Only confirmed counts are shown.',
   'routes.observe.requests': 'Reported requests',
   'routes.observe.backup_requests': 'Used backup',
   'routes.observe.backup_success': 'Backup success reports',
@@ -99,7 +101,7 @@ export default {
   'routes.observe.outcomes': 'Request outcomes',
   'routes.observe.hint.volume':
     'This time range contains too many usage records to show complete statistics.',
-  'routes.observe.hint.timeout': 'The query timed out. Try again later.',
+  'routes.observe.hint.timeout': 'The query timed out. Refresh to retry.',
   'routes.observe.traffic': 'Last 15 minutes',
   'routes.observe.details': 'Route activity',
   'routes.observe.unavailable': 'Route data unavailable',

@@ -67,8 +67,10 @@ export default {
   'routes.observe.hint.limited': '暂时无法统计，请稍后重试。',
   'routes.observe.hint.insufficient':
     '暂时无法可靠区分主备调用，请检查目标映射或最近的配置变更。',
+  'routes.observe.hint.attempts':
+    '同一请求的多次上报可能被合并，重试或转备记录可能不完整。',
   'routes.observe.hint.partial':
-    '仅展示能确认归属的请求，部分时段或请求未纳入统计。',
+    '部分目标或请求无法纳入统计，仅展示可确认的数量。',
   'routes.observe.requests': '已上报请求',
   'routes.observe.backup_requests': '涉及备用',
   'routes.observe.backup_success': '备用成功上报',
@@ -91,7 +93,7 @@ export default {
   'routes.observe.statistics': '请求统计',
   'routes.observe.outcomes': '请求结果分布',
   'routes.observe.hint.volume': '当前时段的用量明细过多，无法显示完整统计。',
-  'routes.observe.hint.timeout': '统计超时，请稍后重试。',
+  'routes.observe.hint.timeout': '统计超时，请刷新重试。',
   'routes.observe.traffic': '近 15 分钟',
   'routes.observe.details': '路由运行详情',
   'routes.observe.unavailable': '路由状态暂不可用',

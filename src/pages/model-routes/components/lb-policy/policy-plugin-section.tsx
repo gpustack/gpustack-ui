@@ -95,7 +95,9 @@ function WeightRow({
         precision={decision ? 0 : 1}
         value={weight ?? defaultValue}
         onChange={(next) => {
-          if (next != null && next > 0) {
+          if (next == null) {
+            form.setFieldValue(weightPath, undefined);
+          } else if (next > 0) {
             form.setFieldValue(weightPath, clamp(next));
           }
         }}

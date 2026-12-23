@@ -1,21 +1,26 @@
-import { InfoCircleOutlined } from '@ant-design/icons';
 import { tableSorter } from '@/config/settings';
+import { InfoCircleOutlined } from '@ant-design/icons';
 import {
   AutoTooltip,
-  config as coreConfig,
   CopyButton,
+  config as coreConfig,
   DropdownButtons,
   icons,
+  type StatusType,
   type TableColumnProps
 } from '@gpustack/core-ui';
 import { Link, useIntl } from '@umijs/max';
-import { createStyles } from 'antd-style';
 import { useMemoizedFn } from 'ahooks';
 import { Tooltip } from 'antd';
+import { createStyles } from 'antd-style';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
-import { McpServerItem, McpState } from '../config/types';
-import { PolicyTextMap, TransportTextMap } from '../config/mcp-display';
+import {
+  PolicyTextMap,
+  StateStatusMap,
+  TransportTextMap
+} from '../config/mcp-display';
+import { McpServerItem } from '../config/types';
 
 const useStyles = createStyles(({ css }) => ({
   // Same link treatment as the deployment name link: link colour, underline
@@ -37,16 +42,6 @@ const useStyles = createStyles(({ css }) => ({
   `
 }));
 
-const StateStatusMap: Record<
-  McpState,
-  { status: 'success' | 'transitioning' | 'error'; textId: string }
-> = {
-  ready: { status: 'success', textId: 'mcp.state.ready' },
-  pending: { status: 'transitioning', textId: 'mcp.state.pending' },
-  error: { status: 'error', textId: 'mcp.state.error' },
-  unreachable: { status: 'error', textId: 'mcp.state.unreachable' }
-};
-
 // Same palette as StatusDot, so the bare dot reads like every other status
 // dot in the app; `inactive` has no dot token and reads too dark as a filled
 // dot, so it drops to the lighter quaternary text colour.
@@ -54,7 +49,7 @@ const stateDotColor = (status: string): string => {
   if (status === 'inactive') {
     return 'var(--ant-color-text-quaternary)';
   }
-  const entry = coreConfig.StatusColorMap[status];
+  const entry = coreConfig.StatusColorMap[status as StatusType];
   return entry?.dot ?? entry?.text ?? 'var(--ant-color-text-quaternary)';
 };
 
@@ -176,7 +171,7 @@ const useMcpColumns = ({
                     {value || '-'}
                   </span>
                 </Tooltip>
-                {value && <CopyButton text={fullUrl} />}
+                {value && fullUrl && <CopyButton text={fullUrl} />}
                 {record.endpoint_url && (
                   <Tooltip
                     title={`${intl.formatMessage({ id: 'mcp.table.endpoint' })}: ${record.endpoint_url}`}

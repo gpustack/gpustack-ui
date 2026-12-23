@@ -1,0 +1,21 @@
+import { CopyButton } from '@gpustack/core-ui';
+
+const McpCodeBlock: React.FC<{ value?: string }> = ({ value }) => (
+  <div
+    style={{
+      position: 'relative',
+      padding: 12,
+      background: 'var(--ant-color-fill-tertiary)',
+      borderRadius: 6
+    }}
+  >
+    <div style={{ position: 'absolute', top: 8, right: 8 }}>
+      <CopyButton text={value ?? ''} />
+    </div>
+    <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+      {value}
+    </pre>
+  </div>
+);
+
+export default McpCodeBlock;

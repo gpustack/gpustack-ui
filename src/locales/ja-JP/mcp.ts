@@ -57,5 +57,15 @@ export default {
   'noresult.mcp.title': 'MCP サーバーがありません',
   'noresult.mcp.subTitle':
     '外部 MCP サーバーを登録すると、ゲートウェイ経由で GPUStack 認証付きで公開できます。',
-  'noresult.mcp.nofound': '一致する MCP サーバーがありません'
+  'noresult.mcp.nofound': '一致する MCP サーバーがありません',
+  'mcp.user.table.description': '説明',
+  'mcp.user.button.viewTools': 'ツールを表示',
+  'mcp.user.button.clientConfig': 'クライアント設定',
+  'mcp.user.empty.title': '利用可能な MCP サーバーはありません',
+  'mcp.user.empty.nofound': '一致する MCP サーバーがありません',
+  'mcp.user.filter.nameOrSlug': '名前またはスラッグを検索',
+  'mcp.detail.clientConfig.createApiKey':
+    'API キーをお持ちでない場合は作成してください',
+  'mcp.detail.clientConfig.failed': 'クライアント設定を読み込めませんでした。',
+  'mcp.detail.notFound': 'MCP サーバーが見つかりません'
 };

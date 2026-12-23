@@ -6,11 +6,13 @@ import type {
   McpFormData,
   McpProbeResult,
   McpServerItem,
+  McpServerPublic,
   McpToolsResult,
   McpTransport
 } from '../config/types';
 
 export const MCP_SERVERS = '/mcp-servers';
+export const MY_MCP_SERVERS = '/my-mcp-servers';
 
 export async function queryMcpServers(
   params: Global.SearchParams,
@@ -25,6 +27,24 @@ export async function queryMcpServers(
 
 export async function queryMcpServerDetail(id: number) {
   return request<McpServerItem>(`${MCP_SERVERS}/${id}`, { method: 'GET' });
+}
+
+// The member-facing list: only servers the caller can actually use.
+export async function queryMyMcpServers(
+  params: Global.SearchParams,
+  options?: any
+) {
+  return request<Global.PageResponse<McpServerPublic>>(MY_MCP_SERVERS, {
+    params,
+    method: 'GET',
+    cancelToken: options?.token
+  });
+}
+
+export async function queryMyMcpServerDetail(id: number) {
+  return request<McpServerPublic>(`${MY_MCP_SERVERS}/${id}`, {
+    method: 'GET'
+  });
 }
 
 export async function createMcpServer(params: { data: McpFormData }) {

@@ -54,5 +54,14 @@ export default {
   'noresult.mcp.title': '暂无 MCP 服务',
   'noresult.mcp.subTitle':
     '注册外部 MCP 服务，即可通过网关暴露并使用 GPUStack 统一鉴权。',
-  'noresult.mcp.nofound': '未找到匹配的 MCP 服务'
+  'noresult.mcp.nofound': '未找到匹配的 MCP 服务',
+  'mcp.user.table.description': '描述',
+  'mcp.user.button.viewTools': '查看工具',
+  'mcp.user.button.clientConfig': '客户端配置',
+  'mcp.user.empty.title': '暂无可用的 MCP 服务',
+  'mcp.user.empty.nofound': '未找到匹配的 MCP 服务',
+  'mcp.user.filter.nameOrSlug': '搜索名称或 Slug',
+  'mcp.detail.clientConfig.createApiKey': '还没有 API 密钥？前往创建',
+  'mcp.detail.clientConfig.failed': '无法加载客户端配置。',
+  'mcp.detail.notFound': 'MCP 服务不存在'
 };

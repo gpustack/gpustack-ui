@@ -34,6 +34,11 @@ export interface McpServerItem {
   owner_principal_id?: number;
 }
 
+// The member-facing projection returned by /my-mcp-servers. It carries the
+// same fields as the management item; the server masks `auth` and derives
+// `path` before responding.
+export type McpServerPublic = McpServerItem;
+
 export interface McpFormData {
   name: string;
   // Only sent on create: the slug is the public path and cannot change.
@@ -83,6 +88,7 @@ export interface McpProbeResult {
 
 export interface McpClientConfig {
   path: string;
+  api_key_placeholder?: string;
   claude: string;
   codex: string;
   cursor: string;

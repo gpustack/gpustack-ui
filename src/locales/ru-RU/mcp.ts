@@ -58,5 +58,15 @@ export default {
   'noresult.mcp.title': 'No MCP servers',
   'noresult.mcp.subTitle':
     'Register an external MCP server to expose it through the gateway with GPUStack authentication.',
-  'noresult.mcp.nofound': 'No matching MCP servers'
+  'noresult.mcp.nofound': 'No matching MCP servers',
+  'mcp.user.table.description': 'Описание',
+  'mcp.user.button.viewTools': 'Просмотреть инструменты',
+  'mcp.user.button.clientConfig': 'Конфигурация клиента',
+  'mcp.user.empty.title': 'Нет доступных MCP-серверов',
+  'mcp.user.empty.nofound': 'Подходящие MCP-серверы не найдены',
+  'mcp.user.filter.nameOrSlug': 'Поиск по названию или слагу',
+  'mcp.detail.clientConfig.createApiKey': 'Нет API-ключа? Создайте его',
+  'mcp.detail.clientConfig.failed':
+    'Не удалось загрузить конфигурацию клиента.',
+  'mcp.detail.notFound': 'MCP-сервер не найден'
 };

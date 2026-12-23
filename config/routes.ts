@@ -205,6 +205,22 @@ const baseRoutes = [
         component: './llmodels/user-models'
       },
       {
+        name: 'userMcpServers',
+        path: '/models/mcp-servers',
+        key: 'userMcpServers',
+        icon: 'icon-connection',
+        selectedIcon: 'icon-connection',
+        defaultIcon: 'icon-connection',
+        component: './llmodels/user-mcp-servers'
+      },
+      {
+        name: 'userMcpServerDetail',
+        path: '/models/mcp-servers/detail',
+        key: 'userMcpServerDetail',
+        hideInMenu: true,
+        component: './llmodels/user-mcp-servers/detail'
+      },
+      {
         name: 'modelCatalog',
         path: '/models/catalog',
         key: 'modelsCatalog',
@@ -236,17 +252,6 @@ const baseRoutes = [
         // The page moved to the Gateway group; the old URL stays reachable.
         path: '/models/routes',
         redirect: '/gateway/routes'
-      },
-      {
-        // The page moved to the Gateway group; the old URL stays reachable.
-        path: '/models/mcp-servers',
-        redirect: '/gateway/mcp'
-      },
-      {
-        // keepQuery carries the id param of old detail links through the move.
-        path: '/models/mcp-servers/detail',
-        redirect: '/gateway/mcp/detail',
-        keepQuery: true
       },
       {
         // The page moved to the Gateway group; the old URL stays reachable.

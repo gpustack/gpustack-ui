@@ -2,12 +2,14 @@ import { Input as CInput, TooltipList, useAppUtils } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
 import _ from 'lodash';
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { DeployFormKeyMap, localPathTipsList, modelSourceMap } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useCheckBackend from '../hooks/use-check-backend';
+
+const LOCAL_PATH_CHANGE_DEBOUNCE_MS = 300;
 
 const LocalPathForm: React.FC = () => {
   const { checkOnlyAscendNPU } = useCheckBackend();
@@ -23,6 +25,15 @@ const LocalPathForm: React.FC = () => {
   const { getRuleMessage } = useAppUtils();
   const intl = useIntl();
   const localPathCache = useRef<string>(form.getFieldValue('local_path') || '');
+  const onValuesChangeRef = useRef(onValuesChange);
+  onValuesChangeRef.current = onValuesChange;
+  const localPathTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(localPathTimer.current);
+    };
+  }, []);
 
   if (
     ![modelSourceMap.local_path_value].includes(source) ||
@@ -31,9 +42,31 @@ const LocalPathForm: React.FC = () => {
     return null;
   }
 
-  const handleOnBlur = (e: any) => {
-    const value = e.target.value;
-    onValuesChange?.({ local_path: value }, form.getFieldsValue());
+  const notifyLocalPathChange = () => {
+    clearTimeout(localPathTimer.current);
+    localPathTimer.current = undefined;
+    if (form.getFieldValue('source') !== modelSourceMap.local_path_value) {
+      return;
+    }
+    // Pass an empty patch so DataForm's handleOnValuesChange does not filter
+    // this committed local_path update through DO_NOT_TRIGGER_CHECK_COMPATIBILITY.
+    onValuesChangeRef.current?.({}, form.getFieldsValue());
+  };
+
+  const handleOnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    clearTimeout(localPathTimer.current);
+    if (!e?.target?.value?.trim()) {
+      notifyLocalPathChange();
+      return;
+    }
+    localPathTimer.current = setTimeout(
+      notifyLocalPathChange,
+      LOCAL_PATH_CHANGE_DEBOUNCE_MS
+    );
+  };
+
+  const handleOnBlur = () => {
+    notifyLocalPathChange();
   };
 
   const handleLocalPathBlur = async (e: any) => {
@@ -69,7 +102,7 @@ const LocalPathForm: React.FC = () => {
       const option = flatBackendOptions.find((item) => item.value === backend);
       onBackendChange?.(backend, option);
     } else {
-      onValuesChange?.({ local_path: value }, form.getFieldsValue());
+      notifyLocalPathChange();
     }
   };
 
@@ -93,6 +126,7 @@ const LocalPathForm: React.FC = () => {
           allowClear
           required
           onFocus={handleOnFocus}
+          onChange={handleOnChange}
           onBlur={handleOnBlur}
           label={intl.formatMessage({ id: 'models.form.filePath' })}
           description={<TooltipList list={localPathTipsList}></TooltipList>}

@@ -121,26 +121,42 @@ const slug = (value: string) =>
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 
-const roleOptions = (value?: PortableRole) => ({
-  ...(value?.backend && { backend: value.backend }),
-  ...(value?.backend_version && { backend_version: value.backend_version }),
-  ...(value?.resources && (value.resources.cpu || value.resources.memory)
-    ? { resources: value.resources }
-    : {}),
-  ...(value?.extended_kv_cache?.enabled &&
-    value.extended_kv_cache.mode !== 'shared' && {
-      extended_kv_cache: {
-        enabled: true,
-        mode: 'local',
-        ram_ratio: value.extended_kv_cache.ram_ratio,
-        ram_size: value.extended_kv_cache.ram_size,
-        chunk_size: value.extended_kv_cache.chunk_size
-      }
-    }),
-  ...(value?.default_suppressions && {
-    default_suppressions: value.default_suppressions
-  })
-});
+const positiveSettings = (settings: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(settings).filter(
+      ([, value]) =>
+        typeof value === 'number' && Number.isFinite(value) && value > 0
+    )
+  );
+
+const roleOptions = (value?: PortableRole): PortableRole => {
+  const resources = positiveSettings({
+    cpu: value?.resources?.cpu,
+    memory: value?.resources?.memory
+  });
+  const cache = value?.extended_kv_cache;
+  const suppressed = value?.default_suppressions;
+  return {
+    ...(value?.backend && { backend: value.backend }),
+    ...(value?.backend_version && { backend_version: value.backend_version }),
+    ...(Object.keys(resources).length > 0 && { resources }),
+    ...(cache?.enabled &&
+      cache.mode !== 'shared' && {
+        extended_kv_cache: {
+          enabled: true,
+          mode: 'local',
+          ...positiveSettings({
+            ram_ratio: cache.ram_ratio,
+            ram_size: cache.ram_size,
+            chunk_size: cache.chunk_size
+          })
+        }
+      }),
+    ...((suppressed?.env?.length || suppressed?.backend_parameters?.length) && {
+      default_suppressions: suppressed
+    })
+  };
+};
 
 const routerForm = (role?: RecipeRole): RouterFormValues => ({
   ...roleOptions(role),
@@ -627,9 +643,9 @@ export const hasOmittedRoleSettings = (model: DeploymentShape) =>
       role.image_name?.trim() ||
       role.run_command?.trim() ||
       role.volume_mounts?.length ||
-      role.gpu_selector ||
-      role.gpu_type_selector ||
-      role.worker_selector
+      [role.gpu_selector, role.gpu_type_selector, role.worker_selector].some(
+        (selector) => Object.keys(selector || {}).length > 0
+      )
     )
   ) ?? false;
 
@@ -768,12 +784,14 @@ export const deploymentToForm = (
   });
   const service = (name: string): RouterFormValues => {
     const current = pd ? roles[name] : undefined;
+    // Custom service flags and environment belong to its image and command.
+    if (current?.backend === 'Custom') return routerForm();
     const options = roleOptions(current);
     if (current?.backend === 'SGLang Router') {
       // A family selection lets the deployment resolver pick the concrete router.
       delete options.backend;
     }
-    if (current?.backend === 'Custom' || name === CONDUCTOR_ROLE) {
+    if (name === CONDUCTOR_ROLE) {
       delete options.backend;
       delete options.backend_version;
     }

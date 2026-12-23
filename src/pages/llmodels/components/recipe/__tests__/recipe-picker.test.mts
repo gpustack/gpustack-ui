@@ -64,7 +64,10 @@ mock.module('@umijs/max', {
   namedExports: { useIntl: () => ({ formatMessage: ({ id }: any) => id }) }
 });
 mock.module(new URL('../../../config/index.ts', import.meta.url).href, {
-  namedExports: { RoleLabelMap: {} }
+  namedExports: {
+    RoleLabelMap: {},
+    RoleOrder: ['encoder', 'prefill', 'decode', 'router', 'kv-conductor']
+  }
 });
 mock.module(new URL('../fit-badge.tsx', import.meta.url).href, {
   namedExports: { RecipeFitBadge: empty, RecipeVerificationTag: empty }
@@ -189,6 +192,20 @@ for (const generic of [false, true]) {
         {
           ...variant,
           name: 'selected',
+          ...(!generic && {
+            disaggregation: {
+              mode: 'vllm-ascend-mooncake',
+              features: ['kv_event_routing'],
+              roles: ['kv-conductor', 'router', 'decode', 'prefill'].map(
+                (name) => ({
+                  name,
+                  backend_parameters: ['--' + name],
+                  env: {},
+                  ...(name === 'router' && { backend: 'MindIE-Motor' })
+                })
+              )
+            }
+          }),
           backend_parameters: ['--max-model-len=8192']
         }
       ]
@@ -212,6 +229,11 @@ for (const generic of [false, true]) {
       const preview = document.querySelector('pre')!.textContent!;
       assert.match(preview, /--max-model-len=8192/);
       assert.match(preview, /OMP_NUM_THREADS=8/);
+      if (!generic)
+        assert.match(
+          preview,
+          /--prefill[\s\S]*--decode[\s\S]*MindIE-Motor[\s\S]*--router[\s\S]*--kv-conductor/
+        );
       assert.match(document.body.textContent!, /vLLM >=0.18.1/);
       assert.equal(modal.cancelText, 'common.button.close');
       assert.equal(modal.okText, 'common.button.deploy');

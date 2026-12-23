@@ -30,7 +30,9 @@ const RecipeRoleFields = ({
   const service = name === ROUTER_ROLE || name === CONDUCTOR_ROLE;
   return (
     <Flex vertical gap={8}>
-      <Typography.Text strong>{label(RoleLabelMap[name])}</Typography.Text>
+      <Typography.Text strong>
+        {RoleLabelMap[name] ? label(RoleLabelMap[name]) : name}
+      </Typography.Text>
       {service ? (
         <Flex gap={12}>
           <Form.Item name={[name, 'resources', 'cpu']} style={{ flex: 1 }}>
@@ -44,10 +46,12 @@ const RecipeRoleFields = ({
             name={[name, 'resources', 'memory']}
             style={{ flex: 1 }}
             getValueProps={(value) => ({
-              value: value == null ? undefined : value / GIB
+              value: Number.isFinite(value) ? value / GIB : undefined
             })}
             normalize={(value) =>
-              value == null ? undefined : Math.round(value * GIB)
+              Number.isFinite(value) && value > 0
+                ? Math.round(value * GIB)
+                : undefined
             }
           >
             <CInput.Number
@@ -106,6 +110,7 @@ const RecipeRoleFields = ({
             <Form.Item
               key={field}
               name={[name, 'extended_kv_cache', field]}
+              preserve
               style={{ flex: 1 }}
             >
               <CInput.Number
@@ -137,9 +142,11 @@ const RecipeRoleFields = ({
 
 const RecipeRoles = ({
   catalog,
-  values
+  values,
+  hasDecodeCache
 }: {
   catalog: PDCatalog;
+  hasDecodeCache?: boolean;
   values: Partial<VariantFormValues>;
 }) => {
   const intl = useIntl();
@@ -226,11 +233,10 @@ const RecipeRoles = ({
       </Typography.Text>
       {epd && <RecipeRoleFields name="encoder" />}
       <RecipeRoleFields name="prefill" localCache={choices.localCache} />
+      {/* An existing Decode cache can be removed and restored in this draft. */}
       <RecipeRoleFields
         name="decode"
-        localCache={
-          choices.localCache && !!values.decode?.extended_kv_cache?.enabled
-        }
+        localCache={choices.localCache && hasDecodeCache}
       />
       <RecipeRoleFields name={ROUTER_ROLE} />
       {usesConductor(values) && <RecipeRoleFields name={CONDUCTOR_ROLE} />}

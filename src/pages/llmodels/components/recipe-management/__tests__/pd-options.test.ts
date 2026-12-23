@@ -70,3 +70,28 @@ test('Save as Recipe supports E/P/D and managed services without mixing engine f
     true
   );
 });
+
+test('managed SGLang transports support local cache with no version hint', () => {
+  for (const mode of ['sglang-mooncake', 'sglang-nixl']) {
+    for (const topology of ['pd', 'epd'] as const) {
+      const item = {
+        ...base,
+        mode,
+        topology,
+        engine: ['SGLang'],
+        router: 'SGLang Model Gateway',
+        hardware: ['nvidia']
+      };
+      const values = {
+        backend: 'SGLang',
+        pd_mode: mode,
+        pd_options: { topology }
+      };
+      assert.equal(pdChoices([item], values).localCache, true);
+      assert.equal(
+        pdChoices([item], { ...values, pd_mode: 'custom' }).localCache,
+        false
+      );
+    }
+  }
+});

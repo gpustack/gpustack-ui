@@ -8,6 +8,7 @@ import {
   deploymentToForm,
   formToVariant,
   gpuModel,
+  gpuModelOptions,
   managementId,
   parseVersionSpec,
   speculativeParams,
@@ -348,6 +349,28 @@ test('a configuration for any model names no checkpoint or feature', () => {
   assert.deepEqual(stored.features, []);
   assert.deepEqual(stored.default_features, []);
   assert.deepEqual(stored.backend_parameters, ['--max-num-seqs=64']);
+});
+
+test('GPU suggestions identify the vendor and filter the model independently of spacing and case', () => {
+  assert.deepEqual(gpuModelOptions(undefined, 'mi300x'), [
+    { vendor: 'amd', value: 'MI300X' }
+  ]);
+  assert.deepEqual(gpuModelOptions('nvidia', 'mi300x'), []);
+  assert.deepEqual(gpuModelOptions('nvidia', 'rtx409'), [
+    { vendor: 'nvidia', value: 'RTX 4090' }
+  ]);
+  assert.ok(
+    gpuModelOptions('ascend').some((option) => option.value === '910B2')
+  );
+});
+
+test('GPU suggestions and free text use the same device matching rules', () => {
+  for (const label of ['RTX 4090', 'Custom GPU 123']) {
+    const values = { ...variantToForm(variant()), gpu_label: label };
+    const { hardware } = formToVariant(values, []);
+    assert.equal(hardware?.label, label);
+    assert.deepEqual(hardware?.gpu_names, [label, `${label} *`, `${label}-*`]);
+  }
 });
 
 test('a GPU model typed with its vendor is written as the bare model', () => {

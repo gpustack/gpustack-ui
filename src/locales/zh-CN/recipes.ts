@@ -125,6 +125,7 @@ export default {
   'models.recipe.manage.card': '指定显卡',
   'models.recipe.manage.vendor': 'GPU 厂商',
   'models.recipe.manage.gpuModel': '显卡型号',
+  'models.recipe.manage.gpuModelPlaceholder': '选择或输入 GPU 型号',
   'models.recipe.manage.gpuModelTips':
     'GPU 名称中的型号，不含厂商名。H200 也匹配 H200 NVL、H200-SXM，但不匹配 H20。',
   'models.recipe.manage.gpuCount': '每节点卡数',

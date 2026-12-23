@@ -137,9 +137,13 @@ export default {
   'models.recipe.manage.gpuCount': 'GPUs per worker',
   'models.recipe.manage.workerCount': 'Workers',
   'models.recipe.manage.features': 'Features on by default',
+  'models.recipe.manage.pdFailed': 'Could not load disaggregation options.',
   'models.recipe.manage.pdMode': 'Transport',
+  'models.recipe.manage.disaggregation': 'P/D and E/P/D disaggregation',
+  'models.recipe.manage.readyAll': 'Require all replicas to be ready',
+  'models.recipe.manage.recompute': 'Recompute on KV load failure',
   'models.recipe.manage.pdTips':
-    "The parameters and environment variables above run in both roles; each role's below are added to them. GPUStack sets up the KV connector, ports and router.",
+    'Engine roles use the shared settings above plus their own. Speculative decoding applies only to Prefill and Decode. Router and KV Conductor use separate settings.',
   'models.recipe.manage.new': 'Add Recipe',
   'models.recipe.manage.add': 'Add a configuration to {name}',
   'models.recipe.manage.copy': 'Clone configuration',
@@ -163,8 +167,8 @@ export default {
   'models.recipe.manage.platform': 'All organizations',
   'models.recipe.manage.visibility':
     'Visible to {scope}. Check parameters and environment variables for credentials before saving.',
-  'models.recipe.manage.ownRouterLeftOut':
-    'The router this deployment brings, its backend, image or command, is not kept: a configuration adds its parameters and environment variables to the router GPUStack runs for the PD mode.',
+  'models.recipe.manage.omittedRoleSettings':
+    'Custom images, commands, mounts, placement rules and shared cache services are omitted. Check the role settings before saving.',
   'models.recipe.manage.saveFromDeployment': 'Save as Recipe',
   'models.recipe.manage.exportTips': 'Select the configurations to export',
   'models.recipe.manage.import.tips':

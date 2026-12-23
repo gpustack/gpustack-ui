@@ -1,5 +1,5 @@
-import { mergeBackendParameters } from './backend-arguments';
-import type { CatalogItem } from './types';
+import { argumentGroups, mergeBackendParameters } from './backend-arguments';
+import type { CatalogItem, DisaggregationSpec, RoleSpec } from './types';
 
 /**
  * Deployment recipes: per-model launch configurations. A recipe is one model;
@@ -77,27 +77,33 @@ export interface RecipeOrigin {
   variant?: string | null;
 }
 
-// One side of a disaggregated variant: what it runs beside the variant's own
-// parameters and env, which both sides run.
-export interface RecipeRole {
-  replicas?: number;
-  // prefill or decode; or router, which takes no cards and runs its own
-  // parameters alone.
+export interface RecipeRole extends Pick<
+  RoleSpec,
+  | 'backend'
+  | 'backend_version'
+  | 'resources'
+  | 'default_suppressions'
+  | 'extended_kv_cache'
+> {
   name: string;
+  replicas?: number;
   gpu_count?: number;
   worker_count?: number;
   backend_parameters: string[];
   env: Record<string, string>;
 }
 
-export interface RecipeDisaggregation {
-  // The GPUStack PD mode, e.g. vllm-nixl.
-  mode: string;
+export interface RecipeDisaggregation extends DisaggregationSpec {
   roles: RecipeRole[];
 }
 
-// The role of the router GPUStack runs for a PD mode.
 export const ROUTER_ROLE = 'router';
+export const CONDUCTOR_ROLE = 'kv-conductor';
+
+export const encoderParameters = (params: string[]) =>
+  argumentGroups(params)
+    .filter(([flag]) => !/^--speculative[-_]/.test(flag.trimStart()))
+    .flat();
 
 export interface RecipeVariant {
   name: string;
@@ -1067,7 +1073,7 @@ export const applyAdvanced = (
       ? {
           ...rendered.fields,
           roles: roles.map((role) =>
-            role.name !== ROUTER_ROLE && role.backend_parameters
+            ['prefill', 'decode'].includes(role.name) && role.backend_parameters
               ? { ...role, backend_parameters: tune(role.backend_parameters) }
               : role
           )
@@ -1086,20 +1092,20 @@ export const rolePreviews = (
   preview: { args: string[]; env: Record<string, string> },
   chosen: string[]
 ) =>
-  (variant.disaggregation?.roles || []).map((role) =>
-    role.name === ROUTER_ROLE
-      ? // A proxy: its own alone, none of the model's.
-        { name: role.name, env: { ...role.env }, args: role.backend_parameters }
-      : {
-          name: role.name,
-          env: { ...preview.env, ...role.env },
-          args: withAdvanced(
-            [...preview.args, ...role.backend_parameters],
-            variant.backend,
-            chosen
-          )
-        }
-  );
+  (variant.disaggregation?.roles || []).map((role) => {
+    const { name, backend_parameters: params, env } = role;
+    if (name === ROUTER_ROLE || name === CONDUCTOR_ROLE) {
+      return { name, env: { ...env }, args: params };
+    }
+    return {
+      name,
+      env: { ...preview.env, ...env },
+      args:
+        name === 'encoder'
+          ? [...encoderParameters(preview.args), ...params]
+          : withAdvanced([...preview.args, ...params], variant.backend, chosen)
+    };
+  });
 
 /** Parameters with the chosen Advanced flags set, replacing their own value. */
 export const withAdvanced = (

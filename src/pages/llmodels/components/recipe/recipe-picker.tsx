@@ -970,8 +970,18 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       ...role.args
     ];
     const router = roles.find((role) => role.name === ROUTER_ROLE);
-    const lines = selected.disaggregation
+    const pd = selected.disaggregation;
+    const lines = pd
       ? [
+          `# ${[
+            pd.topology === 'epd' ? 'E/P/D' : 'P/D',
+            pd.mode,
+            ...(pd.features || []).map((f) =>
+              f === 'kv_event_routing'
+                ? intl.formatMessage({ id: 'models.form.pd.preview.kvEvents' })
+                : f
+            )
+          ].join(' · ')}`,
           ...roles
             .filter((role) => role !== router)
             .flatMap((role) => [
@@ -979,7 +989,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
               ...roleLines(role),
               ''
             ]),
-          `# ${intl.formatMessage({ id: RoleLabelMap.router })}: ${intl.formatMessage({ id: 'models.recipe.preview.router' })}`,
+          `# ${intl.formatMessage({ id: RoleLabelMap.router })}: ${pd.roles.find((r) => r.name === ROUTER_ROLE)?.backend || intl.formatMessage({ id: 'models.recipe.preview.router' })}`,
           ...(router ? roleLines(router) : [])
         ]
       : [...env, ...params];

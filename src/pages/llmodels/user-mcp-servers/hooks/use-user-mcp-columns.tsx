@@ -40,6 +40,14 @@ const useStyles = createStyles(({ css }) => ({
       outline-offset: 2px;
       border-radius: var(--ant-border-radius-xs);
     }
+  `,
+  // DropdownButtons' middle-size class fixes every button at 28px. That is
+  // right for the icon-only more button, but the labeled primary needs to
+  // size to its text.
+  operations: css`
+    .ant-space-compact > button:first-child {
+      width: auto !important;
+    }
   `
 }));
 
@@ -206,28 +214,31 @@ const useUserMcpColumns = ({
         dataIndex: 'operations',
         hideable: false,
         resizable: false,
-        width: 130,
+        width: 200,
         render: (value: string, record: McpServerPublic) => (
-          <DropdownButtons
-            items={[
-              {
-                // DropdownButtons formats a bare label as a message id.
-                label: 'mcp.user.button.viewTools',
-                key: 'viewTools',
-                icon: icons.DetailInfo
-              },
-              {
-                label: 'mcp.user.button.clientConfig',
-                key: 'clientConfig',
-                icon: <IconFont type="icon-code" />
-              }
-            ]}
-            onSelect={(val: string) => onSelectAction(val, record)}
-          />
+          <span className={styles.operations}>
+            <DropdownButtons
+              items={[
+                {
+                  // DropdownButtons formats a bare label as a message id.
+                  label: 'mcp.user.button.clientConfig',
+                  key: 'clientConfig',
+                  icon: <IconFont type="icon-code" />
+                },
+                {
+                  label: 'mcp.user.button.viewTools',
+                  key: 'viewTools',
+                  icon: icons.DetailInfo
+                }
+              ]}
+              showText
+              onSelect={(val: string) => onSelectAction(val, record)}
+            />
+          </span>
         )
       }
     ],
-    [intl, onSelectAction, styles.nameLink]
+    [intl, onSelectAction, styles.nameLink, styles.operations]
   );
 };
 

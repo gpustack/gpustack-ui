@@ -67,5 +67,17 @@ export default {
   'mcp.user.filter.nameOrSlug': 'Search name or slug',
   'mcp.detail.clientConfig.createApiKey': 'No API key yet? Create one',
   'mcp.detail.clientConfig.failed': 'Could not load the client configuration.',
-  'mcp.detail.notFound': 'MCP server not found'
+  'mcp.detail.notFound': 'MCP server not found',
+  'mcp.user.policy.public': 'Public',
+  'mcp.user.policy.authed': 'Signed-in users',
+  'mcp.user.policy.allowedPrincipals': 'Granted',
+  'mcp.clientConfig.modal.title': 'Client Configuration',
+  'mcp.clientConfig.modal.info':
+    'Add the following configuration to your MCP client and replace the placeholder with your GPUStack API key.',
+  'mcp.clientConfig.modal.publicInfo':
+    'This MCP server is public and does not require an API key.',
+  'mcp.clientConfig.modal.upstreamNote':
+    'The upstream credential is injected by the gateway and is never included here.',
+  'mcp.clientConfig.modal.curl': 'cURL',
+  'mcp.tools.drawer.title': 'View Tools'
 };

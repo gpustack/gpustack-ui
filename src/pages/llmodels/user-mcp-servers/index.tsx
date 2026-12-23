@@ -1,6 +1,8 @@
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import useTableFetch from '@/hooks/use-table-fetch';
 import { MY_MCP_SERVERS, queryMyMcpServers } from '@/pages/gateway/mcp/apis';
+import McpClientConfigModal from '@/pages/gateway/mcp/components/mcp-client-config-modal';
+import { getMcpPublicUrl } from '@/pages/gateway/mcp/config/mcp-display';
 import type { McpServerPublic } from '@/pages/gateway/mcp/config/types';
 import {
   FilterBar,
@@ -10,11 +12,22 @@ import {
   type TableOrder
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
+import { useMemoizedFn } from 'ahooks';
+import { useState } from 'react';
 import PageBox from '../../_components/page-box';
+import McpToolsDrawer from './components/mcp-tools-drawer';
 import useUserMcpColumns from './hooks/use-user-mcp-columns';
 
 const UserMcpServers: React.FC = () => {
   const intl = useIntl();
+  const [toolsDrawer, setToolsDrawer] = useState<{
+    open: boolean;
+    server?: McpServerPublic;
+  }>({ open: false });
+  const [clientConfig, setClientConfig] = useState<{
+    open: boolean;
+    server?: McpServerPublic;
+  }>({ open: false });
   const {
     dataSource,
     queryParams,
@@ -28,7 +41,15 @@ const UserMcpServers: React.FC = () => {
     API: MY_MCP_SERVERS,
     watch: false
   });
-  const columns = useUserMcpColumns();
+
+  const handleSelect = useMemoizedFn((val: string, row: McpServerPublic) => {
+    if (val === 'viewTools') {
+      setToolsDrawer({ open: true, server: row });
+    } else if (val === 'clientConfig') {
+      setClientConfig({ open: true, server: row });
+    }
+  });
+  const columns = useUserMcpColumns({ handleSelect });
 
   const handleSortChange = (order: TableOrder | Array<TableOrder>) => {
     handleTableChange({}, {}, order, { action: 'sort' });
@@ -76,6 +97,18 @@ const UserMcpServers: React.FC = () => {
           hideOnSinglePage: queryParams.perPage === 10,
           onChange: handlePageChange
         }}
+      />
+      <McpToolsDrawer
+        open={toolsDrawer.open}
+        server={toolsDrawer.server}
+        onClose={() => setToolsDrawer((prev) => ({ ...prev, open: false }))}
+      />
+      <McpClientConfigModal
+        open={clientConfig.open}
+        id={clientConfig.server?.id}
+        path={getMcpPublicUrl(clientConfig.server?.path)}
+        accessPolicy={clientConfig.server?.access_policy}
+        onCancel={() => setClientConfig((prev) => ({ ...prev, open: false }))}
       />
     </PageBox>
   );

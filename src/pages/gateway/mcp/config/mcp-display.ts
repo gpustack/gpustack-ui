@@ -13,6 +13,14 @@ export const PolicyTextMap: Record<string, string> = {
   allowed_principals: 'mcp.policy.allowedPrincipals'
 };
 
+// The member list uses friendlier, read-only labels: it is not an access
+// editor, so the management wording ("Allowed Principals") is too technical.
+export const MemberPolicyTextMap: Record<string, string> = {
+  public: 'mcp.user.policy.public',
+  authed: 'mcp.user.policy.authed',
+  allowed_principals: 'mcp.user.policy.allowedPrincipals'
+};
+
 export const StateStatusMap: Record<
   McpState,
   { status: 'success' | 'transitioning' | 'error'; textId: string }

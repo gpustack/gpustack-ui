@@ -68,5 +68,17 @@ export default {
   'mcp.detail.clientConfig.createApiKey': 'Нет API-ключа? Создайте его',
   'mcp.detail.clientConfig.failed':
     'Не удалось загрузить конфигурацию клиента.',
-  'mcp.detail.notFound': 'MCP-сервер не найден'
+  'mcp.detail.notFound': 'MCP-сервер не найден',
+  'mcp.user.policy.public': 'Публичный',
+  'mcp.user.policy.authed': 'Авторизованные',
+  'mcp.user.policy.allowedPrincipals': 'Предоставлено',
+  'mcp.clientConfig.modal.title': 'Конфигурация клиента',
+  'mcp.clientConfig.modal.info':
+    'Добавьте эту конфигурацию в свой MCP-клиент и замените заполнитель на свой API-ключ GPUStack.',
+  'mcp.clientConfig.modal.publicInfo':
+    'Этот MCP-сервер публичный, API-ключ не требуется.',
+  'mcp.clientConfig.modal.upstreamNote':
+    'Ключ вышестоящего сервиса добавляется шлюзом и здесь не отображается.',
+  'mcp.clientConfig.modal.curl': 'cURL',
+  'mcp.tools.drawer.title': 'Просмотр инструментов'
 };

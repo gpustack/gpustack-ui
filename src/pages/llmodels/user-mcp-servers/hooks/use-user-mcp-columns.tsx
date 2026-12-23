@@ -1,25 +1,31 @@
 import { tableSorter } from '@/config/settings';
 import {
+  MemberPolicyTextMap,
   StateStatusMap,
   TransportTextMap,
   getMcpPublicUrl
 } from '@/pages/gateway/mcp/config/mcp-display';
-import type {
-  McpServerPublic,
-  McpState
-} from '@/pages/gateway/mcp/config/types';
+import type { McpServerPublic } from '@/pages/gateway/mcp/config/types';
 import {
   AutoTooltip,
   CopyButton,
-  StatusTag,
+  DropdownButtons,
+  IconFont,
+  config as coreConfig,
+  icons,
+  type StatusType,
   type TableColumnProps
 } from '@gpustack/core-ui';
-import { Link, useIntl, useNavigate } from '@umijs/max';
-import { Button, Flex, Space, Tooltip } from 'antd';
+import { Link, useIntl } from '@umijs/max';
+import { useMemoizedFn } from 'ahooks';
+import { Tooltip } from 'antd';
 import { createStyles } from 'antd-style';
+import dayjs from 'dayjs';
 import { useMemo } from 'react';
 
 const useStyles = createStyles(({ css }) => ({
+  // Same link treatment as the deployment name link: link colour, underline
+  // on hover, visible focus ring for keyboard users.
   nameLink: css`
     color: var(--ant-color-link);
 
@@ -37,74 +43,130 @@ const useStyles = createStyles(({ css }) => ({
   `
 }));
 
-const useUserMcpColumns = (): TableColumnProps[] => {
+// Same palette as StatusDot, so the bare dot reads like every other status
+// dot in the app; `inactive` has no dot token and reads too dark as a filled
+// dot, so it drops to the lighter quaternary text colour.
+const stateDotColor = (status: string): string => {
+  if (status === 'inactive') {
+    return 'var(--ant-color-text-quaternary)';
+  }
+  const entry = coreConfig.StatusColorMap[status as StatusType];
+  return entry?.dot ?? entry?.text ?? 'var(--ant-color-text-quaternary)';
+};
+
+interface ColumnsHookProps {
+  handleSelect: (val: string, record: McpServerPublic) => void;
+}
+
+const useUserMcpColumns = ({
+  handleSelect
+}: ColumnsHookProps): TableColumnProps[] => {
   const intl = useIntl();
-  const navigate = useNavigate();
   const { styles } = useStyles();
+
+  const onSelectAction = useMemoizedFn(
+    (val: string, record: McpServerPublic) => {
+      handleSelect(val, record);
+    }
+  );
 
   return useMemo(
     () => [
       {
-        title: intl.formatMessage({ id: 'mcp.table.displayName' }),
-        // The API sorts on the underlying name; the cell prefers the display
-        // name and falls back to it.
+        title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: 'name',
         hideable: false,
         sorter: tableSorter(1),
-        span: 4,
-        minWidth: 200,
-        render: (value: string | undefined, record: McpServerPublic) => {
-          const name = record.display_name || value || record.name;
-          return (
-            <AutoTooltip ghost title={name}>
-              <Link
-                className={`${styles.nameLink} font-400`}
-                to={`/models/mcp-servers/detail?id=${record.id}`}
-              >
-                {name}
-              </Link>
-            </AutoTooltip>
-          );
-        }
-      },
-      {
-        title: intl.formatMessage({ id: 'mcp.user.table.description' }),
-        dataIndex: 'description',
-        span: 5,
-        minWidth: 200,
-        render: (value: string | undefined) =>
-          value ? (
-            <AutoTooltip ghost title={value}>
-              {value}
-            </AutoTooltip>
-          ) : (
-            '-'
-          )
-      },
-      {
-        title: intl.formatMessage({ id: 'mcp.detail.path' }),
-        dataIndex: 'path',
-        span: 5,
+        span: 6,
         minWidth: 220,
-        // Copy the origin-qualified URL: that is what gets pasted into a
-        // client. The relative path stays in the cell to keep it compact.
-        render: (value: string | undefined) => {
-          const fullUrl = getMcpPublicUrl(value);
+        // Name, state and slug in one cell, exactly like the management list:
+        // the name links to the detail page, a bare dot carries the state,
+        // and the slug sits underneath as the subtitle.
+        render: (text: string, record: McpServerPublic) => {
+          const state = record.enabled
+            ? (StateStatusMap[record.state] ?? StateStatusMap.pending)
+            : { status: 'inactive', textId: 'common.status.disabled' };
+          const stateText = intl.formatMessage({ id: state.textId });
+          const dotTitle = record.state_message
+            ? `${stateText}: ${record.state_message}`
+            : stateText;
           return (
-            <Flex align="center" gap={4} style={{ minWidth: 0 }}>
-              <Tooltip title={fullUrl ?? value}>
+            <span
+              style={{
+                display: 'inline-block',
+                maxWidth: '100%',
+                lineHeight: 1.2,
+                verticalAlign: 'middle'
+              }}
+            >
+              <span className="flex-center" style={{ gap: 6 }}>
+                <Link
+                  className={`${styles.nameLink} font-400`}
+                  to={`/models/mcp-servers/detail?id=${record.id}`}
+                >
+                  {text}
+                </Link>
+                <Tooltip title={dotTitle}>
+                  <span
+                    aria-label={stateText}
+                    style={{
+                      flexShrink: 0,
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      backgroundColor: stateDotColor(state.status)
+                    }}
+                  />
+                </Tooltip>
+              </span>
+              <AutoTooltip ghost title={record.slug}>
                 <span
+                  className="text-tertiary"
                   style={{
+                    display: 'block',
+                    fontSize: 12,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
                   }}
                 >
-                  {value || '-'}
+                  {record.slug}
                 </span>
-              </Tooltip>
-              {fullUrl && <CopyButton text={fullUrl} />}
-            </Flex>
+              </AutoTooltip>
+            </span>
+          );
+        }
+      },
+      {
+        title: intl.formatMessage({ id: 'mcp.detail.path' }),
+        dataIndex: 'path',
+        span: 6,
+        minWidth: 220,
+        // The public path is what a client actually connects to. Displayed
+        // relative to keep the column compact, but the tooltip and the copy
+        // carry the full origin-qualified URL.
+        render: (value: string) => {
+          const fullUrl = value ? getMcpPublicUrl(value) : undefined;
+          return (
+            <span style={{ display: 'inline-block', maxWidth: '100%' }}>
+              <span
+                className="flex-center"
+                style={{ gap: 4, maxWidth: '100%' }}
+              >
+                <Tooltip title={fullUrl ?? value}>
+                  <span
+                    style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {value || '-'}
+                  </span>
+                </Tooltip>
+                {value && fullUrl && <CopyButton text={fullUrl} />}
+              </span>
+            </span>
           );
         }
       },
@@ -119,58 +181,53 @@ const useUserMcpColumns = (): TableColumnProps[] => {
             : '-'
       },
       {
-        title: intl.formatMessage({ id: 'common.table.status' }),
-        dataIndex: 'state',
-        span: 2,
-        minWidth: 110,
-        render: (value: McpState, record: McpServerPublic) => {
-          const state = record.enabled
-            ? (StateStatusMap[value] ?? StateStatusMap.pending)
-            : { status: 'inactive' as const, textId: 'common.status.disabled' };
-          return (
-            <StatusTag
-              statusValue={{
-                status: state.status,
-                text: intl.formatMessage({ id: state.textId }),
-                message: record.state_message
-              }}
-            />
-          );
-        }
+        title: intl.formatMessage({ id: 'mcp.table.accessPolicy' }),
+        dataIndex: 'access_policy',
+        span: 3,
+        minWidth: 120,
+        render: (value?: string) =>
+          value
+            ? intl.formatMessage({ id: MemberPolicyTextMap[value] ?? value })
+            : '-'
+      },
+      {
+        title: intl.formatMessage({ id: 'common.table.createTime' }),
+        dataIndex: 'created_at',
+        sorter: tableSorter(6),
+        width: 180,
+        render: (value: string) => (
+          <AutoTooltip ghost minWidth={20}>
+            {dayjs(value).format('YYYY-MM-DD HH:mm:ss')}
+          </AutoTooltip>
+        )
       },
       {
         title: intl.formatMessage({ id: 'common.table.operation' }),
         dataIndex: 'operations',
         hideable: false,
         resizable: false,
-        width: 260,
+        width: 130,
         render: (value: string, record: McpServerPublic) => (
-          <Space size={0} wrap>
-            <Button
-              type="link"
-              size="small"
-              onClick={() =>
-                navigate(`/models/mcp-servers/detail?id=${record.id}`)
+          <DropdownButtons
+            items={[
+              {
+                // DropdownButtons formats a bare label as a message id.
+                label: 'mcp.user.button.viewTools',
+                key: 'viewTools',
+                icon: icons.DetailInfo
+              },
+              {
+                label: 'mcp.user.button.clientConfig',
+                key: 'clientConfig',
+                icon: <IconFont type="icon-code" />
               }
-            >
-              {intl.formatMessage({ id: 'mcp.user.button.viewTools' })}
-            </Button>
-            <Button
-              type="link"
-              size="small"
-              onClick={() =>
-                navigate(
-                  `/models/mcp-servers/detail?id=${record.id}&tab=client-config`
-                )
-              }
-            >
-              {intl.formatMessage({ id: 'mcp.user.button.clientConfig' })}
-            </Button>
-          </Space>
+            ]}
+            onSelect={(val: string) => onSelectAction(val, record)}
+          />
         )
       }
     ],
-    [intl, navigate, styles.nameLink]
+    [intl, onSelectAction, styles.nameLink]
   );
 };
 

@@ -68,5 +68,17 @@ export default {
   'mcp.detail.clientConfig.createApiKey':
     'Henüz API anahtarınız yok mu? Oluşturun',
   'mcp.detail.clientConfig.failed': 'İstemci yapılandırması yüklenemedi.',
-  'mcp.detail.notFound': 'MCP sunucusu bulunamadı'
+  'mcp.detail.notFound': 'MCP sunucusu bulunamadı',
+  'mcp.user.policy.public': 'Herkese açık',
+  'mcp.user.policy.authed': 'Giriş yapmış kullanıcılar',
+  'mcp.user.policy.allowedPrincipals': 'Yetkilendirilmiş',
+  'mcp.clientConfig.modal.title': 'İstemci Yapılandırması',
+  'mcp.clientConfig.modal.info':
+    'Aşağıdaki yapılandırmayı MCP istemcinize ekleyin ve yer tutucuyu kendi GPUStack API anahtarınızla değiştirin.',
+  'mcp.clientConfig.modal.publicInfo':
+    'Bu MCP sunucusu herkese açıktır ve API anahtarı gerektirmez.',
+  'mcp.clientConfig.modal.upstreamNote':
+    'Yukarı akış kimlik bilgileri ağ geçidi tarafından eklenir ve burada gösterilmez.',
+  'mcp.clientConfig.modal.curl': 'cURL',
+  'mcp.tools.drawer.title': 'Araçları Görüntüle'
 };

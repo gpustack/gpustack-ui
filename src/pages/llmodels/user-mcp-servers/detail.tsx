@@ -2,17 +2,18 @@ import {
   AlertBlockInfo,
   CardWrapper,
   CopyButton,
+  IconFont,
   StatusTag
 } from '@gpustack/core-ui';
 import { Link, useIntl, useSearchParams } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import type { DescriptionsProps } from 'antd';
-import { Descriptions, Flex, Result, Spin, Tabs } from 'antd';
+import { Button, Descriptions, Flex, Result, Spin } from 'antd';
 import { useEffect, useState } from 'react';
-import { HeaderLeft } from '../../_components/page-box';
+import { HeaderLeft, HeaderRight } from '../../_components/page-box';
 import PageBreadcrumb from '../../_components/page-breadcrumb';
 import { queryMyMcpServerDetail } from '../../gateway/mcp/apis';
-import McpClientConfigSection from '../../gateway/mcp/components/mcp-client-config-section';
+import McpClientConfigModal from '../../gateway/mcp/components/mcp-client-config-modal';
 import McpToolsSection from '../../gateway/mcp/components/mcp-tools-section';
 import {
   StateStatusMap,
@@ -21,18 +22,15 @@ import {
 } from '../../gateway/mcp/config/mcp-display';
 import type { McpServerPublic } from '../../gateway/mcp/config/types';
 
-type DetailTab = 'tools' | 'client-config';
-
 const UserMcpServerDetail: React.FC = () => {
   const intl = useIntl();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const rawId = searchParams.get('id') || '';
   const validId = /^[1-9][0-9]*$/.test(rawId);
   const id = validId ? Number(rawId) : 0;
-  const tab: DetailTab =
-    searchParams.get('tab') === 'client-config' ? 'client-config' : 'tools';
   const [detail, setDetail] = useState<McpServerPublic | null>(null);
   const [failed, setFailed] = useState(false);
+  const [clientConfigOpen, setClientConfigOpen] = useState(false);
 
   const loadDetail = useMemoizedFn(async () => {
     if (!id) {
@@ -51,16 +49,6 @@ const UserMcpServerDetail: React.FC = () => {
   useEffect(() => {
     loadDetail();
   }, [id]);
-
-  const handleTabChange = (next: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (next === 'client-config') {
-      params.set('tab', next);
-    } else {
-      params.delete('tab');
-    }
-    setSearchParams(params, { replace: true });
-  };
 
   const displayName = detail?.display_name || detail?.name || '';
   const publicUrl = getMcpPublicUrl(detail?.path);
@@ -156,6 +144,14 @@ const UserMcpServerDetail: React.FC = () => {
       <HeaderLeft>
         <PageBreadcrumb items={breadcrumbItems} />
       </HeaderLeft>
+      <HeaderRight>
+        <Button
+          icon={<IconFont type="icon-code" />}
+          onClick={() => setClientConfigOpen(true)}
+        >
+          {intl.formatMessage({ id: 'mcp.user.button.clientConfig' })}
+        </Button>
+      </HeaderRight>
       <Spin spinning={!detail}>
         {detail?.state_message && (
           <AlertBlockInfo type="danger" message={detail.state_message} />
@@ -184,33 +180,15 @@ const UserMcpServerDetail: React.FC = () => {
           </div>
         </CardWrapper>
 
-        <Tabs
-          activeKey={tab}
-          onChange={handleTabChange}
-          destroyOnHidden
-          items={[
-            {
-              key: 'tools',
-              label: intl.formatMessage({ id: 'mcp.detail.tools.title' }),
-              children: <McpToolsSection id={id} showTitle={false} />
-            },
-            {
-              key: 'client-config',
-              label: intl.formatMessage({
-                id: 'mcp.detail.clientConfig.title'
-              }),
-              children: (
-                <McpClientConfigSection
-                  id={id}
-                  path={publicUrl}
-                  showApiKeyLink
-                  showTitle={false}
-                />
-              )
-            }
-          ]}
-        />
+        <McpToolsSection id={id} />
       </Spin>
+      <McpClientConfigModal
+        open={clientConfigOpen}
+        id={id}
+        path={publicUrl}
+        accessPolicy={detail?.access_policy}
+        onCancel={() => setClientConfigOpen(false)}
+      />
     </>
   );
 };

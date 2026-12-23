@@ -1,6 +1,7 @@
+import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { createElement, Fragment } from 'react';
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import benchmarkMessages from '../../../../../locales/en-US/benchmark';
 import modelMessages from '../../../../../locales/en-US/models';
@@ -20,7 +21,8 @@ mock.module('@umijs/max', {
 });
 mock.module('antd', {
   namedExports: {
-    Flex: ({ children }: any) => createElement('div', null, children),
+    Flex: ({ children, role, 'aria-label': label }: any) =>
+      createElement('div', { role, 'aria-label': label }, children),
     // Render every cell, one row per member, each cell tagged with its column.
     Table: ({ columns, dataSource }: any) =>
       createElement(
@@ -44,7 +46,12 @@ mock.module('antd', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    AutoTooltip: ({ children }: any) => createElement(Fragment, null, children),
+    AutoTooltip: ({ children, title }: any) =>
+      createElement(
+        'span',
+        { title: typeof title === 'string' ? title : undefined },
+        children
+      ),
     ThemeTag: ({ children }: any) => createElement('i', null, children)
   }
 });
@@ -67,16 +74,20 @@ mock.module(
 const { default: DeploymentMembers } = await import('../deployment-members');
 
 const cell = (row: string, column: string) => {
-  const html = renderToStaticMarkup(createElement(DeploymentMembers));
-  const rowHtml = html.match(
-    new RegExp(`<tr data-row="${row}">(.*?)</tr>`)
-  )?.[1];
-  assert.ok(rowHtml, `row ${row} rendered`);
-  const value = rowHtml.match(
-    new RegExp(`<td data-col="${column}">(.*?)</td>`)
-  )?.[1];
-  assert.ok(value !== undefined, `column ${column} rendered`);
+  const report = JSDOM.fragment(
+    renderToStaticMarkup(createElement(DeploymentMembers))
+  );
+  const value = report.querySelector(
+    `tr[data-row="${row}"] td[data-col="${column}"]`
+  );
+  assert.ok(value, `row ${row}, column ${column} rendered`);
   return value;
+};
+
+const source = (section: Element, label: string) => {
+  const group = section.querySelector(`[role="group"][aria-label="${label}"]`);
+  assert.ok(group, `Launch source ${label} rendered`);
+  return group.textContent || '';
 };
 
 const pdGroup = () => ({
@@ -105,32 +116,49 @@ test('each member shows its own parameters alongside the injected ones', () => {
   members = pdGroup();
 
   const prefill = cell('prefill-0', 'backend_parameters');
-  assert.match(prefill, /User Configured/);
-  assert.match(prefill, /--reasoning-parser=deepseek_r1/);
-  assert.match(prefill, /Auto-injected/);
-  assert.match(prefill, /--kv-transfer-config=\{\}/);
-  assert.ok(
-    prefill.indexOf('--reasoning-parser') < prefill.indexOf('--kv-transfer'),
-    'configured parameters come first'
+  const groups = [...prefill.querySelectorAll('[role="group"]')];
+  assert.deepEqual(
+    groups.map((group) => group.getAttribute('aria-label')),
+    ['User Configured', 'Auto-injected']
   );
+  assert.match(
+    source(prefill, 'User Configured'),
+    /--reasoning-parser=deepseek_r1/
+  );
+  assert.match(source(prefill, 'Auto-injected'), /--kv-transfer-config=\{\}/);
 
-  // A router replaces the inherited parameters, so it lists only what was
-  // injected — without labels, since there is nothing to tell it apart from.
   const router = cell('router-0', 'backend_parameters');
-  assert.match(router, /--port=8000/);
-  assert.doesNotMatch(router, /reasoning-parser|User Configured|Auto-injected/);
+  assert.match(source(router, 'Auto-injected'), /--port=8000/);
+  assert.equal(router.querySelector('[aria-label="User Configured"]'), null);
 });
 
 test('the environment column lists the configured and the injected variables', () => {
   members = pdGroup();
 
   const env = cell('prefill-0', 'env');
-  assert.match(env, /User Configured/);
-  assert.match(env, /TEST=123/);
-  assert.match(env, /Auto-injected/);
-  assert.match(env, /VLLM_NIXL_SIDE_CHANNEL_HOST=10\.0\.0\.5/);
-  assert.match(env, /LMCACHE_RESP_PASSWORD=••••••/);
-  assert.equal(cell('router-0', 'env'), '-');
+  assert.match(source(env, 'User Configured'), /TEST=123/);
+  const injected = source(env, 'Auto-injected');
+  assert.match(injected, /VLLM_NIXL_SIDE_CHANNEL_HOST=10\.0\.0\.5/);
+  assert.match(injected, /LMCACHE_RESP_PASSWORD=••••••/);
+  assert.equal(cell('router-0', 'env').textContent, '-');
+});
+
+test('a member labels injected environment values when it has no configured environment', () => {
+  const group = pdGroup();
+  const longValue = 'network-device-'.repeat(20);
+  members = {
+    ...group,
+    router: {
+      ...group.router,
+      injected_env: { NETWORK_DEVICE_ORDER: longValue }
+    }
+  };
+
+  const env = cell('router-0', 'env');
+  assert.ok(
+    source(env, 'Auto-injected').includes(`NETWORK_DEVICE_ORDER=${longValue}`)
+  );
+  assert.equal(env.querySelector('[aria-label="User Configured"]'), null);
 });
 
 test('reports recorded before injected env existed show the configured env alone', () => {
@@ -139,8 +167,8 @@ test('reports recorded before injected env existed show the configured env alone
   members = group;
 
   const env = cell('prefill-0', 'env');
-  assert.match(env, /TEST=123/);
-  assert.doesNotMatch(env, /User Configured|Auto-injected/);
+  assert.match(env.textContent || '', /TEST=123/);
+  assert.equal(env.querySelector('[role="group"]'), null);
 });
 
 test('a parameter repeated on one command line is listed every time', () => {
@@ -149,5 +177,5 @@ test('a parameter repeated on one command line is listed every time', () => {
   members = group;
 
   const params = cell('prefill-0', 'backend_parameters');
-  assert.equal(params.match(/--enable-lora/g)?.length, 2);
+  assert.equal(params.textContent?.match(/--enable-lora/g)?.length, 2);
 });

@@ -25,7 +25,7 @@ export default function ChartViewToggle({
           flexShrink: 0,
           fontSize: 16,
           color: table
-            ? 'var(--ant-color-primary)'
+            ? 'var(--ant-color-primary-text)'
             : 'var(--ant-color-text-tertiary)'
         }}
       />

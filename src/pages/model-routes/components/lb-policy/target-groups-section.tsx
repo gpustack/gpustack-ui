@@ -848,11 +848,15 @@ const TargetGroupsSection = ({
         width={640}
         onCancel={() => setEditor(null)}
         footer={
-          <Flex justify="end" gap={8}>
-            <Button onClick={() => setEditor(null)}>
+          <Flex justify="end" gap={16}>
+            <Button style={{ minWidth: 88 }} onClick={() => setEditor(null)}>
               {intl.formatMessage({ id: 'common.button.cancel' })}
             </Button>
-            <Button type="primary" onClick={saveEditor}>
+            <Button
+              type="primary"
+              style={{ minWidth: 88 }}
+              onClick={saveEditor}
+            >
               {intl.formatMessage({ id: 'common.button.save' })}
             </Button>
           </Flex>

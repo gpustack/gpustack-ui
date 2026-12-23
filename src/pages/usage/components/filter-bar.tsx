@@ -1,4 +1,5 @@
 import PluginExtraFields from '@/components/plugin-extra-fields';
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import useRangePickerPreset from '@/pages/dashboard/hooks/use-rangepicker-preset';
 import { DownloadOutlined, SyncOutlined } from '@ant-design/icons';
 import {
@@ -263,135 +264,139 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
   };
 
   return (
-    <div className={FilterBarCss.wrapper}>
-      <div className={FilterBarCss.filters}>
-        <DatePicker.RangePicker
-          maxDate={dayjs()}
-          value={rangePickerValue}
-          format={'YYYY-MM-DD'}
-          picker={picker}
-          disabledDate={disabledDate}
-          presets={rangePresets}
-          allowClear={false}
-          style={{ width: 240 }}
-          onChange={onDateChange}
-        />
-        <SimpleSelect
-          allowClear
-          showSearch
-          mode="multiple"
-          maxTagCount={'responsive'}
-          options={routeOptions}
-          placeholder={intl.formatMessage({ id: 'usage.filter.model' })}
-          styles={{
-            wrapper: { flex: 1, maxWidth: 400, minWidth: 200 }
-          }}
-          value={selectedRoutes}
-          optionLabelRender={singleOptionRender}
-          onChange={onRoutesChange}
-        />
-        {canManageUsers && (
-          <>
-            <SimpleSelect
-              allowClear
-              showSearch
-              mode="multiple"
-              maxTagCount={'responsive'}
-              options={userOptions}
-              placeholder={intl.formatMessage({ id: 'usage.filter.user' })}
-              styles={{
-                wrapper: { flex: 1, maxWidth: 240, minWidth: 150 }
-              }}
-              value={selectedUsers}
-              optionLabelRender={userOptionRender}
-              onChange={onUsersChange}
-            />
-            <div
-              style={{
-                maxWidth: 400,
-                flex: 1,
-                minWidth: 200
-              }}
-            >
-              <Cascader
-                showSearch
-                isInFormItems={false}
-                multiple={true}
-                classNames={{
-                  popup: {
-                    root: 'cascader-popup-wrapper gpu-selector'
-                  }
-                }}
-                styles={{
-                  root: {
-                    width: '100%'
-                  },
-                  popup: {
-                    list: {
-                      flex: 1
-                    },
-                    listItem: {
-                      padding: '5px 10px'
-                    }
-                  }
-                }}
-                maxTagCount={1}
-                size="small"
-                placeholder={intl.formatMessage({ id: 'usage.filter.apikey' })}
-                options={apiKeyOptions}
-                showCheckedStrategy="SHOW_CHILD"
-                value={activeApiKeys}
-                optionNode={apiKeyOptionRender}
-                onChange={handleOnApiKeysChange}
-                getPopupContainer={(triggerNode) => triggerNode.parentNode}
-              ></Cascader>
-            </div>
-          </>
-        )}
-        {!canManageUsers && (
+    <ToolbarConfigProvider>
+      <div className={FilterBarCss.wrapper}>
+        <div className={FilterBarCss.filters}>
+          <DatePicker.RangePicker
+            maxDate={dayjs()}
+            value={rangePickerValue}
+            format={'YYYY-MM-DD'}
+            picker={picker}
+            disabledDate={disabledDate}
+            presets={rangePresets}
+            allowClear={false}
+            style={{ width: 240 }}
+            onChange={onDateChange}
+          />
           <SimpleSelect
             allowClear
             showSearch
             mode="multiple"
             maxTagCount={'responsive'}
-            options={apiKeyOptions?.[0]?.children || []}
-            placeholder={intl.formatMessage({ id: 'usage.filter.apikey' })}
+            options={routeOptions}
+            placeholder={intl.formatMessage({ id: 'usage.filter.model' })}
             styles={{
-              wrapper: { flex: 1, maxWidth: 240, minWidth: 100 }
+              wrapper: { flex: 1, maxWidth: 400, minWidth: 200 }
             }}
-            value={selectedApiKeys}
-            optionRender={singleOptionRender}
-            onChange={onApiKeysChange}
+            value={selectedRoutes}
+            optionLabelRender={singleOptionRender}
+            onChange={onRoutesChange}
           />
-        )}
-        {/* Enterprise-only Organization / User Group filters (platform-wide
+          {canManageUsers && (
+            <>
+              <SimpleSelect
+                allowClear
+                showSearch
+                mode="multiple"
+                maxTagCount={'responsive'}
+                options={userOptions}
+                placeholder={intl.formatMessage({ id: 'usage.filter.user' })}
+                styles={{
+                  wrapper: { flex: 1, maxWidth: 240, minWidth: 150 }
+                }}
+                value={selectedUsers}
+                optionLabelRender={userOptionRender}
+                onChange={onUsersChange}
+              />
+              <div
+                style={{
+                  maxWidth: 400,
+                  flex: 1,
+                  minWidth: 200
+                }}
+              >
+                <Cascader
+                  showSearch
+                  isInFormItems={false}
+                  multiple={true}
+                  classNames={{
+                    popup: {
+                      root: 'cascader-popup-wrapper gpu-selector'
+                    }
+                  }}
+                  styles={{
+                    root: {
+                      width: '100%'
+                    },
+                    popup: {
+                      list: {
+                        flex: 1
+                      },
+                      listItem: {
+                        padding: '5px 10px'
+                      }
+                    }
+                  }}
+                  maxTagCount={1}
+                  size="small"
+                  placeholder={intl.formatMessage({
+                    id: 'usage.filter.apikey'
+                  })}
+                  options={apiKeyOptions}
+                  showCheckedStrategy="SHOW_CHILD"
+                  value={activeApiKeys}
+                  optionNode={apiKeyOptionRender}
+                  onChange={handleOnApiKeysChange}
+                  getPopupContainer={(triggerNode) => triggerNode.parentNode}
+                ></Cascader>
+              </div>
+            </>
+          )}
+          {!canManageUsers && (
+            <SimpleSelect
+              allowClear
+              showSearch
+              mode="multiple"
+              maxTagCount={'responsive'}
+              options={apiKeyOptions?.[0]?.children || []}
+              placeholder={intl.formatMessage({ id: 'usage.filter.apikey' })}
+              styles={{
+                wrapper: { flex: 1, maxWidth: 240, minWidth: 100 }
+              }}
+              value={selectedApiKeys}
+              optionRender={singleOptionRender}
+              onChange={onApiKeysChange}
+            />
+          )}
+          {/* Enterprise-only Organization / User Group filters (platform-wide
             "All" view). Renders nothing when no plugin is registered or the
             backend returned no options. */}
-        <PluginExtraFields
-          name="UsageFilterBar"
-          context={{
-            organizationOptions: organizationOptions || [],
-            userGroupOptions: userGroupOptions || [],
-            selectedOrganizations: selectedOrganizations || [],
-            selectedUserGroups: selectedUserGroups || [],
-            onOrganizationsChange,
-            onUserGroupsChange,
-            optionLabelRender: singleOptionRender
-          }}
-        />
-        <Button
-          type="text"
-          style={{ color: 'var(--ant-color-text-tertiary)' }}
-          onClick={handleSearch}
-          icon={<SyncOutlined></SyncOutlined>}
-        ></Button>
+          <PluginExtraFields
+            name="UsageFilterBar"
+            context={{
+              organizationOptions: organizationOptions || [],
+              userGroupOptions: userGroupOptions || [],
+              selectedOrganizations: selectedOrganizations || [],
+              selectedUserGroups: selectedUserGroups || [],
+              onOrganizationsChange,
+              onUserGroupsChange,
+              optionLabelRender: singleOptionRender
+            }}
+          />
+          <Button
+            type="text"
+            style={{ color: 'var(--ant-color-text-tertiary)' }}
+            onClick={handleSearch}
+            icon={<SyncOutlined></SyncOutlined>}
+          ></Button>
+        </div>
+        {pageType === 'page' && (
+          <Dropdown menu={{ items: exportMenuItems }}>
+            <Button icon={<DownloadOutlined />} loading={exportingTable} />
+          </Dropdown>
+        )}
       </div>
-      {pageType === 'page' && (
-        <Dropdown menu={{ items: exportMenuItems }}>
-          <Button icon={<DownloadOutlined />} loading={exportingTable} />
-        </Dropdown>
-      )}
-    </div>
+    </ToolbarConfigProvider>
   );
 };
 

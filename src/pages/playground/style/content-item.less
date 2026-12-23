@@ -1,41 +1,102 @@
 .content-item {
-  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 8px;
   position: relative;
 
-  &-role {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    font-weight: var(--font-weight-semibold);
-    margin-bottom: 8px;
-    height: 24px;
-    position: sticky;
-    top: 0;
-    z-index: 100;
+  &.content-item-user {
+    &.content-item-editing .message-content-input {
+      width: 100%;
+    }
+  }
+
+  &.content-item-assistant {
+    margin-bottom: 16px;
+
+    .message-content-input,
+    .content-item-content {
+      width: 100%;
+    }
   }
 
   .content-item-title {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 101;
+    margin-bottom: 6px;
   }
 
   .role {
-    position: relative;
-    padding: 0 4px;
-    border-radius: var(--border-radius-mini);
-    color: var(--ant-color-text-tertiary);
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-medium);
+    line-height: 20px;
+    color: var(--ant-color-text-secondary);
+  }
+
+  .user-bubble {
+    width: fit-content;
+    max-width: 100%;
+    border-radius: var(--border-radius-container);
+    background-color: var(--ant-color-fill-tertiary);
+    color: var(--ant-color-text);
+    overflow: hidden;
+    transition: background-color var(--ant-motion-duration-fast)
+      var(--ant-motion-ease-out);
+
+    &.user-bubble-editable {
+      cursor: text;
+
+      &:hover {
+        background-color: var(--ant-color-fill-secondary);
+      }
+    }
+
+    &.has-img {
+      border: 1px solid var(--ant-color-border-secondary);
+    }
+
+    .user-bubble-text {
+      padding: 10px 14px;
+      font-size: var(--font-size-base);
+      line-height: 22px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  }
+
+  .assistant-markdown {
+    width: 100%;
+    line-height: 22px;
+  }
+
+  .content-item-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 24px;
+    margin-top: 4px;
   }
 
   .actions {
-    display: none;
-    border: 1px solid var(--ant-color-border);
-    border-radius: var(--border-radius-base);
-    background-color: var(--color-white-1);
+    display: flex;
+    align-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--ant-motion-duration-fast)
+      var(--ant-motion-ease-out);
+
+    .ant-btn {
+      color: var(--ant-color-text-tertiary);
+
+      &:hover {
+        color: var(--ant-color-text);
+      }
+    }
 
     &.has-url-input {
-      display: flex;
+      opacity: 1;
+      pointer-events: auto;
       margin-left: 8px;
     }
   }
@@ -46,51 +107,53 @@
     justify-content: flex-start;
   }
 
-  .actions .mrkd-switch {
-    border-radius: 12px;
-
-    .ant-segmented-thumb,
-    .ant-segmented-item-selected,
-    .ant-segmented-item,
-    .ant-segmented-item::after {
-      border-radius: 10px;
-      overflow: hidden;
-    }
+  .save-actions {
+    margin-top: 4px;
   }
 
-  &:hover {
+  &:hover,
+  &:focus-within {
     .actions {
-      display: flex;
+      opacity: 1;
+      pointer-events: auto;
     }
   }
 
   &-content {
     word-break: break-word;
-    min-height: 38px;
-    border-radius: var(--border-radius-mini);
-    background-color: var(--ant-color-fill-tertiary);
+    min-height: 36px;
+    border-radius: var(--border-radius-container);
+    background-color: transparent;
 
     .text {
-      padding: 8px 14px;
-      line-height: 20px;
+      padding: 4px 0;
+      line-height: 22px;
+      white-space: pre-wrap;
     }
 
     &.has-img {
-      border: 1px solid var(--ant-color-fill-secondary);
-      background: none;
+      border: 1px solid var(--ant-color-border-secondary);
+      padding: 8px;
     }
   }
 
   .message-content-input {
-    flex: 1;
+    width: 100%;
+
+    .message-edit-textarea {
+      border-radius: var(--border-radius-container);
+      padding: 10px 14px;
+      line-height: 22px;
+    }
 
     &.has-img {
-      border: 1px solid var(--ant-color-fill-secondary);
-      border-radius: var(--border-radius-base);
+      border: 1px solid var(--ant-color-border);
+      border-radius: var(--border-radius-container);
       overflow: hidden;
 
       .ant-input {
-        border-radius: 0 0 var(--border-radius-base) var(--border-radius-base);
+        border-radius: 0 0 var(--border-radius-container)
+          var(--border-radius-container);
         border-color: transparent;
         background-color: transparent;
       }

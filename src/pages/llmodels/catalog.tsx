@@ -275,7 +275,7 @@ const Catalog: React.FC = () => {
             // have built it (`buttonText` / `buttonIcon` / `handleClickPrimary`)
             // have no effect and are not passed.
             right={
-              <Space size={16}>
+              <Space size={12}>
                 {showSourceEntry && (
                   <CatalogSourceEntry
                     onSaved={handleSearch}

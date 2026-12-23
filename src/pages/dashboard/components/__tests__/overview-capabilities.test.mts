@@ -108,6 +108,7 @@ mock.module('@gpustack/core-ui/charts', {
 });
 mock.module('antd', {
   namedExports: {
+    ConfigProvider: container,
     Flex: container,
     Row: container,
     Col: ({ children, xl, xs }: any) =>

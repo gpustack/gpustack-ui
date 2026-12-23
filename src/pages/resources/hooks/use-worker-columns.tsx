@@ -501,16 +501,20 @@ const useWorkerColumns = ({
         )
       },
       ...pluginRendered,
-      {
-        title: intl.formatMessage({ id: 'clusters.title' }),
-        dataIndex: 'cluster_id',
-        minWidth: 120,
-        render: (id: number) => (
-          <AutoTooltip ghost maxWidth={240}>
-            {_.get(clusterData.data, id, '')}
-          </AutoTooltip>
-        )
-      },
+      ...(source === 'clusterDetail'
+        ? []
+        : [
+            {
+              title: intl.formatMessage({ id: 'clusters.title' }),
+              dataIndex: 'cluster_id',
+              minWidth: 120,
+              render: (id: number) => (
+                <AutoTooltip ghost maxWidth={240}>
+                  {_.get(clusterData.data, id, '')}
+                </AutoTooltip>
+              )
+            }
+          ]),
       {
         title: intl.formatMessage({ id: 'common.table.status' }),
         dataIndex: 'state',

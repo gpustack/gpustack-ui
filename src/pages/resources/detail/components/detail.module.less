@@ -15,6 +15,7 @@
 .meta {
   color: var(--ant-color-text-tertiary);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .stat {
   height: 100%;
@@ -67,12 +68,6 @@
   font-size: 14px;
   font-weight: 500;
 }
-.info {
-  min-width: 0;
-  padding: var(--ant-padding-lg);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: var(--ant-border-radius-lg);
-}
 .ellipsis {
   min-width: 0;
   max-width: 100%;
@@ -100,7 +95,7 @@
   width: 100%;
 }
 .embeddedToolbar {
-  padding: var(--ant-padding-sm) var(--ant-padding);
+  padding: var(--ant-padding-xs) var(--ant-padding-sm);
 }
 .refreshGroup {
   height: var(--ant-control-height);
@@ -120,21 +115,6 @@
   height: 100%;
   border-radius: 0;
   border-inline-start: 1px solid var(--ant-color-border);
-}
-.nav {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  padding-block: var(--ant-padding-xs);
-  background: var(--ant-color-bg-container);
-  border-bottom: 1px solid var(--ant-color-split);
-}
-.jumps {
-  min-width: 0;
-  overflow-x: auto;
-}
-.jumps > * {
-  flex-shrink: 0;
 }
 .section {
   scroll-margin-top: calc(

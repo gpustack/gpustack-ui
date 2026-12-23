@@ -5,7 +5,7 @@
   flex-direction: column;
   justify-content: space-between;
   width: 100%;
-  padding-inline: 16px 16px;
+  padding-inline: var(--layout-content-inlinepadding);
   padding-bottom: 10px;
   border-top: 1px solid var(--ant-color-split);
   transition: all 0.2s ease;
@@ -78,6 +78,74 @@
         border: 1px solid var(--ant-color-border);
         border-radius: 3px;
         padding: 0 2px;
+      }
+    }
+  }
+
+  &.messageInput-card {
+    padding: 8px var(--layout-content-inlinepadding) 16px;
+    border-top: none;
+
+    .message-input-card {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: var(--border-radius-container);
+      border: 1px solid var(--ant-color-border);
+      background-color: var(--ant-color-bg-container);
+      box-shadow: var(--ant-box-shadow-tertiary);
+      transition:
+        border-color var(--ant-motion-duration-mid)
+          var(--ant-motion-ease-in-out),
+        box-shadow var(--ant-motion-duration-mid) var(--ant-motion-ease-in-out);
+
+      &:hover {
+        border-color: var(--ant-color-primary-hover);
+      }
+
+      &.message-input-card-focused {
+        border-color: var(--ant-color-primary);
+        box-shadow: 0 0 0 var(--ant-control-outline-width)
+          var(--ant-control-outline);
+      }
+    }
+
+    .input-box {
+      textarea {
+        padding: 0;
+        font-size: var(--font-size-base);
+        line-height: 22px;
+      }
+
+      .holder {
+        top: 0;
+        inset-inline-start: 0;
+        font-size: var(--font-size-base);
+        line-height: 22px;
+      }
+    }
+
+    .tool-bar {
+      height: 32px;
+
+      .actions {
+        gap: 8px;
+      }
+    }
+  }
+}
+
+html[data-theme='realDark'] {
+  .messageInput.messageInput-card {
+    .message-input-card {
+      background-color: var(--ant-color-fill-quaternary);
+      box-shadow: none;
+
+      &.message-input-card-focused {
+        box-shadow: 0 0 0 var(--ant-control-outline-width)
+          var(--ant-control-outline);
       }
     }
   }

@@ -61,15 +61,20 @@ const useStyles = createStyles(({ css }) => ({
       align-self: flex-start;
       font: inherit;
     }
-    .hero.ant-btn:hover {
+    .hero.ant-btn:not(:disabled):not(.ant-btn-disabled):hover,
+    .hero.ant-btn:not(:disabled):not(.ant-btn-disabled):active {
+      border: 0;
       background: transparent;
+    }
+    .hero.ant-btn:not(:disabled):not(.ant-btn-disabled):hover .v {
+      color: var(--ant-color-primary-text-hover);
     }
     .hero .v {
       font-size: 40px;
       font-weight: 500;
       line-height: 1;
       letter-spacing: -0.02em;
-      color: var(--ant-color-primary);
+      color: var(--ant-color-primary-text);
       font-variant-numeric: tabular-nums;
     }
     .hero .u {
@@ -83,8 +88,9 @@ const useStyles = createStyles(({ css }) => ({
     }
     .col-stats:not(.slo-stats) {
       display: grid;
-      grid-template-columns: repeat(var(--stat-count), minmax(0, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      column-gap: 24px;
+      row-gap: var(--ant-margin);
     }
     &.slo-summary .col-hero {
       min-width: 180px;
@@ -123,8 +129,8 @@ const useStyles = createStyles(({ css }) => ({
       font-size: 12px;
       color: var(--ant-color-text-secondary);
       white-space: normal;
-      margin-bottom: 8px;
-      line-height: 20px;
+      margin-bottom: 4px;
+      line-height: 18px;
     }
     .stat .b {
       display: flex;
@@ -133,15 +139,17 @@ const useStyles = createStyles(({ css }) => ({
       white-space: nowrap;
     }
     .stat .b .n {
-      font-size: 16px;
+      font-size: 18px;
       color: var(--ant-color-text);
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.015em;
-      font-weight: 500;
+      font-weight: 600;
+      line-height: 24px;
     }
     .stat .b .u {
-      font-size: 11px;
-      color: var(--ant-color-text-secondary);
+      font-size: 12px;
+      color: var(--ant-color-text-tertiary);
+      font-family: var(--ant-font-family-code);
     }
     .col-why {
       flex: 0 1 300px;
@@ -155,23 +163,28 @@ const useStyles = createStyles(({ css }) => ({
     }
     .why {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 8px;
-      font-size: 12px;
-      line-height: 1.55;
+      font-size: 13px;
+      line-height: 1.5;
       color: var(--ant-color-text-secondary);
+    }
+    .col-hero .why {
+      margin-top: 4px;
     }
     .why .badge {
       flex: none;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
-      border-radius: 5px;
-      padding: 1px 6px;
+      border-radius: var(--ant-border-radius);
+      padding: 2px 8px;
+      line-height: 18px;
       font-variant-numeric: tabular-nums;
     }
     .why .badge.up {
       color: var(--color-status-success-text);
       background: var(--ant-color-success-bg);
+      border: 1px solid var(--ant-color-success-border);
     }
     .why .badge.flat {
       color: var(--ant-color-text-tertiary);
@@ -180,6 +193,7 @@ const useStyles = createStyles(({ css }) => ({
     .why .badge.warn {
       color: var(--color-status-warning-text);
       background: var(--ant-color-warning-bg);
+      border: 1px solid var(--ant-color-warning-border);
     }
     .why .cost {
       color: var(--color-status-error-text);
@@ -218,7 +232,7 @@ const useStyles = createStyles(({ css }) => ({
     .slo .pill {
       font-size: 11px;
       font-weight: 600;
-      color: var(--ant-color-primary);
+      color: var(--ant-color-primary-text);
       border: 1px solid var(--ant-color-primary-border);
       border-radius: 10px;
       padding: 0 8px;
@@ -463,13 +477,30 @@ const BestPoints: React.FC<BestPointsProps> = ({ points, onSelect }) => {
     <div className="stat" key={s.k}>
       <Flex gap={4} align="center" className="k">
         <span>{s.k}</span>
-        {s.u && <span>({s.u})</span>}
       </Flex>
       <span className="b">
         <span className="n">{s.v}</span>
+        {s.u && s.v !== '-' && <span className="u">{s.u}</span>}
       </span>
     </div>
   ));
+
+  const successCredential =
+    okPct != null ? (
+      <Flex gap={8} align="center" className="why">
+        <span
+          className={okRate! >= SLO_SUCCESS_FLOOR ? 'badge up' : 'badge warn'}
+        >
+          {okPct}%
+        </span>
+        <span>
+          {t('benchmark.detail.reason.requestsSucceeded', {
+            ok: best.ok,
+            total: best.evaluatedTotal
+          })}
+        </span>
+      </Flex>
+    ) : null;
 
   return (
     <Flex
@@ -497,6 +528,7 @@ const BestPoints: React.FC<BestPointsProps> = ({ points, onSelect }) => {
             </Flex>
           </Button>
         </Tooltip>
+        {!hasSlo && successCredential}
       </Flex>
       <Flex
         wrap={hasSlo}
@@ -529,129 +561,111 @@ const BestPoints: React.FC<BestPointsProps> = ({ points, onSelect }) => {
           statisticItems
         )}
       </Flex>
-      <Flex vertical gap={8} className="col-why">
-        {hasSlo && (
-          <>
-            <Flex wrap="wrap" gap={6} className="slo">
-              {configured.slice(0, 2).map((m) => (
+      {hasSlo && (
+        <Flex vertical gap={8} className="col-why">
+          <Flex wrap="wrap" gap={6} className="slo">
+            {configured.slice(0, 2).map((m) => (
+              <span
+                className="pill"
+                key={m.field}
+              >{`${m.label} ≤ ${m.threshold} ms`}</span>
+            ))}
+            {configured.length > 2 && (
+              <Tooltip
+                title={
+                  <Flex vertical gap={4}>
+                    {configured.slice(2).map((m) => (
+                      <span
+                        key={m.field}
+                      >{`${m.label} ≤ ${m.threshold} ms`}</span>
+                    ))}
+                  </Flex>
+                }
+                trigger={['hover', 'focus']}
+              >
                 <span
                   className="pill"
-                  key={m.field}
-                >{`${m.label} ≤ ${m.threshold} ms`}</span>
-              ))}
-              {configured.length > 2 && (
-                <Tooltip
-                  title={
-                    <Flex vertical gap={4}>
-                      {configured.slice(2).map((m) => (
-                        <span
-                          key={m.field}
-                        >{`${m.label} ≤ ${m.threshold} ms`}</span>
-                      ))}
-                    </Flex>
-                  }
-                  trigger={['hover', 'focus']}
+                  tabIndex={0}
+                  aria-label={t('benchmark.detail.slo.moreTargets', {
+                    count: configured.length - 2
+                  })}
                 >
-                  <span
-                    className="pill"
-                    tabIndex={0}
-                    aria-label={t('benchmark.detail.slo.moreTargets', {
-                      count: configured.length - 2
-                    })}
-                  >
-                    +{configured.length - 2}
-                  </span>
-                </Tooltip>
-              )}
-            </Flex>
-          </>
-        )}
-        {okPct != null && (
-          <Flex gap={8} className="why">
-            <span
-              className={
-                okRate! >= SLO_SUCCESS_FLOOR ? 'badge up' : 'badge warn'
-              }
-            >
-              {okPct}%
-            </span>
-            <span>
-              {t('benchmark.detail.reason.requestsSucceeded', {
-                ok: best.ok,
-                total: best.evaluatedTotal
-              })}
-            </span>
-          </Flex>
-        )}
-        {showBoundaryDetail && (
-          <Flex vertical gap={4} className="why slo-boundary" role="note">
-            {boundary.point ? (
-              <>
-                <Flex
-                  align="center"
-                  justify="space-between"
-                  gap={12}
-                  className="boundary-heading"
-                >
-                  <strong>{t('benchmark.detail.slo.boundary')}</strong>
-                  <span className="boundary-load">
-                    {t('benchmark.detail.slo.firstBreachLoad')}{' '}
-                    <Button
-                      type="link"
-                      style={{ padding: 0, height: 'auto' }}
-                      onClick={() => onSelect(boundary.point!)}
-                    >
-                      {fmtLoad(boundary.point.load)}
-                    </Button>{' '}
-                    {loadUnit}
-                  </span>
-                </Flex>
-                {failed.slice(0, 2).map((m) => (
-                  <Flex
-                    gap={8}
-                    align="baseline"
-                    className="failure-line"
-                    key={m.field}
-                  >
-                    <span>{m.label}</span>
-                    <span className="cost">{failureValue(m)}</span>
-                  </Flex>
-                ))}
-                {failed.length > 2 && (
-                  <Tooltip
-                    title={failed.slice(2).map(failureText).join('; ')}
-                    trigger={['hover', 'focus']}
-                  >
-                    <span tabIndex={0}>
-                      {t('benchmark.detail.slo.moreFailures', {
-                        count: failed.length - 2
-                      })}
-                    </span>
-                  </Tooltip>
-                )}
-                {boundary.successFailed && (
-                  <span className="cost">
-                    {successComparison
-                      ? t('benchmark.detail.slo.successBelow', {
-                          actual: successComparison.actual,
-                          threshold: successComparison.threshold
-                        })
-                      : t('benchmark.detail.slo.measurementUnavailable')}
-                  </span>
-                )}
-              </>
-            ) : (
-              <span>
-                {t(
-                  points.every((p) => p.sloPass === true)
-                    ? 'benchmark.detail.slo.allMeasuredPassed'
-                    : 'benchmark.detail.slo.noHigherBreach'
-                )}
-              </span>
+                  +{configured.length - 2}
+                </span>
+              </Tooltip>
             )}
           </Flex>
-        )}
-      </Flex>
+          {successCredential}
+          {showBoundaryDetail && (
+            <Flex vertical gap={4} className="why slo-boundary" role="note">
+              {boundary.point ? (
+                <>
+                  <Flex
+                    align="center"
+                    justify="space-between"
+                    gap={12}
+                    className="boundary-heading"
+                  >
+                    <strong>{t('benchmark.detail.slo.boundary')}</strong>
+                    <span className="boundary-load">
+                      {t('benchmark.detail.slo.firstBreachLoad')}{' '}
+                      <Button
+                        type="link"
+                        style={{ padding: 0, height: 'auto' }}
+                        onClick={() => onSelect(boundary.point!)}
+                      >
+                        {fmtLoad(boundary.point.load)}
+                      </Button>{' '}
+                      {loadUnit}
+                    </span>
+                  </Flex>
+                  {failed.slice(0, 2).map((m) => (
+                    <Flex
+                      gap={8}
+                      align="baseline"
+                      className="failure-line"
+                      key={m.field}
+                    >
+                      <span>{m.label}</span>
+                      <span className="cost">{failureValue(m)}</span>
+                    </Flex>
+                  ))}
+                  {failed.length > 2 && (
+                    <Tooltip
+                      title={failed.slice(2).map(failureText).join('; ')}
+                      trigger={['hover', 'focus']}
+                    >
+                      <span tabIndex={0}>
+                        {t('benchmark.detail.slo.moreFailures', {
+                          count: failed.length - 2
+                        })}
+                      </span>
+                    </Tooltip>
+                  )}
+                  {boundary.successFailed && (
+                    <span className="cost">
+                      {successComparison
+                        ? t('benchmark.detail.slo.successBelow', {
+                            actual: successComparison.actual,
+                            threshold: successComparison.threshold
+                          })
+                        : t('benchmark.detail.slo.measurementUnavailable')}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>
+                  {t(
+                    points.every((p) => p.sloPass === true)
+                      ? 'benchmark.detail.slo.allMeasuredPassed'
+                      : 'benchmark.detail.slo.noHigherBreach'
+                  )}
+                </span>
+              )}
+            </Flex>
+          )}
+        </Flex>
+      )}
     </Flex>
   );
 };

@@ -28,14 +28,6 @@ const useStyles = createStyles(({ css }) => ({
     .ant-alert-with-description .ant-alert-title {
       font-size: var(--ant-font-size);
     }
-
-    html[data-theme='realDark'] & {
-      --benchmark-summary-section-border: color-mix(
-        in srgb,
-        var(--ant-color-border),
-        var(--ant-color-text) 8%
-      );
-    }
   `
 }));
 
@@ -43,7 +35,11 @@ const Summary: React.FC = () => {
   const { styles } = useStyles();
   const intl = useIntl();
   const { id, detailData, refreshToken } = useDetailContext();
-  const [results, setResults] = useState<BenchmarkResultItem[]>([]);
+  const [resultsState, setResultsState] = useState<{
+    id: number;
+    items: BenchmarkResultItem[];
+  }>({ id: 0, items: [] });
+  const results = resultsState.id === id ? resultsState.items : [];
   const monitoringRef = useRef<StageMonitoringHandle>(null);
 
   // Re-pull whenever the watch stream signals a row change (refreshToken): while
@@ -61,13 +57,13 @@ const Summary: React.FC = () => {
     queryBenchmarkResults(id)
       .then((data) => {
         if (!cancelled) {
-          setResults(data || []);
+          setResultsState({ id, items: data || [] });
           monitoringRef.current?.restoreResults(data || []);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setResults([]);
+          setResultsState({ id, items: [] });
         }
       });
     return () => {

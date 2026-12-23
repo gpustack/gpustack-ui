@@ -18,9 +18,9 @@ const baseRoutes = [
   },
   {
     name: 'playground',
-    icon: 'icon-experiment',
-    selectedIcon: 'icon-experiment-filled',
-    defaultIcon: 'icon-experiment',
+    icon: 'icon-chat',
+    selectedIcon: 'icon-chat-filled',
+    defaultIcon: 'icon-chat',
     path: '/playground',
     key: 'playground',
     routes: [
@@ -182,6 +182,9 @@ const baseRoutes = [
     name: 'models',
     path: '/models',
     key: 'models',
+    icon: 'icon-models',
+    selectedIcon: 'icon-models-filled',
+    defaultIcon: 'icon-models',
     routes: [
       {
         path: '/models',
@@ -301,6 +304,9 @@ const baseRoutes = [
     name: 'gpuService',
     path: '/gpu-service',
     key: 'gpuService',
+    icon: 'icon-cloud-outlined',
+    selectedIcon: 'icon-cloud-filled',
+    defaultIcon: 'icon-cloud-outlined',
     access: 'canSeeGpuService',
     routes: [
       {
@@ -374,6 +380,9 @@ const baseRoutes = [
     name: 'resources',
     path: '/resources',
     key: 'resources',
+    icon: 'icon-cluster-outline',
+    selectedIcon: 'icon-cluster-filled',
+    defaultIcon: 'icon-cluster-outline',
     access: 'canSeeOrgAdmin',
     routes: [
       {
@@ -489,6 +498,9 @@ const baseRoutes = [
     name: 'accessControl',
     path: '/access-control',
     key: 'accessControl',
+    icon: 'icon-shield',
+    selectedIcon: 'icon-shield-filled',
+    defaultIcon: 'icon-shield',
     routes: [
       {
         path: '/access-control',

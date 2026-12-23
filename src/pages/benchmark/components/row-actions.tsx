@@ -111,7 +111,12 @@ const RowActions: React.FC<RowActionsProps> = (props) => {
   return (
     <>
       {contextHolder}
-      <DropdownButtons items={actions} onSelect={onSelect}></DropdownButtons>
+      <DropdownButtons
+        items={actions}
+        size={page === 'detail' ? 'large' : 'middle'}
+        showText={page === 'detail'}
+        onSelect={onSelect}
+      ></DropdownButtons>
     </>
   );
 };

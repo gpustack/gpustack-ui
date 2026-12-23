@@ -109,15 +109,26 @@ const DetailPage = ({
           </div>
         </Flex>
       </HeaderLeft>
-      <Flex vertical gap={20} className={styles.page}>
-        <RequestNotice state={data.detail} />
+      <Flex vertical gap={16} className={styles.page}>
+        <RequestNotice state={data.detail} showLoading={false} />
         {!current ? (
           data.detail.loading ? (
             <Skeleton active />
           ) : (
             <Result
-              status="404"
+              status={
+                (data.detail.error as any)?.response?.status === 403
+                  ? '403'
+                  : '404'
+              }
               title={t('unavailable')}
+              style={{
+                minHeight: 'calc(100vh - 300px)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                alignItems: 'center'
+              }}
               extra={
                 <Button onClick={() => void data.refresh()}>
                   {t('refresh')}
@@ -210,6 +221,16 @@ export default function ResourceDetailPage() {
       initialTab={initialTab}
     />
   ) : (
-    <Result status="404" title={t('unavailable')} />
+    <Result
+      status="404"
+      title={t('unavailable')}
+      style={{
+        minHeight: 'calc(100vh - 300px)',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center'
+      }}
+    />
   );
 }

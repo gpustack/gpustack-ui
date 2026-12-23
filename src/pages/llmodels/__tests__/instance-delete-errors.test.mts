@@ -229,7 +229,8 @@ moduleMock('../config/index.ts', {
     status: {},
     modelSourceMap: {},
     ManualGPUModeMap: {},
-    ScheduleValueMap: {}
+    ScheduleValueMap: {},
+    isPDModel: () => false
   }
 });
 moduleMock('../forms/roles/transform.ts', {

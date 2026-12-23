@@ -17,6 +17,21 @@ mock.module('@umijs/max', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
+    BaseSelect: ({ options, value, onChange }: any) =>
+      createElement(
+        'select',
+        {
+          value,
+          onChange: (event: any) => onChange(Number(event.target.value))
+        },
+        options.map((option: any) =>
+          createElement(
+            'option',
+            { key: option.value, value: option.value },
+            option.label
+          )
+        )
+      ),
     GSDrawer: ({ open, children }: any) =>
       open ? createElement('aside', null, children) : null
   }

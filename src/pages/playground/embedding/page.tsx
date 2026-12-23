@@ -733,7 +733,7 @@ const GroundEmbedding: React.FC<MessageProps> = forwardRef((props, ref) => {
               <div
                 style={{
                   border: '1px solid var(--ant-color-border)',
-                  borderRadius: 'var(--border-radius-base)',
+                  borderRadius: 'var(--border-radius-lg)',
                   width: '100%'
                 }}
                 className="scatter"

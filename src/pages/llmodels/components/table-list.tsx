@@ -40,7 +40,7 @@ import {
   updateModel,
   updateModelLifecycle
 } from '../apis';
-import { modelSourceMap } from '../config';
+import { isPDModel, modelSourceMap } from '../config';
 import {
   ButtonList,
   modalConfig,
@@ -715,12 +715,18 @@ const Models: React.FC<ModelsProps> = ({
     }
   };
 
+  const hasPDModels = useMemo(
+    () => dataSource.some((item) => isPDModel(item)),
+    [dataSource]
+  );
+
   const options = useMemo(() => {
     return {
       handleSelect,
       clusterList,
       sortOrder,
       targetList: targetList,
+      hasPDModels,
       onUpdateRoles: handleUpdateRoles,
       canSaveRecipe
     };
@@ -729,6 +735,7 @@ const Models: React.FC<ModelsProps> = ({
     clusterList,
     sortOrder,
     targetList,
+    hasPDModels,
     handleUpdateRoles,
     canSaveRecipe
   ]);
@@ -808,7 +815,7 @@ const Models: React.FC<ModelsProps> = ({
             ></LeftFilters>
           }
           right={
-            <Space size={16}>
+            <Space size={12}>
               {ActionButton()}
               <DropdownActions
                 menu={{

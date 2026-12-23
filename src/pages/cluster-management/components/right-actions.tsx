@@ -27,7 +27,7 @@ const RightActions: React.FC<RightActionsProps> = ({
   const BeforeAddActions = getGPUStackPlugin()?.clusterDetail?.BeforeAddActions;
 
   return (
-    <Space size={16}>
+    <Space size={12}>
       {ListActions ? <ListActions clusters={clusters} /> : null}
       {MonitorButton}
       {BeforeAddActions ? <BeforeAddActions clusters={clusters} /> : null}

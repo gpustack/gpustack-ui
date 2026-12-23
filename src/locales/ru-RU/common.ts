@@ -60,6 +60,7 @@ export default {
   'common.table.rowNumber': '№',
   'common.table.columnSettings': 'Настройки столбцов',
   'common.table.resizeColumn': 'Изменить ширину столбца',
+  'common.table.total': 'Всего {total}',
   'common.table.creator': 'Создатель',
   'common.table.createTime': 'Создано',
   'common.table.updateTime': 'Обновлено',
@@ -365,5 +366,6 @@ export default {
   'common.source.sync.hint.dirty':
     'Сначала сохраните изменения: сохранение записывает новый URL и загружает его содержимое. «Обновить сейчас» повторно загружает только уже сохранённый URL.',
   'common.source.load.failed':
-    'Не удалось прочитать сохранённую конфигурацию, поэтому сохранять нечего. Закройте окно и откройте его снова.'
+    'Не удалось прочитать сохранённую конфигурацию, поэтому сохранять нечего. Закройте окно и откройте его снова.',
+  'common.menu.search.placeholder': 'Поиск в меню'
 };

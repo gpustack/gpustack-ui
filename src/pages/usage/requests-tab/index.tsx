@@ -40,7 +40,7 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { ConfigProvider, Flex, Tag, Tooltip } from 'antd';
+import { Flex, Tag, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -534,27 +534,23 @@ const RequestsTab: React.FC = () => {
       {/* The gap the other Usage tabs leave between their filter bar and
           their content. */}
       <div style={{ marginTop: 24 }}>
-        <ConfigProvider
-          theme={{ components: { Table: { cellPaddingInline: 8 } } }}
-        >
-          <SealTable
-            tableName={PaginationKey.MyRequests}
-            rowKey={ROW_KEY}
-            columns={columns}
-            dataSource={rows}
-            loading={loading}
-            scroll={{ x: true }}
-            pagination={{
-              size: 'middle',
-              showSizeChanger: true,
-              pageSize: params.perPage,
-              current: params.page,
-              total: data?.pagination?.total ?? 0,
-              hideOnSinglePage: params.perPage === DEFAULT_PER_PAGE,
-              onChange: handlePageChange
-            }}
-          />
-        </ConfigProvider>
+        <SealTable
+          tableName={PaginationKey.MyRequests}
+          rowKey={ROW_KEY}
+          columns={columns}
+          dataSource={rows}
+          loading={loading}
+          scroll={{ x: true }}
+          pagination={{
+            size: 'middle',
+            showSizeChanger: true,
+            pageSize: params.perPage,
+            current: params.page,
+            total: data?.pagination?.total ?? 0,
+            hideOnSinglePage: params.perPage === DEFAULT_PER_PAGE,
+            onChange: handlePageChange
+          }}
+        />
       </div>
     </div>
   );

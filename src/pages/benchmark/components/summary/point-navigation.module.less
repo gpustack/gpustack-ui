@@ -39,7 +39,7 @@
   display: inline-flex;
   align-items: baseline;
   padding: 3px 10px;
-  border: 1px solid var(--ant-color-border-secondary);
+  border: 1px solid transparent;
   border-radius: var(--ant-border-radius);
   background: var(--ant-color-fill-quaternary);
   font-size: var(--font-size-caption);
@@ -61,7 +61,7 @@
   background: var(--ant-color-primary-bg);
 }
 .finding:hover strong {
-  color: var(--ant-color-primary);
+  color: var(--ant-color-primary-text);
 }
 .groups {
   display: grid;
@@ -138,22 +138,16 @@
   border: 0;
   border-radius: 0;
   background: var(--ant-color-bg-container);
-  background-image: linear-gradient(
-    var(--ant-color-fill-quaternary),
-    var(--ant-color-fill-quaternary)
-  );
   color: var(--ant-color-text-secondary);
   text-align: center;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 .card:hover {
-  background: var(--ant-color-primary-bg);
-  background-image: none;
+  background: var(--ant-color-fill-quaternary);
 }
 .card[aria-pressed='true'] {
   background: var(--ant-color-primary-bg);
-  background-image: none;
   box-shadow: inset 0 -2px 0 var(--ant-color-primary);
 }
 .card:focus-visible,
@@ -185,7 +179,7 @@
 }
 .badge[data-kind='capacity'],
 .badge[data-kind='baseline'] {
-  color: var(--ant-color-primary);
+  color: var(--ant-color-primary-text);
   background: var(--ant-color-primary-bg);
 }
 .card[aria-pressed='true'] .badge[data-kind='capacity'],

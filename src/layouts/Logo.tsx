@@ -11,8 +11,8 @@ const LogoIcon: React.FC = () => {
       alt="logo"
       className={
         sidebarLogo === GpustackLogo
-          ? 'sider-brand-logo sider-brand-logo-padded'
-          : 'sider-brand-logo'
+          ? 'sider-brand-logo sider-brand-logo-full sider-brand-logo-padded'
+          : 'sider-brand-logo sider-brand-logo-full'
       }
     />
   );
@@ -21,7 +21,13 @@ const LogoIcon: React.FC = () => {
 const SLogoIcon: React.FC = () => {
   const { miniLogo } = useLogo();
 
-  return <img src={miniLogo} alt="logo" className="sider-brand-logo" />;
+  return (
+    <img
+      src={miniLogo}
+      alt="logo"
+      className="sider-brand-logo sider-brand-logo-mini"
+    />
+  );
 };
 
 export { LogoIcon, SLogoIcon };

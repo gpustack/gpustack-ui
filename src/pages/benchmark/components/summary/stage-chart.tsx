@@ -1,9 +1,15 @@
-import { CHART_COLORS } from '@/config/chart-colors';
 import HelpTooltip from '@/pages/llmodels/detail/components/help-tooltip';
 import { Flex, theme } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useEffect, useRef, useState } from 'react';
 import echarts, { ECharts, EChartsCoreOption } from '../echarts';
+import {
+  STAGE_PALETTE_LIGHT,
+  buildBenchmarkTooltipStyle,
+  getStagePalette,
+  resolveStageColor,
+  type BenchmarkChartTheme
+} from './chart-theme';
 import { StagePoint, isSloCapacityPoint, logDomain } from './metrics';
 import {
   ReportChartData,
@@ -11,34 +17,8 @@ import {
   type ReportDataLabels
 } from './report-chart-data';
 
-// Echarts can't read CSS variables, so the chart palette lives here as hex.
-export const C = {
-  ...CHART_COLORS,
-  gray: '#c8cfd8',
-  // Reference lines (a configured target the measured line is compared against).
-  // C.gray is an axis-pointer / hairline value — at 1.5:1 on white a data line
-  // drawn in it reads as absent, which is exactly how a configured-concurrency
-  // line the client tracked to within a few percent used to disappear.
-  slate: '#94a3b8',
-  // Band fills, and the swatch shown for them in the legend.
-  blueBand: 'rgba(37,99,235,0.13)',
-  blueSwatch: '#c3d4f2',
-  violetBand: 'rgba(124,58,237,0.12)',
-  violetSwatch: '#d5c6f5',
-  redBand: 'rgba(229,72,77,0.12)',
-  redSwatch: '#f5c6c7',
-  // Resting fill of an overloaded row's bar; C.red is its emphasized form.
-  redSoft: '#f0a8aa',
-  overloadArea: 'rgba(229,72,77,0.05)',
-  // Same red, same weight: an SLO breach and an overload are both "past here the
-  // numbers are not an answer". Where they overlap the two tints compound, and
-  // the labels say which is which.
-  sloArea: 'rgba(229,72,77,0.05)',
-  // Text: the stroke greys are unreadable as type (1.6–2.2:1 on white), so
-  // secondary text gets its own value and the right axis its own amber.
-  text: '#8b939e',
-  axis: '#e5e8ec'
-};
+export { getStagePalette };
+export const C = STAGE_PALETTE_LIGHT;
 
 type Getter = (p: StagePoint) => number | null;
 
@@ -121,10 +101,11 @@ export interface ChartSpec {
 
 const useStyles = createStyles(({ css }) => ({
   card: css`
+    height: 100%;
     background: var(--ant-color-bg-container);
-    border: 1px solid var(--ant-color-border-secondary);
+    border: 1px solid var(--ant-color-border);
     border-radius: var(--ant-border-radius-lg);
-    padding: var(--ant-padding);
+    padding: var(--ant-padding) 20px;
     .head .meta {
       flex: 1;
       min-width: 0;
@@ -140,7 +121,9 @@ const useStyles = createStyles(({ css }) => ({
     }
     .legend {
       max-width: 100%;
+      margin-top: var(--ant-margin-xs);
       padding-top: var(--ant-padding-xs);
+      border-top: 1px solid var(--ant-color-border-secondary);
     }
     .legend .li {
       display: inline-flex;
@@ -172,12 +155,16 @@ export const tooltipRows = (
   const items = rows
     .map(
       (r) =>
-        `<div style="display:flex;align-items:center;gap:6px;margin-top:3px">` +
+        `<div style="display:flex;align-items:center;gap:6px;margin-top:4px">` +
         `<span style="width:7px;height:7px;border-radius:50%;background:${r.color};flex:none"></span>` +
-        `<span>${r.label}</span></div>`
+        `<span style="font-variant-numeric:tabular-nums">${r.label}</span></div>`
     )
     .join('');
-  return `<div style="font-size:12px"><div style="opacity:.7">${header}</div>${items}</div>`;
+  return (
+    `<div style="font-size:12px;min-width:150px">` +
+    `<div style="color:var(--ant-color-text-secondary);font-weight:500;padding-bottom:5px;margin-bottom:5px;border-bottom:1px solid var(--ant-color-border-secondary)">${header}</div>` +
+    `${items}</div>`
+  );
 };
 
 interface Props {
@@ -201,6 +188,8 @@ interface Props {
   height?: number;
 }
 
+export { buildBenchmarkTooltipStyle, type BenchmarkChartTheme };
+
 export const buildStageChartOption = (
   {
     spec,
@@ -211,8 +200,13 @@ export const buildStageChartOption = (
     selectedId
   }: Props,
   splitLineColor: string,
-  axisLineColor = C.axis
+  axisLineColor = C.axis,
+  chartTheme?: BenchmarkChartTheme
 ): EChartsCoreOption => {
+  const darkMode = Boolean(chartTheme?.darkMode);
+  const palette = getStagePalette(darkMode);
+  const textColor = chartTheme?.textColor ?? palette.text;
+  const amberLabelColor = palette.amber;
   const isValueX = !!spec.x;
   const num = (v: number | null) => (v == null ? null : v);
 
@@ -247,7 +241,7 @@ export const buildStageChartOption = (
       stack: `band${bi}`,
       symbol: 'none' as const,
       lineStyle: { opacity: 0 },
-      areaStyle: { color: b.fill },
+      areaStyle: { color: resolveStageColor(b.fill, darkMode) },
       silent: true,
       data: xy(
         hi.map((v, i) => (v == null || lo[i] == null ? null : v - lo[i]!))
@@ -281,7 +275,7 @@ export const buildStageChartOption = (
           silent: true,
           symbol: 'none' as const,
           lineStyle: {
-            color: '#f5a623',
+            color: palette.amber,
             type: 'dashed' as const,
             width: 1.5
           },
@@ -289,7 +283,7 @@ export const buildStageChartOption = (
             show: true,
             position: 'end' as const,
             formatter: `★ ${markerLabels.primary}${points[bestIdx]?.isPeak ? ` · ${markerLabels.peak}` : ''}`,
-            color: '#b8860b',
+            color: amberLabelColor,
             fontSize: 11,
             fontWeight: 'bold' as const,
             // Anchor away from the edge the guide sits against, exactly as the
@@ -327,7 +321,7 @@ export const buildStageChartOption = (
               silent: true,
               symbol: 'none',
               label: { show: false },
-              lineStyle: { color: C.blue, width: 1.5, type: 'dashed' },
+              lineStyle: { color: palette.blue, width: 1.5, type: 'dashed' },
               data: [
                 {
                   xAxis: isValueX
@@ -349,11 +343,14 @@ export const buildStageChartOption = (
     // the reference entirely and reads as "never drawn".
     z: s.dashed ? 7 : 5,
     lineStyle: {
-      color: s.color,
-      width: 2,
+      color: resolveStageColor(s.color, darkMode),
+      width: 1.5,
       type: s.dashed ? ('dashed' as const) : ('solid' as const)
     },
-    itemStyle: { color: s.color },
+    emphasis: {
+      lineStyle: { width: 1.5 }
+    },
+    itemStyle: { color: resolveStageColor(s.color, darkMode) },
     data: points.map((p, i) => {
       const v = s.value(p);
       const value = isValueX ? [spec.x!.value(p), v] : v;
@@ -381,7 +378,7 @@ export const buildStageChartOption = (
         value,
         symbol: isBest ? 'circle' : 'triangle',
         symbolSize: 8,
-        itemStyle: { color: isBest ? '#f5a623' : C.green },
+        itemStyle: { color: isBest ? palette.amber : palette.green },
         label: {
           show: labelled,
           formatter: [
@@ -390,12 +387,20 @@ export const buildStageChartOption = (
           ]
             .filter(Boolean)
             .join(' · '),
-          color: isBest ? '#b8860b' : C.green,
+          color: isBest ? amberLabelColor : palette.green,
           fontSize: 11,
           fontWeight: 'bold' as const,
-          // Stagger vertically and align away from each other: on a value x-axis
-          // Best and Peak can sit a dozen pixels apart.
-          position: (isBest ? 'top' : 'bottom') as 'top' | 'bottom',
+          backgroundColor: darkMode
+            ? 'rgba(20, 20, 20, 0.85)'
+            : 'rgba(255, 255, 255, 0.9)',
+          borderRadius: 3,
+          padding: [2, 4],
+          // Place peak above the top curve on multi-series charts (e.g.
+          // Throughput split) so the label does not cross lower series lines;
+          // stagger single-series Best/Peak vertically when they sit close.
+          position: (isBest || (!isValueX && spec.series.length > 1)
+            ? 'top'
+            : 'bottom') as 'top' | 'bottom',
           distance: 8,
           align,
           offset: [atRight ? -6 : atLeft ? 6 : 0, 0] as [number, number]
@@ -408,7 +413,7 @@ export const buildStageChartOption = (
     type: spec.log ? 'log' : 'value',
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: C.text, formatter: (v: number) => spec.fmt(v) },
+    axisLabel: { color: textColor, formatter: (v: number) => spec.fmt(v) },
     splitLine: {
       show: true,
       lineStyle: { type: 'dashed', color: splitLineColor }
@@ -443,13 +448,16 @@ export const buildStageChartOption = (
       align: 'right',
       verticalAlign: 'bottom',
       padding: [0, -8, 0, 0],
-      color: C.red,
+      color: palette.red,
       fontSize: 12
     },
     min: 0,
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: C.red, formatter: (v: number) => spec.y2!.fmt(v) },
+    axisLabel: {
+      color: palette.red,
+      formatter: (v: number) => spec.y2!.fmt(v)
+    },
     splitLine: { show: false }
   };
   const residualDrawn = residualSeries.map((s) => ({
@@ -460,8 +468,9 @@ export const buildStageChartOption = (
     // them for the reader's eye.
     z: 2,
     symbol: 'none' as const,
-    lineStyle: { color: s.color, width: 1 },
-    areaStyle: { color: s.fill },
+    lineStyle: { color: resolveStageColor(s.color, darkMode), width: 1 },
+    emphasis: { lineStyle: { width: 1 } },
+    areaStyle: { color: resolveStageColor(s.fill, darkMode) },
     data: points.map((p) => s.value(p))
   }));
 
@@ -470,7 +479,10 @@ export const buildStageChartOption = (
         type: spec.x!.log ? 'log' : 'value',
         name: spec.x!.title ?? spec.x!.name,
         axisTick: { show: false },
-        axisLabel: { color: C.text, formatter: (v: number) => spec.x!.fmt(v) },
+        axisLabel: {
+          color: textColor,
+          formatter: (v: number) => spec.x!.fmt(v)
+        },
         axisLine: { lineStyle: { color: axisLineColor } },
         splitLine: { show: false },
         ...(spec.x!.log
@@ -478,11 +490,11 @@ export const buildStageChartOption = (
           : {})
       }
     : {
-        type: 'category',
+        type: 'category' as const,
         data: points.map((p) => String(p.load)),
         name: loadAxisTitle,
         axisTick: { show: false },
-        axisLabel: { color: C.text },
+        axisLabel: { color: textColor },
         axisLine: { lineStyle: { color: axisLineColor } },
         boundaryGap: false
       };
@@ -502,20 +514,21 @@ export const buildStageChartOption = (
       left: 4 + (spec.yNameOffsetX ?? 0),
       top: 4,
       silent: true,
-      style: { text: spec.yName, fill: C.text, fontSize: 12 }
+      style: { text: spec.yName, fill: textColor, fontSize: 12 }
     },
     xAxis: {
       ...xAxis,
       nameLocation: 'middle',
       nameGap: 34,
-      nameTextStyle: { color: C.text, fontSize: 12 }
+      nameTextStyle: { color: textColor, fontSize: 12 }
     },
     yAxis: yAxis2 ? [yAxis, yAxis2] : yAxis,
     tooltip: {
       trigger: 'axis',
+      ...buildBenchmarkTooltipStyle(chartTheme),
       axisPointer: {
         type: 'line',
-        lineStyle: { color: C.gray, type: 'dashed' }
+        lineStyle: { color: palette.gray, type: 'dashed' }
       },
       // Log scaling is a drawing choice; the readout must be the real value —
       // built from the point itself so band bounds are listed too.
@@ -544,7 +557,7 @@ export const buildStageChartOption = (
           // Moved out of the header rather than dropped: it is still the position
           // on screen, just no longer the label that identifies the point.
           rows.push({
-            color: C.gray,
+            color: palette.gray,
             label: `${spec.x!.name}  ${spec.x!.fmt(spec.x!.value(p) ?? 0)}`
           });
         }
@@ -554,30 +567,35 @@ export const buildStageChartOption = (
           const hi = b.hi(p);
           if (lo == null || hi == null) return;
           rows.push({
-            color: b.swatch,
+            color: resolveStageColor(b.swatch, darkMode),
             label: `${b.name}  ${spec.fmt(lo)} – ${spec.fmt(hi)}`
           });
         });
         spec.series.forEach((s) => {
           const v = s.value(p);
           rows.push({
-            color: s.color,
+            color: resolveStageColor(s.color, darkMode),
             label: `${s.name}  ${v == null ? '-' : spec.fmt(v)}`
           });
         });
         residualSeries.forEach((s) => {
           const v = s.value(p);
           rows.push({
-            color: s.color,
+            color: resolveStageColor(s.color, darkMode),
             label: `${s.name}  ${v == null ? '-' : spec.y2!.fmt(v)}`
           });
         });
-        rows.push(...(spec.tooltipExtra?.(p) ?? []));
+        rows.push(
+          ...(spec.tooltipExtra?.(p) ?? []).map((row) => ({
+            ...row,
+            color: resolveStageColor(row.color, darkMode)
+          }))
+        );
         if (spec.marks && isSloCapacityPoint(p) && markerLabels.primaryHint) {
-          rows.push({ color: C.amber, label: markerLabels.primaryHint });
+          rows.push({ color: palette.amber, label: markerLabels.primaryHint });
         }
         if (spec.marks && p.isPeak && markerLabels.peakHint) {
-          rows.push({ color: C.green, label: markerLabels.peakHint });
+          rows.push({ color: palette.green, label: markerLabels.peakHint });
         }
         return tooltipRows(rows, header);
       }
@@ -599,14 +617,20 @@ const StageChart: React.FC<Props> = (props) => {
   const ref = useRef<HTMLDivElement>(null);
   const inst = useRef<ECharts | null>(null);
   const { token } = theme.useToken();
-  const axisLineColor =
-    'darkMode' in token && token.darkMode ? token.colorBorder : C.axis;
+  const darkMode = Boolean('darkMode' in token && token.darkMode);
+  const axisLineColor = darkMode ? token.colorBorder : C.axis;
 
   useEffect(() => {
     if (!ref.current) return;
     if (!inst.current) inst.current = echarts.init(ref.current);
     inst.current.setOption(
-      buildStageChartOption(props, token.colorBorder, axisLineColor),
+      buildStageChartOption(props, token.colorBorder, axisLineColor, {
+        darkMode,
+        tooltipBg: token.colorBgElevated,
+        tooltipText: token.colorText,
+        markerBg: token.colorBgContainer,
+        textColor: token.colorTextTertiary
+      }),
       true
     );
     inst.current.off('click');
@@ -615,7 +639,17 @@ const StageChart: React.FC<Props> = (props) => {
       if (point) props.onSelect?.(point);
     });
     inst.current.resize();
-  }, [props, token.colorBorder, axisLineColor, table]);
+  }, [
+    props,
+    token.colorBorder,
+    token.colorBgElevated,
+    token.colorText,
+    token.colorBgContainer,
+    token.colorTextTertiary,
+    darkMode,
+    axisLineColor,
+    table
+  ]);
 
   useEffect(() => {
     if (!ref.current) return;
@@ -636,17 +670,32 @@ const StageChart: React.FC<Props> = (props) => {
     // Same rule as the renderer: no band drawn on a value x-axis, so no entry.
     ...(spec.x ? [] : spec.bands || []).map((b) => ({
       name: b.name,
-      node: <span className="swatch" style={{ background: b.swatch }} />
+      node: (
+        <span
+          className="swatch"
+          style={{ background: resolveStageColor(b.swatch, darkMode) }}
+        />
+      )
     })),
     ...spec.series.map((s) => ({
       name: s.name,
-      node: <span className="dot" style={{ background: s.color }} />
+      node: (
+        <span
+          className="dot"
+          style={{ background: resolveStageColor(s.color, darkMode) }}
+        />
+      )
     })),
     // The residual is an area, so it gets a band's swatch rather than a line's
     // dot — the legend has to say "this one is read off the other axis".
     ...(spec.y2?.series || []).map((s) => ({
       name: s.name,
-      node: <span className="swatch" style={{ background: s.fill }} />
+      node: (
+        <span
+          className="swatch"
+          style={{ background: resolveStageColor(s.fill, darkMode) }}
+        />
+      )
     }))
   ];
 

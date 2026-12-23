@@ -1,8 +1,15 @@
-import { CardWrapper, SectionTitle, ThemeTag } from '@gpustack/core-ui';
+import {
+  CardWrapper,
+  CopyButton,
+  SectionTitle,
+  StatusDot
+} from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Col, Descriptions, Flex, Row, Typography } from 'antd';
 import dayjs from 'dayjs';
+import styled from 'styled-components';
 import PDPlanArtifacts from '../../components/pd/plan-artifacts';
+import { hasScalingScheduleConfig } from '../../forms/scaling-schedule';
 import { formatVolumeMountSummary } from '../../forms/volume-mounts-utils';
 import DeploymentCacheSummary from '../components/deployment-cache-summary';
 import { AccessPolicyField } from '../components/route-summary-fields';
@@ -16,7 +23,8 @@ import {
   LoraListValue,
   ParameterBlock,
   ScalingScheduleValue,
-  TagList
+  TagList,
+  verticalDescriptionStyles
 } from './components/config-blocks';
 import ReadOnlyRevisions, {
   ReadOnlyRevisionActions
@@ -30,6 +38,55 @@ import {
   formatRepository,
   formatSpeculativeSummary
 } from './utils/formatters';
+
+const VerticalDescriptionsWrap = styled.div`
+  .ant-descriptions.ant-descriptions-small .ant-descriptions-row > th {
+    padding-bottom: 4px;
+    padding-inline-end: 20px;
+  }
+
+  .ant-descriptions.ant-descriptions-small .ant-descriptions-row > td {
+    padding-bottom: 16px;
+    padding-inline-end: 20px;
+  }
+
+  .ant-descriptions.ant-descriptions-small
+    .ant-descriptions-row:last-child
+    > td {
+    padding-bottom: 0;
+  }
+`;
+
+const ToggleSection = styled.div`
+  margin-top: var(--ant-margin);
+  padding-top: var(--ant-padding);
+  border-top: 1px solid var(--ant-color-border-secondary);
+`;
+
+const ToggleItem = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ant-padding-sm);
+  min-height: 40px;
+  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  background: var(--ant-color-fill-quaternary);
+  border-radius: var(--ant-border-radius);
+`;
+
+const ToggleLabel = styled.span`
+  font-size: var(--ant-font-size);
+  color: var(--ant-color-text-secondary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+`;
+
+const MutedDash = () => (
+  <span style={{ color: 'var(--ant-color-text-quaternary)' }}>—</span>
+);
+
+const FULL_ROW_SPAN = { xs: 1, sm: 2, md: 3, lg: 3, xl: 3, xxl: 3 } as const;
+const TWO_COL_SPAN = { xs: 1, sm: 2, md: 2, lg: 2, xl: 2, xxl: 2 } as const;
 
 const ConfigurationTab = ({
   deploymentMetadata
@@ -56,12 +113,28 @@ const ConfigurationTab = ({
       data.pd_revision_status.saved_revision
       ? data.pd_running_plan
       : null);
-  const enabled = (value: boolean | null | undefined) =>
-    value == null
-      ? '—'
-      : intl.formatMessage({
-          id: value ? 'common.button.enabled' : 'common.button.disabled'
-        });
+  const renderToggleStatus = (value: boolean | null | undefined) => {
+    if (value == null) return <MutedDash />;
+    return (
+      <StatusDot
+        statusValue={{
+          status: value ? 'success' : 'inactive',
+          text: intl.formatMessage({
+            id: value ? 'common.button.enabled' : 'common.button.disabled'
+          })
+        }}
+        styles={{
+          root: { flexShrink: 0 },
+          text: {
+            color: value
+              ? 'var(--ant-color-text)'
+              : 'var(--ant-color-text-tertiary)'
+          }
+        }}
+      />
+    );
+  };
+  const repository = formatRepository(data);
   const backend =
     [data.backend, data.backend_version].filter(Boolean).join(' ') || '—';
   const hasModelGpuConfig = Boolean(
@@ -95,23 +168,124 @@ const ConfigurationTab = ({
   const routes =
     deploymentMetadata?.routes ??
     (deploymentMetadata?.target ? [deploymentMetadata.target] : []);
+  const priorityMode = data.request_priority_mode || 'OFF';
+  const priorityEnabled = priorityMode !== 'OFF';
+
+  const deploymentToggles = [
+    {
+      key: 'restart',
+      label: t('autoRestart'),
+      children: renderToggleStatus(data.restart_on_error)
+    },
+    {
+      key: 'distributedInference',
+      label: intl.formatMessage({
+        id: 'resources.form.enableDistributedInferenceAcrossWorkers'
+      }),
+      children: renderToggleStatus(data.distributed_inference_across_workers)
+    },
+    ...(!hasRoles || data.cpu_offloading != null
+      ? [
+          {
+            key: 'cpuOffloading',
+            label: intl.formatMessage({
+              id: 'resources.form.enablePartialOffload'
+            }),
+            children: renderToggleStatus(data.cpu_offloading)
+          }
+        ]
+      : []),
+    {
+      key: 'nativeAnthropicApi',
+      label: intl.formatMessage({ id: 'models.form.nativeAnthropicApi' }),
+      children: renderToggleStatus(data.native_anthropic_api)
+    },
+    ...(!hasRoles
+      ? [
+          {
+            key: 'scalingSchedule',
+            label: intl.formatMessage({ id: 'models.form.scaling' }),
+            children: hasScalingScheduleConfig(data.scaling_schedule) ? (
+              <ScalingScheduleValue
+                schedule={data.scaling_schedule}
+                align="flex-end"
+              />
+            ) : (
+              renderToggleStatus(false)
+            )
+          }
+        ]
+      : []),
+    {
+      key: 'requestPriorityMode',
+      label: t('requestPriorityMode'),
+      // The server's own value, as the access policy above shows theirs.
+      // A deployment saved before the mode existed carries none, which
+      // the server reads as OFF.
+      children: (
+        <StatusDot
+          statusValue={{
+            status: priorityEnabled ? 'success' : 'inactive',
+            text: priorityMode
+          }}
+          styles={{
+            root: { flexShrink: 0 },
+            text: {
+              color: priorityEnabled
+                ? 'var(--ant-color-text)'
+                : 'var(--ant-color-text-tertiary)'
+            }
+          }}
+        />
+      )
+    }
+  ];
+
   const groups = [
     {
       key: 'modelAndBackend',
+      xlSpan: 16,
+      gridColumn: { xs: 1, sm: 2, md: 3, lg: 3, xl: 3, xxl: 3 },
       items: [
         { key: 'name', label: t('deployment'), children: data.name },
         { key: 'source', label: t('source'), children: data.source },
+        { key: 'backend', label: t('backend'), children: backend },
         {
           key: 'repository',
           label: t('repository'),
-          children: formatRepository(data)
+          span:
+            !hasRoles || data.lora_list?.length ? TWO_COL_SPAN : FULL_ROW_SPAN,
+          children:
+            repository === '—' ? (
+              <MutedDash />
+            ) : (
+              <Flex align="center" gap={4} style={{ minWidth: 0 }}>
+                <span style={{ overflowWrap: 'anywhere' }}>{repository}</span>
+                <CopyButton
+                  text={repository}
+                  size="small"
+                  btnStyle={{ height: 22, width: 22, padding: 0 }}
+                />
+              </Flex>
+            )
         },
-        { key: 'backend', label: t('backend'), children: backend },
+        ...(!hasRoles || data.lora_list?.length
+          ? [
+              {
+                key: 'lora',
+                label: intl.formatMessage({ id: 'models.form.lora.label' }),
+                children: (
+                  <LoraListValue loraList={data.lora_list} align="flex-start" />
+                )
+              }
+            ]
+          : []),
         ...(data.image_name
           ? [
               {
                 key: 'image',
                 label: intl.formatMessage({ id: 'backend.imageName' }),
+                span: FULL_ROW_SPAN,
                 children: (
                   <Typography.Text
                     code
@@ -127,22 +301,14 @@ const ConfigurationTab = ({
               }
             ]
           : []),
-        ...(!hasRoles || data.lora_list?.length
-          ? [
-              {
-                key: 'lora',
-                label: intl.formatMessage({ id: 'models.form.lora.label' }),
-                children: <LoraListValue loraList={data.lora_list} />
-              }
-            ]
-          : []),
         ...(data.volume_mounts?.length
           ? [
               {
                 key: 'volumeMounts',
                 label: intl.formatMessage({ id: 'models.form.volumeMounts' }),
+                span: FULL_ROW_SPAN,
                 children: (
-                  <Flex vertical gap={4} align="flex-end">
+                  <Flex vertical gap={4} align="flex-start">
                     {data.volume_mounts.map((mount, idx) => (
                       <Typography.Text
                         key={`${mount.mount_path}-${idx}`}
@@ -162,6 +328,7 @@ const ConfigurationTab = ({
               {
                 key: 'description',
                 label: intl.formatMessage({ id: 'common.table.description' }),
+                span: FULL_ROW_SPAN,
                 children: data.description
               }
             ]
@@ -169,7 +336,45 @@ const ConfigurationTab = ({
       ]
     },
     {
+      key: 'revisionCapabilities',
+      xlSpan: 8,
+      items: [
+        {
+          key: 'updated',
+          label: intl.formatMessage({ id: 'common.table.updateTime' }),
+          children: data.updated_at
+            ? dayjs(data.updated_at).format('YYYY-MM-DD HH:mm:ss')
+            : '—'
+        },
+        ...(data.pd_revision_status
+          ? (
+              [
+                'running_revision',
+                'saved_revision',
+                'target_revision',
+                'last_successful_revision'
+              ] as const
+            ).map((key) => {
+              const revision = data.pd_revision_status?.[key];
+              return {
+                key,
+                label: intl.formatMessage({ id: `models.revisions.pd.${key}` }),
+                children:
+                  revision == null
+                    ? '—'
+                    : intl.formatMessage(
+                        { id: 'models.revisions.target' },
+                        { revision }
+                      )
+              };
+            })
+          : [])
+      ]
+    },
+    {
       key: 'deploymentScheduling',
+      xlSpan: 24,
+      gridColumn: { xs: 1, sm: 2, md: 3, lg: 3, xl: 4, xxl: 4 },
       items: [
         {
           key: 'cluster',
@@ -195,7 +400,9 @@ const ConfigurationTab = ({
                 label: intl.formatMessage({
                   id: 'models.revisions.pd.features'
                 }),
-                children: <TagList items={disaggregationFeatures} />
+                children: (
+                  <TagList items={disaggregationFeatures} align="flex-start" />
+                )
               }
             ]
           : []),
@@ -231,6 +438,7 @@ const ConfigurationTab = ({
                     gpuTypeDisplayNames={
                       deploymentMetadata?.gpuTypeDisplayNames
                     }
+                    align="flex-start"
                   />
                 )
               }
@@ -242,7 +450,7 @@ const ConfigurationTab = ({
               {
                 key: 'gpus',
                 label: t('gpuPerInstance'),
-                children: data.gpu_selector?.gpus_per_replica ?? '—'
+                children: data.gpu_selector?.gpus_per_replica ?? <MutedDash />
               }
             ]
           : []),
@@ -251,7 +459,7 @@ const ConfigurationTab = ({
               {
                 key: 'placement',
                 label: t('placementStrategy'),
-                children: data.placement_strategy || '—'
+                children: data.placement_strategy || <MutedDash />
               }
             ]
           : []),
@@ -262,76 +470,31 @@ const ConfigurationTab = ({
                 label: intl.formatMessage({
                   id: 'resources.form.workerSelector'
                 }),
-                children: <TagList items={workerSelectorTags} code />
-              }
-            ]
-          : []),
-        ...(!hasRoles
-          ? [
-              {
-                key: 'scalingSchedule',
-                label: intl.formatMessage({ id: 'models.form.scaling' }),
-                children: (
-                  <ScalingScheduleValue schedule={data.scaling_schedule} />
+                children: workerSelectorTags.length ? (
+                  <TagList items={workerSelectorTags} code align="flex-start" />
+                ) : (
+                  <MutedDash />
                 )
               }
             ]
           : []),
-        ...(!hasRoles || data.cpu_offloading != null
-          ? [
-              {
-                key: 'cpuOffloading',
-                label: intl.formatMessage({
-                  id: 'resources.form.enablePartialOffload'
-                }),
-                children: enabled(data.cpu_offloading)
-              }
-            ]
-          : []),
-        {
-          key: 'distributedInference',
-          label: intl.formatMessage({
-            id: 'resources.form.enableDistributedInferenceAcrossWorkers'
-          }),
-          children: enabled(data.distributed_inference_across_workers)
-        },
-        {
-          key: 'restart',
-          label: t('autoRestart'),
-          children: enabled(data.restart_on_error)
-        },
-        {
-          key: 'nativeAnthropicApi',
-          label: intl.formatMessage({ id: 'models.form.nativeAnthropicApi' }),
-          children: enabled(data.native_anthropic_api)
-        },
-        {
-          key: 'requestPriorityMode',
-          label: t('requestPriorityMode'),
-          // The server's own value, as the access policy above shows theirs.
-          // A deployment saved before the mode existed carries none, which
-          // the server reads as OFF.
-          children: (
-            <ThemeTag style={{ marginInlineEnd: 0 }}>
-              {data.request_priority_mode || 'OFF'}
-            </ThemeTag>
-          )
-        },
         {
           key: 'access',
           label: t('access'),
-          children: <AccessPolicyField routes={routes} />
+          children: <AccessPolicyField routes={routes} align="flex-start" />
         }
       ]
     },
     {
       key: 'cacheEngineParameters',
+      xlSpan: 24,
+      gridColumn: { xs: 1, sm: 1, md: 1, lg: 2, xl: 2, xxl: 2 },
       items: [
         {
           key: 'cache',
           label: t('cacheConfiguration'),
           children: (
-            <Flex vertical gap={4} align="flex-end" style={{ minWidth: 0 }}>
+            <Flex vertical gap={4} align="flex-start" style={{ minWidth: 0 }}>
               <DeploymentCacheSummary
                 model={data}
                 metadata={deploymentMetadata ?? null}
@@ -357,41 +520,6 @@ const ConfigurationTab = ({
                   intl.formatMessage({ id: 'common.button.disabled' })
               }
             ]
-          : [])
-      ]
-    },
-    {
-      key: 'revisionCapabilities',
-      items: [
-        {
-          key: 'updated',
-          label: intl.formatMessage({ id: 'common.table.updateTime' }),
-          children: data.updated_at
-            ? dayjs(data.updated_at).format('YYYY-MM-DD HH:mm:ss')
-            : '—'
-        },
-        ...(data.pd_revision_status
-          ? (
-              [
-                'running_revision',
-                'saved_revision',
-                'target_revision',
-                'last_successful_revision'
-              ] as const
-            ).map((key) => {
-              const revision = data.pd_revision_status?.[key];
-              return {
-                key,
-                label: intl.formatMessage({ id: `models.revisions.pd.${key}` }),
-                children:
-                  revision == null
-                    ? '—'
-                    : intl.formatMessage(
-                        { id: 'models.revisions.target' },
-                        { revision }
-                      )
-              };
-            })
           : [])
       ]
     }
@@ -458,73 +586,117 @@ const ConfigurationTab = ({
             </CardWrapper>
           </Col>
         )}
-        {groups.map((group) => (
-          <Col xs={24} xl={12} key={group.key}>
-            <CardWrapper style={{ paddingBlock: 16, height: '100%' }}>
-              <SectionTitle
-                style={
-                  group.key === 'revisionCapabilities'
-                    ? { justifyContent: 'space-between', flexWrap: 'wrap' }
-                    : undefined
-                }
-                extra={
-                  group.key === 'revisionCapabilities' ? (
-                    <ReadOnlyRevisionActions history={history} />
-                  ) : undefined
-                }
-              >
-                {t(group.key)}
-              </SectionTitle>
-              <Descriptions
-                size="small"
-                column={1}
-                colon={false}
-                styles={descriptionStyles}
-                items={group.items}
-              />
-              {group.key === 'modelAndBackend' && data.run_command && (
-                <Flex vertical gap={6} style={{ marginTop: 12 }}>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {intl.formatMessage({ id: 'backend.runCommand' })}
-                  </Typography.Text>
-                  <ParameterBlock
-                    ariaLabel={intl.formatMessage({ id: 'backend.runCommand' })}
-                    text={data.run_command}
+        {groups.map((group) => {
+          const isVerticalGrid = Boolean(group.gridColumn);
+          return (
+            <Col xs={24} xl={group.xlSpan} key={group.key}>
+              <CardWrapper style={{ paddingBlock: 16, height: '100%' }}>
+                <SectionTitle
+                  style={
+                    group.key === 'revisionCapabilities'
+                      ? { justifyContent: 'space-between', flexWrap: 'wrap' }
+                      : undefined
+                  }
+                  extra={
+                    group.key === 'revisionCapabilities' ? (
+                      <ReadOnlyRevisionActions history={history} />
+                    ) : undefined
+                  }
+                >
+                  {t(group.key)}
+                </SectionTitle>
+                {isVerticalGrid ? (
+                  <VerticalDescriptionsWrap>
+                    <Descriptions
+                      size="small"
+                      layout="vertical"
+                      column={group.gridColumn}
+                      colon={false}
+                      styles={verticalDescriptionStyles}
+                      items={group.items}
+                    />
+                  </VerticalDescriptionsWrap>
+                ) : (
+                  <Descriptions
+                    size="small"
+                    column={1}
+                    colon={false}
+                    styles={descriptionStyles}
+                    items={group.items}
                   />
-                </Flex>
-              )}
-              {group.key === 'revisionCapabilities' && (
-                <ReadOnlyRevisions
-                  model={data}
-                  history={history}
-                  showActions={false}
-                />
-              )}
-              {group.key === 'cacheEngineParameters' && (
-                <Flex vertical gap={12} style={{ marginTop: 12 }}>
-                  <Flex vertical gap={6}>
+                )}
+                {group.key === 'deploymentScheduling' && (
+                  <ToggleSection>
+                    <Row gutter={[12, 10]}>
+                      {deploymentToggles.map((item) => (
+                        <Col xs={24} md={12} xl={8} key={item.key}>
+                          <ToggleItem data-item={item.key}>
+                            <ToggleLabel>{item.label}</ToggleLabel>
+                            {item.children}
+                          </ToggleItem>
+                        </Col>
+                      ))}
+                    </Row>
+                  </ToggleSection>
+                )}
+                {group.key === 'modelAndBackend' && data.run_command && (
+                  <Flex vertical gap={6} style={{ marginTop: 12 }}>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {t('engineParameters')}
+                      {intl.formatMessage({ id: 'backend.runCommand' })}
                     </Typography.Text>
                     <ParameterBlock
-                      ariaLabel={t('engineParameters')}
-                      text={(data.backend_parameters || []).join('\n')}
+                      ariaLabel={intl.formatMessage({
+                        id: 'backend.runCommand'
+                      })}
+                      text={data.run_command}
                     />
                   </Flex>
-                  <Flex vertical gap={6}>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {intl.formatMessage({ id: 'models.form.env' })}
-                    </Typography.Text>
-                    <EnvBlock
-                      ariaLabel={intl.formatMessage({ id: 'models.form.env' })}
-                      env={data.env}
-                    />
-                  </Flex>
-                </Flex>
-              )}
-            </CardWrapper>
-          </Col>
-        ))}
+                )}
+                {group.key === 'revisionCapabilities' && (
+                  <ReadOnlyRevisions
+                    model={data}
+                    history={history}
+                    showActions={false}
+                  />
+                )}
+                {group.key === 'cacheEngineParameters' && (
+                  <Row gutter={[16, 12]} style={{ marginTop: 16 }}>
+                    <Col xs={24} lg={12}>
+                      <Flex vertical gap={6}>
+                        <Typography.Text
+                          type="secondary"
+                          style={{ fontSize: 12 }}
+                        >
+                          {t('engineParameters')}
+                        </Typography.Text>
+                        <ParameterBlock
+                          ariaLabel={t('engineParameters')}
+                          text={(data.backend_parameters || []).join('\n')}
+                        />
+                      </Flex>
+                    </Col>
+                    <Col xs={24} lg={12}>
+                      <Flex vertical gap={6}>
+                        <Typography.Text
+                          type="secondary"
+                          style={{ fontSize: 12 }}
+                        >
+                          {intl.formatMessage({ id: 'models.form.env' })}
+                        </Typography.Text>
+                        <EnvBlock
+                          ariaLabel={intl.formatMessage({
+                            id: 'models.form.env'
+                          })}
+                          env={data.env}
+                        />
+                      </Flex>
+                    </Col>
+                  </Row>
+                )}
+              </CardWrapper>
+            </Col>
+          );
+        })}
         {hasRoles && (
           <Col xs={24}>
             <RoleConfiguration

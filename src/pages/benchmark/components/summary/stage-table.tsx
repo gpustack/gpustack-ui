@@ -6,11 +6,11 @@ const useStyles = createStyles(({ css }) => ({
   wrapper: css`
     --seal-table-row-min-height: 48px;
     .seal-table-container {
-      --seal-table-header-height: 80px;
+      --seal-table-header-height: 44px;
     }
     .header-row-wrapper {
       height: auto;
-      min-height: 80px;
+      min-height: 44px;
       flex-shrink: 0;
       align-items: stretch;
       background-color: var(--ant-color-bg-container);
@@ -21,8 +21,8 @@ const useStyles = createStyles(({ css }) => ({
     }
     .table-header {
       height: auto;
-      min-height: 80px;
-      padding-block: var(--ant-padding-sm);
+      min-height: 44px;
+      padding-block: 10px;
     }
     .table-header .data-overflow,
     .table-header .table-header-cell {

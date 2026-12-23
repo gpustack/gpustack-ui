@@ -1,4 +1,4 @@
-import { COLOR_PRIMARY, FONT_FAMILY } from './constants';
+import { COLOR_PRIMARY, FONT_FAMILY, FONT_FAMILY_CODE } from './constants';
 
 export default {
   'root-entry-name': 'variable',
@@ -14,6 +14,16 @@ export default {
     // instead of a label on 7% of the cases.
     Modal: {
       borderRadiusLG: 12
+    },
+    // Segmented reads one step up the radius scale. With the global 4/3 the
+    // 32px track and its 28px thumb read as hard rectangles next to the 6px
+    // sider items and header icon buttons. Track 6 with a 2px track padding
+    // makes the thumb concentric at 4; small/large shift by one step each.
+    Segmented: {
+      borderRadiusLG: 8,
+      borderRadius: 6,
+      borderRadiusSM: 4,
+      borderRadiusXS: 3
     },
     Input: {
       inputFontSize: 14,
@@ -31,8 +41,8 @@ export default {
     },
     Table: {
       headerBorderRadius: 6,
-      cellPaddingInline: 16,
-      cellPaddingBlock: 6,
+      cellPaddingInline: 12,
+      cellPaddingBlock: 12,
       cellFontSize: 14,
       rowSelectedHoverBg: 'rgb(247 247 247)',
       rowHoverBg: 'rgb(247 247 247)',
@@ -122,6 +132,7 @@ export default {
     // those locales fell to the browser default — often a serif on Windows,
     // rendering in a different family from the Latin text beside it.
     fontFamily: FONT_FAMILY,
+    fontFamilyCode: FONT_FAMILY_CODE,
     colorText: '#1F1F1F',
     // colorTextSecondary: '#484848',
     // colorTextTertiary: '#757576',
@@ -145,6 +156,7 @@ export default {
     borderRadiusLG: 6,
     borderRadius: 4,
     borderRadiusSM: 3,
+    borderRadiusXS: 2,
     colorBgContainer: '#fdfdfd',
     // antd's B1 layer. It had no value at all before, so nothing in the product
     // used `colorBgLayout` — the page canvas was painted straight onto `<html>`

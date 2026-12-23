@@ -233,8 +233,8 @@ const MetricChart = ({
   );
   const compact =
     !hasValues &&
-    metric &&
-    (compactEmpty || ['unsupported', 'not_applicable'].includes(metric.status));
+    (compactEmpty ||
+      (!!metric && ['unsupported', 'not_applicable'].includes(metric.status)));
   const plottedHasValues = plotted.some((item) =>
     item.points.some(([, value]) => finite(value) != null)
   );
@@ -300,7 +300,8 @@ const MetricChart = ({
       measures,
       !!config.isDark,
       colorSlots.current,
-      neutralMeasures
+      neutralMeasures,
+      metricKey
     );
   const axisInk = config.isDark
     ? config.token.colorTextSecondary || config.token.colorTextTertiary
@@ -339,10 +340,12 @@ const MetricChart = ({
       confine: true,
       backgroundColor:
         config.token.colorBgElevated || config.token.colorBgContainer,
-      borderColor: config.token.colorBorderSecondary,
-      borderWidth: 1,
-      borderRadius: 4,
-      padding: 10,
+      borderColor: config.isDark ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+      borderWidth: config.isDark ? 1 : 0,
+      padding: [8, 10],
+      extraCssText: config.isDark
+        ? 'border: 1px solid var(--color-border-overlay, rgba(255, 255, 255, 0.12)); background-clip: border-box; box-shadow: var(--ant-box-shadow-secondary); border-radius: var(--ant-border-radius-lg);'
+        : 'box-shadow: var(--ant-box-shadow-secondary); border-radius: var(--ant-border-radius-lg);',
       textStyle: {
         fontSize: 12,
         color: config.token.colorTextSecondary,
@@ -505,7 +508,7 @@ const MetricChart = ({
         symbol: style.symbol,
         symbolSize: 6,
         lineStyle: {
-          width: 2,
+          width: 1.5,
           opacity: isFocusedSeries(item, focus) ? 1 : 0.18,
           color: style.color,
           type: style.pattern
@@ -518,7 +521,7 @@ const MetricChart = ({
         },
         emphasis: {
           scale: 1.3,
-          lineStyle: { width: 3 },
+          lineStyle: { width: 1.5 },
           itemStyle: { opacity: 1 }
         },
         ...((timeAxis || segmented) && plottedIndex === 0 && bands.length

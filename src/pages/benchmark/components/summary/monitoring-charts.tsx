@@ -12,6 +12,7 @@ import PDMonitoringContent, {
 import { LatencyStatisticsProvider } from '@/pages/llmodels/detail/config/latency-statistics-context';
 import type { ModelMetric } from '@/pages/llmodels/detail/config/types';
 import { useMonitoringExpansion } from '@/pages/llmodels/detail/hooks/use-monitoring-expansion';
+import { useStableVisibilityMetrics } from '@/pages/llmodels/detail/hooks/use-stable-visibility-metrics';
 import MonitoringSectionCard from '@/pages/llmodels/detail/monitoring-tab/components/monitoring-section-card';
 import navStyles from '@/pages/llmodels/detail/monitoring-tab/components/section-navigation.module.less';
 import { containsTimestamp } from '@/pages/llmodels/detail/utils/chart-context';
@@ -101,7 +102,7 @@ const useStyles = createStyles(({ css }) => ({
     }
   `,
   toolbarRow: css`
-    padding: 10px var(--ant-padding);
+    padding: var(--ant-padding-xs) var(--ant-padding-sm);
   `,
   navigation: css`
     && {
@@ -241,26 +242,42 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
       runtime: runtimeResponse,
       errors: { ...data.errors, runtime: runtimeError }
     };
-    const waitingForRuntime =
-      !runtimeResponse && (!!runtimeError || data.loading);
     const runtime = runtimeResponse?.metrics || {};
     const resources = data.resources?.metrics || {};
+    const visibilityIdentity = `${benchmarkId ?? context?.benchmark_id ?? 'pending'}:${context?.observation_storage?.run_id ?? ''}:${String(pd)}`;
+    const visibilityRuntime = useStableVisibilityMetrics(visibilityIdentity, {
+      data: runtimeResponse,
+      loading: Boolean(data.loading)
+    });
+    const visibilityResources = useStableVisibilityMetrics(visibilityIdentity, {
+      data: data.resources,
+      loading: Boolean(data.loading)
+    });
+    const hasStableRuntime = Object.keys(visibilityRuntime).length > 0;
+    const waitingForRuntime =
+      !runtimeResponse &&
+      (!!runtimeError || (data.loading && !hasStableRuntime));
     const groups = monitoringObservationGroups(
-      runtime,
+      visibilityRuntime,
       pd,
       backend,
       cacheFeatures
     );
     if (showEncoder) groups.encoder = [...encoderMetricKeys];
     const allMetrics = { ...runtime, ...resources };
-    const showEncoderSection = showEncoder && Boolean(runtimeResponse);
+    const visibilityMetrics = {
+      ...visibilityRuntime,
+      ...visibilityResources
+    };
+    const showEncoderSection =
+      showEncoder && (Boolean(runtimeResponse) || hasStableRuntime);
     const visible = (key: string) =>
       key === 'encoder'
         ? showEncoderSection
         : (key !== 'service' || !!groups.service) &&
-          !canOmitMetricGroup(groups[key] || [], allMetrics);
+          !canOmitMetricGroup(groups[key] || [], visibilityMetrics);
     const latencyMetrics = ['ttft', 'tpot', 'itl'].filter(
-      (key) => !canOmitMetric(runtime[key])
+      (key) => !canOmitMetric(visibilityRuntime[key])
     );
     const latencySpan =
       latencyMetrics.length === 3 ? 8 : latencyMetrics.length === 2 ? 12 : 24;
@@ -849,21 +866,24 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
             <Flex
               align="center"
               justify="space-between"
-              gap={12}
               wrap
+              style={{ gap: 'var(--ant-padding-xs) var(--ant-padding-sm)' }}
               className={styles.toolbarRow}
             >
               {controls}
               <Flex
                 align="center"
-                gap={10}
                 wrap
-                style={{ marginInlineStart: 'auto' }}
+                style={{
+                  gap: 'var(--ant-padding-xs) var(--ant-padding-sm)',
+                  marginInlineStart: 'auto'
+                }}
               >
                 <LatencyStatisticsControl size="middle" />
                 {associationsControl}
                 <ObservationNotes
                   size="middle"
+                  iconOnly
                   metrics={allMetrics}
                   groups={groups}
                   ingressContext={
@@ -963,8 +983,11 @@ const MonitoringCharts = forwardRef<MonitoringChartsHandle, Props>(
                 section.key === 'gpu' || section.key === 'host' ? (
                   <Typography.Text type="secondary">
                     {section.key === 'gpu'
-                      ? `${devices.length} GPU`
-                      : `${workers.length} Worker`}
+                      ? intl.formatMessage(
+                          { id: 'resourceDetail.gpuCount' },
+                          { count: devices.length }
+                        )
+                      : `${workers.length} ${intl.formatMessage({ id: 'resources.worker' })}`}
                   </Typography.Text>
                 ) : undefined
               }

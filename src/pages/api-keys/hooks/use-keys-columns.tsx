@@ -153,7 +153,6 @@ const useModelsColumns = ({
         key: 'name',
         hideable: false,
         minWidth: 160,
-        span: 2,
         sorter: tableSorter(1),
         render: (text: string, record: ListItem) => (
           <span

@@ -414,24 +414,24 @@ export default function OverviewResources({
             data-has-issue={segment.badgeCount > 0 ? segment.badgeTone : 'none'}
           >
             <CardWrapper
-              className={css.resourceCard}
               style={{
                 height: '100%',
                 minWidth: 0,
-                paddingBlock: 12,
-                paddingInline: 18
+                paddingBlock: 16,
+                paddingInline: 16
               }}
             >
               <div className={css.resourceCardBody}>
                 <Flex
                   justify="space-between"
                   align="center"
-                  gap="small"
+                  gap={6}
                   className={css.resourceCardHeader}
                 >
                   <button
                     type="button"
                     className={css.resourceTitleButton}
+                    title={label}
                     onClick={() => history.push(segment.path)}
                   >
                     <span className={css.resourceLabel}>{label}</span>

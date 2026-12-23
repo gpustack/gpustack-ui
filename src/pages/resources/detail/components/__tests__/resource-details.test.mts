@@ -57,6 +57,8 @@ mock.module('@gpustack/core-ui', {
     BaseSelect: () => null,
     CardWrapper: wrap,
     SectionTitle: wrap,
+    StatusDot: ({ statusValue }: any) =>
+      createElement('span', {}, statusValue?.text),
     StatusTag: () => null,
     ThemeTag: wrap,
     TextAttribute: wrap
@@ -100,7 +102,6 @@ for (const module of [
 }
 for (const module of [
   '../detail.module.less',
-  '../../configuration-tab/index.module.less',
   '../../overview-tab/index.module.less'
 ]) {
   mock.module(new URL(module, import.meta.url).href, { defaultExport: {} });

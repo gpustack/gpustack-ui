@@ -228,8 +228,7 @@ const Playground: React.FC = () => {
           <Segmented
             shape="round"
             style={{
-              backgroundColor: 'var(--ant-color-fill-secondary)',
-              fontSize: 13
+              backgroundColor: 'var(--ant-color-fill-secondary)'
             }}
             size="middle"
             className="m-l-24 font-400"

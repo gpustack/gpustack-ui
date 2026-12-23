@@ -180,3 +180,18 @@ test('an unavailable GPU inventory keeps its scoped state and clears its busy st
   assert.ok(html.includes('aria-busy="false"'));
   assert.ok(html.includes('modelMonitoring.state.resource_not_visible'));
 });
+
+test('an empty GPU inventory omits redundant generic no-data history alert', () => {
+  for (const reason of [null, 'no_data', 'no_samples', 'unknown_fallback']) {
+    prepare();
+    context.resources.data = {
+      available: false,
+      reason,
+      devices: []
+    };
+    const html = renderToStaticMarkup(createElement(GPUResourcesTab));
+    assert.equal(tables.length, 1);
+    assert.equal(tables[0].dataSource.length, 0);
+    assert.ok(!html.includes('modelMonitoring.history'));
+  }
+});

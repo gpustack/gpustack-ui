@@ -9,12 +9,14 @@ export default function ObservationNotes({
   metrics,
   groups,
   ingressContext,
-  size = 'small'
+  size = 'small',
+  iconOnly = false
 }: {
   metrics: Record<string, ModelMetric>;
   groups: Record<string, string[]>;
   ingressContext?: { notApplicable: boolean; reason: string };
   size?: 'small' | 'middle' | 'large';
+  iconOnly?: boolean;
 }) {
   const intl = useIntl();
   const [open, setOpen] = useState(false);
@@ -130,11 +132,12 @@ export default function ObservationNotes({
         type="text"
         icon={<InfoCircleOutlined />}
         data-observation-notes-trigger
+        aria-label={iconOnly ? m('observationNotes') : undefined}
         aria-expanded={open}
         onKeyDown={dismiss}
         style={{ color: 'var(--ant-color-text-secondary)' }}
       >
-        {m('observationNotes')}
+        {!iconOnly && m('observationNotes')}
       </Button>
     </Popover>
   );

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHART_SERIES_COLORS } from '../../../../../config/chart-colors';
+import {
+  CHART_SERIES_COLORS,
+  LATENCY_STATISTIC_COLORS,
+  REQUEST_QUEUE_COLORS,
+  TOKEN_THROUGHPUT_COLORS
+} from '../../../../../config/chart-colors';
 import { assignEntityColors, seriesAppearance } from '../chart-series';
 import { metricSeriesLabel, seriesIdentity } from '../metrics';
 
@@ -120,7 +125,7 @@ test('each statistic and instance has a distinct Benchmark color that survives f
     assert.equal(new Set(source.map((item) => color(item, full))).size, 12);
     assert.deepEqual(
       [source[9], source[11]].map((item) => color(item, full)),
-      dark ? ['#cf404b', '#f25394'] : ['#ca3f44', '#c12269']
+      dark ? ['#f26d72', '#f580bd'] : ['#ca3f44', '#c12269']
     );
     for (const item of [...source].reverse()) {
       assert.equal(color(item, full), color(item, subset));
@@ -328,5 +333,61 @@ test('interleaved PD instance identities retain 36 distinct solid-curve colors',
         styles[series.indexOf(line)]
       );
     }
+  }
+});
+
+test('aggregate token throughput, request queues, and latency P99 use unified semantic palettes', () => {
+  for (const dark of [false, true]) {
+    const mode = dark ? 'dark' : 'light';
+    const tokenMeasures = ['Input tokens', 'Output tokens', 'Total tokens'];
+    assert.deepEqual(
+      tokenMeasures.map(
+        (name) =>
+          seriesAppearance(
+            { name, statistic: 'rate', dimensions: {}, points: [] },
+            false,
+            tokenMeasures,
+            dark,
+            undefined,
+            [],
+            'tokens'
+          ).color
+      ),
+      [
+        TOKEN_THROUGHPUT_COLORS[mode].input,
+        TOKEN_THROUGHPUT_COLORS[mode].output,
+        TOKEN_THROUGHPUT_COLORS[mode].total
+      ]
+    );
+
+    const queueMeasures = ['Running', 'Waiting'];
+    assert.deepEqual(
+      queueMeasures.map(
+        (name) =>
+          seriesAppearance(
+            { name, statistic: 'current', dimensions: {}, points: [] },
+            false,
+            queueMeasures,
+            dark,
+            undefined,
+            [],
+            'requests'
+          ).color
+      ),
+      [REQUEST_QUEUE_COLORS[mode].running, REQUEST_QUEUE_COLORS[mode].waiting]
+    );
+
+    assert.equal(
+      seriesAppearance(
+        { name: 'Deployment', statistic: 'p99', dimensions: {}, points: [] },
+        true,
+        [],
+        dark,
+        undefined,
+        [],
+        'ttft'
+      ).color,
+      LATENCY_STATISTIC_COLORS[mode].p99
+    );
   }
 });

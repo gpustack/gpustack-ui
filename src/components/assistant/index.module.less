@@ -1,10 +1,9 @@
-.headerAction {
-  svg {
-    color: var(--ant-color-text-secondary);
-  }
+.headerAction:global(.ant-btn) {
+  color: var(--ant-color-text-secondary);
+  border-radius: var(--border-radius-lg);
 
-  &:hover svg,
-  &[aria-pressed='true'] svg {
+  &:hover,
+  &[aria-pressed='true'] {
     color: var(--ant-color-primary);
   }
 }

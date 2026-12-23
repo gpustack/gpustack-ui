@@ -54,6 +54,10 @@ mock.module(
 );
 mock.module('antd', {
   namedExports: {
+    Empty: Object.assign(
+      ({ description }: any) => createElement('div', {}, description),
+      { PRESENTED_IMAGE_SIMPLE: 'simple' }
+    ),
     Flex: wrap,
     Typography: {
       Text: wrap,

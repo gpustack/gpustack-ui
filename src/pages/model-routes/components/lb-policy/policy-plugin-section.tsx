@@ -367,13 +367,17 @@ const PolicyPluginSection = ({
           width={640}
           onCancel={handleCancel}
           footer={
-            <Flex justify="end" gap={8}>
+            <Flex justify="end" gap={16}>
               {isConfirm && (
-                <Button onClick={handleCancel}>
+                <Button style={{ minWidth: 88 }} onClick={handleCancel}>
                   {intl.formatMessage({ id: 'common.button.cancel' })}
                 </Button>
               )}
-              <Button type="primary" onClick={handleSave}>
+              <Button
+                type="primary"
+                style={{ minWidth: 88 }}
+                onClick={handleSave}
+              >
                 {intl.formatMessage({
                   id: isConfirm ? 'common.button.save' : 'common.button.done'
                 })}

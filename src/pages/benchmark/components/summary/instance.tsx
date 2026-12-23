@@ -19,6 +19,8 @@ const launchSectionStyles = {
   }
 };
 
+const monoStyle = { fontFamily: 'var(--ant-font-family-code)' };
+
 const Instance: React.FC = () => {
   const intl = useIntl();
   const { detailData } = useDetailContext();
@@ -96,7 +98,13 @@ const Instance: React.FC = () => {
         key: '6',
         label: intl.formatMessage({ id: 'benchmark.detail.modelFile' }),
         children: (
-          <AutoTooltip ghost>{instanceData?.resolved_path || '-'}</AutoTooltip>
+          <AutoTooltip ghost>
+            {instanceData?.resolved_path ? (
+              <span style={monoStyle}>{instanceData.resolved_path}</span>
+            ) : (
+              '-'
+            )}
+          </AutoTooltip>
         )
       },
       {
@@ -108,7 +116,7 @@ const Instance: React.FC = () => {
         label: intl.formatMessage({ id: 'benchmark.detail.specDigest' }),
         children: specDigest ? (
           <AutoTooltip ghost title={specDigest}>
-            {specDigest.slice(0, 12)}
+            <span style={monoStyle}>{specDigest.slice(0, 12)}</span>
           </AutoTooltip>
         ) : (
           '-'

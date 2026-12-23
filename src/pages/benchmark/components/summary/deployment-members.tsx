@@ -88,7 +88,13 @@ const DeploymentMembers: React.FC = () => {
       dataIndex: 'gpu_indexes',
       width: 110,
       render: (indexes: number[]) =>
-        indexes?.length ? indexes.join(', ') : '-'
+        indexes?.length ? (
+          <span style={{ fontFamily: 'var(--ant-font-family-code)' }}>
+            {indexes.join(', ')}
+          </span>
+        ) : (
+          '-'
+        )
     },
     {
       title: intl.formatMessage({ id: 'models.form.backend' }),
@@ -101,9 +107,11 @@ const DeploymentMembers: React.FC = () => {
         const detected = record.api_detected_backend_version || version;
         return (
           <AutoTooltip ghost>
-            {[record.backend, detected && `(${detected})`]
-              .filter(Boolean)
-              .join(' ') || '-'}
+            <span style={{ fontFamily: 'var(--ant-font-family-code)' }}>
+              {[record.backend, detected && `(${detected})`]
+                .filter(Boolean)
+                .join(' ') || '-'}
+            </span>
           </AutoTooltip>
         );
       }

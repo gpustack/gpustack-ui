@@ -42,7 +42,14 @@ let response = async () => page;
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: container,
+    BaseSelect: (props: any) => {
+      if (props.placeholder === 'models.recipe.manage.filter.all')
+        sourceFilter = props;
+      return null;
+    },
     DropdownButtons: empty,
+    PageTools: ({ left, right }: any) =>
+      createElement(Fragment, null, left, right),
     icons: {},
     useTableRowSelection: () => ({ selectedRowKeys: [], clearSelections }),
     Table: (props: any) => {
@@ -95,6 +102,7 @@ mock.module('antd', {
 });
 mock.module('@ant-design/icons', {
   namedExports: {
+    PlusOutlined: empty,
     SearchOutlined: empty,
     GithubOutlined: empty,
     ExportOutlined: empty
@@ -306,6 +314,15 @@ test('recipe search keeps the active sort and reports only current list failures
     await act(async () => mock.timers.tick(300));
     assert.equal(requests.at(-1).sort_by, '-title');
     assert.equal(requests.at(-1).search, 'qwen');
+
+    assert.equal(table.pagination.showSizeChanger, true);
+    assert.equal(table.pagination.pageSize, 20);
+    await act(async () => table.pagination.onChange(2, 50));
+    assert.equal(requests.at(-1).page, 1);
+    assert.equal(requests.at(-1).perPage, 50);
+    assert.equal(table.pagination.current, 1);
+    assert.equal(table.pagination.pageSize, 50);
+    assert.equal(table.pagination.hideOnSinglePage, false);
 
     response = async () =>
       requests.at(-1).page === 2

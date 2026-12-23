@@ -11,6 +11,7 @@
  * explicit ``undefined`` for a cleared filter; the tab merges that into its
  * query, so a change to one filter never drops another.
  */
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import useRangePickerPreset from '@/pages/dashboard/hooks/use-rangepicker-preset';
 import DeletedMark from '@/pages/gateway/audit/components/deleted-mark';
 import type { UsageDetailsStatus } from '@/pages/usage/config/types';
@@ -224,144 +225,148 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
     );
 
   return (
-    <div className={FilterBarCss.wrapper}>
-      <div className={Css.filters}>
-        <DatePicker.RangePicker
-          maxDate={dayjs()}
-          value={normalizeRangeValue(
-            dateRange[0].format('YYYY-MM-DD'),
-            dateRange[1].format('YYYY-MM-DD'),
-            picker
-          )}
-          format={'YYYY-MM-DD'}
-          picker={picker}
-          presets={rangePresets}
-          allowClear={false}
-          style={{ width: '100%' }}
-          onChange={(dates) => {
-            if (dates?.[0] && dates?.[1]) {
-              onChange({ dateRange: [dates[0], dates[1]] });
+    <ToolbarConfigProvider>
+      <div className={FilterBarCss.wrapper}>
+        <div className={Css.filters}>
+          <DatePicker.RangePicker
+            maxDate={dayjs()}
+            value={normalizeRangeValue(
+              dateRange[0].format('YYYY-MM-DD'),
+              dateRange[1].format('YYYY-MM-DD'),
+              picker
+            )}
+            format={'YYYY-MM-DD'}
+            picker={picker}
+            presets={rangePresets}
+            allowClear={false}
+            style={{ width: '100%' }}
+            onChange={(dates) => {
+              if (dates?.[0] && dates?.[1]) {
+                onChange({ dateRange: [dates[0], dates[1]] });
+              }
+            }}
+          />
+          <SimpleSelect
+            allowClear
+            options={statusOptions}
+            placeholder={intl.formatMessage({ id: 'gateway.audit.col.status' })}
+            styles={tint(status != null)}
+            value={status}
+            onChange={(value) =>
+              onChange({ status: single<UsageDetailsStatus>(value) })
             }
-          }}
-        />
-        <SimpleSelect
-          allowClear
-          options={statusOptions}
-          placeholder={intl.formatMessage({ id: 'gateway.audit.col.status' })}
-          styles={tint(status != null)}
-          value={status}
-          onChange={(value) =>
-            onChange({ status: single<UsageDetailsStatus>(value) })
-          }
-        />
-        <SimpleSelect
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          options={apiKeyOptions}
-          placeholder={intl.formatMessage({ id: 'usage.filter.apikey' })}
-          styles={tint(apiKeyId != null)}
-          value={apiKeyId}
-          optionLabelRender={keyOptionRender}
-          onChange={(value) => onChange({ apiKeyId: single<number>(value) })}
-        />
-        <SimpleSelect
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          options={modelOptions.map((name) => ({ value: name, label: name }))}
-          placeholder={intl.formatMessage({ id: 'gateway.audit.filter.model' })}
-          styles={tint(model != null)}
-          value={model}
-          onChange={(value) => onChange({ model: single<string>(value) })}
-        />
-        <SimpleSelect
-          allowClear
-          options={HTTP_METHODS.map((method) => ({
-            value: method,
-            label: method
-          }))}
-          placeholder={intl.formatMessage({
-            id: 'gateway.audit.filter.method'
-          })}
-          styles={tint(requestMethod != null)}
-          value={requestMethod}
-          onChange={(value) =>
-            onChange({ requestMethod: single<string>(value) })
-          }
-        />
-        <Flex
-          align="center"
-          gap={4}
-          style={{ gridRow: '1', gridColumn: '6', justifySelf: 'end' }}
-        >
-          <Button
-            type="text"
-            style={{ color: 'var(--ant-color-text-tertiary)' }}
-            onClick={onRefresh}
-            icon={<SyncOutlined />}
-            // An icon-only button: the name is what a screen reader announces
-            // and what a keyboard user sees on focus.
-            title={intl.formatMessage({ id: 'common.button.refresh' })}
-            aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
           />
-          <Button
-            icon={<DownloadOutlined />}
-            loading={exporting}
-            onClick={onExport}
-            title={intl.formatMessage({ id: 'usage.export.table' })}
-            aria-label={intl.formatMessage({ id: 'usage.export.table' })}
+          <SimpleSelect
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            options={apiKeyOptions}
+            placeholder={intl.formatMessage({ id: 'usage.filter.apikey' })}
+            styles={tint(apiKeyId != null)}
+            value={apiKeyId}
+            optionLabelRender={keyOptionRender}
+            onChange={(value) => onChange({ apiKeyId: single<number>(value) })}
           />
-        </Flex>
-        {/* The second row, on the first row's columns: the request id under
+          <SimpleSelect
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            options={modelOptions.map((name) => ({ value: name, label: name }))}
+            placeholder={intl.formatMessage({
+              id: 'gateway.audit.filter.model'
+            })}
+            styles={tint(model != null)}
+            value={model}
+            onChange={(value) => onChange({ model: single<string>(value) })}
+          />
+          <SimpleSelect
+            allowClear
+            options={HTTP_METHODS.map((method) => ({
+              value: method,
+              label: method
+            }))}
+            placeholder={intl.formatMessage({
+              id: 'gateway.audit.filter.method'
+            })}
+            styles={tint(requestMethod != null)}
+            value={requestMethod}
+            onChange={(value) =>
+              onChange({ requestMethod: single<string>(value) })
+            }
+          />
+          <Flex
+            align="center"
+            gap={4}
+            style={{ gridRow: '1', gridColumn: '6', justifySelf: 'end' }}
+          >
+            <Button
+              type="text"
+              style={{ color: 'var(--ant-color-text-tertiary)' }}
+              onClick={onRefresh}
+              icon={<SyncOutlined />}
+              // An icon-only button: the name is what a screen reader announces
+              // and what a keyboard user sees on focus.
+              title={intl.formatMessage({ id: 'common.button.refresh' })}
+              aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
+            />
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exporting}
+              onClick={onExport}
+              title={intl.formatMessage({ id: 'usage.export.table' })}
+              aria-label={intl.formatMessage({ id: 'usage.export.table' })}
+            />
+          </Flex>
+          {/* The second row, on the first row's columns: the request id under
             the date range, the URI under the status and the key, the tag key
             under the model, the tag value under the method. The actions'
             auto-width column is left empty: it is sized by two icon buttons,
             which is no width for a text input. */}
-        <Input
-          allowClear
-          size="large"
-          placeholder={intl.formatMessage({ id: 'gateway.audit.requestId' })}
-          value={requestId}
-          onChange={(e) => onRequestIdChange(e.target.value)}
-        />
-        <Input
-          allowClear
-          size="large"
-          className={Css.span2}
-          placeholder={intl.formatMessage({ id: 'gateway.audit.filter.uri' })}
-          value={requestPath}
-          onChange={(e) => onRequestPathChange(e.target.value)}
-        />
-        <SimpleSelect
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          options={tagKeyOptions}
-          placeholder={intl.formatMessage({ id: 'gateway.audit.filter.tag' })}
-          // The note that only some tags are listed is a sentence, not a
-          // key: at the select's own width it would be cut to its first
-          // words. The popup is let grow to fit it instead.
-          popupMatchSelectWidth={false}
-          styles={tint(tagKey != null)}
-          value={tagKey}
-          onChange={(value) =>
-            onChange({ tagKey: single<string>(value) ?? null })
-          }
-        />
-        <AutoComplete
-          allowClear
-          size="large"
-          disabled={!tagKey}
-          options={tagValueOptions.map((value) => ({ value }))}
-          placeholder={intl.formatMessage({
-            id: 'gateway.audit.filter.tagValue'
-          })}
-          value={tagValue}
-          onChange={(value) => onTagValueChange(String(value ?? ''))}
-        />
+          <Input
+            allowClear
+            size="large"
+            placeholder={intl.formatMessage({ id: 'gateway.audit.requestId' })}
+            value={requestId}
+            onChange={(e) => onRequestIdChange(e.target.value)}
+          />
+          <Input
+            allowClear
+            size="large"
+            className={Css.span2}
+            placeholder={intl.formatMessage({ id: 'gateway.audit.filter.uri' })}
+            value={requestPath}
+            onChange={(e) => onRequestPathChange(e.target.value)}
+          />
+          <SimpleSelect
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            options={tagKeyOptions}
+            placeholder={intl.formatMessage({ id: 'gateway.audit.filter.tag' })}
+            // The note that only some tags are listed is a sentence, not a
+            // key: at the select's own width it would be cut to its first
+            // words. The popup is let grow to fit it instead.
+            popupMatchSelectWidth={false}
+            styles={tint(tagKey != null)}
+            value={tagKey}
+            onChange={(value) =>
+              onChange({ tagKey: single<string>(value) ?? null })
+            }
+          />
+          <AutoComplete
+            allowClear
+            size="large"
+            disabled={!tagKey}
+            options={tagValueOptions.map((value) => ({ value }))}
+            placeholder={intl.formatMessage({
+              id: 'gateway.audit.filter.tagValue'
+            })}
+            value={tagValue}
+            onChange={(value) => onTagValueChange(String(value ?? ''))}
+          />
+        </div>
       </div>
-    </div>
+    </ToolbarConfigProvider>
   );
 };
 

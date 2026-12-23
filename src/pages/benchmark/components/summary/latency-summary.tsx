@@ -57,7 +57,7 @@ const useStyles = createStyles(({ css }) => ({
       font-weight: 600;
     }
     .target-marker {
-      color: var(--ant-color-primary);
+      color: var(--ant-color-primary-text);
     }
   `
 }));

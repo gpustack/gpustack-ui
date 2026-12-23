@@ -5,11 +5,25 @@ import { useDetail } from '../config/context';
 
 interface MonitoringViewControlProps {
   compact?: boolean;
+  showLabel?: boolean;
   onChange?: (view: 'aggregate' | 'instances') => void;
 }
 
+const srOnlyStyle = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0
+} as const;
+
 const MonitoringViewControl = ({
   compact = false,
+  showLabel = true,
   onChange
 }: MonitoringViewControlProps) => {
   const intl = useIntl();
@@ -19,17 +33,25 @@ const MonitoringViewControl = ({
     intl.formatMessage({ id: `modelMonitoring.${key}` });
 
   return (
-    <Flex gap={8} align="center">
-      <Typography.Text
-        id={`${fieldId}-view`}
-        type="secondary"
-        style={{
-          fontSize: compact ? 'var(--font-size-small)' : 'var(--ant-font-size)',
-          whiteSpace: 'nowrap'
-        }}
-      >
-        {t('viewMode')}
-      </Typography.Text>
+    <Flex gap={showLabel ? 8 : 0} align="center">
+      {showLabel ? (
+        <Typography.Text
+          id={`${fieldId}-view`}
+          type="secondary"
+          style={{
+            fontSize: compact
+              ? 'var(--font-size-small)'
+              : 'var(--ant-font-size)',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {t('viewMode')}
+        </Typography.Text>
+      ) : (
+        <span id={`${fieldId}-view`} style={srOnlyStyle}>
+          {t('viewMode')}
+        </span>
+      )}
       <Segmented
         size={compact ? 'small' : undefined}
         aria-label={t('viewMode')}

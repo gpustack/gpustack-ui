@@ -268,7 +268,7 @@ const useClusterColumns = (
       title: intl.formatMessage({ id: c.titleId }),
       dataIndex: c.key,
       key: c.key,
-      minWidth: 120,
+      minWidth: 100,
       render: (_value: any, record: ClusterListItem) => c.render(record)
     }));
     return [
@@ -277,7 +277,7 @@ const useClusterColumns = (
         dataIndex: 'name',
         hideable: false,
         sorter: tableSorter(1),
-        minWidth: 160,
+        minWidth: 130,
         render: (text: string, record: ClusterListItem) => (
           <Flex align="center" gap={4} style={{ minWidth: 0 }}>
             <AutoTooltip ghost title={text} minWidth={20}>
@@ -306,7 +306,7 @@ const useClusterColumns = (
         title: intl.formatMessage({ id: 'clusters.table.provider' }),
         dataIndex: 'provider',
         sorter: tableSorter(2),
-        minWidth: 110,
+        minWidth: 100,
         render: (value: string) => (
           <AutoTooltip ghost minWidth={20}>
             {ProviderLabelMap[value]}
@@ -316,7 +316,7 @@ const useClusterColumns = (
       {
         title: intl.formatMessage({ id: 'common.table.status' }),
         dataIndex: 'state',
-        minWidth: 100,
+        minWidth: 96,
         align: 'center',
         render: (value: number, record: ClusterListItem) => (
           <StatusTag
@@ -331,7 +331,7 @@ const useClusterColumns = (
       {
         title: intl.formatMessage({ id: 'resources.nodes' }),
         dataIndex: 'workers',
-        minWidth: 96,
+        minWidth: 76,
         sorter: tableSorter(3),
         render: (_value: number, record: ClusterListItem) => (
           <span>
@@ -342,7 +342,7 @@ const useClusterColumns = (
       {
         title: intl.formatMessage({ id: 'dashboard.totalgpus' }),
         dataIndex: 'gpus',
-        minWidth: 96,
+        minWidth: 76,
         sorter: tableSorter(4),
         render: (value: number, record: ClusterListItem) => (
           <span>
@@ -356,14 +356,14 @@ const useClusterColumns = (
         title: intl.formatMessage({ id: 'clusters.table.deployments' }),
         dataIndex: 'models',
         sorter: tableSorter(5),
-        minWidth: 100,
+        minWidth: 80,
         render: (value: number) => <span>{value}</span>
       },
       {
         title: intl.formatMessage({ id: 'clusters.table.gpuLoad' }),
         dataIndex: 'load.gpu_utilization',
         key: 'load.gpu_utilization',
-        minWidth: 130,
+        minWidth: 120,
         sorter: tableSorter(6),
         render: (_value: any, record: ClusterListItem) => (
           <LoadProgressCell
@@ -377,7 +377,7 @@ const useClusterColumns = (
         title: intl.formatMessage({ id: 'clusters.table.vramLoad' }),
         dataIndex: 'load.vram_utilization',
         key: 'load.vram_utilization',
-        minWidth: 130,
+        minWidth: 110,
         sorter: tableSorter(7),
         render: (_value: any, record: ClusterListItem) => (
           <LoadProgressCell
@@ -421,7 +421,7 @@ const useClusterColumns = (
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
         sorter: tableSorter(10),
-        minWidth: 170,
+        minWidth: 176,
         render: (value: string) => (
           <AutoTooltip ghost minWidth={20}>
             {dayjs(value).format('YYYY-MM-DD HH:mm:ss')}
@@ -433,7 +433,7 @@ const useClusterColumns = (
         dataIndex: 'operations',
         hideable: false,
         resizable: false,
-        width: 150,
+        width: 126,
         render: (_value: string, record: ClusterListItem) => (
           <DropdownButtons
             items={setActionsItems(record)}

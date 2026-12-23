@@ -16,16 +16,32 @@ import OverviewCard from './overview-card';
 import OverviewLabel from './overview-label';
 import css from './overview.module.less';
 
+const hexToRgba = (hex: string, alpha: number): string => {
+  let cleaned = hex.trim().replace(/^#/, '');
+  if (cleaned.length === 3) {
+    cleaned = cleaned
+      .split('')
+      .map((char) => char + char)
+      .join('');
+  }
+  const match = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(cleaned);
+  if (!match) return hex;
+  const r = parseInt(match[1], 16);
+  const g = parseInt(match[2], 16);
+  const b = parseInt(match[3], 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
 export function MetricSummary({
   values
 }: {
   values: { label: string; value: string; color?: string; help?: string }[];
 }) {
   return (
-    <Row gutter={[16, 12]} style={{ marginBottom: 12 }}>
+    <Row gutter={[16, 12]} className={css.metricSummary}>
       {values.map((item) => (
         <Col key={item.label} xs={12} sm={24 / values.length}>
-          <Flex vertical gap={4}>
+          <Flex vertical gap={2}>
             <Flex gap={6} align="center">
               {item.color ? (
                 <span
@@ -99,14 +115,15 @@ export default function OverviewTrends({
       type: 'category',
       data: labels,
       boundaryGap: true,
-      axisTick: { ...sharedChart.xAxis.axisTick, alignWithLabel: true },
-      axisLine: sharedChart.xAxis.axisLine,
+      axisTick: { show: false },
+      axisLine: { show: false },
       axisLabel: { ...sharedChart.xAxis.axisLabel, hideOverlap: true }
     },
     yAxis: {
       type: 'value',
       minInterval: 1,
-      axisTick: sharedChart.yAxis.axisTick,
+      axisTick: { show: false },
+      axisLine: { show: false },
       axisLabel: {
         ...sharedChart.yAxis.axisLabel,
         formatter: (value: number) =>
@@ -114,7 +131,11 @@ export default function OverviewTrends({
       },
       splitLine: {
         ...sharedChart.yAxis.splitLine,
-        lineStyle: { ...sharedChart.yAxis.splitLine.lineStyle, type: 'dashed' }
+        lineStyle: {
+          ...sharedChart.yAxis.splitLine.lineStyle,
+          color: token.colorSplit,
+          type: 'dashed'
+        }
       }
     }
   } satisfies ECOption;
@@ -125,7 +146,7 @@ export default function OverviewTrends({
         name: t('uncachedInput'),
         type: 'bar',
         stack: 'tokens',
-        barMaxWidth: 44,
+        barMaxWidth: 32,
         color: tokenColors[0],
         data: data.buckets.map((b) => ({
           value: b.input_tokens - b.input_cached_tokens,
@@ -191,7 +212,19 @@ export default function OverviewTrends({
         showSymbol: false,
         symbolSize: 5,
         lineStyle: { width: 2 },
-        areaStyle: { opacity: isDarkTheme ? 0.12 : 0.07 }
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: hexToRgba(color, isDarkTheme ? 0.22 : 0.14) },
+              { offset: 1, color: hexToRgba(color, 0) }
+            ]
+          }
+        }
       }
     ]
   });

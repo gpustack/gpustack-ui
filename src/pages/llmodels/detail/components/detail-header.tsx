@@ -1,3 +1,4 @@
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import { ApiOutlined, ExperimentOutlined } from '@ant-design/icons';
 import { IconFont, StatusTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -122,59 +123,65 @@ const DetailHeader = ({
           <ModelTag categoryKey={model.categories?.[0] || ''} />
           <StatusTag statusValue={deploymentStatus} />
         </Flex>
-        <Flex
-          role="group"
-          aria-label={t('actions')}
-          align="center"
-          justify="flex-end"
-          gap={8}
-          wrap
-          style={{ marginInlineStart: 'auto', flexShrink: 0, maxWidth: '100%' }}
-        >
-          <ViewDeploymentYaml model={model} />
-          {canBenchmark && (
-            <Button
-              icon={<IconFont type="icon-speed" />}
-              onClick={() => {
-                const current = latestModel.current;
-                if (
-                  isCurrent() &&
-                  isModelServable(current) &&
-                  current.categories?.includes(modelCategoriesMap.llm)
-                )
-                  runBenchmarkOnModel(current);
-              }}
-              style={{ whiteSpace: 'nowrap' }}
-            >
-              {intl.formatMessage({ id: 'models.table.instance.benchmark' })}
-            </Button>
-          )}
-          {canAccess && (
-            <>
+        <ToolbarConfigProvider>
+          <Flex
+            role="group"
+            aria-label={t('actions')}
+            align="center"
+            justify="flex-end"
+            gap={12}
+            wrap
+            style={{
+              marginInlineStart: 'auto',
+              flexShrink: 0,
+              maxWidth: '100%'
+            }}
+          >
+            <ViewDeploymentYaml model={model} />
+            {canBenchmark && (
               <Button
-                icon={<ApiOutlined />}
-                onClick={() => void openServingAction('api')}
-                loading={pending === 'api'}
-                disabled={!!pending || metadata.loading}
+                icon={<IconFont type="icon-speed" />}
+                onClick={() => {
+                  const current = latestModel.current;
+                  if (
+                    isCurrent() &&
+                    isModelServable(current) &&
+                    current.categories?.includes(modelCategoriesMap.llm)
+                  )
+                    runBenchmarkOnModel(current);
+                }}
                 style={{ whiteSpace: 'nowrap' }}
               >
-                {intl.formatMessage({
-                  id: 'models.table.button.apiAccessInfo'
-                })}
+                {intl.formatMessage({ id: 'models.table.instance.benchmark' })}
               </Button>
-              <Button
-                type="primary"
-                icon={<ExperimentOutlined />}
-                onClick={() => void openServingAction('playground')}
-                loading={pending === 'playground'}
-                disabled={!!pending || metadata.loading}
-                style={{ whiteSpace: 'nowrap' }}
-              >
-                {intl.formatMessage({ id: 'models.openinplayground' })}
-              </Button>
-            </>
-          )}
-        </Flex>
+            )}
+            {canAccess && (
+              <>
+                <Button
+                  icon={<ApiOutlined />}
+                  onClick={() => void openServingAction('api')}
+                  loading={pending === 'api'}
+                  disabled={!!pending || metadata.loading}
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  {intl.formatMessage({
+                    id: 'models.table.button.apiAccessInfo'
+                  })}
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<ExperimentOutlined />}
+                  onClick={() => void openServingAction('playground')}
+                  loading={pending === 'playground'}
+                  disabled={!!pending || metadata.loading}
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  {intl.formatMessage({ id: 'models.openinplayground' })}
+                </Button>
+              </>
+            )}
+          </Flex>
+        </ToolbarConfigProvider>
       </Flex>
       <DeploymentSummary
         model={model}

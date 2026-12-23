@@ -206,6 +206,9 @@ const ContentItem: React.FC<MessageItemProps> = ({
     if (!showTitle) {
       return null;
     }
+    if (data.role === Roles.User && !data.title) {
+      return null;
+    }
     let roleTitle: React.ReactNode = intl.formatMessage({
       id: `playground.${data.role}`
     });
@@ -239,7 +242,7 @@ const ContentItem: React.FC<MessageItemProps> = ({
     return (
       <div className="role flex-center">
         {avatar}
-        {roleTitle}
+        <span>{roleTitle}</span>
         {data.role === Roles.Assistant && reasoningContent.thought && (
           <ThoughtStatus
             isThinking={loading && reasoningContent.isThinking}
@@ -260,29 +263,18 @@ const ContentItem: React.FC<MessageItemProps> = ({
     collapsed
   ]);
 
+  const isUser = data.role === Roles.User;
+  const isEditing = !showMarkdown;
+
   return (
-    <div className="content-item">
-      <div className="content-item-title">{showTitle && renderTitle}</div>
-      <div
-        className="content-item-role"
-        style={{ display: !actions.length ? 'none' : 'flex' }}
-      >
-        {showMarkdown ? (
-          <MessageActions
-            data={data}
-            actions={actions}
-            loading={loading}
-            onDelete={onDelete}
-            onEdit={handleOnEdit}
-            updateMessage={updateMessage}
-          ></MessageActions>
-        ) : (
-          <SaveActions
-            handleSave={handleSave}
-            handleCancel={handleCancel}
-          ></SaveActions>
-        )}
-      </div>
+    <div
+      className={`content-item ${
+        isUser ? 'content-item-user' : 'content-item-assistant'
+      }${isEditing ? ' content-item-editing' : ''}`}
+    >
+      {showTitle && renderTitle && (
+        <div className="content-item-title">{renderTitle}</div>
+      )}
       <MessageBody
         ref={messageRef}
         editable={editable}
@@ -295,8 +287,35 @@ const ContentItem: React.FC<MessageItemProps> = ({
         toolResultsByCallId={toolResultsByCallId}
         isPendingToolTurn={isPendingToolTurn}
         onSubmitToolOutputs={onSubmitToolOutputs}
+        onStartEdit={
+          editable && !loading && actions.includes('edit')
+            ? handleOnEdit
+            : undefined
+        }
+        onSaveEdit={handleSave}
+        onCancelEdit={handleCancel}
         updateMessage={handleUpdateMessage}
       ></MessageBody>
+      {actions.length > 0 && (
+        <div className="content-item-footer">
+          {showMarkdown ? (
+            <MessageActions
+              data={data}
+              actions={actions}
+              editable={editable}
+              loading={loading}
+              onDelete={onDelete}
+              onEdit={handleOnEdit}
+              updateMessage={updateMessage}
+            ></MessageActions>
+          ) : (
+            <SaveActions
+              handleSave={handleSave}
+              handleCancel={handleCancel}
+            ></SaveActions>
+          )}
+        </div>
+      )}
     </div>
   );
 };

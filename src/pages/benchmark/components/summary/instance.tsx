@@ -6,6 +6,14 @@ import React, { useMemo } from 'react';
 import { useDetailContext } from '../../config/detail-context';
 import { engineMember } from '../../utils/snapshot';
 import DeploymentMembers from './deployment-members';
+import LaunchConfig, { envEntries } from './launch-config';
+
+const launchSectionStyles = {
+  label: {
+    color: 'var(--ant-color-text-heading)',
+    fontWeight: 'var(--ant-font-weight-strong)'
+  }
+};
 
 const Instance: React.FC = () => {
   const intl = useIntl();
@@ -109,26 +117,7 @@ const Instance: React.FC = () => {
     const { snapshot } = detailData;
     const instanceData = engineMember(snapshot);
 
-    const renderParams = (params: string[]) =>
-      params.length > 0 ? (
-        <Flex
-          gap={'4px 8px'}
-          wrap="wrap"
-          style={{
-            backgroundColor: 'var(--ant-color-fill-quaternary)',
-            padding: '4px 6px',
-            borderRadius: '2px'
-          }}
-        >
-          {params.map((param: string, index: number) => (
-            <span key={index} style={{ margin: 0 }}>
-              {param}
-            </span>
-          ))}
-        </Flex>
-      ) : (
-        '-'
-      );
+    const singleMember = Object.keys(snapshot?.instances || {}).length === 1;
 
     return [
       {
@@ -136,7 +125,24 @@ const Instance: React.FC = () => {
         label: intl.formatMessage({
           id: 'models.form.backend_parameters'
         }),
-        children: renderParams(instanceData?.backend_parameters || [])
+        styles: launchSectionStyles,
+        children: (
+          <LaunchConfig
+            configured={instanceData?.backend_parameters || []}
+            injected={
+              singleMember
+                ? instanceData?.injected_backend_parameters || []
+                : []
+            }
+            layout="summary"
+            listStyle={{
+              backgroundColor: 'var(--ant-color-fill-quaternary)',
+              padding: '4px 6px',
+              borderRadius: '2px'
+            }}
+            render={(param) => <span>{param}</span>}
+          />
+        )
       },
       {
         key: '3',
@@ -195,18 +201,16 @@ const Instance: React.FC = () => {
       {
         key: '2',
         label: intl.formatMessage({ id: 'models.form.env' }),
+        styles: launchSectionStyles,
         children: (
-          <Flex gap={8} wrap="wrap">
-            {instanceData?.env
-              ? Object.entries(instanceData?.env || {}).map(
-                  ([key, value], index: number) => (
-                    <Tag key={index} style={{ margin: 0 }}>
-                      {`${key}=${value}`}
-                    </Tag>
-                  )
-                )
-              : '-'}
-          </Flex>
+          <LaunchConfig
+            configured={envEntries(instanceData?.env)}
+            injected={envEntries(
+              singleMember ? instanceData?.injected_env : null
+            )}
+            layout="summary"
+            render={(entry) => <Tag style={{ margin: 0 }}>{entry}</Tag>}
+          />
         )
       },
       {

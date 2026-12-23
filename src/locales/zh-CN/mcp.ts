@@ -1,6 +1,5 @@
 export default {
   'mcp.button.add': '添加 MCP 服务',
-  'mcp.button.viewTools': '查看工具',
   'mcp.table.slug': 'Slug',
   'mcp.table.displayName': '显示名称',
   'mcp.table.endpoint': '端点',
@@ -40,6 +39,8 @@ export default {
   'mcp.policy.allowedPrincipals': '指定主体',
   'mcp.detail.path': '公开路径',
   'mcp.detail.lastChecked': '最近检查时间',
+  'mcp.detail.info.title': '基本信息',
+  'mcp.detail.tools.schema': '入参 Schema',
   'mcp.detail.tools.title': '工具',
   'mcp.detail.tools.failed': '无法加载工具列表。',
   'mcp.detail.tools.empty': '该服务未返回任何工具。',

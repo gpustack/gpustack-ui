@@ -1,6 +1,5 @@
 export default {
   'mcp.button.add': 'Add MCP Server',
-  'mcp.button.viewTools': 'View Tools',
   'mcp.table.slug': 'Slug',
   'mcp.table.displayName': 'Display Name',
   'mcp.table.endpoint': 'Endpoint',
@@ -44,6 +43,8 @@ export default {
   'mcp.policy.allowedPrincipals': 'Allowed Principals',
   'mcp.detail.path': 'Public Path',
   'mcp.detail.lastChecked': 'Last Checked',
+  'mcp.detail.info.title': 'Ayrıntılar',
+  'mcp.detail.tools.schema': 'Giriş şeması',
   'mcp.detail.tools.title': 'Tools',
   'mcp.detail.tools.failed': 'Could not load the tool list.',
   'mcp.detail.tools.empty': 'No tools were returned by this server.',

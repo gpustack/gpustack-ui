@@ -269,7 +269,10 @@ const AccessControlForm = forwardRef((props: AccessControlFormProps, ref) => {
 
   const handleOnPolicyChange = async (policy: string) => {
     if (confirmPublic && policy === 'public') {
-      const previous = form.getFieldValue('access_policy');
+      // The form store already holds `public` by the time this onChange
+      // runs, so the previous policy is the watched value from the last
+      // render, not a fresh read of the field.
+      const previous = accessPolicy;
       const confirmed = await new Promise<boolean>((resolve) => {
         Modal.confirm({
           title: intl.formatMessage({ id: 'mcp.access.public.confirm.title' }),

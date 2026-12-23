@@ -1,6 +1,5 @@
 export default {
   'mcp.button.add': 'MCP サーバーを追加',
-  'mcp.button.viewTools': 'ツールを表示',
   'mcp.table.slug': 'スラッグ',
   'mcp.table.displayName': '表示名',
   'mcp.table.endpoint': 'エンドポイント',
@@ -43,6 +42,8 @@ export default {
   'mcp.policy.allowedPrincipals': '許可されたプリンシパル',
   'mcp.detail.path': '公開パス',
   'mcp.detail.lastChecked': '最終確認',
+  'mcp.detail.info.title': '基本情報',
+  'mcp.detail.tools.schema': '入力スキーマ',
   'mcp.detail.tools.title': 'ツール',
   'mcp.detail.tools.failed': 'ツール一覧を読み込めませんでした。',
   'mcp.detail.tools.empty': 'このサーバーはツールを返しませんでした。',

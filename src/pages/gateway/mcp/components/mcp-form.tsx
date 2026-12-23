@@ -11,7 +11,7 @@ import { useIntl } from '@umijs/max';
 import { Button, Form, Space } from 'antd';
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { probeMcpServer } from '../apis';
-import { McpAuth, McpFormData, McpServerItem } from '../config/types';
+import { McpAuth, McpFormData, McpServerItem, McpTool } from '../config/types';
 
 const slugFromName = (name: string) =>
   name
@@ -64,6 +64,7 @@ const McpForm = forwardRef<any, McpFormProps>(
     const [probeResult, setProbeResult] = useState<{
       ok: boolean;
       message?: string;
+      tools: McpTool[];
     } | null>(null);
     const isCreate = !currentData?.id;
 
@@ -139,6 +140,7 @@ const McpForm = forwardRef<any, McpFormProps>(
         });
         setProbeResult({
           ok: res.reachable,
+          tools: res.reachable ? (res.tools ?? []) : [],
           message:
             res.message ||
             (res.reachable
@@ -151,6 +153,7 @@ const McpForm = forwardRef<any, McpFormProps>(
       } catch (error) {
         setProbeResult({
           ok: false,
+          tools: [],
           message: intl.formatMessage({ id: 'mcp.form.probe.failed' })
         });
       } finally {
@@ -365,6 +368,45 @@ const McpForm = forwardRef<any, McpFormProps>(
                 style={{ marginTop: 12 }}
                 message={probeResult.message}
               />
+            )}
+            {probeResult?.ok && !!probeResult.tools.length && (
+              <div
+                style={{
+                  marginTop: 8,
+                  maxHeight: 200,
+                  overflow: 'auto',
+                  border: '1px solid var(--ant-color-border-secondary)',
+                  borderRadius: 6
+                }}
+              >
+                {probeResult.tools.map((tool: McpTool) => (
+                  <div
+                    key={tool.name}
+                    style={{
+                      padding: '6px 12px',
+                      borderBottom: '1px solid var(--ant-color-border-secondary)'
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>
+                      {tool.name}
+                    </div>
+                    {tool.description && (
+                      <div
+                        title={tool.description}
+                        className="text-tertiary"
+                        style={{
+                          fontSize: 12,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {tool.description}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </>
         )}

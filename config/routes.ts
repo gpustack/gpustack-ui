@@ -249,7 +249,9 @@ const baseRoutes = [
         keepQuery: true
       },
       {
-        name: 'providers',
+        // The page moved to the Gateway group; the old URL stays reachable.
+        // No `name` here on purpose: a named route renders a menu item, which
+        // would duplicate the Providers entry under Gateway.
         path: '/models/providers',
         redirect: '/gateway/providers'
       },

@@ -1,21 +1,51 @@
-import { AlertBlockInfo, CopyButton, StatusTag } from '@gpustack/core-ui';
+import {
+  AlertBlockInfo,
+  CardWrapper,
+  CopyButton,
+  StatusTag
+} from '@gpustack/core-ui';
 import { Link, useIntl, useSearchParams } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { Button, Spin, Tabs } from 'antd';
+import type { DescriptionsProps } from 'antd';
+import { Button, Collapse, Descriptions, Flex, Spin, Tabs } from 'antd';
+import { createStyles } from 'antd-style';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
+import { HeaderLeft } from '../../_components/page-box';
 import PageBreadcrumb from '../../_components/page-breadcrumb';
 import {
   discoverMcpTools,
   queryMcpClientConfig,
   queryMcpServerDetail
 } from './apis';
+import { PolicyTextMap, TransportTextMap } from './config/mcp-display';
 import {
   McpClientConfig,
   McpServerItem,
   McpTool,
   McpToolsResult
 } from './config/types';
+
+const useStyles = createStyles(({ css }) => ({
+  // Same treatment as kv-cache's `SubTitle` (itself aligned to core-ui's
+  // SectionTitle): detail-page block headings separate large blocks, so only
+  // the vertical rhythm is local.
+  subTitle: css`
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-medium);
+    color: var(--ant-color-text);
+    margin-block: 24px 16px;
+  `,
+  nameLink: css`
+    color: var(--ant-color-link);
+
+    &:hover {
+      color: var(--ant-color-link-hover);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  `
+}));
 
 const stateStatus = (state?: string) => {
   switch (state) {
@@ -49,8 +79,83 @@ const CodeBlock: React.FC<{ value?: string }> = ({ value }) => (
   </div>
 );
 
+// Schema JSON is the bulk of a tool card, so it starts folded and scrolls
+// once expanded instead of pushing the rest of the page away.
+const SCHEMA_MAX_HEIGHT = 360;
+
+const ToolCard: React.FC<{ tool: McpTool; index: number }> = ({
+  tool,
+  index
+}) => {
+  const intl = useIntl();
+  const [expanded, setExpanded] = useState(false);
+  const description = tool.description ?? '';
+  // ~3 lines of card text; the toggle only appears when the description
+  // actually overflows it.
+  const descriptionLong = description.length > 220;
+
+  return (
+    <CardWrapper style={{ padding: 0 }}>
+      <div style={{ padding: 12 }}>
+        <div style={{ fontWeight: 600 }}>{tool.name}</div>
+        {description && (
+          <div
+            style={{
+              marginTop: 4,
+              display: '-webkit-box',
+              WebkitBoxOrient: 'vertical',
+              WebkitLineClamp: expanded ? 'unset' : 3,
+              overflow: 'hidden',
+              whiteSpace: 'pre-wrap',
+              color: 'var(--ant-color-text-secondary)',
+              fontSize: 13
+            }}
+          >
+            {description}
+          </div>
+        )}
+        {descriptionLong && (
+          <Button
+            type="link"
+            size="small"
+            style={{ paddingInline: 0, marginTop: 2 }}
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            {intl.formatMessage({
+              id: expanded ? 'common.button.collapse' : 'common.button.expand'
+            })}
+          </Button>
+        )}
+        {tool.inputSchema && (
+          <Collapse
+            ghost
+            size="small"
+            style={{ marginTop: 4 }}
+            items={[
+              {
+                key: String(index),
+                label: intl.formatMessage({ id: 'mcp.detail.tools.schema' }),
+                children: (
+                  <div
+                    style={{ maxHeight: SCHEMA_MAX_HEIGHT, overflow: 'auto' }}
+                  >
+                    <CodeBlock
+                      value={JSON.stringify(tool.inputSchema, null, 2)}
+                    />
+                  </div>
+                )
+              }
+            ]}
+          />
+        )}
+      </div>
+    </CardWrapper>
+  );
+};
+
 const McpDetail: React.FC = () => {
   const intl = useIntl();
+  const { styles } = useStyles();
   const [searchParams] = useSearchParams();
   const id = Number(searchParams.get('id'));
   const [detail, setDetail] = useState<McpServerItem | null>(null);
@@ -118,133 +223,172 @@ const McpDetail: React.FC = () => {
         ? clientConfig?.codex
         : clientConfig?.cursor;
 
+  const copyValue = (value?: string) =>
+    value ? (
+      <Flex align="center" gap={4} style={{ minWidth: 0 }}>
+        <span
+          title={value}
+          style={{
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {value}
+        </span>
+        <CopyButton text={value} />
+      </Flex>
+    ) : (
+      '-'
+    );
+
+  // The path alone is not what a user pastes into a client; what they copy
+  // is the address reachable from where they are, so show and copy the full
+  // URL built on the origin the UI itself was loaded from (the gateway in
+  // production).
+  const publicUrl = detail?.path
+    ? `${window.location.origin}${detail.path}`
+    : undefined;
+
+  const infoItems: DescriptionsProps['items'] = [
+    {
+      key: 'path',
+      label: intl.formatMessage({ id: 'mcp.detail.path' }),
+      children: copyValue(publicUrl),
+      span: 2
+    },
+    {
+      key: 'endpoint',
+      label: intl.formatMessage({ id: 'mcp.table.endpoint' }),
+      children: copyValue(detail?.endpoint_url)
+    },
+    {
+      key: 'slug',
+      label: intl.formatMessage({ id: 'mcp.table.slug' }),
+      children: detail?.slug || '-'
+    },
+    {
+      key: 'transport',
+      label: intl.formatMessage({ id: 'mcp.table.transport' }),
+      children: detail
+        ? intl.formatMessage({
+            id: TransportTextMap[detail.transport] ?? detail.transport
+          })
+        : '-'
+    },
+    {
+      key: 'access_policy',
+      label: intl.formatMessage({ id: 'mcp.table.accessPolicy' }),
+      children: detail
+        ? intl.formatMessage({
+            id: PolicyTextMap[detail.access_policy] ?? detail.access_policy
+          })
+        : '-'
+    },
+    ...(detail?.upstream_path
+      ? [
+          {
+            key: 'upstream_path',
+            label: intl.formatMessage({ id: 'mcp.form.upstreamPath' }),
+            children: detail.upstream_path
+          }
+        ]
+      : []),
+    ...(detail?.last_checked_at
+      ? [
+          {
+            key: 'last_checked_at',
+            label: intl.formatMessage({ id: 'mcp.detail.lastChecked' }),
+            children: dayjs(detail.last_checked_at).format(
+              'YYYY-MM-DD HH:mm:ss'
+            )
+          }
+        ]
+      : [])
+  ];
+
   return (
-    <div style={{ paddingInline: 24 }}>
-      <PageBreadcrumb items={breadcrumbItems} />
+    <>
+      <HeaderLeft>
+        <PageBreadcrumb items={breadcrumbItems} />
+      </HeaderLeft>
       <Spin spinning={!detail}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 20, fontWeight: 600 }}>{detail?.name}</span>
-          {detail && (
-            <StatusTag
-              statusValue={{
-                status: stateStatus(detail.state),
-                text: intl.formatMessage({
-                  id: `mcp.state.${detail.state}`
-                })
-              }}
-            />
-          )}
-        </div>
         {detail?.state_message && (
+          <AlertBlockInfo type="danger" message={detail.state_message} />
+        )}
+        <CardWrapper style={{ padding: 0 }}>
+          <div style={{ padding: '4px 16px 16px' }}>
+            <Descriptions
+              column={2}
+              title={
+                <Flex align="center" gap={8}>
+                  <span style={{ fontSize: 20, fontWeight: 600 }}>
+                    {detail?.name}
+                  </span>
+                  {detail && (
+                    <StatusTag
+                      statusValue={{
+                        status: stateStatus(detail.state),
+                        text: intl.formatMessage({
+                          id: `mcp.state.${detail.state}`
+                        })
+                      }}
+                    />
+                  )}
+                </Flex>
+              }
+              items={infoItems}
+            />
+          </div>
+        </CardWrapper>
+
+        <Flex
+          align="center"
+          justify="space-between"
+          className={styles.subTitle}
+        >
+          <span>{intl.formatMessage({ id: 'mcp.detail.tools.title' })}</span>
+          <Button size="small" loading={toolsLoading} onClick={loadTools}>
+            {intl.formatMessage({ id: 'common.button.refresh' })}
+          </Button>
+        </Flex>
+        {tools?.state_message && (
           <AlertBlockInfo
             type="danger"
-            style={{ marginTop: 12 }}
-            message={detail.state_message}
+            style={{ marginBottom: 12 }}
+            message={tools.state_message}
           />
         )}
-        <div style={{ marginTop: 16, display: 'grid', gap: 8 }}>
-          <div>
-            {intl.formatMessage({ id: 'mcp.table.slug' })}: {detail?.slug}
+        <Spin spinning={toolsLoading}>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {(tools?.tools ?? []).map((tool: McpTool, index: number) => (
+              <ToolCard key={tool.name} tool={tool} index={index} />
+            ))}
+            {!toolsLoading && !tools?.tools?.length && (
+              <div style={{ color: 'var(--ant-color-text-secondary)' }}>
+                {intl.formatMessage({ id: 'mcp.detail.tools.empty' })}
+              </div>
+            )}
           </div>
-          <div>
-            {intl.formatMessage({ id: 'mcp.table.endpoint' })}:{' '}
-            {detail?.endpoint_url}
-          </div>
-          <div>
-            {intl.formatMessage({ id: 'mcp.table.transport' })}:{' '}
-            {detail?.transport}
-          </div>
-          {detail?.upstream_path && (
-            <div>
-              {intl.formatMessage({ id: 'mcp.form.upstreamPath' })}:{' '}
-              {detail.upstream_path}
-            </div>
-          )}
-          <div>
-            {intl.formatMessage({ id: 'mcp.detail.path' })}: {detail?.path}
-          </div>
-          <div>
-            {intl.formatMessage({ id: 'mcp.table.accessPolicy' })}:{' '}
-            {detail?.access_policy}
-          </div>
-          {detail?.last_checked_at && (
-            <div>
-              {intl.formatMessage({ id: 'mcp.detail.lastChecked' })}:{' '}
-              {dayjs(detail.last_checked_at).format('YYYY-MM-DD HH:mm:ss')}
-            </div>
-          )}
-        </div>
+        </Spin>
 
-        <div style={{ marginTop: 24 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}
-          >
-            <span style={{ fontSize: 15, fontWeight: 600 }}>
-              {intl.formatMessage({ id: 'mcp.detail.tools.title' })}
+        <div className={styles.subTitle}>
+          {intl.formatMessage({ id: 'mcp.detail.clientConfig.title' })}
+        </div>
+        <CardWrapper>
+          <Flex align="center" gap={4} style={{ marginBottom: 8 }}>
+            <span>
+              {intl.formatMessage({ id: 'mcp.detail.clientConfig.path' })}:{' '}
+              {publicUrl ?? clientConfig?.path ?? detail?.path}
             </span>
-            <Button size="small" loading={toolsLoading} onClick={loadTools}>
-              {intl.formatMessage({ id: 'common.button.refresh' })}
-            </Button>
-          </div>
-          {tools?.state_message && (
-            <AlertBlockInfo
-              type="danger"
-              style={{ marginTop: 12 }}
-              message={tools.state_message}
-            />
-          )}
-          <Spin spinning={toolsLoading}>
-            <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
-              {(tools?.tools ?? []).map((tool: McpTool) => (
-                <div
-                  key={tool.name}
-                  style={{
-                    padding: 12,
-                    border: '1px solid var(--ant-color-border-secondary)',
-                    borderRadius: 6
-                  }}
-                >
-                  <div style={{ fontWeight: 600 }}>{tool.name}</div>
-                  {tool.description && (
-                    <div style={{ marginTop: 4 }}>{tool.description}</div>
-                  )}
-                  {tool.inputSchema && (
-                    <div style={{ marginTop: 8 }}>
-                      <CodeBlock
-                        value={JSON.stringify(tool.inputSchema, null, 2)}
-                      />
-                    </div>
-                  )}
-                </div>
-              ))}
-              {!toolsLoading && !tools?.tools?.length && (
-                <div style={{ color: 'var(--ant-color-text-secondary)' }}>
-                  {intl.formatMessage({ id: 'mcp.detail.tools.empty' })}
-                </div>
-              )}
-            </div>
-          </Spin>
-        </div>
-
-        <div style={{ marginTop: 24 }}>
-          <span style={{ fontSize: 15, fontWeight: 600 }}>
-            {intl.formatMessage({ id: 'mcp.detail.clientConfig.title' })}
-          </span>
-          <div style={{ marginTop: 8 }}>
-            {intl.formatMessage({ id: 'mcp.detail.clientConfig.path' })}:{' '}
-            {clientConfig?.path ?? detail?.path}
-          </div>
-          <div style={{ marginTop: 8 }}>
+            {publicUrl && <CopyButton text={publicUrl} />}
+          </Flex>
+          <div style={{ marginBottom: 8 }}>
             {intl.formatMessage({
               id: 'mcp.detail.clientConfig.keyPlaceholder'
             })}
           </div>
           <Tabs
-            style={{ marginTop: 8 }}
             activeKey={configTab}
             onChange={setConfigTab}
             items={[
@@ -254,9 +398,9 @@ const McpDetail: React.FC = () => {
             ]}
           />
           <CodeBlock value={configValue} />
-        </div>
+        </CardWrapper>
       </Spin>
-    </div>
+    </>
   );
 };
 

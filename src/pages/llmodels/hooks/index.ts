@@ -655,7 +655,7 @@ export const useCheckCompatibility = () => {
   const noLocalPathValue = (allValues: any) => {
     return (
       allValues.source === modelSourceMap.local_path_value &&
-      !allValues.local_path
+      !allValues.local_path?.trim()
     );
   };
 
@@ -671,7 +671,7 @@ export const useCheckCompatibility = () => {
       case modelSourceMap.ollama_library_value:
         return !allValues.ollama_library_model_name;
       case modelSourceMap.local_path_value:
-        return !allValues.local_path;
+        return !allValues.local_path?.trim();
       default:
         return false;
     }

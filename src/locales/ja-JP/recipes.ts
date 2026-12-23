@@ -180,6 +180,8 @@ export default {
   'models.recipe.manage.verified': '検証済み',
   'models.recipe.manage.verifiedOnly': '検証済みのみ',
   'models.recipe.manage.anyModel': '任意のモデル',
+  'models.recipe.manage.anyModelDeployTips':
+    'このレシピは任意のモデルに適用できます。デプロイするには、先にモデルを選択してください。',
   'models.recipe.manage.scope.model': '特定のモデル',
   'models.recipe.manage.any': '任意',
   'models.recipe.manage.recipe': 'レシピ',

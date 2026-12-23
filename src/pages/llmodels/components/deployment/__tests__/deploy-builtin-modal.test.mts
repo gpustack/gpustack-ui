@@ -30,6 +30,10 @@ let appliedBackendOptions: any[];
 let getCatalogSpecs = async (_params: any) => ({ items: clone(specs) });
 const evaluated = mock.fn(clone);
 const invalidateEvaluation = mock.fn();
+const loadError = mock.fn();
+const queryRecipe = mock.fn(
+  async (id: string, _options: any): Promise<any> => ({ id })
+);
 let leaveGroup = async () => {};
 
 // The drawer deploys a card through its recipe: a spec stands for the
@@ -54,7 +58,11 @@ const rendered = (spec: any) => {
   };
 };
 const pickDefault = mock.fn(
-  async (_recipeId: string, _detail: any, options: { clusterId: number }) => {
+  async (
+    _recipeId: string,
+    _detail: any,
+    options: { clusterId: number; preferred?: any }
+  ): Promise<any> => {
     const { items } = await getCatalogSpecs({
       id: 22,
       cluster_id: options.clusterId
@@ -94,7 +102,7 @@ mock.module('@umijs/max', {
   }
 });
 mock.module('antd', {
-  namedExports: { Button: passChildren, message: { error: empty } }
+  namedExports: { Button: passChildren, message: { error: loadError } }
 });
 mock.module('styled-components', {
   defaultExport: { div: () => passChildren }
@@ -113,7 +121,7 @@ mock.module(new URL('../../../apis/index.ts', import.meta.url).href, {
   }
 });
 mock.module(new URL('../../../apis/recipes.ts', import.meta.url).href, {
-  namedExports: { queryRecipe: async (id: string) => ({ id }) }
+  namedExports: { queryRecipe }
 });
 mock.module(new URL('../../recipe/pick-default.ts', import.meta.url).href, {
   namedExports: {
@@ -181,6 +189,7 @@ const DataForm = forwardRef((props: any, ref) => {
     submit: () => props.onOk(clone(store)),
     getFieldsValue: () => clone(store),
     getFieldValue: (name: string) => store[name],
+    setFieldsValue: (values: any) => Object.assign(store, values),
     setFieldValue: (name: string, value: any) => {
       store[name] = value;
     },
@@ -436,7 +445,9 @@ function backendOptions(...params: string[]) {
 
 async function renderCatalog(
   onOk: (values: any) => void,
-  recipeId: string | null = 'catalog-model'
+  recipeId: string | null = 'catalog-model',
+  preferredVariant?: any,
+  source = 'local_path'
 ) {
   const root = createRoot(dom.window.document.getElementById('root')!);
   const current = {
@@ -452,7 +463,8 @@ async function renderCatalog(
           title: 'Deploy catalog model',
           open,
           action: 'create',
-          source: 'local_path',
+          source,
+          preferredVariant,
           current,
           onOk,
           onCancel: empty
@@ -806,6 +818,134 @@ test('a failed legacy lookup stays unready and the next cluster can deploy', asy
     await act(async () => childProps.onClusterChange(2));
     assert.equal(footerProps.okBtnProps.disabled, false);
     assert.equal(store.huggingface_repo_id, specB.huggingface_repo_id);
+  } finally {
+    await act(async () => root.unmount());
+    resetCatalogRequests();
+  }
+});
+
+const preferred = {
+  recipeId: 'catalog-model',
+  variant: 'tuned',
+  backend: 'vLLM',
+  choices: {},
+  advanced: ['--max-num-seqs=256']
+};
+
+for (const manual of [false, true]) {
+  test(`missing builder selection ${manual ? 'allows manual configuration' : 'requires a replacement'} without a GPU warning`, async () => {
+    resetCatalogRequests();
+    store = { replicas: 1 };
+    autoSeedCluster = 1;
+    const submitted = mock.fn(clone);
+    const replacement = {
+      recipeId: 'catalog-model',
+      variant: { name: 'different' }
+    };
+    const fallback = mock.fn(async () => ({ items: [specB] }));
+    getCatalogSpecs = fallback;
+    pickDefault.mock.mockImplementationOnce(async () => ({
+      picked: {
+        rendered: rendered({
+          ...specB,
+          backend_parameters: preferred.advanced
+        }),
+        variant: { name: preferred.variant },
+        selection: preferred,
+        fit: 'matched',
+        adjusted: true
+      },
+      options: []
+    }));
+    const { root } = await renderCatalog(
+      submitted,
+      'catalog-model',
+      preferred,
+      manual ? '' : 'local_path'
+    );
+    try {
+      assert.equal(
+        pickDefault.mock.calls.at(-1)?.arguments[2].preferred,
+        preferred
+      );
+      assert.equal(catalog.recipeConfig.adjusted, true);
+      assert.deepEqual(store.backend_parameters, preferred.advanced);
+      assert.equal(store.image_name, specB.image_name);
+      queryRecipe.mock.mockImplementationOnce(async () => ({ variants: [] }));
+      pickDefault.mock.mockImplementationOnce(async () => ({
+        missingSelection: true,
+        options: manual ? [] : [replacement]
+      }));
+      await act(async () => selectCluster(2));
+      assert.equal(fallback.mock.callCount(), 0);
+      assert.equal(catalog.recipeConfig.value, undefined);
+      assert.deepEqual(catalog.recipeConfig.notices, [
+        'models.recipe.manage.changed'
+      ]);
+      assert.equal(store.huggingface_repo_id, undefined);
+      assert.equal(store.image_name, null);
+      assert.equal(store.run_command, null);
+      assert.deepEqual(store.env, {});
+      assert.deepEqual(store.backend_parameters, []);
+      assert.equal(store.source, manual ? undefined : 'local_path');
+      assert.equal(footerProps.okBtnProps.disabled, !manual);
+      if (manual) {
+        assert.equal(childProps.sourceDisable, false);
+        store.source = 'local_path';
+        store.local_path = '/models/new';
+        store.backend = 'vLLM';
+        evaluated.mock.resetCalls();
+        await act(async () =>
+          childProps.onValuesChange(
+            { local_path: store.local_path },
+            clone(store)
+          )
+        );
+        assert.equal(evaluated.mock.callCount(), 1);
+      } else {
+        await act(async () => footerProps.onOk());
+        assert.equal(submitted.mock.callCount(), 0);
+        await act(async () => catalog.onRecipeSelect(replacement));
+        assert.equal(catalog.recipeConfig.value, 'catalog-model::different');
+        assert.equal(footerProps.okBtnProps.disabled, false);
+      }
+      await act(async () => footerProps.onOk());
+      assert.equal(submitted.mock.callCount(), 1);
+      const values = submitted.mock.calls[0].arguments[0];
+      assert.equal(values.cluster_id, 2);
+      if (manual) assert.equal(values.local_path, '/models/new');
+      else assert.equal(values.huggingface_repo_id, specB.huggingface_repo_id);
+    } finally {
+      await act(async () => root.unmount());
+      resetCatalogRequests();
+    }
+  });
+}
+
+test('a failed builder lookup cannot fall back to a different catalog spec', async () => {
+  resetCatalogRequests();
+  store = { replicas: 1 };
+  autoSeedCluster = 1;
+  const fallback = mock.fn(async () => ({ items: [specB] }));
+  getCatalogSpecs = fallback;
+  loadError.mock.resetCalls();
+  queryRecipe.mock.mockImplementationOnce(async () => {
+    throw new Error('offline');
+  });
+  const { root } = await renderCatalog(empty, 'catalog-model', preferred);
+  try {
+    assert.equal(footerProps.okBtnProps.disabled, true);
+    assert.equal(
+      loadError.mock.calls[0].arguments[0],
+      'models.recipe.manage.loadFailed'
+    );
+    queryRecipe.mock.mockImplementationOnce(async () => {
+      throw { response: { status: 503 } };
+    });
+    await act(async () => selectCluster(2));
+    assert.equal(loadError.mock.callCount(), 1);
+    assert.equal(fallback.mock.callCount(), 0);
+    assert.equal(footerProps.okBtnProps.disabled, true);
   } finally {
     await act(async () => root.unmount());
     resetCatalogRequests();

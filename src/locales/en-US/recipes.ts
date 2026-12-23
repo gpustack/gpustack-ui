@@ -177,6 +177,8 @@ export default {
   'models.recipe.manage.verified': 'Verified',
   'models.recipe.manage.verifiedOnly': 'Verified only',
   'models.recipe.manage.anyModel': 'Any model',
+  'models.recipe.manage.anyModelDeployTips':
+    'This recipe works with any model. Select a model first to deploy.',
   'models.recipe.manage.scope.model': 'Specific model',
   'models.recipe.manage.any': 'Any',
   'models.recipe.manage.recipe': 'Recipe',

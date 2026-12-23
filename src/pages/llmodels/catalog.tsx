@@ -24,8 +24,13 @@ import CatalogList from './components/catalog/catalog-list';
 import CatalogSourceEntry from './components/catalog/catalog-source-entry';
 import DelopyBuiltInModal from './components/deployment/deploy-builtin-modal';
 import RecipesView from './components/recipe-management/recipes-view';
+import RecipePicker from './components/recipe/recipe-picker';
 import { categoryOptions, modelSourceMap } from './config';
-import { recipeCard } from './config/recipes';
+import {
+  RecipeSelection,
+  RecipeVariantRow,
+  recipeCard
+} from './config/recipes';
 import { CatalogItem as CatalogItemType, FormData } from './config/types';
 
 const ViewMap = {
@@ -68,6 +73,7 @@ const Catalog: React.FC = () => {
   const [, setModelsSession] = useAtom(modelsSessionAtom);
   const sourceRef = React.useRef<string>('');
 
+  const [browsing, setBrowsing] = useState<RecipeVariantRow>();
   const deployRequest = React.useRef(0);
   useEffect(
     () => () => {
@@ -195,7 +201,7 @@ const Catalog: React.FC = () => {
   // its recipe, starting from that configuration.
   const handleDeployRecipe = async (
     recipe: { id: string; title: string },
-    variant: string
+    variant: string | RecipeSelection
   ) => {
     const ticket = ++deployRequest.current;
     try {
@@ -212,6 +218,7 @@ const Catalog: React.FC = () => {
           recipe.id
         );
       if (ticket !== deployRequest.current) return;
+      setBrowsing(undefined);
       saveScrollHeight();
       setOpenDeployModal({
         show: true,
@@ -246,7 +253,13 @@ const Catalog: React.FC = () => {
     <PageBox>
       <HeaderLeft>{title}</HeaderLeft>
       {view === ViewMap.Recipes ? (
-        <RecipesView onDeploy={handleDeployRecipe} />
+        <RecipesView
+          onBrowse={(row) => {
+            deployRequest.current++;
+            setBrowsing(row);
+          }}
+          onDeploy={handleDeployRecipe}
+        />
       ) : (
         <>
           <FilterBar
@@ -309,6 +322,21 @@ const Catalog: React.FC = () => {
             ></NoResult>
           </InfiniteScrollerProvider>
         </>
+      )}
+      {browsing && (
+        <RecipePicker
+          open
+          recipeId={browsing.recipe_id}
+          browse={{
+            variant: browsing.variant.name,
+            onDeploy: (selection) =>
+              handleDeployRecipe(
+                { id: browsing.recipe_id, title: browsing.recipe_title },
+                selection
+              )
+          }}
+          onCancel={() => setBrowsing(undefined)}
+        />
       )}
       {deployModal}
     </PageBox>

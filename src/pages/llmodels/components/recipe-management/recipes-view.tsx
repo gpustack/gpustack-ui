@@ -117,8 +117,9 @@ interface DrawerState {
  * Recipes created by an Org owner are visible only within that Org.
  */
 const RecipesView: React.FC<{
+  onBrowse: (row: RecipeVariantRow) => void;
   onDeploy?: (recipe: { id: string; title: string }, variant: string) => void;
-}> = ({ onDeploy }) => {
+}> = ({ onBrowse, onDeploy }) => {
   const intl = useIntl();
   const canManage = !!useAccess().canSeeOrgAdmin;
   const [rows, setRows] = useState<RecipeVariantRow[]>([]);
@@ -374,12 +375,14 @@ const RecipesView: React.FC<{
   const actionsOf = (row: RecipeVariantRow) => {
     const record = canManage ? managementId(row.variant, owner) : undefined;
     return [
-      onDeploy &&
-        !row.generic && {
-          label: 'common.button.deploy',
-          key: 'deploy',
-          icon: icons.Deployment
-        },
+      onDeploy && {
+        label: row.generic
+          ? 'models.recipe.manage.anyModelDeployTips'
+          : 'common.button.deploy',
+        key: 'deploy',
+        icon: icons.Deployment,
+        disabled: !!row.generic
+      },
       record && {
         label: 'common.button.edit',
         key: 'edit',
@@ -405,6 +408,7 @@ const RecipesView: React.FC<{
       label: string;
       key: string;
       icon: React.ReactNode;
+      disabled?: boolean;
       props?: { danger?: boolean };
     }[];
   };
@@ -412,6 +416,7 @@ const RecipesView: React.FC<{
   const handleAction = async (key: string, row: RecipeVariantRow) => {
     const ticket = ++drawerRequest.current;
     if (key === 'deploy') {
+      if (row.generic) return;
       onDeploy?.(
         { id: row.recipe_id, title: row.recipe_title },
         row.variant.name
@@ -462,19 +467,38 @@ const RecipesView: React.FC<{
       // The key, as YAML and the API name it, on hover: one of your own
       // shows its name already.
       render: (_: unknown, row: RecipeVariantRow) => (
-        <AutoTooltip
-          ghost
-          minWidth={0}
-          showTitle={row.variant.origin.source !== CUSTOM_RECIPE_SOURCE}
-          title={
-            row.variant.origin.source === CUSTOM_RECIPE_SOURCE
-              ? undefined
-              : row.variant.name
-          }
-          tooltipProps={{ placement: 'topLeft' }}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          style={{
+            maxWidth: '100%',
+            textAlign: 'left',
+            padding: 0,
+            border: 0,
+            background: 'none',
+            color: 'var(--ant-color-link)',
+            font: 'inherit',
+            cursor: 'pointer'
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+            onBrowse(row);
+          }}
         >
-          {variantTitle(row.variant, intl.formatMessage)}
-        </AutoTooltip>
+          <AutoTooltip
+            ghost
+            minWidth={0}
+            showTitle={row.variant.origin.source !== CUSTOM_RECIPE_SOURCE}
+            title={
+              row.variant.origin.source === CUSTOM_RECIPE_SOURCE
+                ? undefined
+                : row.variant.name
+            }
+            tooltipProps={{ placement: 'topLeft' }}
+          >
+            {variantTitle(row.variant, intl.formatMessage)}
+          </AutoTooltip>
+        </button>
       )
     },
     {

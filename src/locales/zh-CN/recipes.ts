@@ -169,6 +169,8 @@ export default {
   'models.recipe.manage.verified': '已验证',
   'models.recipe.manage.verifiedOnly': '仅已验证',
   'models.recipe.manage.anyModel': '任意模型',
+  'models.recipe.manage.anyModelDeployTips':
+    '此配方适用于任意模型，请先选择模型再部署。',
   'models.recipe.manage.scope.model': '指定模型',
   'models.recipe.manage.any': '任意',
   'models.recipe.manage.recipe': '配方',

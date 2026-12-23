@@ -183,6 +183,8 @@ export default {
   'models.recipe.manage.verified': 'Doğrulandı',
   'models.recipe.manage.verifiedOnly': 'Yalnızca doğrulananlar',
   'models.recipe.manage.anyModel': 'Herhangi bir model',
+  'models.recipe.manage.anyModelDeployTips':
+    'Bu tarif tüm modellerle çalışır. Dağıtım için önce bir model seçin.',
   'models.recipe.manage.scope.model': 'Belirli bir model',
   'models.recipe.manage.any': 'Herhangi',
   'models.recipe.manage.recipe': 'Tarif',

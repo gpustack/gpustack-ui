@@ -9,7 +9,9 @@ import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useCheckBackend from '../hooks/use-check-backend';
 
-const LocalPathForm: React.FC = () => {
+const LocalPathForm: React.FC<{ manualCatalog?: boolean }> = ({
+  manualCatalog
+}) => {
   const { checkOnlyAscendNPU } = useCheckBackend();
   const form = Form.useFormInstance();
   const source = Form.useWatch('source', form);
@@ -26,7 +28,7 @@ const LocalPathForm: React.FC = () => {
 
   if (
     ![modelSourceMap.local_path_value].includes(source) ||
-    formKey === DeployFormKeyMap.CATALOG
+    (formKey === DeployFormKeyMap.CATALOG && !manualCatalog)
   ) {
     return null;
   }

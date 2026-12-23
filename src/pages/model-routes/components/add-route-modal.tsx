@@ -95,6 +95,7 @@ const AddProvider: React.FC<AddModalProps> = ({
       }
     >
       <ModelRouteForm
+        key={action}
         ref={form}
         action={action}
         realAction={realAction}

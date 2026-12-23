@@ -14,19 +14,16 @@ const BUDGETS: {
   key: BudgetKey;
   labelId: string;
   tipsId: string;
-  defaultValue: number;
 }[] = [
   {
     key: 'max_reselections',
     labelId: 'routes.lb.failoverRetries',
-    tipsId: 'routes.lb.failoverRetries.tips',
-    defaultValue: LB_RESELECTIONS.defaultValue
+    tipsId: 'routes.lb.failoverRetries.tips'
   },
   {
     key: 'fallback_max_reselections',
     labelId: 'routes.lb.fallbackFailoverRetries',
-    tipsId: 'routes.lb.fallbackFailoverRetries.tips',
-    defaultValue: LB_RESELECTIONS.fallbackDefaultValue
+    tipsId: 'routes.lb.fallbackFailoverRetries.tips'
   }
 ];
 
@@ -59,11 +56,12 @@ const useStyles = createStyles(({ css }) => ({
 }));
 
 interface Props {
+  creating?: boolean;
   backupCodes?: string;
   external?: boolean;
 }
 
-const ReselectionBudgetField = ({ backupCodes, external }: Props) => {
+const ReselectionBudgetField = ({ creating, backupCodes, external }: Props) => {
   const intl = useIntl();
   const { styles } = useStyles();
   const form = Form.useFormInstance<FormData>();
@@ -72,7 +70,8 @@ const ReselectionBudgetField = ({ backupCodes, external }: Props) => {
   // Keep watching late-arriving settings even while collapsed. Looking at
   // advanced settings should never write a per-route override.
   const [expanded, setExpanded] = useState<boolean>();
-  const open = expanded ?? ((primary ?? 0) > 0 || (backup ?? 0) > 0);
+  const open =
+    expanded ?? (!creating && ((primary ?? 0) > 0 || (backup ?? 0) > 0));
   const status = !backupCodes
     ? 'noBackup'
     : (primary ?? 0) > 0
@@ -130,14 +129,14 @@ const ReselectionBudgetField = ({ backupCodes, external }: Props) => {
           open ? { marginTop: 'var(--ant-margin-xs)' } : { display: 'none' }
         }
       >
-        {BUDGETS.map(({ key, labelId, tipsId, defaultValue }) => (
+        {BUDGETS.map(({ key, labelId, tipsId }) => (
           <Form.Item key={key} name={budgetPath(key)} noStyle>
             <InputNumber
               label={label(labelId, tipsId)}
               min={LB_RESELECTIONS.min}
               max={LB_RESELECTIONS.max}
               disabled={key === 'fallback_max_reselections' && !backupCodes}
-              placeholder={String(defaultValue)}
+              placeholder="0"
               precision={0}
               controls={false}
               style={{ width: '100%' }}

@@ -42,6 +42,14 @@ export const emptyGroupRow = (): LbGroupFormItem => ({
   ...emptyConditionFields()
 });
 
+// Seed the create form only. An edit must preserve absent budgets and explicit
+// zeroes, even when the user opens Advanced or switches routing modes.
+export const newRouteLb = () => ({
+  max_reselections: 2,
+  fallback_max_reselections: 2,
+  groups: [{ ...emptyGroupRow(), name: LB_DEFAULT_GROUP_NAME }]
+});
+
 // A DNS-label group name derived from a model name: lowercase, runs of
 // other characters folded into hyphens, letter-first (the pattern requires
 // it), 63 characters at most.

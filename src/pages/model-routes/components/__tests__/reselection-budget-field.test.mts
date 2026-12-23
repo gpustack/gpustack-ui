@@ -28,10 +28,7 @@ mock.module(new URL('../../config/index.ts', import.meta.url).href, {
   namedExports: {
     LB_RESELECTIONS: {
       min: 0,
-      max: 100,
-      // The server's default, so an untouched route stays untouched.
-      defaultValue: 0,
-      fallbackDefaultValue: 0
+      max: 100
     }
   }
 });
@@ -119,7 +116,10 @@ const Harness = ({ lb }: { lb: Record<string, any> }) => {
   return createElement(
     Form,
     { form: instance, initialValues: { plugins: { lb } } },
-    createElement(ReselectionBudgetField, { backupCodes: lb.backupCodes })
+    createElement(ReselectionBudgetField, {
+      backupCodes: lb.backupCodes,
+      creating: lb.creating
+    })
   );
 };
 
@@ -133,6 +133,27 @@ const render = async (lb: Record<string, any>) => {
 const toggle = () =>
   dom.window.document.querySelector<HTMLButtonElement>('button[aria-expanded]');
 const inputs = () => [...dom.window.document.querySelectorAll('.stub-input')];
+
+test('new route budgets are set even when Advanced stays collapsed', async () => {
+  const unmount = await render({
+    creating: true,
+    max_reselections: 2,
+    fallback_max_reselections: 2
+  });
+  try {
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'false');
+    assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 2);
+    assert.equal(
+      form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
+      2
+    );
+    await act(async () => toggle()!.click());
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'true');
+    assert.equal(inputProps.at(-1).disabled, true);
+  } finally {
+    await unmount();
+  }
+});
 
 test('a route without a budget stays collapsed until the seam is opened', async () => {
   const unmount = await render({ enabled: true, max_reselections: 0 });

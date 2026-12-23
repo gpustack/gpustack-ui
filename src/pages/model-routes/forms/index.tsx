@@ -38,7 +38,7 @@ import {
 } from '../config/types';
 import useEditTargets from '../hooks/use-edit-targets';
 import { formatTargets } from '../utils/format-targets';
-import { emptyGroupRow, isCatchAllGroup } from '../utils/lb-groups';
+import { emptyGroupRow, isCatchAllGroup, newRouteLb } from '../utils/lb-groups';
 import { buildPluginsPayload, toFormPlugins } from '../utils/lb-plugins';
 import type { TargetLabels } from '../utils/route-preview';
 import Basic from './basic';
@@ -448,12 +448,8 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
             categories: [modelCategoriesMap.llm],
             meta: {},
             lb_policy_mode: LB_FORM_MODE.weighted,
-            ...(!isEdit && {
-              plugins: {
-                lb: {
-                  groups: [{ ...emptyGroupRow(), name: LB_DEFAULT_GROUP_NAME }]
-                }
-              }
+            ...(action === PageAction.CREATE && {
+              plugins: { lb: newRouteLb() }
             })
           }}
         >

@@ -54,6 +54,7 @@ import {
   verificationLabel
 } from '../../config/recipes';
 import RecipeSource from '../recipe/recipe-source';
+import ContributeRecipe from './contribute-recipe';
 import {
   VariantFormValues,
   copyName,
@@ -593,6 +594,7 @@ const RecipesView: React.FC<{
           wrap
           style={{ marginInlineStart: 'auto' }}
         >
+          <ContributeRecipe />
           {canManage && (
             <Button onClick={() => setImporting(true)}>
               {intl.formatMessage({ id: 'models.button.importYaml' })}

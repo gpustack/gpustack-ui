@@ -52,12 +52,31 @@ mock.module('@gpustack/core-ui', {
 });
 mock.module('antd', {
   namedExports: {
-    Button: empty,
+    Button: ({ children, onClick }: any) =>
+      createElement('button', { onClick }, children),
     Checkbox: empty,
     Flex: forwardRef<HTMLDivElement, { children?: React.ReactNode }>(
       ({ children }, ref) => createElement('div', { ref }, children)
     ),
-    Modal: {},
+    Modal: ({ open, children, okButtonProps, okText, onCancel }: any) =>
+      open
+        ? createElement(
+            'dialog',
+            { open },
+            children,
+            createElement(
+              'a',
+              {
+                href: okButtonProps.href,
+                target: okButtonProps.target,
+                rel: okButtonProps.rel
+              },
+              okText
+            ),
+            createElement('button', { onClick: onCancel }, 'Cancel')
+          )
+        : null,
+    Typography: { Text: container },
     Select: (props: any) => {
       if (props.placeholder === 'models.recipe.manage.filter.all')
         sourceFilter = props;
@@ -73,7 +92,13 @@ mock.module('antd', {
     }
   }
 });
-mock.module('@ant-design/icons', { namedExports: { SearchOutlined: empty } });
+mock.module('@ant-design/icons', {
+  namedExports: {
+    SearchOutlined: empty,
+    GithubOutlined: empty,
+    ExportOutlined: empty
+  }
+});
 mock.module('@umijs/max', {
   namedExports: {
     useAccess: () => ({}),
@@ -177,6 +202,29 @@ for (const width of [1200, 1400, 1800]) {
     );
   });
 }
+
+test('the toolbar opens a guide and a blank issue template without requesting a preview', async (t) => {
+  t.after(await mount());
+  const count = requests.length;
+  const button = Array.from(document.querySelectorAll('button')).find(
+    (item) => item.textContent === 'models.recipe.contribute.action'
+  );
+  assert.ok(button);
+  await act(async () => button.click());
+  const guide = document.querySelector('dialog')!;
+  assert.equal(guide.querySelectorAll('li').length, 3);
+  assert.match(guide.textContent!, /models.recipe.contribute.review/);
+  const link = guide.querySelector('a')!;
+  assert.equal(
+    link.href,
+    'https://github.com/gpustack/gpustack/issues/new?template=6_recipe.yml'
+  );
+  assert.equal(link.target, '_blank');
+  assert.match(link.rel, /noreferrer/);
+  await act(async () => guide.querySelector('button')!.click());
+  assert.equal(document.querySelector('dialog'), null);
+  assert.equal(requests.length, count);
+});
 
 test('recipe search keeps the active sort and reports only current list failures', async () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });

@@ -1,4 +1,15 @@
 export default {
+  'models.recipe.contribute.action': 'Предложить рецепт',
+  'models.recipe.contribute.title': 'Предложить рецепт сообществу GPUStack',
+  'models.recipe.contribute.export':
+    'Выберите конфигурации и нажмите «Экспорт YAML».',
+  'models.recipe.contribute.review':
+    'Проверьте файл и удалите учётные данные, имена закрытых моделей, локальные пути и внутренние адреса.',
+  'models.recipe.contribute.paste':
+    'Вставьте весь YAML в форму GitHub Issue. При желании укажите оборудование и результаты тестов.',
+  'models.recipe.contribute.notice':
+    'Issue будет общедоступным. После проверки автоматически создаётся черновик PR для рассмотрения сопровождающими проекта.',
+  'models.recipe.contribute.create': 'Создать GitHub Issue',
   'models.recipe.title': 'Рецепт',
   'models.recipe.identifying': 'Определение рецепта...',
   'models.recipe.waiting.model': 'Выберите модель, чтобы найти рецепт',

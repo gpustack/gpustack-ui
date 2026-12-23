@@ -64,6 +64,8 @@ export interface TracePage {
   items: TraceRecord[];
   cursor: string;
   next_cursor: string | null;
+  retained_from_ms?: number | null;
+  incomplete?: boolean;
 }
 
 export interface TraceSpan {

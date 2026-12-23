@@ -66,6 +66,11 @@ export default {
   'requestTracing.emptyPage':
     'このページに記録はありません。次のページへ進んでください。',
   'requestTracing.traceNotFound': '保存されたトレースが見つかりません',
+  'requestTracing.pageExpired':
+    'このページの記録は削除されました。再試行すると最初のページに戻ります。',
+  'requestTracing.retainedFrom': '{time} より前の一覧データは削除されました。',
+  'requestTracing.incomplete':
+    '一部のトレースを保存できなかったため、この期間の一覧には抜けがある可能性があります。',
   'requestTracing.queryFailed': 'リクエストトレースの取得に失敗しました',
   'requestTracing.narrowSearch':
     '期間を短くするかフィルターを追加して、もう一度検索してください。',

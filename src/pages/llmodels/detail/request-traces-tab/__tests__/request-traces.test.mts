@@ -362,6 +362,44 @@ test('a failed second page keeps its cursor for retry and the original first pag
   assert.ok(content().includes('trace-request'));
 });
 
+test('retrying an expired page starts a fresh query without its cursor', async (t) => {
+  request.mock.mockImplementation(async (path, { params }) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (params?.cursor) {
+      throw {
+        response: {
+          status: 400,
+          data: { details: { code: 'trace_page_expired' } }
+        }
+      };
+    }
+    return { ...page, next_cursor: 'old', items: [row] };
+  });
+  await mount(t);
+  await click(
+    document.querySelector<HTMLElement>('.ant-pagination-next button')!
+  );
+  assert.ok(content().includes('requestTracing.pageExpired'));
+  await click(button('requestTracing.retry'));
+  assert.equal(listQueries().at(-1)?.cursor, undefined);
+  assert.ok(content().includes('trace-request'));
+});
+
+test('trace retention and missing records are distinguished from an empty result', async (t) => {
+  let incomplete = true;
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    return { ...page, incomplete, retained_from_ms: 1798000000000 };
+  });
+  await mount(t);
+  assert.ok(content().includes('requestTracing.incomplete'));
+  assert.ok(!content().includes('requestTracing.noRecords'));
+  incomplete = false;
+  await click(button('requestTracing.search'));
+  assert.ok(content().includes('requestTracing.retainedFrom'));
+  assert.ok(!content().includes('requestTracing.incomplete'));
+});
+
 test('an empty page with a next cursor keeps forward pagination available', async (t) => {
   request.mock.mockImplementation(async (path, { params }) => {
     if (path.endsWith('/capabilities')) return enabled;

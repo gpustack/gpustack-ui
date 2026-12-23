@@ -66,6 +66,12 @@ export default {
   'requestTracing.emptyPage':
     'This page has no records. Continue to the next page.',
   'requestTracing.traceNotFound': 'Retained trace not found',
+  'requestTracing.pageExpired':
+    'This page has expired. Retry to return to the first page.',
+  'requestTracing.retainedFrom':
+    'List entries before {time} have been removed.',
+  'requestTracing.incomplete':
+    'Some traces could not be saved. The list may be incomplete for this time range.',
   'requestTracing.queryFailed': 'Request tracing query failed',
   'requestTracing.narrowSearch':
     'Try a shorter time range or add a filter, then search again.',

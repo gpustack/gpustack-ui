@@ -106,6 +106,12 @@ export default function RequestTracesTab({
     (id == null ? '—' : `#${id}`);
   const rows = trace.rows.data?.items ?? [];
   const nextCursor = trace.rows.data?.next_cursor;
+  const retainedFrom = trace.rows.data?.retained_from_ms;
+  const incomplete = trace.rows.data?.incomplete;
+  const notice = incomplete
+    ? t('incomplete')
+    : retainedFrom != null &&
+      t('retainedFrom', { time: formatTraceDate(retainedFrom) });
 
   const closeDetails = () => {
     setSelected(null);
@@ -301,6 +307,8 @@ export default function RequestTracesTab({
       response?: { status?: number; data?: { details?: { code?: string } } };
     } | null
   )?.response;
+  const expired =
+    rowsErrorResponse?.data?.details?.code === 'trace_page_expired';
   const searchLimitReached =
     rowsErrorResponse?.status === 503 &&
     rowsErrorResponse.data?.details?.code === 'trace_search_limit';
@@ -324,10 +332,10 @@ export default function RequestTracesTab({
         <Alert
           type="error"
           showIcon
-          title={t('queryFailed')}
+          title={t(expired ? 'pageExpired' : 'queryFailed')}
           description={searchLimitReached ? t('narrowSearch') : undefined}
           action={
-            <Button size="small" onClick={retry}>
+            <Button size="small" onClick={expired ? refresh : retry}>
               {t('retry')}
             </Button>
           }
@@ -424,6 +432,13 @@ export default function RequestTracesTab({
             </Flex>
           </Form>
           <Typography.Text strong>{t('recentRecords')}</Typography.Text>
+          {!loading && error == null && notice && (
+            <Alert
+              type={incomplete ? 'warning' : 'info'}
+              showIcon
+              title={notice}
+            />
+          )}
           {loading || rows.length || page > 1 || nextCursor ? (
             <ConfigProvider
               theme={{ components: { Table: { cellPaddingInline: 8 } } }}
@@ -437,7 +452,7 @@ export default function RequestTracesTab({
                   key: traceRecordKey(row)
                 }))}
                 empty={
-                  error != null || loading ? (
+                  error != null || loading || incomplete ? (
                     <></>
                   ) : (
                     <Empty
@@ -461,7 +476,7 @@ export default function RequestTracesTab({
                 scroll={{ x: true }}
               />
             </ConfigProvider>
-          ) : error == null ? (
+          ) : error == null && !incomplete ? (
             <Empty description={t('noRecords')} />
           ) : null}
           <TraceDetails

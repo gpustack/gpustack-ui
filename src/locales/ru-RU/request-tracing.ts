@@ -66,6 +66,11 @@ export default {
   'requestTracing.emptyPage':
     'На этой странице нет записей. Перейдите на следующую страницу.',
   'requestTracing.traceNotFound': 'Сохранённая трассировка не найдена',
+  'requestTracing.pageExpired':
+    'Срок хранения записей этой страницы истёк. Повторите запрос, чтобы вернуться к первой странице.',
+  'requestTracing.retainedFrom': 'Записи списка до {time} удалены.',
+  'requestTracing.incomplete':
+    'Не удалось сохранить часть трассировок. Список за этот период может быть неполным.',
   'requestTracing.queryFailed': 'Не удалось получить трассировки запросов',
   'requestTracing.narrowSearch':
     'Сократите период или добавьте фильтр, затем повторите поиск.',

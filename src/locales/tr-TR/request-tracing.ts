@@ -65,6 +65,11 @@ export default {
   'requestTracing.emptyPage':
     'Bu sayfada kayıt yok. Sonraki sayfaya geçebilirsiniz.',
   'requestTracing.traceNotFound': 'Kayıtlı iz bulunamadı',
+  'requestTracing.pageExpired':
+    'Bu sayfadaki kayıtların süresi doldu. İlk sayfaya dönmek için yeniden deneyin.',
+  'requestTracing.retainedFrom': '{time} öncesindeki liste kayıtları silindi.',
+  'requestTracing.incomplete':
+    'Bazı izler kaydedilemedi. Bu zaman aralığındaki liste eksik olabilir.',
   'requestTracing.queryFailed': 'İstek izleri alınamadı',
   'requestTracing.narrowSearch':
     'Daha kısa bir zaman aralığı seçin veya filtre ekleyip yeniden arayın.',

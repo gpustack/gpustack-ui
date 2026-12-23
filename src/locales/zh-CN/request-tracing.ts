@@ -61,6 +61,10 @@ export default {
   'requestTracing.noRecords': '没有匹配的留存记录',
   'requestTracing.emptyPage': '本页没有记录，可继续查看下一页。',
   'requestTracing.traceNotFound': '未找到留存链路',
+  'requestTracing.pageExpired': '这一页的记录已清理，请重试以返回第一页。',
+  'requestTracing.retainedFrom': '列表中早于 {time} 的记录已清理。',
+  'requestTracing.incomplete':
+    '这段时间有部分追踪记录未能保存，列表可能不完整。',
   'requestTracing.queryFailed': '请求追踪查询失败',
   'requestTracing.narrowSearch': '请缩短时间范围或增加筛选条件，再次查询。',
   'requestTracing.retry': '重试'

@@ -1,3 +1,4 @@
+import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createElement } from 'react';
@@ -13,7 +14,16 @@ mock.module('@umijs/max', {
   }
 });
 mock.module('@gpustack/core-ui', {
-  namedExports: { AutoTooltip: element, TextAttribute: element }
+  namedExports: {
+    AutoTooltip: ({ children, title }: any) =>
+      createElement(
+        'span',
+        { title: typeof title === 'string' ? title : undefined },
+        children
+      ),
+    TextAttribute: element,
+    ThemeTag: element
+  }
 });
 mock.module('antd', {
   namedExports: {
@@ -21,17 +31,17 @@ mock.module('antd', {
       createElement(
         'dl',
         null,
-        items.map(({ key, label, children, styles }: any) =>
+        items.map(({ key, label, children }: any) =>
           createElement(
             'div',
             { key },
-            createElement('dt', { style: styles?.label }, label),
+            createElement('dt', null, label),
             createElement('dd', null, children)
           )
         )
       ),
-    Flex: ({ children, style }: any) =>
-      createElement('div', { style }, children),
+    Flex: ({ children, role, 'aria-label': label }: any) =>
+      createElement('div', { role, 'aria-label': label }, children),
     Tag: element
   }
 });
@@ -77,6 +87,28 @@ const render = (
     )
   );
 
+const configuredLabel = 'models.instance.params.configured';
+const injectedLabel = 'benchmark.detail.members.autoInjected';
+
+const field = (report: DocumentFragment, name: string) => {
+  const value = [...report.querySelectorAll('dt')].find(
+    (label) => label.textContent === name
+  )?.nextElementSibling;
+  assert.ok(value, `Deployment field ${name} rendered`);
+  return value;
+};
+
+const sourceLabels = (section: Element) =>
+  [...section.querySelectorAll('[role="group"]')].map((group) =>
+    group.getAttribute('aria-label')
+  );
+
+const source = (section: Element, label: string) => {
+  const group = section.querySelector(`[role="group"][aria-label="${label}"]`);
+  assert.ok(group, `Launch source ${label} rendered`);
+  return group;
+};
+
 test('a direct Router benchmark names the Router as its target type', () => {
   assert.match(
     render('model_instance', 'router'),
@@ -96,55 +128,99 @@ test('ordinary instances and route benchmarks retain their own target labels', (
   assert.match(render('route', 'router'), /benchmark\.form\.targetMode\.route/);
 });
 
-test('a single deployment shows both sources of runtime configuration', () => {
-  const html = render('model_instance', undefined, undefined, {
-    engine: {
-      name: 'measured-endpoint',
-      backend_parameters: ['--enforce-eager', '--enforce-eager'],
-      injected_backend_parameters: ['--port=8000'],
-      env: { TEST: '123', CUSTOM_PASSWORD: '••••••' },
-      injected_env: { OMP_NUM_THREADS: '1', INJECTED_AUTH: '••••••' }
-    }
-  });
+test('a single deployment groups parameters and environment values below their headings', () => {
+  const longParameter = `--served-model-name=${'long-model-name-'.repeat(20)}`;
+  const longValue = 'config-segment-'.repeat(30);
+  const report = JSDOM.fragment(
+    render('model_instance', undefined, undefined, {
+      engine: {
+        name: 'measured-endpoint',
+        backend_parameters: [
+          '--enforce-eager',
+          '--enforce-eager',
+          longParameter
+        ],
+        injected_backend_parameters: ['--port=8000'],
+        env: { TEST: '123', CUSTOM_PASSWORD: '••••••' },
+        injected_env: {
+          OMP_NUM_THREADS: '1',
+          INJECTED_AUTH: '••••••',
+          CUSTOM_CONFIG: longValue
+        }
+      }
+    })
+  );
 
-  assert.equal(html.match(/models\.instance\.params\.configured/g)?.length, 2);
-  assert.equal(
-    html.match(/benchmark\.detail\.members\.autoInjected/g)?.length,
-    2
+  const parameters = field(report, 'models.form.backend_parameters');
+  assert.deepEqual(sourceLabels(parameters), [configuredLabel, injectedLabel]);
+  const configured = source(parameters, configuredLabel).textContent || '';
+  assert.equal(configured.match(/--enforce-eager/g)?.length, 2);
+  assert.ok(configured.includes(longParameter));
+  assert.match(
+    source(parameters, injectedLabel).textContent || '',
+    /--port=8000/
   );
-  assert.equal(html.match(/--enforce-eager/g)?.length, 2);
-  assert.match(html, /--port=8000/);
-  assert.match(html, /TEST=123/);
-  assert.match(html, /CUSTOM_PASSWORD=••••••/);
-  assert.match(html, /OMP_NUM_THREADS=1/);
-  assert.match(html, /INJECTED_AUTH=••••••/);
-  assert.equal(
-    html.match(/font-weight:var\(--ant-font-weight-strong\)/g)?.length,
-    2
+
+  const environment = field(report, 'models.form.env');
+  assert.deepEqual(sourceLabels(environment), [configuredLabel, injectedLabel]);
+  assert.match(
+    source(environment, configuredLabel).textContent || '',
+    /TEST=123/
   );
-  assert.equal(html.match(/font-size:var\(--ant-font-size-sm\)/g)?.length, 4);
-  assert.equal(
-    html.match(/padding-inline-start:var\(--ant-padding-xs\)/g)?.length,
-    4
+  assert.match(
+    source(environment, configuredLabel).textContent || '',
+    /CUSTOM_PASSWORD=••••••/
   );
+  const injected = source(environment, injectedLabel).textContent || '';
+  assert.match(injected, /OMP_NUM_THREADS=1/);
+  assert.match(injected, /INJECTED_AUTH=••••••/);
+  assert.ok(injected.includes(`CUSTOM_CONFIG=${longValue}`));
 });
 
 test('a single deployment labels injection with no configured overrides', () => {
-  const html = render('model_instance', undefined, undefined, {
-    engine: {
-      name: 'measured-endpoint',
-      injected_backend_parameters: ['--port=8000'],
-      injected_env: { OMP_NUM_THREADS: '1' }
-    }
-  });
-
-  assert.equal(
-    html.match(/benchmark\.detail\.members\.autoInjected/g)?.length,
-    2
+  const report = JSDOM.fragment(
+    render('model_instance', undefined, undefined, {
+      engine: {
+        name: 'measured-endpoint',
+        injected_backend_parameters: ['--port=8000'],
+        injected_env: { OMP_NUM_THREADS: '1' }
+      }
+    })
   );
-  assert.match(html, /--port=8000/);
-  assert.match(html, /OMP_NUM_THREADS=1/);
-  assert.doesNotMatch(html, /models\.instance\.params\.configured/);
+
+  const parameters = field(report, 'models.form.backend_parameters');
+  assert.deepEqual(sourceLabels(parameters), [injectedLabel]);
+  assert.match(
+    source(parameters, injectedLabel).textContent || '',
+    /--port=8000/
+  );
+  const environment = field(report, 'models.form.env');
+  assert.deepEqual(sourceLabels(environment), [injectedLabel]);
+  assert.match(
+    source(environment, injectedLabel).textContent || '',
+    /OMP_NUM_THREADS=1/
+  );
+});
+
+test('a single deployment groups just the field with injected settings', () => {
+  const report = JSDOM.fragment(
+    render('model_instance', undefined, undefined, {
+      engine: {
+        name: 'measured-endpoint',
+        backend_parameters: ['--enforce-eager'],
+        env: { TEST: '123' },
+        injected_env: { OMP_NUM_THREADS: '1' }
+      }
+    })
+  );
+
+  const parameters = field(report, 'models.form.backend_parameters');
+  assert.deepEqual(sourceLabels(parameters), []);
+  assert.match(parameters.textContent || '', /--enforce-eager/);
+  assert.deepEqual(sourceLabels(field(report, 'models.form.env')), [
+    configuredLabel,
+    injectedLabel
+  ]);
 });
 
 test('a legacy single deployment shows the configuration that was captured', () => {
@@ -159,7 +235,10 @@ test('a legacy single deployment shows the configuration that was captured', () 
   assert.match(html, /--enforce-eager/);
   assert.match(html, /TEST=123/);
   assert.doesNotMatch(html, /benchmark\.detail\.members\.autoInjected/);
-  assert.doesNotMatch(html, /padding-inline-start/);
+  assert.deepEqual(
+    sourceLabels(field(JSDOM.fragment(html), 'models.form.env')),
+    []
+  );
 });
 
 test('a multi-member deployment keeps member-specific injections in the member table', () => {

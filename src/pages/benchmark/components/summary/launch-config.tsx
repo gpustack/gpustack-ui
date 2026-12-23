@@ -1,9 +1,26 @@
+import { AutoTooltip, ThemeTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Flex } from 'antd';
 import React from 'react';
 
 export const envEntries = (env?: Record<string, string> | null): string[] =>
   Object.entries(env || {}).map(([key, value]) => `${key}=${value}`);
+
+export const LAUNCH_CONFIG_COLUMN_WIDTH = 360;
+
+export const renderLaunchParameter = (parameter: string) => (
+  <span style={{ minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' }}>
+    {parameter}
+  </span>
+);
+
+export const renderLaunchEnv = (entry: string) => (
+  <ThemeTag style={{ maxWidth: '100%' }}>
+    <AutoTooltip ghost minWidth={0}>
+      {entry}
+    </AutoTooltip>
+  </ThemeTag>
+);
 
 const sourceLabelStyle = {
   color: 'var(--ant-color-text-secondary)',
@@ -17,9 +34,14 @@ const summaryGroupStyle = {
   paddingInlineStart: 'var(--ant-padding-xs)'
 };
 
+const tableConfigStyle = {
+  // An intrinsic-width table column can grow to fit the widest cell.
+  maxWidth: `calc(${LAUNCH_CONFIG_COLUMN_WIDTH}px - 2 * var(--ant-table-cell-padding-inline-sm, var(--ant-padding-xs, 8px)))`
+};
+
 // A member's launch setting in two parts: what the user configured and what
-// GPUStack added on top. The single-member summary labels injected
-// settings even when the user left the configuration empty.
+// GPUStack added on top. Label injected settings so rows with one source retain
+// their provenance.
 const LaunchConfig: React.FC<{
   configured: string[];
   injected: string[];
@@ -32,19 +54,21 @@ const LaunchConfig: React.FC<{
     return '-';
   }
   const summary = layout === 'summary';
-  const labelled = injected.length > 0 && (configured.length > 0 || summary);
-  const group = (labelId: string, items: string[]) =>
-    items.length > 0 && (
+  const labelled = injected.length > 0;
+  const group = (labelId: string, items: string[]) => {
+    if (!items.length) {
+      return null;
+    }
+    const label = labelled ? intl.formatMessage({ id: labelId }) : undefined;
+    return (
       <Flex
         vertical
         gap={4}
+        role={label ? 'group' : undefined}
+        aria-label={label}
         style={labelled && summary ? summaryGroupStyle : undefined}
       >
-        {labelled && (
-          <span style={sourceLabelStyle}>
-            {intl.formatMessage({ id: labelId })}
-          </span>
-        )}
+        {label && <span style={sourceLabelStyle}>{label}</span>}
         <Flex gap={'4px 8px'} wrap="wrap" style={listStyle}>
           {items.map((item, index) => (
             // A flag can repeat on one command line, so the text alone is
@@ -56,8 +80,13 @@ const LaunchConfig: React.FC<{
         </Flex>
       </Flex>
     );
+  };
   return (
-    <Flex vertical gap={8}>
+    <Flex
+      vertical
+      gap={8}
+      style={summary ? { minWidth: 0, maxWidth: '100%' } : tableConfigStyle}
+    >
       {group('models.instance.params.configured', configured)}
       {group('benchmark.detail.members.autoInjected', injected)}
     </Flex>

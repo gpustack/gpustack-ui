@@ -4,7 +4,12 @@ import { useIntl } from '@umijs/max';
 import { Flex, Table } from 'antd';
 import React from 'react';
 import { useDetailContext } from '../../config/detail-context';
-import LaunchConfig, { envEntries } from './launch-config';
+import LaunchConfig, {
+  envEntries,
+  LAUNCH_CONFIG_COLUMN_WIDTH,
+  renderLaunchEnv,
+  renderLaunchParameter
+} from './launch-config';
 
 // What differs BETWEEN the members of one deployment.
 //
@@ -109,12 +114,12 @@ const DeploymentMembers: React.FC = () => {
       // its recipe's) and the ones the server added for PD wiring.
       title: intl.formatMessage({ id: 'models.form.backend_parameters' }),
       dataIndex: 'backend_parameters',
-      width: 360,
+      width: LAUNCH_CONFIG_COLUMN_WIDTH,
       render: (params: string[], record: any) => (
         <LaunchConfig
           configured={params || []}
           injected={record.injected_backend_parameters || []}
-          render={(param) => <span>{param}</span>}
+          render={renderLaunchParameter}
         />
       )
     },
@@ -127,12 +132,12 @@ const DeploymentMembers: React.FC = () => {
       // with. Credential values arrive masked.
       title: intl.formatMessage({ id: 'models.form.env' }),
       dataIndex: 'env',
-      width: 360,
+      width: LAUNCH_CONFIG_COLUMN_WIDTH,
       render: (env: Record<string, string>, record: any) => (
         <LaunchConfig
           configured={envEntries(env)}
           injected={envEntries(record.injected_env)}
-          render={(entry) => <ThemeTag>{entry}</ThemeTag>}
+          render={renderLaunchEnv}
         />
       )
     }

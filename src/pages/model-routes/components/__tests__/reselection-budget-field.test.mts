@@ -28,10 +28,7 @@ mock.module(new URL('../../config/index.ts', import.meta.url).href, {
   namedExports: {
     LB_RESELECTIONS: {
       min: 0,
-      max: 100,
-      // The server's default, so an untouched route stays untouched.
-      defaultValue: 0,
-      fallbackDefaultValue: 0
+      max: 100
     }
   }
 });
@@ -119,7 +116,10 @@ const Harness = ({ lb }: { lb: Record<string, any> }) => {
   return createElement(
     Form,
     { form: instance, initialValues: { plugins: { lb } } },
-    createElement(ReselectionBudgetField)
+    createElement(ReselectionBudgetField, {
+      backupCodes: lb.backupCodes,
+      creating: lb.creating
+    })
   );
 };
 
@@ -133,6 +133,34 @@ const render = async (lb: Record<string, any>) => {
 const toggle = () =>
   dom.window.document.querySelector<HTMLButtonElement>('button[aria-expanded]');
 const inputs = () => [...dom.window.document.querySelectorAll('.stub-input')];
+
+test('new route budgets are set even when Advanced stays collapsed', async () => {
+  const unmount = await render({
+    creating: true,
+    max_reselections: 2,
+    fallback_max_reselections: 2
+  });
+  try {
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'false');
+    assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 2);
+    assert.equal(
+      form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
+      2
+    );
+    await act(async () => toggle()!.click());
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'true');
+    const backup = inputProps.at(-1);
+    assert.ok(!backup.disabled);
+    await act(async () => backup.onChange(0));
+    assert.equal(
+      form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
+      0
+    );
+    assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 2);
+  } finally {
+    await unmount();
+  }
+});
 
 test('a route without a budget stays collapsed until the seam is opened', async () => {
   const unmount = await render({ enabled: true, max_reselections: 0 });
@@ -149,14 +177,12 @@ test('a route without a budget stays collapsed until the seam is opened', async 
     );
 
     await act(async () => toggle()!.click());
-    assert.ok(toggle() === null, 'the toggle gives way to the fields');
-    // Both tiers are edited, in-group first; the unset fallback budget is
-    // seeded with its own default so the PUT compares equal to what is
-    // stored, while the stored in-group 0 is kept.
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'true');
+    // Revealing settings never overrides the gateway's defaults.
     assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 0);
     assert.equal(
       form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
-      0
+      undefined
     );
     assert.deepEqual(
       inputs().map((node) => node.textContent),
@@ -168,6 +194,9 @@ test('a route without a budget stays collapsed until the seam is opened', async 
       ),
       'every input is a whole number in 0..100'
     );
+    assert.ok(!inputProps.at(-1).disabled);
+    await act(async () => toggle()!.click());
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'false');
   } finally {
     await unmount();
   }
@@ -183,7 +212,7 @@ test('a stored budget arriving after mount reveals the seam', async () => {
     await act(async () => {
       form.setFieldValue(['plugins', 'lb', 'max_reselections'], 3);
     });
-    assert.ok(toggle() === null, 'the stored budget opened the seam');
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'true');
     assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 3);
     assert.ok(
       inputs().every((node) => !node.closest('[style*="display: none"]')),
@@ -197,7 +226,7 @@ test('a stored budget arriving after mount reveals the seam', async () => {
 test('either tier above 0 reveals the seam on load', async () => {
   const unmount = await render({ enabled: true, max_reselections: 4 });
   try {
-    assert.ok(toggle() === null, 'no toggle: the fields are already shown');
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'true');
     assert.equal(inputs().length, 2);
     // A stored value is shown as is, never re-seeded.
     assert.equal(form.getFieldValue(['plugins', 'lb', 'max_reselections']), 4);
@@ -205,6 +234,23 @@ test('either tier above 0 reveals the seam on load', async () => {
     assert.equal(
       form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
       undefined
+    );
+  } finally {
+    await unmount();
+  }
+});
+
+test('a configured backup exposes its independent budget', async () => {
+  const unmount = await render({
+    backupCodes: '5xx',
+    fallback_max_reselections: 2
+  });
+  try {
+    assert.equal(toggle()?.getAttribute('aria-expanded'), 'true');
+    assert.ok(!inputProps.at(-1).disabled);
+    assert.equal(
+      form.getFieldValue(['plugins', 'lb', 'fallback_max_reselections']),
+      2
     );
   } finally {
     await unmount();

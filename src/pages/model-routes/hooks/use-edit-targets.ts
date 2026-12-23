@@ -24,12 +24,8 @@ const useEditTargets = () => {
   };
 
   const fetchTargets = async (accessId: number) => {
-    try {
-      const res = await queryRouteTargets({ id: accessId });
-      return res.items || [];
-    } catch (error) {
-      return [];
-    }
+    const res = await queryRouteTargets({ id: accessId });
+    return res.items || [];
   };
 
   return {

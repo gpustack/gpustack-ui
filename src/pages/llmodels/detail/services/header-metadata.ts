@@ -14,6 +14,8 @@ export interface ModelRouteSummary {
   model_id: number;
   route_id: number;
   route_name: string;
+  has_backup_target?: boolean;
+  has_primary_target?: boolean;
   state: string;
   access_policy: string | null;
   created_model_id: number | null;
@@ -187,6 +189,12 @@ export const queryHeaderMetadata = async (
         model_id: model.id,
         route_id: routeId,
         route_name: routeName,
+        has_backup_target: routeTargets.some(
+          (row) => !!row.fallback_status_codes?.length
+        ),
+        has_primary_target: routeTargets.some(
+          (row) => !row.fallback_status_codes?.length
+        ),
         state,
         access_policy: normalizeAccessPolicy(detail?.access_policy),
         created_model_id: createdModelId,

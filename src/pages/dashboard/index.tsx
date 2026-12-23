@@ -12,6 +12,7 @@ import OverviewResources from './components/overview-resources';
 import OverviewStats from './components/overview-stats';
 import OverviewTrends from './components/overview-trends';
 import css from './components/overview.module.less';
+import RouteAttentionNotice from './components/route-attention';
 import type { DashboardPageProps, DashboardPeriod } from './config/types';
 import useDashboardOverview from './services/use-dashboard-overview';
 import { periodMessage } from './utils/overview';
@@ -30,6 +31,7 @@ function DashboardPage({ requestOverview }: DashboardPageProps) {
           {data?.resources ? (
             <OverviewResources resources={data.resources} />
           ) : null}
+          <RouteAttentionNotice />
           <Flex justify="space-between" align="center" gap="middle" wrap>
             <Flex gap="small" wrap>
               <PluginExtraFields

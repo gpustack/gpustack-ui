@@ -42,6 +42,14 @@ export const emptyGroupRow = (): LbGroupFormItem => ({
   ...emptyConditionFields()
 });
 
+// Seed the create form only. An edit must preserve absent budgets and explicit
+// zeroes, even when the user opens Advanced or switches routing modes.
+export const newRouteLb = () => ({
+  max_reselections: 2,
+  fallback_max_reselections: 2,
+  groups: [{ ...emptyGroupRow(), name: LB_DEFAULT_GROUP_NAME }]
+});
+
 // A DNS-label group name derived from a model name: lowercase, runs of
 // other characters folded into hyphens, letter-first (the pattern requires
 // it), 63 characters at most.
@@ -109,10 +117,18 @@ export const emptyHeaderRow = (): LbGroupHeaderFormItem => ({
   value: ''
 });
 
-// The first free `group-N` name: N counts from 1 and skips names the rows
-// already use, so deleting a group lets its number be reused.
-export const nextGroupName = (rows?: LbGroupFormItem[]): string => {
-  const used = new Set((rows || []).map((row) => row?.name?.trim()));
+// Targets can reference names supplied independently by API clients. Reusing
+// such a name would make an unselected target a member of the new rule.
+export const nextGroupName = (
+  rows: LbGroupFormItem[] = [],
+  targets: Array<{ groups?: string[] }> = [],
+  preferred?: string
+): string => {
+  const used = new Set(rows.map((row) => row?.name?.trim()));
+  for (const target of targets) {
+    for (const name of target?.groups ?? []) used.add(name.trim());
+  }
+  if (preferred && !used.has(preferred)) return preferred;
   let n = 1;
   while (used.has(`${LB_GROUP_AUTO_NAME}${n}`)) {
     n += 1;

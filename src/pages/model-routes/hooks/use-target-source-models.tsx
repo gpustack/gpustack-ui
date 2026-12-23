@@ -7,6 +7,8 @@ import _ from 'lodash';
 import React, { useState } from 'react';
 import styled from 'styled-components';
 
+import { deploymentReplicas, type ReplicaCounts } from '../services/replicas';
+
 const OptionWrapper = styled.span`
   display: flex;
   align-items: center;
@@ -18,6 +20,10 @@ type CascaderOption<T extends object = EmptyObject> = {
   label: React.ReactNode;
   value: string | number;
   parent?: boolean;
+  replicaCounts?: ReplicaCounts | null;
+  isPD?: boolean;
+  isLora?: boolean;
+  providerType?: string;
   disabled?: boolean;
   index?: number;
   data?: {
@@ -67,9 +73,13 @@ const useTargetSourceModels = () => {
           isParent: true,
           children: _.uniqBy(
             models.items?.flatMap?.((model: ModelListItem) => {
+              const replicaCounts = deploymentReplicas(model);
+              const isPD = !!model.roles?.length;
               const items: any[] = [
                 {
                   label: model.name,
+                  replicaCounts,
+                  isPD,
                   value: model.id,
                   data: {
                     model_id: model.id,
@@ -90,6 +100,8 @@ const useTargetSourceModels = () => {
                 );
                 items.push({
                   label: loraRouteName,
+                  replicaCounts,
+                  isPD,
                   value: `${model.id}_lora_${loraRouteName}`,
                   data: {
                     model_id: model.id,
@@ -125,7 +137,10 @@ const useTargetSourceModels = () => {
             value: provider.id,
             parent: false,
             isParent: true,
-            providerType: provider.config?.type,
+            providerType:
+              typeof provider.config?.type === 'string'
+                ? provider.config.type
+                : undefined,
             children: _.uniqBy(children, 'value')
           };
         })

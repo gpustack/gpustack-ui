@@ -57,11 +57,13 @@ const request =
     ) => Promise<unknown>
   >();
 let tenant = 'org-a';
+let searchParams: URLSearchParams;
 let roles: { name: string }[] | null;
 let instances: { id: number; name: string; role?: string | null }[];
 let lastPagination: any;
 beforeEach(() => {
   tenant = 'org-a';
+  searchParams = new URLSearchParams();
   roles = null;
   instances = [{ id: 1, name: 'Current instance' }];
   lastPagination = undefined;
@@ -70,6 +72,7 @@ beforeEach(() => {
 mock.module('@umijs/max', {
   namedExports: {
     request,
+    useSearchParams: () => [searchParams],
     useIntl: () => ({
       locale: 'en-US',
       formatMessage: ({ id }: { id: string }) => id
@@ -261,6 +264,36 @@ const search = async (q: string) => {
   await click(button('requestTracing.search'));
 };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test('a second trace link for the same deployment replaces the range and cancels the earlier query', async (t) => {
+  const initial = Promise.withResolvers<typeof page>();
+  let firstSignal: AbortSignal | undefined;
+  request.mock.mockImplementation(async (path, { params, signal }) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (params?.end === 1800) {
+      firstSignal = signal;
+      return initial.promise;
+    }
+    return page;
+  });
+  searchParams = new URLSearchParams('tab=request-traces&trace_end=1800');
+  const render = await mount(t);
+  assert.equal(listQueries()[0]?.start, 900);
+  assert.equal(firstSignal?.aborted, false);
+  searchParams.set('trace_end', '3600');
+  await render(7);
+  assert.equal(firstSignal?.aborted, true);
+  assert.equal(listQueries().length, 2);
+  assert.equal(listQueries()[1]?.start, 2700);
+  assert.equal(listQueries()[1]?.end, 3600);
+  await act(async () => initial.resolve(page));
+  await select('httpStatus', '5xx');
+  assert.equal(listQueries().at(-1)?.end, 3600);
+  searchParams.delete('trace_end');
+  await render(7);
+  assert.equal(listQueries().at(-1)?.window, '24h');
+  assert.equal(listQueries().at(-1)?.http_status, undefined);
+});
 
 test('a search supersedes an in-flight query without button loading, preserves pasted identifier whitespace, and omits refresh', async (t) => {
   const initialQuery = Promise.withResolvers<typeof page>();

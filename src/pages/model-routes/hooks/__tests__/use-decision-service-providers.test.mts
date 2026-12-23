@@ -6,7 +6,13 @@ import { createRoot } from 'react-dom/client';
 
 const models = [
   { id: 12, name: 'decision-running', state: 'running' },
-  { id: 13, name: 'decision-partial', state: 'partial' }
+  {
+    id: 13,
+    name: 'decision-partial',
+    state: 'partial',
+    ready_replicas: 1,
+    replicas: 2
+  }
 ];
 const queryModelsList = mock.fn(async (params: Record<string, unknown>) => {
   // The API accepts readiness filters, not Model.state resource values.
@@ -63,6 +69,10 @@ test('loads local decision models with the ready filter accepted by the API', as
       (option) => option.value === 'deployments'
     );
     assert.ok(deployments, 'local deployments are available in the picker');
+    assert.deepEqual(
+      deployments.children?.map((option) => option.replicaCounts),
+      [null, { ready: 1, total: 2 }]
+    );
     assert.deepEqual(
       deployments.children?.map((option) => ({
         label: option.label,

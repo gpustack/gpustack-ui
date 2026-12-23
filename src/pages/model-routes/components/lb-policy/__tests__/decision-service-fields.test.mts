@@ -2,7 +2,6 @@ import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
 import { act, createElement, useEffect } from 'react';
-import { createRoot } from 'react-dom/client';
 
 // Framework hooks, the provider hook, the plugin config, core-ui, and the
 // provider-logo (asset-importing) component stay stubbed. The contract
@@ -33,7 +32,6 @@ mock.module('@gpustack/core-ui', {
     // (the real modal shows its children only while open).
     ScrollerModal: ({ children }: any) =>
       createElement('div', { 'data-stub-modal': '' }, children),
-    Input: { Input: () => createElement(StubField, null) },
     Textarea: () => createElement(StubField, null),
     IconFont: () => createElement('i', null),
     MetadataList: ({ label, dataList, children }: any) =>
@@ -160,6 +158,7 @@ Object.defineProperty(dom.window, 'ResizeObserver', {
   value: ResizeObserverStub
 });
 after(() => dom.window.close());
+const { createRoot } = await import('react-dom/client');
 const { Form, Cascader } = await import('antd');
 const { default: DecisionServiceFields } =
   await import('../decision-service-fields.tsx');
@@ -198,6 +197,41 @@ const render = async (node: ReturnType<typeof createElement>) => {
 
 const pluginValue = (name: string) =>
   form.getFieldValue(['plugins', 'decision-service', name]);
+
+test('generated criteria remain editable and trim only on blur', async () => {
+  const unmount = await render(createElement(Harness));
+  try {
+    const generate = document.querySelector<HTMLButtonElement>(
+      '.stub-metadata-list button'
+    );
+    assert.ok(generate);
+    await act(async () => generate.click());
+    const fields = document.querySelectorAll<HTMLInputElement>(
+      '.stub-metadata-list input'
+    );
+    assert.equal(fields.length, 2);
+    assert.equal(fields[0].value, 'model-a');
+    const values = ['  vision-72b ', '  high resolution images  '];
+    for (const [i, input] of fields.entries()) {
+      await act(async () => {
+        input.focus();
+        Object.getOwnPropertyDescriptor(
+          dom.window.HTMLInputElement.prototype,
+          'value'
+        )!.set!.call(input, values[i]);
+        input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      });
+      assert.equal(input.value, values[i]);
+      await act(async () => input.blur());
+      assert.equal(input.value, values[i].trim());
+    }
+    assert.deepEqual(pluginValue('modelSelection').criteria, [
+      { name: 'vision-72b', description: 'high resolution images' }
+    ]);
+  } finally {
+    await unmount();
+  }
+});
 
 test('the enabled source cascader renders inside its own layout Form.Item', async () => {
   const unmount = await render(createElement(Harness));

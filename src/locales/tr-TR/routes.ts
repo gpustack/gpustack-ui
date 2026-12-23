@@ -1,4 +1,138 @@
 export default {
+  'routes.lb.preview.and': 've',
+  'routes.lb.preview.count': 'Kural sayısı · {count}',
+  'routes.lb.preview.allTargets':
+    'Tüm istekler tüm birincil hedefleri kullanır',
+  'routes.lb.preview.subset':
+    'Tüm istekler için birincil hedef sayısı · {count}',
+  'routes.lb.preview.others': 'Diğer istekler',
+  'routes.lb.preview.all': 'Tüm istekler',
+  'routes.lb.preview.intro':
+    'Birincil hedefleri görsele, giriş uzunluğuna veya başlıklara göre seçin.',
+  'routes.lb.preview.weightHint':
+    'İlk eşleşme kullanılır. Yüzdeler kural içindeki tahmini dağılımdır.',
+  'routes.lb.preview.policyHint': 'İlk eşleşmeden sonra {policy} uygulanır.',
+  'routes.lb.preview.undo': 'Geri al',
+  'routes.lb.preview.add': 'Kural ekle',
+  'routes.lb.preview.up': 'Yukarı taşı',
+  'routes.lb.preview.down': 'Aşağı taşı',
+  'routes.lb.preview.unused': 'İstek almayan birincil hedefler · {names}',
+  'routes.lb.preview.duplicate':
+    'Kural {n} önceki koşulları yineliyor ve eşleşmeyecek.',
+  'routes.lb.preview.title': 'Yönlendirmeyi dene',
+  'routes.lb.preview.scope':
+    'Taslak üzerinden hesaplanır, istek gönderilmez. Anlık yük, oturumlar ve karar hizmeti yanıtları dikkate alınmaz.',
+  'routes.lb.preview.text': 'Metin',
+  'routes.lb.preview.image': 'Görsel',
+  'routes.lb.preview.long': 'Uzun metin',
+  'routes.lb.preview.both': 'Uzun metin + görsel',
+  'routes.lb.preview.custom': 'Özel',
+  'routes.lb.preview.unknown': 'Ölçülmedi',
+  'routes.lb.preview.unavailable':
+    'Eşleşen birincil hedeflerin tümünü kullanılamaz say',
+  'routes.lb.preview.noBackup': 'Yedek hedef yok',
+  'routes.lb.preview.toBackup':
+    'Kullanılabilir birincil hedef yok · Yedek {target}',
+  'routes.lb.preview.noRetry': 'Eşleşmeden sonra diğer kurallara geçilmez.',
+  'routes.lb.preview.hit': 'Kural {n} eşleşti',
+  'routes.lb.preview.errors': 'Birincil hedef {codes} döndürürse · {target}',
+  'routes.lb.preview.confirm': 'Yönlendirme değişikliğini onayla',
+  'routes.lb.preview.toPolicy':
+    'Tüm ağırlıklar sıfırlanır ve seçilen ilkeler uygulanır. Kurallar korunur.',
+  'routes.lb.preview.toWeight':
+    'Yapılandırılmış ilkeler silinir ve hedef ağırlıkları uygulanır. Kurallar korunur.',
+  'routes.lb.preview.loadError':
+    'Yapılandırma yüklenemedi. Düzenleyiciyi yeniden açın.',
+  'routes.observe.primary': 'Birincil',
+  'routes.observe.backup': 'Yedek',
+  'routes.observe.local': 'Yerel {ready}/{total} hazır',
+  'routes.observe.external': 'Harici {enabled}/{total} etkin',
+  'routes.observe.none': 'Yapılandırılmadı',
+  'routes.observe.ready': 'Hazır',
+  'routes.observe.enabled': 'Etkin',
+  'routes.observe.unready': 'Hazır değil',
+  'routes.observe.external_unverified':
+    'Harici hedef etkin. Bağlantı gerçek isteklerle doğrulanır.',
+  'routes.observe.externalWarning':
+    'Yedek devreye girdiğinde istekler harici sağlayıcıya gönderilebilir.',
+  'routes.observe.invalid': 'Yapılandırmayı kontrol edin',
+  'routes.observe.empty': 'Hedef yok',
+  'routes.observe.no_primary': 'Birincil hedef yok',
+  'routes.observe.no_ready_target': 'Hazır hedef yok',
+  'routes.observe.primary_unready': 'Birincil hazır değil',
+  'routes.observe.primary_partial': 'Bazı birincil hedefler hazır değil',
+  'routes.observe.backup_unready': 'Yedek hazır değil',
+  'routes.observe.status': 'Hedef durumu',
+  'routes.observe.externalEnabled': 'Harici hedef içeriyor',
+  'routes.observe.notice': 'Hedef sorunu olan rotalar · {count}',
+  'routes.observe.noBackup': 'Yedek yapılandırılmadı',
+  'routes.observe.noReports': 'Bildirilen istek yok',
+  'routes.observe.backupObserved': 'Yedek kullanıldı',
+  'routes.observe.noBackupObserved': 'Yedek çağrısı gözlenmedi',
+  'routes.observe.latest': 'Son çağrı {time}',
+  'routes.observe.limited': 'Sorgu sınırına ulaşıldı',
+  'routes.observe.insufficient': 'Yetersiz veri',
+  'routes.observe.hint.limited':
+    'İstatistikler şu anda kullanılamıyor. Daha sonra tekrar deneyin.',
+  'routes.observe.hint.insufficient':
+    'Çağrı rolleri belirlenemedi. Hedef eşlemesini ve son yapılandırma değişikliklerini kontrol edin.',
+  'routes.observe.hint.attempts':
+    'Aynı isteğe ait bildirimler birleştirilebilir. Bazı yeniden denemeler veya yedek çağrıları kayıtlarda eksik olabilir.',
+  'routes.observe.hint.partial':
+    'Bazı hedefler veya istekler dahil edilemedi. Yalnızca doğrulanmış sayılar gösteriliyor.',
+  'routes.observe.requests': 'Bildirilen istekler',
+  'routes.observe.backup_requests': 'Yedek kullanıldı',
+  'routes.observe.backup_success': 'Yedek başarı bildirimi',
+  'routes.observe.primary_success': 'Birincil başarı bildirimi',
+  'routes.observe.no_success': 'Başarı bildirimi yok',
+  'routes.observe.latestPrimary': 'Son birincil çağrı {time}',
+  'routes.observe.latestBackup': 'Son yedek çağrısı {time}',
+  'routes.observe.trend': 'Dakikadaki istekler',
+  'routes.observe.targetCounts':
+    'İstekler {requests} · Başarı bildirimleri {success}',
+  'routes.observe.excluded': 'Tanımlanamayan {count} kayıt hariç tutuldu',
+  'routes.observe.scope':
+    'Kullanım bildirimleri istek kimliğine göre gruplanır. Bir istek birden çok hedefe gidebilir. Geciken veya eksik bildirimler olabilir. Bildirimler istemcinin nihai sonucunu doğrulamaz.',
+  'routes.observe.audit': 'İstek denetimini görüntüle',
+  'routes.observe.auditScope':
+    'Tarihe ve rotaya göre filtrelenir. Yalnızca erişebildiğiniz tüketim kayıtları gösterilir.',
+  'routes.observe.trace': 'Dağıtım izleri',
+  'routes.observe.window': 'Zaman aralığı',
+  'routes.observe.minutes': 'Son {count} dk',
+  'routes.observe.viewMinutes': 'Son {count} dk göster',
+  'routes.observe.statistics': 'İstek istatistikleri',
+  'routes.observe.outcomes': 'İstek sonuçları',
+  'routes.observe.hint.volume':
+    'Bu zaman aralığında tam istatistik gösterilemeyecek kadar çok kullanım kaydı var.',
+  'routes.observe.hint.timeout':
+    'Sorgu zaman aşımına uğradı. Yenileyerek tekrar deneyin.',
+  'routes.observe.traffic': 'Son 15 dakika',
+  'routes.observe.details': 'Rota etkinliği',
+  'routes.observe.unavailable': 'Rota verileri kullanılamıyor',
+  'routes.observe.partial': 'Eksik veri',
+  'routes.observe.asOf': '{time} itibarıyla',
+  'routes.observe.filter': 'Tüm rotalar',
+  'routes.observe.filter.control': 'Hedef sorunları',
+  'routes.observe.allRoutes': 'Rotaları görüntüle',
+  'routes.observe.linkedRoutes': 'Bağlı rotaları görüntüle',
+  'routes.observe.clear': 'Bağlı filtreleri temizle',
+  'routes.observe.model': 'Dağıtım',
+  'routes.observe.provider': 'Sağlayıcı',
+  'routes.observe.failover': 'Yedeğe geçiş',
+  'routes.observe.fallbackHint':
+    'Birincil hedef {codes} döndürdüğünde istek varsayılan olarak kullanılabilir bir yedek hedefe yönlendirilir. Grup içi yeniden seçim ayarlanmışsa önce aynı gruptaki diğer hedefler denenir.',
+  'routes.observe.refresh': 'Yenile',
+  'routes.observe.byTarget': 'Hedefe göre',
+  'routes.observe.primary_ready': 'Birincil hazır',
+  'routes.observe.replicas': 'Replika {count}',
+  'routes.observe.replicasHint':
+    'Hazır / istenen replika. Bir dağıtım ve LoRA hedeflerinin ortak replikaları her rol için bir kez sayılır.',
+  'routes.perf.title': 'Dağıtım performansı',
+  'routes.perf.window': 'Son 15 dakika',
+  'routes.perf.throughput': 'Ortalama çıktı hızı',
+  'routes.perf.running': 'Şu anda çalışan',
+  'routes.perf.waiting': 'Şu anda bekleyen',
+  'routes.perf.empty': 'Bu dağıtım için performans verisi yok.',
   'routes.title': 'Yönlendirmeler',
   'routes.button.add': 'Yönlendirme Ekle',
   'routes.table.routeTargets': 'Yönlendirme Hedefleri',
@@ -6,9 +140,40 @@ export default {
   'routes.table.setAsFallback': 'Yedek Olarak Ayarla',
   'routes.form.target.title': 'Yönlendirme Hedefleri',
   'routes.form.target.add': 'Yönlendirme Hedefi Ekle',
-  'routes.form.target.fallback': 'Fallback',
+  'routes.form.target.fallback': 'Yedek',
+  'routes.form.target.addPrimary': 'Birincil hedef ekle',
+  'routes.form.target.addBackup': 'Yedek hedef ekle',
+  'routes.form.target.unlimited': 'Sınırsız',
+  'routes.form.target.lastPrimary': 'En az bir birincil hedef bırakın.',
+  'routes.form.target.swap': 'Yedek hedefle değiştir',
+  'routes.form.target.changeRoles': 'Hedef rollerini değiştir',
+  'routes.form.target.confirmSwitch': 'Değişiklikleri uygula',
+  'routes.form.target.removeTitle': 'Rota hedefini kaldır',
+  'routes.form.target.swapWeighted':
+    '{backup}, {name} hedefinin kurallarını ve ağırlığını devralacak. {name} yedek olacak.',
+  'routes.form.target.swapPolicy':
+    '{backup}, {name} hedefinin kurallarını devralacak. {name} yedek olacak.',
+  'routes.form.target.switchHint':
+    '{name} normal trafik almayı bırakacak ve rotanın tamamı için yedek olacak.',
+  'routes.form.target.removePrimary':
+    '{name} bu rotadan kaldırılacak. Dağıtım veya sağlayıcı etkilenmeyecek.',
+  'routes.form.target.removeBackup':
+    '{name} kaldırıldığında bu rota yedeksiz kalacak.',
+  'routes.form.target.allRequests': 'Tüm istekler',
+  'routes.form.target.otherRequests': 'Diğer istekler',
+  'routes.form.target.affected': 'Etkilenen istekler',
+  'routes.form.target.needsPrimary':
+    'Önce bu isteklere başka bir birincil hedef atayın.',
+  'routes.form.target.noBackup': 'Yedek hedef yapılandırılmadı.',
+  'routes.form.target.backupHint':
+    'Birincil hedef yoksa veya {codes} dönerse varsayılan olarak yedek denenir.',
+  'routes.form.target.backupRetry':
+    'Birincil hedef yoksa doğrudan yedek denenir. {codes} durumunda önce uygun diğer birincil örnekler denenir.',
+  'routes.form.target.reselectionHint':
+    'Her rolün sınırı ayrıdır. 0 ek denemeyi kapatır. Yalnızca henüz denenmemiş kullanılabilir örnekler seçilebilir.',
   'routes.form.target.weight': 'Ağırlık',
   'routes.form.target.remove': 'Kaldır',
+  'routes.form.target.searchModel': 'Model arayın veya seçin',
   'routes.form.target.model': 'Model',
   'routes.form.metadata.title': 'Meta Veriler',
   'routes.form.metadata.add': 'Meta Veri Ekle',
@@ -24,34 +189,49 @@ export default {
   'routes.form.metadata.icons': 'Simge',
   'routes.form.metadata.uploadIcon': 'Simge Yükle',
   'routes.form.fallback.warning':
-    'Yedek yönlendirme hedefi değişiklikleri bir dakika sonra geçerli olur.',
-  'routes.form.weight.tips': 'Hedef trafik ağırlığı.',
+    'Yedek hedef değişikliği bir dakika sonra geçerli olur.',
+  'routes.form.weight.tips':
+    'Pozitif tam sayı kullanın. Ağırlık yalnızca aynı istek için uygun birincil hedeflerle karşılaştırılır.',
   'routes.lb.routeBy': 'Yönlendirme Şekli',
+  'routes.lb.showWeight': 'İlke etkisini göster',
+  'routes.lb.influence': 'Etki',
+  'routes.lb.sessionAffinity.summary':
+    'Aynı oturumdaki istekler için aynı hedefi tercih eder.',
+  'routes.lb.leastLoad.summary':
+    'İşlediği istek sayısı daha az olan örnekleri tercih eder.',
+  'routes.lb.systemone.summary':
+    'Karar hizmeti, görev gereksinimlerine ve model yeteneklerine göre puan verir.',
+  'routes.lb.sessionKeys.first': 'Önce {source} kontrol edilir',
+  'routes.lb.sessionKeys.count': 'Anahtarlar ({count})',
+  'routes.lb.sessionKeys.source': '{index}. anahtarın kaynağı',
+  'routes.lb.sessionKeys.key': '{index}. oturum anahtarı',
+  'routes.lb.sessionKeys.up': '{index}. oturum anahtarını yukarı taşı',
+  'routes.lb.sessionKeys.down': '{index}. oturum anahtarını aşağı taşı',
+  'routes.lb.systemone.criteria.count': 'Model ölçütleri ({count})',
   'routes.lb.enablePolicy': 'İlkeyi etkinleştir',
   'routes.lb.enablePolicy.tips':
     'Kapalı: trafik her hedefte ayarlanan ağırlıklara göre bölünür. Açık: hedefleri aşağıdaki ilke eklentileri seçer, hiçbiri etkin değilse sırayla seçilir.',
-  'routes.lb.showWeight': 'İlke ağırlığını göster',
   'routes.lb.showWeight.tips':
-    'Açıldığında her ilke kartı ağırlığını gösterir. Ağırlık, yönlendirici hedefi seçerken ilkenin ne kadar güçlü hesaba katılacağını belirler: yüksek olan daha sık kazanır. Ayarlanmamışsa sunucu varsayılanı kullanılır.',
+    'Etki puanlamada kullanılır, trafik oranını belirlemez.',
   'routes.lb.routeBy.weight': 'Hedef Ağırlığı',
   'routes.lb.routeBy.rr': 'Round Robin',
   'routes.lb.routeBy.rr.tips':
-    'Etkin ilke yok: istekler hedefler arasında round robin dağıtılır',
+    'Etkin ilke yok. Uygun örnekler sırayla seçilir.',
   'routes.table.lbMode': 'Yönlendirme Şekli',
   'routes.lb.mode.weighted': 'Hedef Ağırlığı',
   'routes.lb.mode.policy': 'Politika',
   'routes.lb.form.mode.weighted': 'Hedef Ağırlığı',
   'routes.lb.form.mode.policy': 'Politika',
   'routes.lb.form.mode.weighted.tips':
-    'Trafiği ağırlıklara göre hedefler arasında bölün; her hedefin ağırlığı 0 dan büyük olmalıdır.',
+    'İstekler eşleşen birincil hedeflere ağırlıklarına göre dağıtılır.',
   'routes.lb.form.mode.policy.tips':
-    'Hedefleri etkin politika eklentileri seçer (Politika); hiçbir eklenti etkin değilse round robin kullanılır.',
+    'Uygun örnekleri puanlamak için birden fazla ilkeyi birleştirebilirsiniz.',
   'routes.lb.mode.invalid': 'Geçersiz',
   'routes.lb.mode.invalid.tooltip':
     'Karışık ağırlıklar algılandı: bu rota kullanılamaz — ağ geçidi ona hizmet vermeyi reddediyor. Tüm hedef ağırlıklarını >0 ya da tümünü 0 yapın.',
   'routes.lb.sessionAffinity': 'Oturum Benzeşimi',
   'routes.lb.sessionAffinity.tips':
-    'Aynı oturumun isteklerini aynı hedefe yönlendirir; oturumlar sıralı bir anahtar zinciri (header veya body anahtarı) ile tanımlanır.',
+    'Oturum için aynı örneği tercih etmek üzere başlık veya gövdedeki ilk kullanılabilir anahtarı kullanır. Yük, erişilebilirlik veya diğer politikalar seçimi değiştirebilir.',
   'routes.lb.sessionKeys': 'Oturum anahtarları (sıralı, ilk eşleşme)',
   'routes.lb.sessionKeys.source.header': 'Header',
   'routes.lb.sessionKeys.source.bodyKey': 'Body anahtarı',
@@ -62,19 +242,14 @@ export default {
   'routes.lb.sessionKeys.keyRequired': 'Anahtar adı girin',
   'routes.lb.leastLoad': 'En Az Bekleyen İstek',
   'routes.lb.leastLoad.tips':
-    'Hedefleri uçuştaki istek sayısına göre puanlar ve en az bekleyen isteğe sahip olanı tercih eder.',
-  'routes.lb.influence': 'Ağırlık',
+    'Devam eden isteği daha az olan örnekleri tercih eder. Sayaçlar paylaşılıyorsa toplam yük, aksi durumda bu ağ geçidinin yükü kullanılır.',
   'routes.lb.weight.mixed':
     'Ağırlıklı modda her hedefin ağırlığı 0 dan büyük olmalıdır. Politika yönlendirme için LB modunu değiştirin.',
   'routes.form.target.maxRunningRequests': 'Maks. devam eden istek',
   'routes.form.target.maxRunningRequests.tips':
-    'Bu hedefin bir örneğinin aynı anda işlediği en fazla istek; boş = sınırsız.',
-  'routes.form.target.setFallback': 'Ayarla',
-  'routes.form.target.setFallback.tips':
-    'Bu hedefi yedek yap: diğer hedefler başarısız olduğunda denenir, listedeki yerinde kalır.',
+    'Bu hedefte örnek başına eşzamanlı istek sınırı. Sınırsız olması için boş bırakın. Sayaçlar paylaşılmadığında her ağ geçidi ayrı sayar.',
+  'routes.form.target.setFallback': 'Yedek olarak ayarla',
   'routes.form.target.advanced': 'Gelişmiş',
-  'routes.form.target.setFallback.pending':
-    'Önce bu hedef için bir model veya sağlayıcı seçin',
   'routes.lb.systemone': 'Karar Servisi Yönlendirmesi',
   'routes.lb.systemone.tips':
     'Hedefleri görev zorluğuna göre puanlar: her istek (kısaltılmış) model seçim sorusuyla birlikte Jev uyumlu bir karar servisine gönderilir ve yanıt ağırlıklı bir oya dönüşür. Karar hatası, zaman aşımı veya 2xx olmayan yanıt durumunda diğer eklentilere sessizce geri dönülür.',
@@ -94,8 +269,7 @@ export default {
     'Model adı → yetenek açıklaması: karar servisinin her istek için model seçme dayanağıdır.',
   'routes.lb.systemone.criteria.generate': 'Hedeflerden oluştur',
   'routes.lb.systemone.criteria.modelPlaceholder': 'Model adı',
-  'routes.lb.systemone.criteria.descPlaceholder':
-    'Yetenek açıklaması, örn. en güçlü akıl yürütme / ucuz ve hızlı',
+  'routes.lb.systemone.criteria.descPlaceholder': 'Yetenek, ör. akıl yürütme',
   'routes.lb.systemone.criteria.required':
     'Akıllı yönlendirme etkinleştirildiğinde en az bir model kriteri gereklidir',
   'routes.lb.systemone.criteria.empty': 'Henüz ölçüt yok',
@@ -105,21 +279,18 @@ export default {
     'Her model kriteri için açıklamayı doldurun',
   'routes.lb.systemone.criteria.duplicate':
     'Kriterlerdeki model adları benzersiz olmalıdır',
-  'routes.lb.groups.title': 'Hedef Grupları',
+  'routes.lb.groups.title': 'İstek yönlendirme',
   'routes.lb.groups.tips':
-    'İlke eklentileri uygulanmadan önce her istek için aday hedefleri daraltır. Tüm koşulları sağlayan ilk grup kazanır ve yalnızca adını listeleyen hedefler kalır. Yeni bir rota default grubuyla başlar; en sonda tutulur ve başka hiçbir grupla eşleşmeyen istekleri yakalar.',
+    'Tüm koşulları sağlayan ilk kural kullanılır. Eşleşmeyen istekler diğer isteklerin birincil hedeflerine gider.',
   'routes.lb.groups.add': 'Grup ekle',
   'routes.lb.groups.remove': 'Grubu kaldır',
   'routes.lb.groups.moveToEnd': 'Sona taşı',
   'routes.lb.groups.unnamed': '(adsız)',
   'routes.lb.groups.default.tips':
     'default grubunun koşulu yoktur: başka hiçbir grupla eşleşmeyen tüm istekleri alır. Düzenlenemez, yalnızca kaldırılabilir; hangi hedeflerin ait olduğunu her hedefin "Gruplar" sütununda seçin.',
-  'routes.lb.groups.default.reserved':
-    '"default" adı, bölümün başladığı yakalama-hepsi grubu için ayrılmıştır; başka bir ad seçin.',
   'routes.lb.groups.catchAllNotLast':
-    'Koşulsuz bir grup her istekle eşleşir ve kendisinden sonraki grupları gölgeler. Koşulsuz olabilecek yalnızca son gruptur; bu gruba bir koşul ekleyin ya da sona taşıyın.',
-  'routes.lb.groups.noMembersRequired':
-    '"{name}" grubunun hedefi yok. Ait olduğu hedefleri her hedefin "Gruplar" sütunundan seçin ya da grubu kaldırın: hiçbir hedefin ait olmadığı grup korunmaz.',
+    'Yalnızca son kural tüm isteklerle eşleşebilir. Önceki kurallara koşul ekleyin.',
+  'routes.lb.groups.noMembersRequired': '“{name}” için birincil hedef seçin.',
   'routes.lb.groups.byModel': 'Model adına göre grupla',
   'routes.lb.groups.length': 'Uzunluk',
   'routes.lb.groups.context': 'Bağlam Uzunluğu',
@@ -131,10 +302,12 @@ export default {
     'Bağlam koşulu için Min veya Maks değerlerinden en az birini girin ya da koşulu kaldırın',
   'routes.lb.groups.context.type.bytes': 'Bayt',
   'routes.lb.groups.context.type.tokens': 'Token (tahmini)',
-  'routes.lb.groups.nameRequired': 'Lütfen her grup için bir ad girin',
+  'routes.lb.groups.nameRequired':
+    'Kural kimliği eksik. Rota yapılandırmasını kontrol edin.',
   'routes.lb.groups.nameInvalid':
-    'Grup adları bir harfle başlamalı ve yalnızca küçük harf, rakam ve tire içermelidir (en fazla 63 karakter)',
-  'routes.lb.groups.duplicate': 'Grup adları benzersiz olmalıdır',
+    'Kural kimliği geçersiz. Rota yapılandırmasını kontrol edin.',
+  'routes.lb.groups.duplicate':
+    'Kural kimlikleri yineleniyor. Rota yapılandırmasını kontrol edin.',
   'routes.lb.groups.header': 'Başlık',
   'routes.lb.groups.header.tips':
     'İstek başlığı koşulları; tümünün sağlanması gerekir. Koşulu olmayan bir grup her istekle eşleşir.',
@@ -172,20 +345,48 @@ export default {
   'routes.lb.groups.none': 'Grup yok',
   'routes.lb.groups.noMembers': 'Hedef yok',
   'routes.lb.groups.name': 'Ad',
-  'routes.lb.groups.namePlaceholder':
-    'Küçük harfler, rakamlar ve tireler, örn. premium',
+  'routes.lb.ruleEditor.addTitle': 'Yönlendirme kuralı ekle',
+  'routes.lb.ruleEditor.editTitle': 'Yönlendirme kuralını düzenle',
+  'routes.lb.ruleEditor.otherTitle': 'Diğer isteklerin hedeflerini düzenle',
+  'routes.lb.ruleEditor.otherHint':
+    'Hiçbir kuralla eşleşmeyen istekler bu birincil hedeflere gönderilir.',
+  'routes.lb.ruleEditor.delete': 'Kuralı sil',
+  'routes.lb.ruleEditor.conditions': 'İstek koşulları',
+  'routes.lb.ruleEditor.all': 'Tüm koşullar sağlanmalı',
+  'routes.lb.ruleEditor.addCondition': 'Koşul ekle',
+  'routes.lb.ruleEditor.remove': '{index}. koşulu kaldır',
+  'routes.lb.ruleEditor.if': 'Eğer',
+  'routes.lb.ruleEditor.and': 'Ve',
+  'routes.lb.ruleEditor.content': 'İstek içeriği',
+  'routes.lb.ruleEditor.tokens': 'Tahmini girdi token sayısı',
+  'routes.lb.ruleEditor.bytes': 'İstek gövdesi boyutu',
+  'routes.lb.ruleEditor.headerKey': 'Ad, ör. X-Plan',
+  'routes.lb.ruleEditor.compare': 'Karşılaştırma',
+  'routes.lb.ruleEditor.minimum': 'En az',
+  'routes.lb.ruleEditor.maximum': 'En fazla',
+  'routes.lb.ruleEditor.range': 'Aralık (dahil)',
+  'routes.lb.ruleEditor.targets': 'Birincil hedefler',
+  'routes.lb.ruleEditor.multi':
+    'Birden fazla seçebilirsiniz. Yönlendirme yöntemi birini belirler.',
+  'routes.lb.ruleEditor.split': 'Beklenen dağılım',
+  'routes.lb.ruleEditor.policy': 'Etkin politika',
+  'routes.lb.ruleEditor.share': 'Diğer istekler için de {target} kullan',
+  'routes.lb.ruleEditor.remaining':
+    'Diğer istekler {targets} hedefine gidebilir.',
+  'routes.lb.ruleEditor.invalidBound':
+    'Sıfır veya daha büyük bir tam sayı girin.',
+  'routes.lb.ruleEditor.needCondition': 'En az bir koşul ekleyin.',
+  'routes.lb.ruleEditor.needTarget': 'En az bir birincil hedef seçin.',
+  'routes.lb.ruleEditor.emptyDefault':
+    'Diğer istekler için en az bir birincil hedef bırakın.',
+  'routes.lb.ruleEditor.noTargets':
+    'Önce bu rota için bir birincil hedef ekleyin.',
   'routes.lb.groups.editTitle': 'Grubu düzenle',
   'routes.lb.groups.addTitle': 'Grup ekle',
-  'routes.lb.failoverRetries': 'Grup İçi Yedek Hedef Yeniden Seçimleri',
+  'routes.lb.failoverRetries': 'Ek birincil seçim sayısı',
   'routes.lb.failoverRetries.tips':
-    'Başarısız bir isteğin, aynı gruptaki başka bir hedefe taşınabileceği sayı. Varsayılan 0: ilk denemeden sonra yanıtlar ve yedek hedefe geçer. Aynı hedef iki kez denenmez, bu nedenle sınır grubun boyutuyla da sınırlıdır.',
-  'routes.lb.fallbackFailoverRetries': 'Yedek Hedef Yeniden Seçimleri',
+    'Hatadan sonra uygun birincil örnekler arasından en fazla kaç kez yeniden seçim yapılacağını belirler. İlk deneme sayılmaz.',
+  'routes.lb.fallbackFailoverRetries': 'Ek yedek seçim sayısı',
   'routes.lb.fallbackFailoverRetries.tips':
-    'Yedek hedef için aynı sınır; istek ona ulaştıktan sonra ayrı sayılır, grup içinde harcanandan bağımsız olarak. 0 (varsayılan) yedek hedefi bir kez dener.',
-  'routes.form.target.inGroups': 'Gruplar',
-  'routes.form.target.inGroups.add': 'Gruba ekle',
-  'routes.form.target.inGroups.allJoined': 'Tüm gruplara katıldı',
-  'routes.form.target.inGroups.fallback':
-    'Yedek hedef gruplar üzerinden yönlendirilmez: diğer hedefler başarısız olduğunda denenir',
-  'routes.form.target.fallbackShort': 'Yedek'
+    'İlk yedek denemesinden sonra denenebilecek diğer yedek örneklerin üst sınırıdır.'
 };

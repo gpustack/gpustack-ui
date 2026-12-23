@@ -21,11 +21,25 @@ const {
   groupsByModel,
   isCatchAllGroup,
   modelNameToGroupName,
+  newRouteLb,
   nextGroupName,
   toFormGroups,
   toServerGroups,
   validateGroups
 } = await import('../lb-groups.ts');
+
+test('new routes submit two extra selections per tier and accept explicit overrides', () => {
+  const lb = newRouteLb();
+  const submitted = buildLbPayload(lb);
+  assert.equal(submitted?.max_reselections, 2);
+  assert.equal(submitted?.fallback_max_reselections, 2);
+  assert.equal(lb.groups[0].name, 'default');
+  lb.max_reselections = 0;
+  lb.fallback_max_reselections = 5;
+  assert.equal(buildLbPayload(lb)?.max_reselections, 0);
+  assert.equal(buildLbPayload(lb)?.fallback_max_reselections, 5);
+  assert.deepEqual(buildLbPayload(newRouteLb()), submitted);
+});
 
 const row = (overrides = {}) => ({
   ...emptyGroupRow(),

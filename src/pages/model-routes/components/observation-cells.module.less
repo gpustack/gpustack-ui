@@ -1,0 +1,27 @@
+.capacity {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--ant-margin-xs);
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+button.statusAction {
+  padding: 0;
+  height: auto;
+  border: 0;
+  gap: var(--ant-margin-xxs);
+  max-width: 100%;
+  text-align: start;
+  white-space: normal;
+
+  .arrow {
+    color: var(--ant-color-text-tertiary);
+    font-size: 10px;
+  }
+
+  &:hover .arrow,
+  &:focus-visible .arrow {
+    color: var(--ant-color-link-hover);
+  }
+}

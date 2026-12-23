@@ -15,7 +15,8 @@ mock.module('@gpustack/core-ui', {
       createElement('span', { className: 'stub-tooltip' }, children),
     DropdownButtons: () => createElement('span', null),
     ExpandedRowGrid,
-    StatusTag: ({ statusValue }: any) =>
+    ThemeTag: ({ children }: any) => createElement('span', null, children),
+    StatusDot: ({ statusValue }: any) =>
       createElement('span', { className: 'stub-status' }, statusValue?.text),
     icons: {}
   }
@@ -29,7 +30,11 @@ mock.module(
 );
 mock.module('@umijs/max', {
   namedExports: {
-    useIntl: () => ({ formatMessage: ({ id }: { id: string }) => id })
+    Link: ({ children, to }: any) => createElement('a', { href: to }, children),
+    useIntl: () => ({
+      formatMessage: ({ id }: { id: string }, values?: any) =>
+        id === 'routes.observe.replicas' ? 'replicas ' + values.count : id
+    })
   }
 });
 
@@ -39,6 +44,10 @@ const dom = new JSDOM('<!doctype html><div id="root"></div>', {
 Object.defineProperties(globalThis, {
   window: { configurable: true, value: dom.window },
   document: { configurable: true, value: dom.window.document },
+  HTMLElement: { configurable: true, value: dom.window.HTMLElement },
+  SVGElement: { configurable: true, value: dom.window.SVGElement },
+  ShadowRoot: { configurable: true, value: dom.window.ShadowRoot },
+  Element: { configurable: true, value: dom.window.Element },
   navigator: { configurable: true, value: dom.window.navigator },
   getComputedStyle: {
     configurable: true,
@@ -52,17 +61,35 @@ const { default: RouteTargets } = await import('../route-targets.tsx');
 
 test('displays full LoRA overridden_model_name for local LoRA targets and base name for base model targets', async () => {
   const root = createRoot(dom.window.document.getElementById('root')!);
+  const providerName = 'same-prefix-' + 'production-'.repeat(8) + 'provider';
+  const deploymentName = 'same-prefix-' + 'production-'.repeat(8) + 'qwen3-8b';
   try {
     await act(async () => {
       root.render(
         createElement(RouteTargets, {
           onSelect: () => {},
-          modelList: [{ label: 'qwen3-8b', value: 179 }],
+          modelList: [{ label: deploymentName, value: 179 }],
+          control: {
+            primary: {
+              deployments: [{ model_id: 179, ready_replicas: 2, replicas: 4 }]
+            },
+            backup: { deployments: [] }
+          } as any,
           sourceModels: [
             { value: 'deployments', providerType: 'deployments' },
-            { value: 7, providerType: 'openai' }
+            { value: 7, providerType: 'openai', label: providerName }
           ],
           dataList: [
+            {
+              id: 4,
+              name: 'route-target-provider',
+              provider_id: 7,
+              fallback_status_codes: ['5xx'],
+              overridden_model_name: 'kimi/kimi-k3',
+              weight: 100,
+              state: 'active',
+              created_at: '2026-06-02T00:00:00Z'
+            } as any,
             {
               id: 1,
               name: 'route-target-base',
@@ -88,15 +115,6 @@ test('displays full LoRA overridden_model_name for local LoRA targets and base n
               weight: 25,
               state: 'active',
               created_at: '2026-06-02T00:00:00Z'
-            } as any,
-            {
-              id: 4,
-              name: 'route-target-provider',
-              provider_id: 7,
-              overridden_model_name: 'kimi/kimi-k3',
-              weight: 100,
-              state: 'active',
-              created_at: '2026-06-02T00:00:00Z'
             } as any
           ]
         })
@@ -108,6 +126,35 @@ test('displays full LoRA overridden_model_name for local LoRA targets and base n
     ).map((row) => row.textContent || '');
 
     assert.equal(rows.length, 4);
+    // Each label owns its overflow tooltip. A long provider name cannot
+    // displace the engine name or share its truncation boundary.
+    const labels = (index: number) =>
+      Array.from(
+        dom.window.document
+          .querySelectorAll('.stub-row')
+          [index].querySelectorAll('.stub-cell:nth-child(2) .stub-tooltip'),
+        (node) => node.textContent
+      );
+    assert.deepEqual(labels(0), [deploymentName]);
+    assert.deepEqual(labels(3), ['kimi/kimi-k3', providerName]);
+    rows.slice(0, 3).forEach((row) => assert.match(row, /replicas 2\/4/));
+    assert.doesNotMatch(rows[3], /replicas/);
+    assert.match(rows[0], /routes.observe.primary/);
+    assert.match(rows[3], /routes.observe.backup/);
+    assert.match(rows[3], /routes.observe.failover/);
+    assert.doesNotMatch(rows[3], /trigger|5xx/);
+    assert.match(rows[3], /routes.observe.enabled/);
+    assert.doesNotMatch(rows[3], /weight/);
+    assert.ok(
+      dom.window.document.querySelector(
+        'a[href="/gateway/providers?provider_id=7"]'
+      )
+    );
+    assert.ok(
+      dom.window.document.querySelector(
+        'a[href="/models/deployments/detail?id=179"]'
+      )
+    );
     assert.match(rows[0], /qwen3-8b/);
     assert.doesNotMatch(rows[0], /LoRA/);
     assert.match(rows[1], /qwen3-8b:devops/);

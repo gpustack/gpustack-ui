@@ -149,17 +149,10 @@ export const LB_GROUP_CONTEXT_OPTIONS = [
   }
 ];
 
-// plugins.lb.max_reselections / fallback_max_reselections bounds, shared by
-// both tiers. Both default to 0 -- the server's own default, "no
-// re-selection": the Advanced seam seeds an unset budget so the input shows
-// a number, and seeding anything higher would change the routing of a route
-// the user only looked at. A re-selection budget the user wants is set
-// explicitly, tier by tier.
+// Unset budgets on existing routes inherit the server's policy.
 export const LB_RESELECTIONS = {
   min: 0,
-  max: 100,
-  defaultValue: 0,
-  fallbackDefaultValue: 0
+  max: 100
 } as const;
 
 // Target-group seeding. Enabling the section creates a `default` group: an

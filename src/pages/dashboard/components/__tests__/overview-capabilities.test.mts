@@ -68,6 +68,7 @@ mock.module(
 
 mock.module('@umijs/max', {
   namedExports: {
+    useAccess: () => ({ canSeeOrgAdmin: false }),
     useIntl: () => ({
       formatMessage: ({ id }: any) => id.replace('dashboard.overview.', '')
     })

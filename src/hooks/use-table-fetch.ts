@@ -21,7 +21,6 @@ import qs from 'query-string';
 import { useEffect, useRef, useState } from 'react';
 import { usePaginationStatus } from './use-pagination-status';
 
-// polling cycel
 const POLLING_CYCLE = 5000;
 
 // Which query params are worth sending. `null` / `undefined` / `''` mean "this
@@ -69,6 +68,7 @@ export default function useTableFetch<T>(
     defaultQueryParams?: Record<string, any>;
     isInfiniteScroll?: boolean;
     updateManually?: boolean;
+    pollingInterval?: number;
     // set false when the caller already routes pause/resume by its own in-app
     // tab state, otherwise the listener here would revive an inactive tab
     pauseOnHidden?: boolean;
@@ -81,6 +81,7 @@ export default function useTableFetch<T>(
     contentForDelete,
     API,
     polling = false,
+    pollingInterval = POLLING_CYCLE,
     watch,
     defaultData = [],
     events = ['UPDATE', 'DELETE'],
@@ -384,7 +385,6 @@ export default function useTableFetch<T>(
       clearInterval(pollingRef.current);
     }
 
-    // fetch data with polling, 1s interval
     pollingRef.current = setInterval(async () => {
       fetchData(
         {
@@ -392,7 +392,7 @@ export default function useTableFetch<T>(
         },
         true
       );
-    }, 5000);
+    }, pollingInterval);
   };
 
   // for filters change

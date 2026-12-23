@@ -114,7 +114,10 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const fromQuery = (
   search: URLSearchParams,
   canManageUsers: boolean
-): Pick<AuditQueryParams, 'dateRange' | 'routeId' | 'apiKeyId' | 'userId'> => {
+): Pick<
+  AuditQueryParams,
+  'dateRange' | 'routeId' | 'apiKeyId' | 'userId' | 'providerId' | 'requestId'
+> => {
   const queryDate = (key: string): dayjs.Dayjs | null => {
     const value = search.get(key);
     if (!value || !DATE_PATTERN.test(value)) return null;
@@ -134,6 +137,8 @@ const fromQuery = (
     dateRange:
       start && end && !start.isAfter(end) ? [start, end] : defaultDateRange(),
     routeId: queryId('route_id'),
+    providerId: queryId('provider_id'),
+    requestId: (search.get('request_id') || '').trim().slice(0, 128),
     apiKeyId,
     userId: canManageUsers && apiKeyId == null ? queryId('user_id') : undefined
   };
@@ -150,7 +155,6 @@ const Audit: React.FC = () => {
 
   const [queryParams, setQueryParams] = useState<AuditQueryParams>({
     ...fromQuery(search, canManageUsers),
-    requestId: '',
     tagValue: '',
     page: 1,
     perPage: DEFAULT_PER_PAGE
@@ -161,7 +165,7 @@ const Audit: React.FC = () => {
   // What the request-id input shows. It leads ``queryParams.requestId``,
   // which only takes the debounced value — otherwise typing would outpace
   // the state the input is bound to and drop characters.
-  const [requestIdInput, setRequestIdInput] = useState('');
+  const [requestIdInput, setRequestIdInput] = useState(queryParams.requestId);
   const [requestPathInput, setRequestPathInput] = useState('');
   // What the tag value input shows; the applied value lags by the debounce.
   const [tagValueInput, setTagValueInput] = useState('');

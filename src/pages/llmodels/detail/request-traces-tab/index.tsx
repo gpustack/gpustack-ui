@@ -6,7 +6,7 @@ import {
   NoResult,
   Table as SealTable
 } from '@gpustack/core-ui';
-import { useIntl } from '@umijs/max';
+import { useIntl, useSearchParams } from '@umijs/max';
 import {
   Alert,
   Button,
@@ -60,34 +60,56 @@ const httpStatusFilters: TraceHttpStatusFilter[] = [
 ];
 const identifierDebounceMs = 350;
 
-export default function RequestTracesTab({
-  modelId,
-  tenant
-}: {
+type TraceTabProps = {
   modelId: number;
   tenant: string;
-}) {
+};
+
+export default function RequestTracesTab({ modelId, tenant }: TraceTabProps) {
+  const [params] = useSearchParams();
+  const end =
+    params.get('tab') === 'request-traces'
+      ? Number(params.get('trace_end'))
+      : 0;
+  // A new trace link starts a fresh search, including its form, cursors and
+  // pending requests, even when it points to the same deployment.
+  return (
+    <TraceSearch
+      key={JSON.stringify([tenant, modelId, end])}
+      modelId={modelId}
+      tenant={tenant}
+      end={end}
+    />
+  );
+}
+
+function TraceSearch({
+  modelId,
+  tenant,
+  end
+}: TraceTabProps & { end: number }) {
   const intl = useIntl();
   const { model, instances } = useDetail();
   const t: TraceMessage = (key, values) =>
     intl.formatMessage({ id: `requestTracing.${key}` }, values);
   const [filtersForm] = Form.useForm<TraceFilters>();
   const scope = Form.useWatch('scope', filtersForm) ?? defaultFilters.scope;
-  const scopeKey = JSON.stringify([tenant, modelId]);
-  const prevScopeKey = useRef(scopeKey);
-  const activeFilters = useRef(defaultFilters);
+  const [initialFilters] = useState<TraceFilters>(() => {
+    if (!Number.isSafeInteger(end) || end < 900 || end > Date.now() / 1000 + 60)
+      return defaultFilters;
+    return { ...defaultFilters, range: { start: end - 900, end } };
+  });
+  const activeFilters = useRef(initialFilters);
   const pageCursors = useRef<string[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(tracePageSize);
   const pageSizeRef = useRef(tracePageSize);
   const [selected, setSelected] = useState<TraceRecord | null>(null);
-  const trace = useTraceData(modelId, tenant);
+  const trace = useTraceData(modelId, tenant, initialFilters);
   const capabilities = trace.capabilities.data;
   const tracingEnabled = !!capabilities?.tracing_enabled;
   const listAvailable =
     tracingEnabled && !!capabilities?.trace_query_configured;
-  const listAvailableRef = useRef(listAvailable);
-  listAvailableRef.current = listAvailable;
   const modelInstances = instances.data ?? [];
   const plainDeployment = model.data != null && !isPDModel(model.data);
   const instancesForScope = (scope: TraceScope) =>
@@ -119,21 +141,10 @@ export default function RequestTracesTab({
     }, identifierDebounceMs)
   );
   useEffect(() => {
-    if (prevScopeKey.current !== scopeKey) {
-      prevScopeKey.current = scopeKey;
-      debouncedIdentifierApply.cancel();
-      activeFilters.current = defaultFilters;
-      pageCursors.current = [];
-      pageSizeRef.current = tracePageSize;
-      setPage(1);
-      setPageSize(tracePageSize);
-      setSelected(null);
-      if (listAvailableRef.current) filtersForm.resetFields();
-    }
     return () => {
       debouncedIdentifierApply.cancel();
     };
-  }, [debouncedIdentifierApply, filtersForm, scopeKey]);
+  }, [debouncedIdentifierApply]);
   const apply = (values: TraceFilters) => {
     debouncedIdentifierApply.cancel();
     const next = { ...values, q: values.q || undefined };
@@ -360,7 +371,7 @@ export default function RequestTracesTab({
         <>
           <Form
             form={filtersForm}
-            initialValues={defaultFilters}
+            initialValues={initialFilters}
             layout="horizontal"
             className={styles.filterForm}
             onFinish={apply}
@@ -415,6 +426,7 @@ export default function RequestTracesTab({
                   type="default"
                   onClick={() => {
                     filtersForm.resetFields();
+                    filtersForm.setFieldsValue(defaultFilters);
                     apply(defaultFilters);
                   }}
                 >

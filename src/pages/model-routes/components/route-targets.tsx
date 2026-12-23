@@ -1,19 +1,26 @@
 import ProviderLogo from '@/pages/maas-provider/components/provider-logo';
-import { DeleteOutlined } from '@ant-design/icons';
+import { DeleteOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import {
   AutoTooltip,
   ChildGridOptions,
   DropdownButtons,
   ExpandedRowGrid,
-  StatusTag
+  StatusDot,
+  ThemeTag
 } from '@gpustack/core-ui';
-import { useIntl } from '@umijs/max';
-import { Tag } from 'antd';
+import { Link, useIntl } from '@umijs/max';
+import { Flex, Tag, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
 import styled from 'styled-components';
-import { TargetStatus, TargetStatusLabelMap } from '../config';
+import { TargetStatus } from '../config';
+import type { RouteObservation } from '../config/observations';
 import { RouteTarget } from '../config/types';
+import { useObservationText } from '../hooks/use-observation-text';
+
+import { poolReplicas } from '../services/replicas';
+import { fallbackCodeLabel } from '../utils/fallback-target';
+import ReplicaCount from './replica-count';
 
 const FilesTag = styled(Tag)`
   cursor: pointer;
@@ -27,7 +34,7 @@ const FilesTag = styled(Tag)`
 type SharedGrid = Pick<
   ChildGridOptions,
   'gridTemplate' | 'prefixWidth' | 'columns'
->;
+> & { control?: RouteObservation['control'] };
 
 interface ProviderModelProps extends SharedGrid {
   dataList: RouteTarget[];
@@ -38,18 +45,10 @@ interface ProviderModelProps extends SharedGrid {
 
 interface TargetItemProps extends SharedGrid {
   onSelect: (val: any, record: any) => void;
-  data: any;
+  data: RouteTarget;
   sourceModels: any[];
   modelList?: Global.BaseOption<number>[];
 }
-
-// Sub-column inside the merged `targets` cell.
-const subCellStyle: React.CSSProperties = {
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'center',
-  paddingInline: 'var(--ant-table-cell-padding-inline)'
-};
 
 export const childActionList = [
   {
@@ -65,6 +64,7 @@ export const childActionList = [
 const RouteItem: React.FC<TargetItemProps> = ({
   onSelect,
   data,
+  control,
   sourceModels,
   modelList,
   gridTemplate,
@@ -73,119 +73,138 @@ const RouteItem: React.FC<TargetItemProps> = ({
 }) => {
   const intl = useIntl();
 
-  // The child row shares the parent's column grid. Cells flow left-to-right,
-  // so each cell only declares how many parent columns it spans. Parent layout
-  // is always: name (1) | middle plugin region | created_at (1) | operations (1).
-  // Enterprise inserts plugin columns (org, quota) into the middle region.
-  const columnCount = columns?.length ?? 0;
-  const parentKeys = new Set(
-    columns?.map((col) => col.dataIndex).filter(Boolean)
+  const t = useObservationText();
+  const role = data.fallback_status_codes?.length ? 'backup' : 'primary';
+  const visible = columns?.map((c) => c.dataIndex) ?? [];
+  const showTime = visible.at(-2) === 'created_at';
+  const middle = visible.length - (showTime ? 3 : 2);
+  const independent =
+    middle < 3 || visible[0] !== 'name' || visible.at(-1) !== 'operations';
+  const ready = data.state === 'active';
+  const source = sourceModels.find(
+    (item) => item.value === (data.model_id ? 'deployments' : data.provider_id)
   );
-  const useFallbackGrid = columnCount < 4 || !parentKeys.has('created_at');
-  const effectiveGridTemplate = useFallbackGrid
-    ? 'minmax(160px, 4fr) minmax(240px, 6fr) minmax(140px, 3fr) 120px'
-    : gridTemplate;
-  const middleSpan = useFallbackGrid ? 1 : Math.max(columnCount - 3, 1);
-  // With ≥3 middle tracks (enterprise: org / targets / quota) give source,
-  // weight and status their own tracks; source pins to the first middle track,
-  // status to the last, weight absorbs whatever is between.
-  const splitMiddle = !useFallbackGrid && middleSpan >= 3;
-
-  const renderProviderSource = () => {
-    const model = sourceModels.find((item: any) => {
-      if (data.model_id) {
-        return item.value === 'deployments';
-      }
-      return item.value === data.provider_id;
-    });
-    if (!model) {
-      return '-';
-    }
-    return (
-      <span className="flex-center" style={{ gap: 8, width: '100%' }}>
-        <ProviderLogo provider={model.providerType}></ProviderLogo>
-        <AutoTooltip ghost minWidth={20}>
-          {data.model_id
-            ? data.overridden_model_name ||
-              modelList?.find((m) => m.value === data.model_id)?.label
-            : data.overridden_model_name}
-        </AutoTooltip>
-      </span>
-    );
-  };
-
-  const sourceNode = renderProviderSource();
-  // Weight 0 is what round-robin and policy mode write to every target, so it
-  // is the absence of a weight rather than a value — nothing to show. The cell
-  // carries whatever the target actually is: a weight, the fallback role, or
-  // both (`Weight: 70 / Fallback`).
-  const weightParts = [
-    (data.weight ?? 0) > 0
-      ? `${intl.formatMessage({ id: 'routes.form.target.weight' })}: ${data.weight}`
-      : null,
-    data.fallback_status_codes?.length
-      ? intl.formatMessage({ id: 'routes.table.label.fallback' })
-      : null
-  ].filter(Boolean);
-  const weightNode = weightParts.length ? (
-    <AutoTooltip ghost>{weightParts.join(' / ')}</AutoTooltip>
-  ) : null;
-  const statusNode = (
-    <StatusTag
-      statusValue={{
-        status: TargetStatus[data.state],
-        text: TargetStatusLabelMap[data.state],
-        message: ''
-      }}
-    />
-  );
-
+  const modelName =
+    data.overridden_model_name ||
+    modelList?.find((item) => item.value === data.model_id)?.label;
+  const link = data.model_id
+    ? `/models/deployments/detail?id=${data.model_id}`
+    : `/gateway/providers?provider_id=${data.provider_id}`;
+  const label = data.model_id
+    ? modelName || t('model')
+    : modelName || source?.label || t('provider');
+  const providerName = data.provider_id && modelName ? source?.label : null;
   return (
     <ExpandedRowGrid
-      gridTemplate={effectiveGridTemplate}
+      gridTemplate={
+        independent
+          ? 'minmax(170px,5fr) minmax(190px,6fr) minmax(110px,4fr) minmax(95px,3fr) 100px'
+          : gridTemplate
+      }
       prefixWidth={prefixWidth}
-      independentGrid={useFallbackGrid}
+      independentGrid={independent}
       style={{ color: 'var(--ant-color-text-secondary)' }}
     >
-      <ExpandedRowGrid.Cell span={1} style={{ height: '100%', gap: 4 }}>
-        <AutoTooltip ghost>{data.name}</AutoTooltip>
-        {!!data.overridden_model_name && !!data.model_id && (
-          <FilesTag color="purple" variant="outlined">
-            <span style={{ opacity: 1 }}>LoRA</span>
-          </FilesTag>
+      <ExpandedRowGrid.Cell span={1}>
+        <Flex vertical style={{ minWidth: 0, width: '100%' }}>
+          <AutoTooltip ghost>{data.name}</AutoTooltip>
+          <Flex align="center" gap="var(--ant-margin-xxs)">
+            <ThemeTag>{t(role)}</ThemeTag>
+            {!!data.overridden_model_name && !!data.model_id && (
+              <FilesTag color="purple" variant="outlined">
+                LoRA
+              </FilesTag>
+            )}
+          </Flex>
+        </Flex>
+      </ExpandedRowGrid.Cell>
+      <ExpandedRowGrid.Cell span={independent ? 1 : middle - 2}>
+        <Flex align="center" gap="small" style={{ minWidth: 0, width: '100%' }}>
+          {source && (
+            <ProviderLogo
+              provider={source.providerType}
+              style={{ flexShrink: 0 }}
+            />
+          )}
+          <Flex vertical style={{ minWidth: 0, flex: 1 }}>
+            <Link
+              to={link}
+              aria-label={
+                providerName ? `${providerName} / ${label}` : undefined
+              }
+            >
+              <AutoTooltip ghost>{label}</AutoTooltip>
+            </Link>
+            {data.model_id != null && !data.provider_id && (
+              <ReplicaCount
+                counts={poolReplicas(
+                  control?.[role].deployments,
+                  data.model_id
+                )}
+              />
+            )}
+            {providerName && (
+              <AutoTooltip
+                ghost
+                style={{ fontSize: 'var(--ant-font-size-sm)' }}
+              >
+                {providerName}
+              </AutoTooltip>
+            )}
+          </Flex>
+        </Flex>
+      </ExpandedRowGrid.Cell>
+      <ExpandedRowGrid.Cell span={1}>
+        {role === 'backup' ? (
+          <Tooltip
+            title={t('fallbackHint', {
+              codes: fallbackCodeLabel(intl.locale, data.fallback_status_codes)
+            })}
+          >
+            <Flex component="span" align="center" gap={4} tabIndex={0}>
+              {t('failover')}
+              <QuestionCircleOutlined
+                style={{
+                  color: 'var(--ant-color-text-tertiary)',
+                  fontSize: 12
+                }}
+              />
+            </Flex>
+          </Tooltip>
+        ) : data.weight > 0 ? (
+          intl.formatMessage({ id: 'routes.form.target.weight' }) +
+          ' ' +
+          data.weight
+        ) : (
+          '—'
         )}
       </ExpandedRowGrid.Cell>
-      {splitMiddle ? (
-        // Enterprise: org / targets / quota → one track each.
-        <>
-          <ExpandedRowGrid.Cell span={1}>{sourceNode}</ExpandedRowGrid.Cell>
-          <ExpandedRowGrid.Cell span={middleSpan - 2}>
-            {weightNode}
-          </ExpandedRowGrid.Cell>
-          <ExpandedRowGrid.Cell span={1}>{statusNode}</ExpandedRowGrid.Cell>
-        </>
-      ) : (
-        // Only `targets` exists: share the one track via a 5:2:3 sub-grid.
-        // A raw grid div (not <Cell>) because it needs `display: grid`.
-        <div
-          style={{
-            gridColumn: `span ${middleSpan}`,
-            minWidth: 0,
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 2fr) minmax(0, 3fr)',
-            alignItems: 'center'
-          }}
+      <ExpandedRowGrid.Cell span={1}>
+        <Tooltip
+          title={data.provider_id ? t('external_unverified') : undefined}
         >
-          <div style={subCellStyle}>{sourceNode}</div>
-          <div style={subCellStyle}>{weightNode}</div>
-          <div style={subCellStyle}>{statusNode}</div>
-        </div>
-      )}
-      <ExpandedRowGrid.Cell span={1} style={{ height: '100%' }}>
-        <AutoTooltip ghost minWidth={20}>
-          {dayjs(data.created_at).format('YYYY-MM-DD HH:mm:ss')}
-        </AutoTooltip>
+          <span>
+            <StatusDot
+              statusValue={{
+                status:
+                  ready && data.provider_id
+                    ? 'inactive'
+                    : TargetStatus[data.state],
+                text: t(
+                  ready ? (data.provider_id ? 'enabled' : 'ready') : 'unready'
+                )
+              }}
+            />
+          </span>
+        </Tooltip>
       </ExpandedRowGrid.Cell>
+      {!independent && showTime && (
+        <ExpandedRowGrid.Cell span={1}>
+          <AutoTooltip ghost minWidth={20}>
+            {dayjs(data.created_at).format('YYYY-MM-DD HH:mm:ss')}
+          </AutoTooltip>
+        </ExpandedRowGrid.Cell>
+      )}
       <ExpandedRowGrid.Cell span={1} style={{ height: '100%' }}>
         <DropdownButtons
           items={childActionList}
@@ -198,6 +217,7 @@ const RouteItem: React.FC<TargetItemProps> = ({
 
 const RouteTargets: React.FC<ProviderModelProps> = ({
   dataList,
+  control,
   onSelect,
   modelList,
   sourceModels,
@@ -205,12 +225,20 @@ const RouteTargets: React.FC<ProviderModelProps> = ({
   prefixWidth,
   columns
 }) => {
+  // Preserve the server order within each role, even when the newest
+  // target is the standby and arrives first.
+  const ordered = [...dataList].sort(
+    (a, b) =>
+      Number(!!a.fallback_status_codes?.length) -
+      Number(!!b.fallback_status_codes?.length)
+  );
   return (
     <div>
-      {dataList.map((item, index) => (
+      {ordered.map((item) => (
         <RouteItem
           data={item}
-          key={index}
+          control={control}
+          key={item.id}
           onSelect={onSelect}
           sourceModels={sourceModels}
           modelList={modelList}

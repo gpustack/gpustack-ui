@@ -1,6 +1,5 @@
 import { tableSorter } from '@/config/settings';
 import {
-  MemberPolicyTextMap,
   StateStatusMap,
   TransportTextMap,
   getMcpPublicUrl
@@ -39,14 +38,6 @@ const useStyles = createStyles(({ css }) => ({
       outline: 2px solid var(--ant-color-primary);
       outline-offset: 2px;
       border-radius: var(--ant-border-radius-xs);
-    }
-  `,
-  // DropdownButtons' middle-size class fixes every button at 28px. That is
-  // right for the icon-only more button, but the labeled primary needs to
-  // size to its text.
-  operations: css`
-    .ant-space-compact > button:first-child {
-      width: auto !important;
     }
   `
 }));
@@ -189,16 +180,6 @@ const useUserMcpColumns = ({
             : '-'
       },
       {
-        title: intl.formatMessage({ id: 'mcp.table.accessPolicy' }),
-        dataIndex: 'access_policy',
-        span: 3,
-        minWidth: 120,
-        render: (value?: string) =>
-          value
-            ? intl.formatMessage({ id: MemberPolicyTextMap[value] ?? value })
-            : '-'
-      },
-      {
         title: intl.formatMessage({ id: 'common.table.createTime' }),
         dataIndex: 'created_at',
         sorter: tableSorter(6),
@@ -214,31 +195,29 @@ const useUserMcpColumns = ({
         dataIndex: 'operations',
         hideable: false,
         resizable: false,
-        width: 200,
+        width: 130,
         render: (value: string, record: McpServerPublic) => (
-          <span className={styles.operations}>
-            <DropdownButtons
-              items={[
-                {
-                  // DropdownButtons formats a bare label as a message id.
-                  label: 'mcp.user.button.clientConfig',
-                  key: 'clientConfig',
-                  icon: <IconFont type="icon-code" />
-                },
-                {
-                  label: 'mcp.user.button.viewTools',
-                  key: 'viewTools',
-                  icon: icons.DetailInfo
-                }
-              ]}
-              showText
-              onSelect={(val: string) => onSelectAction(val, record)}
-            />
-          </span>
+          <DropdownButtons
+            items={[
+              {
+                // DropdownButtons formats a bare label as a message id and
+                // uses it as the icon-only primary's accessible name.
+                label: 'mcp.user.button.clientConfig',
+                key: 'clientConfig',
+                icon: <IconFont type="icon-code" />
+              },
+              {
+                label: 'mcp.user.button.viewTools',
+                key: 'viewTools',
+                icon: icons.DetailInfo
+              }
+            ]}
+            onSelect={(val: string) => onSelectAction(val, record)}
+          />
         )
       }
     ],
-    [intl, onSelectAction, styles.nameLink, styles.operations]
+    [intl, onSelectAction, styles.nameLink]
   );
 };
 

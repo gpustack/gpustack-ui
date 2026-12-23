@@ -64,14 +64,10 @@ export default {
   'mcp.detail.clientConfig.createApiKey': '还没有 API 密钥？前往创建',
   'mcp.detail.clientConfig.failed': '无法加载客户端配置。',
   'mcp.detail.notFound': 'MCP 服务不存在',
-  'mcp.user.policy.public': '公开',
-  'mcp.user.policy.authed': '登录可用',
-  'mcp.user.policy.allowedPrincipals': '已授权',
   'mcp.clientConfig.modal.title': '客户端配置',
   'mcp.clientConfig.modal.info':
     '将以下配置添加到你的 MCP 客户端，并用你的 GPUStack API key 替换占位符。',
-  'mcp.clientConfig.modal.publicInfo':
-    '该 MCP 服务为公开服务，无需 API key 即可访问。',
+  'mcp.clientConfig.modal.publicInfo': '连接此服务无需 API key',
   'mcp.clientConfig.modal.upstreamNote': '上游凭证由网关注入，不会出现在这里。',
   'mcp.clientConfig.modal.curl': 'cURL',
   'mcp.tools.drawer.title': '查看工具'

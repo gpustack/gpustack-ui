@@ -68,14 +68,11 @@ export default {
     'API キーをお持ちでない場合は作成してください',
   'mcp.detail.clientConfig.failed': 'クライアント設定を読み込めませんでした。',
   'mcp.detail.notFound': 'MCP サーバーが見つかりません',
-  'mcp.user.policy.public': '公開',
-  'mcp.user.policy.authed': 'ログイン済みユーザー',
-  'mcp.user.policy.allowedPrincipals': '許可済み',
   'mcp.clientConfig.modal.title': 'クライアント設定',
   'mcp.clientConfig.modal.info':
     '以下の設定を MCP クライアントに追加し、プレースホルダーを GPUStack API キーに置き換えてください。',
   'mcp.clientConfig.modal.publicInfo':
-    'この MCP サーバーは公開サーバーのため、API キーは不要です。',
+    'このサーバーへの接続に API キーは不要です。',
   'mcp.clientConfig.modal.upstreamNote':
     '上流の認証情報はゲートウェイが注入するため、ここには含まれません。',
   'mcp.clientConfig.modal.curl': 'cURL',

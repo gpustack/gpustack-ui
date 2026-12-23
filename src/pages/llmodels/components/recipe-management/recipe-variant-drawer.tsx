@@ -37,7 +37,7 @@ import {
   gpuModelOptions
 } from './custom-recipe';
 import ModelField from './model-field';
-import { PDCatalog, pdChoices } from './pd-options';
+import { PDCatalog, syncPDFields } from './pd-options';
 import RecipeRoles from './recipe-roles';
 
 const useStyles = createStyles(({ css, token }) => ({
@@ -278,55 +278,8 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     if ('vendor' in changed && vendor && changed.vendor !== vendor) {
       form.setFieldValue('gpu_label', '');
     }
-    if (!next.pd_enabled || !pdCatalog.length) return;
-    if (
-      'backend' in changed ||
-      'vendor' in changed ||
-      'hardware_mode' in changed
-    ) {
-      form.setFieldValue(['pd_options', 'vendor'], undefined);
-      if ('backend' in changed) {
-        for (const role of ['encoder', 'prefill', 'decode'] as const) {
-          form.setFieldValue([role, 'backend'], undefined);
-          form.setFieldValue([role, 'backend_version'], undefined);
-        }
-      }
-    }
-    if (
-      'pd_mode' in changed ||
-      'backend' in changed ||
-      'vendor' in changed ||
-      'hardware_mode' in changed ||
-      changed.pd_options?.topology ||
-      (changed.router && 'backend' in changed.router)
-    ) {
-      let choices = pdChoices(pdCatalog, form.getFieldsValue(true));
-      if (!choices.modes.some((m) => m.value === next.pd_mode)) {
-        form.setFieldValue('pd_mode', undefined);
-        choices = pdChoices(pdCatalog, form.getFieldsValue(true));
-      }
-      const routerCleared =
-        !!next.router?.backend &&
-        !choices.routers.some((r) => r.value === next.router?.backend);
-      if (routerCleared) {
-        form.setFieldValue('router', { backend_parameters: [], env: {} });
-        form.setFieldValue('kv-conductor', undefined);
-        choices = pdChoices(pdCatalog, form.getFieldsValue(true));
-      }
-      if (changed.router || routerCleared || !choices.routers.length) {
-        form.setFieldValue(['router', 'backend_version'], undefined);
-      }
-      const features = next.pd_options?.features || [];
-      form.setFieldValue(
-        ['pd_options', 'features'],
-        features.filter((f) => choices.features.includes(f))
-      );
-      if (!choices.localCache) {
-        form.setFieldValue(['prefill', 'extended_kv_cache'], undefined);
-        form.setFieldValue(['decode', 'extended_kv_cache'], undefined);
-      }
-      if (!choices.recompute)
-        form.setFieldValue(['pd_options', 'kv_load_failure_policy'], undefined);
+    if (next.pd_enabled || 'backend' in changed) {
+      syncPDFields(form, pdCatalog, changed);
     }
   };
 
@@ -783,7 +736,13 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                     />
                   )}
                   {pdEnabled && (
-                    <RecipeRoles catalog={pdCatalog} values={values || {}} />
+                    <RecipeRoles
+                      catalog={pdCatalog}
+                      values={values || {}}
+                      hasDecodeCache={
+                        !!initialValues?.decode?.extended_kv_cache?.enabled
+                      }
+                    />
                   )}
                 </>
               )

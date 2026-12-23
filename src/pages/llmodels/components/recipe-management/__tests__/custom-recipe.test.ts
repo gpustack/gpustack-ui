@@ -798,3 +798,83 @@ test('saving role cache settings preserves local sizing and omits cluster servic
   assert.deepEqual(roles[0].extended_kv_cache, local);
   assert.equal(roles[1].extended_kv_cache, undefined);
 });
+
+test('service defaults, empty placement and cleared numeric settings are omitted', () => {
+  const model = {
+    source: 'huggingface',
+    name: 'vision',
+    backend: 'vLLM',
+    disaggregation: { mode: 'vllm-nixl' },
+    roles: [
+      {
+        name: 'prefill',
+        gpu_selector: {},
+        gpu_type_selector: {},
+        worker_selector: {},
+        extended_kv_cache: {
+          enabled: true,
+          mode: 'local',
+          chunk_size: '',
+          ram_ratio: null,
+          ram_size: 24
+        }
+      },
+      { name: 'decode' },
+      {
+        name: 'router',
+        default_suppressions: { env: [], backend_parameters: [] },
+        resources: { cpu: null, memory: 0 }
+      }
+    ]
+  };
+  assert.equal(hasOmittedRoleSettings(model), false);
+  const values = deploymentToForm(model, {});
+  const saved = () => formToVariant(values, []).disaggregation!.roles;
+  assert.deepEqual(
+    saved().map((r) => r.name),
+    ['prefill', 'decode']
+  );
+  assert.deepEqual(saved()[0].extended_kv_cache, {
+    enabled: true,
+    mode: 'local',
+    ram_size: 24
+  });
+  values.router.resources = { cpu: 2, memory: 0 };
+  assert.deepEqual(saved()[2].resources, { cpu: 2 });
+  values.router.resources = { memory: 2 ** 31, cpu: null };
+  assert.deepEqual(saved()[2].resources, { memory: 2 ** 31 });
+  values.router.resources = undefined;
+  values.router.default_suppressions = {
+    env: ['KEEP'],
+    backend_parameters: []
+  };
+  assert.deepEqual(saved()[2].default_suppressions?.env, ['KEEP']);
+});
+
+test('a managed router does not inherit a custom image launch configuration', () => {
+  const model = {
+    source: 'huggingface',
+    name: 'vision',
+    backend: 'vLLM',
+    disaggregation: { mode: 'vllm-nixl' },
+    roles: [
+      { name: 'prefill' },
+      { name: 'decode' },
+      {
+        name: 'router',
+        backend: 'Custom',
+        backend_version: '1',
+        backend_parameters: ['--custom-only'],
+        env: { FOO: '1' },
+        default_suppressions: { env: ['BAR'], backend_parameters: [] }
+      }
+    ]
+  };
+  assert.equal(hasOmittedRoleSettings(model), true);
+  const values = deploymentToForm(model, {});
+  assert.deepEqual(values.router.env, {});
+  assert.deepEqual(
+    formToVariant(values, []).disaggregation!.roles.map((r) => r.name),
+    ['prefill', 'decode']
+  );
+});

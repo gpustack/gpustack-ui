@@ -29,7 +29,7 @@ import {
   queryRecipeList,
   renderRecipe
 } from '../../apis/recipes';
-import { RoleLabelMap } from '../../config';
+import { RoleLabelMap, RoleOrder } from '../../config';
 import {
   GENERIC_RECIPE_ID,
   ROUTER_ROLE,
@@ -969,18 +969,35 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       ...Object.entries(role.env).map(([key, value]) => `${key}=${value}`),
       ...role.args
     ];
-    const router = roles.find((role) => role.name === ROUTER_ROLE);
-    const lines = selected.disaggregation
+    const pd = selected.disaggregation;
+    const lines = pd
       ? [
-          ...roles
-            .filter((role) => role !== router)
-            .flatMap((role) => [
-              `# ${intl.formatMessage({ id: RoleLabelMap[role.name] || role.name })}`,
-              ...roleLines(role),
-              ''
-            ]),
-          `# ${intl.formatMessage({ id: RoleLabelMap.router })}: ${intl.formatMessage({ id: 'models.recipe.preview.router' })}`,
-          ...(router ? roleLines(router) : [])
+          `# ${[
+            pd.topology === 'epd' ? 'E/P/D' : 'P/D',
+            pd.mode,
+            ...(pd.features || []).map((f) =>
+              f === 'kv_event_routing'
+                ? intl.formatMessage({ id: 'models.form.pd.preview.kvEvents' })
+                : f
+            )
+          ].join(' · ')}`,
+          ...RoleOrder.flatMap((name) => {
+            const role = roles.find((r) => r.name === name);
+            if (!role && name !== ROUTER_ROLE) return [];
+            const label = intl.formatMessage({
+              id: RoleLabelMap[name] || name
+            });
+            const backend =
+              name === ROUTER_ROLE
+                ? pd.roles.find((r) => r.name === name)?.backend ||
+                  intl.formatMessage({ id: 'models.recipe.preview.router' })
+                : undefined;
+            return [
+              '',
+              backend ? `# ${label}: ${backend}` : `# ${label}`,
+              ...(role ? roleLines(role) : [])
+            ];
+          })
         ]
       : [...env, ...params];
     const facts = variantFacts(selected);

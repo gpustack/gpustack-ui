@@ -139,9 +139,13 @@ export default {
   'models.recipe.manage.gpuCount': 'GPU на воркер',
   'models.recipe.manage.workerCount': 'Воркеры',
   'models.recipe.manage.features': 'Функции, включенные по умолчанию',
+  'models.recipe.manage.pdFailed': 'Не удалось загрузить параметры разделения.',
   'models.recipe.manage.pdMode': 'Транспорт',
+  'models.recipe.manage.disaggregation': 'Разделение P/D и E/P/D',
+  'models.recipe.manage.readyAll': 'Ожидать готовности всех реплик',
+  'models.recipe.manage.recompute': 'Пересчитывать при сбое загрузки KV',
   'models.recipe.manage.pdTips':
-    'Параметры и переменные окружения выше используются в обеих ролях; параметры каждой роли ниже добавляются к ним. KV-коннектор, порты и роутер настраивает GPUStack.',
+    'Роли движка используют общие настройки выше и свои параметры. Спекулятивное декодирование относится только к Prefill и Decode. Router и KV Conductor настраиваются отдельно.',
   'models.recipe.manage.new': 'Добавить рецепт',
   'models.recipe.manage.add': 'Добавить конфигурацию в {name}',
   'models.recipe.manage.copy': 'Клонировать конфигурацию',
@@ -167,8 +171,8 @@ export default {
   'models.recipe.manage.platform': 'Все организации',
   'models.recipe.manage.visibility':
     'Область видимости — {scope}. Перед сохранением проверьте параметры и переменные окружения на наличие секретов.',
-  'models.recipe.manage.ownRouterLeftOut':
-    'Собственный маршрутизатор развертывания (бэкенд, образ или команда запуска) не сохраняется: рецепт лишь добавляет параметры и переменные окружения к маршрутизатору, который GPUStack запускает для режима PD.',
+  'models.recipe.manage.omittedRoleSettings':
+    'Пользовательские образы, команды, монтирования, правила размещения и сервисы общего кэша не сохраняются. Проверьте параметры ролей перед сохранением.',
   'models.recipe.manage.saveFromDeployment': 'Сохранить как рецепт',
   'models.recipe.manage.exportTips': 'Выберите конфигурации для экспорта',
   'models.recipe.manage.import.tips':

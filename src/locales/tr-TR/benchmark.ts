@@ -512,7 +512,7 @@ export default {
   'benchmark.detail.instanceName': 'Örnek Adı',
   'benchmark.detail.members.title': 'Üyeler',
   'benchmark.detail.members.role': 'Rol',
-  'benchmark.detail.members.injected': 'Enjekte parametreler',
+  'benchmark.detail.members.autoInjected': 'Otomatik eklenen',
   'benchmark.detail.members.endpoint': 'Uç nokta',
   'benchmark.detail.configure': 'Yapılandırma',
   'benchmark.detail.config.deployment': 'Dağıtım',

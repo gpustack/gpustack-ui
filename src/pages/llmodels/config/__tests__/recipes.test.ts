@@ -898,3 +898,49 @@ test('unmapped vendor and precise capability bounds remain visible', () => {
   assert.equal(capabilityLabel('>8.0'), 'CC >8.0');
   assert.equal(capabilityLabel('>=6.0,<9.0'), 'CC >=6.0,<9.0');
 });
+
+test('EPD preview and advanced tuning isolate encoder and CPU services', () => {
+  const roles = ['encoder', 'prefill', 'decode', 'router', 'kv-conductor'].map(
+    (name) => ({
+      name,
+      backend_parameters: ['--own'],
+      env: { OWN: name }
+    })
+  );
+  const flag = '--max-num-seqs';
+  const preview = rolePreviews(
+    variant({
+      backend: 'vLLM',
+      disaggregation: { mode: 'vllm-nixl', topology: 'epd', roles }
+    }),
+    {
+      args: [
+        '--seed=2',
+        '--speculative-config',
+        '{"method":"mtp"}',
+        '--speculative_num_steps=3'
+      ],
+      env: { SHARED: '1' }
+    },
+    [flag]
+  );
+  assert.deepEqual(preview[0].args, ['--seed=2', '--own']);
+  assert.deepEqual(preview[0].env, { SHARED: '1', OWN: 'encoder' });
+  const tuned = applyAdvanced(
+    {
+      backend: 'vLLM',
+      backend_parameters: [],
+      fields: { roles }
+    } as unknown as RecipeRenderResult,
+    [flag]
+  );
+  for (const [i, role] of roles.entries()) {
+    const engine = ['prefill', 'decode'].includes(role.name);
+    assert.equal(preview[i].args.includes('--max-num-seqs=256'), engine);
+    assert.equal(
+      tuned.fields.roles[i].backend_parameters.includes('--max-num-seqs=256'),
+      engine
+    );
+    if (i >= 3) assert.deepEqual(preview[i].env, role.env);
+  }
+});

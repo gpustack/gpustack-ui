@@ -142,9 +142,13 @@ export default {
   'models.recipe.manage.gpuCount': 'Worker başına GPU',
   'models.recipe.manage.workerCount': 'Worker sayısı',
   'models.recipe.manage.features': 'Varsayılan olarak açık özellikler',
+  'models.recipe.manage.pdFailed': 'Ayrıştırma seçenekleri yüklenemedi.',
   'models.recipe.manage.pdMode': 'Aktarım',
+  'models.recipe.manage.disaggregation': 'P/D ve E/P/D ayrıştırma',
+  'models.recipe.manage.readyAll': 'Tüm replikaların hazır olmasını bekle',
+  'models.recipe.manage.recompute': 'KV yüklenemezse yeniden hesapla',
   'models.recipe.manage.pdTips':
-    'Yukarıdaki parametreler ve ortam değişkenleri iki rolde de kullanılır; aşağıdaki her rolün kendisininkiler bunlara eklenir. KV bağlayıcısını, portları ve router’ı GPUStack ayarlar.',
+    'Motor rolleri yukarıdaki ortak ayarlarla birlikte kendi ayarlarını kullanır. Spekülatif kod çözme yalnızca Prefill ve Decode için geçerlidir. Router ve KV Conductor ayrı yapılandırılır.',
   'models.recipe.manage.new': 'Tarif Ekle',
   'models.recipe.manage.add': '{name} için yapılandırma ekle',
   'models.recipe.manage.copy': 'Yapılandırmayı klonla',
@@ -168,8 +172,8 @@ export default {
   'models.recipe.manage.platform': 'Tüm kuruluşlar',
   'models.recipe.manage.visibility':
     'Görünürlük alanı {scope}. Kaydetmeden önce parametreleri ve ortam değişkenlerini gizli bilgiler için kontrol edin.',
-  'models.recipe.manage.ownRouterLeftOut':
-    "Bu dağıtımın getirdiği yönlendirici (arka uç, imaj veya başlatma komutu) tarife kaydedilmez: tarif, parametrelerini ve ortam değişkenlerini yalnızca GPUStack'in PD modu için çalıştırdığı yönlendiriciye ekler.",
+  'models.recipe.manage.omittedRoleSettings':
+    'Özel imajlar, komutlar, bağlamalar, yerleşim kuralları ve paylaşılan önbellek hizmetleri dahil edilmez. Kaydetmeden önce rol ayarlarını kontrol edin.',
   'models.recipe.manage.saveFromDeployment': 'Tarif Olarak Kaydet',
   'models.recipe.manage.exportTips': 'Dışa aktarılacak yapılandırmaları seçin',
   'models.recipe.manage.import.tips':

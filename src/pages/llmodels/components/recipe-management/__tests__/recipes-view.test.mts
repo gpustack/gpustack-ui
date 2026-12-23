@@ -16,6 +16,7 @@ mock.module(requireAhooks.resolve('tslib'), {
 });
 
 let availableWidth = 1200;
+let canManage = false;
 mock.module('ahooks', {
   namedExports: {
     useDebounceFn: require('ahooks').useDebounceFn,
@@ -101,7 +102,7 @@ mock.module('@ant-design/icons', {
 });
 mock.module('@umijs/max', {
   namedExports: {
-    useAccess: () => ({}),
+    useAccess: () => ({ canSeeOrgAdmin: canManage }),
     useIntl: () => ({ formatMessage: ({ id }: any) => id }),
     request: async (_url: string, { params }: any) => {
       requests.push(params);
@@ -128,7 +129,11 @@ mock.module(local('../recipe-variant-drawer.tsx'), {
   namedExports: { __esModule: true, default: empty, emptyVariantForm: empty }
 });
 
-const mount = async (width = 1200) => {
+const mount = async (
+  width = 1200,
+  onBrowse = mock.fn(),
+  onDeploy = mock.fn()
+) => {
   availableWidth = width;
   response = async () => page;
   const dom = new JSDOM('<div id="root"></div>');
@@ -139,7 +144,9 @@ const mount = async (width = 1200) => {
   });
   const { default: RecipesView } = await import('../recipes-view');
   const root = createRoot(document.getElementById('root')!);
-  await act(async () => root.render(createElement(RecipesView)));
+  await act(async () =>
+    root.render(createElement(RecipesView, { onBrowse, onDeploy }))
+  );
   return async () => {
     await act(async () => root.unmount());
     dom.window.close();
@@ -166,6 +173,67 @@ test('the source filter requests the five groups shown in the list', async (t) =
   assert.equal(requests.at(-1).page, 1);
   await act(async () => sourceFilter.onChange(undefined));
   assert.equal(requests.at(-1).source, undefined);
+});
+
+test('the name opens the exact list entry, including configurations for any model', async (t) => {
+  const onBrowse = mock.fn();
+  t.after(await mount(1200, onBrowse));
+  const title = table.columns.find((column: any) => column.key === 'title');
+  const cell = document.createElement('div');
+  const root = createRoot(cell);
+  for (const generic of [false, true]) {
+    const row = {
+      generic,
+      recipe_id: generic ? 'any-model' : 'model',
+      variant: {
+        name: 'requested',
+        backend: 'vLLM',
+        repo_id: generic ? '' : 'org/model',
+        origin: { source: 'custom' }
+      }
+    };
+    await act(async () => root.render(title.render(null, row)));
+    const button = cell.querySelector('button')!;
+    assert.equal(button.getAttribute('aria-haspopup'), 'dialog');
+    button.click();
+    assert.equal(onBrowse.mock.calls.at(-1)?.arguments[0], row);
+  }
+  await act(async () => root.unmount());
+});
+
+test('any-model recipes keep Deploy disabled and Edit in the menu', async (t) => {
+  canManage = true;
+  t.after(() => {
+    canManage = false;
+  });
+  const onDeploy = mock.fn();
+  t.after(await mount(1200, undefined, onDeploy));
+  const operation = table.columns.find(
+    (column: any) => column.key === 'operation'
+  );
+  for (const generic of [true, false]) {
+    const row = {
+      generic,
+      recipe_id: generic ? 'any-model' : 'model',
+      recipe_title: 'Model',
+      variant: {
+        name: 'custom',
+        origin: { source: 'custom', custom_recipe_id: 1, revision: 'rev' }
+      }
+    };
+    const { items, onSelect } = operation.render(null, row).props;
+    assert.equal(items[0].key, 'deploy');
+    assert.equal(items[0].disabled, generic);
+    assert.equal(
+      items[0].label,
+      generic
+        ? 'models.recipe.manage.anyModelDeployTips'
+        : 'common.button.deploy'
+    );
+    assert.equal(items[1].key, 'edit');
+    await onSelect('deploy');
+    assert.equal(onDeploy.mock.callCount(), generic ? 0 : 1);
+  }
 });
 
 test('the model column keeps the full checkpoint name and the generic label', async (t) => {

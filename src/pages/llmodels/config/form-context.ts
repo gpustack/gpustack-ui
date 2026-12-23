@@ -70,6 +70,8 @@ export interface CatalogRecipeConfig {
   fit?: RecipeFit;
   // What the configuration needs that the cluster does not give it.
   notices?: string[];
+  // No replacement exists for a builder selection on the current cluster.
+  manual?: boolean;
   // The model has recipes, none of which deploys on the cluster.
   unfit?: boolean;
   loading: boolean;

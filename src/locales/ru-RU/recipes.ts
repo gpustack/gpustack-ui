@@ -182,6 +182,8 @@ export default {
   'models.recipe.manage.verified': 'Проверено',
   'models.recipe.manage.verifiedOnly': 'Только проверенные',
   'models.recipe.manage.anyModel': 'Любая модель',
+  'models.recipe.manage.anyModelDeployTips':
+    'Этот рецепт подходит для любой модели. Сначала выберите модель для развёртывания.',
   'models.recipe.manage.scope.model': 'Конкретная модель',
   'models.recipe.manage.any': 'Любая',
   'models.recipe.manage.recipe': 'Рецепт',

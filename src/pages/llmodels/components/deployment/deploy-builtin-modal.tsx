@@ -63,6 +63,14 @@ import { resolveRuntimeChoice } from './runtime-choice';
 const EMPTY_SIZE_OPTIONS: Global.BaseOption<number>[] = [];
 const EMPTY_QUANTIZATION_OPTIONS: Global.BaseOption<string>[] = [];
 const EMPTY_FIELDS: string[] = [];
+const EMPTY_CHECKPOINT = {
+  huggingface_repo_id: undefined,
+  huggingface_filename: undefined,
+  model_scope_model_id: undefined,
+  model_scope_file_path: undefined,
+  ollama_library_model_name: undefined,
+  local_path: undefined
+};
 
 type AddModalProps = {
   title: string;
@@ -73,7 +81,7 @@ type AddModalProps = {
   width?: string | number;
   current?: CatalogItem;
   // A configuration of its recipe to start from instead of the best one.
-  preferredVariant?: string;
+  preferredVariant?: string | RecipeSelection;
   onOk: (values: FormData) => void | Promise<void>;
   onCancel: () => void;
 };
@@ -145,7 +153,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   // The configurations the field offers on the cluster.
   const optionsRef = useRef<RecipeOptionItem[]>([]);
   // The configuration the drawer was opened with, until another is picked.
-  const preferredRef = useRef<string>();
+  const preferredRef = useRef(props.preferredVariant);
   // Only the newest pick may land: a slower one would configure a cluster the
   // user has already left, or a configuration since picked by hand.
   const pickRef = useRef(0);
@@ -244,6 +252,26 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     handleCheckFormData();
   };
 
+  const clearSelection = () => {
+    // A selection from another cluster can leave unregistered fields in the form.
+    for (const key of appliedFields.current)
+      form.current?.setFieldValue(key, undefined);
+    appliedFields.current = [];
+    form.current?.applyCatalogSpec({
+      ...EMPTY_CHECKPOINT,
+      source: source || undefined,
+      backend: undefined,
+      backend_parameters: [],
+      env: {},
+      categories: current?.categories?.[0],
+      distributed_inference_across_workers: true
+    });
+    form.current?.applyRuntimeChoice(resolveRuntimeChoice());
+    setIsGGUF(false);
+    setSourceList([]);
+    setPDEvaluation(null);
+  };
+
   /** Fill the form from a rendered configuration, its checkpoint included. */
   const applyRendered = async (
     rendered: RecipeRenderResult,
@@ -273,12 +301,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     }
     appliedFields.current = Object.keys(fields);
     form.current?.applyCatalogSpec({
-      huggingface_repo_id: undefined,
-      huggingface_filename: undefined,
-      model_scope_model_id: undefined,
-      model_scope_file_path: undefined,
-      ollama_library_model_name: undefined,
-      local_path: undefined,
+      ...EMPTY_CHECKPOINT,
       ...rendered.model_source,
       ...fields,
       backend: rendered.backend,
@@ -385,20 +408,21 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       }
     };
     if (!recipeId) return fallback();
+    const fromBuilder = typeof preferredRef.current === 'object';
     try {
       const detail = await queryRecipe(recipeId, {
         clusterId,
-        skipErrorHandler: current?.id != null
+        skipErrorHandler: !fromBuilder && current?.id != null
       });
       if (!landing()) return;
-      if (detail.variants?.length === 0 && current?.id != null)
+      if (!fromBuilder && detail.variants?.length === 0 && current?.id != null)
         return fallback();
       recipeRef.current = detail;
-      const { picked, unfit, options } = await pickRecipeDefault(
-        recipeId,
-        detail,
-        { clusterId, preferred: preferredRef.current }
-      );
+      const { picked, unfit, options, missingSelection } =
+        await pickRecipeDefault(recipeId, detail, {
+          clusterId,
+          preferred: preferredRef.current
+        });
       if (!landing()) {
         return;
       }
@@ -406,6 +430,22 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       if (!picked) {
         await leaveRecipeGroup(form.current, landing);
         if (!landing()) return;
+        if (missingSelection) {
+          clearSelection();
+          // Wait for an explicit replacement, or let the user configure the
+          // checkpoint and runtime manually if the cluster offers none.
+          const manual = options.length === 0;
+          request.ready = manual;
+          setRecipeConfig({
+            loading: false,
+            options,
+            manual,
+            notices: [
+              intl.formatMessage({ id: 'models.recipe.manage.changed' })
+            ]
+          });
+          return;
+        }
         request.noCompatibleGPUs = true;
         request.ready = true;
         setRecipeConfig({ loading: false, unfit, options });
@@ -423,7 +463,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         picked.rendered,
         clusterId,
         picked.variant,
-        picked.fit
+        picked.fit,
+        picked.adjusted
       );
       if (!landing()) return;
       // The configurations for any model deploy the checkpoint applied.
@@ -441,11 +482,17 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       if (
         landing() &&
         !request.ready &&
+        !fromBuilder &&
         current?.id != null &&
         _.get(error, 'response.status') !== 409
       )
         return fallback();
       if (landing()) {
+        if (fromBuilder && !_.get(error, 'response.status')) {
+          message.error(
+            intl.formatMessage({ id: 'models.recipe.manage.loadFailed' })
+          );
+        }
         setRecipeConfig({ loading: false });
       }
     }
@@ -803,8 +850,11 @@ const AddModal: React.FC<AddModalProps> = (props) => {
                 ref={form}
                 isGGUF={isGGUF}
                 formKey={DeployFormKeyMap.CATALOG}
-                sourceDisable={true}
-                sourceList={sourceList}
+                sourceDisable={!recipeConfig.manual}
+                sourceList={recipeConfig.manual ? sourceOptions : sourceList}
+                onSourceChange={() =>
+                  form.current?.setFieldsValue(EMPTY_CHECKPOINT)
+                }
                 clusterList={clusterList}
                 onClusterChange={handleOnClusterChange}
                 onBackendChange={handleBackendChange}

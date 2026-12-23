@@ -1,3 +1,4 @@
+import _ from 'lodash';
 import { evaluateRecipe, queryRecipe, renderRecipe } from '../../apis/recipes';
 import {
   GENERIC_RECIPE_ID,
@@ -8,6 +9,7 @@ import {
   RecipeRenderResult,
   RecipeSelection,
   RecipeVariant,
+  applyAdvanced,
   defaultFeatureChoices
 } from '../../config/recipes';
 
@@ -16,6 +18,7 @@ export interface RecipeDefault {
   fit: RecipeFit;
   selection: RecipeSelection;
   rendered: RecipeRenderResult;
+  adjusted?: boolean;
 }
 
 type LoadOptions = {
@@ -87,13 +90,16 @@ export const loadGenericOptions = async (
   }
 };
 
-/** An option rendered with its default features, ready to apply. */
+/** Render against the target cluster, preserving any choices made in the builder. */
 export const renderOption = async (
   item: RecipeOptionItem,
   detail: RecipeDetail,
-  options: { clusterId: number; source?: RecipeModelSource }
+  options: { clusterId: number; source?: RecipeModelSource },
+  selection?: RecipeSelection
 ): Promise<RecipeDefault> => {
-  const choices = defaultFeatureChoices(item.variant, detail.features);
+  const defaults = defaultFeatureChoices(item.variant, detail.features);
+  const choices = selection?.choices ?? defaults;
+  const advanced = selection?.advanced || [];
   const rendered = await renderRecipe(item.recipeId, {
     ...options.source,
     cluster_id: options.clusterId,
@@ -104,14 +110,15 @@ export const renderOption = async (
   return {
     variant: item.variant,
     fit: item.fit.fit,
-    selection: {
+    selection: selection ?? {
       recipeId: item.recipeId,
       backend: item.variant.backend,
       variant: item.variant.name,
       choices,
       generic: item.generic
     },
-    rendered
+    adjusted: advanced.length > 0 || !_.isEqual(choices, defaults),
+    rendered: advanced.length ? applyAdvanced(rendered, advanced) : rendered
   };
 };
 
@@ -127,19 +134,35 @@ export const pickDefault = async (
   detail: RecipeDetail,
   options: LoadOptions & {
     // A configuration chosen already: applied whether it deploys or not.
-    preferred?: string;
+    preferred?: string | RecipeSelection;
     // A fingerprint can be shared by different checkpoints.
     suggestOnly?: boolean;
   }
 ): Promise<{
   picked?: RecipeDefault;
   unfit?: boolean;
+  missingSelection?: boolean;
   options: RecipeOptionItem[];
 }> => {
   const offered = await loadRecipeOptions(recipeId, detail, options);
-  const item =
-    offered.find((o) => o.variant.name === options.preferred) ||
-    offered.find((o) => o.fit.fit !== 'incompatible');
+  const selection =
+    typeof options.preferred === 'object' ? options.preferred : undefined;
+  const name =
+    typeof options.preferred === 'string'
+      ? options.preferred
+      : selection?.variant;
+  const preferred = offered.find((o) => o.variant.name === name);
+  // A cluster may expose a different organization's configurations. Never
+  // transfer builder settings to a different variant.
+  if (
+    selection &&
+    (!preferred ||
+      (selection.recipeId && selection.recipeId !== recipeId) ||
+      preferred.variant.backend !== selection.backend)
+  ) {
+    return { missingSelection: true, options: offered };
+  }
+  const item = preferred || offered.find((o) => o.fit.fit !== 'incompatible');
   if (!item) {
     return { unfit: offered.length > 0, options: offered };
   }
@@ -147,7 +170,7 @@ export const pickDefault = async (
     return { options: offered };
   }
   return {
-    picked: await renderOption(item, detail, options),
+    picked: await renderOption(item, detail, options, selection),
     options: offered
   };
 };

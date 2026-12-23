@@ -12,6 +12,7 @@ import {
   Empty,
   Flex,
   Modal,
+  type ModalProps,
   Select,
   Spin,
   Tag,
@@ -33,7 +34,6 @@ import {
   GENERIC_RECIPE_ID,
   ROUTER_ROLE,
   RecipeAdvancedOptions,
-  RecipeBackendFit,
   RecipeDetail,
   RecipeDimension,
   RecipeFeature,
@@ -183,8 +183,11 @@ const useStyles = createStyles(({ css, token }) => ({
     gap: 8px;
   `,
   toggle: css`
+    align-self: flex-start;
+    font-family: inherit;
+    line-height: inherit;
     background: transparent;
-    padding: 0;
+    padding: ${token.paddingXXS}px 0;
     border: 0;
     cursor: pointer;
     user-select: none;
@@ -206,7 +209,6 @@ export interface RecipeApplied {
 type RecipePickerProps = {
   open: boolean;
   onCancel: () => void;
-  onApply: (applied: RecipeApplied) => Promise<void>;
   clusterId?: number;
   /** From a deployment form: the model is the form's. */
   matches?: RecipeMatch[];
@@ -222,7 +224,17 @@ type RecipePickerProps = {
    */
   modelSource?: RecipeModelSource;
   current?: RecipeSelection;
-};
+} & (
+  | { browse?: never; onApply: (applied: RecipeApplied) => Promise<void> }
+  | {
+      recipeId: string;
+      browse: {
+        variant: string;
+        onDeploy: (selection: RecipeSelection) => Promise<void>;
+      };
+      onApply?: never;
+    }
+);
 
 // Hardware groups, in display order; '' holds what names no single vendor.
 const VENDOR_ORDER = [...Object.keys(RecipeVendorLabels), ''];
@@ -253,15 +265,28 @@ type Scope = {
 };
 
 type Evaluation = {
-  backends: RecipeBackendFit[];
+  backends: { backend: string; fit?: RecipeFit }[];
   backend?: string;
   fits: RecipeVariantFit[];
 };
 
 const EMPTY_EVALUATION: Evaluation = { backends: [], fits: [] };
 
+const previewFooter =
+  (tip: string): ModalProps['footer'] =>
+  (_, { CancelBtn, OkBtn }) => (
+    <Flex justify="end" gap="small">
+      <CancelBtn />
+      <Tooltip title={tip}>
+        <span>
+          <OkBtn />
+        </span>
+      </Tooltip>
+    </Flex>
+  );
+
 const RecipePicker: React.FC<RecipePickerProps> = (props) => {
-  const { open, onCancel, onApply, clusterId, matches = [] } = props;
+  const { open, onCancel, browse, clusterId, matches = [] } = props;
   const fromCatalog = !!props.recipeId;
   const intl = useIntl();
   const { styles, cx } = useStyles();
@@ -341,6 +366,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   // opened, as one being opened is not yet the one shown.
   const isGeneric = (id?: string) => id === GENERIC_RECIPE_ID;
   const generic = isGeneric(recipeId);
+  const previewOnly = browse && isGeneric(props.recipeId);
   // The catalog deploys each variant's own checkpoint, so no model is sent;
   // a configuration for any model deploys the deployment's, wherever it is.
   const sourceOf = (id?: string) =>
@@ -424,6 +450,31 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     chosen?: Pick<Evaluation, 'backend' | 'backends'>,
     current?: RecipeSelection
   ) => {
+    // Browsing has no target cluster or deployment model. Resolve the exact
+    // list entry locally, including configurations for any model.
+    if (browse && next.detail) {
+      const { variants } = next.detail;
+      const variant = chosen
+        ? variants.find((v) => v.backend === chosen.backend)
+        : variants.find((v) => v.name === browse.variant);
+      if (!variant) {
+        message.warning(
+          intl.formatMessage({ id: 'models.recipe.manage.changed' })
+        );
+        onCancel();
+        return;
+      }
+      setEvaluation({
+        backend: variant.backend,
+        backends: Array.from(
+          new Set(variants.map((v) => v.backend)),
+          (backend) => ({ backend })
+        ),
+        fits: []
+      });
+      selectVariant(variant, next.detail);
+      return;
+    }
     const nextSource = sourceOf(next.recipeId);
     if (
       !next.recipeId ||
@@ -499,7 +550,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         recipeId: id,
         detail: await queryRecipe(id, {
           clusterId,
-          skipErrorHandler: isGeneric(id)
+          skipErrorHandler: !browse && isGeneric(id)
         })
       };
       if (ticket !== detailRequest.current) return;
@@ -511,10 +562,15 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
     } catch (error) {
       // A generic recipe is absent until someone creates one.
       if (ticket !== detailRequest.current) return;
-      if (isGeneric(id) && _.get(error, 'response.status') !== 404) {
+      const status = _.get(error, 'response.status');
+      if (!status || (!browse && isGeneric(id) && status !== 404)) {
         message.error(
           intl.formatMessage({ id: 'models.recipe.manage.loadFailed' })
         );
+      }
+      if (browse) {
+        onCancel();
+        return;
       }
       setScope({ recipeId: id });
     } finally {
@@ -570,6 +626,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   };
 
   const handleBackendChange = (value: string) => {
+    if (value === backend) return;
     setAdvanced([]);
     setShowAdvanced(false);
     setEvaluation({ ...EMPTY_EVALUATION, backends, backend: value });
@@ -624,12 +681,29 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
   ];
 
   const handleApply = async () => {
-    if (!recipeId || !selected || ((!fromCatalog || generic) && !source)) {
+    if (
+      previewOnly ||
+      !recipeId ||
+      !selected ||
+      ((!fromCatalog || generic) && !source)
+    ) {
       return;
     }
+    const selection: RecipeSelection = {
+      recipeId,
+      backend: selected.backend,
+      variant: selected.name,
+      choices,
+      advanced,
+      generic
+    };
     const ticket = ++applyRequest.current;
     setStatus((state) => ({ ...state, applying: true }));
     try {
+      if (props.browse) {
+        await props.browse.onDeploy(selection);
+        return;
+      }
       const rendered = await renderRecipe(recipeId, {
         ...source,
         cluster_id: clusterId,
@@ -638,20 +712,13 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         features: choices
       });
       if (ticket !== applyRequest.current) return;
-      await onApply({
+      await props.onApply({
         recipeId,
         rendered: applyAdvanced(rendered, advanced),
         source,
         clusterId,
         fit: selectedFit?.fit,
-        selection: {
-          recipeId,
-          backend: selected.backend,
-          variant: selected.name,
-          choices,
-          advanced,
-          generic
-        },
+        selection,
         variant: selected,
         adjusted:
           advanced.length > 0 ||
@@ -917,6 +984,9 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
         ]
       : [...env, ...params];
     const facts = variantFacts(selected);
+    const version = browse
+      ? selected.backend_version
+      : selectedFit?.backend_version;
     // Why the selection does not fit, in the user's language where known.
     const notices =
       selectedFit?.fit === 'incompatible'
@@ -951,9 +1021,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
           <Flex align="center" gap={12} wrap>
             <RecipeFitBadge fit={selectedFit?.fit} />
             <Typography.Text>
-              {selectedFit?.backend_version
-                ? `${selected.backend} ${selectedFit.backend_version}`
-                : selected.backend}
+              {version ? `${selected.backend} ${version}` : selected.backend}
             </Typography.Text>
             {facts.hardware && (
               <span className={styles.muted}>
@@ -1001,7 +1069,7 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       destroyOnHidden
       title={[
         intl.formatMessage({ id: 'models.recipe.builder' }),
-        fromCatalog && modelTitle
+        previewOnly ? anyModel.label : fromCatalog && modelTitle
       ]
         .filter(Boolean)
         .join(' · ')}
@@ -1011,36 +1079,54 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       mask={{ closable: !applying }}
       cancelButtonProps={{ disabled: applying }}
       onOk={handleApply}
-      okText={intl.formatMessage({ id: 'models.recipe.apply' })}
+      cancelText={
+        browse ? intl.formatMessage({ id: 'common.button.close' }) : undefined
+      }
+      footer={
+        previewOnly
+          ? previewFooter(
+              intl.formatMessage({
+                id: 'models.recipe.manage.anyModelDeployTips'
+              })
+            )
+          : undefined
+      }
+      okText={intl.formatMessage({
+        id: browse ? 'common.button.deploy' : 'models.recipe.apply'
+      })}
       okButtonProps={{
-        disabled: !selected || loading || evaluating,
+        disabled: previewOnly || !selected || loading || evaluating,
         loading: applying
       }}
     >
-      <div className={styles.header}>
-        <Select
-          disabled={applying}
-          showSearch={!fromCatalog}
-          style={{ width: '100%', marginBottom: 6 }}
-          value={recipeId}
-          placeholder={intl.formatMessage({ id: 'models.recipe.search' })}
-          options={recipeOptions}
-          filterOption={false}
-          onSearch={
-            fromCatalog
-              ? undefined
-              : (text) => search(text, ++searchRequest.current)
-          }
-          onChange={handleRecipeChange}
-        />
-        {generic ? (
-          <div className={styles.muted}>
-            {intl.formatMessage({ id: 'models.recipe.generic.tips' })}
-          </div>
-        ) : (
-          detail && <div className={styles.muted}>{detail.description}</div>
-        )}
-      </div>
+      {(!browse || generic) && (
+        <div className={styles.header}>
+          {!browse && (
+            <Select
+              disabled={applying}
+              showSearch={!fromCatalog}
+              style={{ width: '100%', marginBottom: 6 }}
+              value={recipeId}
+              placeholder={intl.formatMessage({ id: 'models.recipe.search' })}
+              options={recipeOptions}
+              filterOption={false}
+              onSearch={
+                fromCatalog
+                  ? undefined
+                  : (text) => search(text, ++searchRequest.current)
+              }
+              onChange={handleRecipeChange}
+            />
+          )}
+          {generic ? (
+            <div className={styles.muted}>
+              {intl.formatMessage({ id: 'models.recipe.generic.tips' })}
+            </div>
+          ) : (
+            detail && <div className={styles.muted}>{detail.description}</div>
+          )}
+        </div>
+      )}
       <Spin spinning={loading || evaluating || applying}>
         {recipeId && !loading && !evaluating && variants.length === 0 && (
           <Empty

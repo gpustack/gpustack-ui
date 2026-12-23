@@ -27,6 +27,7 @@ import { useMemo, type CSSProperties } from 'react';
 import ModelTag from '../../_components/model-tag';
 import { MarkerReasons, markerTexts } from '../components/pd/pd-markers';
 import PDReplicasCell from '../components/pd/pd-replicas-cell';
+import { canSaveRecipeRoles } from '../components/recipe-management/pd-options';
 import {
   isModelServable,
   isPDModel,
@@ -253,11 +254,7 @@ const useModelsColumns = ({
           record.backend !== backendOptionsMap.custom &&
           record.disaggregation?.mode !== 'custom' &&
           record.source !== modelSourceMap.ollama_library_value &&
-          !record.roles?.some(
-            (role: RoleSpec) =>
-              role.name === 'encoder' ||
-              (role.name !== 'router' && role.backend != null)
-          )
+          canSaveRecipeRoles(record.backend, record.roles)
         );
       }
 

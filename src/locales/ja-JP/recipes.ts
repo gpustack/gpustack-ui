@@ -139,9 +139,14 @@ export default {
   'models.recipe.manage.gpuCount': 'ワーカーあたりの GPU 数',
   'models.recipe.manage.workerCount': 'ワーカー数',
   'models.recipe.manage.features': '既定で有効な機能',
+  'models.recipe.manage.pdFailed':
+    '分離デプロイのオプションを読み込めませんでした。',
   'models.recipe.manage.pdMode': '転送方式',
+  'models.recipe.manage.disaggregation': 'P/D と E/P/D の分離デプロイ',
+  'models.recipe.manage.readyAll': 'すべてのレプリカの準備完了を待つ',
+  'models.recipe.manage.recompute': 'KV の読み込み失敗時に再計算',
   'models.recipe.manage.pdTips':
-    '上記のパラメータと環境変数は両方のロールで使われ、下の各ロールのものはその後に追加されます。KV コネクタ、ポート、ルーターは GPUStack が設定します。',
+    '各エンジンは上記の共有設定と個別の設定を使用します。投機的デコードは Prefill と Decode にのみ適用されます。Router と KV Conductor の設定は独立しています。',
   'models.recipe.manage.new': 'レシピを追加',
   'models.recipe.manage.add': '{name} に構成を追加',
   'models.recipe.manage.copy': '構成を複製',
@@ -165,8 +170,8 @@ export default {
   'models.recipe.manage.platform': 'すべての組織',
   'models.recipe.manage.visibility':
     '公開範囲は {scope} です。保存する前に、パラメーターと環境変数に認証情報が含まれていないか確認してください。',
-  'models.recipe.manage.ownRouterLeftOut':
-    'このデプロイが持ち込んだルーター（バックエンド、イメージ、起動コマンド）はレシピに保存されません。レシピは PD モード用に GPUStack が実行するルーターに、パラメータと環境変数を追加するだけです。',
+  'models.recipe.manage.omittedRoleSettings':
+    'カスタムイメージ、起動コマンド、マウント、配置ルール、共有キャッシュサービスは含まれません。保存前に各ロールの設定を確認してください。',
   'models.recipe.manage.saveFromDeployment': 'レシピとして保存',
   'models.recipe.manage.exportTips': 'エクスポートする構成を選択してください',
   'models.recipe.manage.import.tips':

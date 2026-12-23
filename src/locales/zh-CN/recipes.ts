@@ -131,9 +131,13 @@ export default {
   'models.recipe.manage.gpuCount': '每节点卡数',
   'models.recipe.manage.workerCount': '节点数',
   'models.recipe.manage.features': '默认开启的功能',
+  'models.recipe.manage.pdFailed': '无法加载分离部署选项。',
   'models.recipe.manage.pdMode': '传输方案',
+  'models.recipe.manage.disaggregation': 'P/D 与 E/P/D 分离部署',
+  'models.recipe.manage.readyAll': '等待所有副本就绪',
+  'models.recipe.manage.recompute': 'KV 加载失败时重新计算',
   'models.recipe.manage.pdTips':
-    '上面的参数和环境变量两个角色都会使用，下面各角色的参数会追加在其后。KV 连接器、端口和路由由 GPUStack 配置。',
+    '各引擎角色使用上方的共享配置，并追加各自的参数和环境变量。推测解码仅用于 Prefill 和 Decode。Router 和 KV Conductor 使用独立配置。',
   'models.recipe.manage.new': '添加配方',
   'models.recipe.manage.add': '为 {name} 添加配置',
   'models.recipe.manage.copy': '克隆配置',
@@ -155,8 +159,8 @@ export default {
   'models.recipe.manage.platform': '所有组织',
   'models.recipe.manage.visibility':
     '此配方对 {scope} 可见。保存前请检查启动参数和环境变量中是否包含凭据。',
-  'models.recipe.manage.ownRouterLeftOut':
-    '部署自带的 Router（后端、镜像或启动命令）不会保存到配方：配方只把参数和环境变量加到 PD 模式由 GPUStack 运行的 Router 上。',
+  'models.recipe.manage.omittedRoleSettings':
+    '配方不包含自定义镜像、启动命令、挂载、调度规则和共享缓存服务。保存前请检查各角色配置。',
   'models.recipe.manage.saveFromDeployment': '保存为配方',
   'models.recipe.manage.exportTips': '勾选要导出的配置',
   'models.recipe.manage.import.tips':

@@ -502,7 +502,7 @@ export default {
   'benchmark.detail.instanceName': 'インスタンス名',
   'benchmark.detail.members.title': 'メンバー',
   'benchmark.detail.members.role': 'ロール',
-  'benchmark.detail.members.injected': '注入パラメータ',
+  'benchmark.detail.members.autoInjected': '自動注入',
   'benchmark.detail.members.endpoint': 'エンドポイント',
   'benchmark.detail.configure': '設定',
   'benchmark.detail.config.deployment': 'デプロイメント',

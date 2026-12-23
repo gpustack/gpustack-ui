@@ -42,6 +42,9 @@ export interface InstancesData {
   image_name: any;
   run_command: any;
   env: any;
+  // What GPUStack set on top of `env` when it launched the member;
+  // credential values arrive masked. Absent on reports that predate it.
+  injected_env?: Record<string, string> | null;
   extended_kv_cache: any;
   // snapshot-stored name of the attached shared cache service; kept so
   // the benchmark keeps naming it after the service is deleted

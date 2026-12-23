@@ -2,6 +2,7 @@ import {
   BackendSourceLabelMap,
   BackendSourceValueMap
 } from '@/pages/backends/config';
+import { DownOutlined } from '@ant-design/icons';
 import {
   Input as CInput,
   CollapsePanel,
@@ -29,7 +30,12 @@ import {
 } from '../../config/recipes';
 import { PDMode } from '../../config/types';
 import { backendOptionsMap } from '../../constants/backend-parameters';
-import { NEW_MODEL, VariantFormValues, formToVariant } from './custom-recipe';
+import {
+  NEW_MODEL,
+  VariantFormValues,
+  formToVariant,
+  gpuModelOptions
+} from './custom-recipe';
 import ModelField from './model-field';
 
 const useStyles = createStyles(({ css, token }) => ({
@@ -150,6 +156,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     }))
   );
   const [pdModes, setPDModes] = useState<PDMode[]>([]);
+  const [gpuSearch, setGpuSearch] = useState('');
   // The recipe chosen for a configuration added to none.
   const [target, setTarget] = useState<RecipeDetail>();
   // The sections unfolded: PD where the configuration has it.
@@ -194,6 +201,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       return;
     }
     let active = true;
+    setGpuSearch('');
     form.resetFields();
     form.setFieldsValue(initialValues || emptyVariantForm());
     setTarget(undefined);
@@ -246,11 +254,28 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     backend,
     hardwareMode === 'card' ? vendor : undefined
   ).map((mode) => ({ label: mode.display_name, value: mode.name }));
+  const vendorLabel = (key: string) =>
+    VENDOR_MESSAGES[key]
+      ? intl.formatMessage({ id: VENDOR_MESSAGES[key] })
+      : RecipeVendorLabels[key];
+  const vendorOptions = Object.keys(RecipeVendorLabels).map((value) => ({
+    label: vendorLabel(value),
+    value
+  }));
+  const gpuOptions = gpuModelOptions(vendor, gpuSearch).map((option) => ({
+    ...option,
+    label: vendor
+      ? option.value
+      : `${vendorLabel(option.vendor)} · ${option.value}`
+  }));
   const handleValuesChange = (
     changed: Partial<VariantFormValues>,
     next: VariantFormValues
   ) => {
     if (changed.scope === 'any') setTarget(undefined);
+    if ('vendor' in changed && vendor && changed.vendor !== vendor) {
+      form.setFieldValue('gpu_label', '');
+    }
     if (
       next.pd_mode &&
       ('backend' in changed ||
@@ -581,30 +606,47 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                   label={intl.formatMessage({
                     id: 'models.recipe.manage.vendor'
                   })}
-                  options={Object.entries(RecipeVendorLabels).map(
-                    ([value, label]) => ({
-                      label: VENDOR_MESSAGES[value]
-                        ? intl.formatMessage({ id: VENDOR_MESSAGES[value] })
-                        : label,
-                      value
-                    })
-                  )}
+                  options={vendorOptions}
                 />
               </Form.Item>
               <Form.Item
                 name="gpu_label"
                 style={{ flex: 1 }}
-                rules={[required('models.recipe.manage.gpuModel')]}
+                rules={[
+                  {
+                    ...required('models.recipe.manage.gpuModel'),
+                    whitespace: true
+                  }
+                ]}
               >
-                <CInput.Input
+                <SealAutoComplete
                   required
+                  allowClear
+                  trim={false}
+                  suffixIcon={
+                    <DownOutlined style={{ pointerEvents: 'none' }} />
+                  }
+                  options={gpuOptions}
+                  showSearch={{ filterOption: false, onSearch: setGpuSearch }}
+                  onBlur={() => setGpuSearch('')}
+                  onSelect={(_, option) => {
+                    setGpuSearch('');
+                    if (vendor) return;
+                    form.setFieldValue('vendor', option.vendor);
+                    handleValuesChange(
+                      { vendor: option.vendor },
+                      form.getFieldsValue(true)
+                    );
+                  }}
                   label={intl.formatMessage({
                     id: 'models.recipe.manage.gpuModel'
                   })}
                   description={intl.formatMessage({
                     id: 'models.recipe.manage.gpuModelTips'
                   })}
-                  placeholder="H200"
+                  placeholder={intl.formatMessage({
+                    id: 'models.recipe.manage.gpuModelPlaceholder'
+                  })}
                 />
               </Form.Item>
             </div>

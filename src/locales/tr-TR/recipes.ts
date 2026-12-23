@@ -136,6 +136,7 @@ export default {
   'models.recipe.manage.card': 'Belirli GPU',
   'models.recipe.manage.vendor': 'GPU Üreticisi',
   'models.recipe.manage.gpuModel': 'GPU modeli',
+  'models.recipe.manage.gpuModelPlaceholder': 'GPU modelini seçin veya girin',
   'models.recipe.manage.gpuModelTips':
     'GPU adındaki model, üretici adı olmadan. H200, H200 NVL ve H200-SXM ile de eşleşir, ancak H20 ile eşleşmez.',
   'models.recipe.manage.gpuCount': 'Worker başına GPU',

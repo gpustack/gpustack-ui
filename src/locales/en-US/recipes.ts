@@ -131,6 +131,7 @@ export default {
   'models.recipe.manage.card': 'Specific GPU',
   'models.recipe.manage.vendor': 'GPU vendor',
   'models.recipe.manage.gpuModel': 'GPU model',
+  'models.recipe.manage.gpuModelPlaceholder': 'Select or enter a GPU model',
   'models.recipe.manage.gpuModelTips':
     'The model in the GPU name, without the vendor. H200 also matches H200 NVL and H200-SXM, but not H20.',
   'models.recipe.manage.gpuCount': 'GPUs per worker',

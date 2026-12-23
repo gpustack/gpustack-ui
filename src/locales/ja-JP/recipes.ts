@@ -133,6 +133,7 @@ export default {
   'models.recipe.manage.card': 'GPU を指定',
   'models.recipe.manage.vendor': 'GPU ベンダー',
   'models.recipe.manage.gpuModel': 'GPU モデル',
+  'models.recipe.manage.gpuModelPlaceholder': 'GPU のモデルを選択または入力',
   'models.recipe.manage.gpuModelTips':
     'GPU 名に含まれる型番で、ベンダー名は含めません。H200 は H200 NVL や H200-SXM にも一致しますが、H20 には一致しません。',
   'models.recipe.manage.gpuCount': 'ワーカーあたりの GPU 数',

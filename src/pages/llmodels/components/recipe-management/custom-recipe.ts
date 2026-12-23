@@ -367,6 +367,67 @@ export const copyName = (name: string, taken: string[]) => {
 export const checkpointTitle = (repoId: string) =>
   repoId.replace(/\/+$/, '').split('/').pop() || repoId;
 
+// Suggestions use device model names, without card counts or memory sizes.
+// The form accepts other device names with the same matching rules.
+const GPU_MODELS: Record<string, string[]> = {
+  nvidia: [
+    'H100',
+    'H200',
+    'B200',
+    'B300',
+    'GB200',
+    'GB300',
+    'A100',
+    'A800',
+    'H800',
+    'H20',
+    'H20-3e',
+    'L40S',
+    'L40',
+    'L20',
+    'L4',
+    'A10',
+    'T4',
+    'RTX PRO 6000',
+    'RTX PRO 5000',
+    'RTX 5090',
+    'RTX 4090',
+    'RTX 3090',
+    'GB10'
+  ],
+  amd: ['MI300X', 'MI325X', 'MI350X', 'MI355X', 'MI250X'],
+  ascend: [
+    '910B',
+    '910B1',
+    '910B2',
+    '910B3',
+    '910B4',
+    '910C',
+    '950PR',
+    '950DT'
+  ],
+  hygon: ['K100_AI', 'K100 AI', 'Z100', 'BW1000'],
+  mthreads: ['MTT S4000', 'MTT S5000'],
+  iluvatar: ['BI-V150'],
+  cambricon: ['MLU590', 'MLU580', 'MLU370'],
+  metax: ['C500', 'C550'],
+  thead: ['810E', 'M890']
+};
+
+const gpuSearchKey = (value: string) =>
+  value.toLowerCase().replace(/[\s_-]/g, '');
+
+export const gpuModelOptions = (vendor?: string, input = '') => {
+  const search = gpuSearchKey(input);
+  return Object.entries(GPU_MODELS)
+    .filter(([key]) => !vendor || vendor === key)
+    .flatMap(([key, names]) =>
+      names
+        .filter((name) => gpuSearchKey(name).includes(search))
+        .map((value) => ({ value, vendor: key }))
+    );
+};
+
 // Words a device name starts with that the server drops before matching it
 // against a card's patterns.
 const NAME_PREFIXES = ['nvidia', 'geforce', 'amd', 'instinct', 'ascend'];

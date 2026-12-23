@@ -133,6 +133,7 @@ export default {
   'models.recipe.manage.card': 'Конкретный GPU',
   'models.recipe.manage.vendor': 'Производитель GPU',
   'models.recipe.manage.gpuModel': 'Модель GPU',
+  'models.recipe.manage.gpuModelPlaceholder': 'Выберите или введите модель GPU',
   'models.recipe.manage.gpuModelTips':
     'Модель из названия GPU, без производителя. H200 подходит и для H200 NVL, и для H200-SXM, но не для H20.',
   'models.recipe.manage.gpuCount': 'GPU на воркер',

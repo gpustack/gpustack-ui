@@ -299,7 +299,7 @@ const SpecifyArguments: React.FC<AddWorkerStepProps> = ({ disabled }) => {
               style={{ marginTop: 8, display: 'flex', gap: 12 }}
             >
               <Radio value="25.04">25.04</Radio>
-              <Radio value="26.04">26.04</Radio>
+              <Radio value="26.04">26.04+</Radio>
             </Radio.Group>
           </SwitchCard>
         )}

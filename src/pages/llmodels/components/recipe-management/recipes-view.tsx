@@ -1,5 +1,6 @@
 import { getCurrentOrg } from '@/atoms/user';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
+import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import {
   downloadFile,
   filenameFromDisposition,
@@ -122,10 +123,15 @@ const RecipesView: React.FC<{
 }> = ({ onBrowse, onDeploy }) => {
   const intl = useIntl();
   const canManage = !!useAccess().canSeeOrgAdmin;
+  const { pagination, setPagination } = usePaginationStatus(
+    PaginationKey.Recipes
+  );
   const [rows, setRows] = useState<RecipeVariantRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [pageSize, setPageSize] = useState(
+    pagination.perPage || DEFAULT_PAGE_SIZE
+  );
   const [filters, setFilters] = useState<Filters>({
     search: '',
     verified: false
@@ -692,6 +698,9 @@ const RecipesView: React.FC<{
             const resolvedPage = resolvedSize !== pageSize ? 1 : next;
             setPage(resolvedPage);
             setPageSize(resolvedSize);
+            if (resolvedSize !== pageSize) {
+              setPagination({ perPage: resolvedSize });
+            }
             load(resolvedPage, filters, sort, resolvedSize);
           }
         }}

@@ -15,6 +15,7 @@
  * would only ever return nothing.
  */
 import { PaginationKey } from '@/config/settings';
+import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import {
   USAGE_DETAILS_EXPORT,
   USAGE_DETAILS_EXPORT_ESTIMATE
@@ -147,12 +148,15 @@ const Audit: React.FC = () => {
   const canManageUsers = !!access.canSeeOrgAdmin;
   const scope = canManageUsers ? 'all' : 'self';
 
+  const { pagination, setPagination } = usePaginationStatus(
+    PaginationKey.UsageDetails
+  );
   const [queryParams, setQueryParams] = useState<AuditQueryParams>({
     ...fromQuery(search, canManageUsers),
     requestId: '',
     tagValue: '',
     page: 1,
-    perPage: DEFAULT_PER_PAGE
+    perPage: pagination.perPage || DEFAULT_PER_PAGE
   });
   // Latest params, so the stable debounced handler reads current values.
   const queryRef = useRef(queryParams);
@@ -297,7 +301,12 @@ const Audit: React.FC = () => {
   };
 
   const handlePageChange = (page: number, pageSize: number) => {
-    fetchDetails({ page, perPage: pageSize });
+    const resolvedSize = pageSize || DEFAULT_PER_PAGE;
+    const resolvedPage = resolvedSize !== queryRef.current.perPage ? 1 : page;
+    if (resolvedSize !== queryRef.current.perPage) {
+      setPagination({ perPage: resolvedSize });
+    }
+    fetchDetails({ page: resolvedPage, perPage: resolvedSize });
   };
 
   return (

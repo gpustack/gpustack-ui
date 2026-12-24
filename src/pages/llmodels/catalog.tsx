@@ -73,7 +73,10 @@ const Catalog: React.FC = () => {
   const [, setModelsSession] = useAtom(modelsSessionAtom);
   const sourceRef = React.useRef<string>('');
 
-  const [browsing, setBrowsing] = useState<RecipeVariantRow>();
+  const [browsing, setBrowsing] = useState<{
+    open: boolean;
+    row?: RecipeVariantRow;
+  }>({ open: false });
   const deployRequest = React.useRef(0);
   useEffect(
     () => () => {
@@ -218,7 +221,7 @@ const Catalog: React.FC = () => {
           recipe.id
         );
       if (ticket !== deployRequest.current) return;
-      setBrowsing(undefined);
+      setBrowsing((state) => ({ ...state, open: false }));
       saveScrollHeight();
       setOpenDeployModal({
         show: true,
@@ -256,7 +259,7 @@ const Catalog: React.FC = () => {
         <RecipesView
           onBrowse={(row) => {
             deployRequest.current++;
-            setBrowsing(row);
+            setBrowsing({ open: true, row });
           }}
           onDeploy={handleDeployRecipe}
         />
@@ -323,21 +326,24 @@ const Catalog: React.FC = () => {
           </InfiniteScrollerProvider>
         </>
       )}
-      {browsing && (
-        <RecipePicker
-          open
-          recipeId={browsing.recipe_id}
-          browse={{
-            variant: browsing.variant.name,
-            onDeploy: (selection) =>
-              handleDeployRecipe(
-                { id: browsing.recipe_id, title: browsing.recipe_title },
-                selection
-              )
-          }}
-          onCancel={() => setBrowsing(undefined)}
-        />
-      )}
+      <RecipePicker
+        open={browsing.open}
+        recipeId={browsing.row?.recipe_id || ''}
+        browse={{
+          variant: browsing.row?.variant.name || '',
+          onDeploy: (selection) =>
+            browsing.row
+              ? handleDeployRecipe(
+                  {
+                    id: browsing.row.recipe_id,
+                    title: browsing.row.recipe_title
+                  },
+                  selection
+                )
+              : Promise.resolve()
+        }}
+        onCancel={() => setBrowsing((state) => ({ ...state, open: false }))}
+      />
       {deployModal}
     </PageBox>
   );

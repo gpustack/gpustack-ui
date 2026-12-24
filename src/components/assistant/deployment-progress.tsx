@@ -16,6 +16,7 @@ import { PageSize, TextAttribute } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, Flex, Typography } from 'antd';
 import { createContext, useContext, useEffect, useRef } from 'react';
+import styles from './action-card.module.less';
 import { ActionDetails, ActionNotice } from './action-summary';
 import type { OperationReceipt } from './api';
 import {
@@ -181,28 +182,26 @@ export default function DeploymentProgress({
       {!!progress?.instances.length && (
         <ActionDetails title={t('instances')}>
           {progress.instances.map((instance) => (
-            <div key={instance.id}>
-              <Typography.Text strong>
-                {instance.name} · #{instance.id}
-              </Typography.Text>
-              {instance.role && (
-                <TextAttribute>{roleLabel(intl, instance.role)}</TextAttribute>
-              )}
-              <Typography.Text type="secondary">
-                {' '}
-                · {InstanceStatusMapValue[instance.state] ?? instance.state}
-                {instance.state === 'downloading' &&
-                instance.download_progress != null
-                  ? ` · ${Math.round(instance.download_progress)}%`
-                  : ''}
-              </Typography.Text>
+            <div key={instance.id} className={styles.instanceRow}>
+              <Flex wrap align="center" gap={6}>
+                <Typography.Text strong>
+                  {instance.name} · #{instance.id}
+                </Typography.Text>
+                {instance.role && (
+                  <TextAttribute>
+                    {roleLabel(intl, instance.role)}
+                  </TextAttribute>
+                )}
+                <Typography.Text type="secondary" className={styles.metadata}>
+                  · {InstanceStatusMapValue[instance.state] ?? instance.state}
+                  {instance.state === 'downloading' &&
+                  instance.download_progress != null
+                    ? ` · ${Math.round(instance.download_progress)}%`
+                    : ''}
+                </Typography.Text>
+              </Flex>
               {instance.state_message && (
-                <div
-                  style={{
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere'
-                  }}
-                >
+                <div className={styles.instanceMessage}>
                   {instance.state_message}
                 </div>
               )}
@@ -212,12 +211,12 @@ export default function DeploymentProgress({
       )}
       {!unrelated && (
         <Flex wrap gap="small">
-          <Button size="large" onClick={refresh}>
+          <Button size="middle" onClick={refresh}>
             {t('checkAgain')}
           </Button>
           {problem && viewLogs && (
             <Button
-              size="large"
+              size="middle"
               onClick={() =>
                 viewLogs({
                   id: problem.id,

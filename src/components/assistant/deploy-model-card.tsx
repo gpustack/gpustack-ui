@@ -177,7 +177,7 @@ export default function DeployModelCard({
           canDeploy && (
             <>
               <Button
-                size="large"
+                size="middle"
                 disabled={deploying}
                 onClick={() => {
                   if (submitted.current) return;
@@ -192,7 +192,7 @@ export default function DeployModelCard({
               </Button>
               {(!initialFailure || onAdjust) && (
                 <Button
-                  size="large"
+                  size="middle"
                   disabled={initialFailure ? deploying : !editor.editable}
                   onClick={() =>
                     initialFailure ? onAdjust?.() : editor.setOpen(true)
@@ -202,8 +202,8 @@ export default function DeployModelCard({
                 </Button>
               )}
               <Button
+                size="middle"
                 type="primary"
-                size="large"
                 loading={deploying}
                 disabled={!editor.ready}
                 onClick={handleConfirm}

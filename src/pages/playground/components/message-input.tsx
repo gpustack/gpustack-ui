@@ -487,7 +487,7 @@ const MessageInput: React.FC<MessageInputProps> = forwardRef(
           )}
           {ImageURLInput}
         </div>
-        <div className="actions">
+        <div className="actions actions-right">
           {actions.includes('add') && (
             <Tooltip
               title={

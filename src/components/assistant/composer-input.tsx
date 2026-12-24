@@ -3,9 +3,11 @@
 
 import UploadImg from '@/pages/playground/components/upload-img';
 import {
+  FileTextOutlined,
+  LinkOutlined,
   PaperClipOutlined,
-  SendOutlined,
-  StopOutlined
+  PictureOutlined,
+  SendOutlined
 } from '@ant-design/icons';
 import { OverlayScroller } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -48,6 +50,7 @@ import {
   type AttachmentCommand,
   type useComposerDraft
 } from './composer-attachments';
+import styles from './index.module.less';
 
 function slashToken(value: string, caret: number) {
   const match = /(?:^|\s)\/([^\s/]*)$/.exec(value.slice(0, caret));
@@ -55,11 +58,18 @@ function slashToken(value: string, caret: number) {
   return { start: caret - match[1].length - 1, end: caret, query: match[1] };
 }
 
+const attachmentCommandIcons: Record<AttachmentCommand, ReactNode> = {
+  image: <PictureOutlined />,
+  file: <FileTextOutlined />,
+  link: <LinkOutlined />
+};
+
 type MenuOption = {
   key: string;
   label: string;
   description?: string;
   badge?: string;
+  icon?: ReactNode;
   action: () => void;
 };
 
@@ -275,6 +285,7 @@ function ComposerInput({
                 key: command,
                 label,
                 description,
+                icon: attachmentCommandIcons[command],
                 action: () => onCommand(command)
               }
             ]
@@ -339,6 +350,7 @@ function ComposerInput({
       open={open}
       arrow={false}
       destroyOnHidden
+      classNames={{ root: styles.pickerPopover }}
       content={
         <div onMouseDown={(event) => event.preventDefault()}>
           <OverlayScroller
@@ -356,67 +368,95 @@ function ComposerInput({
               role="listbox"
               aria-label={t('command.menu')}
               vertical
-              gap="small"
+              gap={4}
+              className={styles.pickerList}
             >
               {loading && (
-                <Typography.Text type="secondary">
+                <Typography.Text
+                  type="secondary"
+                  className={styles.popoverGroupTitle}
+                >
                   {t('mention.loading')}
                 </Typography.Text>
               )}
               {mentions.length >= MAX_MENTIONS && (
-                <Typography.Text type="secondary">
+                <Typography.Text
+                  type="secondary"
+                  className={styles.popoverGroupTitle}
+                >
                   {t('mention.limit')}
                 </Typography.Text>
               )}
               {!loading &&
                 !options.length &&
                 mentions.length < MAX_MENTIONS && (
-                  <Typography.Text type="secondary">
+                  <Typography.Text
+                    type="secondary"
+                    className={styles.popoverGroupTitle}
+                  >
                     {t('command.noMatches')}
                   </Typography.Text>
                 )}
               {groups.map(
                 ({ title, options: group }) =>
                   !!group.length && (
-                    <Flex key={title} role="group" aria-label={title} vertical>
-                      <Typography.Text type="secondary">
+                    <Flex
+                      key={title}
+                      role="group"
+                      aria-label={title}
+                      vertical
+                      gap={2}
+                    >
+                      <Typography.Text
+                        type="secondary"
+                        className={styles.popoverGroupTitle}
+                      >
                         {title}
                       </Typography.Text>
                       {group.map((option) => {
                         const index = options.indexOf(option);
+                        const isActive = index === activeIndex;
                         return (
                           <Button
                             key={option.key}
                             id={optionsId + '-' + option.key}
-                            color={
-                              index === activeIndex ? 'primary' : 'default'
-                            }
-                            variant={index === activeIndex ? 'filled' : 'text'}
+                            type="text"
                             role="option"
-                            aria-selected={index === activeIndex}
+                            aria-selected={isActive}
                             tabIndex={-1}
                             onMouseEnter={() => setActive(index)}
                             onClick={() => choose(option)}
-                            style={{
-                              height: 'auto',
-                              minHeight: 'var(--ant-control-height)',
-                              whiteSpace: 'normal',
-                              textAlign: 'start',
-                              justifyContent: 'start'
-                            }}
+                            className={
+                              isActive
+                                ? `${styles.popoverOption} ${styles.popoverOptionActive}`
+                                : styles.popoverOption
+                            }
                           >
-                            <Flex vertical gap={2} align="start">
-                              <span>
-                                {option.label}{' '}
-                                {option.badge && (
-                                  <Tag color="success">{option.badge}</Tag>
-                                )}
-                              </span>
-                              {option.description && (
-                                <Typography.Text type="secondary">
-                                  {option.description}
-                                </Typography.Text>
+                            <Flex align="start" gap={8}>
+                              {option.icon && (
+                                <span
+                                  className={styles.popoverOptionIcon}
+                                  aria-hidden="true"
+                                >
+                                  {option.icon}
+                                </span>
                               )}
+                              <Flex vertical gap={2} align="start">
+                                <span>
+                                  {option.label}{' '}
+                                  {option.badge && (
+                                    <Tag color="success">{option.badge}</Tag>
+                                  )}
+                                </span>
+                                {option.description && (
+                                  <Typography.Text
+                                    type="secondary"
+                                    className={styles.popoverOptionDesc}
+                                  >
+                                    {option.description}
+                                  </Typography.Text>
+                                )}
+                              </Flex>
                             </Flex>
                           </Button>
                         );
@@ -431,6 +471,7 @@ function ComposerInput({
     >
       <Input.TextArea
         ref={inputRef}
+        variant="borderless"
         autoSize={{ minRows: 2, maxRows: 6 }}
         aria-label={t('prompt')}
         aria-autocomplete="list"
@@ -525,7 +566,6 @@ export default function Composer({
     imageUpload,
     handleCommand
   } = draft;
-  const compactComposer = drawerWidth < 440;
   const composerActionLabel = t(sending ? 'stop' : 'send');
   const pendingWelcomeExample = showWelcome ? welcomeReplacement : undefined;
 
@@ -537,89 +577,6 @@ export default function Composer({
         if (element) element.inert = transferring;
       }}
     >
-      {(showContextLabel ||
-        !!images.length ||
-        !!references.length ||
-        !!mentions.length ||
-        (hasContext && !!context.excerpt)) && (
-        <Flex wrap gap="small">
-          {mentions.map((mention) => (
-            <Tag
-              key={mentionKey(mention)}
-              color="processing"
-              closable
-              onClose={() => removeMention(mention)}
-            >
-              {mentionLabel(mention)}
-            </Tag>
-          ))}
-          {showContextLabel && (
-            <Tag closable onClose={draft.removeContext}>
-              {contextLabel}
-              {context.tab && ' · ' + context.tab}
-              {context.selected &&
-                context.selected !== context.name &&
-                ' · ' + context.selected}
-            </Tag>
-          )}
-          {context.excerpt && hasContext && (
-            <AttachmentChip
-              key={contextKey}
-              fallback={logLabel(logIndex)}
-              metadata={logMetadata}
-              details={[context.selected, context.captured_at, context.restart]
-                .filter(Boolean)
-                .join(' · ')}
-              onChange={draft.editLog}
-              onRemove={clearExcerpt}
-            >
-              <Typography.Text style={{ whiteSpace: 'pre-wrap' }}>
-                {context.excerpt}
-              </Typography.Text>
-            </AttachmentChip>
-          )}
-          {references.map((reference) => (
-            <AttachmentChip
-              key={reference.index}
-              fallback={referenceLabel(reference.kind, reference.index)}
-              metadata={reference}
-              details={
-                reference.kind === 'file' ? reference.filename : reference.url
-              }
-              onChange={(value) => draft.editReference(reference, value)}
-              onRemove={() => draft.removeReference(reference)}
-            >
-              {reference.kind === 'file' && (
-                <OverlayScroller maxHeight={180} style={{ padding: 0 }}>
-                  <Typography.Text
-                    style={{
-                      whiteSpace: 'pre-wrap',
-                      overflowWrap: 'anywhere'
-                    }}
-                  >
-                    {reference.text}
-                  </Typography.Text>
-                </OverlayScroller>
-              )}
-            </AttachmentChip>
-          ))}
-          {images.map((image) => (
-            <AttachmentChip
-              key={image.index}
-              fallback={imageLabel(image.index)}
-              metadata={image}
-              onChange={(metadata) => draft.editImage(image, metadata)}
-              onRemove={() => draft.removeImage(image)}
-            >
-              <Image
-                src={image.dataUrl}
-                width={100}
-                alt={image.name || imageLabel(image.index)}
-              />
-            </AttachmentChip>
-          ))}
-        </Flex>
-      )}
       {pendingWelcomeExample && (
         <Alert
           type="info"
@@ -647,107 +604,229 @@ export default function Composer({
           }
         />
       )}
-      <ComposerInput
-        inputRef={inputRef}
-        value={input}
-        drawerWidth={drawerWidth}
-        sending={sending}
-        mentions={mentions}
-        onChange={draft.changeInput}
-        onPaste={draft.pasteImages}
-        onCommand={handleCommand}
-        onSelectMention={selectMention}
-        onSend={onSend}
-      />
       {readingFiles && (
-        <Typography.Text type="secondary" role="status">
+        <Typography.Text
+          type="secondary"
+          role="status"
+          className={styles.composerHint}
+        >
           {t('attachment.reading')}
         </Typography.Text>
       )}
       {modelRequired && (
-        <Typography.Text id="assistant-model-required" type="secondary">
+        <Typography.Text
+          id="assistant-model-required"
+          type="secondary"
+          className={styles.composerHint}
+        >
           {t(modelRequired)}
         </Typography.Text>
       )}
-      <Flex align="center" justify="end" gap="small" wrap>
-        <span style={{ marginInlineEnd: 'auto', flexShrink: 0 }}>
-          <Dropdown
-            trigger={['click']}
-            menu={{
-              items: attachmentCommands.map((command) => ({
-                key: command,
-                label: t('command.' + command)
-              })),
-              onClick: ({ key }) => {
-                const command = attachmentCommands.find((item) => item === key);
-                if (command) handleCommand(command);
-              }
-            }}
-          >
-            <Button
-              type="text"
-              icon={<PaperClipOutlined />}
-              aria-label={t('command.attachments')}
-              title={t('command.attachments')}
-            />
-          </Dropdown>
-        </span>
-        <div ref={imageUpload} hidden>
-          <UploadImg
-            accept={imageAccept}
-            title={t('images.upload')}
-            handleUpdateImgList={addImages}
-          />
-        </div>
-        <input
-          ref={fileInput}
-          type="file"
-          aria-label={t('command.file')}
-          accept={textFileAccept}
-          multiple
-          hidden
-          onChange={(event) => {
-            const files = Array.from(event.currentTarget.files ?? []);
-            event.currentTarget.value = '';
-            void addFiles(files);
-          }}
+      <div className={styles.composerCard}>
+        {(showContextLabel ||
+          !!images.length ||
+          !!references.length ||
+          !!mentions.length ||
+          (hasContext && !!context.excerpt)) && (
+          <Flex wrap className={styles.composerChips}>
+            {mentions.map((mention) => (
+              <Tag
+                key={mentionKey(mention)}
+                closable
+                onClose={() => removeMention(mention)}
+              >
+                {mentionLabel(mention)}
+              </Tag>
+            ))}
+            {showContextLabel && (
+              <Tag closable onClose={draft.removeContext}>
+                {contextLabel}
+                {context.tab && ' · ' + context.tab}
+                {context.selected &&
+                  context.selected !== context.name &&
+                  ' · ' + context.selected}
+              </Tag>
+            )}
+            {context.excerpt && hasContext && (
+              <AttachmentChip
+                key={contextKey}
+                fallback={logLabel(logIndex)}
+                metadata={logMetadata}
+                details={[
+                  context.selected,
+                  context.captured_at,
+                  context.restart
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                onChange={draft.editLog}
+                onRemove={clearExcerpt}
+              >
+                <Typography.Text style={{ whiteSpace: 'pre-wrap' }}>
+                  {context.excerpt}
+                </Typography.Text>
+              </AttachmentChip>
+            )}
+            {references.map((reference) => (
+              <AttachmentChip
+                key={reference.index}
+                fallback={referenceLabel(reference.kind, reference.index)}
+                metadata={reference}
+                details={
+                  reference.kind === 'file' ? reference.filename : reference.url
+                }
+                onChange={(value) => draft.editReference(reference, value)}
+                onRemove={() => draft.removeReference(reference)}
+              >
+                {reference.kind === 'file' && (
+                  <OverlayScroller maxHeight={180} style={{ padding: 0 }}>
+                    <Typography.Text
+                      style={{
+                        whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere'
+                      }}
+                    >
+                      {reference.text}
+                    </Typography.Text>
+                  </OverlayScroller>
+                )}
+              </AttachmentChip>
+            ))}
+            {images.map((image) => (
+              <AttachmentChip
+                key={image.index}
+                fallback={imageLabel(image.index)}
+                metadata={image}
+                onChange={(metadata) => draft.editImage(image, metadata)}
+                onRemove={() => draft.removeImage(image)}
+              >
+                <Image
+                  src={image.dataUrl}
+                  width={100}
+                  alt={image.name || imageLabel(image.index)}
+                />
+              </AttachmentChip>
+            ))}
+          </Flex>
+        )}
+        <ComposerInput
+          inputRef={inputRef}
+          value={input}
+          drawerWidth={drawerWidth}
+          sending={sending}
+          mentions={mentions}
+          onChange={draft.changeInput}
+          onPaste={draft.pasteImages}
+          onCommand={handleCommand}
+          onSelectMention={selectMention}
+          onSend={onSend}
         />
         <Flex
-          justify="end"
-          style={{
-            flex: '1 1 var(--ant-control-height-lg)',
-            minWidth: 'var(--ant-control-height-lg)',
-            maxWidth: 220
-          }}
+          align="center"
+          justify="space-between"
+          gap={8}
+          className={styles.composerToolbar}
         >
-          {picker}
-        </Flex>
-        <Tooltip title={compactComposer ? composerActionLabel : undefined}>
-          <Button
-            type={sending ? 'default' : 'primary'}
-            aria-label={composerActionLabel}
-            icon={sending ? <StopOutlined /> : <SendOutlined />}
-            aria-describedby={
-              !sending && modelRequired ? 'assistant-model-required' : undefined
-            }
-            disabled={
-              !sending &&
-              (readingFiles ||
-                !hasSelection ||
-                !!pendingWelcomeExample ||
-                (!input.trim() &&
-                  !mentions.length &&
-                  !images.length &&
-                  !references.length &&
-                  (!context.excerpt || !hasContext)))
-            }
-            onClick={sending ? onStop : onSend}
-            style={{ flexShrink: 0 }}
+          <span style={{ flexShrink: 0 }}>
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: attachmentCommands.map((command) => ({
+                  key: command,
+                  icon: attachmentCommandIcons[command],
+                  label: t('command.' + command)
+                })),
+                onClick: ({ key }) => {
+                  const command = attachmentCommands.find(
+                    (item) => item === key
+                  );
+                  if (command) handleCommand(command);
+                }
+              }}
+            >
+              <Button
+                size="small"
+                type="text"
+                className={styles.composerActionBtn}
+                icon={<PaperClipOutlined />}
+                aria-label={t('command.attachments')}
+                title={t('command.attachments')}
+                style={{ width: 28, height: 28, marginInlineStart: -6 }}
+              />
+            </Dropdown>
+          </span>
+          <div ref={imageUpload} hidden>
+            <UploadImg
+              accept={imageAccept}
+              title={t('images.upload')}
+              handleUpdateImgList={addImages}
+            />
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            aria-label={t('command.file')}
+            accept={textFileAccept}
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = '';
+              void addFiles(files);
+            }}
+          />
+          <Flex
+            align="center"
+            justify="end"
+            gap={12}
+            style={{ minWidth: 0, flex: 1 }}
           >
-            {!compactComposer && composerActionLabel}
-          </Button>
-        </Tooltip>
-      </Flex>
+            <Flex
+              justify="end"
+              style={{
+                flex: '0 1 auto',
+                minWidth: 0,
+                maxWidth: 210
+              }}
+            >
+              {picker}
+            </Flex>
+            <Tooltip title={composerActionLabel}>
+              <Button
+                size="small"
+                type={sending ? 'default' : 'primary'}
+                className={sending ? styles.stopBtn : undefined}
+                aria-label={composerActionLabel}
+                icon={
+                  sending ? (
+                    <span className={styles.stopSquare} aria-hidden="true" />
+                  ) : (
+                    <SendOutlined />
+                  )
+                }
+                aria-describedby={
+                  !sending && modelRequired
+                    ? 'assistant-model-required'
+                    : undefined
+                }
+                disabled={
+                  !sending &&
+                  (readingFiles ||
+                    !hasSelection ||
+                    !!pendingWelcomeExample ||
+                    (!input.trim() &&
+                      !mentions.length &&
+                      !images.length &&
+                      !references.length &&
+                      (!context.excerpt || !hasContext)))
+                }
+                onClick={sending ? onStop : onSend}
+                style={{ flexShrink: 0, width: 28, height: 28 }}
+              />
+            </Tooltip>
+          </Flex>
+        </Flex>
+      </div>
       {draft.linkIndex !== undefined && (
         <AttachmentEditor
           adding

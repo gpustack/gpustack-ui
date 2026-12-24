@@ -46,11 +46,12 @@ export function ActionCard({
       className={styles.card}
       styles={{
         header: {
-          minHeight: 'var(--ant-control-height-lg)',
+          minHeight: 38,
           paddingInline: 'var(--ant-padding-sm)'
         },
         title: {
           fontSize: 'var(--ant-font-size)',
+          fontWeight: 'var(--ant-font-weight-medium, 500)',
           whiteSpace: 'normal',
           overflowWrap: 'anywhere',
           paddingBlock: 'var(--ant-padding-xs)'
@@ -95,12 +96,18 @@ export function ActionTarget({
   id?: number;
 }) {
   return (
-    <Flex align="baseline" wrap gap="small">
-      <Typography.Text>{label}</Typography.Text>
+    <Flex align="baseline" wrap gap={6}>
+      <Typography.Text type="secondary" className={styles.targetLabel}>
+        {label}
+      </Typography.Text>
       <Typography.Text strong className={styles.target}>
         {name}
       </Typography.Text>
-      {id != null && <Typography.Text type="secondary">#{id}</Typography.Text>}
+      {id != null && (
+        <Typography.Text type="secondary" className={styles.targetId}>
+          #{id}
+        </Typography.Text>
+      )}
     </Flex>
   );
 }
@@ -109,7 +116,7 @@ export function ActionMetadata({ items }: { items: ReactNode[] }) {
   const visible = items.filter(Boolean);
   if (!visible.length) return null;
   return (
-    <Typography.Text type="secondary" style={{ overflowWrap: 'anywhere' }}>
+    <Typography.Text type="secondary" className={styles.metadata}>
       {visible.map((item, index) => (
         <Fragment key={index}>
           {index > 0 && ' · '}
@@ -130,10 +137,14 @@ export function ActionFacts({
     <Row gutter={[8, 8]}>
       {items.map(({ key, label, value }) => (
         <Col key={key} flex="1 1 8rem" style={{ minWidth: 0 }}>
-          <Flex vertical className={styles.tile}>
-            <Typography.Text strong>{label}</Typography.Text>
+          <Flex vertical gap={2} className={styles.tile}>
+            <Typography.Text type="secondary" className={styles.factLabel}>
+              {label}
+            </Typography.Text>
             {value != null && value !== '' && (
-              <Typography.Text type="secondary">{value}</Typography.Text>
+              <Typography.Text className={styles.factValue}>
+                {value}
+              </Typography.Text>
             )}
           </Flex>
         </Col>
@@ -151,15 +162,15 @@ export function ActionNotice(props: ComponentProps<typeof Alert>) {
         description: styles.noticeDescription
       }}
       styles={{
-        root: { padding: 'var(--ant-padding-xs)' },
+        root: { padding: '8px 10px' },
         title: {
-          fontSize: 'var(--ant-font-size)',
-          lineHeight: 'var(--ant-line-height)',
+          fontSize: 13,
+          lineHeight: 1.5,
           margin: 0
         },
         description: {
-          fontSize: 'var(--ant-font-size)',
-          lineHeight: 'var(--ant-line-height)'
+          fontSize: 'var(--ant-font-size-sm)',
+          lineHeight: 1.5
         }
       }}
     />

@@ -328,12 +328,17 @@ mock.module('@ant-design/icons', {
     CloseCircleOutlined: (props: object) => h('span', props),
     ArrowRightOutlined: noop,
     BarChartOutlined: noop,
+    BulbOutlined: noop,
     CloseOutlined: noop,
     ExclamationCircleOutlined: noop,
     ExportOutlined: noop,
+    FileTextOutlined: noop,
+    LinkOutlined: noop,
     PaperClipOutlined: noop,
+    PictureOutlined: noop,
     MinusCircleOutlined: noop,
     PlusOutlined: noop,
+    ReloadOutlined: noop,
     RightOutlined: noop,
     DownOutlined: noop,
     RobotOutlined: noop,
@@ -1339,7 +1344,7 @@ test('keeps the PD deployment summary, parameters, impact, raw configuration and
   assert.equal(buttons.length, 3);
   assert.ok(
     [...buttons].every(
-      (button) => button.getAttribute('data-button-size') === 'large'
+      (button) => button.getAttribute('data-button-size') !== 'large'
     )
   );
   assert.equal(buttons[2].getAttribute('data-button-type'), 'primary');
@@ -2715,8 +2720,8 @@ test('selects a single option and confirms it before sending; a failure keeps th
   await submitQuestion();
   const pending = Promise.withResolvers<AssistantReply>();
   chatResponse = pending.promise;
-  assert.equal(findButton('Continue').dataset.buttonSize, 'large');
-  assert.equal(findButton('Use recommended').dataset.buttonSize, 'large');
+  assert.notEqual(findButton('Continue').dataset.buttonSize, 'large');
+  assert.notEqual(findButton('Use recommended').dataset.buttonSize, 'large');
   const option = findButton('StandaloneRecommendedOne deployment');
   await act(async () => option.click());
   assert.equal(chatRequests.length, 1);
@@ -3278,11 +3283,9 @@ test('keeps send and stop actions named and usable in a compact composer', async
   chatResponse = pending.promise;
   await enterText(composer(), question);
   const send = findButton('assistant.send');
-  assert.equal(send.textContent, '');
   assert.equal(send.getAttribute('aria-label'), 'assistant.send');
   await act(async () => send.click());
   const stop = findButton('assistant.stop');
-  assert.equal(stop.textContent, '');
   assert.equal(stop.getAttribute('aria-label'), 'assistant.stop');
   await act(async () => stop.click());
   assert.equal(chatRequests[0].signal?.aborted, true);
@@ -3294,7 +3297,10 @@ test('keeps send and stop actions named and usable in a compact composer', async
     });
     window.dispatchEvent(new dom.window.Event('resize'));
   });
-  assert.equal(findButton('assistant.send').textContent, 'assistant.send');
+  assert.equal(
+    findButton('assistant.send').getAttribute('aria-label'),
+    'assistant.send'
+  );
 });
 
 test('keeps the same open conversation when the header action slot is replaced', async (t) => {

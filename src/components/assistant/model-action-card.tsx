@@ -349,17 +349,19 @@ export default function ModelActionCard({
       footer={
         status !== 'removed' && (
           <>
-            <AssistantLink to={MODEL_DETAIL_PATH + '?id=' + action.model_id}>
-              {t('details')}
-            </AssistantLink>
+            <span style={{ marginInlineEnd: 'auto' }}>
+              <AssistantLink to={MODEL_DETAIL_PATH + '?id=' + action.model_id}>
+                {t('details')}
+              </AssistantLink>
+            </span>
             {status === 'deleting' && (
-              <Button size="large" onClick={observation.refresh}>
+              <Button size="middle" onClick={observation.refresh}>
                 {t('refreshOutcome')}
               </Button>
             )}
             {canDeploy && !superseded && pendingRestart && (
               <Button
-                size="large"
+                size="middle"
                 type="primary"
                 loading={retrying}
                 onClick={retryRestart}
@@ -370,7 +372,7 @@ export default function ModelActionCard({
             {canDeploy && pending && (
               <>
                 <Button
-                  size="large"
+                  size="middle"
                   disabled={saving}
                   onClick={() => {
                     if (submitted.current) return;
@@ -383,7 +385,7 @@ export default function ModelActionCard({
                 </Button>
                 {(canEdit || onAdjust) && (
                   <Button
-                    size="large"
+                    size="middle"
                     disabled={saving || (!canEdit && !canConfirm)}
                     onClick={() => {
                       if (submitted.current) return;
@@ -399,9 +401,9 @@ export default function ModelActionCard({
                   </Button>
                 )}
                 <Button
+                  size="middle"
                   type={restartOption ? 'default' : 'primary'}
                   danger={operation === 'delete_model'}
-                  size="large"
                   loading={status === 'working'}
                   disabled={!editor.ready || status === 'workingRestart'}
                   onClick={() => confirm()}
@@ -420,8 +422,8 @@ export default function ModelActionCard({
                 </Button>
                 {restartOption && (
                   <Button
+                    size="middle"
                     type="primary"
-                    size="large"
                     loading={status === 'workingRestart'}
                     disabled={!editor.ready || status === 'working'}
                     onClick={() => confirm(true)}

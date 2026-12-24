@@ -22,8 +22,6 @@ export const allRegionOSImageListAtom = atom<OSImageOption[]>([]);
 
 export const allRegionInstanceTypeListAtom = atom<InstanceTypeOption[]>([]);
 
-export const fromClusterCreationAtom = atom(false);
-
 /**
  * for temporary cluster session storage during creation/editing
  */

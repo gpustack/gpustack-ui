@@ -3,7 +3,7 @@ export default {
   'clusters.table.provider': 'プロバイダー',
   'clusters.table.deployments': 'デプロイ',
   'clusters.button.add': 'クラスターを追加',
-  'clusters.button.addCredential': 'クラウド認証情報を追加',
+  'clusters.button.addCredential': '認証情報を追加',
   'clusters.button.editCredential': 'クラウド認証情報を編集',
   'clusters.filterBy.cluster': 'クラスターで絞り込み',
   'clusters.add.cluster': '{cluster} クラスターを追加',
@@ -13,6 +13,7 @@ export default {
   'clusters.button.addNodePool': 'Worker プールを追加',
   'clusters.button.add.credential': '{provider} の認証情報を追加',
   'clusters.credential.title': 'クラウド認証情報',
+  'clusters.credential.filter.allProviders': 'すべてのプロバイダー',
   'clusters.credential.signinToCreate':
     '{name} をまだお持ちでない場合は、<a href="{link}" target="_blank">ログインまたは新規登録</a>して作成してください。',
   'clusters.credential.token': 'アクセス Token',

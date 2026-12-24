@@ -3,7 +3,7 @@ export default {
   'clusters.table.provider': 'Провайдер',
   'clusters.table.deployments': 'Развертывания',
   'clusters.button.add': 'Добавить кластер',
-  'clusters.button.addCredential': 'Добавить облачный аккаунт',
+  'clusters.button.addCredential': 'Добавить аккаунт',
   'clusters.button.editCredential': 'Редактировать облачный аккаунт',
   'clusters.filterBy.cluster': 'Фильтровать по кластеру',
   'clusters.add.cluster': 'Добавить кластер {cluster}',
@@ -13,6 +13,7 @@ export default {
   'clusters.button.addNodePool': 'Добавить пул Worker',
   'clusters.button.add.credential': 'Добавить аккаунт {provider}',
   'clusters.credential.title': 'Учетные данные',
+  'clusters.credential.filter.allProviders': 'Все провайдеры',
   'clusters.credential.signinToCreate':
     '{name}: <a href="{link}" target="_blank">войдите или зарегистрируйтесь</a>, чтобы создать.',
   'clusters.credential.token': 'Token доступа',

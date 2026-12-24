@@ -3,7 +3,7 @@ export default {
   'clusters.table.provider': 'Provider',
   'clusters.table.deployments': 'Deployments',
   'clusters.button.add': 'Add Cluster',
-  'clusters.button.addCredential': 'Add Cloud Credential',
+  'clusters.button.addCredential': 'Add Credential',
   'clusters.button.editCredential': 'Edit Cloud Credential',
   'clusters.filterBy.cluster': 'Filter by cluster',
   'clusters.add.cluster': 'Add {cluster} Cluster',
@@ -13,6 +13,7 @@ export default {
   'clusters.button.addNodePool': 'Add Worker Pool',
   'clusters.button.add.credential': 'Add {provider} Credential',
   'clusters.credential.title': 'Cloud Credential',
+  'clusters.credential.filter.allProviders': 'All providers',
   'clusters.credential.signinToCreate':
     'No {name} yet? <a href="{link}" target="_blank">Sign in or sign up</a> to create one.',
   'clusters.credential.token': 'Access Token',

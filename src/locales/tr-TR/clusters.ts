@@ -3,7 +3,7 @@ export default {
   'clusters.table.provider': 'Sağlayıcı',
   'clusters.table.deployments': 'Dağıtımlar',
   'clusters.button.add': 'Küme Ekle',
-  'clusters.button.addCredential': 'Bulut Kimlik Bilgisi Ekle',
+  'clusters.button.addCredential': 'Kimlik Bilgisi Ekle',
   'clusters.button.editCredential': 'Bulut Kimlik Bilgisini Düzenle',
   'clusters.filterBy.cluster': 'Kümeye göre filtrele',
   'clusters.add.cluster': '{cluster} Kümesi Ekle',
@@ -13,6 +13,7 @@ export default {
   'clusters.button.addNodePool': 'İşçi Havuzu Ekle',
   'clusters.button.add.credential': '{provider} Kimlik Bilgisi Ekle',
   'clusters.credential.title': 'Bulut Kimlik Bilgisi',
+  'clusters.credential.filter.allProviders': 'Tüm sağlayıcılar',
   'clusters.credential.signinToCreate':
     'Henüz {name} yok mu? Oluşturmak için <a href="{link}" target="_blank">giriş yapın veya kaydolun</a>.',
   'clusters.credential.token': 'Erişim Anahtarı',

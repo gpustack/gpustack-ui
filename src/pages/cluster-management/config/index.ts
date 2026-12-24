@@ -2,7 +2,6 @@ import { StatusMaps } from '@/config';
 import { GPUSTACK_API_BASE_URL } from '@/config/settings';
 import { StatusType } from '@/config/types';
 import { GPUsConfigs } from '@/pages/resources/config/gpu-driver';
-import { icons } from '@gpustack/core-ui';
 import { NODE_LAYER_NAME } from './types';
 
 export const ClusterStatusValueMap = {
@@ -223,22 +222,6 @@ export const vendorIconMap = {
   debian: 'icon-debian',
   fedora: 'icon-fedora'
 };
-
-export const credentialActionList = [
-  {
-    key: 'edit',
-    label: 'common.button.edit',
-    icon: icons.EditOutlined
-  },
-  {
-    key: 'delete',
-    props: {
-      danger: true
-    },
-    label: 'common.button.delete',
-    icon: icons.DeleteOutlined
-  }
-];
 
 export const CloudOptionItems = [
   {

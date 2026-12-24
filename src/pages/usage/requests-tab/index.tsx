@@ -12,6 +12,7 @@
  * debounce window.
  */
 import { PaginationKey } from '@/config/settings';
+import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import {
   Cell,
   EntityText,
@@ -115,11 +116,14 @@ const toRows = (items: UsageRequestItem[] | undefined, page: number): Row[] =>
 
 const RequestsTab: React.FC = () => {
   const intl = useIntl();
+  const { pagination, setPagination } = usePaginationStatus(
+    PaginationKey.MyRequests
+  );
   const [params, setParams] = useState<RequestsParams>(() => ({
     dateRange: defaultDateRange(),
     tagValue: '',
     page: 1,
-    perPage: DEFAULT_PER_PAGE
+    perPage: pagination.perPage || DEFAULT_PER_PAGE
   }));
   // Latest params, so the stable debounced handlers read current values.
   const paramsRef = useRef(params);
@@ -483,8 +487,14 @@ const RequestsTab: React.FC = () => {
     exportWithPreflight(toFilters(paramsRef.current));
   };
 
-  const handlePageChange = (page: number, pageSize: number) =>
-    fetchRequests({ page, perPage: pageSize });
+  const handlePageChange = (page: number, pageSize: number) => {
+    const resolvedSize = pageSize || DEFAULT_PER_PAGE;
+    const resolvedPage = resolvedSize !== paramsRef.current.perPage ? 1 : page;
+    if (resolvedSize !== paramsRef.current.perPage) {
+      setPagination({ perPage: resolvedSize });
+    }
+    fetchRequests({ page: resolvedPage, perPage: resolvedSize });
+  };
 
   const rows = useMemo(
     () => toRows(data?.items, params.page),

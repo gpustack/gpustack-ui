@@ -119,11 +119,26 @@ mock.module('@umijs/max', {
   }
 });
 const local = (path: string) => new URL(path, import.meta.url).href;
+const paginationStore: Record<string, { perPage?: number }> = {};
 mock.module(local('../../../../../atoms/user.ts'), {
   namedExports: { getCurrentOrg: empty }
 });
 mock.module(local('../../../../../config/settings.ts'), {
-  namedExports: { PaginationKey: {}, TABLE_SORT_DIRECTIONS: [] }
+  namedExports: {
+    PaginationKey: { Recipes: 'Recipes' },
+    TABLE_SORT_DIRECTIONS: []
+  }
+});
+mock.module(local('../../../../../hooks/use-pagination-status.ts'), {
+  namedExports: {
+    usePaginationStatus: (key: string) => ({
+      pagination: paginationStore[key] || {},
+      setPagination: (val: { perPage: number }) => {
+        if (!key) return;
+        paginationStore[key] = { ...paginationStore[key], ...val };
+      }
+    })
+  }
 });
 mock.module(local('../../../../../utils/download-stream.ts'), {
   namedExports: {
@@ -359,5 +374,28 @@ test('recipe search keeps the active sort and reports only current list failures
   } finally {
     await unmount();
     mock.timers.reset();
+    delete paginationStore.Recipes;
+  }
+});
+
+test('recipe list persists pageSize across unmount and remount', async () => {
+  delete paginationStore.Recipes;
+  const unmountFirst = await mount();
+  try {
+    assert.equal(table.pagination.pageSize, 20);
+    await act(async () => table.pagination.onChange(1, 50));
+    assert.equal(paginationStore.Recipes?.perPage, 50);
+  } finally {
+    await unmountFirst();
+  }
+
+  const unmountSecond = await mount();
+  try {
+    assert.equal(table.pagination.pageSize, 50);
+    assert.equal(table.pagination.hideOnSinglePage, false);
+    assert.equal(requests.at(-1).perPage, 50);
+  } finally {
+    await unmountSecond();
+    delete paginationStore.Recipes;
   }
 });

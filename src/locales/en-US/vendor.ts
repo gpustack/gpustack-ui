@@ -7,5 +7,6 @@ export default {
   'vendor.metax': 'MetaX',
   'vendor.cambricon': 'Cambricon',
   'vendor.thead': 'T-Head PPU',
-  'vendor.intel': 'Intel'
+  'vendor.intel': 'Intel',
+  'vendor.denglin': 'Denglin'
 };

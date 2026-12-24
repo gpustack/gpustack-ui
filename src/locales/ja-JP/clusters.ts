@@ -177,6 +177,8 @@ export default {
     'T-Head PPU は、デバイスの割り当てに Container Device Interface（CDI）を使用します。CDI の生成には <span class="bold-text">/var/run/cdi</span> ディレクトリが利用可能である必要があります。',
   'clusters.addworker.intelNotes':
     'Intel GPU は、デバイスの割り当てに Docker Container Device Interface（CDI）を使用します。Docker で CDI を有効にし、CDI の生成に <span class="bold-text">/var/run/cdi</span> ディレクトリが利用可能であることを確認してください。CDI ポリシーはワーカー全体に適用されるため、複数ベンダー混在ホスト（例：Intel + NVIDIA）では他ベンダーの CDI 仕様も生成してください（例：<span class="bold-text">nvidia-ctk</span>）。',
+  'clusters.addworker.denglinNotes':
+    'Denglin GPU には <span class="bold-text">dlrt</span> コンテナランタイムが必要です。ワーカーを追加する前に Docker に登録してください。DLRT は DLML とデバイスノードをワーカーコンテナに注入します。',
   'clusters.addworker.nvidiaNotes':
     'GPUStack の内蔵推論バックエンドには <span class="bold-text">CUDA 12.8+</span> が必要です。NVIDIA ドライバーのバージョンが <span class="bold-text">570</span> 以降であることを確認してください。',
   'clusters.volume.title': 'ボリュームマウント',

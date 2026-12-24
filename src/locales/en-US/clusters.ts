@@ -175,6 +175,8 @@ export default {
     'T-Head PPU uses the Container Device Interface (CDI) for device injection and requires the <span class="bold-text">/var/run/cdi</span> directory to be available for CDI generation.',
   'clusters.addworker.intelNotes':
     'Intel GPU uses Docker Container Device Interface (CDI) for device injection. Ensure CDI is enabled in Docker and the <span class="bold-text">/var/run/cdi</span> directory is available for CDI generation. Because CDI policy is worker-scoped, on mixed-vendor hosts (for example Intel + NVIDIA) ensure CDI specs are also generated for the other vendor (such as via <span class="bold-text">nvidia-ctk</span>).',
+  'clusters.addworker.denglinNotes':
+    'Denglin GPU requires the <span class="bold-text">dlrt</span> container runtime. Register it with Docker before adding the worker; DLRT injects DLML and device nodes into the worker container.',
   'clusters.addworker.nvidiaNotes':
     'The built-in inference backends in GPUStack require <span class="bold-text">CUDA 12.8+</span>. Please ensure your NVIDIA driver version is <span class="bold-text">570</span> or newer.',
   'clusters.volume.title': 'Volume Mounts',

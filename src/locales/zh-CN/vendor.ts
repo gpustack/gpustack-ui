@@ -7,5 +7,6 @@ export default {
   'vendor.metax': '沐曦',
   'vendor.cambricon': '寒武纪',
   'vendor.thead': '平头哥 PPU',
-  'vendor.intel': 'Intel'
+  'vendor.intel': 'Intel',
+  'vendor.denglin': '登临'
 };

@@ -176,6 +176,8 @@ export default {
     'T-Head PPU, cihaz enjeksiyonu için Container Device Interface (CDI) kullanır ve CDI oluşturma için <span class="bold-text">/var/run/cdi</span> dizininin kullanılabilir olmasını gerektirir.',
   'clusters.addworker.intelNotes':
     'Intel GPU, cihaz enjeksiyonu için Docker Container Device Interface (CDI) kullanır. Docker üzerinde CDI desteğinin etkin olduğundan ve CDI oluşturma için <span class="bold-text">/var/run/cdi</span> dizininin kullanılabilir olduğundan emin olun. CDI politikası çalışan (worker) düzeyinde uygulandığından, karma üreticili ana makinelerde (örneğin Intel + NVIDIA) diğer üretici için de CDI belirtimlerinin oluşturulduğundan emin olun (ör. <span class="bold-text">nvidia-ctk</span> ile).',
+  'clusters.addworker.denglinNotes':
+    'Denglin GPU, <span class="bold-text">dlrt</span> konteyner çalışma zamanını gerektirir. Çalışanı eklemeden önce Docker içinde kaydedin; DLRT, çalışan kapsayıcısına DLML ve aygıt düğümlerini enjekte eder.',
   'clusters.addworker.nvidiaNotes':
     'GPUStack\'teki yerleşik çıkarım altyapıları <span class="bold-text">CUDA 12.8+</span> gerektirir. Lütfen NVIDIA sürücü sürümünüzün <span class="bold-text">570</span> veya daha yeni olduğundan emin olun.',
   'clusters.volume.title': 'Birim Bağlamaları',

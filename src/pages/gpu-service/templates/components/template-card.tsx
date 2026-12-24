@@ -1,5 +1,6 @@
 import ascendLogo from '@/assets/logo/ascend.png';
 import CambriconPNG from '@/assets/logo/cambricon.png';
+import denglinLogo from '@/assets/logo/denglin.png';
 import hyponPNG from '@/assets/logo/hygon.png';
 import iluvatarWEBP from '@/assets/logo/Iluvatar.png';
 import intelLogo from '@/assets/logo/intel.png';
@@ -220,6 +221,8 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
         return <LogoImg src={CambriconPNG} height={22} />;
       case manfacturerValueMap.INTEL:
         return <LogoImg src={intelLogo} height={22} />;
+      case manfacturerValueMap.DENGLIN:
+        return <LogoImg src={denglinLogo} height={22} />;
       case manfacturerValueMap.THEAD:
         return (
           <LogoImg

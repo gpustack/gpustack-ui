@@ -10,7 +10,8 @@ export const GPUDriverMap = {
   CAMBRICON: 'neuware',
   METAX: 'maca',
   THEAD: 'hggc',
-  INTEL: 'oneapi'
+  INTEL: 'oneapi',
+  DENGLIN: 'dl'
 };
 
 export const ManufacturerMap = {
@@ -23,7 +24,8 @@ export const ManufacturerMap = {
   [GPUDriverMap.CAMBRICON]: 'vendor.cambricon',
   [GPUDriverMap.METAX]: 'vendor.metax',
   [GPUDriverMap.THEAD]: 'vendor.thead',
-  [GPUDriverMap.INTEL]: 'vendor.intel'
+  [GPUDriverMap.INTEL]: 'vendor.intel',
+  [GPUDriverMap.DENGLIN]: 'vendor.denglin'
 };
 
 export const manfacturerValueMap = {
@@ -36,7 +38,8 @@ export const manfacturerValueMap = {
   CAMBRICON: 'cambricon',
   METAX: 'metax',
   THEAD: 'thead',
-  INTEL: 'intel'
+  INTEL: 'intel',
+  DENGLIN: 'denglin'
 };
 
 // A GPU device reports its manufacturer in `status.gpu_devices[].vendor` using
@@ -53,7 +56,8 @@ export const VendorDriverKeyMap: Record<string, string> = {
   [manfacturerValueMap.CAMBRICON]: GPUDriverMap.CAMBRICON,
   [manfacturerValueMap.METAX]: GPUDriverMap.METAX,
   [manfacturerValueMap.THEAD]: GPUDriverMap.THEAD,
-  [manfacturerValueMap.INTEL]: GPUDriverMap.INTEL
+  [manfacturerValueMap.INTEL]: GPUDriverMap.INTEL,
+  [manfacturerValueMap.DENGLIN]: GPUDriverMap.DENGLIN
 };
 
 export const getDriverKeysByVendors = (vendors: (string | undefined)[]) => {
@@ -190,10 +194,21 @@ export const GPUsConfigs: Record<
       label: 'vendor.intel',
       locale: true
     }
+  },
+  [GPUDriverMap.DENGLIN]: {
+    label: 'Denglin',
+    value: GPUDriverMap.DENGLIN,
+    runtime: 'dlrt',
+    driver: 'dlsmi',
+    gpuVendor: 'denglin',
+    locales: {
+      label: 'vendor.denglin',
+      locale: true
+    }
   }
 };
 
-// Generate the Docker environment command: available for NVIDIA, AMD, Ascend, Moore Threads
+// Generate a Docker environment check for a host driver and OCI runtime.
 const generateNvidiaDockerEnvCommand = (config: {
   label: string;
   value: string;
@@ -269,6 +284,9 @@ export const dockerEnvCommandMap = {
   ),
   [GPUDriverMap.INTEL]: generateIntelDockerEnvCommand(
     GPUsConfigs[GPUDriverMap.INTEL]
+  ),
+  [GPUDriverMap.DENGLIN]: generateNvidiaDockerEnvCommand(
+    GPUsConfigs[GPUDriverMap.DENGLIN]
   )
 };
 
@@ -513,7 +531,8 @@ export const registerAddWokerCommandMap = {
   [GPUDriverMap.METAX]: registerMetaXWorker,
   [GPUDriverMap.MOORE_THREADS]: registerWorker,
   [GPUDriverMap.THEAD]: registerTHeadWorker,
-  [GPUDriverMap.INTEL]: registerIntelWorker
+  [GPUDriverMap.INTEL]: registerIntelWorker,
+  [GPUDriverMap.DENGLIN]: registerWorker
 };
 
 export const AddWorkerDockerNotes: Record<string, string[]> = {
@@ -532,5 +551,6 @@ export const AddWorkerDockerNotes: Record<string, string[]> = {
   [GPUDriverMap.CAMBRICON]: ['clusters.addworker.cambriconNotes'],
   [GPUDriverMap.METAX]: ['clusters.addworker.metaxNotes'],
   [GPUDriverMap.THEAD]: ['clusters.addworker.theadNotes-02'],
-  [GPUDriverMap.INTEL]: ['clusters.addworker.intelNotes']
+  [GPUDriverMap.INTEL]: ['clusters.addworker.intelNotes'],
+  [GPUDriverMap.DENGLIN]: ['clusters.addworker.denglinNotes']
 };

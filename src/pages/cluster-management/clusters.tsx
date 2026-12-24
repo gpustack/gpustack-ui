@@ -43,13 +43,14 @@ import {
   DockerStepsFromCluster,
   K8sStepsFromCluter
 } from './components/add-worker/config';
+import CredentialsDrawer from './components/credentials-drawer';
 import PoolRows from './components/pool-rows';
 import RightActions from './components/right-actions';
 import TopologyDrawer from './components/topology';
 import { isCloudProvider, ProviderType, ProviderValueMap } from './config';
 import {
   ClusterListItem,
-  CredentialListItem,
+  CredentialOption,
   ClusterFormData as FormData,
   ClusterListItem as ListItem,
   NodePoolFormData
@@ -57,6 +58,7 @@ import {
 import useAddWorker from './hooks/use-add-worker';
 import useClusterColumns from './hooks/use-cluster-columns';
 import useCreateCluster from './hooks/use-create-cluster';
+import { toCredentialOption } from './utils/credentials';
 
 const Clusters: React.FC = () => {
   const {
@@ -131,9 +133,7 @@ const Clusters: React.FC = () => {
     provider: null
   });
 
-  const [credentialList, setCredentialList] = useState<
-    Global.BaseOption<number>[]
-  >([]);
+  const [credentialList, setCredentialList] = useState<CredentialOption[]>([]);
 
   const [addPoolStatus, setAddPoolStatus] = useState<{
     open: boolean;
@@ -208,12 +208,7 @@ const Clusters: React.FC = () => {
   // So load them when a cloud row opens the drawer, not on mount.
   const fetchCredentialList = async () => {
     const data = await queryCredentialList({ page: -1 });
-    setCredentialList(
-      data?.items?.map((item: CredentialListItem) => ({
-        label: item.name,
-        value: item.id
-      })) || []
-    );
+    setCredentialList((data?.items || []).map(toCredentialOption));
   };
 
   const handleEditCluster = (row: ListItem) => {
@@ -236,6 +231,7 @@ const Clusters: React.FC = () => {
     id: number;
     name?: string;
   } | null>(null);
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   // `?topology=<id>` is the deployment form's "go fill it in" link (§8.8): a
@@ -419,6 +415,7 @@ const Clusters: React.FC = () => {
     openAddModal.open ||
     addPoolStatus.open ||
     clusterModalStatus.open ||
+    credentialsOpen ||
     !!topologyCluster;
 
   const silentRefresh = useMemoizedFn(() => {
@@ -455,6 +452,7 @@ const Clusters: React.FC = () => {
               clusters={dataSource.dataList}
               handleDeleteByBatch={handleDeleteBatch}
               handleClickPrimary={handleClickDropdown}
+              handleOpenCredentials={() => setCredentialsOpen(true)}
               rowSelection={rowSelection}
               MonitorButton={ActionButton()}
             ></RightActions>
@@ -560,6 +558,10 @@ const Clusters: React.FC = () => {
         clusterName={topologyCluster?.name}
         onClose={() => setTopologyCluster(null)}
       ></TopologyDrawer>
+      <CredentialsDrawer
+        open={credentialsOpen}
+        onClose={() => setCredentialsOpen(false)}
+      />
       {AddWorkerModal}
       {AccessDrawer && <AccessDrawer />}
     </>

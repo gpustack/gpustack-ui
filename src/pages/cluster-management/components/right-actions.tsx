@@ -1,5 +1,6 @@
 import { getGPUStackPlugin } from '@/plugins';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { IconFont } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, Space } from 'antd';
 import React from 'react';
@@ -9,6 +10,7 @@ export interface RightActionsProps {
   clusters: Pick<ClusterListItem, 'id' | 'is_default'>[];
   handleDeleteByBatch: () => void;
   handleClickPrimary?: () => void;
+  handleOpenCredentials?: () => void;
   MonitorButton?: React.ReactNode;
   rowSelection: {
     selectedRowKeys: React.Key[];
@@ -19,6 +21,7 @@ const RightActions: React.FC<RightActionsProps> = ({
   clusters,
   handleDeleteByBatch,
   handleClickPrimary,
+  handleOpenCredentials,
   rowSelection,
   MonitorButton
 }) => {
@@ -31,6 +34,14 @@ const RightActions: React.FC<RightActionsProps> = ({
       {ListActions ? <ListActions clusters={clusters} /> : null}
       {MonitorButton}
       {BeforeAddActions ? <BeforeAddActions clusters={clusters} /> : null}
+      {handleOpenCredentials && (
+        <Button
+          icon={<IconFont type="icon-credential-outline" />}
+          onClick={handleOpenCredentials}
+        >
+          {intl.formatMessage({ id: 'menu.resources.credentials' })}
+        </Button>
+      )}
       <Button
         icon={<PlusOutlined />}
         type="primary"

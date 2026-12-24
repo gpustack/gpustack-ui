@@ -3,7 +3,7 @@ export default {
   'clusters.table.provider': '提供商',
   'clusters.table.deployments': '部署',
   'clusters.button.add': '添加集群',
-  'clusters.button.addCredential': '添加云凭证',
+  'clusters.button.addCredential': '添加凭证',
   'clusters.button.editCredential': '编辑云凭证',
   'clusters.filterBy.cluster': '按集群过滤',
   'clusters.add.cluster': '添加 {cluster} 集群',
@@ -13,6 +13,7 @@ export default {
   'clusters.button.addNodePool': '添加节点池',
   'clusters.button.add.credential': '添加 {provider} 凭证',
   'clusters.credential.title': '云凭证',
+  'clusters.credential.filter.allProviders': '全部厂商',
   'clusters.credential.signinToCreate':
     '还没有{name}？<a href="{link}" target="_blank">登录或注册</a>后创建。',
   'clusters.credential.token': '访问令牌',

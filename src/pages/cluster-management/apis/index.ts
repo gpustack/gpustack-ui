@@ -122,18 +122,26 @@ export async function queryCloudOSImages(params: CloudQueryParams) {
 
 // ===================== Credentials =====================
 
-export async function queryCredentialList(params: Global.SearchParams) {
+export async function queryCredentialList(
+  params: Global.SearchParams,
+  options?: {
+    signal?: AbortSignal;
+    token?: any;
+  }
+) {
   return request<Global.PageResponse<CredentialListItem>>(
     `${CREDENTIALS_API}`,
     {
       method: 'GET',
-      params
+      params,
+      signal: options?.signal,
+      cancelToken: options?.token
     }
   );
 }
 
 export async function createCredential(params: { data: CredentialFormData }) {
-  return request(`${CREDENTIALS_API}`, {
+  return request<CredentialListItem>(`${CREDENTIALS_API}`, {
     method: 'POST',
     data: params.data
   });
@@ -143,7 +151,7 @@ export async function updateCredential(params: {
   id: number;
   data: CredentialFormData;
 }) {
-  return request(`${CREDENTIALS_API}/${params.id}`, {
+  return request<CredentialListItem>(`${CREDENTIALS_API}/${params.id}`, {
     method: 'PUT',
     data: params.data
   });

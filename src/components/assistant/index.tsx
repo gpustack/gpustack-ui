@@ -1,12 +1,8 @@
 // Compose the drawer and standalone workspace. Keep turn state in useConversation
 // and message rendering in ConversationMessages.
 
-import {
-  CloseOutlined,
-  ExportOutlined,
-  PlusOutlined,
-  SettingOutlined
-} from '@ant-design/icons';
+import { CloseOutlined, ExportOutlined, PlusOutlined } from '@ant-design/icons';
+import { IconFont } from '@gpustack/core-ui';
 import { preloadYamlEditor } from '@gpustack/core-ui/yaml-editor';
 import { useAccess, useIntl, useLocation, useNavigate } from '@umijs/max';
 import { Button, Flex, Spin, Tooltip } from 'antd';
@@ -45,6 +41,23 @@ import { useConversation } from './use-conversation';
 const ViewLogsModal = lazy(
   () => import('@/pages/llmodels/components/view-logs-modal')
 );
+
+const computeAssistantLayout = (
+  width: number,
+  panelWidth: number,
+  standalone: boolean
+) => {
+  // Reserve the expanded console sidebar, page gutters and a comfortable main content area.
+  const maxPanelWidth = Math.min(600, width - 220 - 48 - 680);
+  const canPin = maxPanelWidth >= 360;
+  const dockWidth = Math.min(panelWidth, maxPanelWidth);
+  const drawerWidth = standalone
+    ? width
+    : canPin
+      ? dockWidth
+      : Math.min(720, width);
+  return { maxPanelWidth, canPin, dockWidth, drawerWidth };
+};
 
 export default function Assistant({
   actionContainer,
@@ -116,19 +129,12 @@ function AssistantWorkspace({
   const [viewport, setViewport] = useState(() =>
     typeof window === 'undefined' ? 0 : window.innerWidth
   );
-  const [panelWidth, setPanelWidth] = useState(600);
+  const [panelWidth, setPanelWidth] = useState(460);
   const [otherDrawerOpen, setOtherDrawerOpen] = useState(false);
   const visibleOpen = open && !otherDrawerOpen;
-  // Reserve the expanded console sidebar, page gutters and room for the topbar.
-  const maxPanelWidth = Math.min(900, viewport - 220 - 48 - 520);
-  const canPin = maxPanelWidth >= 360;
+  const { maxPanelWidth, canPin, dockWidth, drawerWidth } =
+    computeAssistantLayout(viewport, panelWidth, standalone);
   const docked = !standalone && visibleOpen && canPin;
-  const dockWidth = Math.min(panelWidth, maxPanelWidth);
-  const drawerWidth = standalone
-    ? viewport
-    : docked
-      ? dockWidth
-      : Math.min(720, viewport);
 
   const {
     draft,
@@ -150,7 +156,16 @@ function AssistantWorkspace({
   });
   const { openRequest, editor } = draft;
   const { inputRef } = editor;
-  const { entries } = messages;
+  const { entries, error } = messages;
+  const canReset =
+    !transferring &&
+    (entries.length > 0 ||
+      !!error ||
+      !!editor.snapshot.input.trim() ||
+      !!editor.snapshot.mentions.length ||
+      !!editor.snapshot.references.length ||
+      !!editor.snapshot.images.length ||
+      (editor.hasContext && !!editor.context.excerpt));
 
   const loadModels = async () => {
     modelRequest.current?.abort();
@@ -197,10 +212,25 @@ function AssistantWorkspace({
 
   useEffect(() => () => modelRequest.current?.abort(), []);
   useEffect(() => {
-    const onResize = () => setViewport(window.innerWidth);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    if (!open && !standalone) return;
+    const syncViewport = () => {
+      const next = window.innerWidth;
+      setViewport((previous) => {
+        if (previous === next) return previous;
+        const before = computeAssistantLayout(previous, panelWidth, standalone);
+        const after = computeAssistantLayout(next, panelWidth, standalone);
+        return before.maxPanelWidth === after.maxPanelWidth &&
+          before.canPin === after.canPin &&
+          before.dockWidth === after.dockWidth &&
+          before.drawerWidth === after.drawerWidth
+          ? previous
+          : next;
+      });
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, [open, panelWidth, standalone]);
   useLayoutEffect(() => {
     if (standalone || !open) return;
     const update = () => {
@@ -324,7 +354,7 @@ function AssistantWorkspace({
           title={
             <Flex justify="space-between" align="center" gap="small">
               <span style={{ whiteSpace: 'nowrap' }}>{t('title')}</span>
-              <Flex gap="small" align="center">
+              <Flex gap={6} align="center" style={{ marginInlineEnd: -5 }}>
                 <Tooltip title={t('newConversation')}>
                   <Button
                     size="small"
@@ -332,7 +362,7 @@ function AssistantWorkspace({
                     className={styles.drawerAction}
                     icon={<PlusOutlined />}
                     aria-label={t('newConversation')}
-                    disabled={transferring}
+                    disabled={!canReset}
                     onClick={reset}
                   />
                 </Tooltip>
@@ -341,7 +371,12 @@ function AssistantWorkspace({
                     size="small"
                     type="text"
                     className={styles.drawerAction}
-                    icon={<SettingOutlined />}
+                    icon={
+                      <IconFont
+                        type="icon-ai-settings"
+                        style={{ fontSize: 16 }}
+                      />
+                    }
                     aria-label={t('settings.title')}
                     onClick={() => setSettingsOpen(true)}
                   />
@@ -359,6 +394,7 @@ function AssistantWorkspace({
                         onClick={() => handlePopOut(handleClose)}
                       />
                     </Tooltip>
+                    <span className={styles.headerDivider} aria-hidden="true" />
                     <Tooltip title={t('close')}>
                       <Button
                         size="small"

@@ -12,15 +12,24 @@
 
   .tool-bar {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    height: 40px;
+    gap: 8px;
+    min-height: 40px;
     width: 100%;
 
     .actions {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
+      min-width: 0;
+    }
+
+    .actions-right {
+      margin-inline-start: auto;
+      flex-shrink: 0;
     }
   }
 
@@ -88,6 +97,7 @@
 
     .message-input-card {
       width: 100%;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -95,7 +105,6 @@
       border-radius: var(--border-radius-container);
       border: 1px solid var(--ant-color-border);
       background-color: var(--ant-color-bg-container);
-      box-shadow: var(--ant-box-shadow-tertiary);
       transition:
         border-color var(--ant-motion-duration-mid)
           var(--ant-motion-ease-in-out),
@@ -128,10 +137,11 @@
     }
 
     .tool-bar {
-      height: 32px;
+      min-height: 32px;
+      height: auto;
 
       .actions {
-        gap: 8px;
+        gap: 6px;
       }
     }
   }
@@ -141,12 +151,6 @@ html[data-theme='realDark'] {
   .messageInput.messageInput-card {
     .message-input-card {
       background-color: var(--ant-color-fill-quaternary);
-      box-shadow: none;
-
-      &.message-input-card-focused {
-        box-shadow: 0 0 0 var(--ant-control-outline-width)
-          var(--ant-control-outline);
-      }
     }
   }
 }

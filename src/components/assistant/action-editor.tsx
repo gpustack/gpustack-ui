@@ -342,12 +342,12 @@ export function ActionConfiguration({
           ) : null}
           <Flex wrap gap="small" justify="end">
             {!editor.noDraft && (
-              <Button size="large" onClick={editor.reset}>
+              <Button size="middle" onClick={editor.reset}>
                 {t('resetEdited')}
               </Button>
             )}
             <Button
-              size="large"
+              size="middle"
               type="primary"
               loading={editor.checking}
               disabled={!editor.canCheck && !editor.checking}

@@ -175,6 +175,8 @@ export default {
     'T-Head PPU использует Container Device Interface (CDI) для подключения устройств; для генерации CDI должен быть доступен каталог <span class="bold-text">/var/run/cdi</span>.',
   'clusters.addworker.intelNotes':
     'Intel GPU использует Docker Container Device Interface (CDI) для подключения устройств. Убедитесь, что CDI включён в Docker и каталог <span class="bold-text">/var/run/cdi</span> доступен для генерации CDI. Поскольку политика CDI применяется ко всему воркеру, на хостах со смешанными GPU (например, Intel + NVIDIA) также сгенерируйте CDI-спецификации для другого производителя (например, с помощью <span class="bold-text">nvidia-ctk</span>).',
+  'clusters.addworker.denglinNotes':
+    'Для Denglin GPU требуется контейнерная среда выполнения <span class="bold-text">dlrt</span>. Зарегистрируйте её в Docker перед добавлением воркера; DLRT внедряет DLML и узлы устройств в контейнер воркера.',
   'clusters.addworker.nvidiaNotes':
     'Встроенные бэкенды инференса GPUStack требуют <span class="bold-text">CUDA 12.8+</span>. Убедитесь, что версия драйвера NVIDIA — <span class="bold-text">570</span> или новее.',
   'clusters.volume.title': 'Монтирование томов',

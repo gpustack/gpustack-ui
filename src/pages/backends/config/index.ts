@@ -324,6 +324,12 @@ export const frameworks = [
     tipLocale: true
   },
   {
+    label: 'DL',
+    value: GPUDriverMap.DENGLIN,
+    tips: ManufacturerMap[GPUDriverMap.DENGLIN],
+    tipLocale: true
+  },
+  {
     label: 'CPU',
     value: 'cpu'
   }

@@ -46,6 +46,7 @@ export const manufactureColorMap: Record<string, string> = {
   cambricon: 'gold',
   thead: 'red',
   intel: 'lime',
+  denglin: 'blue',
   cpu: 'blue'
 };
 

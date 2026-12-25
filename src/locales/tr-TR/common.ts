@@ -60,6 +60,7 @@ export default {
   'common.table.rowNumber': 'No.',
   'common.table.columnSettings': 'Sütun Ayarları',
   'common.table.resizeColumn': 'Sütun genişliğini ayarla',
+  'common.table.total': 'Toplam {total}',
   'common.table.creator': 'Oluşturan',
   'common.table.createTime': 'Oluşturulma',
   'common.table.updateTime': 'Güncellenme',
@@ -368,5 +369,6 @@ export default {
   'common.source.sync.hint.dirty':
     "Önce kaydedin — Kaydet, yeni URL'yi yazar ve onu çeker. Şimdi Güncelle yalnızca zaten kayıtlı olan URL'yi yeniden çeker.",
   'common.source.load.failed':
-    'Kayıtlı yapılandırma okunamadı, bu nedenle burada kaydedilecek bir şey yok. Yeniden denemek için kapatıp tekrar açın.'
+    'Kayıtlı yapılandırma okunamadı, bu nedenle burada kaydedilecek bir şey yok. Yeniden denemek için kapatıp tekrar açın.',
+  'common.menu.search.placeholder': 'Menüde ara'
 };

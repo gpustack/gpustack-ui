@@ -7,13 +7,11 @@ import {
 import { gpuDeviceLabel } from '@/pages/llmodels/detail/utils/resources';
 import { LineChartOutlined } from '@ant-design/icons';
 import {
-  AutoTooltip,
   DropdownButtons,
   Table as SealTable,
   SectionTitle
 } from '@gpustack/core-ui';
-import { Flex, Typography } from 'antd';
-import type { CSSProperties } from 'react';
+import { Empty, Flex, Typography } from 'antd';
 import styles from '../../components/detail.module.less';
 import { useResource } from '../../config/context';
 import { useResourceIntl } from '../../hooks/use-resource-intl';
@@ -30,13 +28,14 @@ export default function GPUInventory() {
       scope,
       tab
     );
+  const emptyDescription = t(
+    Array.isArray(data.worker.status?.gpu_devices) &&
+      data.worker.status.gpu_devices.length === 0
+      ? 'noGPU'
+      : 'noGPUReported'
+  );
   return (
-    <Flex
-      vertical
-      gap={12}
-      className={styles.table}
-      style={{ '--seal-table-row-min-height': '52px' } as CSSProperties}
-    >
+    <Flex vertical gap={12} className={styles.table}>
       <Flex align="center" justify="space-between" gap={12}>
         <Flex align="center" gap={4}>
           <SectionTitle>{t('gpuResources')}</SectionTitle>
@@ -49,6 +48,12 @@ export default function GPUInventory() {
         rowKey="id"
         dataSource={data.devices}
         scroll={{ x: true }}
+        empty={
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={emptyDescription}
+          />
+        }
         columns={[
           {
             dataIndex: 'name',
@@ -155,16 +160,6 @@ export default function GPUInventory() {
           }
         ]}
       />
-      {!data.devices.length && (
-        <AutoTooltip ghost>
-          {t(
-            Array.isArray(data.worker.status?.gpu_devices) &&
-              data.worker.status.gpu_devices.length === 0
-              ? 'noGPU'
-              : 'noGPUReported'
-          )}
-        </AutoTooltip>
-      )}
     </Flex>
   );
 }

@@ -228,21 +228,21 @@ export default function OverviewModels({ data }: { data: DashboardOverview }) {
       {
         type: 'text',
         left: 'center',
-        top: '43%',
+        top: '42%',
         style: {
           text: compactCount(total),
           fill: token.colorText,
-          fontSize: token.fontSizeHeading3,
-          fontWeight: 500
+          fontSize: 22,
+          fontWeight: 600
         }
       },
       {
         type: 'text',
         left: 'center',
-        top: '55%',
+        top: '56%',
         style: {
           text: primaryLabel,
-          fill: token.colorTextSecondary,
+          fill: token.colorTextTertiary ?? token.colorTextSecondary,
           fontSize: token.fontSizeSM
         }
       }
@@ -327,7 +327,7 @@ export default function OverviewModels({ data }: { data: DashboardOverview }) {
   const trendOptions: ECOption = {
     animationDurationUpdate: 180,
     aria: { enabled: true },
-    grid: { ...sharedChart.grid, top: 10, bottom: 4 },
+    grid: { ...sharedChart.grid, top: 12, bottom: 4 },
     tooltip: {
       ...sharedChart.tooltip,
       trigger: 'axis',
@@ -350,14 +350,15 @@ export default function OverviewModels({ data }: { data: DashboardOverview }) {
       type: 'category',
       data: bucketLabels,
       boundaryGap: true,
-      axisTick: { ...sharedChart.xAxis.axisTick, alignWithLabel: true },
-      axisLine: sharedChart.xAxis.axisLine,
+      axisTick: { show: false },
+      axisLine: { show: false },
       axisLabel: { ...sharedChart.xAxis.axisLabel, hideOverlap: true }
     },
     yAxis: {
       type: 'value',
       minInterval: 1,
-      axisTick: sharedChart.yAxis.axisTick,
+      axisTick: { show: false },
+      axisLine: { show: false },
       axisLabel: {
         ...sharedChart.yAxis.axisLabel,
         formatter: (value: number) =>
@@ -367,6 +368,7 @@ export default function OverviewModels({ data }: { data: DashboardOverview }) {
         ...sharedChart.yAxis.splitLine,
         lineStyle: {
           ...sharedChart.yAxis.splitLine.lineStyle,
+          color: token.colorSplit,
           type: 'dashed'
         }
       }
@@ -375,7 +377,7 @@ export default function OverviewModels({ data }: { data: DashboardOverview }) {
       name: series.name,
       type: 'bar',
       stack: 'routes',
-      barMaxWidth: 44,
+      barMaxWidth: 32,
       color: series.color,
       data: series.values.map((value, bucketIdx) => ({
         value,
@@ -391,150 +393,163 @@ export default function OverviewModels({ data }: { data: DashboardOverview }) {
 
   return (
     <OverviewCard>
-      <Flex
-        align="center"
-        justify="space-between"
-        gap="small"
-        wrap
-        style={{ marginBottom: 16 }}
-      >
-        <SectionTitle role="heading" aria-level={2} className={css.title}>
-          <OverviewLabel help={t('modelHelp')}>
-            {t('modelDistribution')}
-          </OverviewLabel>
-        </SectionTitle>
-        <Flex align="center" gap={8} wrap>
-          <Segmented
-            size="small"
-            value={metric}
-            onChange={(value) => setMetric(value as DashboardMetric)}
-            options={[
-              { label: t('tokens'), value: 'total_tokens' },
-              { label: t('requests'), value: 'api_requests' }
-            ]}
-          />
-          {hasTrendData ? (
+      <Flex vertical style={{ height: '100%' }}>
+        <Flex
+          align="center"
+          justify="space-between"
+          gap="small"
+          wrap
+          style={{ marginBottom: 16 }}
+        >
+          <SectionTitle role="heading" aria-level={2} className={css.title}>
+            <OverviewLabel help={t('modelHelp')}>
+              {t('modelDistribution')}
+            </OverviewLabel>
+          </SectionTitle>
+          <Flex align="center" gap={8} wrap>
             <Segmented
               size="small"
-              aria-label={t('viewMode')}
-              value={activeView}
-              onChange={(value) => setView(value as ModelViewMode)}
+              value={metric}
+              onChange={(value) => setMetric(value as DashboardMetric)}
               options={[
-                {
-                  value: 'distribution',
-                  icon: (
-                    <Tooltip title={t('distributionView')}>
-                      <PieChartOutlined />
-                    </Tooltip>
-                  )
-                },
-                {
-                  value: 'trend',
-                  icon: (
-                    <Tooltip title={t('trendView')}>
-                      <BarChartOutlined />
-                    </Tooltip>
-                  )
-                }
+                { label: t('tokens'), value: 'total_tokens' },
+                { label: t('requests'), value: 'api_requests' }
               ]}
             />
-          ) : null}
-        </Flex>
-      </Flex>
-      {total ? (
-        activeView === 'distribution' ? (
-          <div className={css.distribution}>
-            <div role="img" aria-label={t('modelDistribution')}>
-              <Chart
-                key="distribution"
-                ref={donutRef}
-                options={donutOptions}
-                height={250}
-                width="100%"
+            {hasTrendData ? (
+              <Segmented
+                size="small"
+                aria-label={t('viewMode')}
+                value={activeView}
+                onChange={(value) => setView(value as ModelViewMode)}
+                options={[
+                  {
+                    value: 'distribution',
+                    icon: (
+                      <Tooltip title={t('distributionView')}>
+                        <PieChartOutlined />
+                      </Tooltip>
+                    )
+                  },
+                  {
+                    value: 'trend',
+                    icon: (
+                      <Tooltip title={t('trendView')}>
+                        <BarChartOutlined />
+                      </Tooltip>
+                    )
+                  }
+                ]}
               />
-            </div>
-            <div className={css.distributionList}>
-              {rows.map((row, i) => {
-                const share = total
-                  ? ((row.value / total) * 100).toFixed(1)
-                  : '0.0';
-                return (
-                  <div
-                    key={row.key}
-                    className={css.distributionRow}
-                    data-distribution-row={row.key}
-                    onMouseEnter={() => highlightSlice(i)}
-                    onMouseLeave={() => downplaySlice(i)}
-                  >
-                    <Flex
-                      gap="small"
-                      align="center"
-                      style={{ minWidth: 0, flex: 1 }}
+            ) : null}
+          </Flex>
+        </Flex>
+        {total ? (
+          activeView === 'distribution' ? (
+            <div className={css.distribution}>
+              <div role="img" aria-label={t('modelDistribution')}>
+                <Chart
+                  key="distribution"
+                  ref={donutRef}
+                  options={donutOptions}
+                  height={250}
+                  width="100%"
+                />
+              </div>
+              <div className={css.distributionList}>
+                {rows.map((row, i) => {
+                  const share = total
+                    ? ((row.value / total) * 100).toFixed(1)
+                    : '0.0';
+                  return (
+                    <div
+                      key={row.key}
+                      className={css.distributionRow}
+                      data-distribution-row={row.key}
+                      onMouseEnter={() => highlightSlice(i)}
+                      onMouseLeave={() => downplaySlice(i)}
                     >
+                      <Flex
+                        gap="small"
+                        align="center"
+                        style={{ minWidth: 0, flex: 1 }}
+                      >
+                        <span
+                          className={css.marker}
+                          style={{ background: rowColors[i] }}
+                          aria-hidden
+                        />
+                        <Tooltip title={row.name}>
+                          <Typography.Text className={css.distributionName}>
+                            {row.name}
+                          </Typography.Text>
+                        </Tooltip>
+                      </Flex>
+                      <Tooltip
+                        title={
+                          <OverviewMetricTooltip
+                            row={row.metrics}
+                            metric={metric}
+                            share={share}
+                          />
+                        }
+                        placement="topRight"
+                        mouseEnterDelay={0.15}
+                        trigger={['hover', 'focus']}
+                      >
+                        <span className={css.distributionNumbers} tabIndex={0}>
+                          <span className={css.distributionCount}>
+                            {compactCount(row.value)}
+                          </span>
+                          <span className={css.distributionShare}>
+                            {share}%
+                          </span>
+                        </span>
+                      </Tooltip>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className={css.distributionTrend}>
+              <div className={css.distributionTrendLegend}>
+                {trendSeriesList.map((series) => (
+                  <Tooltip key={series.key} title={series.name}>
+                    <span className={css.distributionTrendLegendItem}>
                       <span
                         className={css.marker}
-                        style={{ background: rowColors[i] }}
+                        style={{ background: series.color }}
                         aria-hidden
                       />
-                      <Tooltip title={row.name}>
-                        <Typography.Text className={css.distributionName}>
-                          {row.name}
-                        </Typography.Text>
-                      </Tooltip>
-                    </Flex>
-                    <Tooltip
-                      title={
-                        <OverviewMetricTooltip
-                          row={row.metrics}
-                          metric={metric}
-                          share={share}
-                        />
-                      }
-                      placement="topRight"
-                      mouseEnterDelay={0.15}
-                      trigger={['hover', 'focus']}
-                    >
-                      <span className={css.distributionNumbers} tabIndex={0}>
-                        <span className={css.distributionCount}>
-                          {compactCount(row.value)}
-                        </span>
-                        <span className={css.distributionShare}>{share}%</span>
-                      </span>
-                    </Tooltip>
-                  </div>
-                );
-              })}
+                      <span className={css.name}>{series.name}</span>
+                    </span>
+                  </Tooltip>
+                ))}
+              </div>
+              <div
+                role="img"
+                aria-label={t('trendView')}
+                style={{ flex: 1, minHeight: 220 }}
+              >
+                <Chart
+                  key="trend"
+                  options={trendOptions}
+                  height="100%"
+                  width="100%"
+                />
+              </div>
             </div>
-          </div>
+          )
         ) : (
-          <div className={css.distributionTrend}>
-            <div role="img" aria-label={t('trendView')}>
-              <Chart
-                key="trend"
-                options={trendOptions}
-                height={216}
-                width="100%"
-              />
-            </div>
-            <div className={css.distributionTrendLegend}>
-              {trendSeriesList.map((series) => (
-                <Tooltip key={series.key} title={series.name}>
-                  <span className={css.distributionTrendLegendItem}>
-                    <span
-                      className={css.marker}
-                      style={{ background: series.color }}
-                      aria-hidden
-                    />
-                    <span className={css.name}>{series.name}</span>
-                  </span>
-                </Tooltip>
-              ))}
-            </div>
+          <div className={css.emptyBox}>
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={t('empty')}
+            />
           </div>
-        )
-      ) : (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('empty')} />
-      )}
+        )}
+      </Flex>
     </OverviewCard>
   );
 }

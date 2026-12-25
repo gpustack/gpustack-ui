@@ -15,6 +15,7 @@ import {
   renderNotices,
   resolveSelection,
   rolePreviews,
+  strategyOptions,
   titleHead,
   titleTail,
   variantFacts,
@@ -559,6 +560,60 @@ const format = (
     ? `×${values?.count} nodes`
     : id.split('.').pop() || id;
 
+test('builder translates GPUStack parallelism and keeps upstream labels', () => {
+  const option = (strategy: string, short?: string) => ({
+    key: strategy,
+    variant: variant({
+      hardware: H200,
+      origin: { source: 'gpustack-recipes' },
+      strategy,
+      strategy_label: 'Server label',
+      strategy_short: short
+    })
+  });
+  const options = [
+    option('single_gpu'),
+    option('multi_stage'),
+    option('single_node_tp', 'TP=4'),
+    option('single_node_tp_ep', 'TP=2, EP'),
+    option('single_node_unknown'),
+    {
+      key: 'upstream',
+      variant: variant({ hardware: H200, strategy_label: 'Upstream' })
+    },
+    { key: 'catalog', variant: variant({ mode: 'throughput' }) }
+  ];
+  assert.deepEqual(
+    strategyOptions(options, format).map((o) => o.label),
+    [
+      'single',
+      'multiStage',
+      'tensor (TP=4)',
+      'tensor + expert (TP=2, EP)',
+      'Server label',
+      'Upstream',
+      'throughput'
+    ]
+  );
+});
+
+test('builder hides a lone unlabeled strategy and keeps multiple choices selectable', () => {
+  const options = ['gpustack:vllm:org/model:m890', 'other:internal:id'].map(
+    (name) => ({
+      key: name,
+      variant: variant({ name, hardware: H200 })
+    })
+  );
+  assert.deepEqual(strategyOptions(options.slice(0, 1), format), []);
+  assert.deepEqual(
+    strategyOptions(options, format).map((o) => [o.key, o.label]),
+    [
+      [options[0].key, 'title 1'],
+      [options[1].key, 'title 2']
+    ]
+  );
+});
+
 test.describe('a configuration is titled in the viewer language', () => {
   const cases: [string, Partial<RecipeVariant>, string][] = [
     [
@@ -752,6 +807,12 @@ test.describe('a verification mark names who gave it', () => {
       'models.recipe.verification.upstream-verified'
     ],
     [
+      'GPUStack as the provider of a maintained configuration',
+      'upstream-provided',
+      'gpustack-recipes',
+      'models.recipe.verification.upstream-provided.by:GPUStack'
+    ],
+    [
       'GPUStack for its own',
       'gpustack-verified',
       'gpustack-catalog',
@@ -836,4 +897,50 @@ test('unmapped vendor and precise capability bounds remain visible', () => {
   );
   assert.equal(capabilityLabel('>8.0'), 'CC >8.0');
   assert.equal(capabilityLabel('>=6.0,<9.0'), 'CC >=6.0,<9.0');
+});
+
+test('EPD preview and advanced tuning isolate encoder and CPU services', () => {
+  const roles = ['encoder', 'prefill', 'decode', 'router', 'kv-conductor'].map(
+    (name) => ({
+      name,
+      backend_parameters: ['--own'],
+      env: { OWN: name }
+    })
+  );
+  const flag = '--max-num-seqs';
+  const preview = rolePreviews(
+    variant({
+      backend: 'vLLM',
+      disaggregation: { mode: 'vllm-nixl', topology: 'epd', roles }
+    }),
+    {
+      args: [
+        '--seed=2',
+        '--speculative-config',
+        '{"method":"mtp"}',
+        '--speculative_num_steps=3'
+      ],
+      env: { SHARED: '1' }
+    },
+    [flag]
+  );
+  assert.deepEqual(preview[0].args, ['--seed=2', '--own']);
+  assert.deepEqual(preview[0].env, { SHARED: '1', OWN: 'encoder' });
+  const tuned = applyAdvanced(
+    {
+      backend: 'vLLM',
+      backend_parameters: [],
+      fields: { roles }
+    } as unknown as RecipeRenderResult,
+    [flag]
+  );
+  for (const [i, role] of roles.entries()) {
+    const engine = ['prefill', 'decode'].includes(role.name);
+    assert.equal(preview[i].args.includes('--max-num-seqs=256'), engine);
+    assert.equal(
+      tuned.fields.roles[i].backend_parameters.includes('--max-num-seqs=256'),
+      engine
+    );
+    if (i >= 3) assert.deepEqual(preview[i].env, role.env);
+  }
 });

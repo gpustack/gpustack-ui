@@ -84,7 +84,7 @@ export default function OverviewTab() {
         }
       ];
   return (
-    <Flex vertical gap={20}>
+    <Flex vertical gap={16}>
       <Flex gap={6} align="center" justify="space-between">
         <Flex align="center" gap={4}>
           <Typography.Text type="secondary">{t('current')}</Typography.Text>

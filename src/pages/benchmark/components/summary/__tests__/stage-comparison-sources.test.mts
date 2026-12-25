@@ -14,7 +14,13 @@ mock.module('@umijs/max', {
   }
 });
 mock.module('@gpustack/core-ui', {
-  namedExports: { Table: (props: any) => ((table = props), null) }
+  namedExports: {
+    BaseSelect: (props: any) => {
+      selectors.push(props);
+      return null;
+    },
+    Table: (props: any) => ((table = props), null)
+  }
 });
 mock.module('antd', {
   namedExports: {

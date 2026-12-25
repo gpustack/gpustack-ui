@@ -58,8 +58,10 @@ mock.module('@gpustack/core-ui', {
       TextArea: box
     },
     LabelSelector: box,
-    ScrollerModal: ({ open, children }: any) =>
-      open ? createElement('div', { 'data-modal': 'open' }, children) : null,
+    ScrollerModal: ({ open, title, children }: any) =>
+      open
+        ? createElement('div', { 'data-modal': 'open' }, title, children)
+        : null,
     Select: box,
     TagsWrapper: ({ dataList, renderTag }: any) =>
       createElement(
@@ -153,6 +155,24 @@ const { default: BackendCard } = await import('../components/backend-card.tsx');
 const { default: VersionInfoModal } =
   await import('../components/version-info-modal.tsx');
 const { default: VersionsForm } = await import('../forms/versions-config.tsx');
+
+test('backend cards and version details show the declared family', () => {
+  const data: any = {
+    backend_name: 'vendor-custom',
+    backend_source: 'custom',
+    backend_family: 'SGLang'
+  };
+  assert.match(
+    renderToStaticMarkup(createElement(BackendCard, { data })),
+    /SGLang/
+  );
+  assert.match(
+    renderToStaticMarkup(
+      createElement(VersionInfoModal, { open: true, currentData: data })
+    ),
+    /SGLang/
+  );
+});
 
 test('BackendCard sorts framework versions without mutating input framework_index_map array', () => {
   const originalVersions = ['v0.1.0', 'v0.10.0', 'v0.2.0'];

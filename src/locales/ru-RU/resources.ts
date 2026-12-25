@@ -42,6 +42,17 @@ export default {
   'resources.table.total': 'Всего',
   'resources.table.used': 'Использовано',
   'resources.table.allocated': 'Выделено',
+  'resources.table.vramallocated': 'Выделено VRAM',
+  'resources.table.allocatable': 'Доступно для выделения',
+  'resources.table.systemReserved': 'Зарезервировано системой',
+  'resources.gpu.allocation.view':
+    'Показать распределение VRAM для GPU {index}, выделено {percent}%',
+  'resources.gpu.allocation.tips':
+    'Выделенная VRAM — это память, которую планировщик зарезервировал для экземпляров моделей. Она может отличаться от фактически используемой.',
+  'resources.gpu.allocation.empty':
+    'Ни один экземпляр модели не занимает VRAM на этом GPU',
+  'resources.gpu.allocation.hidden': 'Экземпляры, недоступные для просмотра',
+  'resources.gpu.allocation.failed': 'Не удалось загрузить распределение VRAM',
   'resources.table.wokers': 'Worker',
   'resources.worker.linuxormaxos': 'Linux или macOS',
   'resources.table.unified': 'Объединённая память',
@@ -74,6 +85,10 @@ export default {
   'resources.filter.source': 'Фильтровать по источнику',
   'resources.filter.status': 'Фильтровать по статусу',
   'resources.modelfiles.delete.tips': 'Также удалить файл с диска',
+  'resources.modelfiles.delete.disabled.tips':
+    'Удаление с диска не поддерживается для файлов моделей из локального пути или пользовательского локального каталога.',
+  'resources.modelfiles.delete.mixed.tips':
+    'Для файлов моделей из локального пути и пользовательского локального каталога будут удалены только записи; файлы на диске удалены не будут.',
   'resources.modelfiles.copy.tips': 'Скопировать полный путь',
   'resources.filter.path': 'Фильтрация по пути',
   'resources.register.worker.step1':

@@ -66,7 +66,7 @@ const RightActions: React.FC<RightActionsProps> = ({
   };
 
   return (
-    <Space size={16}>
+    <Space size={12}>
       <ArchiveStorageSettings />
       {settingButton}
       <ImportBenchmark clusterList={clusterList} onImported={onImported} />

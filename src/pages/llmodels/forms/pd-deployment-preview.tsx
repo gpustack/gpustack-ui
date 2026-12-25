@@ -1,4 +1,8 @@
 import {
+  effectiveSchedulerValidation,
+  schedulerValidationAtom
+} from '@/atoms/system';
+import {
   backendDisplayName,
   mindieMotorBackend
 } from '@/pages/backends/config/backend-kind';
@@ -6,10 +10,12 @@ import { LabelInfo, Select as SealSelect } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Flex, Form, Modal, Switch, Typography } from 'antd';
 import { createStyles } from 'antd-style';
+import { useAtomValue, useStore } from 'jotai';
 import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type Ref
@@ -32,6 +38,8 @@ import type {
   PDTopology,
   RoleFormItem
 } from '../config/types';
+import { hasIncompleteCustomRuntime } from '../utils/model-evaluation';
+import { getPDResolutionReasons } from '../utils/pd-resolution-reason';
 import {
   commitFromPDPreview,
   pdDraftFingerprint,
@@ -47,6 +55,7 @@ import PDPreviewResult, {
   isLowNoisePDMetadata
 } from './pd-preview-result';
 import { rolesForTopology, syncConductorRole } from './roles/transform';
+import { normalizeVolumeMountsForPayload } from './volume-mounts-utils';
 
 interface PreviewOutcome {
   resolution?: PDDeploymentResolution;
@@ -96,7 +105,8 @@ function hasPreviewInputs({ deployment }: PDDeploymentDraft) {
     deployment.disaggregation?.mode &&
     deployment.cluster_id &&
     deployment.source &&
-    source[deployment.source as keyof typeof source]?.trim()
+    source[deployment.source as keyof typeof source]?.trim() &&
+    !hasIncompleteCustomRuntime(deployment)
   );
 }
 
@@ -215,6 +225,7 @@ const recipeFeatureSets = (
 function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
   const {
     cluster_id,
+    scheduler_validation,
     source,
     huggingface_repo_id,
     model_scope_model_id,
@@ -226,6 +237,7 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
     run_command,
     backend_parameters,
     env,
+    volume_mounts,
     extended_kv_cache,
     speculative_config,
     roles
@@ -246,12 +258,14 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
         })
         .map((role: Record<string, any>) => ({
           name: role.name === 'kv_conductor' ? 'kv-conductor' : role.name,
+          scheduler_validation: role.scheduler_validation ?? null,
           backend: normalizeText(role.backend),
           backend_version: normalizeText(role.backend_version),
           image_name: normalizeText(role.image_name),
           run_command: normalizeText(role.run_command),
           backend_parameters: normalizeStringList(role.backend_parameters),
           env: normalizeRecord(role.env),
+          volume_mounts: role.volume_mounts ?? null,
           env_mode: role.env_mode || (role.env == null ? 'merge' : 'replace'),
           extended_kv_cache: normalizeKVCache(role.extended_kv_cache),
           speculative_config:
@@ -271,6 +285,7 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
     model_id,
     deployment: {
       cluster_id: cluster_id ?? null,
+      scheduler_validation: scheduler_validation ?? null,
       source: normalizeText(source),
       huggingface_repo_id: normalizeText(huggingface_repo_id),
       model_scope_model_id: normalizeText(model_scope_model_id),
@@ -282,6 +297,7 @@ function pdRecipeEvaluationKey({ deployment, model_id }: PDDeploymentDraft) {
       run_command: normalizeText(run_command),
       backend_parameters: normalizeStringList(backend_parameters),
       env: normalizeRecord(env),
+      volume_mounts: normalizeVolumeMountsForPayload(volume_mounts),
       extended_kv_cache: normalizeKVCache(extended_kv_cache),
       speculative_config: speculative_config?.enabled
         ? normalizeRecord(speculative_config)
@@ -357,6 +373,7 @@ export interface PDPlanReview {
 }
 
 interface Props {
+  open?: boolean;
   buildDraft: () => PDDeploymentDraft;
   initialDraft?: PDDeploymentDraft;
   deferInitialPreview?: boolean;
@@ -372,6 +389,7 @@ interface Props {
 }
 
 export default function PDDeploymentPreview({
+  open = true,
   buildDraft,
   initialDraft,
   deferInitialPreview = false,
@@ -391,9 +409,16 @@ export default function PDDeploymentPreview({
   Form.useWatch([], { form, preserve: true });
   const reviewAnchor = useRef<HTMLDivElement>(null);
   const topologyHintId = useId();
+  const policy = useAtomValue(schedulerValidationAtom);
+  const policyStore = useStore();
+  const effectivePolicy = effectiveSchedulerValidation(policy);
+  const initialPolicy = useRef(effectivePolicy);
+  const getRecipeKey = (draft: PDDeploymentDraft, mode = effectivePolicy) =>
+    JSON.stringify([mode, pdRecipeEvaluationKey(draft)]);
   const draft = buildDraft();
   const intent = draft.deployment.disaggregation;
-  const recipeKey = pdRecipeEvaluationKey(draft);
+  const canPreview = open && hasPreviewInputs(draft);
+  const recipeKey = getRecipeKey(draft);
   const selection = roleSelection(draft);
   const unavailableRef = useRef(false);
   const requestRef = useRef<{
@@ -430,8 +455,25 @@ export default function PDDeploymentPreview({
     before?: PDResolvedPlan | null;
     resolution: PDDeploymentResolution;
   }>();
+  const [policyChangedSinceOpen, setPolicyChangedSinceOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (effectivePolicy !== initialPolicy.current)
+      setPolicyChangedSinceOpen(true);
+    setResult(undefined);
+    setFailure(undefined);
+    setProposal(undefined);
+    setDetailsPreview(undefined);
+    setDismissedPreview(undefined);
+    setDismissedRecipeKey(undefined);
+  }, [effectivePolicy, open]);
 
   useEffect(() => {
+    if (!open) {
+      setBusy(false);
+      return;
+    }
     const controller = new AbortController();
     const loadCatalog = async () => {
       try {
@@ -459,6 +501,12 @@ export default function PDDeploymentPreview({
     return () => {
       controller.abort();
       requestRef.current?.controller.abort();
+      requestRef.current = undefined;
+    };
+  }, [open, onRecipesChange]);
+
+  useEffect(() => {
+    return () => {
       onEvaluationChangeRef.current?.(null);
       onPlanChange(undefined);
       onRecipesChange?.(undefined);
@@ -483,7 +531,9 @@ export default function PDDeploymentPreview({
   }, [intent?.mode, intent?.topology, onRouterFamiliesChange, recipes]);
 
   const currentPreview =
-    result?.recipeKey === recipeKey ? result.resolution : undefined;
+    canPreview && result?.recipeKey === recipeKey
+      ? result.resolution
+      : undefined;
   const conflictsWithOpenedRevision = (resolution?: PDDeploymentResolution) =>
     expectedSavedRevision !== undefined &&
     !!resolution?.commit_context &&
@@ -504,12 +554,14 @@ export default function PDDeploymentPreview({
   ): Promise<PreviewOutcome> => {
     const selected = buildDraft();
     const requested = pdDraftFingerprint(selected);
-    const requestedRecipeKey = pdRecipeEvaluationKey(selected);
+    if (!open || !hasPreviewInputs(selected)) return Promise.resolve({});
+    const requestedRecipeKey = getRecipeKey(selected);
     const active = requestRef.current;
     if (
       !next &&
       !fresh &&
       active?.fingerprint === requested &&
+      active.recipeKey === requestedRecipeKey &&
       active.pending
     ) {
       return active.pending;
@@ -522,6 +574,7 @@ export default function PDDeploymentPreview({
 
     const run = async (): Promise<PreviewOutcome> => {
       try {
+        if (request.signal.aborted) return {};
         const nextDraft = next
           ? {
               ...selected,
@@ -536,7 +589,10 @@ export default function PDDeploymentPreview({
         ]);
         if (
           request.signal.aborted ||
-          pdRecipeEvaluationKey(buildDraft()) !== requestedRecipeKey
+          effectiveSchedulerValidation(
+            policyStore.get(schedulerValidationAtom)
+          ) !== effectivePolicy ||
+          getRecipeKey(buildDraft()) !== requestedRecipeKey
         )
           return {};
         unavailableRef.current = false;
@@ -567,7 +623,7 @@ export default function PDDeploymentPreview({
             setIntent(next);
             setResult({
               fingerprint: nextFingerprint,
-              recipeKey: pdRecipeEvaluationKey(nextDraft),
+              recipeKey: getRecipeKey(nextDraft),
               selection: roleSelection(nextDraft),
               resolution: after
             });
@@ -626,7 +682,6 @@ export default function PDDeploymentPreview({
     previewRef.current = preview;
   });
 
-  const canPreview = hasPreviewInputs(draft);
   const [capturedInitialRecipeKey, setCapturedInitialRecipeKey] = useState<
     string | undefined
   >(() =>
@@ -636,6 +691,7 @@ export default function PDDeploymentPreview({
     if (
       !initialDraft &&
       deferInitialPreview &&
+      effectivePolicy === initialPolicy.current &&
       canPreview &&
       capturedInitialRecipeKey === undefined
     ) {
@@ -644,22 +700,28 @@ export default function PDDeploymentPreview({
   }, [
     initialDraft,
     deferInitialPreview,
+    effectivePolicy,
     canPreview,
     capturedInitialRecipeKey,
     recipeKey
   ]);
   const baselineRecipeKey = initialDraft
-    ? pdRecipeEvaluationKey(initialDraft)
+    ? JSON.stringify([
+        initialPolicy.current,
+        pdRecipeEvaluationKey(initialDraft)
+      ])
     : capturedInitialRecipeKey;
   const deferredUntilRecipeChange =
     deferInitialPreview &&
+    !policyChangedSinceOpen &&
+    effectivePolicy === initialPolicy.current &&
     result === undefined &&
     (baselineRecipeKey === undefined || recipeKey === baselineRecipeKey);
   const currentFailure = failure === recipeKey;
   const resolvedRecipeKey = result?.recipeKey;
   useEffect(() => {
     const active = requestRef.current;
-    if (active && active.recipeKey !== recipeKey) {
+    if (active && (!canPreview || active.recipeKey !== recipeKey)) {
       active.controller.abort();
       requestRef.current = undefined;
       setBusy(false);
@@ -689,6 +751,7 @@ export default function PDDeploymentPreview({
   useImperativeHandle(saveReviewRef, () => ({
     attempted: available === true && canPreview,
     reviewForSave: async () => {
+      if (!open) return { handled: true };
       const focusReview = () => {
         setDismissedPreview(undefined);
         setDismissedRecipeKey(undefined);
@@ -707,8 +770,10 @@ export default function PDDeploymentPreview({
       }
 
       const requested = pdDraftFingerprint(buildDraft());
-      if (requestRef.current?.proposalPending) {
-        const proposalOutcome = await requestRef.current.proposalPending;
+      const active = requestRef.current;
+      if (active?.proposalPending) {
+        const proposalOutcome = await active.proposalPending;
+        if (active.controller.signal.aborted) return { handled: true };
         if (proposalOutcome.unavailable || unavailableRef.current) {
           return { handled: false };
         }
@@ -725,7 +790,9 @@ export default function PDDeploymentPreview({
       }
 
       const cached =
-        result?.fingerprint === requested ? result.resolution : undefined;
+        result?.fingerprint === requested && result.recipeKey === recipeKey
+          ? result.resolution
+          : undefined;
       const cachedCommit = commitFromPDPreview(cached);
       const canReuse =
         expectedSavedRevision === undefined &&
@@ -750,12 +817,12 @@ export default function PDDeploymentPreview({
         return { handled: true };
       }
       if (commit) {
-        const newAdvisory = resolution?.reasons.find(
+        const newAdvisory = getPDResolutionReasons(resolution).find(
           (reason) =>
-            ((resolution.status === 'mismatch' &&
+            ((resolution?.status === 'mismatch' &&
               !isLowNoisePDMetadata(reason)) ||
               isInlinePDAdvisory(reason)) &&
-            !cached?.reasons.some(
+            !getPDResolutionReasons(cached).some(
               ({ code, message, role }) =>
                 code === reason.code &&
                 message === reason.message &&
@@ -773,7 +840,7 @@ export default function PDDeploymentPreview({
       }
       return {
         handled: true,
-        legacyAllowed: !!resolution
+        legacyAllowed: !!resolution && resolution.can_commit !== false
       };
     }
   }));
@@ -917,11 +984,9 @@ export default function PDDeploymentPreview({
     return undefined;
   })();
   const rawProposalReasons =
-    proposalResolution &&
-    (proposalResolution.status === 'satisfied' ||
-      proposalResolution.reasons.length)
-      ? proposalResolution.reasons
-      : (proposalResolution?.candidates[0]?.reasons ?? []);
+    proposalResolution?.status === 'satisfied'
+      ? (proposalResolution.reasons ?? [])
+      : getPDResolutionReasons(proposalResolution);
   const proposalChecks = groupReasons(
     rawProposalReasons
       .filter(
@@ -1023,7 +1088,7 @@ export default function PDDeploymentPreview({
 
   useEffect(() => {
     if (!onEvaluationChangeRef.current) return;
-    if (!hasEvaluation) {
+    if (!open || !hasEvaluation) {
       onEvaluationChangeRef.current(null);
       return;
     }
@@ -1050,6 +1115,7 @@ export default function PDDeploymentPreview({
       }
     });
   }, [
+    open,
     hasEvaluation,
     pdSeverity,
     showConflict,
@@ -1106,7 +1172,7 @@ export default function PDDeploymentPreview({
                 }
               ]}
               value={intent.topology ?? 'pd'}
-              disabled={busy}
+              disabled={busy || !open}
               onChange={setTopology}
             />
             {showKvEvents && (
@@ -1145,7 +1211,7 @@ export default function PDDeploymentPreview({
       {detailsModalOnly}
       <Modal
         title={label('kvEvents')}
-        open={!!currentProposal}
+        open={open && !!currentProposal}
         onCancel={() => setProposal(undefined)}
         onOk={() => {
           if (!currentProposal || !proposalPlan) return;
@@ -1177,7 +1243,7 @@ export default function PDDeploymentPreview({
           };
           setResult({
             fingerprint: currentProposal.fingerprint,
-            recipeKey: pdRecipeEvaluationKey(confirmed),
+            recipeKey: getRecipeKey(confirmed),
             selection: roleSelection(confirmed),
             resolution: currentProposal.resolution
           });

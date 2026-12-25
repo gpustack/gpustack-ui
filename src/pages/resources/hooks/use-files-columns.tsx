@@ -355,7 +355,7 @@ const useFilesColumns = (props: {
         dataIndex: 'created_at',
         key: 'created_at',
         sorter: tableSorter(4),
-        minWidth: 160,
+        minWidth: 180,
         render: (text: number) => (
           <AutoTooltip ghost minWidth={20}>
             {dayjs(text).format('YYYY-MM-DD HH:mm:ss')}

@@ -2,6 +2,7 @@ import { getRequestId, setRquestId } from '@/atoms/models';
 import { BaseSelect, ColumnWrapper, createAxiosToken } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Pagination } from 'antd';
+import { isCancel } from 'axios';
 import _ from 'lodash';
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
@@ -15,7 +16,6 @@ import {
   ModelSortType,
   modelSourceMap
 } from '../../config';
-import { MessageStatus, WarningStausOptions } from '../../hooks';
 import useCheckBackend from '../../hooks/use-check-backend';
 import useRecognizeAudio from '../../hooks/use-recognize-audio';
 import SearchStyle from '../../style/search-result.less';
@@ -42,10 +42,6 @@ interface SearchInputProps {
   onSourceChange?: (source: string) => void;
   onSelectModel: (model: any, manul?: boolean) => void;
   onSelectModelAfterEvaluate?: (model: any, manual?: boolean) => void;
-  displayEvaluateStatus?: (
-    data: MessageStatus,
-    options?: WarningStausOptions
-  ) => void;
 }
 
 const SearchModel: React.FC<SearchInputProps> = (props) => {
@@ -57,8 +53,7 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
     clusterId,
     setLoadingModel,
     onSelectModel,
-    onSelectModelAfterEvaluate,
-    displayEvaluateStatus
+    onSelectModelAfterEvaluate
   } = props;
 
   const { recognizeAudioModel } = useRecognizeAudio();
@@ -139,7 +134,8 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
 
   const handleOnSelectModel = (model: any, manual?: boolean) => {
     const item = model || {};
-    // because need cancel the fetch file request when select another model, so check the empty model in the parent level handler.
+    // An empty search leaves the deployment form and its evaluation intact.
+    if (!model && !isDownload) return;
     if (!item.evaluated || item.isGGUF) {
       onSelectModel(item, manual);
     } else {
@@ -164,10 +160,9 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
         task: task
       }
     };
-    const data = await queryHuggingfaceModels(params, {
-      signal: axiosTokenRef.current.signal
-    });
-    if (getRequestId() !== currentSearchId) {
+    const { signal } = axiosTokenRef.current;
+    const data = await queryHuggingfaceModels(params, { signal });
+    if (signal.aborted || getRequestId() !== currentSearchId) {
       throw 'new request has been sent';
     }
     const list = _.map(data || [], (item: any) => {
@@ -190,6 +185,7 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
     filters?: Record<string, any>;
   }) => {
     const currentSearchId = setRquestId();
+    const { signal } = axiosTokenRef.current;
     try {
       const params = {
         Name: `${searchInputRef.current}`,
@@ -199,11 +195,9 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
         PageSize: queryParams.perPage,
         tasks: []
       };
-      const data = await queryModelScopeModels(params, {
-        signal: axiosTokenRef.current.signal
-      });
+      const data = await queryModelScopeModels(params, { signal });
 
-      if (getRequestId() !== currentSearchId) {
+      if (signal.aborted || getRequestId() !== currentSearchId) {
         throw 'new request has been sent';
       }
 
@@ -242,6 +236,7 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
       });
       return list;
     } catch (error) {
+      if (signal.aborted) throw error;
       setPaginationInfo((prev) => {
         return {
           ...prev,
@@ -268,11 +263,9 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
   };
 
   const handleEvaluate = async (list: any[]) => {
-    if (isDownload) {
-      return;
-    }
+    if (isDownload || !list.length) return;
     const currentRequestId = updateRequestId();
-    const currentSearchId = getRequestId();
+    const currentSearchId = searchRepoRequestIdRef.current;
     try {
       const repoList = list.map((item) => {
         const res = recognizeAudioModel(item, modelSource);
@@ -305,14 +298,13 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
       });
 
       setIsEvaluating(true);
-      const evaluations = await getEvaluateResults(repoList);
-      // bind the requestId to the current request and searchId
-      if (
-        requestIdRef.current !== currentRequestId &&
-        currentSearchId !== getRequestId()
-      ) {
-        return;
-      }
+      // A batch supplies optional defaults. With none, each selection still
+      // runs its own placement check, including later clicks on this page.
+      const evaluations = await getEvaluateResults(repoList).catch((error) => {
+        if (isCancel(error)) throw error;
+        return [];
+      });
+      if (requestIdRef.current !== currentRequestId) return;
       const resultList = list.map((item, index) => {
         return {
           ...item,
@@ -322,13 +314,15 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
       });
       setIsEvaluating(false);
 
-      setDataSource((pre) => {
-        return {
+      // The selection can still need its defaults after another search
+      // returned no models. Only the matching search owns the result list.
+      if (currentSearchId === searchRepoRequestIdRef.current) {
+        setDataSource((pre) => ({
           ...pre,
           loading: false,
           dataList: resultList
-        };
-      });
+        }));
+      }
       // current selected item
       const currentItem = resultList.find(
         (item) => item.id === currentRef.current
@@ -338,8 +332,7 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
       if (currentItem && !currentItem.isGGUF) {
         onSelectModelAfterEvaluate?.(currentItem);
       }
-    } catch (error) {
-      // cancel the corrponding request
+    } catch {
       if (requestIdRef.current === currentRequestId) {
         setIsEvaluating(false);
       }
@@ -364,7 +357,6 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
     const currentSearchId = updateSearchRepoRequestId();
     axiosTokenRef.current?.abort?.('cancel previous request');
     axiosTokenRef.current = new AbortController();
-    checkTokenRef.current?.cancel?.();
     if (timer.current) {
       clearTimeout(timer.current);
     }
@@ -412,21 +404,17 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
 
       handleEvaluate(list);
     } catch (error: any) {
-      console.log('error:', error);
+      if (currentSearchId !== searchRepoRequestIdRef.current) return;
       setDataSource({
         dataList: [],
-        loading: currentSearchId !== searchRepoRequestIdRef.current,
+        loading: false,
         sortType: params.sortType,
         filters: params.filters,
         networkError: error?.message === 'Failed to fetch'
       });
 
-      setLoadingModel?.(currentSearchId !== searchRepoRequestIdRef.current);
-      displayEvaluateStatus?.({
-        show: false,
-        message: ''
-      });
-      handleOnSelectModel({});
+      setLoadingModel?.(false);
+      if (isDownload) handleOnSelectModel({});
       cacheRepoOptions.current = [];
     }
   };
@@ -573,6 +561,8 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
 
   useEffect(() => {
     return () => {
+      updateRequestId();
+      updateSearchRepoRequestId();
       axiosTokenRef.current?.abort?.();
       checkTokenRef.current?.cancel?.();
 
@@ -583,11 +573,25 @@ const SearchModel: React.FC<SearchInputProps> = (props) => {
   }, []);
 
   return (
-    <div style={{ width: '100%' }}>
-      <div className={SearchStyle['search-bar']}>{renderHFSearch()}</div>
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0
+      }}
+    >
+      <div className={SearchStyle['search-bar']} style={{ flexShrink: 0 }}>
+        {renderHFSearch()}
+      </div>
       <ColumnWrapper
-        maxHeight={'calc(100vh - 210px)'}
         styles={{
+          wrapper: {
+            flex: 1,
+            minHeight: 0,
+            height: 'auto'
+          },
           container: {
             paddingTop: 0
           }

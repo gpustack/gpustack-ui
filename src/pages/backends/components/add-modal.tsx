@@ -20,7 +20,8 @@ import {
   builtInBackendFields,
   customBackendFields,
   json2Yaml,
-  yaml2Json
+  yaml2Json,
+  yamlTemplate
 } from '../config';
 import { FormData, ListItem, VersionConfigs } from '../config/types';
 import {
@@ -168,7 +169,10 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       }
     );
 
-    if (currentData?.is_built_in) {
+    if (
+      currentData?.is_built_in ||
+      backendSource === BackendSourceValueMap.BUILTIN
+    ) {
       return json2Yaml(_.pick(copyValues, builtInBackendFields));
     }
     return json2Yaml(
@@ -233,6 +237,11 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       onSubmit({
         ...values,
         ...preservedBuiltInFields,
+        // Community backends have no family selector to submit YAML edits.
+        ...(backendSource === BackendSourceValueMap.COMMUNITY &&
+          formContent.backend_family !== currentData?.backend_family && {
+            backend_family: formContent.backend_family
+          }),
         parameter_format: values.parameter_format || null,
         default_version: defaultVersion,
         // @ts-ignore
@@ -248,6 +257,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       if (
         draft &&
         (action === PageAction.EDIT ||
+          draft.backend_family != null ||
           (draft.backend_name && draft.backend_name !== '-custom') ||
           draft.version_configs?.some(
             (version) => version.version_no || version.image_name
@@ -280,6 +290,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         setSyncedYamlContent(yaml);
         editorRef.current?.setContent(yaml);
         generatedYaml.current = yaml;
+      } else if (
+        draft?.backend_family === null &&
+        generatedYaml.current !== undefined
+      ) {
+        // Clearing the only choice in a new draft also clears its generated
+        // YAML. A hand-edited document has no generated snapshot to replace.
+        setSyncedYamlContent(null);
+        editorRef.current?.setContent(yamlTemplate);
+        generatedYaml.current = yamlTemplate;
       }
     } else {
       if (
@@ -307,6 +326,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
             ? { default_version: currentData?.default_version }
             : {}),
           built_in_version_configs: currentData?.built_in_version_configs,
+          // The update API keeps an omitted family and clears an explicit null.
+          backend_family: currentData?.backend_family,
           ...yaml,
           backend_name:
             action === PageAction.EDIT
@@ -344,7 +365,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     if (action !== PageAction.CREATE) {
       return undefined;
     }
-    const baseHeight = 260;
+    const baseHeight = 276;
     const alertHeight = alertRef.current?.offsetHeight || 0;
     return `calc(100vh - ${baseHeight + alertHeight}px)`;
   }, [action, activeKey]);
@@ -366,101 +387,111 @@ const AddModal: React.FC<AddModalProps> = (props) => {
           padding: '0 0 16px',
           overflowX: 'hidden'
         },
-        section: {
-          borderRadius: '6px 0 0 6px'
-        },
         wrapper: {
           width: 600
         }
       }}
       footer={false}
     >
-      <SegmentedHeader>
-        <SegmentLine
-          theme="light"
-          value={activeKey}
-          onChange={(value) => changeTab(value as string)}
-          options={[
-            {
-              label: intl.formatMessage({ id: 'backend.mode.form' }),
-              value: 'form',
-              icon: <IconFont type="icon-edit-content" />
-            },
-            {
-              label: intl.formatMessage({ id: 'backend.mode.yaml' }),
-              value: 'yaml',
-              icon: <IconFont type="icon-code_block" />
-            }
-          ]}
-          size="middle"
-          style={{ width: '100%' }}
-        />
-      </SegmentedHeader>
-      <ColumnWrapper
-        maxHeight={'calc(100vh - 140px)'}
-        styles={{
-          container: {
-            paddingBlock: 0
-          }
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          minHeight: 0
         }}
-        footer={
-          <>
-            {action === PageAction.CREATE && open && (
-              <div style={{ marginInline: 24, paddingTop: 8 }} ref={alertRef}>
-                <AlertBlockInfo
-                  type="warning"
-                  contentStyle={{ paddingInline: 0 }}
-                  message={intl.formatMessage({
-                    id: 'backend.form.add.hint'
-                  })}
-                ></AlertBlockInfo>
-              </div>
-            )}
-            <ModalFooter
-              onCancel={onClose}
-              onOk={onOk}
-              loading={loading}
-              style={ModalFooterStyle}
-            ></ModalFooter>
-          </>
-        }
       >
-        <Tabs
-          renderTabBar={(agrs, tab) => <></>}
-          activeKey={activeKey}
-          defaultActiveKey={activeKey}
-          items={[
-            {
-              key: 'form',
-              label: intl.formatMessage({ id: 'backend.mode.form' }),
-              children: (
-                <BackendForm
-                  onFinish={onFinish}
-                  onFinishFailed={release}
-                  action={action}
-                  currentData={formContent as ListItem}
-                  ref={formRef}
-                />
-              )
+        <SegmentedHeader style={{ flexShrink: 0 }}>
+          <SegmentLine
+            theme="light"
+            value={activeKey}
+            onChange={(value) => changeTab(value as string)}
+            options={[
+              {
+                label: intl.formatMessage({ id: 'backend.mode.form' }),
+                value: 'form',
+                icon: <IconFont type="icon-edit-content" />
+              },
+              {
+                label: intl.formatMessage({ id: 'backend.mode.yaml' }),
+                value: 'yaml',
+                icon: <IconFont type="icon-code_block" />
+              }
+            ]}
+            size="middle"
+            style={{ width: '100%' }}
+          />
+        </SegmentedHeader>
+        <ColumnWrapper
+          styles={{
+            wrapper: {
+              flex: 1,
+              minHeight: 0,
+              height: 'auto'
             },
-            {
-              key: 'yaml',
-              label: intl.formatMessage({ id: 'backend.mode.yaml' }),
-              children: (
-                <ImportYAML
-                  height={yamlHeight}
-                  actionStatus={{
-                    action: action,
-                    backendSource: backendSource
-                  }}
-                  ref={editorRef}
-                  content={yamlContent}
-                />
-              )
+            container: {
+              paddingBlock: 0
             }
-          ]}
-        ></Tabs>
-      </ColumnWrapper>
+          }}
+          footer={
+            <>
+              {action === PageAction.CREATE && open && (
+                <div style={{ marginInline: 24, paddingTop: 8 }} ref={alertRef}>
+                  <AlertBlockInfo
+                    type="warning"
+                    contentStyle={{ paddingInline: 0 }}
+                    message={intl.formatMessage({
+                      id: 'backend.form.add.hint'
+                    })}
+                  ></AlertBlockInfo>
+                </div>
+              )}
+              <ModalFooter
+                onCancel={onClose}
+                onOk={onOk}
+                loading={loading}
+                style={ModalFooterStyle}
+              ></ModalFooter>
+            </>
+          }
+        >
+          <Tabs
+            renderTabBar={(agrs, tab) => <></>}
+            activeKey={activeKey}
+            defaultActiveKey={activeKey}
+            items={[
+              {
+                key: 'form',
+                label: intl.formatMessage({ id: 'backend.mode.form' }),
+                children: (
+                  <BackendForm
+                    onFinish={onFinish}
+                    onFinishFailed={release}
+                    action={action}
+                    currentData={formContent as ListItem}
+                    ref={formRef}
+                  />
+                )
+              },
+              {
+                key: 'yaml',
+                label: intl.formatMessage({ id: 'backend.mode.yaml' }),
+                children: (
+                  <ImportYAML
+                    height={yamlHeight}
+                    actionStatus={{
+                      action: action,
+                      backendSource: backendSource
+                    }}
+                    ref={editorRef}
+                    content={yamlContent}
+                  />
+                )
+              }
+            ]}
+          ></Tabs>
+        </ColumnWrapper>
+      </div>
     </GSDrawer>
   );
 };

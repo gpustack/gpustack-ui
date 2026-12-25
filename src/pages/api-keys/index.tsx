@@ -1,6 +1,11 @@
 import { PageAction } from '@/config';
 import { PaginationKey } from '@/config/settings';
 import type { PageActionType } from '@/config/types';
+import {
+  formatPriorityClassName,
+  RequestPriorityPolicy,
+  useRequestPriorityClasses
+} from '@/hooks/use-request-priority-classes';
 import useTableFetch from '@/hooks/use-table-fetch';
 import { renderUserOption } from '@/pages/users/components/user-option-content';
 import useQueryUserList from '@/pages/users/services/use-query-user-list';
@@ -18,7 +23,7 @@ import {
   Table as SealTable,
   type TableOrder
 } from '@gpustack/core-ui';
-import { useAccess, useIntl } from '@umijs/max';
+import { useAccess, useIntl, useModel } from '@umijs/max';
 import useMemoizedFn from 'ahooks/lib/useMemoizedFn';
 import { Button, Input, Space } from 'antd';
 import _ from 'lodash';
@@ -148,6 +153,33 @@ const APIKeys: React.FC = () => {
     });
   };
 
+  // The caller's own class and policy: the hint above the list, and what
+  // their own keys may run as. An administrator editing someone else's key
+  // is bound by that owner's grant, not their own -- the drawer is given
+  // the owner, looked up in the directory the creator filter already loads.
+  const { initialState } = useModel('@@initialState') || {};
+  const currentUser = initialState?.currentUser as Global.UserInfo | undefined;
+  const { classes: priorityClasses, byId: priorityClassesById } =
+    useRequestPriorityClasses();
+  const currentPriorityClass =
+    currentUser?.request_priority == null
+      ? undefined
+      : priorityClasses.find(
+          (cls) => cls.value === currentUser.request_priority
+        );
+  const currentPolicyFixed =
+    currentUser?.request_priority_policy === RequestPriorityPolicy.FIXED;
+  // The owner of the key being created or edited: the caller on create and
+  // on their own keys, the user the key belongs to otherwise. The list
+  // names a key's owner by name only, so the name is what is matched.
+  const editedOwnerName = openAddModal.currentData?.user_name;
+  const keyOwner =
+    openAddModal.action === PageAction.CREATE ||
+    !editedOwnerName ||
+    editedOwnerName === currentUser?.username
+      ? currentUser
+      : userOptions.find((user) => user.username === editedOwnerName);
+
   const handleModalOk = async () => {
     try {
       await fetchData();
@@ -228,6 +260,14 @@ const APIKeys: React.FC = () => {
     handleSelect: onSelect,
     sortOrder,
     showCreator: canSeeAllKeys,
+    priorityClasses: priorityClassesById,
+    // A fixed policy runs every key of that owner at the owner's class,
+    // whatever class a key carries; the cell says what runs. Stated for the
+    // caller only: the rows of other owners are judged by their own.
+    fixedPolicyOwner:
+      currentPolicyFixed && currentPriorityClass && currentUser?.username
+        ? { userName: currentUser.username, classId: currentPriorityClass.id }
+        : undefined,
     configActions,
     onConfigAction: handleConfigAction
   });
@@ -280,6 +320,33 @@ const APIKeys: React.FC = () => {
           handleInputChange={handleNameChange}
           rowSelection={rowSelection}
         ></FilterBar>
+        {/* The caller's own class and policy, so the choices in the column
+            read as what they follow from. An administrator is held to the
+            same rule on their own keys. */}
+        {currentPriorityClass && (
+          <div
+            style={{
+              marginBottom: 12,
+              color: 'var(--ant-color-text-secondary)',
+              fontSize: 12
+            }}
+          >
+            {intl.formatMessage(
+              { id: 'apikeys.requestPriority.current' },
+              {
+                name: formatPriorityClassName(currentPriorityClass.name),
+                value: currentPriorityClass.value,
+                policy: intl.formatMessage({
+                  id: `requestPriority.policy.${(
+                    currentUser?.request_priority_policy ?? 'DECREASE_ONLY'
+                  ).toLowerCase()}`
+                })
+              }
+            )}
+            {currentPolicyFixed &&
+              ` ${intl.formatMessage({ id: 'apikeys.requestPriority.fixedHint' })}`}
+          </div>
+        )}
         <SealTable
           tableName={PaginationKey.APIKeys}
           columns={columns}
@@ -310,6 +377,8 @@ const APIKeys: React.FC = () => {
         action={openAddModal.action}
         title={openAddModal.title}
         currentData={openAddModal.currentData}
+        priorityClasses={priorityClasses}
+        owner={keyOwner}
         onCancel={handleModalCancel}
         onOk={handleModalOk}
       ></AddAPIKeyModal>

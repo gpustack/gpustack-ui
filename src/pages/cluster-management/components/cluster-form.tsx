@@ -20,6 +20,8 @@ import React, {
 import { isCloudProvider, ProviderType, ProviderValueMap } from '../config';
 import { FormContext } from '../config/form-context';
 import {
+  CredentialListItem,
+  CredentialOption,
   ClusterFormData as FormData,
   ClusterListItem as ListItem
 } from '../config/types';
@@ -36,7 +38,9 @@ type AddModalProps = {
   action: PageActionType;
   currentData?: ListItem; // Used when action is EDIT
   provider: ProviderType;
-  credentialList: Global.BaseOption<number>[];
+  credentialList: CredentialOption[];
+  credentialsLoaded?: boolean;
+  onCredentialCreated?: (credential: CredentialListItem) => void;
   onFinish: (values: FormData) => void;
   onFinishFailed?: (errorInfo: any) => void;
   // Reports whether the user has changed any k8s_options field, so the parent
@@ -51,6 +55,8 @@ const ClusterForm: React.FC<AddModalProps> = forwardRef(
       provider,
       currentData,
       credentialList,
+      credentialsLoaded,
+      onCredentialCreated,
       onFinish,
       onFinishFailed,
       onK8sOptionsChange
@@ -360,6 +366,8 @@ const ClusterForm: React.FC<AddModalProps> = forwardRef(
               action={action}
               credentialID={currentData?.credential_id}
               credentialList={credentialList}
+              credentialsLoaded={credentialsLoaded}
+              onCredentialCreated={onCredentialCreated}
             ></CloudProvider>
           )}
 

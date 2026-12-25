@@ -2,6 +2,7 @@ import {
   BackendSourceLabelMap,
   BackendSourceValueMap
 } from '@/pages/backends/config';
+import { DownOutlined } from '@ant-design/icons';
 import {
   Input as CInput,
   CollapsePanel,
@@ -14,10 +15,11 @@ import {
   useSubmitLock
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Alert, Button, Checkbox, Form, Radio, Switch, Typography } from 'antd';
+import { Alert, Button, Checkbox, Form, Radio, Switch } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useEffect, useMemo, useState } from 'react';
-import { queryBackendList, queryPDModes } from '../../apis';
+import { queryBackendList } from '../../apis';
+import { queryPDRecipes } from '../../apis/pd-deployments';
 import { modelSourceMap } from '../../config';
 import {
   RecipeDetail,
@@ -27,10 +29,16 @@ import {
   backendTitle,
   titleHead
 } from '../../config/recipes';
-import { PDMode } from '../../config/types';
 import { backendOptionsMap } from '../../constants/backend-parameters';
-import { NEW_MODEL, VariantFormValues, formToVariant } from './custom-recipe';
+import {
+  NEW_MODEL,
+  VariantFormValues,
+  formToVariant,
+  gpuModelOptions
+} from './custom-recipe';
 import ModelField from './model-field';
+import { PDCatalog, syncPDFields } from './pd-options';
+import RecipeRoles from './recipe-roles';
 
 const useStyles = createStyles(({ css, token }) => ({
   // A row of radios takes only its own height, not an input's, so it sits
@@ -97,6 +105,7 @@ export const emptyVariantForm = (): VariantFormValues => ({
   env: {},
   default_features: [],
   pd_enabled: false,
+  encoder: { ...emptyRole },
   prefill: { ...emptyRole },
   decode: { ...emptyRole },
   router: { backend_parameters: [], env: {} }
@@ -124,7 +133,7 @@ interface RecipeVariantDrawerProps {
 /**
  * One configuration of a recipe managed in the UI: the checkpoint it deploys,
  * on a backend and version, for some hardware, with its parameters, which of
- * the recipe's features start on, and optionally prefill and decode apart.
+ * the recipe's features start on, and the optional disaggregated roles.
  */
 const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   open,
@@ -149,7 +158,10 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       source: BackendSourceValueMap.BUILTIN
     }))
   );
-  const [pdModes, setPDModes] = useState<PDMode[]>([]);
+  const [pdCatalog, setPDCatalog] = useState<PDCatalog>([]);
+  const [pdFailed, setPDFailed] = useState(false);
+  const [pdRetry, setPDRetry] = useState(0);
+  const [gpuSearch, setGpuSearch] = useState('');
   // The recipe chosen for a configuration added to none.
   const [target, setTarget] = useState<RecipeDetail>();
   // The sections unfolded: PD where the configuration has it.
@@ -164,7 +176,9 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   // No hub: its path is what names the checkpoint.
   const localOnly =
     Form.useWatch('source', form) === modelSourceMap.local_path_value;
-  const values = Form.useWatch([], form) as VariantFormValues | undefined;
+  const values = Form.useWatch([], { form, preserve: true }) as
+    | VariantFormValues
+    | undefined;
 
   // What the name starts with, as the configuration would be saved; a field
   // it waits on stands in for what it will say.
@@ -194,6 +208,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       return;
     }
     let active = true;
+    setGpuSearch('');
     form.resetFields();
     form.setFieldsValue(initialValues || emptyVariantForm());
     setTarget(undefined);
@@ -221,47 +236,50 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
         ]);
       })
       .catch(() => {});
-    queryPDModes()
-      .then((res) => {
-        if (active) setPDModes(res?.items || []);
-      })
-      .catch(() => {});
     return () => {
       active = false;
     };
   }, [open, initialValues]);
 
-  // The PD modes GPUStack deploys this backend with, on the chosen vendor's
-  // cards. `custom` injects nothing, so a recipe could not say how to wire it.
-  const availableModes = (engine: string, cardVendor?: string) =>
-    pdModes.filter(
-      (mode) =>
-        mode.name !== 'custom' &&
-        (!mode.backends?.length || mode.backends.includes(engine)) &&
-        (!cardVendor ||
-          !mode.gpu_filters?.vendor?.length ||
-          mode.gpu_filters.vendor.includes(cardVendor))
-    );
-  const modeOptions = availableModes(
-    backend,
-    hardwareMode === 'card' ? vendor : undefined
-  ).map((mode) => ({ label: mode.display_name, value: mode.name }));
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setPDCatalog([]);
+    setPDFailed(false);
+    queryPDRecipes(undefined, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setPDCatalog(res.items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPDFailed(true);
+      });
+    return () => controller.abort();
+  }, [open, pdRetry]);
+
+  const vendorLabel = (key: string) =>
+    VENDOR_MESSAGES[key]
+      ? intl.formatMessage({ id: VENDOR_MESSAGES[key] })
+      : RecipeVendorLabels[key];
+  const vendorOptions = Object.keys(RecipeVendorLabels).map((value) => ({
+    label: vendorLabel(value),
+    value
+  }));
+  const gpuOptions = gpuModelOptions(vendor, gpuSearch).map((option) => ({
+    ...option,
+    label: vendor
+      ? option.value
+      : `${vendorLabel(option.vendor)} · ${option.value}`
+  }));
   const handleValuesChange = (
     changed: Partial<VariantFormValues>,
     next: VariantFormValues
   ) => {
     if (changed.scope === 'any') setTarget(undefined);
-    if (
-      next.pd_mode &&
-      ('backend' in changed ||
-        'vendor' in changed ||
-        'hardware_mode' in changed) &&
-      !availableModes(
-        next.backend,
-        next.hardware_mode === 'card' ? next.vendor : undefined
-      ).some((mode) => mode.name === next.pd_mode)
-    ) {
-      form.setFieldValue('pd_mode', undefined);
+    if ('vendor' in changed && vendor && changed.vendor !== vendor) {
+      form.setFieldValue('gpu_label', '');
+    }
+    if (next.pd_enabled || 'backend' in changed) {
+      syncPDFields(form, pdCatalog, changed);
     }
   };
 
@@ -315,16 +333,24 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     )
   });
 
+  const envRoles = [
+    'encoder',
+    'prefill',
+    'decode',
+    'router',
+    'kv-conductor'
+  ] as const;
   const hasEnv =
     deployment &&
-    [deployment, deployment.prefill, deployment.decode, deployment.router].some(
-      (role) => Object.keys(role.env || {}).length > 0
+    [deployment, ...envRoles.map((name) => deployment[name])].some(
+      (role) => Object.keys(role?.env || {}).length > 0
     );
   const includeEnv = () => {
     if (!deployment) return;
-    for (const path of ['prefill', 'decode', 'router', 'model'] as const) {
-      const env = path === 'model' ? deployment.env : deployment[path].env;
-      const field: ['env'] | ['prefill' | 'decode' | 'router', 'env'] =
+    for (const path of [...envRoles, 'model'] as const) {
+      const env = path === 'model' ? deployment.env : deployment[path]?.env;
+      if (!env) continue;
+      const field: ['env'] | [(typeof envRoles)[number], 'env'] =
         path === 'model' ? ['env'] : [path, 'env'];
       form.setFieldValue(field, { ...env, ...form.getFieldValue(field) });
     }
@@ -335,72 +361,22 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   };
 
   const handleFinish = async (values: VariantFormValues) => {
-    await run(() => onOk(values));
+    // The role defaults suppressed by the deployment have no editable fields.
+    const stored = form.getFieldsValue(true);
+    await run(() =>
+      onOk(
+        values.pd_enabled
+          ? {
+              ...values,
+              ...Object.fromEntries(
+                envRoles.map((name) => [name, stored[name]])
+              ),
+              pd_options: stored.pd_options
+            }
+          : values
+      )
+    );
   };
-
-  // The router takes no cards: GPUStack runs it for the PD mode, with what
-  // the configuration adds to it.
-  const renderRole = (
-    name: 'prefill' | 'decode' | 'router',
-    labelId: string
-  ) => (
-    <div style={{ marginBottom: 16 }}>
-      <Typography.Text strong>
-        {intl.formatMessage({ id: labelId })}
-      </Typography.Text>
-      <Form.Item name={[name, 'replicas']} initialValue={1}>
-        <CInput.Number
-          min={1}
-          label={intl.formatMessage({ id: 'models.form.roles.replicas' })}
-        />
-      </Form.Item>
-      {name === 'router' ? (
-        <div style={{ marginTop: 8 }} />
-      ) : (
-        <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
-          <Form.Item
-            name={[name, 'gpu_count']}
-            initialValue={1}
-            style={{ flex: 1 }}
-          >
-            <CInput.Number
-              min={1}
-              style={{ width: '100%' }}
-              label={intl.formatMessage({
-                id: 'models.recipe.manage.gpuCount'
-              })}
-            />
-          </Form.Item>
-          <Form.Item
-            name={[name, 'worker_count']}
-            initialValue={1}
-            style={{ flex: 1 }}
-          >
-            <CInput.Number
-              min={1}
-              style={{ width: '100%' }}
-              label={intl.formatMessage({
-                id: 'models.recipe.manage.workerCount'
-              })}
-            />
-          </Form.Item>
-        </div>
-      )}
-      <Form.Item name={[name, 'backend_parameters']} initialValue={[]}>
-        <ListInput
-          trim={false}
-          label={intl.formatMessage({ id: 'models.form.backend_parameters' })}
-          btnText={intl.formatMessage({ id: 'common.button.addParams' })}
-        />
-      </Form.Item>
-      <Form.Item name={[name, 'env']} initialValue={{}}>
-        <LabelSelector
-          label={intl.formatMessage({ id: 'models.form.env' })}
-          btnText={intl.formatMessage({ id: 'common.button.vars' })}
-        />
-      </Form.Item>
-    </div>
-  );
 
   return (
     <FormDrawer
@@ -581,30 +557,47 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                   label={intl.formatMessage({
                     id: 'models.recipe.manage.vendor'
                   })}
-                  options={Object.entries(RecipeVendorLabels).map(
-                    ([value, label]) => ({
-                      label: VENDOR_MESSAGES[value]
-                        ? intl.formatMessage({ id: VENDOR_MESSAGES[value] })
-                        : label,
-                      value
-                    })
-                  )}
+                  options={vendorOptions}
                 />
               </Form.Item>
               <Form.Item
                 name="gpu_label"
                 style={{ flex: 1 }}
-                rules={[required('models.recipe.manage.gpuModel')]}
+                rules={[
+                  {
+                    ...required('models.recipe.manage.gpuModel'),
+                    whitespace: true
+                  }
+                ]}
               >
-                <CInput.Input
+                <SealAutoComplete
                   required
+                  allowClear
+                  trim={false}
+                  suffixIcon={
+                    <DownOutlined style={{ pointerEvents: 'none' }} />
+                  }
+                  options={gpuOptions}
+                  showSearch={{ filterOption: false, onSearch: setGpuSearch }}
+                  onBlur={() => setGpuSearch('')}
+                  onSelect={(_, option) => {
+                    setGpuSearch('');
+                    if (vendor) return;
+                    form.setFieldValue('vendor', option.vendor);
+                    handleValuesChange(
+                      { vendor: option.vendor },
+                      form.getFieldsValue(true)
+                    );
+                  }}
                   label={intl.formatMessage({
                     id: 'models.recipe.manage.gpuModel'
                   })}
                   description={intl.formatMessage({
                     id: 'models.recipe.manage.gpuModelTips'
                   })}
-                  placeholder="H200"
+                  placeholder={intl.formatMessage({
+                    id: 'models.recipe.manage.gpuModelPlaceholder'
+                  })}
                 />
               </Form.Item>
             </div>
@@ -713,7 +706,9 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
           items={[
             {
               key: 'pd',
-              label: intl.formatMessage({ id: 'models.form.tabs.pd' }),
+              label: intl.formatMessage({
+                id: 'models.recipe.manage.disaggregation'
+              }),
               forceRender: true,
               children: (
                 <>
@@ -724,29 +719,30 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                   >
                     <Switch size="small" />
                   </Form.Item>
+                  {pdEnabled && pdFailed && (
+                    <Alert
+                      type="error"
+                      title={intl.formatMessage({
+                        id: 'models.recipe.manage.pdFailed'
+                      })}
+                      action={
+                        <Button
+                          size="small"
+                          onClick={() => setPDRetry((n) => n + 1)}
+                        >
+                          {intl.formatMessage({ id: 'common.button.retry' })}
+                        </Button>
+                      }
+                    />
+                  )}
                   {pdEnabled && (
-                    <>
-                      <Form.Item
-                        name="pd_mode"
-                        rules={[required('models.recipe.manage.pdMode')]}
-                      >
-                        <SealSelect
-                          required
-                          label={intl.formatMessage({
-                            id: 'models.recipe.manage.pdMode'
-                          })}
-                          options={modeOptions}
-                        />
-                      </Form.Item>
-                      <Typography.Paragraph type="secondary">
-                        {intl.formatMessage({
-                          id: 'models.recipe.manage.pdTips'
-                        })}
-                      </Typography.Paragraph>
-                      {renderRole('prefill', 'models.form.roles.prefill')}
-                      {renderRole('decode', 'models.form.roles.decode')}
-                      {renderRole('router', 'models.form.roles.router')}
-                    </>
+                    <RecipeRoles
+                      catalog={pdCatalog}
+                      values={values || {}}
+                      hasDecodeCache={
+                        !!initialValues?.decode?.extended_kv_cache?.enabled
+                      }
+                    />
                   )}
                 </>
               )

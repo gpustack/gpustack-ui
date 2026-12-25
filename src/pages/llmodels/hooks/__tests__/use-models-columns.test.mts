@@ -241,3 +241,31 @@ test('deployment name opens the native detail without replacing the expand contr
   assert.ok(link, 'model name should be a real keyboard-accessible link');
   assert.equal(link.getAttribute('href'), '/models/deployments/detail?id=42');
 });
+
+test('replicas column stays compact without PD models and widens when PD models are present', () => {
+  const captureReplicas = (hasPDModels?: boolean) => {
+    let replicasCol: any;
+    const Probe = () => {
+      const columns = useModelsColumns({
+        handleSelect() {},
+        clusterList: [],
+        sortOrder: [],
+        targetList: [],
+        hasPDModels,
+        async onUpdateRoles() {}
+      });
+      replicasCol = columns.find((column) => column.key === 'replicas');
+      return null;
+    };
+    renderToStaticMarkup(createElement(Probe));
+    return replicasCol;
+  };
+
+  const compact = captureReplicas(false);
+  assert.equal(compact.minWidth, 140);
+  assert.equal(compact.span, 2);
+
+  const pd = captureReplicas(true);
+  assert.equal(pd.minWidth, 280);
+  assert.equal(pd.span, 4);
+});

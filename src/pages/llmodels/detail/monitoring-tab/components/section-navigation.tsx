@@ -16,6 +16,7 @@ interface SectionNavigationProps {
   help?: ReactNode;
   embedded?: boolean;
   extra?: ReactNode;
+  sectionIdPrefix?: string;
 }
 
 const SectionNavigation = ({
@@ -26,7 +27,8 @@ const SectionNavigation = ({
   contextNote,
   help,
   embedded = false,
-  extra
+  extra,
+  sectionIdPrefix = 'model-monitor'
 }: SectionNavigationProps) => {
   const intl = useIntl();
   const ref = useRef<HTMLDivElement>(null);
@@ -67,7 +69,11 @@ const SectionNavigation = ({
   return (
     <Flex
       ref={ref}
-      className={embedded ? styles.embeddedBar : navigationStyles.navigation}
+      className={
+        embedded
+          ? styles.embeddedBar
+          : classNames(navigationStyles.navigation, styles.standaloneBar)
+      }
       align="center"
       gap={12}
       wrap
@@ -83,9 +89,10 @@ const SectionNavigation = ({
           <Typography.Text type="secondary" className={styles.prefix}>
             {intl.formatMessage({ id: 'modelMonitoring.jumpTo' })}
           </Typography.Text>
+          {!embedded && <span className={styles.actionDivider} aria-hidden />}
           <Flex className={styles.sections} align="center" gap={6} wrap>
             {sections.map((section) => {
-              const active = embedded && resolvedActiveKey === section.key;
+              const active = resolvedActiveKey === section.key;
               return (
                 <Button
                   type="text"
@@ -94,7 +101,7 @@ const SectionNavigation = ({
                     styles.sectionLink,
                     active && styles.sectionLinkActive
                   )}
-                  aria-controls={`model-monitor-${section.key}`}
+                  aria-controls={`${sectionIdPrefix}-${section.key}`}
                   aria-current={active ? 'location' : undefined}
                   key={section.key}
                   onClick={() => {

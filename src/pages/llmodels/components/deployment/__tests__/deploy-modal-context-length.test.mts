@@ -24,6 +24,7 @@ const createDeferred = <T = any,>() => {
 };
 
 let store: any = {};
+const invalidateEvaluation = mock.fn();
 let childProps: any;
 let searchModelProps: any;
 let hfModelFileProps: any;
@@ -98,11 +99,13 @@ mock.module(new URL('../../../hooks/index.ts', import.meta.url).href, {
       setWarningStatus: empty,
       handleBackendChangeBefore: () => backendChangeBeforeResult,
       cancelEvaluate: empty,
+      invalidateEvaluation,
       unlockWarningStatus: empty,
       handleOnValuesChange: handleOnValuesChangeBefore,
       clearCacheFormValues: empty,
       warningStatus: { show: false, message: '' },
-      submitAnyway: { current: false }
+      beginSubmission: empty,
+      isSubmissionCurrent: () => true
     }),
     useSelectModel: () => ({
       onSelectModel: () => ({
@@ -183,6 +186,10 @@ const DataForm = forwardRef((props: any, ref) => {
   useImperativeHandle(ref, () => ({
     form: formApi,
     ...formApi,
+    getEvaluationValues: () => ({
+      ...clone(store),
+      scheduler_validation: 'warn'
+    }),
     applyRuntimeChoice: empty,
     resetFields: empty,
     submit: empty,
@@ -313,6 +320,19 @@ test('local_path, backend switch, cluster switch, and manual clear follow defaul
     });
     assert.deepEqual(store.backend_parameters, ['--max-model-len=16384']);
 
+    // A retry refreshes the recommendation for the selected cluster.
+    nextEvaluateResult = {
+      compatible: true,
+      default_spec: { backend_parameters: ['--max-model-len=32768'] }
+    };
+    await act(async () => evaluatedPayloads.at(-1).onRetry());
+    assert.equal(evaluatedPayloads.at(-1).allValues.cluster_id, 1);
+    assert.equal(
+      evaluatedPayloads.at(-1).allValues.scheduler_validation,
+      'warn'
+    );
+    assert.deepEqual(store.backend_parameters, ['--max-model-len=32768']);
+
     // 3. Switching backend from vLLM to SGLang replaces with --context-length.
     nextEvaluateResult = {
       compatible: true,
@@ -395,6 +415,46 @@ test('selecting a Hugging Face model fetches server default context length via o
       undefined
     );
     assert.deepEqual(store.backend_parameters, ['--max-model-len=40960']);
+  } finally {
+    await unmount();
+  }
+});
+
+test('a late policy change keeps search defaults pending until the selected model is evaluated', async () => {
+  resetHarness({ source: 'huggingface', cluster_id: 1 });
+  const { unmount } = await mount({
+    title: 'Deploy HF',
+    open: true,
+    action: 'create',
+    source: 'huggingface',
+    deploymentType: 'modelList',
+    clusterList: baseClusterList,
+    onOk: empty,
+    onCancel: empty
+  });
+  try {
+    const item = { name: 'Qwen/Qwen3', isGGUF: false };
+    await act(async () => searchModelProps.onSelectModel(item));
+    const count = evaluatedPayloads.length;
+    invalidateEvaluation.mock.resetCalls();
+    await act(async () =>
+      childProps.onValuesChange({}, clone(store), { policyChanged: true })
+    );
+    assert.equal(invalidateEvaluation.mock.callCount(), 1);
+    assert.equal(evaluatedPayloads.length, count);
+    await act(async () =>
+      searchModelProps.onSelectModelAfterEvaluate({
+        ...item,
+        evaluated: true,
+        evaluateResult: { default_spec: { env: { RECOMMENDED: 'true' } } }
+      })
+    );
+    assert.equal(evaluatedPayloads.length, count + 1);
+    assert.equal(evaluatedPayloads.at(-1).allValues.env.RECOMMENDED, 'true');
+    assert.equal(
+      evaluatedPayloads.at(-1).allValues.scheduler_validation,
+      'warn'
+    );
   } finally {
     await unmount();
   }
@@ -502,16 +562,23 @@ test('selecting a GGUF model file omits backend_parameters and keeps refs in syn
   });
 
   try {
-    nextEvaluateResult = {
-      compatible: true,
-      default_spec: { backend_parameters: ['--max-model-len=32768'] }
-    };
+    nextEvaluateResult = null;
     await act(async () => {
       await hfModelFileProps.onSelectFile(
         { fakeName: 'model-q4_k_m.gguf' },
         { requestModelId: 1, manual: true }
       );
     });
+    assert.deepEqual(store.backend_parameters, []);
+    nextEvaluateResult = {
+      compatible: true,
+      default_spec: { backend_parameters: ['--max-model-len=32768'] }
+    };
+    await act(async () => evaluatedPayloads.at(-1).onRetry());
+    assert.equal(
+      evaluatedPayloads.at(-1).allValues.huggingface_filename,
+      'model-q4_k_m.gguf'
+    );
     assert.equal(
       evaluatedPayloads.at(-1).allValues.backend_parameters,
       undefined
@@ -561,6 +628,10 @@ test('modelFiles deployment seeds defaults when initial params are empty and pre
     onCancel: empty
   });
   try {
+    assert.equal(
+      evaluatedPayloads.at(-1).allValues.scheduler_validation,
+      'warn'
+    );
     assert.equal(
       evaluatedPayloads.at(-1).allValues.backend_parameters,
       undefined

@@ -18,7 +18,13 @@ export const chartTooltip = (
   root.style.maxWidth = 'min(440px, 80vw)';
   root.style.whiteSpace = 'normal';
   const title = document.createElement('div');
-  title.style.opacity = '0.7';
+  Object.assign(title.style, {
+    color: 'var(--ant-color-text-secondary)',
+    fontWeight: '500',
+    paddingBottom: '5px',
+    marginBottom: '5px',
+    borderBottom: '1px solid var(--ant-color-border-secondary)'
+  });
   title.textContent = header;
   root.append(title);
   for (const row of rows) {
@@ -27,8 +33,8 @@ export const chartTooltip = (
       display: 'grid',
       gridTemplateColumns: '7px minmax(0, 1fr) max-content',
       alignItems: 'center',
-      columnGap: '6px',
-      marginTop: '3px'
+      columnGap: '10px',
+      marginTop: '4px'
     });
     const dot = document.createElement('span');
     Object.assign(dot.style, {
@@ -42,16 +48,25 @@ export const chartTooltip = (
     name.style.overflowWrap = 'anywhere';
     name.textContent = row.name;
     const value = document.createElement('span');
-    value.style.whiteSpace = 'nowrap';
-    value.style.fontVariantNumeric = 'tabular-nums';
+    Object.assign(value.style, {
+      whiteSpace: 'nowrap',
+      textAlign: 'right',
+      fontWeight: '500',
+      color: 'var(--ant-color-text)',
+      fontVariantNumeric: 'tabular-nums'
+    });
     value.textContent = row.value;
     item.append(dot, name, value);
     root.append(item);
   }
   if (footer) {
     const note = document.createElement('div');
-    note.style.opacity = '0.7';
-    note.style.marginTop = '3px';
+    Object.assign(note.style, {
+      color: 'var(--ant-color-text-tertiary)',
+      marginTop: '6px',
+      paddingTop: '4px',
+      borderTop: '1px solid var(--ant-color-border-secondary)'
+    });
     note.textContent = footer;
     root.append(note);
   }

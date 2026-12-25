@@ -1,4 +1,3 @@
-import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { AutoTooltip, ExpandedRowGrid } from '@gpustack/core-ui';
 import dayjs from 'dayjs';
 import React from 'react';
@@ -8,6 +7,7 @@ import ActionsCell from '../instance-cells/actions-cell';
 import CPUOffloadingCell from '../instance-cells/cpu-offloading-cell';
 import DistributeInfoCell from '../instance-cells/distribute-info-cell';
 import DownloadingStatusCell from '../instance-cells/downloading-status-cell';
+import EngineValidationWarning from '../instance-cells/engine-validation-warning';
 import InstanceStatusCell from '../instance-cells/instance-status-cell';
 import KVCacheDegradedCell from '../instance-cells/kv-cache-degraded-cell';
 import NameCell from '../instance-cells/name-cell';
@@ -15,7 +15,6 @@ import { getGPUTypeSelector } from '../instance-cells/vgpu-info';
 
 interface InstanceItemProps {
   instanceData: ModelInstanceListItem;
-  workerList: WorkerListItem[];
   modelData?: any;
   showRole?: boolean;
   // undefined = not read (no cache service, or metrics unavailable);
@@ -32,7 +31,6 @@ interface InstanceItemProps {
 
 const InstanceItem: React.FC<InstanceItemProps> = ({
   instanceData,
-  workerList,
   modelData,
   showRole = true,
   cacheHitRate,
@@ -83,7 +81,6 @@ const InstanceItem: React.FC<InstanceItemProps> = ({
         <CPUOffloadingCell record={instanceData}></CPUOffloadingCell>
         <DistributeInfoCell
           record={instanceData}
-          workerList={workerList}
           gpuTypeSelector={getGPUTypeSelector(instanceData, modelData)}
         ></DistributeInfoCell>
       </ExpandedRowGrid.Cell>
@@ -92,11 +89,11 @@ const InstanceItem: React.FC<InstanceItemProps> = ({
           record={instanceData}
           onSelect={handleChildSelect}
         />
+        <EngineValidationWarning record={instanceData} />
         <KVCacheDegradedCell record={instanceData}></KVCacheDegradedCell>
         <DownloadingStatusCell
           backend={modelData?.backend}
           distributed_servers={instanceData.distributed_servers}
-          workerList={workerList}
           record={instanceData}
         ></DownloadingStatusCell>
       </ExpandedRowGrid.Cell>

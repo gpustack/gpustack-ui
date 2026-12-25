@@ -1,6 +1,4 @@
-// columns.ts
 import { tableSorter } from '@/config/settings';
-import { ListItem as workerListItem } from '@/pages/resources/config/types';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
 import { convertFileSize } from '@/utils';
 import { PartitionOutlined, ThunderboltFilled } from '@ant-design/icons';
@@ -16,6 +14,7 @@ import { useMemo } from 'react';
 import ActionsCell from '../components/instance-cells/actions-cell';
 import DistributeInfoCell from '../components/instance-cells/distribute-info-cell';
 import DownloadingStatusCell from '../components/instance-cells/downloading-status-cell';
+import EngineValidationWarning from '../components/instance-cells/engine-validation-warning';
 import InstanceStatusCell from '../components/instance-cells/instance-status-cell';
 import NameCell, {
   NameCellProps
@@ -31,13 +30,12 @@ import {
   ListItem as ModelListItem
 } from '../config/types';
 import { useGPUTypeDisplayName } from '../hooks/use-gpu-type-display-name';
+import { usePrimaryWorkerName } from '../hooks/use-instance-workers';
 import { calcTotalVram } from '../utils';
 
-const WorkerInfoContent: React.FC<
-  NameCellProps & { workerList: workerListItem[] }
-> = ({ record, modelData, workerList }) => {
+const WorkerInfoContent: React.FC<NameCellProps> = ({ record, modelData }) => {
+  const workerName = usePrimaryWorkerName(record);
   const intl = useIntl();
-  let workerIp = '-';
   const distributed_servers = record.distributed_servers;
   const severList: DistributedServerItem[] =
     distributed_servers?.subordinate_workers || [];
@@ -55,20 +53,12 @@ const WorkerInfoContent: React.FC<
     gpuTypeDisplayName
   );
 
-  if (record.worker_ip) {
-    workerIp =
-      distributed_servers?.workloads == null && record.port
-        ? `${record.worker_ip}:${record.port}`
-        : record.worker_ip;
-  }
-
   return (
     <div>
-      <div>{record.worker_name}</div>
+      <div>{workerName}</div>
       {severList.length > 0 ? (
         <DistributeInfoCell
           record={record}
-          workerList={workerList}
           gpuTypeSelector={getGPUTypeSelector(record, modelData)}
         ></DistributeInfoCell>
       ) : (
@@ -107,7 +97,6 @@ const WorkerInfoContent: React.FC<
 };
 
 const useInstancesColumns = (options: {
-  workerList: workerListItem[];
   modelList: ModelListItem[];
   clusterList: Global.BaseOption<
     number,
@@ -121,8 +110,7 @@ const useInstancesColumns = (options: {
   onCellClick?: (record: ListItem, dataIndex: string) => void;
 }): TableColumnProps[] => {
   const intl = useIntl();
-  const { workerList, clusterList, modelList, handleSelect, onCellClick } =
-    options;
+  const { clusterList, modelList, handleSelect, onCellClick } = options;
   const pluginCols = usePluginListColumns('modelInstances');
 
   // Key the parent-model lookup once per render instead of a linear find
@@ -139,7 +127,6 @@ const useInstancesColumns = (options: {
       const modelData = modelById.get(record.model_id);
       return (
         <WorkerInfoContent
-          workerList={workerList}
           record={record}
           modelData={modelData}
         ></WorkerInfoContent>
@@ -236,10 +223,10 @@ const useInstancesColumns = (options: {
         render: (text: string, record: ListItem) => (
           <span style={{ gap: 4 }} className="flex-center">
             <InstanceStatusCell record={record} onSelect={handleSelect} />
+            <EngineValidationWarning record={record} />
             <DownloadingStatusCell
               backend={record?.backend}
               distributed_servers={record.distributed_servers}
-              workerList={[]}
               record={record}
             ></DownloadingStatusCell>
           </span>
@@ -271,15 +258,7 @@ const useInstancesColumns = (options: {
         )
       }
     ];
-  }, [
-    handleSelect,
-    onCellClick,
-    workerList,
-    clusterList,
-    modelById,
-    intl,
-    pluginCols
-  ]);
+  }, [handleSelect, onCellClick, clusterList, modelById, intl, pluginCols]);
 };
 
 export default useInstancesColumns;

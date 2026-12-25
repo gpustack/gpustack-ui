@@ -41,6 +41,7 @@ mock.module('antd', {
 
 mock.module('@gpustack/core-ui', {
   namedExports: {
+    icons: {},
     AlertBlockInfo: ({ message }: any) => createElement('div', null, message),
     ColumnWrapper: ({ children, footer }: any) =>
       createElement('div', null, children, footer),
@@ -83,6 +84,7 @@ mock.module('@gpustack/core-ui/yaml-editor', {
   namedExports: {
     preloadYamlEditor: () => {},
     YamlEditor: forwardRef((props: any, ref: any) => {
+      if (!yamlEditorValue) yamlEditorValue = props.value;
       yamlEditorValidateMessage = props.validateMessage || '';
       useImperativeHandle(ref, () => ({
         getValue: () => yamlEditorValue,
@@ -110,53 +112,9 @@ moduleMock('../../../hooks/use-user-settings.ts', {
   defaultExport: () => ({ isDarkTheme: false })
 });
 
-moduleMock('../config/index.ts', {
-  namedExports: {
-    BackendSourceValueMap: {
-      CUSTOM: 'custom',
-      BUILTIN: 'built_in',
-      COMMUNITY: 'community',
-      USER_DEFINED: 'user_defined'
-    },
-    customBackendFields: [
-      'description',
-      'default_entrypoint',
-      'health_check_path',
-      'default_run_command',
-      'version_configs',
-      'default_backend_param',
-      'parameter_format',
-      'common_parameters',
-      'default_env'
-    ],
-    builtInBackendFields: [
-      'description',
-      'default_entrypoint',
-      'health_check_path',
-      'default_run_command',
-      'version_configs',
-      'default_backend_param',
-      'parameter_format',
-      'common_parameters',
-      'default_env'
-    ],
-    yamlTemplate: '',
-    json2Yaml: (obj: Record<string, any>) => {
-      if (!obj || !Object.keys(obj).length) return '';
-      return jsYaml.dump(JSON.parse(JSON.stringify(obj)));
-    },
-    yaml2Json: (input: string) => {
-      try {
-        const parsed = jsYaml.load((input || '').trim());
-        return typeof parsed === 'object' && parsed !== null
-          ? JSON.parse(JSON.stringify(parsed))
-          : {};
-      } catch {
-        return {};
-      }
-    }
-  }
-});
+for (const logo of ['ascend', 'sglang', 'vllm', 'voxbox']) {
+  moduleMock(`../../../assets/logo/${logo}.png`, { defaultExport: logo });
+}
 
 moduleMock('../forms/index.tsx', {
   defaultExport: forwardRef((props: any, ref: any) => {
@@ -188,6 +146,7 @@ after(() => dom.window.close());
 
 const { createRoot } = await import('react-dom/client');
 const { default: AddModal } = await import('../components/add-modal.tsx');
+const { yamlTemplate } = await import('../config/index.ts');
 
 function resetState() {
   capturedFormProps = undefined;
@@ -620,4 +579,89 @@ test('YAML -> Form sync passes exact reduced or cleared default_env after deleti
   assert.equal(formSetFieldsCalls.length, 2);
   assert.equal('default_env' in formSetFieldsCalls[1], true);
   assert.equal(formSetFieldsCalls[1].default_env, undefined);
+});
+
+test('a family selected before naming a backend survives Form and YAML changes', async (t) => {
+  resetState();
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+  await act(async () => {
+    root.render(
+      createElement(AddModal, {
+        action: 'create',
+        open: true,
+        onClose: () => {},
+        onSubmit: () => {},
+        onSubmitYaml: () => {}
+      })
+    );
+  });
+  formDraft = { backend_name: '-custom', backend_family: null };
+  await act(async () => clickButton('[data-tab-btn="yaml"]'));
+  assert.equal(yamlEditorValue, yamlTemplate);
+  await act(async () => clickButton('[data-tab-btn="form"]'));
+  formDraft = { backend_name: '-custom', backend_family: 'vLLM' };
+  await act(async () => clickButton('[data-tab-btn="yaml"]'));
+  assert.equal((jsYaml.load(yamlEditorValue) as any)?.backend_family, 'vLLM');
+  await act(async () => clickButton('[data-tab-btn="form"]'));
+  formDraft.backend_family = null;
+  await act(async () => clickButton('[data-tab-btn="yaml"]'));
+  assert.equal(yamlEditorValue, yamlTemplate);
+
+  for (const family of ['SGLang', null]) {
+    yamlEditorValue = jsYaml.dump({
+      backend_name: 'vendor-custom',
+      backend_family: family,
+      version_configs: {
+        v1: { image_name: 'img:v1', custom_framework: 'cuda' }
+      }
+    });
+    await act(async () => clickButton('[data-tab-btn="form"]'));
+    formDraft = formSetFieldsCalls.at(-1);
+    assert.equal(formDraft.backend_family, family);
+    await act(async () => clickButton('[data-tab-btn="yaml"]'));
+    const roundTrip = jsYaml.load(yamlEditorValue) as any;
+    assert.equal(roundTrip.backend_family, family);
+    assert.equal(roundTrip.version_configs.v1.image_name, 'img:v1');
+  }
+});
+
+test('YAML edits preserve an omitted family and submit an explicit null after switching to form', async (t) => {
+  resetState();
+  const submitted: any[] = [];
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+  await act(async () => {
+    root.render(
+      createElement(AddModal, {
+        action: 'edit',
+        open: true,
+        currentData: {
+          backend_name: 'vendor',
+          backend_source: 'community',
+          backend_family: 'SGLang',
+          version_configs: {}
+        } as any,
+        onClose: () => {},
+        onSubmit: (values) => submitted.push(values),
+        onSubmitYaml: () => {}
+      })
+    );
+  });
+  formDraft = capturedFormProps.currentData;
+  await act(async () => clickButton('[data-tab-btn="yaml"]'));
+  assert.equal((jsYaml.load(yamlEditorValue) as any).backend_family, 'SGLang');
+  yamlEditorValue = 'version_configs: {}';
+  await act(async () => clickButton('[data-tab-btn="form"]'));
+  assert.equal(formSetFieldsCalls.at(-1).backend_family, 'SGLang');
+  await act(async () => clickButton('[data-tab-btn="yaml"]'));
+  yamlEditorValue = 'version_configs: {}\nbackend_family: null';
+  await act(async () => clickButton('[data-tab-btn="form"]'));
+  formDraft = { backend_name: 'vendor', version_configs: [] };
+  await act(async () => clickButton('[data-ok-btn="true"]'));
+  assert.equal(submitted[0].backend_family, null);
 });

@@ -10,6 +10,7 @@
  * type / event type) inline, keeping one consistent bar.
  */
 import PluginExtraFields from '@/components/plugin-extra-fields';
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import useRangePickerPreset from '@/pages/dashboard/hooks/use-rangepicker-preset';
 import { DownloadOutlined, SyncOutlined } from '@ant-design/icons';
 import { AutoTooltip, IconFont, SimpleSelect } from '@gpustack/core-ui';
@@ -185,87 +186,89 @@ const ResourceFilterBar: React.FC<ResourceFilterBarProps> = (props) => {
   };
 
   return (
-    <div className={FilterBarCss.wrapper}>
-      <div className={FilterBarCss.filters}>
-        <DatePicker.RangePicker
-          maxDate={dayjs()}
-          value={rangePickerValue}
-          format={'YYYY-MM-DD'}
-          picker={picker}
-          disabledDate={disabledDate}
-          presets={rangePresets}
-          allowClear={false}
-          style={{ width: 240 }}
-          onChange={(dates) => {
-            if (dates?.[0] && dates?.[1]) {
-              onChange([dates[0], dates[1]]);
-            }
-          }}
-        />
-        {canManageUsers && (
-          <SimpleSelect
-            allowClear
-            showSearch
-            mode="multiple"
-            maxTagCount={'responsive'}
-            options={userOptions}
-            placeholder={intl.formatMessage({ id: 'usage.filter.user' })}
-            styles={{
-              wrapper: { flex: 1, maxWidth: 240, minWidth: 150 }
+    <ToolbarConfigProvider>
+      <div className={FilterBarCss.wrapper}>
+        <div className={FilterBarCss.filters}>
+          <DatePicker.RangePicker
+            maxDate={dayjs()}
+            value={rangePickerValue}
+            format={'YYYY-MM-DD'}
+            picker={picker}
+            disabledDate={disabledDate}
+            presets={rangePresets}
+            allowClear={false}
+            style={{ width: 240 }}
+            onChange={(dates) => {
+              if (dates?.[0] && dates?.[1]) {
+                onChange([dates[0], dates[1]]);
+              }
             }}
-            value={selectedUsers}
-            optionLabelRender={userOptionRender}
-            onChange={onUsersChange}
           />
-        )}
-        {resourceFilter && (
-          <SimpleSelect
-            allowClear
-            showSearch
-            mode="multiple"
-            maxTagCount={'responsive'}
-            options={resourceFilter.options}
-            placeholder={resourceFilter.placeholder}
-            styles={{
-              wrapper: { flex: 1, maxWidth: 280, minWidth: 160 }
-            }}
-            value={resourceFilter.value}
-            optionLabelRender={userOptionRender}
-            onChange={resourceFilter.onChange}
-          />
-        )}
-        {extra}
-        {/* Enterprise-only Organization / User Group filters (platform-wide
+          {canManageUsers && (
+            <SimpleSelect
+              allowClear
+              showSearch
+              mode="multiple"
+              maxTagCount={'responsive'}
+              options={userOptions}
+              placeholder={intl.formatMessage({ id: 'usage.filter.user' })}
+              styles={{
+                wrapper: { flex: 1, maxWidth: 240, minWidth: 150 }
+              }}
+              value={selectedUsers}
+              optionLabelRender={userOptionRender}
+              onChange={onUsersChange}
+            />
+          )}
+          {resourceFilter && (
+            <SimpleSelect
+              allowClear
+              showSearch
+              mode="multiple"
+              maxTagCount={'responsive'}
+              options={resourceFilter.options}
+              placeholder={resourceFilter.placeholder}
+              styles={{
+                wrapper: { flex: 1, maxWidth: 280, minWidth: 160 }
+              }}
+              value={resourceFilter.value}
+              optionLabelRender={userOptionRender}
+              onChange={resourceFilter.onChange}
+            />
+          )}
+          {extra}
+          {/* Enterprise-only Organization / User Group filters (platform-wide
             "All" view). Renders nothing when no plugin is registered or the
             backend returned no options. */}
-        <PluginExtraFields
-          name="ResourceUsageFilterBar"
-          context={{
-            style: { width: 'max-content' },
-            organizationOptions: organizationOptions || [],
-            userGroupOptions: userGroupOptions || [],
-            selectedOrganizations: selectedOrganizations || [],
-            selectedUserGroups: selectedUserGroups || [],
-            onOrganizationsChange,
-            onUserGroupsChange,
-            optionLabelRender: userOptionRender
-          }}
-        />
-        {onRefresh && (
-          <Button
-            type="text"
-            style={{ color: 'var(--ant-color-text-tertiary)' }}
-            onClick={onRefresh}
-            icon={<SyncOutlined />}
+          <PluginExtraFields
+            name="ResourceUsageFilterBar"
+            context={{
+              style: { width: 'max-content' },
+              organizationOptions: organizationOptions || [],
+              userGroupOptions: userGroupOptions || [],
+              selectedOrganizations: selectedOrganizations || [],
+              selectedUserGroups: selectedUserGroups || [],
+              onOrganizationsChange,
+              onUserGroupsChange,
+              optionLabelRender: userOptionRender
+            }}
           />
+          {onRefresh && (
+            <Button
+              type="text"
+              style={{ color: 'var(--ant-color-text-tertiary)' }}
+              onClick={onRefresh}
+              icon={<SyncOutlined />}
+            />
+          )}
+        </div>
+        {(onExportChart || onExportTable) && (
+          <Dropdown menu={{ items: exportMenuItems }}>
+            <Button icon={<DownloadOutlined />} loading={exportingTable} />
+          </Dropdown>
         )}
       </div>
-      {(onExportChart || onExportTable) && (
-        <Dropdown menu={{ items: exportMenuItems }}>
-          <Button icon={<DownloadOutlined />} loading={exportingTable} />
-        </Dropdown>
-      )}
-    </div>
+    </ToolbarConfigProvider>
   );
 };
 

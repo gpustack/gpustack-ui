@@ -1,10 +1,11 @@
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import { HelpTooltip } from '@/pages/_components/monitoring';
 import ViewLogsModal from '@/pages/llmodels/components/view-logs-modal';
 import { InstanceStatusMapValue, status } from '@/pages/llmodels/config';
 import type { ModelInstanceListItem } from '@/pages/llmodels/config/types';
 import { gpuDeviceLabel } from '@/pages/llmodels/detail/utils/resources';
 import useViewInstanceLogs from '@/pages/llmodels/hooks/use-view-instance-logs';
-import { RightOutlined } from '@ant-design/icons';
+import { RightOutlined, SearchOutlined } from '@ant-design/icons';
 import {
   AutoTooltip,
   DropdownButtons,
@@ -221,39 +222,47 @@ export default function InstancesTab({
       className={`${styles.table} ${grouped ? groupStyles.grouped : ''}`}
     >
       {!compact && (
-        <Flex gap={12} align="center" wrap>
-          <Input.Search
-            placeholder={t('searchInstances')}
-            aria-label={t('searchInstances')}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              if (grouped && e.target.value.trim()) setCollapsedModels([]);
-            }}
-            allowClear
-            style={{ width: 300, maxWidth: '100%' }}
-          />
-          <Typography.Text type="secondary">
-            {grouped
-              ? t('modelsInstancesCount', {
-                  models: groups.length,
-                  instances: groups.reduce(
-                    (sum, group) => sum + group.instances.length,
-                    0
-                  )
-                })
-              : t('instanceCount', { count: rows.length })}
-          </Typography.Text>
-          <HelpTooltip
-            label={t('relatedInstances')}
-            content={t('associationHelp')}
-          />
-        </Flex>
+        <ToolbarConfigProvider>
+          <Flex gap={12} align="center" wrap>
+            <Input
+              placeholder={t('searchInstances')}
+              aria-label={t('searchInstances')}
+              prefix={
+                <SearchOutlined
+                  style={{ color: 'var(--ant-color-text-placeholder)' }}
+                />
+              }
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                if (grouped && e.target.value.trim()) setCollapsedModels([]);
+              }}
+              allowClear
+              style={{ width: 260, maxWidth: '100%' }}
+            />
+            <Typography.Text type="secondary">
+              {grouped
+                ? t('modelsInstancesCount', {
+                    models: groups.length,
+                    instances: groups.reduce(
+                      (sum, group) => sum + group.instances.length,
+                      0
+                    )
+                  })
+                : t('instanceCount', { count: rows.length })}
+            </Typography.Text>
+            <HelpTooltip
+              label={t('relatedInstances')}
+              content={t('associationHelp')}
+            />
+          </Flex>
+        </ToolbarConfigProvider>
       )}
       <SealTable
         loading={detail.loading}
         rowKey="id"
         scroll={{ x: true }}
+        emptyMinHeight={compact ? undefined : 'calc(100vh - 380px)'}
         dataSource={grouped ? resourceModelRows(groups, collapsedModels) : rows}
         columns={
           grouped
@@ -277,6 +286,8 @@ export default function InstancesTab({
             modelId={logs.currentData.modelId}
             tail={logs.currentData.tail}
             status={logs.currentData.status}
+            restartCount={logs.currentData.restartCount}
+            workerId={logs.currentData.workerId}
             onCancel={closeViewLogsModal}
           />
         )}

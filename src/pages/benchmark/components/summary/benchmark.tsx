@@ -1,4 +1,4 @@
-import { AutoTooltip, ThemeTag } from '@gpustack/core-ui';
+import { AutoTooltip, StatusDot, ThemeTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Descriptions, Flex } from 'antd';
 import { createStyles } from 'antd-style';
@@ -16,18 +16,16 @@ const useStyles = createStyles(({ css }) => ({
   wrapper: css`
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
     .group + .group {
       border-top: 1px solid var(--ant-color-border-secondary);
-      padding-top: 18px;
+      padding-top: 16px;
     }
     .group-label {
       font-size: 12px;
       font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
       color: var(--ant-color-text-tertiary);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
   `,
   // A plain 3-column grid rather than a Table component: this is N rows of three
@@ -475,7 +473,14 @@ const Benchmark: React.FC = () => {
           {
             key: 'stopSat',
             labelId: 'benchmark.form.stopOnSaturation',
-            children: '✓'
+            children: (
+              <StatusDot
+                statusValue={{
+                  status: 'success',
+                  text: intl.formatMessage({ id: 'common.button.enabled' })
+                }}
+              />
+            )
           }
         ]
       : [])
@@ -531,6 +536,7 @@ const Benchmark: React.FC = () => {
             items={group.items}
             colon={false}
             column={3}
+            layout="vertical"
             styles={{ content: { justifyContent: 'flex-start' } }}
           />
         </div>

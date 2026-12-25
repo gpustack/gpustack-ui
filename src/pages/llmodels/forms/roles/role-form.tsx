@@ -9,6 +9,7 @@ import { PDMode, PDRoleInjection, RoleSpec } from '../../config/types';
 import BackendParametersList from '../backend-parameters-list';
 import ScheduleTypeForm from '../schedule-type';
 import SpeculativeDecode from '../speculative-decode';
+import { RoleVolumeMounts, RoleVolumeMountsMode } from '../volume-mounts-list';
 import LaunchCommandPreview from './launch-command-preview';
 import OverrideSection from './override-section';
 import {
@@ -166,6 +167,14 @@ const RoleForm: React.FC<RoleFormProps> = ({
           }
         />
       )
+    },
+    {
+      title: intl.formatMessage({ id: 'models.form.volumeMounts' }),
+      description: intl.formatMessage({
+        id: 'models.form.volumeMounts.role.tips'
+      }),
+      titleExtra: <RoleVolumeMountsMode index={index} />,
+      footer: <RoleVolumeMounts index={index} />
     }
   ];
 
@@ -259,8 +268,7 @@ const RoleForm: React.FC<RoleFormProps> = ({
           sides differ.
 
           After the KV cache and shaped like it: both are optional capabilities
-          the role either has or does not, gated by the same "built-in backends
-          only" rule and refused with the same sentence. A bare checkbox above
+          gated by the same vLLM/SGLang engine rule. A bare checkbox above
           the scheduling card read as a stray option rather than as the gate
           for the fields under it. */}
       {role !== RoleValueMap.Encoder && (

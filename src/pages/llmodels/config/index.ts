@@ -407,7 +407,11 @@ export const DO_NOT_TRIGGER_CHECK_COMPATIBILITY = [
   'speculative_config.enabled',
   'speculative_config.draft_model',
   'max_context_len',
-  'native_anthropic_api'
+  'native_anthropic_api',
+  // How the gateway translates a priority. The worker reads it, but only to
+  // start the engine on a scheduling flag: what a deployment needs from one is
+  // the same whichever mode is set.
+  'request_priority_mode'
   // 🔴 `pdMode`, `disaggregation.mode` and `roles` used to be listed here, on
   // the reading that none of them changes what the deployment needs from a
   // worker. That was true only while the endpoint answered for a single
@@ -427,17 +431,36 @@ export const DO_NOT_TRIGGER_CHECK_COMPATIBILITY = [
 // the running instances stay as they are.
 // `scaling_schedule` is applied live too — the scheduler just drives the
 // replica count from the new windows, exactly like a plain `replicas` edit.
+// `request_priority_mode` is not here: with any mode but `OFF` the worker
+// starts the engine on priority scheduling itself, so a running instance has
+// to be restarted to take one, and the server treats a change as a recreate.
 export const DO_NOT_NOTIFY_RECREATE = [
   'categories',
   'replicas',
   'description',
   'native_anthropic_api',
+  'scheduler_validation',
   'scaling_schedule'
 ];
 
 // Per-role fields that apply live without recreating existing instances.
 // Scaling prefill/decode replicas converges per role via _sync_replicas_per_role.
-export const DO_NOT_NOTIFY_RECREATE_ROLE_FIELDS = ['replicas'];
+export const DO_NOT_NOTIFY_RECREATE_ROLE_FIELDS = [
+  'replicas',
+  'scheduler_validation'
+];
+
+// How the gateway hands a caller's request priority to the engine. The form
+// is one switch, off or on: on is `AUTO`, and the server does the rest --
+// starts the engine on priority scheduling and follows the direction it
+// reads a priority in. The named directions stay in the type for what the API
+// and an earlier build may have stored; see `requestPriorityModeForFamily`.
+export const RequestPriorityModeValueMap = {
+  OFF: 'OFF',
+  AUTO: 'AUTO',
+  INCREASE: 'INCREASE',
+  DECREASE: 'DECREASE'
+} as const;
 
 export const defaultFormValues = {
   replicas: 1,
@@ -452,7 +475,10 @@ export const defaultFormValues = {
   worker_selector: {},
   backend_parameters: [],
   backend_version: null,
-  native_anthropic_api: false
+  native_anthropic_api: false,
+  // The form's starting mode, settled per engine on the way out: the engines
+  // a deployment ends up with decide whether it can be saved with it.
+  request_priority_mode: RequestPriorityModeValueMap.AUTO
 };
 
 export const getBackendParamsTips = (backend: string) => {

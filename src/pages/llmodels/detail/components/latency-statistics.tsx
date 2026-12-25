@@ -58,8 +58,8 @@ export function LatencyStatisticsControl({
         }}
         styles={{
           wrapper: {
-            width: 180,
-            flex: '0 1 180px',
+            width: 140,
+            flex: '0 1 140px',
             minWidth: 0,
             maxWidth: '100%'
           },

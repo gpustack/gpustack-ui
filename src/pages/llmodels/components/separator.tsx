@@ -12,7 +12,7 @@ const Separator: React.FC<{
     <div className="separator">
       <Divider
         orientation="vertical"
-        style={{ height: 'calc(100vh - 89px)', marginInline: '0px' }}
+        style={{ height: '100%', marginInline: '0px' }}
       ></Divider>
       {showArrow && (
         <span className="shape" style={{ ...styles?.arrow }}></span>

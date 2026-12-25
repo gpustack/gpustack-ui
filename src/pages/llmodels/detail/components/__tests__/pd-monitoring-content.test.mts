@@ -581,6 +581,30 @@ test('SGLang handoff is flat, showing real transfer completion and separate P/D 
   assert.ok(!html.includes('data-monitoring-section="handoff-details"'));
 });
 
+test('PD handoff queues follow the metric contract for independent engines', () => {
+  for (const [backend, scope, expected] of [
+    ['vendor-custom', 'bootstrap_handshake', true],
+    ['not-sglang-custom', 'kv_transfer_duration', false],
+    ['SGLang', 'kv_transfer_duration', false]
+  ] as const) {
+    const { specs } = render({
+      backend,
+      metrics: {
+        ...metrics,
+        pd_kv_transfer: { ...metrics.pd_kv_transfer, measurement_scope: scope }
+      }
+    });
+    assert.equal(
+      specs.some((spec) => spec.key === 'prefill-handoff-backlog'),
+      expected
+    );
+    assert.equal(
+      specs.some((spec) => spec.key === 'decode-handoff-backlog'),
+      expected
+    );
+  }
+});
+
 test('vLLM handoff contains completion and wall-time byte throughput without SGLang queues or technical detail folds', () => {
   const { specs, html } = render();
   const handoff = specs.filter(

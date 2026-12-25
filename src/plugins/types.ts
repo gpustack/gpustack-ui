@@ -106,6 +106,47 @@ export interface BrandingPlugin {
 }
 
 /**
+ * One section of the Settings page: an entry in its rail and the content
+ * shown when the entry is selected. The host mounts its own sections and a
+ * plugin's side by side on the one page.
+ */
+export interface SettingsSection {
+  /**
+   * Stable id, also the `active_tab` query value that selects the section.
+   * Unique across the host and every plugin; a plugin section that takes a
+   * host section's key is dropped, the host's key being the contract.
+   */
+  key: string;
+  /** Locale key of the rail label, resolved through the host's intl. */
+  labelId: string;
+  icon?: React.ReactNode;
+  /** Locale key of an annotation after the label, e.g. an "experimental" tag. */
+  tagId?: string;
+  component: ComponentType;
+  /**
+   * Where the section sits in the rail: ascending, lowest first, 0 when
+   * unset. A section of equal order keeps its declared place, the host's
+   * before a plugin's. A plugin that leads the rail sets a negative order
+   * rather than the host reserving slots for it.
+   */
+  order?: number;
+  /**
+   * Whether the section is offered at all, read when the page lists the
+   * sections: a feature behind a licence or a flag has no rail entry while
+   * it is off, rather than an entry that opens on nothing.
+   */
+  visible?: () => boolean;
+}
+
+/**
+ * settings module configuration: sections the host mounts on its Settings
+ * page, reached from the gear in the header.
+ */
+export interface SettingsPlugin {
+  sections?: SettingsSection[];
+}
+
+/**
  * localization configuration
  */
 export interface LocalesConfig {
@@ -168,6 +209,11 @@ export interface AppPlugin {
    * branding module
    */
   branding?: BrandingPlugin;
+
+  /**
+   * settings page sections
+   */
+  settings?: SettingsPlugin;
 
   /**
    * localization configuration

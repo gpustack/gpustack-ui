@@ -7,11 +7,17 @@ import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
 import _ from 'lodash';
 import { useMemo } from 'react';
+import { RequestPriorityModeValueMap } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
+import { supportsDistributedInference } from '../utils/backend-engine';
+import { requestPriorityFamily } from '../utils/request-priority';
 import BackendParametersList from './backend-parameters-list';
 import ModelLoraList from './model-lora-list';
+import { deploymentEngineBackends } from './roles/transform';
+import SchedulerValidationField from './scheduler-validation-field';
+import VolumeMountsList from './volume-mounts-list';
 
 const AdvanceConfig = ({
   pdActive,
@@ -31,14 +37,13 @@ const AdvanceConfig = ({
     backendOptions,
     flatBackendOptions,
     isGGUF,
-    modelContextData
+    modelContextData,
+    initialValues
   } = useFormContext();
 
   const currentBackendOptions = useMemo(() => {
     return flatBackendOptions?.find((item) => item.value === backend);
   }, [backend, flatBackendOptions]);
-
-  console.log('currentBackendOptions', currentBackendOptions);
 
   // Anthropic Messages is a chat surface, so the declaration only means
   // something on a backend that has one. vox-box serves /v1/audio/* and nothing
@@ -50,6 +55,23 @@ const AdvanceConfig = ({
   // answers it is a property of the image. That is the whole reason this is
   // declared by whoever deploys instead of derived here.
   const servesChatCompletions = backend !== backendOptionsMap.voxBox;
+
+  // Which engine family the request priority is translated for. Under PD a
+  // role's own backend decides, so the roles are watched: a role switching
+  // engine changes which modes the deployment can be saved with.
+  const roles = Form.useWatch('roles', form);
+  const priorityFamily = requestPriorityFamily(
+    deploymentEngineBackends(
+      { ...form.getFieldsValue(true), backend, roles },
+      !!pdActive
+    ),
+    flatBackendOptions
+  );
+  // Shown only for an engine the gateway can translate for. Where the
+  // engines cannot be saved with the mode, it is not shown: the payload
+  // settles on `OFF` there whatever the form holds, so a switch that could
+  // be ticked would only be undone on save.
+  const showRequestPriorityMode = priorityFamily !== null;
 
   const onSelectorChange = (field: string, allowEmpty?: boolean) => {
     const workerSelector = form.getFieldValue(field);
@@ -100,7 +122,36 @@ const AdvanceConfig = ({
           onDelete={handleDeleteEnvSelector}
         />
       </Form.Item>
+      <VolumeMountsList />
       {!pdActive && <ModelLoraList />}
+      {showRequestPriorityMode && (
+        // One switch over the two stored values: ticked is ``AUTO``, unticked
+        // is ``OFF``. The field keeps the wire spelling so the rest of the
+        // form and the payload never see a boolean.
+        <Form.Item<FormData>
+          name="request_priority_mode"
+          valuePropName="checked"
+          getValueProps={(mode) => ({
+            checked:
+              mode !== undefined && mode !== RequestPriorityModeValueMap.OFF
+          })}
+          normalize={(checked: boolean) =>
+            checked
+              ? RequestPriorityModeValueMap.AUTO
+              : RequestPriorityModeValueMap.OFF
+          }
+          style={{ marginBottom: 8 }}
+        >
+          <CheckboxField
+            label={intl.formatMessage({
+              id: 'models.form.requestPriorityMode'
+            })}
+            description={intl.formatMessage({
+              id: 'models.form.requestPriorityMode.tips'
+            })}
+          ></CheckboxField>
+        </Form.Item>
+      )}
       {(backend === backendOptionsMap.custom ||
         !currentBackendOptions?.isBuiltIn) && (
         <Form.Item<FormData>
@@ -118,7 +169,7 @@ const AdvanceConfig = ({
           ></CheckboxField>
         </Form.Item>
       )}
-      {currentBackendOptions?.isBuiltIn && (
+      {supportsDistributedInference(currentBackendOptions) && (
         <Form.Item<FormData>
           name="distributed_inference_across_workers"
           valuePropName="checked"
@@ -134,6 +185,7 @@ const AdvanceConfig = ({
           ></CheckboxField>
         </Form.Item>
       )}
+      <SchedulerValidationField />
       <Form.Item<FormData>
         name="restart_on_error"
         valuePropName="checked"

@@ -1,4 +1,15 @@
 export default {
+  'models.recipe.contribute.action': 'レシピを提供',
+  'models.recipe.contribute.title': 'GPUStack コミュニティにレシピを提供',
+  'models.recipe.contribute.export':
+    '共有する構成を選び、「YAML をエクスポート」をクリックします。',
+  'models.recipe.contribute.review':
+    'ファイルを確認し、認証情報、非公開モデル名、ローカルパス、内部アドレスを削除します。',
+  'models.recipe.contribute.paste':
+    'GitHub Issue フォームに YAML 全文を貼り付けます。ハードウェア環境やテスト結果も記載できます。',
+  'models.recipe.contribute.notice':
+    'Issue は公開されます。検証に合格すると、メンテナーがレビューするためのドラフト PR が自動作成されます。',
+  'models.recipe.contribute.create': 'GitHub Issue を作成',
   'models.recipe.title': 'レシピ',
   'models.recipe.identifying': 'レシピを識別しています...',
   'models.recipe.waiting.model': 'モデルを選択するとレシピを検索します',
@@ -35,6 +46,14 @@ export default {
   'models.recipe.hardware': 'ハードウェア',
   'models.recipe.checkpoint': 'バリアント',
   'models.recipe.strategy': '戦略',
+  'models.recipe.parallel.single': 'シングル GPU',
+  'models.recipe.parallel.multiStage': 'マルチステージ',
+  'models.recipe.parallel.tensor': 'テンソル並列',
+  'models.recipe.parallel.pipeline': 'パイプライン並列',
+  'models.recipe.parallel.data': 'データ並列',
+  'models.recipe.parallel.prefillContext': 'プリフィルコンテキスト並列',
+  'models.recipe.parallel.dataAttention': 'アテンションのデータ並列',
+  'models.recipe.parallel.expert': 'エキスパート並列',
   'models.recipe.advanced': '詳細',
   'models.recipe.advanced.tips': 'パフォーマンスチューニング',
   'models.recipe.advanced.batchedTokens':
@@ -114,14 +133,20 @@ export default {
   'models.recipe.manage.card': 'GPU を指定',
   'models.recipe.manage.vendor': 'GPU ベンダー',
   'models.recipe.manage.gpuModel': 'GPU モデル',
+  'models.recipe.manage.gpuModelPlaceholder': 'GPU のモデルを選択または入力',
   'models.recipe.manage.gpuModelTips':
     'GPU 名に含まれる型番で、ベンダー名は含めません。H200 は H200 NVL や H200-SXM にも一致しますが、H20 には一致しません。',
   'models.recipe.manage.gpuCount': 'ワーカーあたりの GPU 数',
   'models.recipe.manage.workerCount': 'ワーカー数',
   'models.recipe.manage.features': '既定で有効な機能',
+  'models.recipe.manage.pdFailed':
+    '分離デプロイのオプションを読み込めませんでした。',
   'models.recipe.manage.pdMode': '転送方式',
+  'models.recipe.manage.disaggregation': 'P/D と E/P/D の分離デプロイ',
+  'models.recipe.manage.readyAll': 'すべてのレプリカの準備完了を待つ',
+  'models.recipe.manage.recompute': 'KV の読み込み失敗時に再計算',
   'models.recipe.manage.pdTips':
-    '上記のパラメータと環境変数は両方のロールで使われ、下の各ロールのものはその後に追加されます。KV コネクタ、ポート、ルーターは GPUStack が設定します。',
+    '各エンジンは上記の共有設定と個別の設定を使用します。投機的デコードは Prefill と Decode にのみ適用されます。Router と KV Conductor の設定は独立しています。',
   'models.recipe.manage.new': 'レシピを追加',
   'models.recipe.manage.add': '{name} に構成を追加',
   'models.recipe.manage.copy': '構成を複製',
@@ -132,8 +157,7 @@ export default {
   'models.recipe.manage.verification': '検証',
   'models.recipe.manage.sourceColumn': 'ソース',
   'models.recipe.manage.filter.all': 'すべてのソース',
-  'models.recipe.manage.filter.platform': '組み込みとアップストリーム',
-  'models.recipe.manage.filter.custom': 'カスタム',
+  'models.recipe.manage.community': 'コミュニティ',
   'models.recipe.manage.source.custom': 'カスタム',
   'models.recipe.manage.source.gpustack-catalog': 'GPUStack カタログ',
   'models.recipe.manage.source.custom-catalog': 'カスタムカタログ',
@@ -146,8 +170,8 @@ export default {
   'models.recipe.manage.platform': 'すべての組織',
   'models.recipe.manage.visibility':
     '公開範囲は {scope} です。保存する前に、パラメーターと環境変数に認証情報が含まれていないか確認してください。',
-  'models.recipe.manage.ownRouterLeftOut':
-    'このデプロイが持ち込んだルーター（バックエンド、イメージ、起動コマンド）はレシピに保存されません。レシピは PD モード用に GPUStack が実行するルーターに、パラメータと環境変数を追加するだけです。',
+  'models.recipe.manage.omittedRoleSettings':
+    'カスタムイメージ、起動コマンド、マウント、配置ルール、共有キャッシュサービスは含まれません。保存前に各ロールの設定を確認してください。',
   'models.recipe.manage.saveFromDeployment': 'レシピとして保存',
   'models.recipe.manage.exportTips': 'エクスポートする構成を選択してください',
   'models.recipe.manage.import.tips':
@@ -162,6 +186,8 @@ export default {
   'models.recipe.manage.verified': '検証済み',
   'models.recipe.manage.verifiedOnly': '検証済みのみ',
   'models.recipe.manage.anyModel': '任意のモデル',
+  'models.recipe.manage.anyModelDeployTips':
+    'このレシピは任意のモデルに適用できます。デプロイするには、先にモデルを選択してください。',
   'models.recipe.manage.scope.model': '特定のモデル',
   'models.recipe.manage.any': '任意',
   'models.recipe.manage.recipe': 'レシピ',

@@ -1,6 +1,6 @@
 import useCoolColors from '@/hooks/use-cool-colors';
 import useQueryTimeSeriesData from '@/pages/usage/services/use-query-timeseries-data';
-import { Chart } from '@gpustack/core-ui/charts';
+import { Chart, useChartConfig } from '@gpustack/core-ui/charts';
 import { formatLargeNumber } from '@gpustack/core-ui/utils';
 import { useIntl } from '@umijs/max';
 import { useSize, useThrottle } from 'ahooks';
@@ -79,6 +79,7 @@ const UsageByModel: React.FC<UsageByModelProps> = ({
 }) => {
   const intl = useIntl();
   const { token } = theme.useToken();
+  const sharedChart = useChartConfig();
   const generateCoolColors = useCoolColors();
   const chartRef = useRef<{ chart: any } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -302,9 +303,8 @@ const UsageByModel: React.FC<UsageByModelProps> = ({
 
     return {
       tooltip: {
+        ...sharedChart.tooltip,
         trigger: 'item',
-        backgroundColor: token.colorBgElevated,
-        borderColor: 'transparent',
         formatter: (params: any) => {
           const seriesName = escapeHtml(params.seriesName);
           const name = escapeHtml(params.name);
@@ -336,9 +336,9 @@ const UsageByModel: React.FC<UsageByModelProps> = ({
         data: legendNames,
         show: legendNames.length > 0,
         tooltip: {
+          ...sharedChart.tooltip,
           show: true,
-          backgroundColor: token.colorBgElevated,
-          borderColor: 'transparent',
+          formatter: undefined,
           textStyle: { color: token.colorText, fontSize: 12 }
         }
       },
@@ -377,6 +377,7 @@ const UsageByModel: React.FC<UsageByModelProps> = ({
     colorMap,
     legendNames,
     // `layout` is deliberately not a dep — see the merge-patch effect above.
+    sharedChart.tooltip,
     token,
     tokenLabel,
     apiLabel

@@ -1,4 +1,3 @@
-import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { SimpleTable, StatusTag, type ColumnProps } from '@gpustack/core-ui';
 import { Progress, Tooltip } from 'antd';
 import _ from 'lodash';
@@ -10,10 +9,13 @@ import {
   ModelInstanceListItem
 } from '../../config/types';
 import { backendOptionsMap } from '../../constants/backend-parameters';
+import {
+  useInstanceWorkers,
+  workerIdentity
+} from '../../hooks/use-instance-workers';
 
 interface DownloadingStatusProps {
   distributed_servers?: DistributedServers;
-  workerList: WorkerListItem[];
   record: ModelInstanceListItem;
   backend?: string;
 }
@@ -67,25 +69,26 @@ const draftModelDownloadList: ColumnProps[] = [
 const DownloadingTips = (props: {
   severList: any[];
   record: ModelInstanceListItem;
-  workerList: WorkerListItem[];
 }) => {
-  const { severList, record, workerList } = props;
+  const { severList, record } = props;
+  const workers = useInstanceWorkers(record);
+  const main = workerIdentity(record, workers);
   if (!severList.length && !record.draft_model_download_progress) {
     return null;
   }
   const list = _.map(severList, (item: any) => {
-    const data = _.find(workerList, { id: item.worker_id });
+    const data = workerIdentity(item, workers);
     return {
-      worker_name: data?.name,
-      worker_ip: data?.ip,
+      worker_name: data.name,
+      worker_ip: data.ip,
       download_progress: _.round(item.download_progress, 2)
     };
   });
 
   const mainWorker = [
     {
-      worker_name: `${record.worker_name}`,
-      worker_ip: `${record.worker_ip}`,
+      worker_name: main.name,
+      worker_ip: main.ip,
       download_progress: _.round(record.download_progress, 2)
     }
   ];
@@ -122,7 +125,7 @@ const DownloadingTips = (props: {
 };
 
 const DownloadingStatus: React.FC<DownloadingStatusProps> = (props) => {
-  const { distributed_servers, workerList, record, backend } = props;
+  const { distributed_servers, record, backend } = props;
 
   const severList: DistributedServerItem[] =
     distributed_servers?.subordinate_workers || [];
@@ -154,7 +157,6 @@ const DownloadingStatus: React.FC<DownloadingStatusProps> = (props) => {
       title={
         <DownloadingTips
           severList={severList}
-          workerList={workerList}
           record={record}
         ></DownloadingTips>
       }

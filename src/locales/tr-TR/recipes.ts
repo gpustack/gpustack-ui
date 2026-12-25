@@ -1,4 +1,15 @@
 export default {
+  'models.recipe.contribute.action': 'Tarif öner',
+  'models.recipe.contribute.title': 'GPUStack topluluğuna tarif öner',
+  'models.recipe.contribute.export':
+    'Paylaşmak istediğiniz yapılandırmaları seçin ve YAML Dışa Aktar düğmesine tıklayın.',
+  'models.recipe.contribute.review':
+    'Dosyayı kontrol edin. Kimlik bilgilerini, özel model adlarını, yerel yolları ve dahili adresleri kaldırın.',
+  'models.recipe.contribute.paste':
+    'YAML içeriğinin tamamını GitHub Issue formuna yapıştırın. Varsa donanım bilgilerini ve test sonuçlarını ekleyin.',
+  'models.recipe.contribute.notice':
+    'Issue herkese açık olacaktır. Doğrulamadan sonra proje yöneticilerinin incelemesi için otomatik olarak bir taslak PR açılır.',
+  'models.recipe.contribute.create': 'GitHub Issue oluştur',
   'models.recipe.title': 'Tarif',
   'models.recipe.identifying': 'Tarif belirleniyor...',
   'models.recipe.waiting.model': 'Tarifini bulmak için bir model seçin',
@@ -39,6 +50,14 @@ export default {
   'models.recipe.hardware': 'Donanım',
   'models.recipe.checkpoint': 'Varyant',
   'models.recipe.strategy': 'Strateji',
+  'models.recipe.parallel.single': 'Tek GPU',
+  'models.recipe.parallel.multiStage': 'Çok aşamalı',
+  'models.recipe.parallel.tensor': 'Tensör paralelliği',
+  'models.recipe.parallel.pipeline': 'Ardışık düzen paralelliği',
+  'models.recipe.parallel.data': 'Veri paralelliği',
+  'models.recipe.parallel.prefillContext': 'Ön dolum bağlam paralelliği',
+  'models.recipe.parallel.dataAttention': 'Dikkat katmanında veri paralelliği',
+  'models.recipe.parallel.expert': 'Uzman paralelliği',
   'models.recipe.advanced': 'Gelişmiş',
   'models.recipe.advanced.tips': 'Performans ayarı',
   'models.recipe.advanced.batchedTokens':
@@ -117,14 +136,19 @@ export default {
   'models.recipe.manage.card': 'Belirli GPU',
   'models.recipe.manage.vendor': 'GPU Üreticisi',
   'models.recipe.manage.gpuModel': 'GPU modeli',
+  'models.recipe.manage.gpuModelPlaceholder': 'GPU modelini seçin veya girin',
   'models.recipe.manage.gpuModelTips':
     'GPU adındaki model, üretici adı olmadan. H200, H200 NVL ve H200-SXM ile de eşleşir, ancak H20 ile eşleşmez.',
   'models.recipe.manage.gpuCount': 'Worker başına GPU',
   'models.recipe.manage.workerCount': 'Worker sayısı',
   'models.recipe.manage.features': 'Varsayılan olarak açık özellikler',
+  'models.recipe.manage.pdFailed': 'Ayrıştırma seçenekleri yüklenemedi.',
   'models.recipe.manage.pdMode': 'Aktarım',
+  'models.recipe.manage.disaggregation': 'P/D ve E/P/D ayrıştırma',
+  'models.recipe.manage.readyAll': 'Tüm replikaların hazır olmasını bekle',
+  'models.recipe.manage.recompute': 'KV yüklenemezse yeniden hesapla',
   'models.recipe.manage.pdTips':
-    'Yukarıdaki parametreler ve ortam değişkenleri iki rolde de kullanılır; aşağıdaki her rolün kendisininkiler bunlara eklenir. KV bağlayıcısını, portları ve router’ı GPUStack ayarlar.',
+    'Motor rolleri yukarıdaki ortak ayarlarla birlikte kendi ayarlarını kullanır. Spekülatif kod çözme yalnızca Prefill ve Decode için geçerlidir. Router ve KV Conductor ayrı yapılandırılır.',
   'models.recipe.manage.new': 'Tarif Ekle',
   'models.recipe.manage.add': '{name} için yapılandırma ekle',
   'models.recipe.manage.copy': 'Yapılandırmayı klonla',
@@ -135,8 +159,7 @@ export default {
   'models.recipe.manage.verification': 'Doğrulama',
   'models.recipe.manage.sourceColumn': 'Kaynak',
   'models.recipe.manage.filter.all': 'Tüm kaynaklar',
-  'models.recipe.manage.filter.platform': 'Yerleşik ve upstream',
-  'models.recipe.manage.filter.custom': 'Özel',
+  'models.recipe.manage.community': 'Topluluk',
   'models.recipe.manage.source.custom': 'Özel',
   'models.recipe.manage.source.gpustack-catalog': 'GPUStack Kataloğu',
   'models.recipe.manage.source.custom-catalog': 'Özel Katalog',
@@ -149,8 +172,8 @@ export default {
   'models.recipe.manage.platform': 'Tüm kuruluşlar',
   'models.recipe.manage.visibility':
     'Görünürlük alanı {scope}. Kaydetmeden önce parametreleri ve ortam değişkenlerini gizli bilgiler için kontrol edin.',
-  'models.recipe.manage.ownRouterLeftOut':
-    "Bu dağıtımın getirdiği yönlendirici (arka uç, imaj veya başlatma komutu) tarife kaydedilmez: tarif, parametrelerini ve ortam değişkenlerini yalnızca GPUStack'in PD modu için çalıştırdığı yönlendiriciye ekler.",
+  'models.recipe.manage.omittedRoleSettings':
+    'Özel imajlar, komutlar, bağlamalar, yerleşim kuralları ve paylaşılan önbellek hizmetleri dahil edilmez. Kaydetmeden önce rol ayarlarını kontrol edin.',
   'models.recipe.manage.saveFromDeployment': 'Tarif Olarak Kaydet',
   'models.recipe.manage.exportTips': 'Dışa aktarılacak yapılandırmaları seçin',
   'models.recipe.manage.import.tips':
@@ -165,6 +188,8 @@ export default {
   'models.recipe.manage.verified': 'Doğrulandı',
   'models.recipe.manage.verifiedOnly': 'Yalnızca doğrulananlar',
   'models.recipe.manage.anyModel': 'Herhangi bir model',
+  'models.recipe.manage.anyModelDeployTips':
+    'Bu tarif tüm modellerle çalışır. Dağıtım için önce bir model seçin.',
   'models.recipe.manage.scope.model': 'Belirli bir model',
   'models.recipe.manage.any': 'Herhangi',
   'models.recipe.manage.recipe': 'Tarif',

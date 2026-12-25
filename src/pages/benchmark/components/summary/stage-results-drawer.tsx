@@ -1,7 +1,6 @@
-import { GSDrawer } from '@gpustack/core-ui';
+import { BaseSelect, GSDrawer } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Flex, Select, Space, Tabs } from 'antd';
-import { createStyles } from 'antd-style';
+import { Button, Flex, Space, Tabs } from 'antd';
 import type { BenchmarkMonitoringData } from '../../config/monitoring-types';
 import { exactRange, phaseForPoint } from '../../utils/monitoring';
 import type { StagePoint } from './metrics';
@@ -17,15 +16,6 @@ export interface StageDrawerState {
   resultsTab: 'results' | 'resources';
   detailTab: 'statistics' | 'resources' | 'compare';
 }
-
-const useStyles = createStyles(({ css }) => ({
-  drawer: css`
-    --benchmark-drawer-max-width: 88vw;
-    @media (max-width: 650px) {
-      --benchmark-drawer-max-width: 100vw;
-    }
-  `
-}));
 
 export default function StageResultsDrawer({
   state,
@@ -61,7 +51,6 @@ export default function StageResultsDrawer({
   onEvidence: () => void;
 }) {
   const intl = useIntl();
-  const { styles } = useStyles();
   const t = (key: string) =>
     intl.formatMessage({ id: `benchmark.monitoring.${key}` });
   const index = orderedPoints.findIndex((point) => point.id === selected?.id);
@@ -73,12 +62,14 @@ export default function StageResultsDrawer({
   };
   return (
     <GSDrawer
-      rootClassName={styles.drawer}
       open={state.open}
       onClose={() => onState({ ...state, open: false })}
       title={t(state.mode === 'results' ? 'stageResults' : 'stageDetails')}
       styles={{
-        wrapper: { width, maxWidth: 'var(--benchmark-drawer-max-width)' },
+        wrapper: {
+          width: `min(${width}px, 100vw)`,
+          maxWidth: '100vw'
+        },
         body: { paddingInline: 'var(--ant-padding-lg)' }
       }}
     >
@@ -139,7 +130,7 @@ export default function StageResultsDrawer({
                 >
                   {t('previousPoint')}
                 </Button>
-                <Select
+                <BaseSelect
                   aria-label={t('stage')}
                   value={selected.id}
                   onChange={(id) => {

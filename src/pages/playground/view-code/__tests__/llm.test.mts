@@ -45,7 +45,12 @@ test('generateLLMCode omits tools when disabled and prints tool_calls fallback w
           function: {
             name: 'calculator',
             description: 'Math',
-            parameters: { type: 'object', properties: {} }
+            strict: true,
+            parameters: {
+              type: 'object',
+              properties: {},
+              additionalProperties: false
+            }
           }
         }
       ],
@@ -54,7 +59,21 @@ test('generateLLMCode omits tools when disabled and prints tool_calls fallback w
     }
   });
   assert.match(withTools.curlCode, /"tools"/);
+  assert.match(withTools.curlCode, /"strict": true/);
   assert.match(withTools.curlCode, /"tool_choice": "required"/);
+  assert.match(withTools.pythonCode, /"strict": True/);
+  assert.match(withTools.nodeJsCode, /"strict": true/);
+
+  const nonFinite = generateLLMCode({
+    api: '/v1/chat/completions',
+    parameters: {
+      model: 'qwen2.5-7b',
+      temperature: Number.POSITIVE_INFINITY,
+      messages: [{ role: 'user', content: 'Hi' }]
+    }
+  });
+  assert.match(nonFinite.pythonCode, /temperature=None/);
+  assert.doesNotMatch(nonFinite.pythonCode, /temperature=Infinity/);
   assert.match(
     withTools.pythonCode,
     /print\(response\.choices\[0\]\.message\.tool_calls or response\.choices\[0\]\.message\.content\)/

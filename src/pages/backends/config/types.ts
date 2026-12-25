@@ -20,8 +20,11 @@ export interface VersionListItem extends VersionConfigs {
   availableFrameworks: string[];
 }
 
+export type BackendFamily = 'vLLM' | 'SGLang';
+
 export interface FormData {
   backend_name: string;
+  backend_family?: BackendFamily | null;
   description?: string;
   version_configs?: VersionConfigs[];
   default_run_command?: string | null;

@@ -28,7 +28,11 @@ import {
   getGPULabelSelector
 } from '../../utils';
 import { SKIP_MODEL_EVALUATION_ENV } from '../../utils/model-evaluation';
-import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
+import {
+  isGPUDeploymentRole,
+  pdEngineConfigs
+} from '../../utils/pd-role-backends';
+import { normalizeVolumeMountsForPayload } from '../volume-mounts-utils';
 import { flagLines } from './reseed-injection';
 
 // The opt-out is evaluated for the deployment as a whole.
@@ -139,8 +143,8 @@ export const isConductorCustomized = (role?: RoleFormItem | null): boolean => {
     (role.resources?.memory != null &&
       role.resources.memory !== defaults.memory);
   return Boolean(
-    role.image_name ||
-    role.run_command ||
+    role.image_name?.trim() ||
+    role.run_command?.trim() ||
     role.backend_parameters?.length ||
     !_.isEmpty(role.env) ||
     !_.isEmpty(role.worker_selector) ||
@@ -240,7 +244,9 @@ export const rolesSpecToForm = (
       : normalizedRole.gpu_selector;
 
     return {
-      ...role,
+      ...(role.name === RoleValueMap.KVConductor
+        ? _.omit(role, 'scheduler_validation')
+        : role),
       ...(role.speculative_config?.enabled &&
         role.speculative_config.algorithm === SpeculativeAlgorithmMap.MTP &&
         role.speculative_config.draft_model && {
@@ -250,6 +256,12 @@ export const rolesSpecToForm = (
         backend_parameters: flagLines(role.backend_parameters)
       }),
       env_mode: role.env_mode ?? (role.env == null ? 'merge' : 'replace'),
+      ...(role.volume_mounts != null
+        ? {
+            volume_mounts: role.volume_mounts,
+            volume_mounts_override: true
+          }
+        : {}),
       gpu_selector: gpuSelector as any,
       overrides,
       // Router resources are role-owned; unchanged defaults are stripped on
@@ -365,6 +377,9 @@ const roleFormToPayload = (
 
   const payload: Record<string, any> = {
     name: role.name,
+    // Independent of the engine override groups. An explicit strict must
+    // survive even if it currently matches the deployment default.
+    ..._.pick(role, 'scheduler_validation'),
     // The router is single-replica in this release; everything else is the x
     // and the y of xPyD.
     replicas: isRouter ? 1 : (role.replicas ?? 1)
@@ -407,6 +422,18 @@ const roleFormToPayload = (
     if (role.env_mode === 'replace') {
       payload.env = role.env ?? {};
     }
+  }
+  const isMotorRouter = isRouter && payload.backend === 'MindIE-Motor';
+  const volumeMountsOverridden =
+    !isMotorRouter &&
+    (role.volume_mounts_override !== undefined
+      ? Boolean(role.volume_mounts_override)
+      : role.volume_mounts != null);
+  if (volumeMountsOverridden) {
+    payload.volume_mounts =
+      normalizeVolumeMountsForPayload(role.volume_mounts) ?? [];
+  } else if (role.volume_mounts !== undefined || saved?.volume_mounts != null) {
+    payload.volume_mounts = null;
   }
 
   // 🔴 No `cpu_only` here any more, and nothing replaces it: the server reads
@@ -456,6 +483,27 @@ const roleFormToPayload = (
  * forgotten. Feeding the result back through `rolesSpecToForm` and out again
  * returns the same payload.
  */
+/**
+ * Backends of the engines that finally serve the deployment's requests.
+ *
+ * A disaggregated deployment is entered through its router, which only
+ * forwards, so there the prefill and decode roles decide -- a role on
+ * "same as model" resolves to the deployment's own backend. An ordinary
+ * deployment has no engine roles and its own backend decides.
+ */
+export const deploymentEngineBackends = (
+  values: Record<string, any> | null | undefined,
+  pdActive: boolean
+): (string | undefined)[] => {
+  const backend = values?.backend as string | undefined;
+  if (!pdActive) return [backend];
+  const engines = pdEngineConfigs(
+    rolesFormToPayload(values?.roles, values),
+    values ?? {}
+  ).map((engine) => engine.backend);
+  return engines.length ? engines : [backend];
+};
+
 export const rolesFormToPayload = (
   roles?: RoleFormItem[] | null,
   modelValues?: Record<string, any> | null,
@@ -467,7 +515,10 @@ export const rolesFormToPayload = (
   const intent: DisaggregationSpec | null | undefined =
     modelValues?.disaggregation;
   const router = roles.find(({ name }) => name === RoleValueMap.Router);
-  const conductor = roles.find(({ name }) => name === RoleValueMap.KVConductor);
+  const normalized = roles.map(stripUntouchedInjection);
+  const conductor = normalized.find(
+    ({ name }) => name === RoleValueMap.KVConductor
+  );
   const isManagedConductor = isManagedConductorTransport(intent);
   const isCustomConductor =
     isCustomConductorTransport(intent) &&
@@ -477,10 +528,19 @@ export const rolesFormToPayload = (
   const explicitNonMotorRouter =
     !!router?.backend && router.backend !== mindieMotorBackend;
   const conductorCustomized = isConductorCustomized(conductor);
+  // Managed Motor synthesizes the default role. Explicit presence opts in
+  // to a configured runtime, so preserve it on edit and for custom transport.
+  const keepExplicitConductor =
+    router?.backend === mindieMotorBackend &&
+    (isCustomConductor ||
+      intent === undefined ||
+      savedRoles?.some(({ name }) => name === RoleValueMap.KVConductor));
   const keepConductor =
     conductorAllowed &&
     !explicitNonMotorRouter &&
-    (!router || router.backend === mindieMotorBackend || conductorCustomized);
+    (router
+      ? conductorCustomized || keepExplicitConductor
+      : intent === undefined);
   const pinMotorRouter =
     keepConductor &&
     !isCustomConductor &&
@@ -489,8 +549,8 @@ export const rolesFormToPayload = (
     conductorCustomized;
   const retained = (
     keepConductor
-      ? roles
-      : roles.filter(({ name }) => name !== RoleValueMap.KVConductor)
+      ? normalized
+      : normalized.filter(({ name }) => name !== RoleValueMap.KVConductor)
   ).map((role) =>
     pinMotorRouter && role.name === RoleValueMap.Router
       ? ({
@@ -507,7 +567,6 @@ export const rolesFormToPayload = (
     const index = RoleOrder.indexOf(role.name);
     return index === -1 ? RoleOrder.length : index;
   })
-    .map(stripUntouchedInjection)
     .map(splitStructuredValues)
     .map(stripDefaultResources)
     .map((role: RoleFormItem) => demoteUntouchedGroups(role, modelValues))
@@ -542,10 +601,16 @@ const stripUntouchedInjection = (role: RoleFormItem): RoleFormItem => {
   const injected = (role as Record<string, any>).__injected as
     | { params?: string[]; env?: Record<string, string> }
     | undefined;
+  const parameters =
+    role.name === RoleValueMap.KVConductor
+      ? role.backend_parameters?.filter((line) => line.trim())
+      : role.backend_parameters;
   if (!injected) {
-    return role;
+    return parameters === role.backend_parameters
+      ? role
+      : { ...role, backend_parameters: parameters };
   }
-  const params = (role.backend_parameters || []).filter(
+  const params = (parameters || []).filter(
     (line: string) => !(injected.params || []).includes(line)
   );
   const env = Object.fromEntries(

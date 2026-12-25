@@ -66,8 +66,10 @@ mock.module('antd-style', {
 mock.module('antd', {
   namedExports: {
     Button: empty,
+    Col: element,
     ConfigProvider: element,
     Flex: element,
+    Row: element,
     Tooltip: (props: any) => {
       tooltipProps.push(props);
       return createElement(

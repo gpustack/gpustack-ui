@@ -11,6 +11,8 @@ const useViewInstanceLogs = () => {
     currentData: {
       url: string;
       status: string;
+      restartCount?: number | null;
+      workerId?: number | null;
       name?: string;
       id?: number;
       modelId?: number;
@@ -30,6 +32,8 @@ const useViewInstanceLogs = () => {
       currentData: {
         url: `${MODEL_INSTANCE_API}/${row.id}/logs`,
         status: row.state,
+        restartCount: row.restart_count,
+        workerId: row.worker_id,
         id: row.id,
         name: row.name,
         modelId: row.model_id,

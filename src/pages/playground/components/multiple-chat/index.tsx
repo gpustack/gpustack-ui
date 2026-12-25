@@ -418,9 +418,10 @@ const MultiCompare: React.FC<MultiCompareProps> = ({
           setModelSelections={handleUpdateModelSelections}
           actions={['clear', 'layout', 'role', 'upload', 'add', 'paste']}
           defaultChecked={false}
+          variant="card"
           defaultSize={{
-            minRows: 5,
-            maxRows: 5
+            minRows: 2,
+            maxRows: 6
           }}
         />
       </div>

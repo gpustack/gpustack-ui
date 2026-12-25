@@ -99,12 +99,15 @@ export const getTraceCapabilities = (modelId: number, signal: AbortSignal) =>
   );
 
 export const tracePageSize = 10;
+// The backend caps request-trace page_size at 50 (Query(ge=1, le=50)).
+export const tracePageSizeOptions = [10, 20, 50];
 
 export const getTraceRecords = (
   modelId: number,
   { scope, q, range, http_status, instance_id }: TraceFilters,
   signal: AbortSignal,
-  cursor?: string
+  cursor?: string,
+  pageSize = tracePageSize
 ) =>
   request<TracePage>(tracePath(modelId), {
     ...options(signal),
@@ -114,7 +117,7 @@ export const getTraceRecords = (
       ...range,
       http_status: scope === 'engine' ? undefined : http_status,
       instance_id,
-      page_size: tracePageSize,
+      page_size: pageSize,
       cursor
     }
   });

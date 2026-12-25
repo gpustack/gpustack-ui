@@ -1,5 +1,5 @@
 import useCoolColors from '@/hooks/use-cool-colors';
-import { Chart } from '@gpustack/core-ui/charts';
+import { Chart, useChartConfig } from '@gpustack/core-ui/charts';
 import { formatLargeNumber } from '@gpustack/core-ui/utils';
 import { Empty, Spin, theme } from 'antd';
 import _ from 'lodash';
@@ -94,6 +94,7 @@ const BarChart: React.FC<BarChartProps> = (props) => {
     onBarClick
   } = props;
   const { token } = theme.useToken();
+  const sharedChart = useChartConfig();
   const chartRef = useRef<{ chart: any } | null>(null);
   const generateCoolColors = useCoolColors();
 
@@ -167,7 +168,7 @@ const BarChart: React.FC<BarChartProps> = (props) => {
               return {
                 ...base,
                 itemStyle: {
-                  borderRadius: isTop ? [2, 2, 0, 0] : 0
+                  borderRadius: isTop ? [3, 3, 0, 0] : 0
                 }
               };
             })
@@ -189,7 +190,7 @@ const BarChart: React.FC<BarChartProps> = (props) => {
         ...(stack === false || stack === undefined ? {} : { stack }),
         itemStyle: {
           color: resolvedColor,
-          borderRadius: [2, 2, 0, 0]
+          borderRadius: [3, 3, 0, 0]
         }
       };
     });
@@ -210,6 +211,7 @@ const BarChart: React.FC<BarChartProps> = (props) => {
         ...grid
       },
       tooltip: {
+        ...sharedChart.tooltip,
         trigger: 'axis',
         enterable: scrollableTooltip,
         hideDelay: scrollableTooltip ? 200 : undefined,
@@ -217,8 +219,6 @@ const BarChart: React.FC<BarChartProps> = (props) => {
         className: scrollableTooltip
           ? 'bar-chart-scrollable-tooltip'
           : undefined,
-        backgroundColor: token.colorBgElevated,
-        borderColor: 'transparent',
         formatter: (params: any) => {
           let result = `<span class="tooltip-x-name">${params[0].axisValue}</span>`;
           const items = params.flatMap((item: any) => {
@@ -297,8 +297,7 @@ const BarChart: React.FC<BarChartProps> = (props) => {
       xAxis: {
         type: 'category',
         axisTick: {
-          show: true,
-          lineStyle: { color: token.colorSplit }
+          show: false
         },
         axisLabel: {
           color: token.colorTextTertiary,
@@ -313,7 +312,7 @@ const BarChart: React.FC<BarChartProps> = (props) => {
         nameTextStyle: { padding: [0, 0, 0, -20] },
         splitLine: {
           show: true,
-          lineStyle: { type: 'dashed', color: token.colorBorder }
+          lineStyle: { type: 'dashed', color: token.colorSplit }
         },
         axisLabel: {
           color: token.colorTextTertiary,
@@ -339,6 +338,7 @@ const BarChart: React.FC<BarChartProps> = (props) => {
     onBarClick,
     legendData,
     title,
+    sharedChart.tooltip,
     token
   ]);
 

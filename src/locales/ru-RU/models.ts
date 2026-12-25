@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'Не удалось загрузить воркеры.',
   'models.table.loadFailed': 'Не удалось загрузить развертывания.',
   'models.table.resourcesLoadFailed':
     'Не удалось загрузить кластеры или воркеры.',
@@ -524,6 +525,8 @@ export default {
     'При смене бэкенда параметры, пользовательский образ и команда запуска сбрасываются. Переменные окружения будут очищены или заменены значениями нового бэкенда по умолчанию.',
   'models.form.backend': 'Бэкенд',
   'models.form.backend_parameters': 'Параметры бэкенда',
+  'models.form.backend_parameters.priorityScheduling.tips':
+    'Включает планирование по приоритету в движке. При включённом «Включить приоритет запросов» GPUStack сам запускает движок с ним; политика, заданная здесь, используется вместо этого.',
   'models.instance.params.configured': 'Задано пользователем',
   'models.instance.params.autoInjected': 'Автовнедрённые параметры',
   'models.search.gguf.tips':
@@ -612,6 +615,17 @@ export default {
     'Вставьте несколько строк текста, где каждая строка содержит пару ключ-значение. Ключ и значение разделяются знаком равенства (=), а разные пары — символами новой строки.',
   'models.form.files': 'Файлы',
   'models.table.status': 'Статус',
+  'models.form.validationPolicyUnavailable':
+    'Не удалось загрузить политику проверки совместимости движка.',
+  'models.form.skipEngineValidation':
+    'Пропустить проверку совместимости движка',
+  'models.form.skipEngineValidation.tips':
+    'Проблемы совместимости движка отображаются как предупреждения. Ограничения ресурсов и платформы сохраняются. Движок может не запуститься.',
+  'models.form.roles.inheritModel': 'Наследовать настройку модели',
+  'models.engineValidation.warning': 'Предупреждение о совместимости движка',
+  'models.form.deployAnyway': 'Всё равно развернуть',
+  'models.form.evaluationBlocked':
+    'Не удаётся развернуть эту конфигурацию. Проверьте параметры модели и доступные ресурсы.',
   'models.form.submit.anyway': 'Отправить в любом случае',
   'models.form.evaluating': 'Анализ совместимости модели',
   'models.form.incompatible': 'Обнаружена несовместимость',
@@ -621,6 +635,9 @@ export default {
   'models.form.restart.onerror': 'Автоперезапуск при ошибке',
   'models.form.restart.onerror.tips':
     'При возникновении ошибки система автоматически попытается перезапуститься.',
+  'models.form.requestPriorityMode': 'Включить приоритет запросов',
+  'models.form.requestPriorityMode.tips':
+    'Запускать каждый движок vLLM / SGLang развёртывания с приоритетным планированием, чтобы шлюз планировал запросы по классу приоритета вызывающей стороны. Изменение на действующем развёртывании перезапускает его экземпляры. Требуется vLLM 0.9.2+ или SGLang 0.5.3+; движок более ранней версии запускается без приоритетного планирования, и запросы идут без приоритета.',
   'models.form.check.params': 'Проверка конфигурации...',
   'models.form.check.pdResourceEstimate': 'Оценка ресурсов',
   'models.form.check.passed': 'Проверка совместимости пройдена',
@@ -716,15 +733,14 @@ export default {
   'models.mymodels.status.degrade': 'Не готов',
   'models.mymodels.status.active': 'Готов',
   'models.form.kvCache.tips':
-    'Расширенный KV-кэш и спекулятивное декодирование доступны только для встроенных бэкендов (vLLM / SGLang). Пожалуйста, переключите бэкенд, чтобы включить их.',
-  'models.form.kvCache.tips2':
-    'Поддерживается только при использовании встроенных бэкендов вывода (vLLM или SGLang).',
+    'Для расширенного KV-кэша и спекулятивного декодирования нужен движок vLLM или SGLang. Выберите совместимый бэкенд.',
+  'models.form.kvCache.tips2': 'Требуется движок vLLM или SGLang.',
   'models.form.kvCache.backend': 'Бэкенд кеширования',
   'models.form.kvCache.local': 'Кеш внутри процесса',
   'models.form.kvCache.service.tips':
     'Показаны только сервисы кеширования из того же кластера, совместимые с выбранным бэкендом.',
-  'models.form.kvCache.shared.builtinBackends':
-    'Сервис кеширования поддерживается только для встроенных бэкендов vLLM и SGLang.',
+  'models.form.kvCache.shared.compatibleBackends':
+    'Для сервисов кеширования нужен движок vLLM или SGLang.',
   'models.kvCache.degraded.tips':
     'Общий KV-кеш не активен для этого экземпляра',
   'models.kvCache.endpointDead.tips':
@@ -876,6 +892,20 @@ export default {
   'models.instance.startHistory': 'История запусков',
   'models.instance.startHistory.tips':
     'Показывает логи запуска до последнего перезапуска, вызванного ошибкой.',
+  'models.instance.logs.waiting': 'Ожидание журналов…',
+  'models.instance.logs.waitTimeout':
+    'Время ожидания журналов истекло. Повторите попытку.',
+  'models.instance.logs.workerUnreachable':
+    'Не удалось подключиться к воркеру.',
+  'models.instance.logs.workerTimeout':
+    'Время ожидания ответа от воркера истекло.',
+  'models.instance.logs.historyUnavailable':
+    'Журналы выбранного запуска больше недоступны.',
+  'models.instance.logs.historyChanged':
+    'Экземпляр перезапущен. Этот воркер не может продолжить чтение журналов выбранного ранее запуска.',
+  'models.instance.logs.emptySnapshot': 'В журнале этого запуска нет записей.',
+  'models.instance.logs.requestFailed':
+    'Не удалось загрузить журналы экземпляра.',
   'models.instance.logs.downloading': 'Загрузка… {size}',
   'models.instance.logs.downloadingPercent': 'Загрузка… {percent}%',
   'models.form.lora.label': 'Адаптеры LoRA',
@@ -1149,5 +1179,42 @@ export default {
     'После пересоздания участника GPUStack пересоздаёт маршрутизатор. Возможны кратковременная недоступность сервиса и сбои выполняемых запросов.',
   'models.pd.instance.delete.manual':
     'GPUStack пересоздаёт участника. Обновите адреса участников и метаданные начальной загрузки своего маршрутизатора, при необходимости перезапустите его.',
-  'models.pd.membership.updating': 'Загрузка участников маршрутизатора'
+  'models.pd.membership.updating': 'Загрузка участников маршрутизатора',
+  'models.form.volumeMounts': 'Монтирование томов',
+  'models.form.volumeMounts.tips.k8s':
+    'Монтирование Kubernetes PVC ссылается на существующий PVC в пространстве имён рабочей нагрузки.',
+  'models.form.volumeMounts.add': 'Добавить монтирование',
+  'models.form.volumeMounts.type': 'Тип монтирования',
+  'models.form.volumeMounts.type.hostPath': 'Путь хоста',
+  'models.form.volumeMounts.type.pvc': 'Kubernetes PVC',
+  'models.form.volumeMounts.hostPath': 'Путь хоста',
+  'models.form.volumeMounts.hostPath.rootNotAllowed':
+    'Корневой путь / нельзя использовать в качестве пути хоста',
+  'models.form.volumeMounts.claimName': 'Имя PVC',
+  'models.form.volumeMounts.claimName.invalid':
+    'Имя PVC должно соответствовать DNS-1123',
+  'models.form.volumeMounts.subPath': 'Подпуть',
+  'models.form.volumeMounts.subPath.invalid':
+    'Подпуть должен быть относительным и не содержать ..',
+  'models.form.volumeMounts.mountPath': 'Путь монтирования в контейнере',
+  'models.form.volumeMounts.mountPath.duplicate':
+    'Путь монтирования в контейнере должен быть уникальным',
+  'models.form.volumeMounts.mountPath.reserved':
+    'Путь монтирования конфликтует с зарезервированным системным путём',
+  'models.form.volumeMounts.path.absolute':
+    'Путь должен быть абсолютным и начинаться с /',
+  'models.form.volumeMounts.path.traversal':
+    'Путь не может содержать переходы к родительскому каталогу (..)',
+  'models.form.volumeMounts.pvc.k8sOnly':
+    'Монтирование Kubernetes PVC поддерживается только в кластерах Kubernetes',
+  'models.form.volumeMounts.readOnly': 'Только чтение',
+  'models.form.volumeMounts.role.tips':
+    'Наследовать монтирования уровня развёртывания или задать отдельный список для роли.',
+  'models.form.volumeMounts.role.inherit': 'Наследовать',
+  'models.form.volumeMounts.role.override': 'Переопределить',
+  'models.form.volumeMounts.role.overrideEmpty': 'Переопределено (нет)',
+  'models.form.volumeMounts.role.inheritingCount':
+    'Наследуется {count} монтирований уровня развёртывания.',
+  'models.form.volumeMounts.role.inheritingNone':
+    'Наследуются монтирования уровня развёртывания (не настроены).'
 };

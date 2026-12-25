@@ -1,11 +1,25 @@
 import { roleLabel } from '@/pages/llmodels/components/pd/role-status';
 import { AutoTooltip, TextAttribute } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Descriptions, Flex, Tag } from 'antd';
+import { Descriptions, Flex } from 'antd';
 import React, { useMemo } from 'react';
 import { useDetailContext } from '../../config/detail-context';
 import { engineMember } from '../../utils/snapshot';
 import DeploymentMembers from './deployment-members';
+import LaunchConfig, {
+  envEntries,
+  renderLaunchEnv,
+  renderLaunchParameter
+} from './launch-config';
+
+const launchSectionStyles = {
+  label: {
+    color: 'var(--ant-color-text-heading)',
+    fontWeight: 'var(--ant-font-weight-strong)'
+  }
+};
+
+const monoStyle = { fontFamily: 'var(--ant-font-family-code)' };
 
 const Instance: React.FC = () => {
   const intl = useIntl();
@@ -84,7 +98,13 @@ const Instance: React.FC = () => {
         key: '6',
         label: intl.formatMessage({ id: 'benchmark.detail.modelFile' }),
         children: (
-          <AutoTooltip ghost>{instanceData?.resolved_path || '-'}</AutoTooltip>
+          <AutoTooltip ghost>
+            {instanceData?.resolved_path ? (
+              <span style={monoStyle}>{instanceData.resolved_path}</span>
+            ) : (
+              '-'
+            )}
+          </AutoTooltip>
         )
       },
       {
@@ -96,7 +116,7 @@ const Instance: React.FC = () => {
         label: intl.formatMessage({ id: 'benchmark.detail.specDigest' }),
         children: specDigest ? (
           <AutoTooltip ghost title={specDigest}>
-            {specDigest.slice(0, 12)}
+            <span style={monoStyle}>{specDigest.slice(0, 12)}</span>
           </AutoTooltip>
         ) : (
           '-'
@@ -109,26 +129,13 @@ const Instance: React.FC = () => {
     const { snapshot } = detailData;
     const instanceData = engineMember(snapshot);
 
-    const renderParams = (params: string[]) =>
-      params.length > 0 ? (
-        <Flex
-          gap={'4px 8px'}
-          wrap="wrap"
-          style={{
-            backgroundColor: 'var(--ant-color-fill-quaternary)',
-            padding: '4px 6px',
-            borderRadius: '2px'
-          }}
-        >
-          {params.map((param: string, index: number) => (
-            <span key={index} style={{ margin: 0 }}>
-              {param}
-            </span>
-          ))}
-        </Flex>
-      ) : (
-        '-'
-      );
+    const singleMember = Object.keys(snapshot?.instances || {}).length === 1;
+    const injectedParameters = singleMember
+      ? instanceData?.injected_backend_parameters || []
+      : [];
+    const injectedEnv = envEntries(
+      singleMember ? instanceData?.injected_env : null
+    );
 
     return [
       {
@@ -136,7 +143,20 @@ const Instance: React.FC = () => {
         label: intl.formatMessage({
           id: 'models.form.backend_parameters'
         }),
-        children: renderParams(instanceData?.backend_parameters || [])
+        styles: injectedParameters.length ? launchSectionStyles : undefined,
+        children: (
+          <LaunchConfig
+            configured={instanceData?.backend_parameters || []}
+            injected={injectedParameters}
+            layout="summary"
+            listStyle={{
+              backgroundColor: 'var(--ant-color-fill-quaternary)',
+              padding: '4px 6px',
+              borderRadius: '2px'
+            }}
+            render={renderLaunchParameter}
+          />
+        )
       },
       {
         key: '3',
@@ -195,18 +215,14 @@ const Instance: React.FC = () => {
       {
         key: '2',
         label: intl.formatMessage({ id: 'models.form.env' }),
+        styles: injectedEnv.length ? launchSectionStyles : undefined,
         children: (
-          <Flex gap={8} wrap="wrap">
-            {instanceData?.env
-              ? Object.entries(instanceData?.env || {}).map(
-                  ([key, value], index: number) => (
-                    <Tag key={index} style={{ margin: 0 }}>
-                      {`${key}=${value}`}
-                    </Tag>
-                  )
-                )
-              : '-'}
-          </Flex>
+          <LaunchConfig
+            configured={envEntries(instanceData?.env)}
+            injected={injectedEnv}
+            layout="summary"
+            render={renderLaunchEnv}
+          />
         )
       },
       {

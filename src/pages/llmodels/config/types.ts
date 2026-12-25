@@ -1,5 +1,20 @@
-import type { BackendVersionDefinition } from '@/pages/backends/config/types';
+import type { SchedulerValidation } from '@/atoms/system';
+import type {
+  BackendFamily,
+  BackendVersionDefinition
+} from '@/pages/backends/config/types';
 import type { PDDeploymentResolution } from '../apis/pd-deployments';
+
+export type DeploymentVolumeMountType = 'host_path' | 'pvc';
+
+export interface DeploymentVolumeMount {
+  type: DeploymentVolumeMountType;
+  mount_path: string;
+  read_only?: boolean;
+  host_path?: string | null;
+  claim_name?: string | null;
+  sub_path?: string | null;
+}
 
 export interface ExtendedKVCacheConfig {
   enabled: boolean;
@@ -20,6 +35,7 @@ export interface SpeculativeConfig {
 }
 
 export interface ListItem {
+  scheduler_validation?: SchedulerValidation | null;
   pd_revision_status?: PDRevisionStatus | null;
   pd_running_plan?: PDPlanSummary | null;
   revision_history_limit?: number;
@@ -29,6 +45,7 @@ export interface ListItem {
   placement_strategy?: string | null;
   restart_on_error?: boolean | null;
   env?: Record<string, string> | null;
+  volume_mounts?: DeploymentVolumeMount[] | null;
   cpu_offloading?: boolean | null;
   distributed_inference_across_workers?: boolean | null;
   extended_kv_cache?: ExtendedKVCacheConfig | null;
@@ -70,6 +87,7 @@ export interface ListItem {
   // built-ins while still accepting plugin-defined values.
   access_policy: 'public' | 'authed' | 'allowed_users' | (string & {});
   native_anthropic_api?: boolean;
+  request_priority_mode?: RequestPriorityMode;
   generic_proxy?: boolean;
   gpu_selector?: {
     gpu_ids?: string[] | null;
@@ -136,6 +154,7 @@ export interface ListItem {
 // Parameters use whole-list overrides. Roles can select key-by-key inheritance
 // for environment variables through env_mode.
 export interface RoleSpec {
+  scheduler_validation?: SchedulerValidation | null;
   name: string;
   replicas: number;
   backend?: string | null;
@@ -145,6 +164,7 @@ export interface RoleSpec {
   backend_parameters?: string[] | null;
   env?: Record<string, any> | null;
   env_mode?: 'merge' | 'replace' | null;
+  volume_mounts?: DeploymentVolumeMount[] | null;
   default_suppressions?: {
     backend_parameters: string[];
     env: string[];
@@ -179,6 +199,8 @@ export interface RoleSpec {
 // same shape and nothing has to guess which fields to drop.
 export interface RoleFormItem extends RoleSpec {
   overrides?: Record<string, boolean>;
+  // UI-only: whether this role overrides deployment-level volume_mounts.
+  volume_mounts_override?: boolean;
   // The UI only edits Eagle3 drafts. An API-created MTP role can pin its own.
   savedMtpDraftModel?: string;
   // Router only: "managed by the system" versus hand-written.
@@ -539,15 +561,22 @@ export interface PDPlanCommit extends PDCommitContext {
   preview_token: string;
 }
 
+// How the gateway hands a caller's request priority to the deployment's
+// engine. The server's own enum; see `RequestPriorityModeValueMap`.
+export type RequestPriorityMode = 'OFF' | 'AUTO' | 'INCREASE' | 'DECREASE';
+
 export interface FormData {
+  scheduler_validation?: SchedulerValidation | null;
   pd_plan_commit?: PDPlanCommit;
   image_name?: string | null;
   run_command?: string | null;
   enable_model_route?: boolean;
   backend: string;
   native_anthropic_api?: boolean;
+  request_priority_mode?: RequestPriorityMode;
   restart_on_error?: boolean;
   env?: Record<string, any>;
+  volume_mounts?: DeploymentVolumeMount[] | null;
   size?: number;
   quantization?: number;
   categories?: string[];
@@ -647,12 +676,11 @@ interface ComputedResourceClaim {
 }
 
 export interface DistributedServerItem {
+  worker_name?: string | null;
   worker_ip?: string | null;
   gpu_indexes?: number[] | null;
   pid: number;
   port: number;
-  // Numeric on the wire (ModelInstanceSubordinateWorker.worker_id), so it
-  // matches a worker's `id` by identity in the worker-list lookup.
   worker_id: number;
   computed_resource_claim: ComputedResourceClaim;
 }
@@ -716,6 +744,10 @@ export interface ModelCacheMetrics {
 }
 
 export interface ModelInstanceListItem {
+  scheduler_validation_result?: {
+    mode: SchedulerValidation;
+    warnings: string[];
+  } | null;
   // Instance runtime generation, shared by all its workloads.
   restart_count?: number | null;
   // --- PD ---
@@ -913,6 +945,8 @@ export interface CatalogSpec {
 }
 
 export interface EvaluateSpec {
+  roles?: RoleSpec[] | null;
+  scheduler_validation?: SchedulerValidation | null;
   source?: string;
   cluster_id?: number;
   huggingface_repo_id?: string;
@@ -962,13 +996,14 @@ export interface PlacementPreview {
 }
 
 export interface EvaluateResult {
+  validation_warnings?: string[] | null;
   placement_preview?: PlacementPreview | null;
   compatible: boolean;
   compatibility_messages: string[];
   scheduling_messages: string[];
   default_spec: Record<string, any>;
-  error?: boolean;
-  error_message?: string;
+  error?: boolean | null;
+  error_message?: string | null;
   resource_claim?: {
     ram: number;
     vram: number;
@@ -1042,6 +1077,7 @@ export interface BackendGroupOption {
 }
 
 export interface BackendOption {
+  backend_family?: BackendFamily | null;
   value: string;
   label: string;
   title?: string;
@@ -1094,6 +1130,7 @@ export interface AccessControlFormData {
 }
 
 export interface BackendItem {
+  backend_family?: BackendFamily | null;
   backend_name: string;
   from_config: boolean;
   default_version: string;
@@ -1171,11 +1208,13 @@ export type ModelInstanceLogQuery =
     };
 
 export interface InstanceRestartCount {
-  main_worker_id: number;
+  main_worker_id: number | null;
   workers: {
     worker_id: number;
     name: string;
+    current_restart_count?: number | null;
     restarts: {
+      restart_count?: number | null;
       previous: boolean;
       started_at: string | null;
       containers: string[];

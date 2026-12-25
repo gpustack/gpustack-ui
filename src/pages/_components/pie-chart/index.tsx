@@ -1,5 +1,5 @@
 import useCoolColors from '@/hooks/use-cool-colors';
-import { Chart } from '@gpustack/core-ui/charts';
+import { Chart, useChartConfig } from '@gpustack/core-ui/charts';
 import { formatLargeNumber } from '@gpustack/core-ui/utils';
 import { Empty, Spin, theme } from 'antd';
 import React, {
@@ -46,6 +46,7 @@ const PieChart: React.FC<PieChartProps> = ({
   totalUnit
 }) => {
   const { token } = theme.useToken();
+  const sharedChart = useChartConfig();
   const chartRef = useRef<{ chart: any } | null>(null);
   const generateCoolColors = useCoolColors();
 
@@ -85,14 +86,13 @@ const PieChart: React.FC<PieChartProps> = ({
         containLabel: true
       },
       tooltip: {
+        ...sharedChart.tooltip,
         trigger: 'item',
         position: 'top',
         // Keep the tooltip inside the chart box — the donut sits on the left, so
         // a left-slice tooltip could otherwise spill out and get hidden behind
         // the side menu.
-        confine: false,
-        backgroundColor: token.colorBgElevated,
-        borderColor: 'transparent',
+        confine: true,
         formatter: (params: any) => {
           return `<div class="tooltip-wrapper">
             <span class="tooltip-item">
@@ -115,7 +115,11 @@ const PieChart: React.FC<PieChartProps> = ({
         itemGap: 10,
         // Long names are truncated in the legend; hovering shows the full name
         // in a tooltip.
-        tooltip: { show: true },
+        tooltip: {
+          ...sharedChart.tooltip,
+          show: true,
+          formatter: undefined
+        },
         textStyle: {
           color: token.colorTextTertiary,
           overflow: 'truncate',
@@ -134,6 +138,10 @@ const PieChart: React.FC<PieChartProps> = ({
           radius: ['54%', '78%'],
           center: [CENTER_X, '50%'],
           avoidLabelOverlap: true,
+          itemStyle: {
+            borderColor: token.colorBgContainer,
+            borderWidth: 2
+          },
           // No on-arc label — the percentage lives in the tooltip instead, so
           // hovering shows value + percent in one place.
           label: { show: false },
@@ -148,7 +156,7 @@ const PieChart: React.FC<PieChartProps> = ({
         }
       ]
     }),
-    [colors, data, token]
+    [colors, data, sharedChart.tooltip, token]
   );
 
   if (!data.length) {
@@ -200,7 +208,8 @@ const PieChart: React.FC<PieChartProps> = ({
             fontSize: 20,
             fontWeight: 600,
             color: token.colorText,
-            lineHeight: 1.2
+            lineHeight: 1.2,
+            fontVariantNumeric: 'tabular-nums'
           }}
         >
           {formatLargeNumber(displayTotal)}

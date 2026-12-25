@@ -1,5 +1,8 @@
 import { backendDisplayName } from '@/pages/backends/config/backend-kind';
-import type { PDResolutionReason } from '../apis/pd-deployments';
+import type {
+  PDDeploymentResolution,
+  PDResolutionReason
+} from '../apis/pd-deployments';
 
 type FormatMessage = (
   descriptor: { id: string },
@@ -7,6 +10,24 @@ type FormatMessage = (
 ) => string;
 
 const previewPrefix = 'models.form.pd.preview.';
+
+export const isEngineValidationWarning = ({ code }: PDResolutionReason) =>
+  code === 'engine_validation_warning';
+
+export function getPDResolutionCandidate(resolution: PDDeploymentResolution) {
+  const { plan, candidates, status } = resolution;
+  if (!candidates?.length) return undefined;
+  return plan
+    ? candidates.find(({ router }) => router === plan.router)
+    : (candidates.find((candidate) => candidate.status === status) ??
+        candidates[0]);
+}
+
+export function getPDResolutionReasons(resolution?: PDDeploymentResolution) {
+  if (!resolution) return [];
+  if (resolution.reasons?.length) return resolution.reasons;
+  return getPDResolutionCandidate(resolution)?.reasons ?? [];
+}
 
 const inlineAdvisoryCodes = new Set([
   'image_input_unconfirmed',
@@ -75,14 +96,22 @@ export const isLowNoisePDMetadata = ({ code }: PDResolutionReason) =>
 export const getPDAdvisoryMessageKey = (code: string) =>
   advisoryMessageKeys[code];
 
-export const isInlinePDAdvisory = ({ code }: PDResolutionReason) =>
-  inlineAdvisoryCodes.has(code);
+export const isInlinePDAdvisory = (reason: PDResolutionReason) =>
+  isEngineValidationWarning(reason) || inlineAdvisoryCodes.has(reason.code);
+
+const fullSettingMessageKeys: Record<string, string> = {
+  volume_mounts: 'models.form.volumeMounts'
+};
 
 export function formatPDReasonSetting(
   setting: string | null | undefined,
   formatMessage: FormatMessage
 ): string {
   if (!setting) return '';
+  const fullKey = fullSettingMessageKeys[setting];
+  if (fullKey) {
+    return formatMessage({ id: fullKey });
+  }
   const key = settingMessageKeys[setting];
   return key ? formatMessage({ id: `${previewPrefix}${key}` }) : setting;
 }

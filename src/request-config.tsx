@@ -4,6 +4,7 @@ import { history, RequestConfig } from '@umijs/max';
 import { message } from 'antd';
 import { DEFAULT_ENTER_PAGE } from './config/settings';
 import ErrorMessageContent from './pages/_components/error-message-content';
+import { AUTH_CONFIG_API, resetSchedulerValidation } from './pages/login/apis';
 import {
   extraRequestInterceptors,
   extraResponseInterceptors
@@ -62,7 +63,11 @@ export const requestConfig: RequestConfig = {
           content: <ErrorMessageContent errMsg={errMsg}></ErrorMessageContent>
         });
       }
-      if (response?.status === 401) {
+      if (
+        response?.status === 401 &&
+        !(opts?.skipErrorHandler && response.config?.url === AUTH_CONFIG_API)
+      ) {
+        resetSchedulerValidation();
         clearAtomStorage(userAtom);
 
         history.push(DEFAULT_ENTER_PAGE.login, { replace: true });

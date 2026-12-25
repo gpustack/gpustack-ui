@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RecipeVariant } from '../../../config/recipes';
 import {
-  bringsOwnRouter,
   copyName,
   customRecipeName,
   deploymentToForm,
   formToVariant,
   gpuModel,
+  gpuModelOptions,
+  hasOmittedRoleSettings,
   managementId,
   parseVersionSpec,
   speculativeParams,
@@ -316,13 +317,13 @@ test('a router a deployment brings is told apart from one it only tunes', () => 
     backend: 'vLLM',
     roles: [{ name: 'router', backend_parameters: ['--x'], ...router }]
   });
-  assert.equal(bringsOwnRouter(deployment({})), false);
+  assert.equal(hasOmittedRoleSettings(deployment({})), false);
   assert.equal(
-    bringsOwnRouter(deployment({ image_name: 'my/router:1' })),
+    hasOmittedRoleSettings(deployment({ image_name: 'my/router:1' })),
     true
   );
   assert.equal(
-    bringsOwnRouter(deployment({ run_command: 'router --p 80' })),
+    hasOmittedRoleSettings(deployment({ run_command: 'router --p 80' })),
     true
   );
 });
@@ -348,6 +349,28 @@ test('a configuration for any model names no checkpoint or feature', () => {
   assert.deepEqual(stored.features, []);
   assert.deepEqual(stored.default_features, []);
   assert.deepEqual(stored.backend_parameters, ['--max-num-seqs=64']);
+});
+
+test('GPU suggestions identify the vendor and filter the model independently of spacing and case', () => {
+  assert.deepEqual(gpuModelOptions(undefined, 'mi300x'), [
+    { vendor: 'amd', value: 'MI300X' }
+  ]);
+  assert.deepEqual(gpuModelOptions('nvidia', 'mi300x'), []);
+  assert.deepEqual(gpuModelOptions('nvidia', 'rtx409'), [
+    { vendor: 'nvidia', value: 'RTX 4090' }
+  ]);
+  assert.ok(
+    gpuModelOptions('ascend').some((option) => option.value === '910B2')
+  );
+});
+
+test('GPU suggestions and free text use the same device matching rules', () => {
+  for (const label of ['RTX 4090', 'Custom GPU 123']) {
+    const values = { ...variantToForm(variant()), gpu_label: label };
+    const { hardware } = formToVariant(values, []);
+    assert.equal(hardware?.label, label);
+    assert.deepEqual(hardware?.gpu_names, [label, `${label} *`, `${label}-*`]);
+  }
 });
 
 test('a GPU model typed with its vendor is written as the bare model', () => {
@@ -594,5 +617,264 @@ test('choosing a card drops filters from a catalog configuration', () => {
       base
     ).gpu_filters,
     undefined
+  );
+});
+
+test('saving and editing E/P/D preserves independent engines and managed routing', () => {
+  const intent = {
+    mode: 'vllm-nixl',
+    topology: 'epd',
+    vendor: 'nvidia',
+    features: ['kv_event_routing'],
+    readiness: 'all',
+    kv_load_failure_policy: 'recompute'
+  } as const;
+  const shared = ['--seed', '2'];
+  const pdOnly = ['--tp', '8'];
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      name: 'vision',
+      huggingface_repo_id: 'org/Vision',
+      backend: 'vLLM',
+      env: { SHARED: '1', TEXT: 'yes' },
+      disaggregation: { ...intent, features: [...intent.features] },
+      speculative_config: { enabled: true, algorithm: 'mtp' },
+      roles: [
+        {
+          name: 'encoder',
+          replicas: 2,
+          backend_parameters: [...shared, '--tp', '2'],
+          env_mode: 'replace',
+          env: { SHARED: '1', VISION: 'yes', API_KEY: 'secret' },
+          default_suppressions: { env: ['OPTIONAL'], backend_parameters: [] }
+        },
+        {
+          name: 'prefill',
+          backend_version: '0.32.0',
+          backend_parameters: [...shared, ...pdOnly]
+        },
+        { name: 'decode', backend_parameters: [...shared, ...pdOnly] },
+        {
+          name: 'router',
+          backend: 'vLLM Router',
+          resources: { cpu: 4, memory: 4294967296 }
+        }
+      ]
+    },
+    {
+      encoder: {
+        model: 'H100',
+        vendor: 'nvidia',
+        gpu_count: 2,
+        worker_count: 2
+      },
+      prefill: {
+        model: 'H100',
+        vendor: 'nvidia',
+        gpu_count: 8,
+        worker_count: 1
+      },
+      decode: { model: 'H100', vendor: 'nvidia', gpu_count: 8, worker_count: 1 }
+    }
+  );
+  assert.deepEqual(form.env, { SHARED: '1' });
+  assert.deepEqual(form.encoder?.env, { VISION: 'yes' });
+  assert.deepEqual(withoutDeploymentEnv(form).encoder?.env, {});
+  assert.deepEqual(form.prefill.env, { TEXT: 'yes' });
+  assert.deepEqual(form.prefill.backend_parameters, pdOnly);
+  assert.deepEqual(form.encoder?.backend_parameters, ['--tp', '2']);
+  assert.deepEqual(form.backend_parameters, [
+    '--speculative-config={"method":"mtp"}',
+    ...shared
+  ]);
+  const saved = formToVariant(form, []);
+  assert.equal(saved.hardware?.worker_count, 6);
+  assert.equal(saved.hardware?.gpu_count, 8);
+  const { roles, ...settings } = saved.disaggregation!;
+  assert.deepEqual(settings, intent);
+  assert.deepEqual(
+    roles.map((r) => r.name),
+    ['encoder', 'prefill', 'decode', 'router']
+  );
+  assert.equal(roles[0].replicas, 2);
+  assert.deepEqual(roles[0].default_suppressions?.env, ['OPTIONAL']);
+  assert.equal(roles[1].backend_version, '0.32.0');
+  assert.equal(roles[3].resources?.memory, 4294967296);
+  const edit = variantToForm(variant(saved));
+  assert.deepEqual(
+    formToVariant(edit, []).disaggregation,
+    saved.disaggregation
+  );
+  const pd = formToVariant({ ...edit, pd_options: { topology: 'pd' } }, []);
+  assert.equal(pd.hardware?.worker_count, 2);
+  assert.deepEqual(
+    pd.disaggregation?.roles.map((r) => r.name),
+    ['prefill', 'decode', 'router']
+  );
+});
+
+test('KV Conductor follows Motor and KV Event Routing without consuming GPUs', () => {
+  const form = deploymentToForm(
+    {
+      source: 'huggingface',
+      name: 'motor',
+      backend: 'vLLM',
+      disaggregation: {
+        mode: 'vllm-ascend-mooncake',
+        features: ['kv_event_routing']
+      },
+      roles: [
+        { name: 'prefill' },
+        { name: 'decode' },
+        { name: 'router', backend: 'MindIE-Motor' },
+        {
+          name: 'kv-conductor',
+          env: { OMP_NUM_THREADS: '2' },
+          resources: { cpu: 2 },
+          backend_parameters: ['--trace']
+        }
+      ]
+    },
+    {
+      prefill: {
+        model: '910B',
+        vendor: 'ascend',
+        gpu_count: 4,
+        worker_count: 1
+      }
+    }
+  );
+  const saved = formToVariant(form, []);
+  assert.equal(saved.hardware?.worker_count, 2);
+  assert.deepEqual(saved.disaggregation?.roles.at(-1), {
+    name: 'kv-conductor',
+    env: { OMP_NUM_THREADS: '2' },
+    resources: { cpu: 2 },
+    backend_parameters: ['--trace']
+  });
+  assert.deepEqual(withoutDeploymentEnv(form)['kv-conductor']?.env, {});
+  for (const next of [
+    { ...form, pd_options: {} },
+    { ...form, router: { ...form.router, backend: 'vLLM Router' } }
+  ]) {
+    assert.equal(
+      formToVariant(next, []).disaggregation?.roles.some(
+        (r) => r.name === 'kv-conductor'
+      ),
+      false
+    );
+  }
+});
+
+test('saving role cache settings preserves local sizing and omits cluster service bindings', () => {
+  const local = {
+    enabled: true,
+    mode: 'local',
+    ram_ratio: 1.5,
+    ram_size: 32,
+    chunk_size: 256
+  };
+  const model = {
+    source: 'huggingface',
+    name: 'vision',
+    backend: 'vLLM',
+    disaggregation: { mode: 'vllm-nixl' },
+    roles: [
+      { name: 'prefill', extended_kv_cache: local },
+      {
+        name: 'decode',
+        extended_kv_cache: {
+          enabled: true,
+          mode: 'shared',
+          cache_service_id: 123
+        }
+      }
+    ]
+  };
+  assert.equal(hasOmittedRoleSettings(model), true);
+  const form = deploymentToForm(model, {});
+  const roles = formToVariant(form, []).disaggregation!.roles;
+  assert.deepEqual(roles[0].extended_kv_cache, local);
+  assert.equal(roles[1].extended_kv_cache, undefined);
+});
+
+test('service defaults, empty placement and cleared numeric settings are omitted', () => {
+  const model = {
+    source: 'huggingface',
+    name: 'vision',
+    backend: 'vLLM',
+    disaggregation: { mode: 'vllm-nixl' },
+    roles: [
+      {
+        name: 'prefill',
+        gpu_selector: {},
+        gpu_type_selector: {},
+        worker_selector: {},
+        extended_kv_cache: {
+          enabled: true,
+          mode: 'local',
+          chunk_size: '',
+          ram_ratio: null,
+          ram_size: 24
+        }
+      },
+      { name: 'decode' },
+      {
+        name: 'router',
+        default_suppressions: { env: [], backend_parameters: [] },
+        resources: { cpu: null, memory: 0 }
+      }
+    ]
+  };
+  assert.equal(hasOmittedRoleSettings(model), false);
+  const values = deploymentToForm(model, {});
+  const saved = () => formToVariant(values, []).disaggregation!.roles;
+  assert.deepEqual(
+    saved().map((r) => r.name),
+    ['prefill', 'decode']
+  );
+  assert.deepEqual(saved()[0].extended_kv_cache, {
+    enabled: true,
+    mode: 'local',
+    ram_size: 24
+  });
+  values.router.resources = { cpu: 2, memory: 0 };
+  assert.deepEqual(saved()[2].resources, { cpu: 2 });
+  values.router.resources = { memory: 2 ** 31, cpu: null };
+  assert.deepEqual(saved()[2].resources, { memory: 2 ** 31 });
+  values.router.resources = undefined;
+  values.router.default_suppressions = {
+    env: ['KEEP'],
+    backend_parameters: []
+  };
+  assert.deepEqual(saved()[2].default_suppressions?.env, ['KEEP']);
+});
+
+test('a managed router does not inherit a custom image launch configuration', () => {
+  const model = {
+    source: 'huggingface',
+    name: 'vision',
+    backend: 'vLLM',
+    disaggregation: { mode: 'vllm-nixl' },
+    roles: [
+      { name: 'prefill' },
+      { name: 'decode' },
+      {
+        name: 'router',
+        backend: 'Custom',
+        backend_version: '1',
+        backend_parameters: ['--custom-only'],
+        env: { FOO: '1' },
+        default_suppressions: { env: ['BAR'], backend_parameters: [] }
+      }
+    ]
+  };
+  assert.equal(hasOmittedRoleSettings(model), true);
+  const values = deploymentToForm(model, {});
+  assert.deepEqual(values.router.env, {});
+  assert.deepEqual(
+    formToVariant(values, []).disaggregation!.roles.map((r) => r.name),
+    ['prefill', 'decode']
   );
 });

@@ -29,7 +29,7 @@ const StyledCard = styled(TemplateCard)`
   &:hover {
     .operations {
       background-color: var(--ant-color-fill-tertiary);
-      border-radius: var(--ant-border-radius-lg);
+      border-radius: var(--ant-border-radius);
     }
   }
 `;
@@ -52,11 +52,6 @@ const Header = styled.div`
   justify-content: space-between;
   height: 24px;
   width: 100%;
-  .title {
-    display: flex;
-    align-items: center;
-    gap: 24px;
-  }
 `;
 
 const CardName = styled.div`
@@ -309,7 +304,16 @@ const BackendCard: React.FC<BackendCardProps> = ({
       ghost
       header={
         <Header>
-          <div className="title">{renderIcon()}</div>
+          <Flex align="center" gap={8}>
+            {renderIcon()}
+            {data.backend_family && (
+              <ThemeTag
+                title={intl.formatMessage({ id: 'backend.form.family' })}
+              >
+                {data.backend_family}
+              </ThemeTag>
+            )}
+          </Flex>
           {renderActions()}
         </Header>
       }

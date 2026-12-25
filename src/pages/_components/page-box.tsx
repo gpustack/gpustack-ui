@@ -46,12 +46,19 @@ export const PageContainerInner: React.FC<
     defer: false
   });
   const pageContext = useContext(RouteContext);
-  const contentWrapperRef = useRef<HTMLDivElement>(null);
+  const contentWrapperRef = useRef<HTMLDivElement | null>(null);
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
   const [leftEl, setLeftEl] = useState<HTMLDivElement | null>(null);
   const [rightEl, setRightEl] = useState<HTMLDivElement | null>(null);
+  const [footerEl, setFooterEl] = useState<HTMLDivElement | null>(null);
   const [contentStyleOverride, setContentStyleOverride] = useState<
     React.CSSProperties | undefined
   >(undefined);
+
+  const handleContentRef = useCallback((node: HTMLDivElement | null) => {
+    contentWrapperRef.current = node;
+    setContentEl(node);
+  }, []);
 
   useEffect(() => {
     if (contentWrapperRef.current) {
@@ -87,14 +94,21 @@ export const PageContainerInner: React.FC<
     };
   }, []);
 
-  const slotValue = useMemo<HeaderSlotContextValue>(
+  const slotValue = useMemo<
+    HeaderSlotContextValue & {
+      footerEl?: HTMLElement | null;
+      contentEl?: HTMLElement | null;
+    }
+  >(
     () => ({
       leftEl,
       rightEl,
+      footerEl,
+      contentEl,
       setContentStyle,
       registerSlot
     }),
-    [leftEl, rightEl, setContentStyle, registerSlot]
+    [leftEl, rightEl, footerEl, contentEl, setContentStyle, registerSlot]
   );
 
   return (
@@ -132,10 +146,11 @@ export const PageContainerInner: React.FC<
           <div
             className={classNames(pageBoxCss.contentWrapper)}
             style={{ ...styles?.containerWrapper, ...contentStyleOverride }}
-            ref={contentWrapperRef}
+            ref={handleContentRef}
           >
             {children}
           </div>
+          <div ref={setFooterEl} className={pageBoxCss.footerSlot} />
         </PageContainer>
       </div>
     </HeaderSlotContext.Provider>

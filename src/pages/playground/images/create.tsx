@@ -192,13 +192,14 @@ const GroundImages: React.FC<MessageProps> = forwardRef((props, ref) => {
         <div className="ground-left-footer">
           <MessageInput
             ref={inputRef}
+            variant="card"
             placeholer={intl.formatMessage({
               id: 'playground.input.prompt.holder'
             })}
             actions={[]}
             defaultSize={{
-              minRows: 5,
-              maxRows: 5
+              minRows: 2,
+              maxRows: 6
             }}
             title={intl.formatMessage({ id: 'playground.image.prompt' })}
             loading={loading}

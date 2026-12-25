@@ -11,7 +11,7 @@ import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import { Button } from 'antd';
 import _ from 'lodash';
-import { FC, useEffect, useMemo, useRef, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import {
   defaultFormValues,
@@ -22,13 +22,12 @@ import {
 import { ClusterOption, FormData, SourceType } from '../../config/types';
 import { backendOptionsMap } from '../../constants/backend-parameters';
 import DataForm from '../../forms';
-import {
-  MessageStatus,
-  useCheckCompatibility,
-  useSelectModel,
-  WarningStausOptions
-} from '../../hooks';
+import { useCheckCompatibility, useSelectModel } from '../../hooks';
 import useCheckBackend from '../../hooks/use-check-backend';
+import {
+  deploymentSubmitState,
+  type EvaluationChangeOptions
+} from '../../utils/model-evaluation';
 import HFModelFile from '../model-source/hf-model-file';
 import ModelCard from '../model-source/model-card';
 import SearchModel from '../model-source/search-model';
@@ -90,7 +89,6 @@ const FormWrapper = styled.div`
 
 type AddModalProps = {
   title: string;
-  hasLinuxWorker?: boolean;
   action: PageActionType;
   open: boolean;
   source: SourceType;
@@ -117,7 +115,6 @@ const AddModal: FC<AddModalProps> = (props) => {
     open,
     onOk,
     onCancel,
-    hasLinuxWorker,
     source,
     action,
     width = 600,
@@ -136,11 +133,13 @@ const AddModal: FC<AddModalProps> = (props) => {
     setWarningStatus,
     handleBackendChangeBefore,
     cancelEvaluate,
+    invalidateEvaluation,
     unlockWarningStatus,
     handleOnValuesChange: handleOnValuesChangeBefore,
     clearCacheFormValues,
     warningStatus,
-    submitAnyway
+    beginSubmission,
+    isSubmissionCurrent
   } = useCheckCompatibility();
   const { onSelectModel } = useSelectModel({ gpuOptions: [] });
   const form = useRef<any>({});
@@ -206,7 +205,17 @@ const AddModal: FC<AddModalProps> = (props) => {
     allValues: any;
     source: SourceType;
     forceRefreshDefaults?: boolean;
+    options?: EvaluationChangeOptions;
   }) => {
+    if (
+      data.options?.policyChanged &&
+      evaluateStateRef.current.state === EvaluateProccess.model
+    ) {
+      // The selected model will be evaluated with the current policy once
+      // search supplies its defaults. Only user edits supersede those defaults.
+      invalidateEvaluation();
+      return;
+    }
     const requestModelId = updateRequestModelId();
     setEvaluteState({
       state: EvaluateProccess.form,
@@ -240,7 +249,15 @@ const AddModal: FC<AddModalProps> = (props) => {
         allValues,
         requestDefaults
       ),
-      source: data.source
+      source: data.source,
+      options: data.options,
+      // Reapply server defaults only if the current form still accepts them.
+      onRetry: () =>
+        handleOnValuesChange({
+          ...data,
+          allValues: getEvaluationValues(),
+          options: undefined
+        })
     });
 
     if (
@@ -289,18 +306,27 @@ const AddModal: FC<AddModalProps> = (props) => {
     return categories || null;
   };
 
-  const { run: onClickModel } = useDeferredRequest(async () => {
-    const allValues = form.current?.form?.getFieldsValue?.();
+  const getEvaluationValues = () =>
+    form.current?.getEvaluationValues?.() ??
+    form.current?.form?.getFieldsValue?.();
 
-    await handleOnValuesChange({
-      changedValues: {},
-      allValues: allValues,
-      source: props.source
-    });
-  }, 100);
+  const { run: onClickModel } = useDeferredRequest(
+    async (requestId: number) => {
+      if (requestId !== requestModelIdRef.current) return;
+      const allValues = getEvaluationValues();
+
+      await handleOnValuesChange({
+        changedValues: {},
+        allValues: allValues,
+        source: props.source
+      });
+    },
+    100
+  );
 
   const { run: onSelectFile } = useDeferredRequest(
-    async (item: any, modelInfo: any, manual?: boolean) => {
+    async (item: any, modelInfo: any, requestId: number) => {
+      if (requestId !== requestModelIdRef.current) return;
       unlockWarningStatus();
 
       const requestModelId = updateRequestModelId();
@@ -309,7 +335,7 @@ const AddModal: FC<AddModalProps> = (props) => {
         requestModelId
       });
 
-      const allValues = form.current?.form?.getFieldsValue?.() || {};
+      const allValues = getEvaluationValues() || {};
       const requestDefaults = shouldRequestServerDefaultBackendParams({
         changedValues: {},
         allValues,
@@ -324,7 +350,8 @@ const AddModal: FC<AddModalProps> = (props) => {
           allValues,
           requestDefaults
         ),
-        source: props.source
+        source: props.source,
+        onRetry: () => onSelectFile(item, modelInfo, requestModelId)
       });
 
       // for cancel evaluate request case or stale session
@@ -399,7 +426,7 @@ const AddModal: FC<AddModalProps> = (props) => {
     item: any,
     options: { requestModelId: number; manual?: boolean }
   ) => {
-    const { requestModelId, manual } = options || {};
+    const { requestModelId } = options || {};
     if (requestModelId !== getRequestId()) {
       return;
     }
@@ -438,13 +465,16 @@ const AddModal: FC<AddModalProps> = (props) => {
     // evaluate the form data when select a model file
     // TODO: reset backend related fields when select a GGUF file
     if (item.fakeName) {
-      onSelectFile(item, modelInfo, manual);
+      invalidateEvaluation();
+      onSelectFile(item, modelInfo, updateRequestModelId());
     }
   };
 
-  const handleCancelFiles = () => {
-    cancelEvaluate();
+  const beginModelSelection = () => {
     modelFileRef.current?.cancelRequest();
+    unlockWarningStatus();
+    // Revoke the previous result before the deferred placement check starts.
+    invalidateEvaluation();
   };
 
   const generateNameValue = (
@@ -468,18 +498,14 @@ const AddModal: FC<AddModalProps> = (props) => {
   };
 
   const handleOnSelectModel = async (item: any, manual?: boolean) => {
-    // If the item is empty or the same as the selected model, do nothing
-
-    handleCancelFiles();
     if (
       _.isEmpty(item) ||
       (item.isGGUF === selectedModel.isGGUF && item.name === selectedModel.name) // --- because sometimes has the same model name with different isGGUF value
     ) {
       return;
     }
+    beginModelSelection();
     setIsGGUF(item.isGGUF);
-    clearCacheFormValues();
-    unlockWarningStatus();
     setEvaluteState({
       state: EvaluateProccess.model,
       requestModelId: updateRequestModelId()
@@ -513,17 +539,9 @@ const AddModal: FC<AddModalProps> = (props) => {
 
     updateSelectedModel(item);
 
-    const warningStatus: MessageStatus = {
-      show: true,
-      title: '',
-      type: 'transition',
-      message: intl.formatMessage({ id: 'models.form.evaluating' })
-    };
-
     if (item.isGGUF) {
       fetchModelFiles();
     }
-    setWarningStatus(warningStatus, { override: true });
   };
 
   const handleOnSelectModelAfterEvaluate = (item: any, manual?: boolean) => {
@@ -541,7 +559,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       state: EvaluateProccess.model,
       requestModelId: updateRequestModelId()
     });
-    handleCancelFiles();
+    beginModelSelection();
     const modelInfo = onSelectModel(item, {
       source: props.source,
       flatBackendOptions: flatBackendOptionsRef.current
@@ -596,11 +614,15 @@ const AddModal: FC<AddModalProps> = (props) => {
       ];
       seededEnvRef.current = { ...newFormValues.env };
 
-      onClickModel();
+      onClickModel(requestModelIdRef.current);
     }
   };
 
   const handleOnOk = async (allValues: FormData) => {
+    if (blocked || !isSubmissionCurrent()) {
+      onFinishFailed();
+      return;
+    }
     setLoading(true);
     try {
       await onOk(allValues);
@@ -611,9 +633,10 @@ const AddModal: FC<AddModalProps> = (props) => {
   };
 
   const handleSumit = () => {
-    if (submitloadingRef.current) {
+    if (blocked || submitloadingRef.current) {
       return;
     }
+    beginSubmission();
     submitloadingRef.current = true;
     // Visible from the click, not from the request: `submit()` validates first,
     // and on a PD form that is a large tree of conditional fields. Leaving the
@@ -621,11 +644,6 @@ const AddModal: FC<AddModalProps> = (props) => {
     // registered — the reason to press Save again.
     setLoading(true);
     form.current?.submit?.();
-  };
-
-  const handleSubmitAnyway = async () => {
-    submitAnyway.current = true;
-    handleSumit();
   };
 
   const handleSetIsGGUF = async (flag: boolean) => {
@@ -639,7 +657,7 @@ const AddModal: FC<AddModalProps> = (props) => {
   };
 
   const handleBackendChange = async (backend: string) => {
-    const data = form.current.form.getFieldsValue?.();
+    const data = getEvaluationValues();
     if (!isPDEnabled(data)) {
       const selectedBackend = flatBackendOptionsRef.current?.find(
         (item: {
@@ -669,15 +687,22 @@ const AddModal: FC<AddModalProps> = (props) => {
     });
   };
 
-  const onValuesChange = async (changedValues: any, allValues: any) => {
+  const onValuesChange = (
+    changedValues: any,
+    allValues: any,
+    options?: EvaluationChangeOptions
+  ) => {
     handleOnValuesChange?.({
       changedValues,
       allValues,
-      source: props.source
+      source: props.source,
+      options
     });
   };
 
   const handleCancel = useMemoizedFn(() => {
+    updateRequestModelId();
+    cancelEvaluate();
     onCancel?.();
   });
 
@@ -742,11 +767,19 @@ const AddModal: FC<AddModalProps> = (props) => {
       );
       handleOnValuesChange?.({
         changedValues: {},
-        allValues: form.current?.form?.getFieldsValue(),
+        allValues: getEvaluationValues(),
         source: source,
         forceRefreshDefaults: initialParams.length === 0
       });
     } else {
+      // Search and editing can finish while the drawer loads its options.
+      // Keep the parameters that the selected model was evaluated with.
+      if (
+        userEditedBackendParamsRef.current ||
+        currentSelectedModel.current.evaluated
+      ) {
+        return;
+      }
       const backend = checkOnlyAscendNPU(gpuOptions)
         ? backendOptionsMap.ascendMindie
         : backendOptionsMap.vllm;
@@ -780,33 +813,10 @@ const AddModal: FC<AddModalProps> = (props) => {
     }
   };
 
-  const showExtraButton = useMemo(() => {
-    const hasResourceWarning =
-      warningStatus.show &&
-      warningStatus.type !== 'success' &&
-      warningStatus.type !== 'transition';
-    const hasPDWarning =
-      Boolean(pdEvaluation?.visible) &&
-      (pdEvaluation?.severity === 'warning' ||
-        pdEvaluation?.severity === 'error');
-    return hasResourceWarning || hasPDWarning;
-  }, [warningStatus.show, warningStatus.type, pdEvaluation]);
-
-  // This is only a placeholder for querying the model or file during the transition period.
-  const displayEvaluateStatus = (
-    params: MessageStatus,
-    options?: WarningStausOptions
-  ) => {
-    setWarningStatus(
-      {
-        show: params.show,
-        title: '',
-        type: 'transition',
-        message: intl.formatMessage({ id: 'models.form.evaluating' })
-      },
-      options
-    );
-  };
+  const { blocked, showExtraButton, engineWarning } = deploymentSubmitState(
+    warningStatus,
+    pdEvaluation
+  );
 
   useEffect(() => {
     if (open) {
@@ -815,7 +825,10 @@ const AddModal: FC<AddModalProps> = (props) => {
       handleOnOpen(openSessionIdRef.current);
     } else {
       openSessionIdRef.current += 1;
-      updateRequestModelId();
+      setEvaluteState({
+        state: EvaluateProccess.form,
+        requestModelId: updateRequestModelId()
+      });
       cancelEvaluate();
       clearCacheFormValues();
       submitloadingRef.current = false;
@@ -829,7 +842,7 @@ const AddModal: FC<AddModalProps> = (props) => {
       openSessionIdRef.current += 1;
       updateRequestModelId();
       cancelEvaluate();
-      setSelectedModel({});
+      updateSelectedModel({});
       setPDEvaluation(null);
       setWarningStatus({
         show: false,
@@ -861,7 +874,6 @@ const AddModal: FC<AddModalProps> = (props) => {
             <>
               <ColWrapper>
                 <SearchModel
-                  hasLinuxWorker={hasLinuxWorker}
                   modelSource={props.source}
                   onSelectModel={handleOnSelectModel}
                   onSelectModelAfterEvaluate={handleOnSelectModelAfterEvaluate}
@@ -869,7 +881,6 @@ const AddModal: FC<AddModalProps> = (props) => {
                     form.current?.getFieldValue?.('cluster_id') ||
                     initClusterId()
                   }
-                  displayEvaluateStatus={displayEvaluateStatus}
                   gpuOptions={[]}
                 ></SearchModel>
                 <Separator></Separator>
@@ -908,27 +919,34 @@ const AddModal: FC<AddModalProps> = (props) => {
                 <DeploymentEvaluationPanel
                   pdEvaluation={pdEvaluation}
                   warningStatus={warningStatus}
-                  onCloseWarning={() => {
-                    setWarningStatus({
-                      show: false,
-                      message: ''
-                    });
-                  }}
+                  onCloseWarning={
+                    blocked || engineWarning
+                      ? undefined
+                      : () => {
+                          setWarningStatus({
+                            show: false,
+                            message: ''
+                          });
+                        }
+                  }
                 />
                 <ModalFooter
                   onCancel={handleCancel}
                   onOk={handleSumit}
                   loading={loading}
+                  okBtnProps={{ disabled: blocked }}
                   showOkBtn={!showExtraButton}
                   extra={
                     showExtraButton && (
                       <Button
                         type="primary"
                         loading={loading}
-                        onClick={handleSubmitAnyway}
+                        onClick={handleSumit}
                       >
                         {intl.formatMessage({
-                          id: 'models.form.submit.anyway'
+                          id: engineWarning
+                            ? 'models.form.deployAnyway'
+                            : 'models.form.submit.anyway'
                         })}
                       </Button>
                     )
@@ -946,11 +964,16 @@ const AddModal: FC<AddModalProps> = (props) => {
                   </TitleWrapper>
                 )}
               <DataForm
+                open={open}
                 formKey={DeployFormKeyMap.DEPLOYMENT}
                 initialValues={initialValues}
                 source={source}
                 action={action}
                 clusterList={clusterList}
+                onEvaluationDirty={() => {
+                  updateRequestModelId();
+                  invalidateEvaluation();
+                }}
                 onPDEvaluationChange={setPDEvaluation}
                 onOk={handleOnOk}
                 ref={form}

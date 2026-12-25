@@ -81,7 +81,12 @@ export default {
   'noresult.kvCache.title': 'Henüz önbellek hizmeti yok',
   'noresult.kvCache.subTitle':
     'KV önbelleğini hızlandırmak için yönetilen bir önbellek hizmeti oluşturun veya harici bir tane kaydedin.',
-  'noresult.kvCache.nofound': 'Eşleşen önbellek hizmeti bulunamadı.'
+  'noresult.kvCache.nofound': 'Eşleşen önbellek hizmeti bulunamadı.',
+  'noresult.gateway.priorityClasses.nofound':
+    'Eşleşen öncelik sınıfı bulunamadı.',
+  'noresult.gateway.priorityClasses.title': 'Öncelik Sınıfı Yok',
+  'noresult.gateway.priorityClasses.subTitle':
+    'Sınıflar, istek önceliğinin verilebileceği biçimlerdir. Dört yerleşik sınıfı sunucu oluşturur.'
 };
 
 // ========== To-Do: Translate Keys (Remove After Translation) ==========

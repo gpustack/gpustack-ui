@@ -16,6 +16,7 @@ interface MessageItemProps {
   editable?: boolean;
   loading?: boolean;
   showTitle?: boolean;
+  isLastMessage?: boolean;
   actions?: MessageItemAction[];
   toolResultsByCallId?: Map<string, MessageItem>;
   isPendingToolTurn?: boolean;
@@ -107,6 +108,7 @@ const ContentItem: React.FC<MessageItemProps> = ({
   data,
   editable,
   showTitle = true,
+  isLastMessage = false,
   toolResultsByCallId,
   isPendingToolTurn,
   onSubmitToolOutputs,
@@ -148,22 +150,63 @@ const ContentItem: React.FC<MessageItemProps> = ({
         result: ''
       };
     }
-    if (!thinkerRef.current && showMarkdown) {
+    if (!showMarkdown) {
+      return {
+        thought: '',
+        isThinking: false,
+        result: data.content
+      };
+    }
+
+    const structuredThought = (data.reasoning_content || '').trim();
+    const contentText = data.content || '';
+    const hasInlineThink =
+      contentText.includes('<think>') || contentText.includes('</think>');
+
+    if (structuredThought && !hasInlineThink) {
+      return {
+        thought: structuredThought,
+        isThinking: Boolean(
+          isLastMessage && !contentText && !data.tool_calls?.length
+        ),
+        result: contentText
+      };
+    }
+
+    if (!thinkerRef.current) {
       thinkerRef.current = new ThinkParser();
     }
-    if (showMarkdown) {
-      const res = thinkerRef.current.parse(data.content);
-      return res;
+    const parsed = thinkerRef.current.parse(contentText);
+    if (!structuredThought) {
+      return {
+        ...parsed,
+        isThinking: Boolean(isLastMessage && parsed.isThinking)
+      };
     }
     return {
-      thought: '',
-      isThinking: false,
-      result: data.content
+      thought: parsed.thought
+        ? `${structuredThought}\n\n${parsed.thought}`
+        : structuredThought,
+      isThinking: Boolean(
+        isLastMessage &&
+        (parsed.isThinking || (!parsed.result && !data.tool_calls?.length))
+      ),
+      result: parsed.result
     };
-  }, [data.content, showMarkdown, data.role]);
+  }, [
+    data.content,
+    data.reasoning_content,
+    data.tool_calls?.length,
+    showMarkdown,
+    data.role,
+    isLastMessage
+  ]);
 
   const renderTitle = useMemo(() => {
     if (!showTitle) {
+      return null;
+    }
+    if (data.role === Roles.User && !data.title) {
       return null;
     }
     let roleTitle: React.ReactNode = intl.formatMessage({
@@ -199,7 +242,7 @@ const ContentItem: React.FC<MessageItemProps> = ({
     return (
       <div className="role flex-center">
         {avatar}
-        {roleTitle}
+        <span>{roleTitle}</span>
         {data.role === Roles.Assistant && reasoningContent.thought && (
           <ThoughtStatus
             isThinking={loading && reasoningContent.isThinking}
@@ -220,29 +263,18 @@ const ContentItem: React.FC<MessageItemProps> = ({
     collapsed
   ]);
 
+  const isUser = data.role === Roles.User;
+  const isEditing = !showMarkdown;
+
   return (
-    <div className="content-item">
-      <div className="content-item-title">{showTitle && renderTitle}</div>
-      <div
-        className="content-item-role"
-        style={{ display: !actions.length ? 'none' : 'flex' }}
-      >
-        {showMarkdown ? (
-          <MessageActions
-            data={data}
-            actions={actions}
-            loading={loading}
-            onDelete={onDelete}
-            onEdit={handleOnEdit}
-            updateMessage={updateMessage}
-          ></MessageActions>
-        ) : (
-          <SaveActions
-            handleSave={handleSave}
-            handleCancel={handleCancel}
-          ></SaveActions>
-        )}
-      </div>
+    <div
+      className={`content-item ${
+        isUser ? 'content-item-user' : 'content-item-assistant'
+      }${isEditing ? ' content-item-editing' : ''}`}
+    >
+      {showTitle && renderTitle && (
+        <div className="content-item-title">{renderTitle}</div>
+      )}
       <MessageBody
         ref={messageRef}
         editable={editable}
@@ -255,8 +287,35 @@ const ContentItem: React.FC<MessageItemProps> = ({
         toolResultsByCallId={toolResultsByCallId}
         isPendingToolTurn={isPendingToolTurn}
         onSubmitToolOutputs={onSubmitToolOutputs}
+        onStartEdit={
+          editable && !loading && actions.includes('edit')
+            ? handleOnEdit
+            : undefined
+        }
+        onSaveEdit={handleSave}
+        onCancelEdit={handleCancel}
         updateMessage={handleUpdateMessage}
       ></MessageBody>
+      {actions.length > 0 && (
+        <div className="content-item-footer">
+          {showMarkdown ? (
+            <MessageActions
+              data={data}
+              actions={actions}
+              editable={editable}
+              loading={loading}
+              onDelete={onDelete}
+              onEdit={handleOnEdit}
+              updateMessage={updateMessage}
+            ></MessageActions>
+          ) : (
+            <SaveActions
+              handleSave={handleSave}
+              handleCancel={handleCancel}
+            ></SaveActions>
+          )}
+        </div>
+      )}
     </div>
   );
 };

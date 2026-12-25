@@ -74,5 +74,9 @@ export default {
   'noresult.gpuservice.sshkey.nofound': '未找到匹配的 SSH 公钥',
   'noresult.kvCache.title': '暂无缓存服务',
   'noresult.kvCache.subTitle': '创建缓存服务，让多个模型实例复用 KV 缓存。',
-  'noresult.kvCache.nofound': '未找到匹配的缓存服务'
+  'noresult.kvCache.nofound': '未找到匹配的缓存服务',
+  'noresult.gateway.priorityClasses.nofound': '没有匹配的优先级档位。',
+  'noresult.gateway.priorityClasses.title': '暂无优先级档位',
+  'noresult.gateway.priorityClasses.subTitle':
+    '档位是请求优先级可以授予的形式。内置四档由服务端创建。'
 };

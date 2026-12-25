@@ -42,6 +42,18 @@ export default {
   'resources.table.total': '合計',
   'resources.table.used': '使用済み',
   'resources.table.allocated': '割り当て済み',
+  'resources.table.vramallocated': '割り当て済みVRAM',
+  'resources.table.allocatable': '割り当て可能',
+  'resources.table.systemReserved': 'システム予約',
+  'resources.gpu.allocation.view':
+    'GPU {index} の VRAM 割り当てを表示（{percent}% 割り当て済み）',
+  'resources.gpu.allocation.tips':
+    '割り当て済み VRAM は、スケジューラーがモデルインスタンス用に確保した VRAM です。実際の使用量とは異なる場合があります。',
+  'resources.gpu.allocation.empty':
+    'この GPU の VRAM を占有しているモデルインスタンスはありません',
+  'resources.gpu.allocation.hidden': '表示権限のないインスタンス',
+  'resources.gpu.allocation.failed':
+    'VRAM 割り当て情報の読み込みに失敗しました',
   'resources.table.wokers': 'Worker',
   'resources.worker.linuxormaxos': 'LinuxまたはMacOS',
   'resources.table.unified': '統合メモリ',
@@ -76,6 +88,10 @@ export default {
   'resources.filter.source': 'ソースでフィルタ',
   'resources.filter.status': 'ステータスで絞り込み',
   'resources.modelfiles.delete.tips': 'ディスクからファイルも削除します',
+  'resources.modelfiles.delete.disabled.tips':
+    'ローカルパスまたはカスタムローカルディレクトリのモデルファイルはディスクからの削除に対応していません。',
+  'resources.modelfiles.delete.mixed.tips':
+    'ローカルパスおよびカスタムローカルディレクトリのモデルファイルはレコードのみ削除され、ディスク上のファイルは削除されません。',
   'resources.modelfiles.copy.tips': 'フルパスをコピー',
   'resources.filter.path': 'パスでフィルタ',
   'resources.register.worker.step1':

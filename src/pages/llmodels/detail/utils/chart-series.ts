@@ -1,4 +1,9 @@
-import { CHART_SERIES_COLORS } from '../../../../config/chart-colors';
+import {
+  CHART_SERIES_COLORS,
+  LATENCY_STATISTIC_COLORS,
+  REQUEST_QUEUE_COLORS,
+  TOKEN_THROUGHPUT_COLORS
+} from '../../../../config/chart-colors';
 import type { MetricSeries } from '../config/types';
 import { INTERVAL_STATISTICS, seriesIdentity } from './metrics';
 
@@ -178,7 +183,8 @@ export const seriesAppearance = (
   measures: string[],
   dark: boolean,
   slots?: Map<string, number>,
-  neutralMeasures: string[] = []
+  neutralMeasures: string[] = [],
+  metricKey?: string
 ) => {
   const matchesMeasure = (name: string) =>
     item.name === name || item.name.startsWith(name + ' · ');
@@ -225,17 +231,44 @@ export const seriesAppearance = (
         : entity
           ? entitySlot
           : (role ?? 0);
+  const themeMode = dark ? 'dark' : 'light';
+  let semanticColor: string | undefined;
+  if (!neutral && !entity) {
+    if (
+      metricKey === 'tokens' &&
+      coloredMeasures.length === 3 &&
+      measure >= 0
+    ) {
+      const tokenRamp = TOKEN_THROUGHPUT_COLORS[themeMode];
+      semanticColor = [tokenRamp.input, tokenRamp.output, tokenRamp.total][
+        measure
+      ];
+    } else if (
+      metricKey === 'requests' &&
+      coloredMeasures.length === 2 &&
+      measure >= 0
+    ) {
+      const queueColors = REQUEST_QUEUE_COLORS[themeMode];
+      semanticColor = [queueColors.running, queueColors.waiting][measure];
+    } else if (histogram && !comparison) {
+      semanticColor =
+        LATENCY_STATISTIC_COLORS[themeMode][
+          item.statistic as keyof (typeof LATENCY_STATISTIC_COLORS)['light']
+        ];
+    }
+  }
   return {
     color: neutral
       ? dark
         ? '#9aa4b1'
         : '#8b939e'
-      : seriesColor(
+      : (semanticColor ??
+        seriesColor(
           colorSlot,
           dark,
           comparison,
           histogram && !comparison && !!entity
-        ),
+        )),
     pattern: 'solid' as const,
     symbol: symbols[symbol],
     symbolLabel: symbolLabels[symbol],

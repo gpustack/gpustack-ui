@@ -40,7 +40,10 @@ import { backendOptionsMap } from '../../constants/backend-parameters';
 import DataForm from '../../forms';
 import { useCheckCompatibility } from '../../hooks';
 import useFormInitialValues from '../../hooks/use-form-initial-values';
-import { generateGPUIds } from '../../utils';
+import {
+  deploymentSubmitState,
+  type EvaluationChangeOptions
+} from '../../utils/model-evaluation';
 import { enterRecipeGroup, leaveRecipeGroup } from '../recipe/apply-roles';
 import {
   loadGenericOptions,
@@ -60,6 +63,14 @@ import { resolveRuntimeChoice } from './runtime-choice';
 const EMPTY_SIZE_OPTIONS: Global.BaseOption<number>[] = [];
 const EMPTY_QUANTIZATION_OPTIONS: Global.BaseOption<string>[] = [];
 const EMPTY_FIELDS: string[] = [];
+const EMPTY_CHECKPOINT = {
+  huggingface_repo_id: undefined,
+  huggingface_filename: undefined,
+  model_scope_model_id: undefined,
+  model_scope_file_path: undefined,
+  ollama_library_model_name: undefined,
+  local_path: undefined
+};
 
 type AddModalProps = {
   title: string;
@@ -70,7 +81,7 @@ type AddModalProps = {
   width?: string | number;
   current?: CatalogItem;
   // A configuration of its recipe to start from instead of the best one.
-  preferredVariant?: string;
+  preferredVariant?: string | RecipeSelection;
   onOk: (values: FormData) => void | Promise<void>;
   onCancel: () => void;
 };
@@ -112,14 +123,15 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   } = props || {};
   const {
     setWarningStatus,
-    handleDoEvalute,
     cancelEvaluate,
+    invalidateEvaluation,
     clearCacheFormValues,
-    submitAnyway,
+    beginSubmission,
+    isSubmissionCurrent,
     handleOnValuesChange,
     warningStatus
   } = useCheckCompatibility();
-  const { getClusterList, getWorkerList, clusterList } = useFormInitialValues();
+  const { getClusterList, clusterList } = useFormInitialValues();
   const intl = useIntl();
   const form = useRef<any>({});
   const [isGGUF, setIsGGUF] = useState<boolean>(false);
@@ -141,7 +153,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   // The configurations the field offers on the cluster.
   const optionsRef = useRef<RecipeOptionItem[]>([]);
   // The configuration the drawer was opened with, until another is picked.
-  const preferredRef = useRef<string>();
+  const preferredRef = useRef(props.preferredVariant);
   // Only the newest pick may land: a slower one would configure a cluster the
   // user has already left, or a configuration since picked by hand.
   const pickRef = useRef(0);
@@ -173,10 +185,12 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     )?.default_backend_param || [];
 
   const handleSumit = () => {
-    if (submitloadingRef.current || !isClusterReady()) {
+    if (blocked || submitloadingRef.current || !isClusterReady()) {
       return;
     }
+    beginSubmission();
     submitloadingRef.current = true;
+    setLoading(true);
     form.current?.submit?.();
   };
 
@@ -188,48 +202,44 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       message.error(intl.formatMessage({ id: 'models.catalog.nogpus.tips' }));
       return;
     }
-    submitAnyway.current = true;
     handleSumit();
   };
 
   const onFinishFailed = () => {
     submitloadingRef.current = false;
+    setLoading(false);
   };
 
-  const generateSubmitData = (formData: FormData) => {
-    const gpuSelector = generateGPUIds(formData);
-    return getCatalogFormValues(form.current, {
-      ..._.omit(formData, ['scheduleType', 'manualGpuMode', 'pdMode']),
-      ...gpuSelector
-    });
-  };
-
-  const handleCheckCompatibility = async (formData: FormData) => {
-    if (noCompatibleGPUs()) {
-      return;
-    }
-    handleDoEvalute(formData);
-  };
-
-  const handleCheckFormData = () => {
-    const values = form.current?.getFieldsValue();
-    const allValues = generateSubmitData(values);
-    handleCheckCompatibility(allValues);
-  };
-
-  const onValuesChange = async (changedValues: any, allValues: any) => {
-    if (!isClusterReady() || noCompatibleGPUs()) {
-      return;
-    }
-    handleOnValuesChange?.({
+  const evaluateValues = (
+    changedValues: any,
+    allValues: any,
+    options?: EvaluationChangeOptions
+  ) =>
+    handleOnValuesChange({
       changedValues,
       allValues: getCatalogFormValues(form.current, allValues),
-      source: props.source
+      source: props.source,
+      options
     });
+
+  const handleCheckFormData = () => {
+    const values =
+      form.current?.getEvaluationValues?.() ?? form.current?.getFieldsValue();
+    evaluateValues({}, values);
+  };
+
+  const onValuesChange = (
+    changedValues: any,
+    allValues: any,
+    options?: EvaluationChangeOptions
+  ) => {
+    if (isClusterReady() && !noCompatibleGPUs()) {
+      evaluateValues(changedValues, allValues, options);
+    }
   };
 
   const handleBackendChange = (backend: string) => {
-    if (!isClusterReady()) return;
+    if (!isClusterReady() || noCompatibleGPUs()) return;
     const defaultBackendParameters = backendDefaults(backend);
 
     form.current?.setFieldsValue({
@@ -240,6 +250,26 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     });
 
     handleCheckFormData();
+  };
+
+  const clearSelection = () => {
+    // A selection from another cluster can leave unregistered fields in the form.
+    for (const key of appliedFields.current)
+      form.current?.setFieldValue(key, undefined);
+    appliedFields.current = [];
+    form.current?.applyCatalogSpec({
+      ...EMPTY_CHECKPOINT,
+      source: source || undefined,
+      backend: undefined,
+      backend_parameters: [],
+      env: {},
+      categories: current?.categories?.[0],
+      distributed_inference_across_workers: true
+    });
+    form.current?.applyRuntimeChoice(resolveRuntimeChoice());
+    setIsGGUF(false);
+    setSourceList([]);
+    setPDEvaluation(null);
   };
 
   /** Fill the form from a rendered configuration, its checkpoint included. */
@@ -271,12 +301,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     }
     appliedFields.current = Object.keys(fields);
     form.current?.applyCatalogSpec({
-      huggingface_repo_id: undefined,
-      huggingface_filename: undefined,
-      model_scope_model_id: undefined,
-      model_scope_file_path: undefined,
-      ollama_library_model_name: undefined,
-      local_path: undefined,
+      ...EMPTY_CHECKPOINT,
       ...rendered.model_source,
       ...fields,
       backend: rendered.backend,
@@ -383,20 +408,21 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       }
     };
     if (!recipeId) return fallback();
+    const fromBuilder = typeof preferredRef.current === 'object';
     try {
       const detail = await queryRecipe(recipeId, {
         clusterId,
-        skipErrorHandler: current?.id != null
+        skipErrorHandler: !fromBuilder && current?.id != null
       });
       if (!landing()) return;
-      if (detail.variants?.length === 0 && current?.id != null)
+      if (!fromBuilder && detail.variants?.length === 0 && current?.id != null)
         return fallback();
       recipeRef.current = detail;
-      const { picked, unfit, options } = await pickRecipeDefault(
-        recipeId,
-        detail,
-        { clusterId, preferred: preferredRef.current }
-      );
+      const { picked, unfit, options, missingSelection } =
+        await pickRecipeDefault(recipeId, detail, {
+          clusterId,
+          preferred: preferredRef.current
+        });
       if (!landing()) {
         return;
       }
@@ -404,6 +430,22 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       if (!picked) {
         await leaveRecipeGroup(form.current, landing);
         if (!landing()) return;
+        if (missingSelection) {
+          clearSelection();
+          // Wait for an explicit replacement, or let the user configure the
+          // checkpoint and runtime manually if the cluster offers none.
+          const manual = options.length === 0;
+          request.ready = manual;
+          setRecipeConfig({
+            loading: false,
+            options,
+            manual,
+            notices: [
+              intl.formatMessage({ id: 'models.recipe.manage.changed' })
+            ]
+          });
+          return;
+        }
         request.noCompatibleGPUs = true;
         request.ready = true;
         setRecipeConfig({ loading: false, unfit, options });
@@ -421,7 +463,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         picked.rendered,
         clusterId,
         picked.variant,
-        picked.fit
+        picked.fit,
+        picked.adjusted
       );
       if (!landing()) return;
       // The configurations for any model deploy the checkpoint applied.
@@ -439,11 +482,17 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       if (
         landing() &&
         !request.ready &&
+        !fromBuilder &&
         current?.id != null &&
         _.get(error, 'response.status') !== 409
       )
         return fallback();
       if (landing()) {
+        if (fromBuilder && !_.get(error, 'response.status')) {
+          message.error(
+            intl.formatMessage({ id: 'models.recipe.manage.loadFailed' })
+          );
+        }
         setRecipeConfig({ loading: false });
       }
     }
@@ -630,11 +679,13 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   const handleOk = async (values: FormData) => {
     const data = getCatalogFormValues(form.current, values);
     if (
+      blocked ||
+      !isSubmissionCurrent() ||
       !isClusterReady() ||
       data.cluster_id !== clusterRequestRef.current?.clusterId ||
       warnIfNoCompatibleGPUs()
     ) {
-      submitloadingRef.current = false;
+      onFinishFailed();
       return;
     }
     setLoading(true);
@@ -647,21 +698,18 @@ const AddModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleCancel = () => {
+    cancelEvaluate();
     cancelClusterRequest();
     onCancel?.();
   };
 
-  const showExtraButton =
-    (warningStatus.show &&
-      warningStatus.type !== 'success' &&
-      warningStatus.type !== 'transition') ||
-    (Boolean(pdEvaluation?.visible) &&
-      (pdEvaluation?.severity === 'warning' ||
-        pdEvaluation?.severity === 'error'));
+  const { blocked, showExtraButton, engineWarning } = deploymentSubmitState(
+    warningStatus,
+    pdEvaluation
+  );
 
   useEffect(() => {
     getClusterList();
-    getWorkerList();
   }, []);
 
   useEffect(() => {
@@ -681,6 +729,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
     return () => {
       cancelClusterRequest();
       cancelEvaluate();
+      clearCacheFormValues();
+      onFinishFailed();
       legacy.current = [];
       appliedFields.current = [];
       setIsGGUF(false);
@@ -741,29 +791,35 @@ const AddModal: React.FC<AddModalProps> = (props) => {
                 <DeploymentEvaluationPanel
                   pdEvaluation={pdEvaluation}
                   warningStatus={warningStatus}
-                  onCloseWarning={() => {
-                    setWarningStatus({
-                      show: false,
-                      message: ''
-                    });
-                  }}
+                  onCloseWarning={
+                    blocked || engineWarning
+                      ? undefined
+                      : () => {
+                          setWarningStatus({
+                            show: false,
+                            message: ''
+                          });
+                        }
+                  }
                 />
                 <ModalFooter
                   onCancel={handleCancel}
                   onOk={handleSumit}
                   loading={loading || clusterLoading}
-                  okBtnProps={{ disabled: !isClusterReady() }}
+                  okBtnProps={{ disabled: blocked || !isClusterReady() }}
                   showOkBtn={!showExtraButton}
                   extra={
                     showExtraButton && (
                       <Button
                         type="primary"
-                        loading={clusterLoading}
+                        loading={loading || clusterLoading}
                         disabled={!isClusterReady()}
                         onClick={handleSubmitAnyway}
                       >
                         {intl.formatMessage({
-                          id: 'models.form.submit.anyway'
+                          id: engineWarning
+                            ? 'models.form.deployAnyway'
+                            : 'models.form.submit.anyway'
                         })}
                       </Button>
                     )
@@ -779,17 +835,26 @@ const AddModal: React.FC<AddModalProps> = (props) => {
           >
             <>
               <DataForm
+                open={open}
                 fields={EMPTY_FIELDS}
                 source={source}
                 action={action}
+                onEvaluationDirty={() => {
+                  if (isClusterReady() && !noCompatibleGPUs()) {
+                    invalidateEvaluation();
+                  }
+                }}
                 onPDEvaluationChange={setPDEvaluation}
                 onOk={handleOk}
                 onFinishFailed={onFinishFailed}
                 ref={form}
                 isGGUF={isGGUF}
                 formKey={DeployFormKeyMap.CATALOG}
-                sourceDisable={true}
-                sourceList={sourceList}
+                sourceDisable={!recipeConfig.manual}
+                sourceList={recipeConfig.manual ? sourceOptions : sourceList}
+                onSourceChange={() =>
+                  form.current?.setFieldsValue(EMPTY_CHECKPOINT)
+                }
                 clusterList={clusterList}
                 onClusterChange={handleOnClusterChange}
                 onBackendChange={handleBackendChange}

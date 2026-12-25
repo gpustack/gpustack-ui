@@ -27,13 +27,17 @@ export default function ClusterScopeToolbar({
 
   const toolbar = (
     <Flex
-      gap="var(--ant-padding)"
       align="center"
       wrap
       justify="space-between"
+      style={{ gap: 'var(--ant-padding-xs) var(--ant-padding-sm)' }}
       className={classNames(styles.toolbar, embedded && styles.embeddedToolbar)}
     >
-      <Flex gap="var(--ant-padding)" align="center" wrap>
+      <Flex
+        align="center"
+        wrap
+        style={{ gap: 'var(--ant-padding-xs) var(--ant-padding-sm)' }}
+      >
         <TimeRangeControl
           variant="presets"
           scope={scope}

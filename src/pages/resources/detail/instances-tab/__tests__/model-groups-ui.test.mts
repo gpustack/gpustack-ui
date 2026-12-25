@@ -19,7 +19,7 @@ mock.module(new URL('../instance-placement-cell.tsx', import.meta.url).href, {
     createElement('span', { 'data-placement': instance.id })
 });
 mock.module('@ant-design/icons', {
-  namedExports: { RightOutlined: () => null }
+  namedExports: { RightOutlined: () => null, SearchOutlined: () => null }
 });
 mock.module('@umijs/max', {
   namedExports: {
@@ -82,13 +82,20 @@ mock.module('@gpustack/core-ui', {
 });
 mock.module('antd', {
   namedExports: {
+    ConfigProvider: wrap,
     Flex: wrap,
-    Input: {
-      Search: (props: any) => {
+    Input: Object.assign(
+      (props: any) => {
         searchProps = props;
         return createElement('input');
+      },
+      {
+        Search: (props: any) => {
+          searchProps = props;
+          return createElement('input');
+        }
       }
-    },
+    ),
     Typography: {
       Text: wrap,
       Link: ({ href, onClick, children }: any) =>

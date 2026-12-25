@@ -119,7 +119,17 @@ mock.module(
 );
 mock.module(
   new URL('../../components/scope-toolbar.tsx', import.meta.url).href,
-  { defaultExport: ({ extra }: any) => extra || null }
+  {
+    defaultExport: ({ extra, showViewControl }: any) =>
+      createElement(
+        'div',
+        null,
+        showViewControl
+          ? createElement('div', { 'aria-label': 'modelMonitoring.viewMode' })
+          : null,
+        extra
+      )
+  }
 );
 mock.module(
   new URL('../../components/pd-role-overview.tsx', import.meta.url).href,

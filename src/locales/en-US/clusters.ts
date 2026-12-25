@@ -3,7 +3,7 @@ export default {
   'clusters.table.provider': 'Provider',
   'clusters.table.deployments': 'Deployments',
   'clusters.button.add': 'Add Cluster',
-  'clusters.button.addCredential': 'Add Cloud Credential',
+  'clusters.button.addCredential': 'Add Credential',
   'clusters.button.editCredential': 'Edit Cloud Credential',
   'clusters.filterBy.cluster': 'Filter by cluster',
   'clusters.add.cluster': 'Add {cluster} Cluster',
@@ -13,6 +13,7 @@ export default {
   'clusters.button.addNodePool': 'Add Worker Pool',
   'clusters.button.add.credential': 'Add {provider} Credential',
   'clusters.credential.title': 'Cloud Credential',
+  'clusters.credential.filter.allProviders': 'All providers',
   'clusters.credential.signinToCreate':
     'No {name} yet? <a href="{link}" target="_blank">Sign in or sign up</a> to create one.',
   'clusters.credential.token': 'Access Token',
@@ -172,6 +173,10 @@ export default {
     'If the <span class="bold-text">/usr/local/PPU_SDK</span> directory does not exist, please create a symbolic link pointing to the T-Head PPU SDK installed path: <span class="bold-text">ln -s /path/to/PPU_SDK /usr/local/PPU_SDK</span>.',
   'clusters.addworker.theadNotes-02':
     'T-Head PPU uses the Container Device Interface (CDI) for device injection and requires the <span class="bold-text">/var/run/cdi</span> directory to be available for CDI generation.',
+  'clusters.addworker.intelNotes':
+    'Intel GPU uses Docker Container Device Interface (CDI) for device injection. Ensure CDI is enabled in Docker and the <span class="bold-text">/var/run/cdi</span> directory is available for CDI generation. Because CDI policy is worker-scoped, on mixed-vendor hosts (for example Intel + NVIDIA) ensure CDI specs are also generated for the other vendor (such as via <span class="bold-text">nvidia-ctk</span>).',
+  'clusters.addworker.denglinNotes':
+    'Denglin GPU requires the <span class="bold-text">dlrt</span> container runtime. Register it with Docker before adding the worker; DLRT injects DLML and device nodes into the worker container.',
   'clusters.addworker.nvidiaNotes':
     'The built-in inference backends in GPUStack require <span class="bold-text">CUDA 12.8+</span>. Please ensure your NVIDIA driver version is <span class="bold-text">570</span> or newer.',
   'clusters.volume.title': 'Volume Mounts',

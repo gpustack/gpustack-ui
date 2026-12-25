@@ -111,6 +111,20 @@ mock.module(new URL('../roles/router-scheduling.tsx', import.meta.url).href, {
 mock.module(new URL('../roles/system-managed.tsx', import.meta.url).href, {
   defaultExport: groupsView
 });
+mock.module(new URL('../volume-mounts-list.tsx', import.meta.url).href, {
+  defaultExport: {
+    __esModule: true,
+    default: empty,
+    RoleVolumeMountsMode: ({ index }: any) =>
+      createElement('div', {
+        'data-testid': `router-volume-mounts-mode-${index}`
+      }),
+    RoleVolumeMounts: ({ index }: any) =>
+      createElement('div', {
+        'data-testid': `router-volume-mounts-${index}`
+      })
+  }
+});
 const dom = new JSDOM('<div id="root"></div>');
 for (const key of [
   'window',
@@ -763,6 +777,270 @@ test('legacy SGLang Router backend displays as disabled legacy option instead of
     assert.equal(
       [...typeSelect.options].some((opt) => opt.value === 'SGLang Router'),
       false
+    );
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('custom router exposes volume mounts and switching to MindIE-Motor clears overrides', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const ref = createRef<FormInstance>();
+  const Harness = () => {
+    const [form] = Form.useForm();
+    (ref as any).current = form;
+    return createElement(
+      Form,
+      {
+        form,
+        initialValues: {
+          disaggregation: { mode: 'custom', topology: 'pd' },
+          roles: [
+            {
+              name: 'router',
+              replicas: 1,
+              backend: 'Custom',
+              image_name: 'my-org/router:v1',
+              run_command: 'router --port {{port}}',
+              volume_mounts_override: true,
+              volume_mounts: [
+                {
+                  type: 'host_path',
+                  host_path: '/mnt/cfg',
+                  mount_path: '/cfg',
+                  read_only: true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      createElement(RouterForm, { index: 0, modeName: 'custom' })
+    );
+  };
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.ok(
+      container.querySelector('[data-testid="router-volume-mounts-0"]')
+    );
+
+    const typeSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="models.form.roles.router.type"]'
+    )!;
+    await act(async () => {
+      typeSelect.value = 'MindIE-Motor';
+      typeSelect.dispatchEvent(
+        new dom.window.Event('change', { bubbles: true })
+      );
+    });
+    assert.equal(
+      container.querySelector('[data-testid="router-volume-mounts-0"]'),
+      null
+    );
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
+      false
+    );
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts']),
+      null
+    );
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('editing PD router preserves saved volume_mounts ([] and non-empty) across async plan resolution', async () => {
+  for (const savedMounts of [
+    [
+      {
+        type: 'host_path',
+        host_path: '/mnt/cfg',
+        mount_path: '/cfg',
+        read_only: true
+      }
+    ],
+    []
+  ]) {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const ref = createRef<FormInstance>();
+    const Harness = ({ resolved }: { resolved?: any }) => {
+      const [form] = Form.useForm();
+      (ref as any).current = form;
+      return createElement(
+        Form,
+        {
+          form,
+          initialValues: {
+            disaggregation: { mode: 'sglang-mooncake', topology: 'pd' },
+            roles: [
+              {
+                name: 'router',
+                replicas: 1,
+                backend: 'sgl-router',
+                volume_mounts_override: true,
+                volume_mounts: savedMounts
+              }
+            ]
+          }
+        },
+        createElement(RouterForm, {
+          index: 0,
+          modeName: 'sglang-mooncake',
+          resolved
+        })
+      );
+    };
+    try {
+      // Initial render before async preview resolves must NOT wipe saved mounts.
+      await act(async () =>
+        root.render(createElement(Harness, { resolved: undefined }))
+      );
+      assert.equal(
+        ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
+        true
+      );
+      assert.deepEqual(
+        ref.current!.getFieldValue(['roles', 0, 'volume_mounts']),
+        savedMounts
+      );
+
+      // Once preview resolves as engine-sourced, mounts stay intact and visible.
+      await act(async () =>
+        root.render(
+          createElement(Harness, {
+            resolved: { backend: 'sgl-router', image_source: 'engine' }
+          })
+        )
+      );
+      assert.ok(
+        container.querySelector('[data-testid="router-volume-mounts-0"]')
+      );
+      assert.equal(
+        ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
+        true
+      );
+      assert.deepEqual(
+        ref.current!.getFieldValue(['roles', 0, 'volume_mounts']),
+        savedMounts
+      );
+
+      // Once preview confirms role_catalog isolation, mounts are cleared and hidden.
+      await act(async () =>
+        root.render(
+          createElement(Harness, {
+            resolved: { backend: 'sgl-router', image_source: 'role_catalog' }
+          })
+        )
+      );
+      assert.equal(
+        container.querySelector('[data-testid="router-volume-mounts-0"]'),
+        null
+      );
+      assert.equal(
+        ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
+        false
+      );
+      assert.equal(
+        ref.current!.getFieldValue(['roles', 0, 'volume_mounts']),
+        null
+      );
+    } finally {
+      await act(async () => root.unmount());
+    }
+  }
+});
+
+test('switching router image mode to auto or switching router type clears volume_mounts immediately', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const ref = createRef<FormInstance>();
+  const Harness = () => {
+    const [form] = Form.useForm();
+    (ref as any).current = form;
+    return createElement(
+      Form,
+      {
+        form,
+        initialValues: {
+          disaggregation: { mode: 'sglang-mooncake', topology: 'pd' },
+          roles: [
+            {
+              name: 'router',
+              replicas: 1,
+              backend: 'SGLang Model Gateway',
+              image_name: 'my-org/gw:v1',
+              overrides: { backend: true },
+              volume_mounts_override: true,
+              volume_mounts: [
+                {
+                  type: 'host_path',
+                  host_path: '/mnt/cfg',
+                  mount_path: '/cfg',
+                  read_only: true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      createElement(RouterForm, {
+        index: 0,
+        modeName: 'sglang-mooncake',
+        routerFamilies: ['sgl-router', 'SGLang Model Gateway']
+      })
+    );
+  };
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.ok(
+      container.querySelector('[data-testid="router-volume-mounts-0"]')
+    );
+
+    // Switch back from custom image to auto without waiting for preview resolution.
+    const autoRadio = [
+      ...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+    ].find((input) =>
+      input
+        .closest('label')
+        ?.textContent?.includes('models.form.roles.router.imageAuto')
+    )!;
+    assert.ok(autoRadio);
+    await act(async () => {
+      autoRadio.click();
+    });
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
+      false
+    );
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts']),
+      null
+    );
+
+    // Re-seed mounts and switch router type -> also clears mounts immediately.
+    await act(async () => {
+      ref.current!.setFieldValue(['roles', 0, 'volume_mounts_override'], true);
+      ref.current!.setFieldValue(['roles', 0, 'volume_mounts'], []);
+    });
+    const typeSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="models.form.roles.router.type"]'
+    )!;
+    await act(async () => {
+      typeSelect.value = 'sgl-router';
+      typeSelect.dispatchEvent(
+        new dom.window.Event('change', { bubbles: true })
+      );
+    });
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts_override']),
+      false
+    );
+    assert.equal(
+      ref.current!.getFieldValue(['roles', 0, 'volume_mounts']),
+      null
     );
   } finally {
     await act(async () => root.unmount());

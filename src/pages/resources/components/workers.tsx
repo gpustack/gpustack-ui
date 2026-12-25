@@ -264,7 +264,10 @@ const Workers: React.FC<WorkersProps> = ({ clusterId, source }) => {
   });
 
   const handleOnAddWorker = () => {
-    const targetCluster = checkDefaultCluster(clusterData.list);
+    const targetCluster =
+      (clusterId
+        ? clusterData.list.find((item) => item.value === clusterId)
+        : undefined) || checkDefaultCluster(clusterData.list);
     if (targetCluster) {
       handleAddWorker(targetCluster as ClusterListItem, true);
     } else {

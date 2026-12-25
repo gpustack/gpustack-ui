@@ -1,4 +1,5 @@
 import { HeaderLeft, usePageContentStyle } from '@/pages/_components/page-box';
+import { queryWorker } from '@/pages/resources/apis';
 import { IconFont } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
@@ -10,6 +11,7 @@ import {
 } from './config/deploments-context';
 import ModelView from './deployments';
 import useFormInitialValues from './hooks/use-form-initial-values';
+import { createWorkerLookup } from './hooks/use-instance-workers';
 import InstanceView from './instance-view';
 import { subscribeModelChanges } from './model-changes';
 
@@ -20,13 +22,9 @@ const TabsValueMap = {
 
 const LLModels: React.FC = () => {
   const intl = useIntl();
-  const {
-    generateFormValues,
-    clusterList,
-    getClusterList,
-    getWorkerList,
-    workerList
-  } = useFormInitialValues();
+  const { generateFormValues, clusterList, getClusterList } =
+    useFormInitialValues();
+  const [lookupWorker] = useState(() => createWorkerLookup(queryWorker));
   const [activeKey, setActiveKey] = useState(TabsValueMap.ModelView);
   const modelViewRef = useRef<any>(null);
   const instanceViewRef = useRef<any>(null);
@@ -37,20 +35,17 @@ const LLModels: React.FC = () => {
   const refreshDeploymentResources = useMemoizedFn(() => {
     if (resourcesRequest.current) return resourcesRequest.current;
     setDeploymentResourcesStatus('loading');
-    const request = Promise.allSettled([
-      getClusterList({ reportFailure: true }),
-      getWorkerList({ reportFailure: true })
-    ]).then((results) => {
-      const failed = results.filter((result) => result.status === 'rejected');
-      setDeploymentResourcesStatus(
-        failed.some(({ reason }) => reason?.response?.status === 403)
-          ? 'forbidden'
-          : failed.length
-            ? 'failed'
-            : 'ready'
-      );
-      resourcesRequest.current = undefined;
-    });
+    const request = getClusterList({ reportFailure: true })
+      .then(
+        () => setDeploymentResourcesStatus('ready'),
+        (error) =>
+          setDeploymentResourcesStatus(
+            error?.response?.status === 403 ? 'forbidden' : 'failed'
+          )
+      )
+      .finally(() => {
+        resourcesRequest.current = undefined;
+      });
     resourcesRequest.current = request;
     return request;
   });
@@ -158,7 +153,7 @@ const LLModels: React.FC = () => {
         value={{
           generateFormValues,
           clusterList,
-          workerList,
+          lookupWorker,
           deploymentResourcesStatus,
           refreshDeploymentResources
         }}

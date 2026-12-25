@@ -485,7 +485,7 @@ export default {
   'benchmark.detail.instanceName': '实例名称',
   'benchmark.detail.members.title': '成员',
   'benchmark.detail.members.role': '角色',
-  'benchmark.detail.members.injected': '注入参数',
+  'benchmark.detail.members.autoInjected': '自动注入',
   'benchmark.detail.members.endpoint': '入口',
   'benchmark.detail.configure': '测试配置',
   'benchmark.detail.config.deployment': '部署',

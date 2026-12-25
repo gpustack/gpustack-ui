@@ -1,4 +1,5 @@
 export default {
+  'models.filter.workersLoadFailed': 'Worker 加载失败。',
   'models.table.loadFailed': '无法加载部署列表。',
   'models.table.resourcesLoadFailed': '无法加载部分集群或 Worker 信息。',
   'models.table.resourcesForbidden': '你无权查看部分集群或 Worker 信息。',
@@ -501,6 +502,8 @@ export default {
     '更换推理后端会重置后端参数、自定义镜像和运行命令。环境变量将被清空或替换为新后端的默认值。',
   'models.form.backend': '后端',
   'models.form.backend_parameters': '后端参数',
+  'models.form.backend_parameters.priorityScheduling.tips':
+    '在引擎中开启优先级调度。开启「启用请求优先级」后，GPUStack 会自行让引擎以优先级调度启动；这里写了调度策略，则以这里的为准。',
   'models.instance.params.configured': '用户配置',
   'models.instance.params.autoInjected': '自动注入参数',
   'models.search.gguf.tips':
@@ -585,6 +588,14 @@ export default {
     '粘贴多行文本，每行包含一个键值对，键和值之间用 = 号分隔，不同的键值对之间用换行符分隔。',
   'models.form.files': '个文件',
   'models.table.status': '状态',
+  'models.form.validationPolicyUnavailable': '无法加载引擎兼容性检查策略。',
+  'models.form.skipEngineValidation': '跳过引擎兼容性检查',
+  'models.form.skipEngineValidation.tips':
+    '命中的引擎兼容性规则将显示为警告。资源和平台限制仍然生效，引擎可能无法启动。',
+  'models.form.roles.inheritModel': '继承模型设置',
+  'models.engineValidation.warning': '引擎兼容性警告',
+  'models.form.deployAnyway': '仍然部署',
+  'models.form.evaluationBlocked': '无法部署此配置，请检查模型参数和可用资源。',
   'models.form.submit.anyway': '仍然提交',
   'models.form.evaluating': '评估模型兼容性中...',
   'models.form.incompatible': '检测到不兼容',
@@ -593,6 +604,9 @@ export default {
     '当推理服务自身实现了 Anthropic Messages API（如较新版本的 vLLM）时开启，/v1/messages 请求将被原样转发。保持关闭时 /v1/messages 仍然可用，但会先转换为 /v1/chat/completions。',
   'models.form.restart.onerror': '错误时重启',
   'models.form.restart.onerror.tips': '当发生错误时，将自动尝试恢复。',
+  'models.form.requestPriorityMode': '启用请求优先级',
+  'models.form.requestPriorityMode.tips':
+    '为部署的每个 vLLM / SGLang 引擎开启优先级调度，并由网关按调用方的优先级档位调度请求。在运行中的部署上修改会重启其实例。需要 vLLM 0.9.2+ 或 SGLang 0.5.3+；更早版本的引擎不会开启优先级调度，请求也不带优先级。',
   'models.form.check.params': '正在校验配置...',
   'models.form.check.pdResourceEstimate': '资源估算',
   'models.form.check.passed': '兼容性检查通过',
@@ -679,14 +693,14 @@ export default {
   'models.mymodels.status.degrade': '未就绪',
   'models.mymodels.status.active': '可用',
   'models.form.kvCache.tips':
-    '扩展 KV 缓存和推测解码仅在内置后端（vLLM / SGLang）可用，请切换后端以启用。',
-  'models.form.kvCache.tips2': '仅在使用内置推理后端（vLLM 或 SGLang）时支持。',
+    '扩展 KV 缓存和推测解码需要 vLLM 或 SGLang 引擎。请选择兼容的后端。',
+  'models.form.kvCache.tips2': '需要 vLLM 或 SGLang 引擎。',
   'models.form.kvCache.backend': '缓存后端',
   'models.form.kvCache.local': '进程内缓存',
   'models.form.kvCache.service.tips':
     '仅列出与部署位于同一集群且与所选后端兼容的缓存服务。',
-  'models.form.kvCache.shared.builtinBackends':
-    '缓存服务仅支持内置 vLLM 与 SGLang 后端。',
+  'models.form.kvCache.shared.compatibleBackends':
+    '缓存服务需要 vLLM 或 SGLang 引擎。',
   'models.kvCache.degraded.tips': '该实例的共享缓存未生效',
   'models.kvCache.endpointDead.tips':
     '该实例启动时接入的共享缓存当前不可用，重启实例以恢复',
@@ -828,6 +842,15 @@ export default {
   'models.instance.startHistory': '运行记录',
   'models.instance.startHistory.tips':
     '显示上一次因错误自动重启之前的那次运行的日志。',
+  'models.instance.logs.waiting': '正在等待日志生成…',
+  'models.instance.logs.waitTimeout': '等待日志超时，请重试。',
+  'models.instance.logs.workerUnreachable': '无法连接到 Worker。',
+  'models.instance.logs.workerTimeout': '请求 Worker 超时。',
+  'models.instance.logs.historyUnavailable': '所选历史轮次的日志已不可用。',
+  'models.instance.logs.historyChanged':
+    '实例已重启，当前 Worker 无法继续读取原先选定的历史日志。',
+  'models.instance.logs.emptySnapshot': '此次运行没有日志输出。',
+  'models.instance.logs.requestFailed': '无法读取实例日志。',
   'models.instance.logs.downloading': '正在下载… {size}',
   'models.instance.logs.downloadingPercent': '正在下载… {percent}%',
   'models.form.lora.label': 'LoRA 适配器',
@@ -1086,5 +1109,38 @@ export default {
     '补建成员后，GPUStack 会重建 Router；期间服务可能短暂不可用，正在处理的请求可能中断。',
   'models.pd.instance.delete.manual':
     'GPUStack 会补建成员。请同步更新你维护的 Router 的成员地址和 bootstrap 信息，必要时重启 Router。',
-  'models.pd.membership.updating': '正在加载 Router 成员'
+  'models.pd.membership.updating': '正在加载 Router 成员',
+  'models.form.volumeMounts': '卷挂载',
+  'models.form.volumeMounts.tips.k8s':
+    'Kubernetes PVC 挂载需引用工作负载命名空间下已存在的 PVC。',
+  'models.form.volumeMounts.add': '添加卷挂载',
+  'models.form.volumeMounts.type': '挂载类型',
+  'models.form.volumeMounts.type.hostPath': '宿主机路径',
+  'models.form.volumeMounts.type.pvc': 'Kubernetes PVC',
+  'models.form.volumeMounts.hostPath': '宿主机路径',
+  'models.form.volumeMounts.hostPath.rootNotAllowed':
+    '不能将根目录 / 作为宿主机挂载路径',
+  'models.form.volumeMounts.claimName': 'PVC 名称',
+  'models.form.volumeMounts.claimName.invalid':
+    'PVC 名称必须符合 DNS-1123 规范',
+  'models.form.volumeMounts.subPath': '子路径',
+  'models.form.volumeMounts.subPath.invalid':
+    '子路径必须为相对路径且不能包含 ..',
+  'models.form.volumeMounts.mountPath': '容器挂载路径',
+  'models.form.volumeMounts.mountPath.duplicate': '容器挂载路径不能重复',
+  'models.form.volumeMounts.mountPath.reserved':
+    '容器挂载路径与系统保留目录冲突',
+  'models.form.volumeMounts.path.absolute': '路径必须是以 / 开头的绝对路径',
+  'models.form.volumeMounts.path.traversal': '路径不能包含上级目录引用（..）',
+  'models.form.volumeMounts.pvc.k8sOnly': '仅 Kubernetes 集群支持挂载 PVC',
+  'models.form.volumeMounts.readOnly': '只读挂载',
+  'models.form.volumeMounts.role.tips':
+    '默认继承部署级卷挂载，也可为该角色单独覆盖挂载列表。',
+  'models.form.volumeMounts.role.inherit': '继承',
+  'models.form.volumeMounts.role.override': '覆盖',
+  'models.form.volumeMounts.role.overrideEmpty': '已覆盖为空',
+  'models.form.volumeMounts.role.inheritingCount':
+    '当前继承部署级的 {count} 项卷挂载。',
+  'models.form.volumeMounts.role.inheritingNone':
+    '当前继承部署级卷挂载（暂未配置）。'
 };

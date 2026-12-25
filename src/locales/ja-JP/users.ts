@@ -49,5 +49,17 @@ export default {
   'users.login.getInitialPassword':
     'GPUStack Server で次のコマンドを実行し、管理者の初期パスワードを取得してください。',
   'users.login.dockerContainerHint':
-    'クイックスタートの場合は gpustack-server を gpustack に置き換えてください。別の名前を指定した場合は、docker ps でサーバーのコンテナ名または ID を確認してください。'
+    'クイックスタートの場合は gpustack-server を gpustack に置き換えてください。別の名前を指定した場合は、docker ps でサーバーのコンテナ名または ID を確認してください。',
+  'requestPriority.policy.decrease_only': '引き下げのみ',
+  'requestPriority.policy.ceiling': '上限内で選択',
+  'requestPriority.policy.fixed': '固定',
+  'users.table.requestPriority': '優先度クラス',
+  'users.table.requestPriority.tips':
+    'ユーザーのリクエストがどのクラスでスケジュールされるか、およびそのユーザーの API キーがどの範囲で自分で選べるかを示すポリシーです。',
+  'users.form.requestPriority': '優先度クラス',
+  'users.form.requestPriority.description':
+    'ユーザーのリクエストがこのクラスでスケジュールされます。値が大きいほど緊急です。新規ユーザーには既定のクラスが与えられます。',
+  'users.form.requestPriorityPolicy': 'API キーのポリシー',
+  'users.form.requestPriorityPolicy.description':
+    '引き下げのみ：キーはユーザーのクラスから始まり、引き下げられます。上限内で選択：キーは baseline から始まり、ユーザーのクラスまで引き上げられます。固定：キーは常にユーザーのクラスで実行されます。'
 };

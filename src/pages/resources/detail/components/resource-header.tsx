@@ -1,3 +1,4 @@
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import { HelpTooltip } from '@/pages/_components/monitoring';
 import { displayMetricValue } from '@/pages/llmodels/detail/utils/metrics';
 import { gpuDeviceLabel } from '@/pages/llmodels/detail/utils/resources';
@@ -66,7 +67,13 @@ const ResourceHeader = () => {
           {
             key: 'uuid',
             label: t('gpuUuid'),
-            children: raw?.uuid || '—'
+            children: raw?.uuid ? (
+              <span style={{ fontFamily: 'var(--ant-font-family-code)' }}>
+                {raw.uuid}
+              </span>
+            ) : (
+              '—'
+            )
           }
         ],
         [
@@ -135,7 +142,9 @@ const ResourceHeader = () => {
             <Flex gap={8} align="center" wrap className={styles.meta}>
               <span>{data.cluster_name || '—'}</span>
               <span>·</span>
-              <span>{worker.ip || worker.advertise_address || '—'}</span>
+              <span style={{ fontFamily: 'var(--ant-font-family-code)' }}>
+                {worker.ip || worker.advertise_address || '—'}
+              </span>
               <span>·</span>
               <span>
                 {t('gpuCount', {
@@ -153,27 +162,29 @@ const ResourceHeader = () => {
             </Flex>
           )}
         </Flex>
-        <Flex gap={8} className={styles.actions}>
-          {target.kind === 'worker' ? (
-            <>
-              {data.can_edit && !!worker.ssh_key_id && (
-                <Button onClick={() => setSSH(true)}>{t('ssh')}</Button>
-              )}
-              {data.can_edit && (
-                <Button onClick={() => setEditing(true)}>{t('edit')}</Button>
-              )}
-            </>
-          ) : (
-            <Button
-              href={resourceHref(
-                { kind: 'worker', id: String(worker.id) },
-                scope
-              )}
-            >
-              {t('viewWorker')}
-            </Button>
-          )}
-        </Flex>
+        <ToolbarConfigProvider>
+          <Flex gap={12} wrap className={styles.actions}>
+            {target.kind === 'worker' ? (
+              <>
+                {data.can_edit && !!worker.ssh_key_id && (
+                  <Button onClick={() => setSSH(true)}>{t('ssh')}</Button>
+                )}
+                {data.can_edit && (
+                  <Button onClick={() => setEditing(true)}>{t('edit')}</Button>
+                )}
+              </>
+            ) : (
+              <Button
+                href={resourceHref(
+                  { kind: 'worker', id: String(worker.id) },
+                  scope
+                )}
+              >
+                {t('viewWorker')}
+              </Button>
+            )}
+          </Flex>
+        </ToolbarConfigProvider>
       </Flex>
       {device && (
         <Row gutter={[16, 16]}>

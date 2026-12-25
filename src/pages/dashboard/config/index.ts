@@ -21,28 +21,28 @@ export const overviewConfigs = [
   {
     key: 'cluster_count',
     label: 'dashboard.clusters',
-    backgroundColor: 'var(--color-white-1)'
+    backgroundColor: 'var(--ant-color-bg-container)'
   },
   {
     key: 'worker_count',
     label: 'dashboard.workers',
-    backgroundColor: 'var(--color-white-1)'
+    backgroundColor: 'var(--ant-color-bg-container)'
   },
   {
     key: 'gpu_count',
     label: 'dashboard.totalgpus',
-    backgroundColor: 'var(--color-white-1)'
+    backgroundColor: 'var(--ant-color-bg-container)'
   },
 
   {
     key: 'model_count',
     label: 'dashboard.deployments',
-    backgroundColor: 'var(--color-white-1)'
+    backgroundColor: 'var(--ant-color-bg-container)'
   },
   {
     key: 'model_instance_count',
     label: 'models.form.replicas',
-    backgroundColor: 'var(--color-white-1)'
+    backgroundColor: 'var(--ant-color-bg-container)'
   }
 ];
 

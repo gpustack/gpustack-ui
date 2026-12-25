@@ -145,6 +145,77 @@ test('merges PD success and resource warning into one card tinted by the highest
   }
 });
 
+test('blocking PD evaluations cannot be dismissed alone or with a resource notice', () => {
+  for (const state of [
+    { checking: true },
+    { savedRevisionConflict: true, resolution: compatibleResolution },
+    { resolution: { ...compatibleResolution, can_commit: false } }
+  ]) {
+    for (const warningStatus of [
+      undefined,
+      { show: true, message: 'Editing this model will restart it.' }
+    ]) {
+      const html = renderToStaticMarkup(
+        createElement(DeploymentEvaluationPanel, {
+          pdEvaluation: {
+            visible: true,
+            severity: 'warning',
+            ...state,
+            onDismiss: () => {}
+          },
+          warningStatus,
+          onCloseWarning: () => {}
+        })
+      );
+      assert.match(html, /deployment-evaluation-panel/);
+      assert.doesNotMatch(html, /common\.button\.close/);
+    }
+  }
+});
+
+test('a failed resource evaluation can be retried independently of PD', async () => {
+  const onRetry = mock.fn();
+  const onRetryPD = mock.fn();
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  try {
+    await act(async () =>
+      root.render(
+        createElement(DeploymentEvaluationPanel, {
+          pdEvaluation: {
+            visible: true,
+            severity: 'warning',
+            failed: true,
+            onRetry: onRetryPD,
+            onDismiss: () => {}
+          },
+          warningStatus: {
+            show: true,
+            type: 'danger',
+            message: 'Evaluation failed',
+            onRetry
+          },
+          onCloseWarning: () => {}
+        })
+      )
+    );
+    const retry = dom.window.document.querySelector<HTMLButtonElement>(
+      '[data-section="resource"] button'
+    );
+    assert.equal(retry?.textContent, 'common.button.retry');
+    await act(async () => retry!.click());
+    assert.equal(onRetry.mock.callCount(), 1);
+    assert.equal(onRetryPD.mock.callCount(), 0);
+    assert.equal(
+      dom.window.document.querySelector(
+        'button[aria-label="common.button.close"]'
+      ),
+      null
+    );
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 test('keeps the success tint with or without resource estimates and supports inline loading and retry', async () => {
   const onRetry = mock.fn();
   const root = createRoot(dom.window.document.getElementById('root')!);
@@ -240,6 +311,7 @@ test('single resource section renders safe http/https links with target="_blank"
       warningStatus: {
         show: true,
         type: 'danger',
+        isHtml: true,
         message:
           'Check <a href="https://example.com/docs?a=1">docs</a> and <A href="http://example.org/guide" target="_self">guide</A>.'
       },
@@ -264,7 +336,7 @@ test('single resource section renders safe http/https links with target="_blank"
   assert.equal(links[1].textContent, 'guide');
   assert.equal(
     panel.querySelectorAll('button[aria-label="common.button.close"]').length,
-    1
+    0
   );
   window.close();
 });
@@ -293,9 +365,8 @@ test('renders plain messages without links and neutralizes XSS payloads as plain
   assert.equal(panel.querySelectorAll('img').length, 0);
   assert.equal(panel.querySelectorAll('script').length, 0);
   const links = [...panel.querySelectorAll('a')];
-  assert.equal(links.length, 1);
-  assert.equal(links[0].getAttribute('href'), 'https://example.com');
-  assert.equal(links[0].getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(links.length, 0);
+  assert.ok(panel.textContent?.includes(payloads[3]));
   assert.match(panel.textContent || '', /Plain text resource warning/);
   assert.match(
     panel.textContent || '',

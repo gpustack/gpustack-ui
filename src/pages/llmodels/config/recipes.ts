@@ -1,5 +1,5 @@
-import { mergeBackendParameters } from './backend-arguments';
-import type { CatalogItem } from './types';
+import { argumentGroups, mergeBackendParameters } from './backend-arguments';
+import type { CatalogItem, DisaggregationSpec, RoleSpec } from './types';
 
 /**
  * Deployment recipes: per-model launch configurations. A recipe is one model;
@@ -64,6 +64,8 @@ export interface RecipeFeature {
 }
 
 export interface RecipeOrigin {
+  community?: boolean;
+  contributor?: string | null;
   custom_recipe_id?: number | null;
   owner_principal_id?: number | null;
   revision?: number | null;
@@ -75,27 +77,33 @@ export interface RecipeOrigin {
   variant?: string | null;
 }
 
-// One side of a disaggregated variant: what it runs beside the variant's own
-// parameters and env, which both sides run.
-export interface RecipeRole {
-  replicas?: number;
-  // prefill or decode; or router, which takes no cards and runs its own
-  // parameters alone.
+export interface RecipeRole extends Pick<
+  RoleSpec,
+  | 'backend'
+  | 'backend_version'
+  | 'resources'
+  | 'default_suppressions'
+  | 'extended_kv_cache'
+> {
   name: string;
+  replicas?: number;
   gpu_count?: number;
   worker_count?: number;
   backend_parameters: string[];
   env: Record<string, string>;
 }
 
-export interface RecipeDisaggregation {
-  // The GPUStack PD mode, e.g. vllm-nixl.
-  mode: string;
+export interface RecipeDisaggregation extends DisaggregationSpec {
   roles: RecipeRole[];
 }
 
-// The role of the router GPUStack runs for a PD mode.
 export const ROUTER_ROLE = 'router';
+export const CONDUCTOR_ROLE = 'kv-conductor';
+
+export const encoderParameters = (params: string[]) =>
+  argumentGroups(params)
+    .filter(([flag]) => !/^--speculative[-_]/.test(flag.trimStart()))
+    .flat();
 
 export interface RecipeVariant {
   name: string;
@@ -281,10 +289,14 @@ export const RecipeFitRank: Record<RecipeFit, number> = {
   incompatible: 2
 };
 
-export const RecipeSourceLabels: Record<string, string> = {
+const RecipeSourceLabels: Record<string, string> = {
+  gpustack: 'GPUStack',
+  vllm: 'vLLM Recipes',
+  sglang: 'SGLang Cookbook',
   'vllm-recipes': 'vLLM Recipes',
   'vllm-omni': 'vLLM-Omni Recipes',
-  'sgl-cookbook': 'SGLang Cookbook'
+  'sgl-cookbook': 'SGLang Cookbook',
+  'gpustack-recipes': 'GPUStack'
 };
 
 // The recipe of configurations for any model, as it is addressed and named.
@@ -307,7 +319,44 @@ export interface RecipeVariantRow {
   variant: RecipeVariant;
 }
 
-export type RecipeSourceFilter = 'platform' | 'custom' | 'generic';
+export const RecipeSources = [
+  'gpustack',
+  'vllm',
+  'sglang',
+  'community',
+  CUSTOM_RECIPE_SOURCE
+] as const;
+
+export type RecipeSourceFilter = (typeof RecipeSources)[number];
+
+const RecipeSourceGroups: Record<string, RecipeSourceFilter> = {
+  'gpustack-recipes': 'gpustack',
+  [CATALOG_RECIPE_SOURCE]: 'gpustack',
+  'vllm-recipes': 'vllm',
+  'vllm-omni': 'vllm',
+  'sgl-cookbook': 'sglang',
+  [CUSTOM_CATALOG_RECIPE_SOURCE]: CUSTOM_RECIPE_SOURCE
+};
+
+export function recipeSourceGroup(source: string) {
+  return RecipeSourceGroups[source] ?? source;
+}
+
+export function recipeSourceLabel(
+  source: string,
+  formatMessage: FormatMessage
+) {
+  return (
+    RecipeSourceLabels[source] ||
+    formatMessage({
+      id:
+        source === 'community'
+          ? 'models.recipe.manage.community'
+          : `models.recipe.manage.source.${source}`,
+      defaultMessage: source
+    })
+  );
+}
 
 /** A recipe managed in the UI: one model and the configurations added. */
 export interface CustomRecipeRecord {
@@ -599,7 +648,7 @@ export const RecipeModeLabels: Record<string, string> = {
 export const TITLE_SEPARATOR = ' · ';
 
 type FormatMessage = (
-  descriptor: { id: string },
+  descriptor: { id: string; defaultMessage?: string },
   values?: Record<string, any>
 ) => string;
 
@@ -728,7 +777,8 @@ export const deploymentTitles = (
 const UPSTREAM_PROJECTS: Record<string, string> = {
   'vllm-recipes': 'vLLM',
   'vllm-omni': 'vLLM-Omni',
-  'sgl-cookbook': 'SGLang'
+  'sgl-cookbook': 'SGLang',
+  'gpustack-recipes': 'GPUStack'
 };
 
 /**
@@ -799,6 +849,53 @@ export interface RecipeOption {
   // A configuration that has it, to label it by.
   variant: RecipeVariant;
 }
+
+const parallelLabels: Record<string, string> = {
+  tp: 'models.recipe.parallel.tensor',
+  pp: 'models.recipe.parallel.pipeline',
+  dp: 'models.recipe.parallel.data',
+  pcp: 'models.recipe.parallel.prefillContext',
+  dpa: 'models.recipe.parallel.dataAttention',
+  ep: 'models.recipe.parallel.expert'
+};
+
+const strategyLabel = (variant: RecipeVariant, format: FormatMessage) => {
+  if (!variant.hardware) return modeLabel(variant, format);
+  const { strategy, strategy_label, strategy_short } = variant;
+  if (variant.origin?.source !== 'gpustack-recipes') {
+    return strategy_label || strategy_short;
+  }
+  if (strategy === 'single_gpu') {
+    return format({ id: 'models.recipe.parallel.single' });
+  }
+  if (strategy === 'multi_stage') {
+    return format({ id: 'models.recipe.parallel.multiStage' });
+  }
+  // Only GPUStack's single-worker strategies encode parallel axes in the key.
+  const axes = strategy?.startsWith('single_node_')
+    ? strategy.slice('single_node_'.length).split('_')
+    : [];
+  const label =
+    axes.length && axes.every((axis) => Object.hasOwn(parallelLabels, axis))
+      ? axes.map((axis) => format({ id: parallelLabels[axis] })).join(' + ')
+      : strategy_label;
+  if (!label) return strategy_short;
+  return strategy_short ? `${label} (${strategy_short})` : label;
+};
+
+// Keep opaque variant keys for selection, even when the document has no labels.
+export const strategyOptions = (
+  options: RecipeOption[],
+  format: FormatMessage
+) => {
+  const labels = options.map(({ variant }) => strategyLabel(variant, format));
+  if (options.length === 1 && !labels[0]) return [];
+  return options.map((option, index) => ({
+    ...option,
+    label:
+      labels[index] || `${format({ id: 'models.recipe.title' })} ${index + 1}`
+  }));
+};
 
 const DIMENSIONS: RecipeDimension[] = ['hardware', 'checkpoint', 'strategy'];
 
@@ -976,7 +1073,7 @@ export const applyAdvanced = (
       ? {
           ...rendered.fields,
           roles: roles.map((role) =>
-            role.name !== ROUTER_ROLE && role.backend_parameters
+            ['prefill', 'decode'].includes(role.name) && role.backend_parameters
               ? { ...role, backend_parameters: tune(role.backend_parameters) }
               : role
           )
@@ -995,20 +1092,20 @@ export const rolePreviews = (
   preview: { args: string[]; env: Record<string, string> },
   chosen: string[]
 ) =>
-  (variant.disaggregation?.roles || []).map((role) =>
-    role.name === ROUTER_ROLE
-      ? // A proxy: its own alone, none of the model's.
-        { name: role.name, env: { ...role.env }, args: role.backend_parameters }
-      : {
-          name: role.name,
-          env: { ...preview.env, ...role.env },
-          args: withAdvanced(
-            [...preview.args, ...role.backend_parameters],
-            variant.backend,
-            chosen
-          )
-        }
-  );
+  (variant.disaggregation?.roles || []).map((role) => {
+    const { name, backend_parameters: params, env } = role;
+    if (name === ROUTER_ROLE || name === CONDUCTOR_ROLE) {
+      return { name, env: { ...env }, args: params };
+    }
+    return {
+      name,
+      env: { ...preview.env, ...env },
+      args:
+        name === 'encoder'
+          ? [...encoderParameters(preview.args), ...params]
+          : withAdvanced([...preview.args, ...params], variant.backend, chosen)
+    };
+  });
 
 /** Parameters with the chosen Advanced flags set, replacing their own value. */
 export const withAdvanced = (

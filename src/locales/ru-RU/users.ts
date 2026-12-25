@@ -49,5 +49,17 @@ export default {
   'users.login.getInitialPassword':
     'Выполните следующую команду на вашем GPUStack Server, чтобы получить начальный пароль администратора.',
   'users.login.dockerContainerHint':
-    'Для быстрого старта замените gpustack-server на gpustack. Если вы задали другое имя, укажите имя или ID контейнера сервера из вывода docker ps.'
+    'Для быстрого старта замените gpustack-server на gpustack. Если вы задали другое имя, укажите имя или ID контейнера сервера из вывода docker ps.',
+  'requestPriority.policy.decrease_only': 'Только понижение',
+  'requestPriority.policy.ceiling': 'Выбор в пределах потолка',
+  'requestPriority.policy.fixed': 'Фиксированный',
+  'users.table.requestPriority': 'Класс приоритета',
+  'users.table.requestPriority.tips':
+    'Класс, с которым выполняются запросы пользователя, и политика того, что могут выбрать для себя его собственные API-ключи.',
+  'users.form.requestPriority': 'Класс приоритета',
+  'users.form.requestPriority.description':
+    'Класс, с которым планируются запросы пользователя; чем больше значение, тем срочнее. Новый пользователь получает класс по умолчанию.',
+  'users.form.requestPriorityPolicy': 'Политика API-ключей',
+  'users.form.requestPriorityPolicy.description':
+    'Только понижение: ключи начинаются с класса пользователя и могут быть понижены. Выбор в пределах потолка: ключи начинаются с baseline и могут быть повышены до класса пользователя. Фиксированный: ключи всегда выполняются с классом пользователя.'
 };

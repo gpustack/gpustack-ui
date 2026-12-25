@@ -16,7 +16,10 @@ import RightContainer from '../components/right-container';
 import ToolsConfig from '../components/tools-config';
 import ViewCommonCode from '../components/view-common-code';
 import { Roles, generateMessagesByListContent } from '../config';
-import { buildRequestToolsParams } from '../config/tools';
+import {
+  buildRequestToolsParams,
+  getActiveBuiltinToolNames
+} from '../config/tools';
 import { MessageItem, PlaygroundToolItem } from '../config/types';
 import { LLM_METAKEYS, llmInitialValues } from '../hooks/config';
 import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
@@ -199,7 +202,11 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             ? { role: Roles.System, content: systemMessage }
             : undefined,
           current: currentMessage,
-          parameters: latestParameters
+          parameters: latestParameters,
+          builtinToolNames: getActiveBuiltinToolNames(
+            toolsState.tools,
+            toolsState.toolsEnabled
+          )
         });
       } finally {
         if (activeSubmitEpochRef.current === epoch) {
@@ -233,7 +240,11 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
           system: systemMessage
             ? { role: Roles.System, content: systemMessage }
             : undefined,
-          parameters: latestParameters
+          parameters: latestParameters,
+          builtinToolNames: getActiveBuiltinToolNames(
+            toolsState.tools,
+            toolsState.toolsEnabled
+          )
         });
       } finally {
         if (activeSubmitEpochRef.current === epoch) {
@@ -262,7 +273,7 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
             >
               <SystemMessage
                 style={{
-                  borderRadius: 'var(--border-radius-mini)',
+                  borderRadius: 'var(--border-radius-container)',
                   overflow: 'hidden'
                 }}
                 systemMessage={systemMessage}
@@ -294,9 +305,10 @@ const GroundLeft: React.FC<MessageProps> = forwardRef((props, ref) => {
         )}
         <div className="ground-left-footer">
           <MessageInput
+            variant="card"
             defaultSize={{
-              minRows: 5,
-              maxRows: 5
+              minRows: 2,
+              maxRows: 6
             }}
             actions={['clear', 'layout', 'role', 'upload', 'add', 'paste']}
             defaultChecked={false}

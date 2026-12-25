@@ -25,9 +25,17 @@ import ProviderCatalog from './components/provider-catalog';
 import { isCloudProvider, ProviderType, ProviderValueMap } from './config';
 import providerList from './config/providers';
 import { StepsContext } from './config/steps-context';
-import { ClusterFormData } from './config/types';
+import {
+  ClusterFormData,
+  CredentialListItem,
+  CredentialOption
+} from './config/types';
 import { moduleMap, moduleRegistry } from './step-forms/module-registry';
 import useStepList from './step-forms/use-step-list';
+import {
+  filterCredentialsByScope,
+  toCredentialOption
+} from './utils/credentials';
 import { extractHelmValuesError, isHelmValuesError } from './utils/helm-values';
 
 const Container = styled.div`
@@ -74,9 +82,8 @@ const ClusterCreate: React.FC<{
   const stepList = useStepList();
   const [systemConfigState] = useAtom(systemConfigAtom);
   const intl = useIntl();
-  const [credentialList, setCredentialList] = useState<
-    Global.BaseOption<number, { provider: ProviderType }>[]
-  >([]);
+  const [credentialList, setCredentialList] = useState<CredentialOption[]>([]);
+  const [credentialsLoaded, setCredentialsLoaded] = useState<boolean>(false);
   // When the caller already picked a provider for us, start one step
   // in — provider catalog is step 0; configure is step 1.
   const [currentStep, setCurrentStep] = useState<number>(providerHint ? 1 : 0);
@@ -108,9 +115,21 @@ const ClusterCreate: React.FC<{
   };
 
   const availableCredentials = useMemo(
-    () => credentialList.filter((item) => item.provider === extraData.provider),
+    () =>
+      filterCredentialsByScope(credentialList, {
+        provider: extraData.provider
+      }),
     [credentialList, extraData.provider]
   );
+
+  const handleCredentialCreated = (created: CredentialListItem) => {
+    const option = toCredentialOption(created);
+    setCredentialsLoaded(true);
+    setCredentialList((prev) => [
+      option,
+      ...prev.filter((item) => item.value !== option.value)
+    ]);
+  };
 
   const steps = useMemo(() => {
     if (!extraData.provider) {
@@ -219,13 +238,13 @@ const ClusterCreate: React.FC<{
 
   useEffect(() => {
     const fetchData = async () => {
-      const res = await queryCredentialList({ page: -1 });
-      const list = res.items?.map((item) => ({
-        label: item.name,
-        value: item.id,
-        provider: item.provider
-      }));
-      setCredentialList(list);
+      try {
+        const res = await queryCredentialList({ page: -1 });
+        const list = (res.items || []).map(toCredentialOption);
+        setCredentialList(list);
+      } finally {
+        setCredentialsLoaded(true);
+      }
     };
     fetchData();
   }, []);
@@ -246,6 +265,8 @@ const ClusterCreate: React.FC<{
           action={action}
           provider={extraData.provider}
           credentialList={availableCredentials}
+          credentialsLoaded={credentialsLoaded}
+          onCredentialCreated={handleCredentialCreated}
           currentData={formValues[key]}
         />
       ) : null;

@@ -1,13 +1,17 @@
 import { getCurrentOrg } from '@/atoms/user';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
+import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import {
   downloadFile,
   filenameFromDisposition,
   readResponseError
 } from '@/utils/download-stream';
-import { SearchOutlined } from '@ant-design/icons';
+import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import {
+  AutoTooltip,
+  BaseSelect,
   DropdownButtons,
+  PageTools,
   Table as SealTable,
   icons,
   useTableRowSelection,
@@ -15,14 +19,12 @@ import {
   type TableOrder
 } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
-import { useDebounceFn } from 'ahooks';
+import { useDebounceFn, useSize } from 'ahooks';
 import {
   Button,
   Checkbox,
-  Flex,
   Input,
   Modal,
-  Select,
   Space,
   Tag,
   Tooltip,
@@ -42,15 +44,18 @@ import {
   CustomRecipeRecord,
   RecipeDetail,
   RecipeSourceFilter,
-  RecipeSourceLabels,
+  RecipeSources,
   RecipeVariant,
   RecipeVariantRow,
   RecipeVendorLabels,
   TITLE_SEPARATOR,
+  recipeSourceLabel,
   titleTail,
   variantTitle,
   verificationLabel
 } from '../../config/recipes';
+import RecipeSource from '../recipe/recipe-source';
+import ContributeRecipe from './contribute-recipe';
 import {
   VariantFormValues,
   copyName,
@@ -64,7 +69,9 @@ import { saveCustomVariant } from './save-variant';
 
 const VERIFIED = ['upstream-verified', 'gpustack-verified'];
 const BACKENDS = ['vLLM', 'SGLang', 'MindIE', 'VoxBox'];
-const PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 20;
+// Reserve space for long recipe and model names beside the other columns.
+const MIN_WIDTH_WITH_VERSION = 1400;
 
 interface Filters {
   search: string;
@@ -106,19 +113,25 @@ interface DrawerState {
 }
 
 /**
- * Every configuration a deployment can use, flat, its model a column: those
- * for any model first. Anyone who deploys can deploy one; admins and Org
- * owners add their own, copy any other to start from, and edit or delete
- * theirs. An Org owner's belong to the Org, which alone sees them.
+ * List deployable configurations with custom recipes first. Admins and
+ * Org owners can create, clone, edit and delete their own configurations.
+ * Recipes created by an Org owner are visible only within that Org.
  */
 const RecipesView: React.FC<{
+  onBrowse: (row: RecipeVariantRow) => void;
   onDeploy?: (recipe: { id: string; title: string }, variant: string) => void;
-}> = ({ onDeploy }) => {
+}> = ({ onBrowse, onDeploy }) => {
   const intl = useIntl();
   const canManage = !!useAccess().canSeeOrgAdmin;
+  const { pagination, setPagination } = usePaginationStatus(
+    PaginationKey.Recipes
+  );
   const [rows, setRows] = useState<RecipeVariantRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(
+    pagination.perPage || DEFAULT_PAGE_SIZE
+  );
   const [filters, setFilters] = useState<Filters>({
     search: '',
     verified: false
@@ -130,6 +143,9 @@ const RecipesView: React.FC<{
   const [loadend, setLoadend] = useState(false);
   const [drawer, setDrawer] = useState<DrawerState>({ open: false });
   const [sort, setSort] = useState<Sort>({});
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const availableWidth = useSize(toolbarRef)?.width ?? 0;
+  const compact = availableWidth < MIN_WIDTH_WITH_VERSION;
   const rowSelection = useTableRowSelection();
   const selected = rowSelection.selectedRowKeys;
   const [importing, setImporting] = useState(false);
@@ -160,14 +176,15 @@ const RecipesView: React.FC<{
   const load = async (
     nextPage = page,
     nextFilters = filters,
-    nextSort = sort
+    nextSort = sort,
+    nextPageSize = pageSize
   ) => {
     const requestId = ++requestRef.current;
     setLoading(true);
     try {
       const list = await queryRecipeVariants({
         page: nextPage,
-        perPage: PAGE_SIZE,
+        perPage: nextPageSize,
         search: nextFilters.search.trim() || undefined,
         source: nextFilters.source,
         backend: nextFilters.backend,
@@ -179,10 +196,10 @@ const RecipesView: React.FC<{
         return;
       }
       const count = list.pagination?.total || 0;
-      const lastPage = Math.max(1, Math.ceil(count / PAGE_SIZE));
+      const lastPage = Math.max(1, Math.ceil(count / nextPageSize));
       if (!list.items?.length && nextPage > lastPage) {
         setPage(lastPage);
-        await load(lastPage, nextFilters, nextSort);
+        await load(lastPage, nextFilters, nextSort, nextPageSize);
         return;
       }
       setRows(list.items || []);
@@ -250,13 +267,6 @@ const RecipesView: React.FC<{
       );
     }
   };
-
-  const sourceLabel = (source: string) =>
-    RecipeSourceLabels[source] ||
-    intl.formatMessage({
-      id: `models.recipe.manage.source.${source}`,
-      defaultMessage: source
-    });
 
   const handleSubmit = async (values: VariantFormValues) => {
     const ticket = drawerRequest.current;
@@ -355,7 +365,7 @@ const RecipesView: React.FC<{
 
   const renderSource = (variant: RecipeVariant) => (
     <Space size={4} wrap>
-      <span>{sourceLabel(variant.origin.source)}</span>
+      <RecipeSource origin={variant.origin} />
       {VERIFIED.includes(variant.verification) && (
         <Tooltip title={verificationLabel(variant, intl.formatMessage)}>
           <Tag variant="filled" color="success" style={{ marginInlineEnd: 0 }}>
@@ -373,12 +383,14 @@ const RecipesView: React.FC<{
   const actionsOf = (row: RecipeVariantRow) => {
     const record = canManage ? managementId(row.variant, owner) : undefined;
     return [
-      onDeploy &&
-        !row.generic && {
-          label: 'common.button.deploy',
-          key: 'deploy',
-          icon: icons.Deployment
-        },
+      onDeploy && {
+        label: row.generic
+          ? 'models.recipe.manage.anyModelDeployTips'
+          : 'common.button.deploy',
+        key: 'deploy',
+        icon: icons.Deployment,
+        disabled: !!row.generic
+      },
       record && {
         label: 'common.button.edit',
         key: 'edit',
@@ -404,6 +416,7 @@ const RecipesView: React.FC<{
       label: string;
       key: string;
       icon: React.ReactNode;
+      disabled?: boolean;
       props?: { danger?: boolean };
     }[];
   };
@@ -411,6 +424,7 @@ const RecipesView: React.FC<{
   const handleAction = async (key: string, row: RecipeVariantRow) => {
     const ticket = ++drawerRequest.current;
     if (key === 'deploy') {
+      if (row.generic) return;
       onDeploy?.(
         { id: row.recipe_id, title: row.recipe_title },
         row.variant.name
@@ -454,52 +468,79 @@ const RecipesView: React.FC<{
       dataIndex: 'title',
       key: 'title',
       hideable: false,
-      minWidth: 280,
-      span: 3,
+      minWidth: 260,
+      span: 5,
       sorter: true,
       sortOrder: sort.field === 'title' ? sort.order : null,
       // The key, as YAML and the API name it, on hover: one of your own
       // shows its name already.
       render: (_: unknown, row: RecipeVariantRow) => (
-        <Tooltip
-          title={
-            row.variant.origin.source === CUSTOM_RECIPE_SOURCE
-              ? ''
-              : row.variant.name
-          }
-          placement="topLeft"
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          style={{
+            maxWidth: '100%',
+            textAlign: 'left',
+            padding: 0,
+            border: 0,
+            background: 'none',
+            color: 'var(--ant-color-link)',
+            font: 'inherit',
+            cursor: 'pointer'
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+            onBrowse(row);
+          }}
         >
-          <span>{variantTitle(row.variant, intl.formatMessage)}</span>
-        </Tooltip>
+          <AutoTooltip
+            ghost
+            minWidth={0}
+            showTitle={row.variant.origin.source !== CUSTOM_RECIPE_SOURCE}
+            title={
+              row.variant.origin.source === CUSTOM_RECIPE_SOURCE
+                ? undefined
+                : row.variant.name
+            }
+            tooltipProps={{ placement: 'topLeft' }}
+          >
+            {variantTitle(row.variant, intl.formatMessage)}
+          </AutoTooltip>
+        </button>
       )
     },
     {
       title: intl.formatMessage({ id: 'models.recipe.manage.model' }),
       dataIndex: 'model',
       key: 'model',
-      minWidth: 160,
+      minWidth: 232,
       sorter: true,
       sortOrder: sort.field === 'model' ? sort.order : null,
-      render: (_: unknown, row: RecipeVariantRow) =>
-        row.generic
-          ? intl.formatMessage({ id: 'models.recipe.manage.any' })
-          : row.recipe_title
+      render: (_: unknown, row: RecipeVariantRow) => (
+        <AutoTooltip ghost>
+          {row.generic
+            ? intl.formatMessage({ id: 'models.recipe.manage.any' })
+            : row.recipe_title}
+        </AutoTooltip>
+      )
     },
     {
       title: intl.formatMessage({ id: 'models.recipe.manage.version' }),
       dataIndex: 'backend_version',
       key: 'backend_version',
-      minWidth: 210,
+      width: 200,
+      defaultHidden: compact,
       sorter: true,
       sortOrder: sort.field === 'backend_version' ? sort.order : null,
-      render: (_: unknown, row: RecipeVariantRow) =>
-        row.variant.backend_version || '-'
+      render: (_: unknown, row: RecipeVariantRow) => (
+        <AutoTooltip ghost>{row.variant.backend_version || '-'}</AutoTooltip>
+      )
     },
     {
       title: intl.formatMessage({ id: 'models.recipe.manage.sourceColumn' }),
       dataIndex: 'source',
       key: 'source',
-      minWidth: 180,
+      minWidth: 256,
       sorter: true,
       sortOrder: sort.field === 'source' ? sort.order : null,
       render: (_: unknown, row: RecipeVariantRow) => renderSource(row.variant)
@@ -511,114 +552,127 @@ const RecipesView: React.FC<{
       hideable: false,
       resizable: false,
       width: 150,
-      render: (_: unknown, row: RecipeVariantRow) => {
-        const items = actionsOf(row);
-        return items.length ? (
-          <DropdownButtons
-            items={items}
-            onSelect={(key) => handleAction(key, row)}
-          />
-        ) : null;
-      }
+      render: (_: unknown, row: RecipeVariantRow) => (
+        <DropdownButtons
+          items={actionsOf(row)}
+          onSelect={(key) => handleAction(key, row)}
+        />
+      )
     }
   ];
 
   return (
     <>
-      <Flex justify="space-between" gap={16} wrap style={{ marginBottom: 16 }}>
-        <Space size={12} wrap>
-          <Input
-            allowClear
-            prefix={<SearchOutlined />}
-            style={{ width: 230 }}
-            placeholder={intl.formatMessage({
-              id: 'models.recipe.manage.search'
-            })}
-            value={filters.search}
-            onChange={(e) => changeFilters({ search: e.target.value })}
-          />
-          <Select<RecipeSourceFilter>
-            allowClear
-            style={{ width: 160 }}
-            value={filters.source}
-            onChange={(source) => changeFilters({ source })}
-            placeholder={intl.formatMessage({
-              id: 'models.recipe.manage.filter.all'
-            })}
-            options={[
-              {
-                label: intl.formatMessage({
-                  id: 'models.recipe.manage.filter.platform'
-                }),
-                value: 'platform'
-              },
-              {
-                label: intl.formatMessage({
-                  id: 'models.recipe.manage.filter.custom'
-                }),
-                value: 'custom'
-              },
-              {
-                label: intl.formatMessage({ id: 'models.recipe.generic' }),
-                value: 'generic'
-              }
-            ]}
-          />
-          <Select
-            allowClear
-            style={{ width: 140 }}
-            value={filters.backend}
-            onChange={(backend) => changeFilters({ backend })}
-            placeholder={intl.formatMessage({ id: 'models.form.backend' })}
-            options={BACKENDS.map((b) => ({ label: b, value: b }))}
-          />
-          <Select
-            allowClear
-            style={{ width: 140 }}
-            value={filters.vendor}
-            onChange={(vendor) => changeFilters({ vendor })}
-            placeholder={intl.formatMessage({
-              id: 'models.recipe.manage.vendor'
-            })}
-            options={Object.entries(RecipeVendorLabels).map(
-              ([value, label]) => ({ label, value })
-            )}
-          />
-          <Checkbox
-            checked={filters.verified}
-            onChange={(e) => changeFilters({ verified: e.target.checked })}
-          >
-            {intl.formatMessage({ id: 'models.recipe.manage.verifiedOnly' })}
-          </Checkbox>
-        </Space>
-        <Space size={12} wrap>
-          {canManage && (
-            <Button onClick={() => setImporting(true)}>
-              {intl.formatMessage({ id: 'models.button.importYaml' })}
-            </Button>
-          )}
-          <Tooltip
-            title={
-              selected.length
-                ? ''
-                : intl.formatMessage({ id: 'models.recipe.manage.exportTips' })
-            }
-          >
-            <Button
-              disabled={!selected.length}
-              onClick={() => handleExport(selected)}
-            >
-              {intl.formatMessage({ id: 'models.button.exportYaml' })}
-              {selected.length ? ` (${selected.length})` : ''}
-            </Button>
-          </Tooltip>
-          {canManage && (
-            <Button type="primary" onClick={openNew}>
-              {intl.formatMessage({ id: 'models.recipe.manage.new' })}
-            </Button>
-          )}
-        </Space>
-      </Flex>
+      <div ref={toolbarRef}>
+        <PageTools
+          marginTop={0}
+          marginBottom={16}
+          style={{ flexWrap: 'wrap', gap: compact ? 8 : 16 }}
+          left={
+            <Space size={compact ? 6 : 8} wrap>
+              <Input
+                allowClear
+                prefix={
+                  <SearchOutlined
+                    style={{ color: 'var(--ant-color-text-placeholder)' }}
+                  />
+                }
+                style={{ width: compact ? 210 : 230 }}
+                placeholder={intl.formatMessage({
+                  id: 'models.recipe.manage.search'
+                })}
+                value={filters.search}
+                onChange={(e) => changeFilters({ search: e.target.value })}
+              />
+              <BaseSelect
+                allowClear
+                style={{ width: compact ? 166 : 176 }}
+                value={filters.source}
+                onChange={(source) =>
+                  changeFilters({
+                    source: source as RecipeSourceFilter | undefined
+                  })
+                }
+                placeholder={intl.formatMessage({
+                  id: 'models.recipe.manage.filter.all'
+                })}
+                options={RecipeSources.map((value) => ({
+                  value,
+                  label: recipeSourceLabel(value, intl.formatMessage)
+                }))}
+              />
+              <BaseSelect
+                allowClear
+                style={{ width: compact ? 100 : 140 }}
+                value={filters.backend}
+                onChange={(backend) =>
+                  changeFilters({ backend: backend as string | undefined })
+                }
+                placeholder={intl.formatMessage({ id: 'models.form.backend' })}
+                options={BACKENDS.map((b) => ({ label: b, value: b }))}
+              />
+              <BaseSelect
+                allowClear
+                style={{ width: compact ? 120 : 140 }}
+                value={filters.vendor}
+                onChange={(vendor) =>
+                  changeFilters({ vendor: vendor as string | undefined })
+                }
+                placeholder={intl.formatMessage({
+                  id: 'models.recipe.manage.vendor'
+                })}
+                options={Object.entries(RecipeVendorLabels).map(
+                  ([value, label]) => ({ label, value })
+                )}
+              />
+              <Checkbox
+                checked={filters.verified}
+                onChange={(e) => changeFilters({ verified: e.target.checked })}
+              >
+                {intl.formatMessage({
+                  id: 'models.recipe.manage.verifiedOnly'
+                })}
+              </Checkbox>
+            </Space>
+          }
+          right={
+            <Space size={compact ? 6 : 12} wrap>
+              <ContributeRecipe />
+              {canManage && (
+                <Button onClick={() => setImporting(true)}>
+                  {intl.formatMessage({ id: 'models.button.importYaml' })}
+                </Button>
+              )}
+              <Tooltip
+                title={
+                  selected.length
+                    ? ''
+                    : intl.formatMessage({
+                        id: 'models.recipe.manage.exportTips'
+                      })
+                }
+              >
+                <Button
+                  disabled={!selected.length}
+                  onClick={() => handleExport(selected)}
+                >
+                  {intl.formatMessage({ id: 'models.button.exportYaml' })}
+                  {selected.length ? ` (${selected.length})` : ''}
+                </Button>
+              </Tooltip>
+              {canManage && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={openNew}
+                >
+                  {intl.formatMessage({ id: 'models.recipe.manage.new' })}
+                </Button>
+              )}
+            </Space>
+          }
+        />
+      </div>
       <SealTable
         tableName={PaginationKey.Recipes}
         rowKey="key"
@@ -632,15 +686,22 @@ const RecipesView: React.FC<{
         scroll={{ x: true }}
         onTableSort={handleTableSort}
         pagination={{
+          size: 'middle',
           current: page,
-          pageSize: PAGE_SIZE,
+          pageSize,
           total,
-          showSizeChanger: false,
-          hideOnSinglePage: true,
-          onChange: (next) => {
+          showSizeChanger: true,
+          hideOnSinglePage: pageSize === DEFAULT_PAGE_SIZE,
+          onChange: (next, nextSize) => {
             cancelSearch();
-            setPage(next);
-            load(next);
+            const resolvedSize = nextSize ?? pageSize;
+            const resolvedPage = resolvedSize !== pageSize ? 1 : next;
+            setPage(resolvedPage);
+            setPageSize(resolvedSize);
+            if (resolvedSize !== pageSize) {
+              setPagination({ perPage: resolvedSize });
+            }
+            load(resolvedPage, filters, sort, resolvedSize);
           }
         }}
       />

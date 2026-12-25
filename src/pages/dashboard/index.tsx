@@ -1,4 +1,5 @@
 import PluginExtraFields from '@/components/plugin-extra-fields';
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import { getGPUStackPlugin } from '@/plugins';
 import { ReloadOutlined } from '@ant-design/icons';
 import { BaseSelect } from '@gpustack/core-ui';
@@ -30,58 +31,69 @@ function DashboardPage({ requestOverview }: DashboardPageProps) {
           {data?.resources ? (
             <OverviewResources resources={data.resources} />
           ) : null}
-          <Flex justify="space-between" align="center" gap="middle" wrap>
-            <Flex gap="small" wrap>
-              <PluginExtraFields
-                name="DashboardFilters"
-                context={{ options, filters, onChange: load }}
-              />
-              <BaseSelect
-                aria-label={t('cluster')}
-                placeholder={t('allClusters')}
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                style={{ minWidth: 220 }}
-                value={filters.cluster_id}
-                options={options.clusters.map((c) => ({
-                  value: c.id,
-                  label: c.name
-                }))}
-                onChange={(cluster_id) => {
-                  void load({ ...filters, cluster_id });
-                }}
-              />
-            </Flex>
+          <ToolbarConfigProvider>
             <Flex
-              gap="small"
+              justify="space-between"
               align="center"
+              gap="middle"
               wrap
-              className={css.periodControls}
+              className={css.filterToolbar}
             >
-              <Segmented
-                block={!screens.sm}
-                className={css.periodFilter}
-                value={filters.period}
-                options={(['24h', '7d', '30d'] as DashboardPeriod[]).map(
-                  (period) => ({
-                    value: period,
-                    label: period,
-                    title: intl.formatMessage({ id: periodMessage(period) })
-                  })
-                )}
-                onChange={(period) => {
-                  void load({ ...filters, period: period as DashboardPeriod });
-                }}
-              />
-              <Button
-                aria-label={t('refresh')}
-                icon={<ReloadOutlined />}
-                loading={loading}
-                onClick={() => void load(filters)}
-              />
+              <Flex gap="small" wrap>
+                <PluginExtraFields
+                  name="DashboardFilters"
+                  context={{ options, filters, onChange: load }}
+                />
+                <BaseSelect
+                  aria-label={t('cluster')}
+                  placeholder={t('allClusters')}
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ minWidth: 220 }}
+                  value={filters.cluster_id}
+                  options={options.clusters.map((c) => ({
+                    value: c.id,
+                    label: c.name
+                  }))}
+                  onChange={(cluster_id) => {
+                    void load({ ...filters, cluster_id });
+                  }}
+                />
+              </Flex>
+              <Flex
+                gap="small"
+                align="center"
+                wrap
+                className={css.periodControls}
+              >
+                <Segmented
+                  block={!screens.sm}
+                  className={css.periodFilter}
+                  value={filters.period}
+                  options={(['24h', '7d', '30d'] as DashboardPeriod[]).map(
+                    (period) => ({
+                      value: period,
+                      label: period,
+                      title: intl.formatMessage({ id: periodMessage(period) })
+                    })
+                  )}
+                  onChange={(period) => {
+                    void load({
+                      ...filters,
+                      period: period as DashboardPeriod
+                    });
+                  }}
+                />
+                <Button
+                  aria-label={t('refresh')}
+                  icon={<ReloadOutlined />}
+                  loading={loading}
+                  onClick={() => void load(filters)}
+                />
+              </Flex>
             </Flex>
-          </Flex>
+          </ToolbarConfigProvider>
           {error ? (
             <Alert
               type="error"

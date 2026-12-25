@@ -393,6 +393,57 @@ test('request queues use integer ticks while fractional Router request rates ret
   }
 });
 
+test('all-zero scaled-unit charts use one display unit as yAxis.max while non-zero data auto-scales', () => {
+  const zeroSeries = [
+    {
+      name: 'RX throughput',
+      statistic: 'rate',
+      dimensions: { adapter: 'mlx5_0' },
+      points: [
+        [100, 0],
+        [115, 0]
+      ]
+    }
+  ];
+  renderToStaticMarkup(
+    createElement(MetricChart, {
+      metricKey: 'rdma_throughput',
+      title: 'Port throughput (MiB/s)',
+      metric: {
+        ...metric,
+        kind: 'rate',
+        unit: 'bytes_per_second',
+        series: zeroSeries,
+        summaries: []
+      }
+    })
+  );
+  assert.equal(options.yAxis.max, 1024 ** 2);
+
+  renderToStaticMarkup(
+    createElement(MetricChart, {
+      metricKey: 'rdma_throughput',
+      title: 'Port throughput (MiB/s)',
+      metric: {
+        ...metric,
+        kind: 'rate',
+        unit: 'bytes_per_second',
+        series: [
+          {
+            ...zeroSeries[0],
+            points: [
+              [100, 0],
+              [115, 50 * 1024 ** 2]
+            ]
+          }
+        ],
+        summaries: []
+      }
+    })
+  );
+  assert.equal(options.yAxis.max, undefined);
+});
+
 test('unsupported and compact historical empty states retain the same card heading, reason and extra control', () => {
   for (const [status, reason] of [
     ['unsupported', 'metric_not_provided'],

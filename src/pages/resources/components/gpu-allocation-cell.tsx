@@ -1,7 +1,12 @@
 import { HelpTooltip } from '@/pages/_components/monitoring';
 import { InstanceStatusMapValue, status } from '@/pages/llmodels/config';
 import { convertFileSize } from '@/utils';
-import { AutoTooltip, ProgressBar, StatusDot } from '@gpustack/core-ui';
+import {
+  AutoTooltip,
+  OverlayScroller,
+  ProgressBar,
+  StatusDot
+} from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, Divider, Flex, Popover, Spin, Typography } from 'antd';
 import { useState } from 'react';
@@ -12,6 +17,14 @@ import styles from './gpu-allocation-cell.module.less';
 
 const statusDotStyles = {
   root: { lineHeight: 'var(--ant-line-height)' }
+} as const;
+
+// Extends into the popover's padding, so that the scrollbar does not cover the
+// amounts and they stay aligned with the summary above.
+const scrollerStyle = {
+  width: 'calc(100% + 12px)',
+  padding: '0 12px 0 0',
+  marginInlineEnd: -12
 } as const;
 
 const formatVRAM = (value?: number | null) =>
@@ -52,43 +65,45 @@ const AllocationDetail = ({ data }: { data: GPUAllocations }) => {
         />
       </Flex>
       <Divider style={{ margin: 0 }} />
-      <Flex vertical gap={8} className={styles.instances}>
-        {data.items.map((item) => (
-          <Flex
-            key={item.model_instance_id}
-            justify="space-between"
-            align="flex-start"
-            gap={16}
-          >
-            <Flex vertical style={{ minWidth: 0, flex: 1 }}>
-              <Typography.Link
-                href={`#/models/deployments/detail?id=${item.model_id}`}
-              >
-                <AutoTooltip ghost>{item.model_instance_name}</AutoTooltip>
-              </Typography.Link>
-              <StatusDot
-                styles={statusDotStyles}
-                statusValue={{
-                  status: status[item.state] || status.unknown,
-                  text: InstanceStatusMapValue[item.state] || item.state
-                }}
-              />
+      <OverlayScroller maxHeight={280} style={scrollerStyle}>
+        <Flex vertical gap={8}>
+          {data.items.map((item) => (
+            <Flex
+              key={item.model_instance_id}
+              justify="space-between"
+              align="flex-start"
+              gap={16}
+            >
+              <Flex vertical style={{ minWidth: 0, flex: 1 }}>
+                <Typography.Link
+                  href={`#/models/deployments/detail?id=${item.model_id}`}
+                >
+                  <AutoTooltip ghost>{item.model_instance_name}</AutoTooltip>
+                </Typography.Link>
+                <StatusDot
+                  styles={statusDotStyles}
+                  statusValue={{
+                    status: status[item.state] || status.unknown,
+                    text: InstanceStatusMapValue[item.state] || item.state
+                  }}
+                />
+              </Flex>
+              <span className={styles.numeric}>{formatVRAM(item.vram)}</span>
             </Flex>
-            <span className={styles.numeric}>{formatVRAM(item.vram)}</span>
-          </Flex>
-        ))}
-        {data.hidden_vram > 0 ? (
-          <AmountRow
-            label={t('resources.gpu.allocation.hidden')}
-            value={data.hidden_vram}
-          />
-        ) : null}
-        {!data.items.length && !(data.hidden_vram > 0) ? (
-          <Typography.Text type="secondary">
-            {t('resources.gpu.allocation.empty')}
-          </Typography.Text>
-        ) : null}
-      </Flex>
+          ))}
+          {data.hidden_vram > 0 ? (
+            <AmountRow
+              label={t('resources.gpu.allocation.hidden')}
+              value={data.hidden_vram}
+            />
+          ) : null}
+          {!data.items.length && !(data.hidden_vram > 0) ? (
+            <Typography.Text type="secondary">
+              {t('resources.gpu.allocation.empty')}
+            </Typography.Text>
+          ) : null}
+        </Flex>
+      </OverlayScroller>
     </>
   );
 };

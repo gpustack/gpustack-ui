@@ -222,7 +222,7 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
       case manfacturerValueMap.INTEL:
         return <LogoImg src={intelLogo} height={22} />;
       case manfacturerValueMap.DENGLIN:
-        return <LogoImg src={denglinLogo} height={22} />;
+        return <LogoImg src={denglinLogo} height={18} />;
       case manfacturerValueMap.THEAD:
         return (
           <LogoImg

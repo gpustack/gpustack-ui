@@ -7,14 +7,15 @@
 tables_and_toolbars:
   - name: Table (SealTable)
     import: "@gpustack/core-ui"
-    use: Primary page list tables (resizable columns, sticky pagination, column settings, row numbers)
+    use: Default data table for all new list, tab, detail, overview, and breakdown tables (configurable row selection, row numbers, column settings, resizable columns, and sticky pagination)
     avoid:
-      - antd Table for primary lists
+      - "Bare antd Table in new code (only allowed for SealTable capability gaps: virtual scrolling, fixed columns, or compact size='small'/onRow/radio-selection form tables)"
       - "scroll={{ x: 'max-content' }} (use scroll={{ x: true }})"
       - Local Table.cellPaddingInline overrides (keep global 12px)
       - "Lone name column span: 2 against default 1fr siblings"
     notes:
-      - "Pass tableName aligned to PaginationKey; mark key/action cols hideable: false and action cols resizable: false"
+      - "Pass tableName aligned to PaginationKey on primary lists; mark key/action cols hideable: false and action cols resizable: false"
+      - "For lightweight/embedded tables, omit tableName and rowSelection (or pass showRowNumber={false}, columnSettings={false}, resizable={false}, stickyPagination={false}) — showRowNumber/columnSettings/resizable default to Boolean(tableName)"
       - "Give EVERY column a unique dataIndex (even render-only operation/action columns) — SealTable keys cells by dataIndex-rowIndex"
       - "Persist pageSize across route switches via @gpustack/core-ui useTableFetch({ key: PaginationKey.X }), or @/hooks/use-pagination-status in gpustack-ui for custom-fetch lists (tableName alone only persists column preferences)"
       - Set minWidth >= 176 for YYYY-MM-DD HH:mm:ss timestamp columns
@@ -27,9 +28,9 @@ tables_and_toolbars:
 
   - name: SimpleTable
     import: "@gpustack/core-ui"
-    use: Lightweight static or key-value summary tables without sticky pagination or column persistence
+    use: Lightweight static, key-value, tooltip/popover mini-tables, or rowSpan/colSpan layouts (no loading, sorting, or pagination)
     avoid:
-      - Full paginated CRUD list pages (use SealTable)
+      - Paginated, sortable, or standard detail/overview data tables (use SealTable)
       - Using InfoColumn in light body text (InfoColumn is a horizontal metric strip styled exclusively for dark tooltips)
     refs:
       - src/pages/benchmark/components/detail-content.tsx
@@ -323,6 +324,25 @@ drawers_modals_and_containers:
     refs:
       - src/components/assistant/action-summary.tsx
       - src/pages/llmodels/components/incompatiable-info.tsx
+
+  - name: TooltipList
+    import: "@gpustack/core-ui"
+    use: Categorized multi-item explanations inside form field `description` or help Tooltips (bold title + muted description per category, e.g., backend options or scheduling strategies)
+    avoid:
+      - Flattening multi-category field help or option comparisons into one unbroken prose paragraph in a Tooltip
+    refs:
+      - src/pages/llmodels/forms/backend.tsx
+      - src/pages/llmodels/forms/schedule-type.tsx
+
+  - name: GroupedInfoTooltipContent
+    import: "@/pages/_components/grouped-info-tooltip-content"
+    use: Structured multi-group key-value detail Tooltips (semantic groups separated by subtle dividers, icon + muted label on left, right-aligned value, optional hint)
+    avoid:
+      - Flat multi-line strings or ungrouped key-value lists for multi-dimensional entity details inside Tooltips
+      - Using page-themed text colors inside dark-surface Tooltips (stick to `--color-white-*` / `--ant-color-text-light-solid`)
+    refs:
+      - src/pages/llmodels/components/instance-cells/name-cell.tsx
+      - src/pages/kv-cache/components/instance-rows.tsx
 
 forms_and_dynamic_lists:
   - name: BaseSelect

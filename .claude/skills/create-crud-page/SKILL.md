@@ -59,7 +59,7 @@ For multi-tab pages, give each tab its own `{tab}/` subdirectory and keep page-l
 ### 4. List Page Entry & Columns (`index.tsx` & `hooks/`)
 - **Data fetching & `pageSize` persistence**: Use `useTableFetch({ key: PaginationKey.X })` from `@gpustack/core-ui` (cross-repo standard) — or `usePaginationStatus(PaginationKey.X)` from `@/hooks/use-pagination-status` in `gpustack-ui` for custom-fetch paginated lists — so `pageSize` persists across route switches.
 - **Toolbar**: Use `FilterBar` or `PageTools` (`36px` toolbar height, `8px` left / `12px` right / `16px` bottom margin) with `BaseSelect` for all filter dropdowns (never bare `antd Select`). Trigger queries on filter change with debounce + abort/race cancellation.
-- **Primary table**: Always use `Table as SealTable` from `@gpustack/core-ui` (never `antd Table` for a main list):
+- **Table**: Default to `Table as SealTable` from `@gpustack/core-ui` for all new data tables (never bare `antd Table` for a list/detail/overview table; omit `tableName`/`rowSelection` or disable `showRowNumber`/`columnSettings`/`resizable`/`stickyPagination` on lightweight embedded tables):
   - Pass `tableName` aligned to `PaginationKey`.
   - Give **every** column a unique `dataIndex` (including render-only action/operation columns) to prevent cell key collisions.
   - Mark primary identifier and action columns `hideable: false`, and action columns `resizable: false`.

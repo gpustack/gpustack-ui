@@ -47,6 +47,16 @@ export default {
   'resources.table.total': 'Total',
   'resources.table.used': 'Used',
   'resources.table.allocated': 'Allocated',
+  'resources.table.vramallocated': 'VRAM Allocated',
+  'resources.table.allocatable': 'Allocatable',
+  'resources.table.systemReserved': 'System Reserved',
+  'resources.gpu.allocation.view':
+    'View the VRAM allocation of GPU {index}, {percent}% allocated',
+  'resources.gpu.allocation.tips':
+    'Allocated VRAM is what the scheduler set aside for model instances. It can differ from the VRAM they actually use.',
+  'resources.gpu.allocation.empty': 'No model instance holds VRAM on this GPU',
+  'resources.gpu.allocation.hidden': 'Instances you cannot view',
+  'resources.gpu.allocation.failed': 'Failed to load the VRAM allocation',
   'resources.table.wokers': 'workers',
   'resources.worker.linuxormaxos': 'Linux or macOS',
   'resources.table.unified': 'Unified Memory',

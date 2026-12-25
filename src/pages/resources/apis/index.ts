@@ -4,6 +4,7 @@ import { request } from '@umijs/max';
 import { message } from 'antd';
 import qs from 'query-string';
 import {
+  GPUAllocations,
   GPUDeviceItem,
   GPUDeviceLabelsUpdate,
   GPUDeviceUpdate,
@@ -108,6 +109,20 @@ export async function queryGPUDeviceItem(id: string) {
     `${GPU_DEVICES_API}/${encodeURIComponent(id)}`,
     {
       method: 'GET'
+    }
+  );
+}
+
+export async function queryGPUAllocations(
+  id: string,
+  options?: { token?: any; skipErrorHandler?: boolean }
+) {
+  return request<GPUAllocations>(
+    `${GPU_DEVICES_API}/${encodeURIComponent(id)}/allocations`,
+    {
+      method: 'GET',
+      cancelToken: options?.token,
+      skipErrorHandler: options?.skipErrorHandler
     }
   );
 }

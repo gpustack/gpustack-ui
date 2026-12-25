@@ -48,6 +48,16 @@ export default {
   'resources.table.total': 'Toplam',
   'resources.table.used': 'Kullanılan',
   'resources.table.allocated': 'Ayrılan',
+  'resources.table.vramallocated': 'Ayrılan VRAM',
+  'resources.table.allocatable': 'Ayrılabilir',
+  'resources.table.systemReserved': 'Sistem İçin Ayrılan',
+  'resources.gpu.allocation.view':
+    'GPU {index} için VRAM dağılımını görüntüle, %{percent} ayrıldı',
+  'resources.gpu.allocation.tips':
+    'Ayrılan VRAM, zamanlayıcının model örnekleri için ayırdığı bellektir. Gerçekte kullanılan VRAM’den farklı olabilir.',
+  'resources.gpu.allocation.empty': 'Bu GPU’da VRAM kullanan model örneği yok',
+  'resources.gpu.allocation.hidden': 'Görüntüleme yetkiniz olmayan örnekler',
+  'resources.gpu.allocation.failed': 'VRAM dağılımı yüklenemedi',
   'resources.table.wokers': 'işçi düğümler',
   'resources.worker.linuxormaxos': 'Linux veya macOS',
   'resources.table.unified': 'Birleşik Bellek',

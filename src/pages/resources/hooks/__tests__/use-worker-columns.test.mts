@@ -119,6 +119,17 @@ mock.module(new URL('../../config/index.ts', import.meta.url).href, {
 mock.module(new URL('../../styles/worker.less', import.meta.url).href, {
   defaultExport: {}
 });
+mock.module(
+  new URL('../../components/gpu-allocation-cell.tsx', import.meta.url).href,
+  {
+    defaultExport: ({ gpuId, index }: any) =>
+      createElement('span', {
+        'data-testid': 'allocation-cell',
+        'data-gpu-id': String(gpuId),
+        'data-index': index
+      })
+  }
+);
 
 const { default: useWorkerColumns } = await import('../use-worker-columns.tsx');
 
@@ -197,7 +208,8 @@ test('Workers VRAM column handles zero total and empty memory object without NaN
 
   const html = renderColumn('vram', worker);
   assert.doesNotMatch(html, /NaN|Infinity/);
-  assert.equal((html.match(/data-percent="0"/g) || []).length, 3);
+  assert.equal((html.match(/data-percent="0"/g) || []).length, 2);
+  assert.match(html, /\[2\].*-/);
 });
 
 test('Workers GPU column handles null core, empty core, and null gpu_devices safely', () => {
@@ -263,4 +275,24 @@ test('Cluster detail workers table hides cluster and operation columns', () => {
   renderToStaticMarkup(createElement(Harness));
   assert.equal(keys.includes('cluster_id'), false);
   assert.equal(keys.includes('operation'), false);
+});
+
+test('Workers allocation column lists the devices in index order with their ids', () => {
+  const html = renderColumn('vram_allocated', {
+    id: 6,
+    name: 'worker-a',
+    state: 'ready',
+    status: {
+      gpu_devices: [
+        { index: 1, type: 'cuda', memory: null },
+        null,
+        { index: 0, type: 'cuda', memory: null },
+        { index: 2, memory: null }
+      ]
+    }
+  });
+  assert.deepEqual(
+    [...html.matchAll(/data-gpu-id="([^"]*)"/g)].map((match) => match[1]),
+    ['worker-a:cuda:0', 'worker-a:cuda:1', 'null']
+  );
 });

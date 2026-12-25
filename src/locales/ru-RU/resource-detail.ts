@@ -111,5 +111,72 @@ export default {
   'resourceDetail.filesystemHelp':
     'Показывается заполнение ёмкости по каждой точке монтирования, а не пропускная способность дискового ввода-вывода. Точки монтирования не суммируются. Для истории требуются метрики файловой системы Worker с привязкой к владельцу.',
   'resourceDetail.associationHelp':
-    'Отображаются только доступные вам текущие развёртывания и экземпляры. Физические показания не распределяются между экземплярами. Текущие связи не воспроизводят историческое размещение.'
+    'Отображаются только доступные вам текущие развёртывания и экземпляры. Физические показания не распределяются между экземплярами. Текущие связи не воспроизводят историческое размещение.',
+  'resourceDetail.topology': 'Топология',
+  'resourceDetail.networkLinkHealth': 'Сеть / Состояние каналов',
+  'resourceDetail.networkHelp':
+    'Состояние физических портов InfiniBand и RoCE и счётчики ошибок за выбранный период. Неподдерживаемые счётчики помечаются как Недоступно и не отображаются как 0.',
+  'resourceDetail.noRdmaPorts':
+    'На этом Worker не обнаружены физические адаптеры InfiniBand или RoCE.',
+  'resourceDetail.rdmaAdapter': 'Адаптер',
+  'resourceDetail.rdmaPort': 'Порт',
+  'resourceDetail.rdmaLinkLayer': 'Канальный уровень',
+  'resourceDetail.rdmaState': 'Состояние',
+  'resourceDetail.rdmaRate': 'Скорость',
+  'resourceDetail.rdmaLinkDown': 'Обрывы за окно',
+  'resourceDetail.rdmaPcsSymbolErrors': 'Ошибки символов PCS',
+  'resourceDetail.rdmaFecCorrectedBits': 'Исправленные биты FEC',
+  'resourceDetail.rdmaFecCorrectedBlocks': 'Исправленные блоки FEC',
+  'resourceDetail.rdmaFecUncorrectableBlocks': 'Неисправимые блоки FEC',
+  'resourceDetail.counterUnavailable': 'Недоступно',
+  'resourceDetail.expandPortTrends': 'Развернуть графики для {port}',
+  'resourceDetail.collapsePortTrends': 'Свернуть графики для {port}',
+  'resourceDetail.rdmaChartPcsFec': 'Тренды ошибок PCS и FEC',
+  'resourceDetail.rdmaChartPortErrors': 'Ошибки порта RDMA',
+  'resourceDetail.rdmaChartRoceCongestion': 'Перегрузка RoCE',
+  'resourceDetail.rdmaChartThroughput': 'Пропускная способность порта',
+  'resourceDetail.rdmaPortRcvErrors': 'Ошибки приёма порта',
+  'resourceDetail.rdmaPortXmitDiscards': 'Сбросы передачи порта',
+  'resourceDetail.rdmaExcessiveBufferOverrun': 'Переполнение буфера',
+  'resourceDetail.rdmaNpCnpSent': 'Отправлено NP CNP',
+  'resourceDetail.rdmaRpCnpHandled': 'Обработано RP CNP',
+  'resourceDetail.rdmaOutOfBuffer': 'Нехватка буфера',
+  'resourceDetail.rdmaRxThroughput': 'Входящий трафик (RX)',
+  'resourceDetail.rdmaTxThroughput': 'Исходящий трафик (TX)',
+  'resourceDetail.rdmaPhysicalState': 'Физическое состояние: {state}',
+  'resourceDetail.topologyUnavailable':
+    'Топология межсоединений узла недоступна для этого Worker.',
+  'resourceDetail.topologyUnavailableHint':
+    'Для обнаружения топологии требуется поддерживаемый узел с несколькими GPU и совместимая среда выполнения.',
+  'resourceDetail.topologySummaryGpus': 'Ускорители',
+  'resourceDetail.topologySummaryFastLinks': 'Высокоскоростные пары',
+  'resourceDetail.topologySummaryRdma': 'Порты RDMA',
+  'resourceDetail.topologySummaryHost': 'Оборудование хоста',
+  'resourceDetail.topologyDegradedCount': 'Деградация: {count}',
+  'resourceDetail.topologyAdapterCount': 'Адаптеров: {count}',
+  'resourceDetail.crossCpuWarningTitle': 'Обнаружен межпроцессорный обмен GPU',
+  'resourceDetail.crossCpuWarningDescription':
+    'Пар GPU через межпроцессорные шины (NODE/SYS) без прямого скоростного канала: {count}. Это может снизить производительность распределённого инференса.',
+  'resourceDetail.interconnectMatrix': 'Матрица межсоединений',
+  'resourceDetail.interconnectMatrixHelp':
+    'Уровни связи между GPU и привязка PCIe между GPU и RDMA NIC. Нажмите на порт RDMA, чтобы перейти к его состоянию в мониторинге.',
+  'resourceDetail.gpuInterconnect': 'Межсоединение',
+  'resourceDetail.gpuRdmaAffinity': 'Привязка NIC',
+  'resourceDetail.topologyTierSelf': 'Тот же GPU',
+  'resourceDetail.topologyTierFast': 'Скоростная шина',
+  'resourceDetail.topologyTierSwitch': 'Коммутатор PCIe',
+  'resourceDetail.topologyTierHost': 'Хост-мост PCIe',
+  'resourceDetail.topologyTierCrossCpu': 'Между CPU / NUMA',
+  'resourceDetail.topologyTierUnknown': 'Неизвестно',
+  'resourceDetail.topologyDegraded': 'Деградация',
+  'resourceDetail.topologyNuma': 'NUMA {node}',
+  'resourceDetail.topologyActiveLinks': 'Активных линий: {active} / {total}',
+  'resourceDetail.topologyDeviceDegraded': 'Обнаружена деградация линии связи',
+  'resourceDetail.topologyPortDegraded':
+    'Порт деградирован или фиксирует ошибки канала',
+  'resourceDetail.topologyClickToInspectPort':
+    'Нажмите, чтобы открыть состояние порта в мониторинге',
+  'resourceDetail.inspectPortInMonitoring':
+    'Открыть состояние канала {port} в мониторинге',
+  'resourceDetail.topologyRdmaPorts': 'Порты RDMA'
 };

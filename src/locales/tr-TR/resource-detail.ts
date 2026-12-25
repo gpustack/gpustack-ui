@@ -110,5 +110,73 @@ export default {
   'resourceDetail.filesystemHelp':
     'Disk G/Ç aktarım hızını değil, bağlama noktası başına kapasite kullanımını gösterir. Bağlama noktaları toplanmaz. Geçmiş veriler için Worker’dan sahip bilgili dosya sistemi metrikleri gerekir.',
   'resourceDetail.associationHelp':
-    'Yalnızca şu anda görebildiğiniz dağıtımlar ve örnekler listelenir. Fiziksel ölçümler örneklere paylaştırılmaz. Mevcut ilişkiler geçmiş yerleşimi yeniden oynatmaz.'
+    'Yalnızca şu anda görebildiğiniz dağıtımlar ve örnekler listelenir. Fiziksel ölçümler örneklere paylaştırılmaz. Mevcut ilişkiler geçmiş yerleşimi yeniden oynatmaz.',
+  'resourceDetail.topology': 'Topoloji',
+  'resourceDetail.networkLinkHealth': 'Ağ / Bağlantı Sağlığı',
+  'resourceDetail.networkHelp':
+    'Bağdaştırıcı bazında fiziksel InfiniBand ve RoCE bağlantı noktası durumu ile seçili zaman aralığındaki bağlantı sağlığı sayaçları. Desteklenmeyen sayaçlar Kullanılamıyor olarak işaretlenir ve sıfır gösterilmez.',
+  'resourceDetail.noRdmaPorts':
+    'Bu Worker üzerinde fiziksel InfiniBand veya RoCE bağdaştırıcısı algılanmadı.',
+  'resourceDetail.rdmaAdapter': 'Bağdaştırıcı',
+  'resourceDetail.rdmaPort': 'Bağlantı noktası',
+  'resourceDetail.rdmaLinkLayer': 'Bağlantı katmanı',
+  'resourceDetail.rdmaState': 'Durum',
+  'resourceDetail.rdmaRate': 'Hız',
+  'resourceDetail.rdmaLinkDown': 'Aralık bağlantı kesintisi',
+  'resourceDetail.rdmaPcsSymbolErrors': 'PCS sembol hataları',
+  'resourceDetail.rdmaFecCorrectedBits': 'FEC düzeltilen bitler',
+  'resourceDetail.rdmaFecCorrectedBlocks': 'FEC düzeltilen bloklar',
+  'resourceDetail.rdmaFecUncorrectableBlocks': 'FEC düzeltilemeyen bloklar',
+  'resourceDetail.counterUnavailable': 'Kullanılamıyor',
+  'resourceDetail.expandPortTrends': '{port} için eğilim grafiklerini genişlet',
+  'resourceDetail.collapsePortTrends': '{port} için eğilim grafiklerini daralt',
+  'resourceDetail.rdmaChartPcsFec': 'PCS ve FEC hata eğilimleri',
+  'resourceDetail.rdmaChartPortErrors': 'RDMA bağlantı noktası hataları',
+  'resourceDetail.rdmaChartRoceCongestion': 'RoCE tıkanıklığı',
+  'resourceDetail.rdmaChartThroughput': 'Bağlantı noktası aktarım hızı',
+  'resourceDetail.rdmaPortRcvErrors': 'Alım hataları',
+  'resourceDetail.rdmaPortXmitDiscards': 'İletim kayıpları',
+  'resourceDetail.rdmaExcessiveBufferOverrun': 'Tampon taşma hataları',
+  'resourceDetail.rdmaNpCnpSent': 'Gönderilen NP CNP',
+  'resourceDetail.rdmaRpCnpHandled': 'İşlenen RP CNP',
+  'resourceDetail.rdmaOutOfBuffer': 'Tampon yetersizliği',
+  'resourceDetail.rdmaRxThroughput': 'RX aktarım hızı',
+  'resourceDetail.rdmaTxThroughput': 'TX aktarım hızı',
+  'resourceDetail.rdmaPhysicalState': 'Fiziksel durum: {state}',
+  'resourceDetail.topologyUnavailable':
+    'Bu Worker üzerinde tek düğümlü ara bağlantı topolojisi kullanılamıyor.',
+  'resourceDetail.topologyUnavailableHint':
+    'Topoloji keşfi, desteklenen çoklu GPU düğümü ve uyumlu bir çalışma zamanı gerektirir.',
+  'resourceDetail.topologySummaryGpus': 'Hızlandırıcılar',
+  'resourceDetail.topologySummaryFastLinks': 'Yüksek hızlı bağlantı çiftleri',
+  'resourceDetail.topologySummaryRdma': 'RDMA bağlantı noktaları',
+  'resourceDetail.topologySummaryHost': 'Ana makine donanımı',
+  'resourceDetail.topologyDegradedCount': '{count} bozulmuş',
+  'resourceDetail.topologyAdapterCount': '{count} bağdaştırıcı',
+  'resourceDetail.crossCpuWarningTitle':
+    'CPU’lar arası GPU iletişimi algılandı',
+  'resourceDetail.crossCpuWarningDescription':
+    '{count} GPU çifti doğrudan yüksek hızlı bağlantı olmadan CPU ara bağlantılarından (NODE/SYS) geçiyor; bu durum dağıtık çıkarım performansını düşürebilir.',
+  'resourceDetail.interconnectMatrix': 'Ara bağlantı matrisi',
+  'resourceDetail.interconnectMatrixHelp':
+    'Tek düğümlü GPU-GPU ara bağlantı katmanları ve GPU-RDMA NIC PCIe yakınlığı. İzleme altında bağlantı sağlığını incelemek için herhangi bir RDMA bağlantı noktasına tıklayın.',
+  'resourceDetail.gpuInterconnect': 'Ara bağlantı',
+  'resourceDetail.gpuRdmaAffinity': 'NIC Yakınlığı',
+  'resourceDetail.topologyTierSelf': 'Kendisi',
+  'resourceDetail.topologyTierFast': 'Yüksek hızlı bağlantı',
+  'resourceDetail.topologyTierSwitch': 'PCIe anahtarı',
+  'resourceDetail.topologyTierHost': 'PCIe ana köprüsü',
+  'resourceDetail.topologyTierCrossCpu': 'CPU / NUMA arası',
+  'resourceDetail.topologyTierUnknown': 'Bilinmiyor',
+  'resourceDetail.topologyDegraded': 'Bozulmuş',
+  'resourceDetail.topologyNuma': 'NUMA {node}',
+  'resourceDetail.topologyActiveLinks': 'Etkin bağlantılar: {active} / {total}',
+  'resourceDetail.topologyDeviceDegraded': 'Bozulmuş ara bağlantı algılandı',
+  'resourceDetail.topologyPortDegraded':
+    'Bağlantı noktası bozulmuş veya bağlantı hatası bildiriyor',
+  'resourceDetail.topologyClickToInspectPort':
+    'İzleme altında bağlantı sağlığını incelemek için tıklayın',
+  'resourceDetail.inspectPortInMonitoring':
+    '{port} bağlantı sağlığını İzleme altında incele',
+  'resourceDetail.topologyRdmaPorts': 'RDMA bağlantı noktaları'
 };

@@ -233,9 +233,8 @@ export const useSupportedGPUList = () => {
       icon: <ProviderImage src={CambriconPNG} height={24} />
     },
     {
-      label: `${intl.formatMessage({ id: 'vendor.thead' })} `,
+      label: intl.formatMessage({ id: 'vendor.thead' }),
       hiddenTitle: true,
-      extra: intl.formatMessage({ id: 'common.tag.experimental' }),
       value: GPUDriverMap.THEAD,
       key: GPUDriverMap.THEAD,
       locale: false,

@@ -108,12 +108,48 @@ mock.module(
     import.meta.url
   ).href,
   {
-    defaultExport: ({ sectionKey, title, expanded, children }: any) =>
+    defaultExport: ({ sectionKey, title, expanded, onToggle, children }: any) =>
       createElement(
         'section',
-        { 'data-section-card': sectionKey, 'data-expanded': String(expanded) },
-        createElement('h3', {}, title),
-        expanded ? children : null
+        {
+          'data-section-card': sectionKey,
+          'data-monitoring-section': sectionKey,
+          'data-expanded': String(expanded)
+        },
+        createElement(
+          'button',
+          {
+            type: 'button',
+            'data-monitoring-section-toggle': '',
+            'aria-expanded': String(expanded),
+            'aria-controls': `content-${sectionKey}`,
+            onClick: () => onToggle?.(!expanded)
+          },
+          title
+        ),
+        createElement(
+          'div',
+          {
+            id: `content-${sectionKey}`,
+            ref: (el: HTMLDivElement | null) => {
+              if (!el) return;
+              el.getBoundingClientRect = () =>
+                ({
+                  height: expanded ? 240 : 0,
+                  width: 800,
+                  top: 100,
+                  left: 0,
+                  bottom: expanded ? 340 : 100,
+                  right: 800,
+                  x: 0,
+                  y: 100,
+                  toJSON: () => ({})
+                }) as DOMRect;
+            },
+            ...(expanded ? {} : { inert: '' })
+          },
+          expanded ? children : null
+        )
       )
   }
 );
@@ -595,7 +631,7 @@ test('deep-link focus waits while loading and clears once target arrives or sett
     }) as any;
 
   try {
-    // Initial render while data is still loading must NOT drop monitoringFocus
+    // Initial render while data is still loading shows spinner (no false empty flash) and keeps monitoringFocus
     await act(async () =>
       root.render(
         createElement(
@@ -606,6 +642,8 @@ test('deep-link focus waits while loading and clears once target arrives or sett
       )
     );
     assert.equal(cleared, 0);
+    assert.ok(document.querySelector('[data-rdma-loading]'));
+    assert.equal(document.querySelector('[data-rdma-empty]'), null);
 
     // Once ports arrive, the row expands and monitoringFocus is cleared
     await act(async () =>
@@ -634,6 +672,137 @@ test('deep-link focus waits while loading and clears once target arrives or sett
       )
     );
     assert.equal(cleared, 2);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('expanding a port with no supported counters renders an empty notice instead of a blank panel', async () => {
+  const unsupportedPort: RDMAPortStatus = {
+    adapter: 'mlx5_9',
+    port: 1,
+    link_layer: 'Ethernet',
+    state: 'ACTIVE',
+    state_code: 4,
+    phys_state: 'LinkUp',
+    rate_gbps: 100,
+    netdev: 'ens9f0',
+    pci_bdf: '0000:e1:00.0',
+    numa_node: 0,
+    supported_counters: []
+  };
+  const view = await renderMonitoring({
+    ports: [unsupportedPort],
+    metrics: {}
+  });
+  try {
+    const expandButton = document.querySelector(
+      '[data-rdma-port-expand="mlx5_9:1"]'
+    ) as HTMLButtonElement;
+    assert.ok(expandButton);
+    await act(async () => expandButton.click());
+    assert.ok(document.querySelector('[data-rdma-trends-empty]'));
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('cross-tab monitoringFocus expands a collapsed Network section before expanding and focusing the target port row', async () => {
+  let cleared = 0;
+  const root = createRoot(document.getElementById('root')!);
+  const makeValue = (
+    monitoringFocus: { section: 'network'; portKey?: string } | null
+  ) =>
+    ({
+      detail: {
+        data: {
+          worker: { id: 7, name: 'worker-7' },
+          devices: [],
+          instances: [],
+          rdma_ports: samplePorts
+        },
+        loading: false
+      },
+      metrics: {
+        data: {
+          worker_id: 7,
+          start: 1000,
+          end: 4600,
+          step: 15,
+          rdma_ports: samplePorts,
+          metrics: sampleMetrics
+        },
+        loading: false
+      },
+      metricsTransitioning: false,
+      target: { kind: 'worker', id: '7' },
+      scope: { window: '1h' },
+      tab: 'monitoring',
+      setTab: () => {},
+      monitoringFocus,
+      navigateToMonitoringPort: () => {},
+      clearMonitoringFocus: () => {
+        cleared += 1;
+      }
+    }) as any;
+
+  try {
+    await act(async () =>
+      root.render(
+        createElement(
+          ResourceContext.Provider,
+          { value: makeValue(null) },
+          createElement(MonitoringTab)
+        )
+      )
+    );
+    const networkToggle = document.querySelector(
+      '[data-section-card="network"] [data-monitoring-section-toggle]'
+    ) as HTMLButtonElement;
+    assert.equal(networkToggle.getAttribute('aria-expanded'), 'true');
+
+    // User collapses Network / Link Health
+    await act(async () => networkToggle.click());
+    assert.equal(networkToggle.getAttribute('aria-expanded'), 'false');
+
+    // Mock non-zero section content height once expanded so readiness check passes
+    const contentEl = document.getElementById('content-network')!;
+    contentEl.getBoundingClientRect = () =>
+      ({
+        height: 240,
+        width: 800,
+        top: 100,
+        left: 0,
+        bottom: 340,
+        right: 800,
+        x: 0,
+        y: 100,
+        toJSON: () => ({})
+      }) as DOMRect;
+
+    // Cross-tab navigation arrives with a target port
+    await act(async () =>
+      root.render(
+        createElement(
+          ResourceContext.Provider,
+          {
+            value: makeValue({ section: 'network', portKey: 'mlx5_1:1' })
+          },
+          createElement(MonitoringTab)
+        )
+      )
+    );
+    assert.equal(networkToggle.getAttribute('aria-expanded'), 'true');
+    assert.ok(document.querySelector('[data-rdma-port-trends="mlx5_1:1"]'));
+    assert.equal(cleared, 1);
+
+    for (let i = 0; i < 12; i++) {
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    }
+    const expandButton = document.querySelector(
+      '[data-rdma-port-expand="mlx5_1:1"]'
+    );
+    assert.equal(document.activeElement, expandButton);
   } finally {
     await act(async () => root.unmount());
   }

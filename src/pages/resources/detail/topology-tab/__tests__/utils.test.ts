@@ -7,6 +7,7 @@ import type {
 } from '../../config/types';
 import {
   buildDegradedPairSet,
+  countDegradedPairs,
   countFastLinkPairs,
   extractNumaNodes,
   formatCellDisplayLabel,
@@ -305,12 +306,43 @@ test('shouldCompactCellLabels switches to centered initial letters only when cel
     7
   );
 
+  // Duplicate symmetric pairs and out-of-range indices are deduplicated and ignored.
+  const duplicatePairsTopology: WorkerTopology = {
+    ...sampleTopology(),
+    degraded_pairs: [
+      [0, 1],
+      [1, 0],
+      [0, 99],
+      [-1, 1]
+    ]
+  };
+  assert.equal(countDegradedPairs(duplicatePairsTopology), 1);
+
+  // When degraded_pairs is empty, degraded fast-linked devices still match matrix cells.
+  const deviceFallbackTopology: WorkerTopology = {
+    ...sampleTopology(),
+    degraded_pairs: []
+  };
+  assert.equal(countDegradedPairs(deviceFallbackTopology), 1);
+  const fallbackSummary = summarizeTopologyHardware(
+    {
+      worker: { id: 7, name: 'worker-7', status: {} } as any,
+      can_edit: false,
+      cluster_name: 'prod',
+      selected_device_id: null,
+      devices: [],
+      instances: [],
+      rdma_ports: [],
+      topology: deviceFallbackTopology
+    },
+    []
+  );
+  assert.equal(fallbackSummary.degradedPairs, 1);
+
   // UUID fallback stays short enough to avoid overflowing sticky row headers
   assert.equal(
     shortDeviceIdentity({
-      index: 0,
-      uuid: 'SIM-MTHREADS-S5000-00',
-      name: 'MTT S5000'
+      uuid: 'SIM-MTHREADS-S5000-00'
     }),
     'SIM-MTHR…'
   );

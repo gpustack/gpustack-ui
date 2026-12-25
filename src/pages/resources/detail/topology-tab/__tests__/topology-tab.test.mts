@@ -406,3 +406,24 @@ test('TopologyTab focuses on NIC Affinity with capped table width on single-GPU 
     await view.unmount();
   }
 });
+
+test('TopologyTab tolerates missing cross_cpu_pairs and empty numa_affinity strings', async () => {
+  const partialTopology = {
+    ...sampleTopology,
+    devices: sampleTopology.devices.map((device) => ({
+      ...device,
+      numa_affinity: '   '
+    })),
+    cross_cpu_pairs: undefined as any
+  };
+  const view = await renderTopology(makeDetail(partialTopology, []));
+  try {
+    assert.equal(
+      document.querySelector('[data-topology-cross-cpu-alert]'),
+      null
+    );
+    assert.ok(document.querySelector('[data-topology-matrix]'));
+  } finally {
+    await view.unmount();
+  }
+});

@@ -152,9 +152,7 @@ export default {
   'resourceDetail.topologySummaryGpus': 'アクセラレータ',
   'resourceDetail.topologySummaryFastLinks': '高速リンクペア',
   'resourceDetail.topologySummaryRdma': 'RDMA ポート',
-  'resourceDetail.topologySummaryHost': 'ホストハードウェア',
   'resourceDetail.topologyDegradedCount': '{count} 劣化',
-  'resourceDetail.topologyAdapterCount': '{count} アダプター',
   'resourceDetail.crossCpuWarningTitle': 'CPU 間をまたぐ GPU 通信を検出',
   'resourceDetail.crossCpuWarningDescription':
     '{count} 組の GPU ペアが高速リンクなしで CPU インターコネクト（NODE/SYS）を経由するため、分散推論スループットが低下する可能性があります。',

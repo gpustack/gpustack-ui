@@ -150,9 +150,7 @@ export default {
   'resourceDetail.topologySummaryGpus': 'Hızlandırıcılar',
   'resourceDetail.topologySummaryFastLinks': 'Yüksek hızlı bağlantı çiftleri',
   'resourceDetail.topologySummaryRdma': 'RDMA bağlantı noktaları',
-  'resourceDetail.topologySummaryHost': 'Ana makine donanımı',
   'resourceDetail.topologyDegradedCount': '{count} bozulmuş',
-  'resourceDetail.topologyAdapterCount': '{count} bağdaştırıcı',
   'resourceDetail.crossCpuWarningTitle':
     'CPU’lar arası GPU iletişimi algılandı',
   'resourceDetail.crossCpuWarningDescription':

@@ -146,9 +146,7 @@ export default {
   'resourceDetail.topologySummaryGpus': '加速卡',
   'resourceDetail.topologySummaryFastLinks': '高速互联对',
   'resourceDetail.topologySummaryRdma': 'RDMA 端口',
-  'resourceDetail.topologySummaryHost': '主机硬件',
   'resourceDetail.topologyDegradedCount': '{count} 降级',
-  'resourceDetail.topologyAdapterCount': '{count} 适配器',
   'resourceDetail.crossCpuWarningTitle': '检测到跨 CPU 的 GPU 通信路径',
   'resourceDetail.crossCpuWarningDescription':
     '有 {count} 对 GPU 需跨越 CPU 互联（NODE/SYS）通信且无直连高速链路，可能降低分布式推理吞吐。',

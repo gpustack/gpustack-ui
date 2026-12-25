@@ -151,9 +151,7 @@ export default {
   'resourceDetail.topologySummaryGpus': 'Accelerators',
   'resourceDetail.topologySummaryFastLinks': 'High-speed link pairs',
   'resourceDetail.topologySummaryRdma': 'RDMA ports',
-  'resourceDetail.topologySummaryHost': 'Host hardware',
   'resourceDetail.topologyDegradedCount': '{count} degraded',
-  'resourceDetail.topologyAdapterCount': '{count} adapters',
   'resourceDetail.crossCpuWarningTitle': 'Cross-CPU GPU communication detected',
   'resourceDetail.crossCpuWarningDescription':
     '{count} GPU pairs traverse CPU interconnects (NODE/SYS) without a direct high-speed link, which can reduce distributed inference throughput.',

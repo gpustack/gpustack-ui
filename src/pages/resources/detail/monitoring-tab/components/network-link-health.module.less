@@ -16,7 +16,7 @@
 .adapterMeta {
   font-size: var(--font-size-caption, 12px);
   line-height: 16px;
-  color: var(--ant-color-text-tertiary);
+  color: var(--ant-color-text-secondary);
   font-family: var(--ant-font-family-code);
   white-space: nowrap;
 }
@@ -61,8 +61,11 @@
   }
 }
 
-.highlightedRow :global(td) {
-  background: var(--ant-color-warning-bg) !important;
+.wrapper
+  :global(.ant-table-tbody)
+  > .highlightedRow
+  > :global(td.ant-table-cell) {
+  background: var(--color-status-warning-bg, var(--ant-color-warning-bg));
   transition: background-color 0.3s ease;
 }
 

@@ -210,6 +210,9 @@ export const isPortDegraded = (
   if (fecUncorrectable.status === 'available' && fecUncorrectable.value > 0) {
     reasons.push('fec_uncorrectable');
   }
+  // INIT/ARMED ('non_active') are transitional polling states rather than link
+  // faults, so `degraded` intentionally excludes 'non_active' while keeping it
+  // in `reasons` for diagnostic callers.
   return {
     degraded: reasons.some(
       (reason) =>

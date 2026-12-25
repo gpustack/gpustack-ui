@@ -150,9 +150,9 @@ export default function MonitoringTab() {
               }
               onFocusHandled={clearMonitoringFocus}
             />
-          ) : (
-            <MetricGrid charts={group.charts!} compactEmpty />
-          )}
+          ) : group.charts ? (
+            <MetricGrid charts={group.charts} compactEmpty />
+          ) : null}
         </MonitoringSectionCard>
       ))}
     </Flex>

@@ -151,9 +151,7 @@ export default {
   'resourceDetail.topologySummaryGpus': 'Ускорители',
   'resourceDetail.topologySummaryFastLinks': 'Высокоскоростные пары',
   'resourceDetail.topologySummaryRdma': 'Порты RDMA',
-  'resourceDetail.topologySummaryHost': 'Оборудование хоста',
   'resourceDetail.topologyDegradedCount': 'Деградация: {count}',
-  'resourceDetail.topologyAdapterCount': 'Адаптеров: {count}',
   'resourceDetail.crossCpuWarningTitle': 'Обнаружен межпроцессорный обмен GPU',
   'resourceDetail.crossCpuWarningDescription':
     'Пар GPU через межпроцессорные шины (NODE/SYS) без прямого скоростного канала: {count}. Это может снизить производительность распределённого инференса.',

@@ -28,6 +28,16 @@ import styles from './network-link-health.module.less';
 
 type HighlightTone = 'none' | 'warning' | 'error';
 
+const resolveCounterClass = (
+  value: number,
+  highlightTone: HighlightTone
+): string => {
+  if (value <= 0) return styles.numeric;
+  if (highlightTone === 'error') return styles.counterError;
+  if (highlightTone === 'warning') return styles.counterWarning;
+  return styles.numeric;
+};
+
 function CounterValueCell({
   cell,
   highlightTone,
@@ -53,12 +63,7 @@ function CounterValueCell({
       </span>
     );
   }
-  const className =
-    cell.value > 0 && highlightTone === 'error'
-      ? styles.counterError
-      : cell.value > 0 && highlightTone === 'warning'
-        ? styles.counterWarning
-        : styles.numeric;
+  const className = resolveCounterClass(cell.value, highlightTone);
   return (
     <span className={className} data-counter-state="available">
       {formatCounterCount(cell.value, locale)}
@@ -267,6 +272,7 @@ const renderExpandedPortRow = (port: RDMAPortStatus) => (
 
 const FOCUS_SETTLE_TIMEOUT_MS = 1000;
 const ALIGN_TIMEOUT_MS = 1500;
+const HIGHLIGHT_DURATION_MS = 4000;
 
 const isSectionExpandedAndVisible = (row: HTMLElement) => {
   if (row.closest('[inert]')) return false;
@@ -381,8 +387,15 @@ export default function NetworkLinkHealth({
     null
   );
   const cancelScroll = useRef<(() => void) | null>(null);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => cancelScroll.current?.(), []);
+  useEffect(
+    () => () => {
+      cancelScroll.current?.();
+      if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!focusedPortKey) return;
@@ -394,6 +407,13 @@ export default function NetworkLinkHealth({
         keys.includes(focusedPortKey) ? keys : [...keys, focusedPortKey]
       );
       setHighlightedPortKey(focusedPortKey);
+      if (highlightTimer.current) clearTimeout(highlightTimer.current);
+      highlightTimer.current = setTimeout(() => {
+        setHighlightedPortKey((current) =>
+          current === focusedPortKey ? null : current
+        );
+        highlightTimer.current = null;
+      }, HIGHLIGHT_DURATION_MS);
       cancelScroll.current?.();
       cancelScroll.current = scrollAndFocusPortRow(
         rdmaPortRowId(targetPort.adapter, targetPort.port)

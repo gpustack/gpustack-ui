@@ -10,31 +10,32 @@ export default {
   'requestTracing.requestId': 'İstek kimliği',
   'requestTracing.traceId': 'İz kimliği',
   'requestTracing.httpStatus': 'HTTP durum kodu',
-  'requestTracing.scope': 'Sorgu kapsamı',
-  'requestTracing.platformScope': 'Platform istekleri',
-  'requestTracing.routerScope': 'Yönlendirici çağrıları',
-  'requestTracing.engineScope': 'Motor çağrıları',
   'requestTracing.allHttpStatuses': 'Tüm HTTP durumları',
   'requestTracing.disconnected': 'Bağlantı kesildi',
   'requestTracing.disconnectedBeforeHeaders':
     'Yanıt başlıkları alınmadan bağlantı kesildi',
   'requestTracing.upstreamTimeout': 'Üst akış zaman aşımı',
   'requestTracing.streaming': 'Akış yanıtı',
-  'requestTracing.identifierPlaceholder': 'İstek veya iz kimliği girin',
+  'requestTracing.identifierPlaceholder': 'İstek kimliğinin tamamını girin',
+  'requestTracing.minDuration': 'En kısa toplam süre',
+  'requestTracing.invalidDuration':
+    '1 ile 2147483647 arasında bir tam sayı girin (ms).',
   'requestTracing.historyNote':
     'Yalnızca seçilen zaman aralığında kaydedilmiş istek izleri gösterilir.',
   'requestTracing.success': 'Başarılı',
   'requestTracing.error': 'Başarısız',
   'requestTracing.cancelled': 'Bağlantı kesildi',
   'requestTracing.unknown': 'Bilinmiyor',
-  'requestTracing.instance': 'Model örneği',
   'requestTracing.instanceColumn': 'Örnek',
   'requestTracing.instanceName': 'Örnek: {name}',
-  'requestTracing.allInstances': 'Tüm örnekler',
   'requestTracing.search': 'Ara',
   'requestTracing.reset': 'Filtreleri sıfırla',
-  'requestTracing.recentRecords': 'Son kaydedilen istekler',
-  'requestTracing.refresh': 'İstekleri yenile',
+  'requestTracing.instance': 'Model örneği',
+  'requestTracing.allInstances': 'Tüm örnekler',
+  'requestTracing.loadMore': 'Daha fazla yükle',
+  'requestTracing.loaded': 'Gösterilen istek sayısı: {count}',
+  'requestTracing.partialResults':
+    'Yoğun zaman aralıklarındaki isteklerin yalnızca bir kısmı gösterilir. Zaman aralığını daraltın veya istek kimliğiyle arayın.',
   'requestTracing.request': 'İstek',
   'requestTracing.elapsed': 'Süre',
   'requestTracing.endpoint': 'Uç nokta',
@@ -61,12 +62,15 @@ export default {
   'requestTracing.queue': 'Kuyrukta bekleme süresi',
   'requestTracing.spanStatus': 'Span durumu',
   'requestTracing.spanError': 'Hata',
-  'requestTracing.noRecords': 'Filtrelerle eşleşen kayıtlı istek yok',
-  'requestTracing.emptyPage':
-    'Bu sayfada kayıt yok. Sonraki sayfaya geçebilirsiniz.',
+  'requestTracing.noRecords': 'Eşleşen platform isteği bulunamadı',
   'requestTracing.traceNotFound': 'Kayıtlı iz bulunamadı',
   'requestTracing.queryFailed': 'İstek izleri alınamadı',
-  'requestTracing.narrowSearch':
-    'Daha kısa bir zaman aralığı seçin veya filtre ekleyip yeniden arayın.',
+  'requestTracing.invalidIdentifier':
+    'İstek kimliği en fazla 255 karakter olabilir.',
+  'requestTracing.identifierTooLong':
+    'Kodlanmış istek kimliği arama için çok uzun. Kimlikte fazladan metin olup olmadığını kontrol edin.',
+  'requestTracing.emptyBatch':
+    'Bu grupta eşleşme yok. Aramaya devam etmek için daha fazla yükleyin.',
+  'requestTracing.appendFailed': 'Daha fazla istek yüklenemedi',
   'requestTracing.retry': 'Yeniden dene'
 };

@@ -10,31 +10,32 @@ export default {
   'requestTracing.requestId': 'Request ID',
   'requestTracing.traceId': 'Trace ID',
   'requestTracing.httpStatus': 'HTTP status',
-  'requestTracing.scope': 'Query scope',
-  'requestTracing.platformScope': 'Platform requests',
-  'requestTracing.routerScope': 'Router calls',
-  'requestTracing.engineScope': 'Engine calls',
   'requestTracing.allHttpStatuses': 'All HTTP statuses',
   'requestTracing.disconnected': 'Disconnected',
   'requestTracing.disconnectedBeforeHeaders':
     'Disconnected before response headers',
   'requestTracing.upstreamTimeout': 'Upstream timeout',
   'requestTracing.streaming': 'Streaming',
-  'requestTracing.identifierPlaceholder': 'Enter a Request ID or Trace ID',
+  'requestTracing.identifierPlaceholder': 'Enter the full request ID',
+  'requestTracing.minDuration': 'Minimum duration',
+  'requestTracing.invalidDuration':
+    'Enter a whole number from 1 to 2147483647 ms.',
   'requestTracing.historyNote':
     'Only retained request traces in the selected time range are shown.',
   'requestTracing.success': 'Success',
   'requestTracing.error': 'Failed',
   'requestTracing.cancelled': 'Disconnected',
   'requestTracing.unknown': 'Unknown',
-  'requestTracing.instance': 'Model instance',
   'requestTracing.instanceColumn': 'Instance',
   'requestTracing.instanceName': 'Instance: {name}',
-  'requestTracing.allInstances': 'All instances',
   'requestTracing.search': 'Search',
   'requestTracing.reset': 'Reset filters',
-  'requestTracing.recentRecords': 'Recent retained requests',
-  'requestTracing.refresh': 'Refresh requests',
+  'requestTracing.instance': 'Model instance',
+  'requestTracing.allInstances': 'All instances',
+  'requestTracing.loadMore': 'Load more',
+  'requestTracing.loaded': '{count} shown',
+  'requestTracing.partialResults':
+    'Some busy intervals are sampled. Narrow the time range or search by request ID.',
   'requestTracing.request': 'Request',
   'requestTracing.elapsed': 'Duration',
   'requestTracing.endpoint': 'Endpoint',
@@ -62,12 +63,15 @@ export default {
   'requestTracing.queue': 'Queue time',
   'requestTracing.spanStatus': 'Span status',
   'requestTracing.spanError': 'Error',
-  'requestTracing.noRecords': 'No matching retained requests',
-  'requestTracing.emptyPage':
-    'This page has no records. Continue to the next page.',
+  'requestTracing.noRecords': 'No matching platform requests found',
   'requestTracing.traceNotFound': 'Retained trace not found',
   'requestTracing.queryFailed': 'Request tracing query failed',
-  'requestTracing.narrowSearch':
-    'Try a shorter time range or add a filter, then search again.',
+  'requestTracing.invalidIdentifier':
+    'Request IDs can contain up to 255 characters.',
+  'requestTracing.identifierTooLong':
+    'The encoded request ID is too long to search. Check for extra text in the ID.',
+  'requestTracing.emptyBatch':
+    'No matches in this batch. Load more to continue searching.',
+  'requestTracing.appendFailed': 'Could not load more requests',
   'requestTracing.retry': 'Retry'
 };

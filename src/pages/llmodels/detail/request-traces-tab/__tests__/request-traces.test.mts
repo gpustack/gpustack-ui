@@ -93,6 +93,7 @@ for (const file of [
   '../request-http-status.module.less',
   '../trace-details.module.less',
   '../trace-filters.module.less',
+  '../trace-table.module.less',
   '../../../../_components/monitoring/time-range-presets.module.less'
 ]) {
   mock.module(new URL(file, import.meta.url).href, { defaultExport: {} });
@@ -150,7 +151,10 @@ mock.module('@gpustack/core-ui', {
       lastPagination = pagination;
       return createElement(
         'section',
-        { 'data-pagination-size': pagination?.size },
+        {
+          className: 'seal-table-scroll-y',
+          'data-pagination-size': pagination?.size
+        },
         ...columns.map(({ title }: { title: string }) =>
           createElement('div', { key: title, 'data-column': title }, title)
         ),
@@ -177,7 +181,7 @@ mock.module('@gpustack/core-ui', {
 const { default: RequestTracesTab } = await import('../index');
 const { getTraceDetail, getTraceRecords } = await import('../requests');
 const enabled = { tracing_enabled: true, trace_query_configured: true };
-const page = { items: [], cursor: 'first', next_cursor: null };
+const page = { items: [] };
 const row: TraceRecord = {
   request_id: 'trace-request',
   trace_id: 'abc',
@@ -242,12 +246,11 @@ const select = async (key: string, value: string, namespace?: string) => {
     field.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
   });
 };
-const instanceOptions = () =>
-  Array.from(selectField('instance')!.options, (option) => option.value);
-const typeIdentifier = async (q: string) => {
+const typeInput = async (field: string, q: string) => {
   const input = document.querySelector<HTMLInputElement>(
-    'input[placeholder="requestTracing.identifierPlaceholder"]'
-  )!;
+    `input[aria-label="requestTracing.${field}"]`
+  );
+  assert.ok(input, field);
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       dom.window.HTMLInputElement.prototype,
@@ -256,6 +259,8 @@ const typeIdentifier = async (q: string) => {
     input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
   });
 };
+const typeIdentifier = (q: string) => typeInput('identifier', q);
+const typeDuration = (value: string) => typeInput('minDuration', value);
 const search = async (q: string) => {
   await typeIdentifier(q);
   await click(button('requestTracing.search'));
@@ -327,193 +332,241 @@ test('an unavailable trace query endpoint and a failed capability check skip lis
   assert.equal(listQueries().length, 0);
 });
 
-test('a failed second page keeps its cursor for retry and the original first page for back navigation', async (t) => {
-  let fail = true;
-  request.mock.mockImplementation(async (path, options) => {
-    if (path.endsWith('/capabilities')) return enabled;
-    if (options.params?.cursor === 'next') {
-      if (fail) throw { response: { status: 503 } };
-      return { ...page, cursor: 'next' };
-    }
-    return { ...page, items: [row], next_cursor: 'next' };
-  });
-  await mount(t);
-  assert.equal(
-    document
-      .querySelector('section[data-pagination-size]')
-      ?.getAttribute('data-pagination-size'),
-    'middle'
-  );
-  await click(
-    document.querySelector<HTMLElement>('.ant-pagination-next button')!
-  );
-  assert.ok(content().includes('requestTracing.queryFailed'));
-  assert.ok(!content().includes('requestTracing.narrowSearch'));
-  assert.ok(!content().includes('requestTracing.noRecords'));
-  fail = false;
-  await click(button('requestTracing.retry'));
-  assert.equal(listQueries().at(-1)?.cursor, 'next');
-  assert.ok(!content().includes('requestTracing.narrowSearch'));
-  assert.ok(content().includes('requestTracing.noRecords'));
-  await click(
-    document.querySelector<HTMLElement>('.ant-pagination-prev button')!
-  );
-  assert.equal(listQueries().at(-1)?.cursor, 'first');
-  assert.ok(content().includes('trace-request'));
-});
-
-test('an empty page with a next cursor keeps forward pagination available', async (t) => {
-  request.mock.mockImplementation(async (path, { params }) => {
-    if (path.endsWith('/capabilities')) return enabled;
-    if (params?.cursor === 'next') return { ...page, items: [row] };
-    return { ...page, next_cursor: 'next' };
-  });
-  await mount(t);
-  assert.ok(!content().includes('requestTracing.noRecords'));
-  assert.ok(content().includes('requestTracing.emptyPage'));
-  await click(
-    document.querySelector<HTMLElement>('.ant-pagination-next button')!
-  );
-  assert.equal(listQueries().at(-1)?.cursor, 'next');
-  assert.ok(content().includes('trace-request'));
-});
-
-test('changing EPD scope filters the instances, closes the drawer, resets pagination, and retains applicable search conditions', async (t) => {
-  roles = ['encoder', 'prefill', 'decode', 'router', 'kv-conductor'].map(
-    (name) => ({ name })
-  );
-  instances = [
-    { id: 1, name: 'Current instance', role: 'router' },
-    { id: 2, name: 'Prefill', role: 'prefill' },
-    { id: 3, name: 'Decode', role: 'decode' },
-    { id: 4, name: 'Encoder', role: 'encoder' },
-    { id: 5, name: 'KV Conductor', role: 'kv-conductor' },
-    { id: 6, name: 'No role', role: null },
-    { id: 7, name: 'Unknown', role: 'unknown' }
-  ];
-  const pendingDetail = Promise.withResolvers<unknown>();
-  request.mock.mockImplementation(async (path) => {
-    if (path.endsWith('/capabilities')) return enabled;
-    if (path.endsWith('/request-traces')) {
-      return { ...page, items: [row], next_cursor: 'next' };
-    }
-    return pendingDetail.promise;
-  });
-  await mount(t);
-  assert.equal(listQueries()[0]?.scope, 'platform');
-  assert.deepEqual(instanceOptions(), ['', '1']);
-  await select('httpStatus', '5xx');
-  await select('instance', '1');
-  await select('window', '1h', 'modelMonitoring');
-  await search('  Tenant-a/0012  ');
-  await click(
-    document.querySelector<HTMLElement>('.ant-pagination-next button')!
-  );
-  assert.equal(listQueries().at(-1)?.cursor, 'next');
-  await click(button('trace-request'));
-  const detailCall = request.mock.calls.at(-1)!.arguments;
-  assert.deepEqual(detailCall[1].params, {
-    scope: 'platform',
-    entry_span_id: 'entry'
-  });
-  await select('scope', 'router');
-  assert.ok(detailCall[1].signal.aborted);
-  assert.equal(document.querySelector('[role="dialog"]'), null);
-  assert.deepEqual(instanceOptions(), ['', '1']);
-  assert.equal(selectField('instance')?.value, '1');
-  assert.equal(selectField('httpStatus')?.value, '5xx');
-  assert.deepEqual(JSON.parse(JSON.stringify(listQueries().at(-1))), {
-    scope: 'router',
-    q: '  Tenant-a/0012  ',
-    instance_id: 1,
-    http_status: '5xx',
-    window: '1h',
-    page_size: 10
-  });
-  await select('scope', 'engine');
-  assert.deepEqual(instanceOptions(), ['', '2', '3', '4']);
-  assert.equal(selectField('instance')?.value, '');
-  assert.equal(selectField('httpStatus'), null);
-  assert.deepEqual(JSON.parse(JSON.stringify(listQueries().at(-1))), {
-    scope: 'engine',
-    q: '  Tenant-a/0012  ',
-    window: '1h',
-    page_size: 10
-  });
-  await select('instance', '4');
-  await click(button('requestTracing.search'));
-  assert.equal(selectField('instance')?.value, '4');
-  assert.equal(listQueries().at(-1)?.instance_id, 4);
-  await select('scope', 'router');
-  assert.equal(selectField('instance')?.value, '');
-  assert.equal(selectField('httpStatus')?.value, '');
-  assert.equal(listQueries().at(-1)?.scope, 'router');
-  assert.equal(listQueries().at(-1)?.instance_id, undefined);
-  assert.equal(listQueries().at(-1)?.http_status, undefined);
-  assert.equal(listQueries().at(-1)?.cursor, undefined);
-  await select('httpStatus', 'disconnected');
-  await click(button('requestTracing.search'));
-  assert.equal(listQueries().at(-1)?.http_status, 'disconnected');
-  await click(button('trace-request'));
-  assert.deepEqual(request.mock.calls.at(-1)?.arguments[1].params, {
-    scope: 'router',
-    entry_span_id: 'entry'
-  });
-  await click(button('Close'));
-  await click(button('requestTracing.reset'));
-  assert.equal(selectField('scope')?.value, 'platform');
-  assert.equal(listQueries().at(-1)?.scope, 'platform');
-  assert.equal(listQueries().at(-1)?.q, undefined);
-});
-
-test('a non-PD instance remains selected across platform and engine scopes', async (t) => {
+test('the platform request sample defaults to 24 hours without scopes or page numbers', async (t) => {
   request.mock.mockImplementation(async (path) =>
     path.endsWith('/capabilities') ? enabled : page
   );
   await mount(t);
-  assert.deepEqual(instanceOptions(), ['', '1']);
+  assert.deepEqual(JSON.parse(JSON.stringify(listQueries())), [
+    { window: '24h' }
+  ]);
+  assert.equal(selectField('scope'), null);
+  assert.deepEqual(
+    Array.from(selectField('instance')!.options, (item) => item.value),
+    ['', '1']
+  );
+  assert.equal(lastPagination, undefined);
+  assert.ok(!content().includes('requestTracing.sampleNote'));
+  assert.ok(!content().includes('requestTracing.recentRecords'));
+  assert.ok(!content().includes('requestTracing.loaded'));
+  assert.ok(content().includes('requestTracing.noRecords'));
+});
+
+test('platform filters list only router instances for a split deployment and can clear the selection', async (t) => {
+  roles = ['router', 'prefill', 'decode'].map((name) => ({ name }));
+  instances = [
+    { id: 1, name: 'Router', role: 'router' },
+    { id: 2, name: 'Prefill', role: 'prefill' },
+    { id: 3, name: 'Decode', role: 'decode' },
+    { id: 4, name: 'Unassigned', role: null }
+  ];
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : page
+  );
+  await mount(t);
+  assert.deepEqual(
+    Array.from(selectField('instance')!.options, (item) => item.value),
+    ['', '1']
+  );
   await select('instance', '1');
-  await select('scope', 'engine');
-  assert.deepEqual(instanceOptions(), ['', '1']);
-  assert.equal(selectField('instance')?.value, '1');
   assert.equal(listQueries().at(-1)?.instance_id, 1);
-  await select('scope', 'router');
-  assert.deepEqual(instanceOptions(), ['']);
-  assert.equal(selectField('instance')?.value, '');
+  await select('instance', '');
   assert.equal(listQueries().at(-1)?.instance_id, undefined);
 });
 
-test('trace requests send the selected time range and identify details by scope and entry span', async () => {
+test('load more keeps the filters and merges overlapping seconds by entry', async (t) => {
+  const next = { start: 100, end: 120, page_size: 40 };
+  request.mock.mockImplementation(async (path, options) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (options.params?.page_size)
+      return {
+        items: [row, { ...row, entry_span_id: 'second' }],
+        truncated: true
+      };
+    return { items: [row], next_query: next };
+  });
+  await mount(t);
+  await select('httpStatus', '2xx');
+  await select('instance', '1');
+  assert.equal(content().split('requestTracing.loaded').length, 2);
+  await click(button('requestTracing.loadMore'));
+  assert.deepEqual(JSON.parse(JSON.stringify(listQueries().at(-1))), {
+    ...next,
+    instance_id: 1,
+    http_status: '2xx'
+  });
+  assert.equal(document.querySelectorAll('[data-entry]').length, 2);
+  assert.equal(document.querySelectorAll('[data-entry="entry"]').length, 1);
+  assert.ok(content().includes('requestTracing.partialResults'));
+  assert.equal(content().split('requestTracing.loaded').length, 2);
+  assert.ok(!content().includes('requestTracing.recentRecords'));
+  assert.ok(!content().includes('requestTracing.sampleNote'));
+  assert.ok(!content().includes('requestTracing.loadMore'));
+  await click(button('requestTracing.reset'));
+  assert.equal(document.querySelectorAll('[data-entry]').length, 1);
+  assert.ok(!content().includes('requestTracing.partialResults'));
+  assert.deepEqual(JSON.parse(JSON.stringify(listQueries().at(-1))), {
+    window: '24h'
+  });
+});
+
+for (const action of ['loadMore', 'retry']) {
+  test(`${action} applies pending text filters before continuing a batch`, async (t) => {
+    request.mock.mockImplementation(async (path, options) => {
+      if (path.endsWith('/capabilities')) return enabled;
+      if (options.params?.page_size) throw { response: { status: 503 } };
+      if (options.params?.q) return page;
+      return {
+        items: [row],
+        next_query: { start: 10, end: 30, page_size: 20 }
+      };
+    });
+    await mount(t);
+    if (action === 'retry') await click(button('requestTracing.loadMore'));
+    const before = listQueries().length;
+    await typeDuration('120');
+    await typeIdentifier('new-request');
+    await click(button('requestTracing.' + action));
+    await act(async () => wait(420));
+    assert.deepEqual(JSON.parse(JSON.stringify(listQueries().slice(before))), [
+      { window: '24h', q: 'new-request', min_duration_ms: 120 }
+    ]);
+    assert.equal(content().includes(row.request_id!), false);
+  });
+}
+
+test('a failed load more retries the same batch and a filter change cancels it', async (t) => {
+  const pending = Promise.withResolvers<unknown>();
+  let attempt = 0;
+  request.mock.mockImplementation(async (path, options) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (options.params?.http_status) return page;
+    if (options.params?.page_size) {
+      if (++attempt === 1) throw { response: { status: 503 } };
+      return pending.promise;
+    }
+    return { items: [row], next_query: { start: 10, end: 30, page_size: 20 } };
+  });
+  await mount(t);
+  await click(button('requestTracing.loadMore'));
+  assert.ok(content().includes(row.request_id!));
+  const alert = document.querySelector('.ant-alert')!;
+  const table = document.querySelector('section')!;
+  assert.ok(
+    table.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+    'append failure appears after the table'
+  );
+  await typeDuration('-2');
+  await click(button('requestTracing.retry'));
+  assert.equal(attempt, 1);
+  await typeDuration('');
+  await click(button('requestTracing.retry'));
+  assert.equal(attempt, 2);
+  const signal = request.mock.calls.at(-1)!.arguments[1].signal;
+  await select('httpStatus', '5xx');
+  assert.ok(signal.aborted);
+  await act(async () => pending.resolve({ items: [row] }));
+  assert.ok(!content().includes(row.request_id!));
+  assert.ok(!content().includes('requestTracing.loadMore'));
+});
+
+test('duration and ID edits coalesce, keep milliseconds, and reset together', async (t) => {
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : page
+  );
+  await mount(t);
+  await typeDuration('5');
+  await typeDuration('5000');
+  await typeIdentifier('req-1');
+  assert.equal(listQueries().length, 1);
+  await act(async () => wait(420));
+  assert.equal(listQueries().length, 2);
+  assert.equal(listQueries().at(-1)?.min_duration_ms, 5000);
+  assert.equal(listQueries().at(-1)?.q, 'req-1');
+  await typeDuration('750');
+  await select('httpStatus', 'disconnected');
+  assert.equal(listQueries().at(-1)?.min_duration_ms, 750);
+  assert.equal(listQueries().at(-1)?.http_status, 'disconnected');
+  await typeDuration('');
+  await click(button('requestTracing.search'));
+  assert.equal(listQueries().at(-1)?.min_duration_ms, undefined);
+  await typeDuration('1');
+  await click(button('requestTracing.reset'));
+  await act(async () => wait(420));
+  assert.equal(listQueries().length, 5);
+  assert.deepEqual(JSON.parse(JSON.stringify(listQueries().at(-1))), {
+    window: '24h'
+  });
+});
+
+test('invalid millisecond values do not run a broader query', async (t) => {
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : page
+  );
+  await mount(t);
+  for (const value of ['0', '-1', '3.5', 'abc', '2147483648']) {
+    await typeDuration(value);
+    await click(button('requestTracing.search'));
+    assert.ok(content().includes('requestTracing.invalidDuration'));
+  }
+  await select('httpStatus', '5xx');
+  await act(async () => wait(420));
+  assert.equal(listQueries().length, 1);
+  await typeDuration('2147483647');
+  await click(button('requestTracing.search'));
+  assert.equal(listQueries().at(-1)?.min_duration_ms, 2147483647);
+  assert.equal(listQueries().at(-1)?.http_status, '5xx');
+});
+
+test('distinct entries with the same request ID open their own details and filter edits close the drawer', async (t) => {
+  const pendingDetail = Promise.withResolvers<unknown>();
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (path.endsWith('/request-traces'))
+      return { items: [row, { ...row, entry_span_id: 'another' }] };
+    return pendingDetail.promise;
+  });
+  await mount(t);
+  const matches = buttons().filter(
+    (item) => item.textContent === row.request_id
+  );
+  assert.equal(matches.length, 2);
+  await click(matches[1]);
+  const call = request.mock.calls.at(-1)!.arguments;
+  assert.deepEqual(call[1].params, {
+    scope: 'platform',
+    entry_span_id: 'another'
+  });
+  assert.ok(document.querySelector('[role="dialog"]'));
+  await select('httpStatus', 'disconnected');
+  assert.ok(call[1].signal.aborted);
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+});
+
+test('request filters and scoped detail IDs use separate query contracts', async () => {
   request.mock.mockImplementation(async () => ({}));
   const signal = new AbortController().signal;
+  await getTraceRecords(4, { range: { window: '24h' } }, signal);
   await getTraceRecords(
     4,
-    { scope: 'platform', range: { window: '24h' } },
+    { range: { start: 12, end: 34 }, http_status: '3xx', min_duration_ms: 100 },
     signal
   );
-  await getTraceRecords(
-    4,
-    { scope: 'router', range: { start: 12, end: 34 }, http_status: '3xx' },
-    signal
-  );
-  await getTraceDetail(4, row, 'router', signal);
-  await getTraceDetail(4, { ...row, entry_span_id: null }, 'platform', signal);
+  await getTraceDetail(4, row, signal);
+  await getTraceDetail(4, { ...row, entry_span_id: null }, signal);
   const args = request.mock.calls.map(({ arguments: [path, options] }) => [
     path,
     JSON.parse(JSON.stringify(options.params))
   ]);
   assert.deepEqual(args, [
+    ['/models/4/request-traces', { window: '24h' }],
     [
       '/models/4/request-traces',
-      { scope: 'platform', window: '24h', page_size: 10 }
-    ],
-    [
-      '/models/4/request-traces',
-      { scope: 'router', start: 12, end: 34, http_status: '3xx', page_size: 10 }
+      { start: 12, end: 34, http_status: '3xx', min_duration_ms: 100 }
     ],
     [
       '/models/4/request-traces/abc',
-      { scope: 'router', entry_span_id: 'entry' }
+      { scope: 'platform', entry_span_id: 'entry' }
     ],
     ['/models/4/request-traces/abc', { request_id: 'trace-request' }]
   ]);
@@ -721,21 +774,68 @@ test('retrying a missing detail shows the waterfall, with child toggling and Esc
   await t.waitFor(() => assert.ok(!document.body.contains(dialog)));
 });
 
-test('only a list 503 with the trace search limit code asks users to narrow their search', async (t) => {
-  let code = 'trace_query_unavailable';
-  request.mock.mockImplementation(async (path) => {
+test('an oversized request ID cannot trigger a search or silently lose characters', async (t) => {
+  request.mock.mockImplementation(async (path, options) => {
     if (path.endsWith('/capabilities')) return enabled;
-    throw { response: { status: 503, data: { details: { code } } } };
+    if (!options.params?.q) return page;
+    throw {
+      response: {
+        status: 400,
+        data: { details: { code: 'trace_request_id_too_long' } }
+      }
+    };
   });
   await mount(t);
-  assert.ok(content().includes('requestTracing.queryFailed'));
-  assert.ok(!content().includes('requestTracing.narrowSearch'));
+  await search('a'.repeat(256));
+  await act(async () => wait(420));
+  assert.equal(listQueries().length, 1);
+  assert.ok(content().includes('requestTracing.invalidIdentifier'));
+  await search('中'.repeat(255));
+  assert.equal(listQueries().length, 2);
+  assert.ok(content().includes('requestTracing.identifierTooLong'));
+});
 
-  code = 'trace_search_limit';
-  await click(button('requestTracing.retry'));
-  assert.ok(content().includes('requestTracing.queryFailed'));
-  assert.ok(content().includes('requestTracing.narrowSearch'));
-  assert.ok(button('requestTracing.retry'));
+test('an empty batch with a continuation offers more samples', async (t) => {
+  request.mock.mockImplementation(async (path, options) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (options.params?.page_size) return { items: [row] };
+    return { items: [], next_query: { start: 30, end: 60, page_size: 40 } };
+  });
+  await mount(t);
+  assert.ok(content().includes('requestTracing.emptyBatch'));
+  assert.ok(!content().includes('requestTracing.noRecords'));
+  await click(button('requestTracing.loadMore'));
+  assert.ok(content().includes(row.request_id!));
+});
+
+test('large samples keep a bounded number of rows mounted and preserve scroll access', async (t) => {
+  const items = Array.from({ length: 200 }, (_, i) => ({
+    ...row,
+    entry_span_id: String(i),
+    request_id: 'req-' + i
+  }));
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : { items }
+  );
+  await mount(t);
+  const visible = () =>
+    Array.from(document.querySelectorAll('[data-entry]'), (el) =>
+      el.getAttribute('data-entry')
+    );
+  assert.ok(visible().length < 50);
+  assert.equal(visible()[0], '0');
+  const scroll = async (top: number) => {
+    const table = document.querySelector('section')!;
+    await act(async () => {
+      table.scrollTop = top;
+      table.dispatchEvent(new dom.window.Event('scroll'));
+    });
+  };
+  await scroll(20000);
+  assert.equal(visible().at(-1), '199');
+  await scroll(0);
+  assert.equal(visible()[0], '0');
+  assert.equal(listQueries().length, 1);
 });
 
 test('dropdown filters requery immediately on selection, abort superseded queries, and Search still refreshes explicitly', async (t) => {
@@ -760,14 +860,10 @@ test('dropdown filters requery immediately on selection, abort superseded querie
   assert.ok(listCalls()[0].arguments[1].signal.aborted);
   assert.equal(listQueries().at(-1)?.http_status, '5xx');
 
-  await select('instance', '1');
+  await typeDuration('2500');
+  await select('window', '1h', 'modelMonitoring');
   assert.equal(listCalls().length, 3);
   assert.ok(listCalls()[1].arguments[1].signal.aborted);
-  assert.equal(listQueries().at(-1)?.instance_id, 1);
-
-  await select('window', '1h', 'modelMonitoring');
-  assert.equal(listCalls().length, 4);
-  assert.ok(listCalls()[2].arguments[1].signal.aborted);
   assert.equal(listQueries().at(-1)?.window, '1h');
 
   await act(async () =>
@@ -776,7 +872,7 @@ test('dropdown filters requery immediately on selection, abort superseded querie
 
   // Clearing a dropdown also applies immediately without clicking Search.
   await select('httpStatus', '');
-  assert.equal(listCalls().length, 5);
+  assert.equal(listCalls().length, 4);
   assert.equal(listQueries().at(-1)?.http_status, undefined);
   await act(async () =>
     pendingQueries.at(-1)!.resolve({ ...page, items: [row] })
@@ -784,8 +880,8 @@ test('dropdown filters requery immediately on selection, abort superseded querie
 
   // Clicking Search without changing filters acts as an explicit refresh.
   await click(button('requestTracing.search'));
-  assert.equal(listCalls().length, 6);
-  assert.equal(listQueries().at(-1)?.instance_id, 1);
+  assert.equal(listCalls().length, 5);
+  assert.equal(listQueries().at(-1)?.min_duration_ms, 2500);
   assert.equal(listQueries().at(-1)?.window, '1h');
 });
 
@@ -847,72 +943,13 @@ test('identifier input debounces edits, skips no-op reverts, and cancels pending
   assert.equal(listQueries().length, 5);
 });
 
-test('pagination exposes a bounded page-size selector, resets cursors on size change, and stays visible for non-default sizes', async (t) => {
-  request.mock.mockImplementation(async (path, { params }) => {
+test('changing modelId without remounting resets local filters and open details', async (t) => {
+  request.mock.mockImplementation(async (path) => {
     if (path.endsWith('/capabilities')) return enabled;
     if (!path.endsWith('/request-traces')) {
       return { request: row, spans: [], span_count: 0 };
     }
-    if (params?.page_size === 20) {
-      return { items: [row], cursor: 'first-20', next_cursor: null };
-    }
-    if (params?.cursor === 'next-10') {
-      return { items: [row], cursor: 'next-10', next_cursor: null };
-    }
-    return { items: [row], cursor: 'first-10', next_cursor: 'next-10' };
-  });
-  await mount(t);
-  assert.equal(lastPagination?.showSizeChanger, true);
-  assert.deepEqual(lastPagination?.pageSizeOptions, [10, 20, 50]);
-  assert.equal(lastPagination?.hideOnSinglePage, true);
-  assert.ok(document.querySelector('.ant-pagination-options-size-changer'));
-
-  // Advance to page 2, open details, then change page size to 20.
-  await click(
-    document.querySelector<HTMLElement>('.ant-pagination-next button')!
-  );
-  assert.equal(listQueries().at(-1)?.cursor, 'next-10');
-  assert.equal(listQueries().at(-1)?.page_size, 10);
-  await click(button('trace-request'));
-  assert.ok(document.querySelector('[role="dialog"]'));
-
-  await act(async () => {
-    lastPagination.onChange(2, 20);
-  });
-  assert.equal(document.querySelector('[role="dialog"]'), null);
-  assert.equal(listQueries().at(-1)?.page_size, 20);
-  assert.equal(listQueries().at(-1)?.cursor, undefined);
-  assert.equal(lastPagination?.current, 1);
-  assert.equal(lastPagination?.pageSize, 20);
-  // Even when a larger page size fits on one page, keep the pager visible so the user can switch back.
-  assert.equal(lastPagination?.hideOnSinglePage, false);
-  assert.ok(document.querySelector('.ant-pagination'));
-
-  // Switching back to the default page size on a single-page response hides the pager again.
-  request.mock.mockImplementation(async (path) =>
-    path.endsWith('/capabilities')
-      ? enabled
-      : { items: [row], cursor: 'only-10', next_cursor: null }
-  );
-  await act(async () => {
-    lastPagination.onChange(1, 10);
-  });
-  assert.equal(listQueries().at(-1)?.page_size, 10);
-  assert.equal(lastPagination?.hideOnSinglePage, true);
-  assert.equal(document.querySelector('.ant-pagination'), null);
-});
-
-test('changing modelId without remounting resets local filters, pagination, and open details', async (t) => {
-  request.mock.mockImplementation(async (path, { params }) => {
-    if (path.endsWith('/capabilities')) return enabled;
-    if (!path.endsWith('/request-traces')) {
-      return { request: row, spans: [], span_count: 0 };
-    }
-    return {
-      items: [row],
-      cursor: `first-${params?.page_size ?? 10}`,
-      next_cursor: 'next'
-    };
+    return { items: [row] };
   });
   const root = createRoot(document.getElementById('root')!);
   t.after(() => act(async () => root.unmount()));
@@ -929,17 +966,10 @@ test('changing modelId without remounting resets local filters, pagination, and 
 
   await renderWithoutKey(7);
   await select('httpStatus', '5xx');
-  await typeIdentifier('req-old');
-  await act(async () => {
-    lastPagination.onChange(1, 20);
-  });
-  await click(
-    document.querySelector<HTMLElement>('.ant-pagination-next button')!
-  );
+  await typeDuration('300');
+  await search('req-old');
   await click(button('trace-request'));
   assert.ok(document.querySelector('[role="dialog"]'));
-  assert.equal(lastPagination?.current, 2);
-  assert.equal(lastPagination?.pageSize, 20);
 
   // Switch modelId in place (no key change): local UI state resets to match the fresh fetch.
   await renderWithoutKey(8);
@@ -951,9 +981,8 @@ test('changing modelId without remounting resets local filters, pagination, and 
     )?.value,
     ''
   );
-  assert.equal(lastPagination?.current, 1);
-  assert.equal(lastPagination?.pageSize, 10);
   assert.equal(listQueries().at(-1)?.http_status, undefined);
   assert.equal(listQueries().at(-1)?.q, undefined);
-  assert.equal(listQueries().at(-1)?.page_size, 10);
+  assert.equal(listQueries().at(-1)?.min_duration_ms, undefined);
+  assert.equal(listQueries().at(-1)?.window, '24h');
 });

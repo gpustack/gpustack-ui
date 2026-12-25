@@ -10,31 +10,32 @@ export default {
   'requestTracing.requestId': 'ID запроса',
   'requestTracing.traceId': 'ID трассировки',
   'requestTracing.httpStatus': 'Код HTTP',
-  'requestTracing.scope': 'Область поиска',
-  'requestTracing.platformScope': 'Запросы платформы',
-  'requestTracing.routerScope': 'Вызовы роутера',
-  'requestTracing.engineScope': 'Вызовы движка',
   'requestTracing.allHttpStatuses': 'Все статусы HTTP',
   'requestTracing.disconnected': 'Соединение прервано',
   'requestTracing.disconnectedBeforeHeaders':
     'Соединение прервано до получения заголовков ответа',
   'requestTracing.upstreamTimeout': 'Истекло время ожидания ответа от сервера',
   'requestTracing.streaming': 'Потоковый ответ',
-  'requestTracing.identifierPlaceholder': 'Введите ID запроса или трассировки',
+  'requestTracing.identifierPlaceholder': 'Введите полный ID запроса',
+  'requestTracing.minDuration': 'Мин. длительность',
+  'requestTracing.invalidDuration':
+    'Введите целое число от 1 до 2147483647 мс.',
   'requestTracing.historyNote':
     'Показаны только сохранённые трассировки запросов за выбранный период.',
   'requestTracing.success': 'Успешно',
   'requestTracing.error': 'Ошибка',
   'requestTracing.cancelled': 'Соединение прервано',
   'requestTracing.unknown': 'Неизвестно',
-  'requestTracing.instance': 'Экземпляр модели',
   'requestTracing.instanceColumn': 'Экземпляр',
   'requestTracing.instanceName': 'Экземпляр: {name}',
-  'requestTracing.allInstances': 'Все экземпляры',
   'requestTracing.search': 'Найти',
   'requestTracing.reset': 'Сбросить фильтры',
-  'requestTracing.recentRecords': 'Последние сохранённые запросы',
-  'requestTracing.refresh': 'Обновить список запросов',
+  'requestTracing.instance': 'Экземпляр модели',
+  'requestTracing.allInstances': 'Все экземпляры',
+  'requestTracing.loadMore': 'Загрузить ещё',
+  'requestTracing.loaded': 'Показано запросов: {count}',
+  'requestTracing.partialResults':
+    'В периоды высокой нагрузки показана только часть запросов. Сузьте интервал или укажите ID запроса.',
   'requestTracing.request': 'Запрос',
   'requestTracing.elapsed': 'Длительность',
   'requestTracing.endpoint': 'Конечная точка',
@@ -62,12 +63,15 @@ export default {
   'requestTracing.queue': 'Время в очереди',
   'requestTracing.spanStatus': 'Статус спана',
   'requestTracing.spanError': 'Ошибка',
-  'requestTracing.noRecords': 'Сохранённых запросов по заданным условиям нет',
-  'requestTracing.emptyPage':
-    'На этой странице нет записей. Перейдите на следующую страницу.',
+  'requestTracing.noRecords': 'Подходящих запросов платформы не найдено',
   'requestTracing.traceNotFound': 'Сохранённая трассировка не найдена',
   'requestTracing.queryFailed': 'Не удалось получить трассировки запросов',
-  'requestTracing.narrowSearch':
-    'Сократите период или добавьте фильтр, затем повторите поиск.',
+  'requestTracing.invalidIdentifier':
+    'Идентификатор запроса не должен превышать 255 символов.',
+  'requestTracing.identifierTooLong':
+    'После кодирования идентификатор слишком длинный для поиска. Проверьте, нет ли в нём лишнего текста.',
+  'requestTracing.emptyBatch':
+    'В этой выборке нет совпадений. Загрузите ещё, чтобы продолжить поиск.',
+  'requestTracing.appendFailed': 'Не удалось загрузить ещё запросы',
   'requestTracing.retry': 'Повторить'
 };

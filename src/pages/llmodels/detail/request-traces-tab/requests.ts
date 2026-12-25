@@ -14,11 +14,11 @@ export type TraceHttpStatusFilter =
   | 'disconnected';
 export type TraceOutcome = 'success' | 'error' | 'cancelled' | 'unknown';
 export interface TraceFilters {
-  scope: TraceScope;
   q?: string;
   range: TraceTimeRange;
-  http_status?: TraceHttpStatusFilter;
   instance_id?: number;
+  http_status?: TraceHttpStatusFilter;
+  min_duration_ms?: number;
 }
 export interface TraceCapabilities {
   tracing_enabled: boolean;
@@ -60,10 +60,10 @@ export interface TraceRecord {
   engine_by_phase?: TraceEngineMetricsByPhase | null;
   request_metrics?: TraceRequestMetrics | null;
 }
-export interface TracePage {
+export interface TraceSamples {
   items: TraceRecord[];
-  cursor: string;
-  next_cursor: string | null;
+  next_query?: { start: number; end: number; page_size: number } | null;
+  truncated?: boolean;
 }
 
 export interface TraceSpan {
@@ -98,39 +98,25 @@ export const getTraceCapabilities = (modelId: number, signal: AbortSignal) =>
     options(signal)
   );
 
-export const tracePageSize = 10;
-// The backend caps request-trace page_size at 50 (Query(ge=1, le=50)).
-export const tracePageSizeOptions = [10, 20, 50];
-
 export const getTraceRecords = (
   modelId: number,
-  { scope, q, range, http_status, instance_id }: TraceFilters,
+  { q, range, instance_id, http_status, min_duration_ms }: TraceFilters,
   signal: AbortSignal,
-  cursor?: string,
-  pageSize = tracePageSize
+  next?: TraceSamples['next_query']
 ) =>
-  request<TracePage>(tracePath(modelId), {
+  request<TraceSamples>(tracePath(modelId), {
     ...options(signal),
-    params: {
-      scope,
-      q,
-      ...range,
-      http_status: scope === 'engine' ? undefined : http_status,
-      instance_id,
-      page_size: pageSize,
-      cursor
-    }
+    params: { q, ...(next ?? range), instance_id, http_status, min_duration_ms }
   });
 
 export const getTraceDetail = (
   modelId: number,
   row: TraceRecord,
-  scope: TraceScope,
   signal: AbortSignal
 ) =>
   request<TraceDetail>(`${tracePath(modelId)}/${row.trace_id}`, {
     ...options(signal),
     params: row.entry_span_id
-      ? { scope, entry_span_id: row.entry_span_id }
+      ? { scope: 'platform', entry_span_id: row.entry_span_id }
       : { request_id: row.request_id ?? undefined }
   });

@@ -1,0 +1,26 @@
+.viewport {
+  min-width: 0;
+
+  :global(.seal-table-scroll-y .header-row-wrapper) {
+    background:
+      linear-gradient(
+        var(--ant-color-fill-tertiary),
+        var(--ant-color-fill-tertiary)
+      ),
+      var(--ant-color-bg-container);
+  }
+
+  :global(.seal-table-content) {
+    padding-block: var(--trace-before) var(--trace-after);
+    overflow-anchor: none;
+  }
+
+  :global(.row-box) {
+    box-sizing: border-box;
+    height: var(--trace-row-height);
+  }
+
+  :global(.row-wrapper) {
+    height: 100%;
+  }
+}

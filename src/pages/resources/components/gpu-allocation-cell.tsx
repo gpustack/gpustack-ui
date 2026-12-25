@@ -48,7 +48,7 @@ const AllocationDetail = ({ data }: { data: GPUAllocations }) => {
   const t = (id: string) => intl.formatMessage({ id });
 
   return (
-    <>
+    <Flex vertical gap={12}>
       <Flex vertical gap={4}>
         <AmountRow label={t('resources.table.total')} value={data.total} />
         <AmountRow
@@ -104,42 +104,25 @@ const AllocationDetail = ({ data }: { data: GPUAllocations }) => {
           ) : null}
         </Flex>
       </OverlayScroller>
-    </>
+    </Flex>
   );
 };
 
-interface GPUAllocationCellProps {
-  // Absent when the device cannot be addressed; the bar is then read-only.
-  gpuId?: string | null;
+interface GPUAllocationPopoverProps {
+  gpuId: string;
   index: number;
-  memory: GPUDeviceItem['memory'];
+  percent: number;
 }
 
-/**
- * Share of a GPU's VRAM the scheduler has allocated. Opening it lists the model
- * instances that hold it.
- */
-export default function GPUAllocationCell({
+const GPUAllocationPopover = ({
   gpuId,
   index,
-  memory
-}: GPUAllocationCellProps) {
+  percent
+}: GPUAllocationPopoverProps) => {
   const intl = useIntl();
   const [open, setOpen] = useState(false);
-  const { allocations, loading, fetchAllocations, cancelRequest } =
+  const { allocations, loading, failed, fetchAllocations, cancelRequest } =
     useQueryGPUAllocations();
-  const percent = calcMemoryAllocation(memory);
-
-  if (percent === null) {
-    return <span>-</span>;
-  }
-
-  const bar = <ProgressBar percent={percent} />;
-
-  // Servers that cannot break an allocation down do not report `allocatable`.
-  if (!gpuId || memory?.allocatable === undefined) {
-    return bar;
-  }
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
@@ -151,6 +134,33 @@ export default function GPUAllocationCell({
   };
 
   const title = intl.formatMessage({ id: 'resources.table.vramallocated' });
+
+  const renderDetail = () => {
+    if (failed) {
+      return (
+        <Flex align="center" justify="space-between" gap={16}>
+          <Typography.Text type="secondary">
+            {intl.formatMessage({ id: 'resources.gpu.allocation.failed' })}
+          </Typography.Text>
+          <Button size="small" onClick={() => fetchAllocations(gpuId)}>
+            {intl.formatMessage({ id: 'common.button.retry' })}
+          </Button>
+        </Flex>
+      );
+    }
+    if (!allocations) {
+      return (
+        <Flex justify="center" style={{ paddingBlock: 24 }}>
+          <Spin />
+        </Flex>
+      );
+    }
+    return (
+      <Spin spinning={loading}>
+        <AllocationDetail data={allocations} />
+      </Spin>
+    );
+  };
 
   return (
     <Popover
@@ -176,22 +186,7 @@ export default function GPUAllocationCell({
               })}
             />
           </Flex>
-          {allocations ? (
-            <AllocationDetail data={allocations} />
-          ) : loading ? (
-            <Flex justify="center" style={{ paddingBlock: 24 }}>
-              <Spin />
-            </Flex>
-          ) : (
-            <Flex align="center" justify="space-between" gap={16}>
-              <Typography.Text type="secondary">
-                {intl.formatMessage({ id: 'resources.gpu.allocation.failed' })}
-              </Typography.Text>
-              <Button size="small" onClick={() => fetchAllocations(gpuId)}>
-                {intl.formatMessage({ id: 'common.button.retry' })}
-              </Button>
-            </Flex>
-          )}
+          {renderDetail()}
         </Flex>
       }
     >
@@ -205,8 +200,40 @@ export default function GPUAllocationCell({
         )}
         onClick={(event) => event.stopPropagation()}
       >
-        {bar}
+        <ProgressBar percent={percent} />
       </button>
     </Popover>
   );
+};
+
+interface GPUAllocationCellProps {
+  // Absent when the device cannot be addressed; the bar is then read-only.
+  gpuId?: string | null;
+  index: number;
+  memory: GPUDeviceItem['memory'];
+}
+
+/**
+ * Share of a GPU's VRAM the scheduler has allocated. Opening it lists the model
+ * instances that hold it.
+ */
+export default function GPUAllocationCell({
+  gpuId,
+  index,
+  memory
+}: GPUAllocationCellProps) {
+  const percent = calcMemoryAllocation(memory);
+
+  if (percent === null) {
+    return <span>-</span>;
+  }
+
+  // Servers that cannot break an allocation down do not report `allocatable`.
+  if (!gpuId || memory?.allocatable === undefined) {
+    return <ProgressBar percent={percent} />;
+  }
+
+  // The popover owns its request and open state, so both end with it when a
+  // refresh of the list leaves nothing to open.
+  return <GPUAllocationPopover gpuId={gpuId} index={index} percent={percent} />;
 }

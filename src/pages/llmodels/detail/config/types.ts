@@ -26,6 +26,9 @@ export interface Dimensions {
   device_id?: string;
   mount_point?: string;
   upstream_instance_id?: number;
+  adapter?: string;
+  port?: string;
+  link_layer?: string;
 }
 export interface MetricSeries {
   // Client-side composition identity; never sent as a monitoring query.

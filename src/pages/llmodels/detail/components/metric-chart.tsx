@@ -87,6 +87,15 @@ export interface MetricChartProps {
   exactCursor?: boolean;
   timeSegments?: ChartTimeSegment[];
 }
+
+// Scaled units (e.g. bytes_per_second -> MiB/s) collapse ECharts' default
+// [0, 1] raw-unit range to repeated "0" labels when every sample is zero.
+const SCALED_ZERO_MAX: Record<string, number> = {
+  bytes_per_second: 1024 ** 2,
+  bytes: 1024 ** 3,
+  seconds: 1e-3
+};
+
 const MetricChart = ({
   metricKey,
   title,
@@ -314,6 +323,21 @@ const MetricChart = ({
     : config.token.colorBorder || '#c8cfd8';
   const bands = visibleTimeBands(timeBands, timeRange);
   const timeAxis = !!timeRange;
+  const scaledZeroMax = metric?.unit ? SCALED_ZERO_MAX[metric.unit] : undefined;
+  let maxPlottedValue = -Infinity;
+  for (const item of plotted) {
+    for (const [, value] of item.points) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        maxPlottedValue = Math.max(maxPlottedValue, value);
+      }
+    }
+  }
+  let yAxisMax: number | undefined;
+  if (metric?.unit === 'percent') {
+    yAxisMax = 100;
+  } else if (maxPlottedValue === 0 && scaledZeroMax != null) {
+    yAxisMax = scaledZeroMax;
+  }
   const options = {
     animation: false,
     aria: {
@@ -462,7 +486,7 @@ const MetricChart = ({
       ...config.yAxis,
       min: 0,
       minInterval: metric?.unit === 'requests' ? 1 : undefined,
-      max: metric?.unit === 'percent' ? 100 : undefined,
+      max: yAxisMax,
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: {

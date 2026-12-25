@@ -112,5 +112,72 @@ export default {
   'resourceDetail.filesystemHelp':
     'マウントポイントごとの容量使用率を表示しており、ディスク I/O スループットではありません。マウント同士は合算されません。履歴表示には Worker からの所有者付きファイルシステムメトリクスが必要です。',
   'resourceDetail.associationHelp':
-    '現在閲覧可能なデプロイとインスタンスのみを表示します。物理計測値はインスタンスに按分されません。現在の関連付けは過去の配置を再現しません。'
+    '現在閲覧可能なデプロイとインスタンスのみを表示します。物理計測値はインスタンスに按分されません。現在の関連付けは過去の配置を再現しません。',
+  'resourceDetail.topology': 'トポロジ',
+  'resourceDetail.networkLinkHealth': 'ネットワーク / リンクヘルス',
+  'resourceDetail.networkHelp':
+    '物理 InfiniBand / RoCE アダプターのポート状態と選択時間範囲内のリンクヘルスカウンターを表示します。未対応カウンターは利用不可として表示され、0 とは区別されます。',
+  'resourceDetail.noRdmaPorts':
+    'この Worker では物理 InfiniBand / RoCE アダプターが検出されませんでした。',
+  'resourceDetail.rdmaAdapter': 'アダプター',
+  'resourceDetail.rdmaPort': 'ポート',
+  'resourceDetail.rdmaLinkLayer': 'リンク層',
+  'resourceDetail.rdmaState': '状態',
+  'resourceDetail.rdmaRate': '速度',
+  'resourceDetail.rdmaLinkDown': 'リンクダウン回数',
+  'resourceDetail.rdmaPcsSymbolErrors': 'PCS シンボルエラー',
+  'resourceDetail.rdmaFecCorrectedBits': 'FEC 訂正ビット数',
+  'resourceDetail.rdmaFecCorrectedBlocks': 'FEC 訂正ブロック数',
+  'resourceDetail.rdmaFecUncorrectableBlocks': 'FEC 訂正不能ブロック数',
+  'resourceDetail.counterUnavailable': '利用不可',
+  'resourceDetail.expandPortTrends': '{port} のトレンドチャートを展開',
+  'resourceDetail.collapsePortTrends': '{port} のトレンドチャートを折りたたむ',
+  'resourceDetail.rdmaChartPcsFec': 'PCS / FEC エラートレンド',
+  'resourceDetail.rdmaChartPortErrors': 'RDMA ポートエラー',
+  'resourceDetail.rdmaChartRoceCongestion': 'RoCE 輻輳',
+  'resourceDetail.rdmaChartThroughput': 'ポートスループット',
+  'resourceDetail.rdmaPortRcvErrors': '受信エラー',
+  'resourceDetail.rdmaPortXmitDiscards': '送信破棄',
+  'resourceDetail.rdmaExcessiveBufferOverrun': 'バッファオーバーラン',
+  'resourceDetail.rdmaNpCnpSent': 'NP CNP 送信',
+  'resourceDetail.rdmaRpCnpHandled': 'RP CNP 処理',
+  'resourceDetail.rdmaOutOfBuffer': 'バッファ不足',
+  'resourceDetail.rdmaRxThroughput': 'RX スループット',
+  'resourceDetail.rdmaTxThroughput': 'TX スループット',
+  'resourceDetail.rdmaPhysicalState': '物理状態：{state}',
+  'resourceDetail.topologyUnavailable':
+    'この Worker ではシングルノード接続トポロジを利用できません。',
+  'resourceDetail.topologyUnavailableHint':
+    'トポロジ検出には対応するマルチ GPU ノードと互換ランタイムが必要です。',
+  'resourceDetail.topologySummaryGpus': 'アクセラレータ',
+  'resourceDetail.topologySummaryFastLinks': '高速リンクペア',
+  'resourceDetail.topologySummaryRdma': 'RDMA ポート',
+  'resourceDetail.topologySummaryHost': 'ホストハードウェア',
+  'resourceDetail.topologyDegradedCount': '{count} 劣化',
+  'resourceDetail.topologyAdapterCount': '{count} アダプター',
+  'resourceDetail.crossCpuWarningTitle': 'CPU 間をまたぐ GPU 通信を検出',
+  'resourceDetail.crossCpuWarningDescription':
+    '{count} 組の GPU ペアが高速リンクなしで CPU インターコネクト（NODE/SYS）を経由するため、分散推論スループットが低下する可能性があります。',
+  'resourceDetail.interconnectMatrix': 'インターコネクトマトリクス',
+  'resourceDetail.interconnectMatrixHelp':
+    'シングルノード内の GPU 間接続ティアと GPU・RDMA NIC 間の PCIe アフィニティを表示します。RDMA ポートをクリックするとモニタリングでリンクヘルスを確認できます。',
+  'resourceDetail.gpuInterconnect': 'インターコネクト',
+  'resourceDetail.gpuRdmaAffinity': 'NIC アフィニティ',
+  'resourceDetail.topologyTierSelf': '自身',
+  'resourceDetail.topologyTierFast': '高速リンク',
+  'resourceDetail.topologyTierSwitch': 'PCIe スイッチ',
+  'resourceDetail.topologyTierHost': 'PCIe ホストブリッジ',
+  'resourceDetail.topologyTierCrossCpu': 'クロス CPU / NUMA',
+  'resourceDetail.topologyTierUnknown': '不明',
+  'resourceDetail.topologyDegraded': '劣化',
+  'resourceDetail.topologyNuma': 'NUMA {node}',
+  'resourceDetail.topologyActiveLinks': 'アクティブリンク：{active} / {total}',
+  'resourceDetail.topologyDeviceDegraded': '接続リンクの劣化を検出しました',
+  'resourceDetail.topologyPortDegraded':
+    'ポートが劣化しているかリンクエラーが発生しています',
+  'resourceDetail.topologyClickToInspectPort':
+    'クリックしてモニタリングでリンクヘルスを確認',
+  'resourceDetail.inspectPortInMonitoring':
+    'モニタリングで {port} のリンクヘルスを確認',
+  'resourceDetail.topologyRdmaPorts': 'RDMA ポート'
 };

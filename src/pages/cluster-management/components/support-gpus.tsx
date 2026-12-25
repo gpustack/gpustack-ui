@@ -106,6 +106,7 @@ const ProviderImage = ({ src, height }: { src: string; height?: number }) => {
       src={src}
       style={{
         height: height || 20,
+        maxWidth: '100%',
         objectFit: 'contain'
       }}
     />
@@ -268,7 +269,7 @@ export const useSupportedGPUList = () => {
       locale: false,
       notes: AddWorkerDockerNotes[GPUDriverMap.DENGLIN],
       link: 'installation/requirements/#denglin-gpu',
-      icon: <ProviderImage src={denglinLogo} height={24} />
+      icon: <ProviderImage src={denglinLogo} height={18} />
     }
   ].map((item) => ({
     ...item,

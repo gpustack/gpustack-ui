@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import {
+  generateK8sRegisterCommand,
+  isNoWorkerSelection
+} from '../../../cluster-management/config/worker-registration';
+import {
   AddWorkerDockerNotes,
   GPUDriverMap,
   dockerEnvCommandMap,
@@ -81,4 +85,30 @@ test('Denglin Docker worker notes include the DLRT prerequisite', () => {
   assert.deepEqual(AddWorkerDockerNotes[GPUDriverMap.DENGLIN], [
     'clusters.addworker.denglinNotes'
   ]);
+});
+
+test('Denglin Kubernetes manifest request uses the vendor name', () => {
+  const command = generateK8sRegisterCommand({
+    currentGPU: GPUDriverMap.DENGLIN,
+    disableCpuWorker: true,
+    server: 'https://gpustack.example',
+    clusterId: 1,
+    registrationToken: 'fake-token'
+  });
+  assert.ok(command.includes('?runtime=denglin&disable_cpu_worker=true'));
+  assert.ok(!command.includes('runtime=dlrt'));
+});
+
+test('Denglin selection counts as a Kubernetes worker', () => {
+  assert.equal(
+    isNoWorkerSelection({
+      disableCpuWorker: true,
+      selectedGPUs: [GPUDriverMap.DENGLIN]
+    }),
+    false
+  );
+  assert.equal(
+    isNoWorkerSelection({ disableCpuWorker: true, selectedGPUs: [] }),
+    true
+  );
 });

@@ -80,6 +80,10 @@ export default {
   'resources.filter.source': 'Filter by source',
   'resources.filter.status': 'Filter by status',
   'resources.modelfiles.delete.tips': 'Also delete the file from disk',
+  'resources.modelfiles.delete.disabled.tips':
+    'Disk cleanup is not supported for local path or custom local directory model files.',
+  'resources.modelfiles.delete.mixed.tips':
+    'Local path and custom local directory model files will only have their records removed; their files on disk will not be deleted.',
   'resources.modelfiles.copy.tips': 'Copy Full Path',
   'resources.filter.path': 'Filter by path',
   'resources.register.worker.step1':

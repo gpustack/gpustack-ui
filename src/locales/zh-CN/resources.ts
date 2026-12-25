@@ -78,6 +78,10 @@ export default {
   'resources.filter.source': '按来源筛选',
   'resources.filter.status': '按状态筛选',
   'resources.modelfiles.delete.tips': '同时从磁盘删除文件',
+  'resources.modelfiles.delete.disabled.tips':
+    '本地路径或自定义本地目录的模型文件不支持从磁盘删除。',
+  'resources.modelfiles.delete.mixed.tips':
+    '本地路径和自定义本地目录的模型文件仅删除记录，不会删除磁盘上的文件。',
   'resources.modelfiles.copy.tips': '复制完整路径',
   'resources.filter.path': '路径查询',
   'resources.register.worker.step1':

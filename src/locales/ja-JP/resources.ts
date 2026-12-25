@@ -76,6 +76,10 @@ export default {
   'resources.filter.source': 'ソースでフィルタ',
   'resources.filter.status': 'ステータスで絞り込み',
   'resources.modelfiles.delete.tips': 'ディスクからファイルも削除します',
+  'resources.modelfiles.delete.disabled.tips':
+    'ローカルパスまたはカスタムローカルディレクトリのモデルファイルはディスクからの削除に対応していません。',
+  'resources.modelfiles.delete.mixed.tips':
+    'ローカルパスおよびカスタムローカルディレクトリのモデルファイルはレコードのみ削除され、ディスク上のファイルは削除されません。',
   'resources.modelfiles.copy.tips': 'フルパスをコピー',
   'resources.filter.path': 'パスでフィルタ',
   'resources.register.worker.step1':

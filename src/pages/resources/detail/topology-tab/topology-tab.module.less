@@ -25,8 +25,8 @@
 
 .summaryLabel {
   font-size: 12px;
-  font-weight: 500;
-  color: var(--ant-color-text-tertiary);
+  font-weight: var(--font-weight-medium);
+  color: var(--ant-color-text-secondary);
   line-height: 16px;
 }
 
@@ -39,7 +39,7 @@
 
 .summaryValue {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--font-weight-medium);
   color: var(--ant-color-text);
   font-variant-numeric: tabular-nums;
   line-height: 22px;
@@ -53,8 +53,8 @@
 
 .summaryDegraded {
   font-size: 12px;
-  font-weight: 500;
-  color: var(--ant-color-error-text, var(--ant-color-error));
+  font-weight: var(--font-weight-medium);
+  color: var(--color-status-error-outline, var(--color-status-error-text));
 }
 
 .summaryHost {
@@ -68,7 +68,7 @@
 }
 
 .summaryHostSep {
-  color: var(--ant-color-text-quaternary);
+  color: var(--ant-color-text-secondary);
 }
 
 .matrixMeasureHost {
@@ -115,9 +115,9 @@
 .groupHeader {
   padding: 0 4px 6px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--font-weight-medium);
   letter-spacing: 0.02em;
-  color: var(--ant-color-text-tertiary);
+  color: var(--ant-color-text-secondary);
   text-align: center;
   border-bottom: 1px solid var(--ant-color-border-secondary);
 }
@@ -151,7 +151,7 @@
   padding: 4px 0;
   vertical-align: bottom;
   text-align: center;
-  font-weight: 600;
+  font-weight: var(--font-weight-medium);
   font-size: 11px;
   color: var(--ant-color-text);
   overflow: hidden;
@@ -180,15 +180,14 @@
   vertical-align: middle;
   white-space: nowrap;
   overflow: hidden;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--ant-color-text);
   background: var(--ant-color-bg-container);
   border-radius: var(--ant-border-radius-sm, 4px);
   box-shadow: -6px 0 0 var(--ant-color-bg-container);
   transition:
     background-color 0.14s ease,
-    color 0.14s ease,
-    opacity 0.14s ease;
+    color 0.14s ease;
 }
 
 .rowHeaderInner {
@@ -197,6 +196,7 @@
   gap: 4px;
   min-width: 0;
   overflow: hidden;
+  transition: opacity 0.14s ease;
 }
 
 .rowHeaderActive {
@@ -212,7 +212,7 @@
   }
 }
 
-.rowHeaderDimmed {
+.rowHeaderDimmed .rowHeaderInner {
   opacity: 0.45;
 }
 
@@ -225,7 +225,7 @@
 }
 
 .gpuLabel {
-  font-weight: 600;
+  font-weight: var(--font-weight-medium);
   font-family: var(--ant-font-family-code);
   font-size: 11px;
   flex-shrink: 0;
@@ -234,7 +234,7 @@
 .gpuSub {
   font-size: 11px;
   font-family: var(--ant-font-family-code);
-  color: var(--ant-color-text-tertiary);
+  color: var(--ant-color-text-secondary);
   line-height: 14px;
   min-width: 0;
   overflow: hidden;
@@ -262,7 +262,7 @@
   border-radius: var(--ant-border-radius-sm, 4px);
   font-family: var(--ant-font-family-code);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--font-weight-medium);
   line-height: 1;
   cursor: help;
   transition:
@@ -312,20 +312,20 @@
 .tier_self {
   background: var(--ant-color-fill-tertiary);
   border-color: var(--ant-color-border-secondary);
-  color: var(--ant-color-text-tertiary);
-  font-weight: 500;
+  color: var(--ant-color-text-secondary);
+  font-weight: var(--font-weight-medium);
 }
 
 .tier_fast {
-  background: var(--ant-color-success-bg);
-  border-color: var(--ant-color-success-border);
-  color: var(--ant-color-success-text, var(--ant-color-success));
+  background: var(--color-status-success-bg);
+  border-color: var(--color-status-success-outline-border);
+  color: var(--color-status-success-text);
 }
 
 .tier_switch {
-  background: var(--ant-color-info-bg);
-  border-color: var(--ant-color-info-border);
-  color: var(--ant-color-info-text, var(--ant-color-info));
+  background: var(--color-status-transitioning-bg);
+  border-color: var(--color-status-transitioning-outline-border);
+  color: var(--color-status-transitioning-text);
 }
 
 .tier_host {
@@ -335,19 +335,19 @@
 }
 
 .tier_cross_cpu {
-  background: var(--ant-color-warning-bg);
-  border-color: var(--ant-color-warning-border);
-  color: var(--ant-color-warning-text, var(--ant-color-warning));
+  background: var(--color-status-warning-bg);
+  border-color: var(--color-status-warning-outline-border);
+  color: var(--color-status-warning-text);
 }
 
 .tier_unknown {
   background: var(--ant-color-fill-quaternary);
   border-color: var(--ant-color-border-secondary);
-  color: var(--ant-color-text-quaternary);
+  color: var(--ant-color-text-secondary);
 }
 
 .degradedCell {
-  border-color: var(--ant-color-error-border);
+  border-color: var(--color-status-error-outline-border);
 }
 
 .degradedDot {
@@ -357,7 +357,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--ant-color-error);
+  background: var(--color-status-error-dot, var(--ant-color-error));
 }
 
 .degradedLegendDot {
@@ -365,7 +365,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ant-color-error);
+  background: var(--color-status-error-dot, var(--ant-color-error));
   flex-shrink: 0;
 }
 
@@ -374,7 +374,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--ant-color-error);
+  background: var(--color-status-error-dot, var(--ant-color-error));
   flex-shrink: 0;
 }
 
@@ -405,8 +405,8 @@
 }
 
 .nicHeaderDegraded {
-  border-color: var(--ant-color-error-border);
-  background: var(--ant-color-error-bg);
+  border-color: var(--color-status-error-outline-border);
+  background: var(--color-status-error-bg);
 }
 
 .nicStatusDot {
@@ -418,15 +418,15 @@
 }
 
 .nicStatus_success {
-  background: var(--ant-color-success);
+  background: var(--color-status-success-dot, var(--ant-color-success));
 }
 
 .nicStatus_warning {
-  background: var(--ant-color-warning);
+  background: var(--color-status-warning-dot, var(--ant-color-warning));
 }
 
 .nicStatus_error {
-  background: var(--ant-color-error);
+  background: var(--color-status-error-dot, var(--ant-color-error));
 }
 
 .nicStatus_inactive {
@@ -436,7 +436,7 @@
 .nicName {
   font-family: var(--ant-font-family-code);
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: var(--font-weight-medium);
   letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;

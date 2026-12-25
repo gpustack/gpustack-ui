@@ -105,6 +105,22 @@ export const countFastLinkPairs = (topology: WorkerTopology): number => {
   return count;
 };
 
+export const countDegradedPairs = (
+  topology: WorkerTopology,
+  degradedPairs: Set<string> = buildDegradedPairSet(topology)
+): number => {
+  const n = topology.devices.length;
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (isMatrixCellDegraded(i, j, topology, degradedPairs)) {
+        count++;
+      }
+    }
+  }
+  return count;
+};
+
 export const extractNumaNodes = (
   devices: TopologyDeviceInfo[],
   rdmaPorts: RDMAPortStatus[]
@@ -142,12 +158,12 @@ export const hasGpuRdmaAffinity = (
   );
 };
 
-export const shortDeviceIdentity = (device: TopologyDeviceInfo): string => {
+export const shortDeviceIdentity = (
+  device: Pick<TopologyDeviceInfo, 'bdf' | 'uuid'>
+): string => {
   if (device.bdf) return device.bdf;
   if (device.uuid) {
-    return device.uuid.length > 8
-      ? `${device.uuid.slice(0, 8)}…`
-      : device.uuid;
+    return device.uuid.length > 8 ? `${device.uuid.slice(0, 8)}…` : device.uuid;
   }
   return '';
 };
@@ -341,7 +357,7 @@ export const summarizeTopologyHardware = (
     gpuModel,
     manufacturer: topology?.manufacturer || '',
     fastLinkPairs: topology ? countFastLinkPairs(topology) : 0,
-    degradedPairs: topology?.degraded_pairs?.length || 0,
+    degradedPairs: topology ? countDegradedPairs(topology) : 0,
     rdmaPortCount: rdmaPorts.length,
     rdmaAdapterCount: adapters.size,
     degradedRdmaPorts,

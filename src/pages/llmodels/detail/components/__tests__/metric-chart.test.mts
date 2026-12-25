@@ -411,7 +411,7 @@ test('all-zero scaled-unit charts use one display unit as yAxis.max while non-ze
       title: 'Port throughput (MiB/s)',
       metric: {
         ...metric,
-        kind: 'rate',
+        kind: 'counter',
         unit: 'bytes_per_second',
         series: zeroSeries,
         summaries: []
@@ -426,7 +426,7 @@ test('all-zero scaled-unit charts use one display unit as yAxis.max while non-ze
       title: 'Port throughput (MiB/s)',
       metric: {
         ...metric,
-        kind: 'rate',
+        kind: 'counter',
         unit: 'bytes_per_second',
         series: [
           {

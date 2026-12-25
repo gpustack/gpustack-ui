@@ -143,7 +143,8 @@ export default function MonitoringTab() {
           {group.key === 'network' ? (
             <NetworkLinkHealth
               focusedPortKey={
-                monitoringFocus?.section === 'network'
+                monitoringFocus?.section === 'network' &&
+                expanded.includes('network')
                   ? monitoringFocus.portKey
                   : undefined
               }

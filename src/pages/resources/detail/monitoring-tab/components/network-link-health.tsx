@@ -1,6 +1,5 @@
 import { MetricChart } from '@/pages/_components/monitoring';
 import { compactMetricEmpty } from '@/pages/llmodels/detail/utils/metric-state';
-import { scrollWhenSectionSettles } from '@/pages/llmodels/detail/utils/section-navigation';
 import { RightOutlined } from '@ant-design/icons';
 import { StatusDot, ThemeTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -186,29 +185,37 @@ function PortTrendCharts({ port }: { port: RDMAPortStatus }) {
       className={styles.expandedPanel}
       data-rdma-port-trends={rdmaPortKey(port.adapter, port.port)}
     >
-      <Row gutter={[16, 16]}>
-        {visibleGroups.map((group) => {
-          const metric = buildPortGroupMetric(
-            port,
-            metricMap,
-            group.items,
-            group.unit
-          );
-          return (
-            <Col xs={24} lg={12} key={group.key} className={styles.chartCol}>
-              <MetricChart
-                metricKey={`${group.key}:${rdmaPortKey(port.adapter, port.port)}`}
-                title={group.title}
-                metric={metric}
-                measures={group.items.map((item) => item.label)}
-                suppressStaleNotice={suppressStaleNotice}
-                compactEmpty={compactMetricEmpty(metric)}
-                timeRange={timeRange}
-              />
-            </Col>
-          );
-        })}
-      </Row>
+      {visibleGroups.length === 0 ? (
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={t('counterUnavailable')}
+          data-rdma-trends-empty
+        />
+      ) : (
+        <Row gutter={[16, 16]}>
+          {visibleGroups.map((group) => {
+            const metric = buildPortGroupMetric(
+              port,
+              metricMap,
+              group.items,
+              group.unit
+            );
+            return (
+              <Col xs={24} lg={12} key={group.key} className={styles.chartCol}>
+                <MetricChart
+                  metricKey={`${group.key}:${rdmaPortKey(port.adapter, port.port)}`}
+                  title={group.title}
+                  metric={metric}
+                  measures={group.items.map((item) => item.label)}
+                  suppressStaleNotice={suppressStaleNotice}
+                  compactEmpty={compactMetricEmpty(metric)}
+                  timeRange={timeRange}
+                />
+              </Col>
+            );
+          })}
+        </Row>
+      )}
     </div>
   );
 }
@@ -259,40 +266,100 @@ const renderExpandedPortRow = (port: RDMAPortStatus) => (
 );
 
 const FOCUS_SETTLE_TIMEOUT_MS = 1000;
+const ALIGN_TIMEOUT_MS = 1500;
+
+const isSectionExpandedAndVisible = (row: HTMLElement) => {
+  if (row.closest('[inert]')) return false;
+  const section = row.closest<HTMLElement>('[data-monitoring-section]');
+  if (!section) return true;
+  const toggle = section.querySelector<HTMLButtonElement>(
+    '[data-monitoring-section-toggle]'
+  );
+  if (!toggle) return true;
+  if (toggle.getAttribute('aria-expanded') !== 'true') return false;
+  const contentId = toggle.getAttribute('aria-controls');
+  const content = contentId ? document.getElementById(contentId) : null;
+  if (!content || content.hasAttribute('inert')) return false;
+  return content.getBoundingClientRect().height > 0;
+};
 
 const scrollAndFocusPortRow = (rowId: string) => {
-  const cancelScroll = scrollWhenSectionSettles(rowId);
   let frame = 0;
+  let previousHeight = -1;
   let previousTop = -1;
   let stableFrames = 0;
   const started = performance.now();
+
+  const alignViewport = (row: HTMLElement, viewport: HTMLElement) => {
+    let alignedFrames = 0;
+    const alignStarted = performance.now();
+    const align = () => {
+      if (!row.isConnected || !viewport.isConnected) return;
+      const margin =
+        parseFloat(
+          row.ownerDocument.defaultView?.getComputedStyle(row)
+            .scrollMarginTop || ''
+        ) || 0;
+      const desired = Math.max(
+        0,
+        viewport.scrollTop +
+          row.getBoundingClientRect().top -
+          viewport.getBoundingClientRect().top -
+          margin
+      );
+      const aligned = Math.abs(viewport.scrollTop - desired) < 1;
+      alignedFrames = aligned ? alignedFrames + 1 : 0;
+      if (!aligned) viewport.scrollTop = desired;
+      if (
+        alignedFrames < 4 &&
+        performance.now() - alignStarted < ALIGN_TIMEOUT_MS
+      ) {
+        frame = requestAnimationFrame(align);
+      }
+    };
+    frame = requestAnimationFrame(align);
+  };
+
   const focusWhenSettled = () => {
     const row = document.getElementById(rowId);
+    const elapsed = performance.now() - started;
     if (!row?.isConnected) {
-      if (performance.now() - started < FOCUS_SETTLE_TIMEOUT_MS) {
+      if (elapsed < FOCUS_SETTLE_TIMEOUT_MS) {
         frame = requestAnimationFrame(focusWhenSettled);
       }
       return;
     }
+
+    const sectionReady = isSectionExpandedAndVisible(row);
+    const section = row.closest<HTMLElement>('[data-monitoring-section]');
+    const height = (section || row).getBoundingClientRect().height;
     const top = row.getBoundingClientRect().top;
-    stableFrames = Math.abs(top - previousTop) < 0.5 ? stableFrames + 1 : 0;
+
+    stableFrames =
+      sectionReady &&
+      Math.abs(height - previousHeight) < 0.5 &&
+      Math.abs(top - previousTop) < 0.5
+        ? stableFrames + 1
+        : 0;
+    previousHeight = height;
     previousTop = top;
-    if (
-      stableFrames >= 4 ||
-      performance.now() - started > FOCUS_SETTLE_TIMEOUT_MS
-    ) {
+
+    if (stableFrames >= 4 || elapsed > FOCUS_SETTLE_TIMEOUT_MS) {
+      if (!isSectionExpandedAndVisible(row)) return;
+      row.scrollIntoView({ block: 'start', behavior: 'auto' });
       row
         .querySelector<HTMLButtonElement>('[data-rdma-port-expand]')
         ?.focus({ preventScroll: true });
+      const viewport = row.closest<HTMLElement>(
+        '[data-overlayscrollbars-viewport]'
+      );
+      if (viewport) alignViewport(row, viewport);
       return;
     }
     frame = requestAnimationFrame(focusWhenSettled);
   };
   frame = requestAnimationFrame(focusWhenSettled);
-  return () => {
-    cancelScroll();
-    cancelAnimationFrame(frame);
-  };
+  return () => cancelAnimationFrame(frame);
 };
 
 export default function NetworkLinkHealth({
@@ -338,6 +405,18 @@ export default function NetworkLinkHealth({
   }, [focusedPortKey, ports, portsSettled, onFocusHandled]);
 
   if (!ports.length) {
+    if (!portsSettled) {
+      return (
+        <Flex
+          justify="center"
+          align="center"
+          className={styles.emptyContainer}
+          data-rdma-loading
+        >
+          <Spin size="middle" />
+        </Flex>
+      );
+    }
     return (
       <div className={styles.emptyContainer} data-rdma-empty>
         <Empty

@@ -190,6 +190,21 @@ export const useSupportedGPUList = () => {
       icon: <ProviderImage src={hyponPNG} height={18} />
     },
     {
+      label: intl.formatMessage({ id: 'vendor.thead' }),
+      hiddenTitle: true,
+      value: GPUDriverMap.THEAD,
+      key: GPUDriverMap.THEAD,
+      locale: false,
+      link: 'installation/requirements/#t-head-ppu',
+      notes: AddWorkerDockerNotes[GPUDriverMap.THEAD],
+      icon: (
+        <ProviderImage
+          src={intl?.locale === 'zh-CN' ? theadLogoZH : theadLogoEN}
+          height={22}
+        />
+      )
+    },
+    {
       label: intl.formatMessage({ id: 'vendor.metax' }),
       hiddenTitle: true,
       value: GPUDriverMap.METAX,
@@ -231,21 +246,6 @@ export const useSupportedGPUList = () => {
       notes: AddWorkerDockerNotes[GPUDriverMap.CAMBRICON],
       link: 'installation/requirements/#cambricon-mlu',
       icon: <ProviderImage src={CambriconPNG} height={24} />
-    },
-    {
-      label: intl.formatMessage({ id: 'vendor.thead' }),
-      hiddenTitle: true,
-      value: GPUDriverMap.THEAD,
-      key: GPUDriverMap.THEAD,
-      locale: false,
-      link: 'installation/requirements/#t-head-ppu',
-      notes: AddWorkerDockerNotes[GPUDriverMap.THEAD],
-      icon: (
-        <ProviderImage
-          src={intl?.locale === 'zh-CN' ? theadLogoZH : theadLogoEN}
-          height={22}
-        />
-      )
     },
     {
       label: intl.formatMessage({ id: 'vendor.intel' }),

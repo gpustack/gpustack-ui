@@ -74,6 +74,10 @@ export default {
   'resources.filter.source': 'Фильтровать по источнику',
   'resources.filter.status': 'Фильтровать по статусу',
   'resources.modelfiles.delete.tips': 'Также удалить файл с диска',
+  'resources.modelfiles.delete.disabled.tips':
+    'Удаление с диска не поддерживается для файлов моделей из локального пути или пользовательского локального каталога.',
+  'resources.modelfiles.delete.mixed.tips':
+    'Для файлов моделей из локального пути и пользовательского локального каталога будут удалены только записи; файлы на диске удалены не будут.',
   'resources.modelfiles.copy.tips': 'Скопировать полный путь',
   'resources.filter.path': 'Фильтрация по пути',
   'resources.register.worker.step1':

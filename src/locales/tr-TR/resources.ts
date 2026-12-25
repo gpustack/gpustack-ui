@@ -81,6 +81,10 @@ export default {
   'resources.filter.source': 'Kaynağa göre filtrele',
   'resources.filter.status': 'Duruma göre filtrele',
   'resources.modelfiles.delete.tips': 'Dosyayı diskten de sil',
+  'resources.modelfiles.delete.disabled.tips':
+    'Yerel yol veya özel yerel dizin model dosyaları için diskten silme desteklenmez.',
+  'resources.modelfiles.delete.mixed.tips':
+    'Yerel yol ve özel yerel dizin model dosyalarının yalnızca kayıtları kaldırılır; diskteki dosyaları silinmez.',
   'resources.modelfiles.copy.tips': 'Tam Yolu Kopyala',
   'resources.filter.path': 'Yola göre filtrele',
   'resources.register.worker.step1':

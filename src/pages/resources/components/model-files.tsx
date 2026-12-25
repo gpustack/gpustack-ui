@@ -31,7 +31,7 @@ import { useMemoizedFn } from 'ahooks';
 import { message } from 'antd';
 import { useAtom } from 'jotai';
 import _ from 'lodash';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MODEL_FILES_API,
   deleteModelFile,
@@ -42,6 +42,11 @@ import {
 import { WorkerStatusMap } from '../config';
 import { ModelFile as ListItem } from '../config/types';
 import useFilesColumns from '../hooks/use-files-columns';
+import {
+  buildBatchDeleteCheckConfig,
+  buildSingleDeleteCheckConfig,
+  resolveDeleteCleanup
+} from './model-files-delete';
 
 const filterPattern = /^(.*?)(?:-\d+-of-\d+)?(\.gguf)?$/;
 
@@ -53,6 +58,15 @@ const ModelFiles = () => {
   const { saveScrollHeight, restoreScrollHeight } = useBodyScroll();
   const [modelsExpandKeys, setModelsExpandKeys] = useAtom(modelsExpandKeysAtom);
   const navigate = useNavigate();
+  const modelFilesByIdRef = useRef<Map<string | number, ListItem>>(new Map());
+  const deleteModelFileSafely = useMemoizedFn(
+    async (id: string | number, params: { checked: boolean }) => {
+      const record = modelFilesByIdRef.current.get(id);
+      return deleteModelFile(id, {
+        checked: resolveDeleteCleanup(record, Boolean(params?.checked))
+      });
+    }
+  );
   const {
     dataSource,
     rowSelection,
@@ -70,11 +84,24 @@ const ModelFiles = () => {
   } = useTableFetch<ListItem>({
     key: PaginationKey.ModelFiles,
     fetchAPI: queryModelFilesList,
-    deleteAPI: deleteModelFile,
+    deleteAPI: deleteModelFileSafely,
     API: MODEL_FILES_API,
     watch: true,
     contentForDelete: 'resources.modelfiles.modelfile'
   });
+
+  useEffect(() => {
+    const next = new Map(modelFilesByIdRef.current);
+    for (const item of dataSource.dataList) {
+      next.set(item.id, item);
+    }
+    for (const item of (rowSelection.selectedRows || []) as ListItem[]) {
+      if (item?.id !== undefined) {
+        next.set(item.id, item);
+      }
+    }
+    modelFilesByIdRef.current = next;
+  }, [dataSource.dataList, rowSelection.selectedRows]);
   const intl = useIntl();
   const { showSuccess } = useAppUtils();
   const [downloadModalStatus, setDownlaodMoalStatus] = useState<{
@@ -190,16 +217,14 @@ const ModelFiles = () => {
   const handleSelect = useMemoizedFn(async (val: any, record: ListItem) => {
     try {
       if (val === 'delete') {
+        modelFilesByIdRef.current.set(record.id, record);
         handleDelete(
           {
             ...record,
             name: record.resolved_paths?.[0]
           },
           {
-            checkConfig: {
-              checkText: 'resources.modelfiles.delete.tips',
-              defautlChecked: record.source !== modelSourceMap.local_path_value
-            }
+            checkConfig: buildSingleDeleteCheckConfig(record)
           }
         );
       } else if (val === 'retry') {
@@ -281,11 +306,11 @@ const ModelFiles = () => {
   };
 
   const handleDeleteByBatch = () => {
+    const selectedRecords = rowSelection.selectedRowKeys
+      .map((key) => modelFilesByIdRef.current.get(key as string | number))
+      .filter((item): item is ListItem => Boolean(item));
     handleDeleteBatch({
-      checkConfig: {
-        checkText: 'resources.modelfiles.delete.tips',
-        defautlChecked: false
-      }
+      checkConfig: buildBatchDeleteCheckConfig(selectedRecords)
     });
   };
 

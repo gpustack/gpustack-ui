@@ -1,35 +1,38 @@
 ---
 name: form-patterns
-description: Patterns for forms with cascading/dependent selections in the gpustack-ui monorepo. Use when building a form where picking one field derives another (pick A → auto-pick B → write form), handling async option loading on modal open, or protecting against stale async results.
+description: >-
+  Patterns for forms with cascading/dependent selections in gpustack-ui and
+  adopting GPUStack UI packages. Use when building a form where picking one field
+  derives another (pick A -> auto-pick B -> write form), handling async option
+  loading on modal/drawer open, or protecting against stale async results.
 ---
 
 # Form Patterns
 
-Theme: keep cascading selections (pick A → derive B → write form) on a single, predictable path.
+Keep cascading selections (`pick A -> derive B -> write form`) on a single, predictable, action-driven path.
 
-## Accessing the form: `form` vs `form.current`
+## Accessing the Form: `Form.useForm()`, `Form.useFormInstance()`, or `form.current`
 
-This is **not** absolute — it depends on the call site:
+Choose one form-ownership style consistently per module:
 
-- **Inside the form component** (`forms/index.tsx`), or anywhere holding a `Form.useForm()` instance → call it directly: `form.setFieldsValue(...)`.
-- **In the outer Drawer/Modal wrapper** that opens the form and holds it via `ref={form}` (`const form = useRef(null)`), driven by an `open` prop → go through the ref: `form.current?.setFieldsValue(...)`.
+- **Preferred for new forms (shared Antd `Form` context)**: Create `const [form] = Form.useForm<FormData>()` in the drawer/modal container (passing `form={form}` to `<Form>`), and let nested field components read it via `const form = Form.useFormInstance<FormData>()`. Call `form.setFieldsValue(...)` directly.
+- **Self-contained form component (`forms/index.tsx`)**: Holds its own `Form.useForm()` instance → call `form.setFieldsValue(...)` directly.
+- **Ref-forwarded Drawer/Modal wrapper** (`useImperativeHandle` + `ref={form}`, common in existing `add-*-modal.tsx` modules): Outer wrapper holds `const form = useRef(null)` driven by an `open` prop → call `form.current?.setFieldsValue(...)` (or `form.current?.submit()`).
 
-The reference template below is written for the **Drawer-wrapper scenario** (it reacts to `open` and owns the shared `selection` state), so it uses `form.current?` throughout. If you lift this logic into the form body with a `useForm()` instance, drop the `.current`.
+## 1. No Silent Fallback for Derived Selections
 
-## 1. No fallback for derived selection
-
-When "pick A then auto-pick B", match by rule and return `undefined` if no match — let the form field stay empty. Do **not** silently fall back to `list[0]`; a fallback hides data issues and fakes a valid selection.
+When deriving field B from field A, match by rule and return `undefined` if no match — leave the field empty rather than silently falling back to `list[0]`, which hides data issues and fabricates a valid selection.
 
 ```ts
 const findB = (key, list) =>
   key ? list.find((x) => x.key === key) : undefined;
 ```
 
-For form fields, clear with `undefined`, not `''`. In Ant Design `undefined` restores the placeholder; `''` is treated as a real value.
+Clear Ant Design form fields with `undefined`, never `''` (`undefined` restores the placeholder; `''` is treated as a real value).
 
-## 2. Async race protection
+## 2. Async Race Protection (`sessionRef`)
 
-For fetches triggered by a lifecycle entry (e.g. modal open), tag each invocation with a session ref. Discard stale results if the session rotated (modal closed and re-opened) before the response arrives.
+For fetches triggered by lifecycle entries (such as drawer/modal open), tag each invocation with an incrementing `sessionRef` and discard stale responses if the drawer closed/reopened or the scope rotated before the response arrived:
 
 ```ts
 const sessionRef = useRef(0);
@@ -47,21 +50,20 @@ useEffect(() => {
 }, [open]);
 ```
 
-## 3. Reference template
+## 3. Atomic State + Form Write Template
 
-Two cascading selectors backed by a single shared state, with a single atomic write (state + form together):
+Back cascading selectors with one shared state object and update state + form atomically in a single helper:
 
 ```ts
 type Selection = { a?: string; b?: number };
 
 const [selection, setSelection] = useState<Selection>({});
 const sessionRef = useRef(0);
-const form = useRef<any>(null); // wrapper holds the form via <Form ref={form} /> — see "Accessing the form" above
+const form = useRef<any>(null);
 
 const findB = (key, list) =>
   key ? list.find((x) => x.key === key) : undefined;
 
-// Single atomic write: state + form together.
 const applySelection = (a, b) => {
   setSelection({ a: a.name, b: b?.id });
   form.current?.setFieldsValue({
@@ -70,7 +72,7 @@ const applySelection = (a, b) => {
   });
 };
 
-// Trigger 1: modal opened
+// Trigger 1: drawer/modal opened
 useEffect(() => {
   if (!open) {
     sessionRef.current++;
@@ -97,22 +99,19 @@ const handleBChange = (b) => {
 };
 ```
 
-## 4. Controlled input with derived fields
+## 4. Controlled Input with Derived Fields
 
-When a controlled field's value comes from **both** user input and a programmatic default (e.g. a percentage picked on a slider, and a default seeded on select / mode-switch), funnel both through **one commit function** — don't duplicate "write field + recompute derived" per call site.
+When a controlled field's value comes from **both** user input and a programmatic default (e.g., slider + preset seeding), funnel both through **one commit function** instead of duplicating "write field + recompute derived":
 
-- The `Form.Item`-bound input's `onChange(value)` forwards the value to the commit fn (the field is antd-bound, but pass the value explicitly so the default path can reuse the same fn instead of reading the store).
-- Seed defaults by calling the **same** commit fn with the computed value.
-- Separate the **commit action** (write field + recompute dependents) from the **render-derive** (read the field → recompute dependents). Keeping the derive standalone lets it re-run on reload/edit where there's no user event.
+- Forward `onChange(value)` directly to the commit function (pass the value explicitly so programmatic defaults reuse the same path).
+- Separate the **commit action** (write field + recompute dependents) from the **render-derive** helper (read current field → recompute dependents) so edit/reload paths can re-derive cleanly without fabricating a user event.
 
 ```ts
-// commit action — slider onChange AND default both call this
 const commitRatio = (value: number) => {
   form.setFieldsValue({ spec: { resources: { ratio: value, cores: 100 } } });
-  rescaleDerived(); // reads ratio from the form, sets the disabled cpu/ram
+  rescaleDerived();
 };
 
-// render-derive — also called from the edit/reload effect
 const rescaleDerived = () => {
   const ratio = form.getFieldValue(['spec', 'resources', 'ratio']);
   form.setFieldsValue({
@@ -125,11 +124,10 @@ const rescaleDerived = () => {
   });
 };
 
-// default seeding reuses the commit fn — one path, not a second copy
 const applyDefaults = (item) => commitRatio(Math.min(10, item.maxRatio) || 10);
 ```
 
 ## Related
 
-- Module/file structure for forms lives in the **create-crud-page** skill (section 3).
-- Required-field validation: use `getRuleMessage`.
+- Module structure and required-field validation (`getRuleMessage`) live in **create-crud-page** (`../create-crud-page/SKILL.md`).
+- Schema-matched dynamic list fields (`LabelSelector`, `ListInput`, `MetadataList`) live in **gpustack-ui-review** (`../gpustack-ui-review/references/component-catalog.yaml`).

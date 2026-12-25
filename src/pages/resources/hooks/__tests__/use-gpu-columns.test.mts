@@ -87,6 +87,17 @@ mock.module(
     namedExports: { usePluginListColumns: () => [] }
   }
 );
+mock.module(
+  new URL('../../components/gpu-allocation-cell.tsx', import.meta.url).href,
+  {
+    defaultExport: ({ gpuId, index }: any) =>
+      createElement('span', {
+        'data-testid': 'allocation-cell',
+        'data-gpu-id': String(gpuId),
+        'data-index': index
+      })
+  }
+);
 
 const { default: useGPUColumns } = await import('../use-gpu-columns.tsx');
 
@@ -220,4 +231,25 @@ test('Cluster detail GPUs table hides cluster and operations columns', () => {
   renderToStaticMarkup(createElement(Harness));
   assert.equal(keys.includes('cluster_id'), false);
   assert.equal(keys.includes('operations'), false);
+});
+
+test('GPUs allocation column addresses the device by its id', () => {
+  const html = renderColumn('memory.allocated', {
+    id: 'w1:cuda:3',
+    index: 3,
+    memory: { total: 100, allocated: 50 }
+  });
+  assert.match(html, /data-gpu-id="w1:cuda:3"/);
+});
+
+test('the VRAM summary leaves out an allocatable amount the server did not report', () => {
+  const memory = { total: 100, used: 50, allocated: 50, utilization_rate: 50 };
+  const render = (allocatable?: number | null) =>
+    renderColumn('memory.utilization_rate', {
+      id: 'w1:cuda:0',
+      memory: { ...memory, allocatable }
+    });
+  assert.match(render(0), /data-field="allocatable"/);
+  assert.doesNotMatch(render(null), /data-field="allocatable"/);
+  assert.doesNotMatch(render(undefined), /data-field="allocatable"/);
 });

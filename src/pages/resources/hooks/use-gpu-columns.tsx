@@ -1,6 +1,5 @@
 import { tableSorter } from '@/config/settings';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
-import { convertFileSize } from '@/utils';
 import {
   EditOutlined,
   InfoCircleOutlined,
@@ -18,7 +17,9 @@ import { useIntl } from '@umijs/max';
 import { Flex, Tooltip } from 'antd';
 import _ from 'lodash';
 import { useMemo } from 'react';
+import GPUAllocationCell from '../components/gpu-allocation-cell';
 import WorkerLabelCell from '../components/worker-label-cell';
+import { memoryFields } from '../config/memory-fields';
 import { GPUDeviceItem } from '../config/types';
 import {
   calcMemoryUtilization,
@@ -36,32 +37,6 @@ const GPUActionList = [
     label: 'resources.worker.maintenance.disable',
     key: 'stop_maintenance',
     icon: <SafetyOutlined />
-  }
-];
-const fieldList = [
-  {
-    label: 'resources.table.total',
-    key: 'total',
-    locale: true,
-    render: (val: any) => {
-      return convertFileSize(val, 0);
-    }
-  },
-  {
-    label: 'resources.table.used',
-    key: 'used',
-    locale: true,
-    render: (val: any) => {
-      return convertFileSize(val, 0);
-    }
-  },
-  {
-    label: 'resources.table.allocated',
-    key: 'allocated',
-    locale: true,
-    render: (val: any) => {
-      return convertFileSize(val, 0);
-    }
   }
 ];
 
@@ -238,7 +213,7 @@ const useGPUColumns = (props: {
                   percent={percent}
                   label={
                     <InfoColumn
-                      fieldList={fieldList}
+                      fieldList={memoryFields(record.memory)}
                       data={record.memory}
                     ></InfoColumn>
                   }
@@ -249,6 +224,21 @@ const useGPUColumns = (props: {
             </span>
           );
         }
+      },
+      {
+        title: intl.formatMessage({ id: 'resources.table.vramallocated' }),
+        dataIndex: 'memory.allocated',
+        key: 'memory.allocated',
+        minWidth: 140,
+        render: (_text: any, record: GPUDeviceItem) => (
+          <span className="flex-center flex-full">
+            <GPUAllocationCell
+              gpuId={record.id}
+              index={record.index}
+              memory={record.memory}
+            />
+          </span>
+        )
       }
     ];
 

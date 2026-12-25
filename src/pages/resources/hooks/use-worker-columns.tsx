@@ -2,7 +2,6 @@ import { systemConfigAtom } from '@/atoms/system';
 import { GPUStackVersionAtom } from '@/atoms/user';
 import { tableSorter } from '@/config/settings';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
-import { convertFileSize } from '@/utils';
 import {
   DeleteOutlined,
   EditOutlined,
@@ -25,10 +24,13 @@ import { Flex, Tooltip } from 'antd';
 import { useAtom, useAtomValue } from 'jotai';
 import _ from 'lodash';
 import { useEffect, useMemo, useState } from 'react';
+import GPUAllocationCell from '../components/gpu-allocation-cell';
 import WorkerLabelCell from '../components/worker-label-cell';
 import { status, WorkerStatusMap, WorkerStatusMapValue } from '../config';
+import { capacityFields, memoryFields } from '../config/memory-fields';
 import { Filesystem, GPUDeviceItem, ListItem } from '../config/types';
 import workerCss from '../styles/worker.less';
+import { gpuDeviceId } from '../utils/gpu-device-id';
 import {
   calcMemoryUtilization,
   formatRatioPercent,
@@ -81,27 +83,6 @@ const ActionList = [
     key: 'delete',
     props: { danger: true },
     icon: <DeleteOutlined />
-  }
-];
-
-const fieldList = [
-  {
-    label: 'resources.table.total',
-    key: 'total',
-    locale: true,
-    render: (val: any) => convertFileSize(val, 0)
-  },
-  {
-    label: 'resources.table.used',
-    key: 'used',
-    locale: true,
-    render: (val: any) => convertFileSize(val, 0)
-  },
-  {
-    label: 'resources.table.allocated',
-    key: 'allocated',
-    locale: true,
-    render: (val: any) => convertFileSize(val, 0)
   }
 ];
 
@@ -198,7 +179,9 @@ const VRAMItem = ({
 
   return (
     <Tooltip
-      title={<InfoColumn fieldList={fieldList} data={item.memory} />}
+      title={
+        <InfoColumn fieldList={memoryFields(item.memory)} data={item.memory} />
+      }
       open={open}
       onOpenChange={setOpen}
     >
@@ -250,6 +233,37 @@ const VRAMCell = ({
   </Flex>
 );
 
+const VRAMAllocationCell = ({
+  workerName,
+  devices
+}: {
+  workerName: string;
+  devices?: (GPUDeviceItem | null)[] | null;
+}) => (
+  <Flex orientation="vertical" gap={3} style={{ width: '100%' }}>
+    {_.map(_.sortBy(_.compact(devices), ['index']), (item: GPUDeviceItem) => (
+      <Flex
+        key={`${item.type}:${item.index}`}
+        align="center"
+        style={{ height: 18 }}
+      >
+        <Flex
+          className="m-r-5"
+          justify="flex-end"
+          style={{ fontSize: 12, width: 40, lineHeight: 1, flexShrink: 0 }}
+        >
+          [{item.index}]
+        </Flex>
+        <GPUAllocationCell
+          gpuId={gpuDeviceId(workerName, item)}
+          index={item.index}
+          memory={item.memory}
+        />
+      </Flex>
+    ))}
+  </Flex>
+);
+
 const StorageCell = ({ files }: { files?: (Filesystem | null)[] | null }) => {
   const mountRoot = _.find(
     files,
@@ -260,10 +274,7 @@ const StorageCell = ({ files }: { files?: (Filesystem | null)[] | null }) => {
       percent={calcStorage(files)}
       label={
         mountRoot ? (
-          <InfoColumn
-            fieldList={fieldList.filter((f) => f.key !== 'allocated')}
-            data={mountRoot}
-          />
+          <InfoColumn fieldList={capacityFields} data={mountRoot} />
         ) : (
           0
         )
@@ -587,7 +598,7 @@ const useWorkerColumns = ({
                   )}
                   label={
                     <InfoColumn
-                      fieldList={fieldList}
+                      fieldList={memoryFields(record.status.memory)}
                       data={record.status.memory}
                     />
                   }
@@ -613,9 +624,9 @@ const useWorkerColumns = ({
           )
       },
       {
-        title: intl.formatMessage({ id: 'resources.table.vram' }),
+        title: intl.formatMessage({ id: 'resources.table.vramutilization' }),
         dataIndex: 'vram',
-        minWidth: 100,
+        minWidth: 150,
         render: (_text: any, record: ListItem & { rowIndex?: number }) =>
           statusAvailable(record) ? (
             <VRAMCell
@@ -623,6 +634,20 @@ const useWorkerColumns = ({
               rIndex={record.rowIndex ?? 0}
               loadend={loadend}
               firstLoad={firstLoad}
+            />
+          ) : (
+            <HolderStatus />
+          )
+      },
+      {
+        title: intl.formatMessage({ id: 'resources.table.vramallocated' }),
+        dataIndex: 'vram_allocated',
+        minWidth: 150,
+        render: (_text: any, record: ListItem) =>
+          statusAvailable(record) ? (
+            <VRAMAllocationCell
+              workerName={record.name}
+              devices={record.status?.gpu_devices}
             />
           ) : (
             <HolderStatus />

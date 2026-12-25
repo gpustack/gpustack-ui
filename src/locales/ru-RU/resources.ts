@@ -42,6 +42,17 @@ export default {
   'resources.table.total': 'Всего',
   'resources.table.used': 'Использовано',
   'resources.table.allocated': 'Выделено',
+  'resources.table.vramallocated': 'Выделено VRAM',
+  'resources.table.allocatable': 'Доступно для выделения',
+  'resources.table.systemReserved': 'Зарезервировано системой',
+  'resources.gpu.allocation.view':
+    'Показать распределение VRAM для GPU {index}, выделено {percent}%',
+  'resources.gpu.allocation.tips':
+    'Выделенная VRAM — это память, которую планировщик зарезервировал для экземпляров моделей. Она может отличаться от фактически используемой.',
+  'resources.gpu.allocation.empty':
+    'Ни один экземпляр модели не занимает VRAM на этом GPU',
+  'resources.gpu.allocation.hidden': 'Экземпляры, недоступные для просмотра',
+  'resources.gpu.allocation.failed': 'Не удалось загрузить распределение VRAM',
   'resources.table.wokers': 'Worker',
   'resources.worker.linuxormaxos': 'Linux или macOS',
   'resources.table.unified': 'Объединённая память',

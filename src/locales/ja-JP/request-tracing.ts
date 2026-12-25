@@ -10,31 +10,31 @@ export default {
   'requestTracing.requestId': 'リクエスト ID',
   'requestTracing.traceId': 'トレース ID',
   'requestTracing.httpStatus': 'HTTP ステータス',
-  'requestTracing.scope': '検索範囲',
-  'requestTracing.platformScope': 'プラットフォームリクエスト',
-  'requestTracing.routerScope': 'ルーター呼び出し',
-  'requestTracing.engineScope': 'エンジン呼び出し',
   'requestTracing.allHttpStatuses': 'すべての HTTP ステータス',
   'requestTracing.disconnected': '切断',
   'requestTracing.disconnectedBeforeHeaders': '応答ヘッダーの受信前に切断',
   'requestTracing.upstreamTimeout': '上流のタイムアウト',
   'requestTracing.streaming': 'ストリーミング応答',
-  'requestTracing.identifierPlaceholder':
-    'リクエスト ID またはトレース ID を入力',
+  'requestTracing.identifierPlaceholder': 'リクエスト ID を完全な形で入力',
+  'requestTracing.minDuration': '最小合計時間',
+  'requestTracing.invalidDuration':
+    '1 から 2147483647 までの整数をミリ秒単位で入力してください。',
   'requestTracing.historyNote':
     '選択した期間内に保存されたリクエストトレースのみを表示します。',
   'requestTracing.success': '成功',
   'requestTracing.error': '失敗',
   'requestTracing.cancelled': '切断',
   'requestTracing.unknown': '不明',
-  'requestTracing.instance': 'モデルインスタンス',
   'requestTracing.instanceColumn': 'インスタンス',
   'requestTracing.instanceName': 'インスタンス：{name}',
-  'requestTracing.allInstances': 'すべてのインスタンス',
   'requestTracing.search': '検索',
   'requestTracing.reset': 'フィルターをリセット',
-  'requestTracing.recentRecords': '最近保存されたリクエスト',
-  'requestTracing.refresh': 'リクエスト一覧を更新',
+  'requestTracing.instance': 'モデルインスタンス',
+  'requestTracing.allInstances': 'すべてのインスタンス',
+  'requestTracing.loadMore': 'さらに読み込む',
+  'requestTracing.loaded': '{count} 件を表示',
+  'requestTracing.partialResults':
+    'リクエストが集中した時間帯は一部のみ表示されます。期間を絞るか、リクエスト ID で検索してください。',
   'requestTracing.request': 'リクエスト',
   'requestTracing.elapsed': '所要時間',
   'requestTracing.endpoint': 'エンドポイント',
@@ -62,12 +62,16 @@ export default {
   'requestTracing.queue': 'キュー待機時間',
   'requestTracing.spanStatus': 'スパンの状態',
   'requestTracing.spanError': 'エラー',
-  'requestTracing.noRecords': '条件に一致する保存済みリクエストはありません',
-  'requestTracing.emptyPage':
-    'このページに記録はありません。次のページへ進んでください。',
+  'requestTracing.noRecords':
+    '条件に一致するプラットフォームリクエストが見つかりません',
   'requestTracing.traceNotFound': '保存されたトレースが見つかりません',
   'requestTracing.queryFailed': 'リクエストトレースの取得に失敗しました',
-  'requestTracing.narrowSearch':
-    '期間を短くするかフィルターを追加して、もう一度検索してください。',
+  'requestTracing.invalidIdentifier':
+    'リクエスト ID は 255 文字以内で入力してください。',
+  'requestTracing.identifierTooLong':
+    'エンコード後のリクエスト ID が長すぎて検索できません。余分な文字が含まれていないか確認してください。',
+  'requestTracing.emptyBatch':
+    'この範囲に一致するリクエストはありません。さらに読み込んで検索を続けられます。',
+  'requestTracing.appendFailed': '追加のリクエストを読み込めませんでした',
   'requestTracing.retry': '再試行'
 };

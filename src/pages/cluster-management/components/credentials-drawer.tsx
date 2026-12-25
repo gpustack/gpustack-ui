@@ -3,6 +3,7 @@ import { PageAction } from '@/config';
 import type { PageActionType } from '@/config/types';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
 import {
+  CloudServerOutlined,
   DeleteOutlined,
   DownOutlined,
   EditOutlined,
@@ -75,6 +76,13 @@ const renderProviderIcon = (
   if (provider === ProviderValueMap.Shuihua) {
     return <ShuihuaIcon style={{ fontSize: size }} />;
   }
+  if (provider === ProviderValueMap.Fluence) {
+    return (
+      <CloudServerOutlined
+        style={{ color: 'var(--ant-blue-6)', fontSize: size }}
+      />
+    );
+  }
   return (
     <IconFont
       type="icon-credential-outline"
@@ -99,6 +107,11 @@ const providerMenuItems: MenuProps['items'] = [
     label: ProviderLabelMap[ProviderValueMap.Shuihua],
     // No tint: this mark carries its own brand fill, unlike the glyph above.
     icon: <ShuihuaIcon />
+  },
+  {
+    key: ProviderValueMap.Fluence,
+    label: ProviderLabelMap[ProviderValueMap.Fluence],
+    icon: <CloudServerOutlined style={{ color: 'var(--ant-blue-6)' }} />
   }
 ];
 

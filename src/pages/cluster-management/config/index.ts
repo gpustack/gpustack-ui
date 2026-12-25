@@ -34,6 +34,7 @@ export const ProviderValueMap = {
   // Matches the backend's `ClusterProvider` enum, which is what
   // `cluster.provider` / `cloud_credential.provider` store.
   Shuihua: 'Shuihua',
+  Fluence: 'Fluence',
   Docker: 'Docker',
   HuaweiCloud: 'HuaweiCloud',
   AliCloud: 'AlibabaCloud',
@@ -48,6 +49,7 @@ export const ProviderLabelMap = {
   [ProviderValueMap.DigitalOcean]: 'DigitalOcean',
   // Display-only brand name; the API identity is the bare `Shuihua` above.
   [ProviderValueMap.Shuihua]: 'SHUIHUA FUTURE',
+  [ProviderValueMap.Fluence]: 'Fluence',
   [ProviderValueMap.Docker]: 'Docker'
 };
 
@@ -123,7 +125,8 @@ export const getProviderShortLabel = (
  */
 export const CloudProviderList = [
   ProviderValueMap.DigitalOcean,
-  ProviderValueMap.Shuihua
+  ProviderValueMap.Shuihua,
+  ProviderValueMap.Fluence
 ];
 
 export const isCloudProvider = (provider?: ProviderType | string | null) =>
@@ -155,7 +158,9 @@ export const instanceTypeFieldMap = {
   // hardware breakdown.
   gpuModel: 'GPU Model',
   pricePerHour: 'Price',
-  remaining: 'Remaining'
+  remaining: 'Remaining',
+  // Fluence reports the offer's region label next to the hardware breakdown.
+  region: 'Region'
 };
 
 export const vendorIconMap = {

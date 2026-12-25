@@ -24,6 +24,7 @@ const query: any = {
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: passChildren,
+    OverlayScroller: passChildren,
     ProgressBar: ({ percent }: any) => createElement('i', null, `${percent}%`),
     StatusDot: ({ statusValue }: any) =>
       createElement('em', null, statusValue.text)

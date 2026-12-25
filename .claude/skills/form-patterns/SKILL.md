@@ -1,7 +1,10 @@
 ---
 name: form-patterns
 description: >-
-  Patterns for forms with cascading/dependent selections in gpustack-ui and adopting GPUStack UI packages. Use when building a form where picking one field derives another (pick A -> auto-pick B -> write form), handling async option loading on modal/drawer open, or protecting against stale async results.
+  Patterns for forms with cascading/dependent selections in gpustack-ui and
+  adopting GPUStack UI packages. Use when building a form where picking one field
+  derives another (pick A -> auto-pick B -> write form), handling async option
+  loading on modal/drawer open, or protecting against stale async results.
 ---
 
 # Form Patterns

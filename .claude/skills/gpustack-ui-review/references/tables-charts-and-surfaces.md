@@ -7,7 +7,6 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 ## 1. Tables (`SealTable` / `@gpustack/core-ui`) & Sticky Pagination
 
 ### Core Rules
-
 - **Default all new data tables to `@gpustack/core-ui` `Table` (`SealTable`)** — covering primary list pages, tab lists, detail/overview/breakdown tables, and server-paginated tables:
   - For primary list pages, pass `tableName` (matching `PaginationKey` / `*PaginationKey`), mark identifier and action columns `hideable: false`, and mark action columns `resizable: false`.
   - For secondary, overview, or embedded tables that do not need extra chrome, omit `tableName` and `rowSelection` (or explicitly pass `showRowNumber={false}`, `columnSettings={false}`, `resizable={false}`, `stickyPagination={false}`) — `rowSelection` is off unless `enableSelection` is `true`, and `showRowNumber` / `columnSettings` / `resizable` all default to `Boolean(tableName)`.
@@ -27,7 +26,6 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 - **Dynamic tall rows** (tables with one-to-many cells like tag lists or multi-device specs): Never raise global row `min-height`; handle density inside the cell (e.g., collapse tags beyond 2–3 into `+N` with hover expand).
 
 ### Column Width & Scrolling Traps
-
 - **Do not give `name` alone `span: 2`** when sibling flexible columns have no `span` (default `1fr`) — `name` will grab 25%–40% on wide screens and crush neighbors. Omit `span` for equal distribution; always provide `minWidth` floors.
 - **Timestamp columns (`YYYY-MM-DD HH:mm:ss`)**: Set `minWidth >= 176px` (`176–180px`) so seconds are not truncated at `1440px`.
 - **Horizontal scroll**:
@@ -39,7 +37,6 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 - **Long text cells & `AutoTooltip`**: Keep single-line cells truncated via `AutoTooltip` (`overflow: hidden`), never wrapping haphazardly. Do **not** add `flexWrap: 'wrap'` on flex rows containing untruncated text with `AutoTooltip`; give sibling tags/badges `flexShrink: 0` so the text truncates cleanly without pushing badges out of view.
 
 ### Sticky Pagination & Refresh Anti-Jump
-
 - `SealTable` defaults to `stickyPagination = true`, portaling pagination into `.footerSlot` (`53px` height, `12px 24px` padding, `28px` controls, left: `total | ghost pageSize`, right: `< [1] 2 3 >` with neutral `--ant-color-fill-secondary` active page and `tabular-nums`).
 - **Embedded secondary tables** (e.g., summary tables inside overview pages) MUST pass `stickyPagination={false}` so they do not hijack the page footer slot.
 - **Standalone pagination (non-`SealTable` views)**: For paginated card grids, custom lists, or drawer footers, use `@gpustack/core-ui`'s exported `TablePagination` (with `sticky` when placed in a sticky page/drawer footer) rather than bare `antd Pagination`.
@@ -58,7 +55,7 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
   - `SealTable` rows enable `tabular-nums` by default and support `ColumnProps.mono?: boolean`.
 
 | Style | Applicable Fields |
-| :-- | :-- |
+| :--- | :--- |
 | **`.tabular-nums`** | Counts, replicas (`3 / 3`), percentages, KPI headline figures, pagination totals |
 | **`.font-mono`** | GPU VRAM (`48.2 / 80 GiB`), token counts, latencies (`TTFT` / `TPOT`), IPs/ports, request IDs, masked API keys, timestamps, model/image/container identifiers |
 | **Regular body** | Names, descriptions, status labels, menu items, form labels |
@@ -70,7 +67,6 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 ## 3. Charts, Dashboards & Detail / Monitoring Pages
 
 ### Charts & Semantic Palette
-
 - **Single color source**: Chart series colors live in `src/config/chart-colors.ts` (dual light/dark palettes calibrated in OKLCH, serialized to Hex). Flag hardcoded hex strings inside chart components.
 - **Stroke width & hover**: Line charts use **`1.5px`** stroke width and lock `emphasis.lineStyle.width` to the base width — **no line thickening on hover**.
 - **Tooltips**: Every ECharts instance (line, bar, pie, distribution, load sweep) must use `@gpustack/core-ui`'s `useChartConfig` tooltip styling (light: no border + `--ant-box-shadow-secondary`; dark: `1px solid --color-border-overlay`).
@@ -83,7 +79,6 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 - **Axes & layout**: Hide solid X/Y axis lines and tick marks; keep subtle horizontal dashed grid lines; align legends across side-by-side cards so X-axis baselines line up; empty charts hold `min-height: 220px` (or `compactEmpty` on multi-chart monitoring tabs).
 
 ### Detail & Monitoring Tabs
-
 - **Toolbar height split**: Page-top actions and list-style tabs (traces, instances, GPUs) use `PageTools` / `FilterBar` (or `gpustack-ui`'s `ToolbarConfigProvider`) (**`36px`**); analytical monitoring control strips use `componentSize="middle"` (**`32px`**) + `padding: 8px 12px`.
 - **Monitoring control-strip layering**:
   - When KPI summary cards sit between global filters and collapsible sections → split into top filter bar → KPI cards → sticky section nav bar.
@@ -98,7 +93,6 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 ## 4. Drawers, Modals, Tooltips & Chat / Assistant Surfaces
 
 ### Drawers & Modals
-
 - **Use `GSDrawer` from `@gpustack/core-ui`** (not raw `antd Drawer`): provides floating margin (`8px` top/right/bottom), `12px` radius (`--border-radius-modal`), `1px` border, top-right close button, and Flex height chains (flag hardcoded `100vh` inside drawer bodies that causes double scrollbars).
 - **Drawer lifecycle & padding**: Use `destroyOnHidden` (not deprecated `destroyOnClose`). `GSDrawer` sets `paddingInline: 0` by default because it is designed to wrap scrollable bodies with `ColumnWrapper` (as `FormDrawer` does); when rendering plain content without `ColumnWrapper`, apply `paddingInline: 24` explicitly so content is not flush against the edge or double-padded.
 - **`FormDrawer` `dismissible` contract**: Keep the default `dismissible={false}` on multi-field or multi-step forms (prevents accidental Escape data loss; `GSDrawer` shows `EscHint`), and explicitly pass `dismissible={true}` on tiny 1–2 field drawers so simple edits do not require extra clicks to dismiss.
@@ -109,14 +103,12 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 - Footer actions use `ModalFooter` / `ConfirmModal` (`16px` gap, `min-width: 88px`).
 
 ### Structured Tooltips (Grouped & Categorized Content)
-
 - **Never dump grouped or categorized tooltip content into one flat paragraph or raw `\n`-joined text** — present it with a clear visual structure matching the information shape:
   - **Grouped key-value / multi-attribute details** (reference: deployment instance name tooltip in `src/pages/llmodels/components/instance-cells/name-cell.tsx`): Use `GroupedInfoTooltipContent` (`@/pages/_components/grouped-info-tooltip-content` in `gpustack-ui`, or the same grouped row pattern) — organize attributes into semantic groups separated by subtle horizontal dividers (`1px solid var(--color-white-light-1)`), with left-aligned icon + muted label (`--color-white-tertiary`), right-aligned value (`--color-white-secondary`), and optional subordinate `hint` text.
   - **Categorized descriptions / option-by-option help** (reference: deployment form `backend` field `description` in `src/pages/llmodels/forms/backend.tsx`): Use `TooltipList` from `@gpustack/core-ui` (`list: { title, tips }[]`) so each category renders a highlighted heading (`title:`) over its muted explanation.
 - **Dark-surface foreground tokens**: Tooltip panels stay dark in both light and dark themes; custom structured tooltip content MUST use dark-surface tokens (`--ant-color-text-light-solid`, `--color-white-secondary`, `--color-white-tertiary`, `--color-white-light-1`) rather than page-themed text colors, and wrap long overflow-prone lists in `TooltipOverlayScroller`.
 
 ### Chat, Assistant & Narrow-Viewport Composers
-
 - **Composer cards**: `8px` radius (`--border-radius-container`), `12px` padding, no default drop shadow (focus ring on `:focus-within` only), `min-width: 0`.
 - **Narrow-width toolbars**: Bottom action bars must use `min-height` + `flex-wrap: wrap` with `margin-inline-start: auto` on the right action group so buttons wrap cleanly onto a second row instead of overflowing the card border. Parent flex columns must set `min-width: 0`.
 - **Markdown inside narrow drawers**:

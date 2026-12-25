@@ -1,7 +1,11 @@
 ---
 name: visual-refinement
 description: >-
-  Refine an existing frontend interface using GPUStack UI's established design rules and rendered evidence. Use for targeted improvements to visual hierarchy, semantic colors, typography, spacing, surfaces, or shared visual tokens across light and dark themes. Does not invent a new brand style or replace project design specifications.
+  Refine an existing frontend interface using GPUStack UI's established design
+  rules and rendered evidence. Use for targeted improvements to visual hierarchy,
+  semantic colors, typography, spacing, surfaces, or shared visual tokens across
+  light and dark themes. Does not invent a new brand style or replace project
+  design specifications.
 ---
 
 # Visual Refinement

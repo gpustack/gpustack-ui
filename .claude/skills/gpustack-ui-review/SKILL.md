@@ -1,7 +1,12 @@
 ---
 name: gpustack-ui-review
 description: >-
-  Comprehensive UI engineering, component usage, and visual design review skill for gpustack-ui, @gpustack/core-ui, and adopting GPUStack UI packages. Use both when building new UI (selecting core-ui components, theme tokens, spacing, and React patterns) and when reviewing PRs, pages, tables, forms, drawers, modals, charts, monitoring tabs, or chat/assistant interfaces. Reports ranked P0-P3 findings without mutating code unless asked.
+  Comprehensive UI engineering, component usage, and visual design review skill
+  for gpustack-ui, @gpustack/core-ui, and adopting GPUStack UI packages. Use both when
+  building new UI (selecting core-ui components, theme tokens, spacing, and
+  React patterns) and when reviewing PRs, pages, tables, forms, drawers, modals,
+  charts, monitoring tabs, or chat/assistant interfaces. Reports ranked P0-P3
+  findings without mutating code unless asked.
 ---
 
 # GPUStack UI Engineering & Visual Review
@@ -57,7 +62,8 @@ Load only the references relevant to the current task or diff:
    - **Fix**: Switch `.tool-bar` to `min-height: 32px; flex-wrap: wrap;` and add `margin-inline-start: auto` on the right action group.
 ```
 
-End with a concise verdict line including counts, e.g.: `Verdict: 3 findings (0 P0, 1 P1, 2 P2) — 1 layout overflow, 1 token violation, 1 control sizing; tables, i18n, and accessibility look clean.`
+End with a concise verdict line including counts, e.g.:
+`Verdict: 3 findings (0 P0, 1 P1, 2 P2) — 1 layout overflow, 1 token violation, 1 control sizing; tables, i18n, and accessibility look clean.`
 
 ## Related Skills
 

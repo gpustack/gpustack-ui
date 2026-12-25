@@ -54,7 +54,7 @@ All theme configuration lives under `src/config/theme/`:
 Core spatial rhythm: **`4 / 8 / 12 / 16 / 24px`** (outer loose, inner tight).
 
 | Surface / Slot | Standard Value | Token / Owner |
-| :-- | :-- | :-- |
+| :--- | :--- | :--- |
 | Viewport edge to main white card | `8px` | `--page-content-padding: 8px` |
 | Page header `.title` | Height `56px`, inline `24px` | `--page-header-height`, `page-box.less` |
 | Sticky pagination bar `.footerSlot` | Height `53px` (`12px 24px` + `28px` controls), `:empty { display: none }` | `page-box.less` |
@@ -73,7 +73,7 @@ Core spatial rhythm: **`4 / 8 / 12 / 16 / 24px`** (outer loose, inner tight).
 Read Antd tokens (`var(--ant-border-radius-*)`) first; never invent duplicate custom radius tokens.
 
 | Role | Value | Source of Truth |
-| :-- | :-- | :-- |
+| :--- | :--- | :--- |
 | Micro decorative element | `2px` | `var(--ant-border-radius-xs)` (`borderRadiusXS: 2`) |
 | Small controls, bordered buttons, inputs, tags | `4px` | `var(--ant-border-radius)` (`borderRadius: 4`) |
 | Cards, table headers, hover-only icon buttons | `6px` | `var(--ant-border-radius-lg)` (`borderRadiusLG: 6`) |
@@ -82,7 +82,6 @@ Read Antd tokens (`var(--ant-border-radius-*)`) first; never invent duplicate cu
 | `Segmented` (stepped up one tier) | Track `6px` / thumb `4px` (`small: 4/3`, `large: 8`) | `components.Segmented` in `light.ts` / `dark.ts` |
 
 **Radius rules**:
-
 - **Nesting**: Inner elements must not be rounder than outer containers (`8px` card → `8px` bubble/composer → `6px / 4px` controls).
 - **Hover vs permanent controls**: Hover-only icon buttons (header icons, sider items) use `6px`; permanent bordered controls (buttons, `InputNumber`, bordered badges) use `4px`.
 - **`Segmented` shape**: Page-header view switchers use `shape="round"`; in-content/form `Segmented` uses the default rectangular theme (`6/4`).
@@ -94,7 +93,7 @@ Read Antd tokens (`var(--ant-border-radius-*)`) first; never invent duplicate cu
 Because `src/layouts/index.tsx` sets global `<ConfigProvider componentSize="large">`, any bare `<Button>` or `<Input>` defaults to **`40px`**. Always check whether the surface requires an explicit size or provider:
 
 | Surface | Expected Height | Implementation |
-| :-- | :-- | :-- |
+| :--- | :--- | :--- |
 | Core-UI labeled form fields | Own fixed height (`54px`) | Do not override globally |
 | Modal / Drawer footer buttons | `40px` (`min-width: 88px`, `16px` gap) | `ModalFooter` / `ConfirmModal` / `global.less` |
 | List & detail page toolbars, empty-state CTAs | **`36px`** | Wrap in `@gpustack/core-ui` `PageTools` / `FilterBar` / `NoResult` (built-in `controlHeightLG: 36` `ConfigProvider`; `gpustack-ui` also provides `ToolbarConfigProvider` for custom toolbars) — never hand-write `<Flex>` toolbars that fall back to `40px` |
@@ -114,7 +113,7 @@ Because `src/layouts/index.tsx` sets global `<ConfigProvider componentSize="larg
 Pick by **meaning**, never generic `antd Tag` for status or category:
 
 | Component | When to Use | Color Source |
-| :-- | :-- | :-- |
+| :--- | :--- | :--- |
 | **`StatusTag`** | Semantic status with a **dynamic detail/message** (error tooltip, download progress, failure reason) | `StatusMaps` → `StatusColorMap` (`error`/`warning`/`transitioning`/`success`/`inactive`) |
 | **`StatusDot`** | Semantic status with a **fixed enum and no message** (event type, health enum, feature toggle state) | `StatusColorMap` (`inactive` dot is quaternary) |
 | **`ThemeTag`** | **Standalone category label** (permission scope, model name, primary worker badge) | Neutral default |
@@ -129,4 +128,4 @@ Pick by **meaning**, never generic `antd Tag` for status or category:
   - **Primary inline link button** (`<Button type="link"><PlusOutlined /> ...</Button>`) placed flush beside `SectionTitle` via its `extra` prop for adding section blocks (e.g., adding a backend version).
   - Avoid full-width `type="dashed" block` buttons or heavy solid `type="primary"` buttons for in-form dynamic additions.
 - **Contrast rule**: `--ant-color-text-tertiary` is ~3.36:1 in light mode (below AA 4.5:1) — use `--ant-color-text-secondary` for resting descriptions/body text; reserve `--ant-color-text-tertiary` for icons, placeholders, low-frequency action buttons (e.g., copy icon), and auxiliary chrome.
-- **Keyboard focus visibility**: Distinguish **Class A** (keyboard-unreachable: `document.activeElement` cannot reach it — fix with a real `<button>`/`<a>` or `tabIndex` + key handler, not just a ring) from **Class B** (focusable, but `outline`, `box-shadow`, and `border-color` are all unchanged on `:focus-visible`). A faint focus _glow_ alone (~`1.13:1` in this theme) does not count as a visible focus indicator.
+- **Keyboard focus visibility**: Distinguish **Class A** (keyboard-unreachable: `document.activeElement` cannot reach it — fix with a real `<button>`/`<a>` or `tabIndex` + key handler, not just a ring) from **Class B** (focusable, but `outline`, `box-shadow`, and `border-color` are all unchanged on `:focus-visible`). A faint focus *glow* alone (~`1.13:1` in this theme) does not count as a visible focus indicator.

@@ -26,10 +26,9 @@ Keep data flow explicit, predictable, and performant. The triggering **user acti
     - For long, tabbed (`ScrollSpyTabs`), or collapsible forms, wire `useFinishFailed` (expanding the target tab/collapse before `form.scrollToField`) or `scrollToFirstError` so validation errors are never hidden off-screen.
 14. **Clear table row selections on mutation/scope change**: After single delete, batch delete, or filter/scope changes, call `removeSelectedKey` / `removeSelectedKeys` / `clearSelections` from `useTableRowSelection` so stale deleted IDs never remain in bulk action state.
 15. **Filter changes trigger queries immediately**:
-
-- Discrete controls (`BaseSelect`, time range, status, switch): query immediately in `onChange` and reset pagination to page 1.
-- Text search inputs: query on type/paste with `300–400ms` debounce; Enter or Search cancels pending debounce and queries immediately.
-- Race & cancellation safety: cancel pending debounces on immediate actions/unmount/scope switch and abort superseded in-flight requests (or guard with a request generation token).
+   - Discrete controls (`BaseSelect`, time range, status, switch): query immediately in `onChange` and reset pagination to page 1.
+   - Text search inputs: query on type/paste with `300–400ms` debounce; Enter or Search cancels pending debounce and queries immediately.
+   - Race & cancellation safety: cancel pending debounces on immediate actions/unmount/scope switch and abort superseded in-flight requests (or guard with a request generation token).
 
 ---
 
@@ -48,7 +47,6 @@ Keep data flow explicit, predictable, and performant. The triggering **user acti
 ## 3. Module Structure, Naming & Splitting
 
 ### Page Directory Layout
-
 A page module under `src/pages/{module}` uses only the subdirectories it needs: `apis/`, `components/`, `config/`, `forms/`, `hooks/`, `services/`, `index.tsx`.
 
 - **Create/edit modal or form drawer**: `add-{feature}-modal.tsx` (keep `-modal` even when implemented with `FormDrawer`)
@@ -57,23 +55,18 @@ A page module under `src/pages/{module}` uses only the subdirectories it needs: 
 - **Extracted table cell**: `{feature}-cell.tsx`
 
 ### Responsibility-Based Splitting
-
 Review splitting boundaries around **~600 lines** (a review signal, not a hard limit):
-
 1. Does each extracted file own a distinct, clearly nameable responsibility?
 2. Does its interface stay clean and cohesive (focused inputs/callbacks rather than passing whole mutable parent bags)?
 3. Place extracted components in the owning directory by default — do not create a folder just to hold one file.
 
 ### One Directory Per Tab
-
 In multi-tab pages:
-
 - Each tab owns its own `{tab}/` (or `{tab}-tab/`) directory with its own `components/`, `hooks/`, `services/`, `index.tsx`.
 - Page-level `components/`, `hooks/`, `config/`, `services/` hold **only** code shared by two or more tabs; any page-level file with only one consumer tab belongs inside that tab's directory.
 - **No sibling-tab cross-imports (`../{sibling-tab}/...`)**: When a component or hook is shared by two or more tabs, promote it **along with its entire dependency chain** to the page-level directory (moving only the parent leaves cross-directory imports behind).
 
 ### Config & Types
-
 - `config/types.ts` — TypeScript types only (`FormData` for forms, `ListItem` for table rows). Promote to `config/types/` barrel (`export type *`) when covering multiple backend domains.
 - `config/index.ts` — static constants, enums, value/label maps (`*ValueMap`, `*LabelMap`).
 - Translatable `Select` options: set `label` to the locale key and `locale: true` on the option.
@@ -101,7 +94,7 @@ In multi-tab pages:
 Aligned 1:1 with org AI review severities (`critical` / `high` / `medium` / `low`):
 
 | Level | AI Severity | Meaning | Merge Gate |
-| :-- | :-- | :-- | :-- |
+| :--- | :--- | :--- | :--- |
 | **P0** | `critical` | Blocker — crash, data loss, security/permission bypass, `oklch()` in Antd token turning UI black, guaranteed build/CI failure | Must fix before merge |
 | **P1** | `high` | Deterministic bug or broken core flow — stale async race, layout overflow, missing `emptyMinHeight` jump, dark-mode unreadable contrast/white scrollbar, missing locale key, broken keyboard a11y | Fix before merge |
 | **P2** | `medium` | Maintainability, design-system, or secondary UX defect — wrong table/select/tag primitive, missing `size="middle"` (`40px` bloat), `--ant-*` CSS override, hardcoded colors, new `@media`/`styled-components`, CJK `uppercase` | Recommended to fix |

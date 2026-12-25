@@ -34,7 +34,7 @@ rg -n "display:\s*['\"]flex['\"]" <files>
 ## 3. Core-UI Reuse & Control Sizing (`P1`–`P2`)
 
 ```bash
-# [P2] Bare antd Table or Select (check if primary list -> SealTable, filter bar -> BaseSelect)
+# [P2] Bare antd Table or Select (new tables default to SealTable — antd Table only allowed for virtual scroll, fixed cols, or compact size="small"/onRow/radio form tables; filter bar Select -> BaseSelect)
 rg -n "import\s*\{[^}]*\b(Table|Select)\b[^}]*\}\s*from\s*['\"]antd['\"]" <files>
 
 # [P2] Generic antd Tag (check if status/category -> StatusTag/StatusDot/ThemeTag/TextAttribute)

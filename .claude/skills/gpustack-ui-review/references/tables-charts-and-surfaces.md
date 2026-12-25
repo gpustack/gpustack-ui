@@ -7,7 +7,15 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 ## 1. Tables (`SealTable` / `@gpustack/core-ui`) & Sticky Pagination
 
 ### Core Rules
-- **Primary list pages MUST use `@gpustack/core-ui` `Table` (`SealTable`)**, never `antd Table`. Pass `tableName` (matching `PaginationKey` / `*PaginationKey`); mark identifier and action columns `hideable: false`, and action columns `resizable: false`.
+- **Default all new data tables to `@gpustack/core-ui` `Table` (`SealTable`)** — covering primary list pages, tab lists, detail/overview/breakdown tables, and server-paginated tables:
+  - For primary list pages, pass `tableName` (matching `PaginationKey` / `*PaginationKey`), mark identifier and action columns `hideable: false`, and mark action columns `resizable: false`.
+  - For secondary, overview, or embedded tables that do not need extra chrome, omit `tableName` and `rowSelection` (or explicitly pass `showRowNumber={false}`, `columnSettings={false}`, `resizable={false}`, `stickyPagination={false}`) — `rowSelection` is off unless `enableSelection` is `true`, and `showRowNumber` / `columnSettings` / `resizable` all default to `Boolean(tableName)`.
+- **Minimal static / tooltip tables**: Use `@gpustack/core-ui` `SimpleTable` for lightweight key-value summaries, tooltip/popover mini-tables, or tables needing `rowSpan` / `colSpan` (no loading, sorting, or pagination).
+- **Strict `antd Table` allowlist (P2 outside allowlist)**: New code MUST NOT use bare `antd Table` unless the table genuinely requires a capability `SealTable` does not support:
+  1. `virtual` scrolling for large datasets (e.g., export previews, high-volume event logs, large topology tables);
+  2. `fixed: 'left' | 'right'` sticky columns;
+  3. Compact inline form-editable tables or explicit `size="small"` / `onRow` / custom `radio` `rowSelection` interactions not supported by `SealTable`.
+  - Untouched legacy `antd Table` files outside the PR diff remain out of scope.
 - **Unique `dataIndex` on every column (P1)**: `SealTable` keys rendered cells by `${dataIndex}-${rowIndex}`. Every column — including action columns (use `dataIndex: 'operations'`) — **MUST** have a unique `dataIndex`; omitting or duplicating it causes cells and rows to overlap.
 - **Dimensions**:
   - Header height: **`44px`** (`--seal-table-header-height: 44px`), keep column vertical dividers.
@@ -22,7 +30,7 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 - **Timestamp columns (`YYYY-MM-DD HH:mm:ss`)**: Set `minWidth >= 176px` (`176–180px`) so seconds are not truncated at `1440px`.
 - **Horizontal scroll**:
   - `SealTable`: use `scroll={{ x: true }}` (or explicit px). **NEVER** pass `scroll={{ x: 'max-content' }}` — on a CSS grid of `fr` tracks, one wrap-heavy cell inflates every track to thousands of pixels.
-  - Legacy `antd Table`: use `scroll={{ x: 'max-content' }}` **plus** `className="scroll-table"`.
+  - Allowlisted / legacy `antd Table`: use `scroll={{ x: 'max-content' }}` **plus** `className="scroll-table"`.
 - **Expanded sub-rows**:
   - Must not restate information already shown on the parent row (status, counts, name).
   - Custom sub-grids inside expanded rows must use `minmax(0, ...fr)` + `overflow: hidden` (or explicit column min-widths) so status pills and timestamps never collide on narrow viewports.
@@ -82,7 +90,7 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
 
 ---
 
-## 4. Drawers, Modals & Chat / Assistant Surfaces
+## 4. Drawers, Modals, Tooltips & Chat / Assistant Surfaces
 
 ### Drawers & Modals
 - **Use `GSDrawer` from `@gpustack/core-ui`** (not raw `antd Drawer`): provides floating margin (`8px` top/right/bottom), `12px` radius (`--border-radius-modal`), `1px` border, top-right close button, and Flex height chains (flag hardcoded `100vh` inside drawer bodies that causes double scrollbars).
@@ -93,6 +101,12 @@ Detailed review rules for complex UI surfaces in `gpustack-ui`, `@gpustack/core-
   - For manual `useBodyScroll()` hooks (e.g., `GSDrawer` / `FormDrawer`), pair every `saveScrollHeight()` with `restoreScrollHeight()` across cancel, submit/navigation, and unmount paths.
   - Do not widen drawers unnecessarily for sparse content.
 - Footer actions use `ModalFooter` / `ConfirmModal` (`16px` gap, `min-width: 88px`).
+
+### Structured Tooltips (Grouped & Categorized Content)
+- **Never dump grouped or categorized tooltip content into one flat paragraph or raw `\n`-joined text** — present it with a clear visual structure matching the information shape:
+  - **Grouped key-value / multi-attribute details** (reference: deployment instance name tooltip in `src/pages/llmodels/components/instance-cells/name-cell.tsx`): Use `GroupedInfoTooltipContent` (`@/pages/_components/grouped-info-tooltip-content` in `gpustack-ui`, or the same grouped row pattern) — organize attributes into semantic groups separated by subtle horizontal dividers (`1px solid var(--color-white-light-1)`), with left-aligned icon + muted label (`--color-white-tertiary`), right-aligned value (`--color-white-secondary`), and optional subordinate `hint` text.
+  - **Categorized descriptions / option-by-option help** (reference: deployment form `backend` field `description` in `src/pages/llmodels/forms/backend.tsx`): Use `TooltipList` from `@gpustack/core-ui` (`list: { title, tips }[]`) so each category renders a highlighted heading (`title:`) over its muted explanation.
+- **Dark-surface foreground tokens**: Tooltip panels stay dark in both light and dark themes; custom structured tooltip content MUST use dark-surface tokens (`--ant-color-text-light-solid`, `--color-white-secondary`, `--color-white-tertiary`, `--color-white-light-1`) rather than page-themed text colors, and wrap long overflow-prone lists in `TooltipOverlayScroller`.
 
 ### Chat, Assistant & Narrow-Viewport Composers
 - **Composer cards**: `8px` radius (`--border-radius-container`), `12px` padding, no default drop shadow (focus ring on `:focus-within` only), `min-width: 0`.

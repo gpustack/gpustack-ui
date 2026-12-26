@@ -16,13 +16,17 @@ const PluginExtraFields: React.FC<{
   // form-specific slot can pass its action / record context if it
   // needs to.
   context?: Record<string, any>;
+  // The host's own content of this place. It renders as it is without a
+  // plugin; a plugin that fills the slot gets it as a prop and decides
+  // whether to show it.
+  fallback?: React.ReactNode;
   [key: string]: any;
-}> = ({ name, context, ...rest }) => {
+}> = ({ name, context, fallback = null, ...rest }) => {
   const Slot = getGPUStackPlugin()?.components?.[name];
   if (!Slot) {
-    return null;
+    return <>{fallback}</>;
   }
-  return <Slot context={context} {...rest} />;
+  return <Slot context={context} fallback={fallback} {...rest} />;
 };
 
 export default PluginExtraFields;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { GPUStackPluginManager } from '../../../../../plugins/manager';
 import type { LoraListItem } from '../../../config/types';
 import { rolesSpecToForm } from '../../../forms/roles/transform';
 import {
@@ -899,4 +900,65 @@ test('PD recreate check normalizes deployment volume_mounts and treats undefined
     }),
     true
   );
+});
+
+test('a restart is asked for the settings of the host, never for those of a plugin', () => {
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: { form: { fields: ['plugin_policy'] } }
+  } as any);
+  const mounts = [
+    { type: 'host_path', host_path: '/mnt/a', mount_path: '/data' }
+  ];
+  const plain = {
+    name: 'qwen',
+    backend: 'vLLM',
+    scheduleType: 'auto',
+    env: null,
+    volume_mounts: null,
+    request_priority_mode: 'OFF',
+    gpu_selector: null,
+    worker_selector: null,
+    scheduler_validation: null,
+    plugin_policy: null
+  };
+  const disaggregated = {
+    ...plain,
+    disaggregation: { mode: 'vllm-nixl' },
+    roles: [
+      { name: 'prefill', replicas: 1 },
+      { name: 'decode', replicas: 1 }
+    ]
+  };
+  const asks = (original: Record<string, any>, change: Record<string, any>) => {
+    const currentValues = { ...original, ...change };
+    return hasRecreateRelevantChanges({
+      currentValues,
+      allStoreValues: currentValues,
+      originalValues: original
+    });
+  };
+  try {
+    for (const original of [plain, disaggregated]) {
+      const policy = { plugin_policy: { min_replicas: 0 } };
+      assert.equal(asks(original, policy), false);
+      assert.equal(
+        asks(original, { ...policy, scheduler_validation: 'warn' }),
+        false
+      );
+      assert.equal(asks(original, { ...policy, volume_mounts: mounts }), true);
+      assert.equal(
+        asks(original, { ...policy, request_priority_mode: 'AUTO' }),
+        true
+      );
+    }
+    assert.equal(
+      asks(plain, {
+        plugin_policy: { min_replicas: 0 },
+        gpu_selector: { label_selector: { zone: 'a' } }
+      }),
+      true
+    );
+  } finally {
+    GPUStackPluginManager.register('enterprise', {} as any);
+  }
 });

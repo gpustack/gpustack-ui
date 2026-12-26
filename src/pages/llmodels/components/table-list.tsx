@@ -85,6 +85,7 @@ interface ModelsProps {
   onViewLogs: () => void;
   onCancelViewLogs: () => void;
   handleOnToggleExpandAll: () => void;
+  onExpandedRowsChange?: (hasExpanded: boolean) => void;
   onStop?: (ids: number[]) => void;
   onStart?: () => void;
   onTableSort?: (order: TableOrder | Array<TableOrder>) => void;
@@ -136,6 +137,7 @@ const Models: React.FC<ModelsProps> = ({
   onCancelViewLogs,
   handleCategoryChange,
   handleOnToggleExpandAll,
+  onExpandedRowsChange,
   handleClusterChange,
   onStop,
   onStart,
@@ -233,6 +235,10 @@ const Models: React.FC<ModelsProps> = ({
       rowSelection.removeSelectedKey(deleteIds);
     }
   }, [deleteIds]);
+
+  useEffect(() => {
+    onExpandedRowsChange?.(expandedRowKeys.length > 0);
+  }, [expandedRowKeys.length]);
 
   useEffect(() => {
     return () => {

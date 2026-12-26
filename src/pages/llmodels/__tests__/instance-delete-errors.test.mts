@@ -188,7 +188,10 @@ moduleMock('../../_components/page-box.tsx', {
   }
 });
 moduleMock('../../model-routes/apis/index.ts', {
-  namedExports: { MODEL_ROUTE_TARGETS: 'model-route-targets' }
+  namedExports: {
+    MODEL_ROUTE_TARGETS: 'model-route-targets',
+    queryRouteTargets: async () => ({ items: [] })
+  }
 });
 moduleMock('../../cluster-management/apis/index.ts', {
   namedExports: { queryClusterList: queryClusters }

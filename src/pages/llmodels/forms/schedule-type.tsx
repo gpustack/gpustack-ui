@@ -85,6 +85,15 @@ const GPUsPerReplicaTips = [
   }
 ];
 
+/** Names a chosen GPU with its number, as far as the GPU is known. */
+const renderChosenGPU = (
+  [worker, name]: string[],
+  chosen?: Record<string, any>[]
+) => {
+  const index = chosen?.[1]?.index;
+  return `${worker} / ${index == null ? name : `GPU ${index} · ${name}`}`;
+};
+
 interface ScheduleTypeFormProps {
   /**
    * Renders the same fields at a nested Form path (e.g. `['roles', 0]`), for a
@@ -378,6 +387,7 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                     showCheckedStrategy="SHOW_CHILD"
                     value={form.getFieldValue(path('gpu_selector', 'gpu_ids'))}
                     optionNode={GPUCard}
+                    displayRender={renderChosenGPU}
                     getPopupContainer={(triggerNode) => triggerNode.parentNode}
                     notFoundContent={intl.formatMessage({
                       id: 'models.form.gpus.notfound'

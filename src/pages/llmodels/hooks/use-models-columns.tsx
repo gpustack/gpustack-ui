@@ -1,6 +1,13 @@
 // columns.ts
 import { systemConfigAtom } from '@/atoms/system';
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import { OPENAI_COMPATIBLE, tableSorter } from '@/config/settings';
+import {
+  canOpenDeploymentInPlayground,
+  getDeploymentsPlugin,
+  hasPluginComponent,
+  withPluginActions
+} from '@/plugins/deployments';
 import { usePluginListColumns } from '@/plugins/list-extra-columns';
 import {
   HistoryOutlined,
@@ -223,11 +230,13 @@ const useModelsColumns = ({
         // `isModelServable` is the whole servability half of this gate: under
         // PD a running-instance count no longer implies the model can answer
         // (a 3P1D with its router down is four RUNNING instances and zero
-        // service), so the counter is not it. The route-target half stays —
-        // it is a different question, "is there a live route to send the
-        // playground at", and the playground is opened by route name.
+        // service), so the counter is not it. A plugin may additionally mark
+        // an unservable deployment as wakeable in the Playground (e.g.
+        // autoscaled idle-zero / idle-sleep / waking). The route-target half
+        // stays — it is a different question, "is there a live route to send
+        // the playground at", and the playground is opened by route name.
         return (
-          isModelServable(record) &&
+          (isModelServable(record) || canOpenDeploymentInPlayground(record)) &&
           Boolean(selectPrimaryActiveRouteTarget(targetList, record))
         );
       }
@@ -266,14 +275,24 @@ const useModelsColumns = ({
       return true;
     });
 
-    return filteredActions.map((action: ActionItem) =>
-      action.key === 'start' &&
-      isSchedulePaused(record) &&
-      record.scaling_schedule?.enabled
-        ? { ...action, label: 'models.scaling.resume' }
-        : action.key === 'stop'
-          ? { ...action, label: getStopLabel([record]) }
-          : action
+    const actions = filteredActions.map((action: ActionItem) => {
+      if (
+        action.key === 'start' &&
+        isSchedulePaused(record) &&
+        record.scaling_schedule?.enabled
+      ) {
+        return { ...action, label: 'models.scaling.resume' };
+      }
+      if (action.key === 'stop') {
+        return { ...action, label: getStopLabel([record]) };
+      }
+      return action;
+    });
+    return withPluginActions(
+      actions,
+      (getDeploymentsPlugin().rowActions ?? []).filter(
+        (action) => action.show?.(record) ?? true
+      )
     );
   });
 
@@ -419,6 +438,25 @@ const useModelsColumns = ({
           // `replicas` for a model without roles, leaving that cell's numbers
           // unchanged.
           const { ready, total } = modelReplicaCounts(record);
+          const isManaged =
+            !!getDeploymentsPlugin().isReplicaCountManaged?.(record);
+          const withBadge = (content: React.ReactElement) =>
+            isManaged || hasPluginComponent('DeploymentReplicaBadge') ? (
+              <Flex
+                vertical
+                align="flex-start"
+                gap={4}
+                className={isManaged ? styles.hideInlineEditor : undefined}
+              >
+                {content}
+                <PluginExtraFields
+                  name="DeploymentReplicaBadge"
+                  context={{ record }}
+                />
+              </Flex>
+            ) : (
+              content
+            );
           const isPD = isPDModel(record);
           const markers = markerTexts(
             intl,
@@ -495,12 +533,14 @@ const useModelsColumns = ({
           );
           if (!isPD) {
             // A plain model with a marker still owes the reader its reason.
-            return markers.length ? (
-              <Tooltip title={<MarkerReasons texts={markers} />}>
-                {cell}
-              </Tooltip>
-            ) : (
-              cell
+            return withBadge(
+              markers.length ? (
+                <Tooltip title={<MarkerReasons texts={markers} />}>
+                  {cell}
+                </Tooltip>
+              ) : (
+                cell
+              )
             );
           }
           // A group's roles fail independently, so the cell prints them
@@ -517,8 +557,13 @@ const useModelsColumns = ({
                 mode={record.disaggregation?.mode}
                 status={dotStatus.status}
                 statusMessage={dotStatus.message}
+                readOnly={isManaged}
                 onSave={(roles) => onUpdateRoles(record, roles)}
               ></PDReplicasCell>
+              <PluginExtraFields
+                name="DeploymentReplicaBadge"
+                context={{ record }}
+              />
             </Flex>
           );
         }

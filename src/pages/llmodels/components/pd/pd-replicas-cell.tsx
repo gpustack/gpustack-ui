@@ -129,6 +129,8 @@ interface PDReplicasCellProps {
    *  here with the shape when both left the name column. */
   mode?: string;
   className?: string;
+  /** Hides the editor; the counts stay. */
+  readOnly?: boolean;
   onSave: (roles: RoleSpec[]) => Promise<void>;
 }
 
@@ -157,6 +159,7 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
   statusMessage,
   mode,
   className,
+  readOnly,
   onSave
 }) => {
   const intl = useIntl();
@@ -574,19 +577,21 @@ const PDReplicasCell: React.FC<PDReplicasCellProps> = ({
                 </Flex>
               </Tooltip>
             )}
-            <Tooltip
-              title={intl.formatMessage({ id: 'models.table.replicas.edit' })}
-            >
-              <Button
-                type="text"
-                size="small"
-                icon={<FormOutlined />}
-                onClick={openEditor}
-                aria-label={intl.formatMessage({
-                  id: 'models.table.replicas.edit'
-                })}
-              />
-            </Tooltip>
+            {!readOnly && (
+              <Tooltip
+                title={intl.formatMessage({ id: 'models.table.replicas.edit' })}
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<FormOutlined />}
+                  onClick={openEditor}
+                  aria-label={intl.formatMessage({
+                    id: 'models.table.replicas.edit'
+                  })}
+                />
+              </Tooltip>
+            )}
           </Flex>
         )}
       </Flex>

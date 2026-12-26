@@ -1,6 +1,7 @@
 import { PaginationKey } from '@/config/settings';
 import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import { queryRouteTargets } from '@/pages/model-routes/apis';
+import { opensWithoutReplicas } from '@/plugins/deployments';
 import {
   TableOrder,
   TableProvider,
@@ -29,6 +30,7 @@ import TableList from './components/table-list';
 import { useDeploymentsContext } from './config/deploments-context';
 import { ListItem } from './config/types';
 import { shouldRefreshPDListStatus } from './utils/deployment-lifecycle';
+import { withStandIns } from './utils/rows-without-replicas';
 
 const Models = forwardRef((props, ref) => {
   const canSaveRecipe = !!useAccess().canSeeOrgAdmin;
@@ -563,7 +565,10 @@ const Models = forwardRef((props, ref) => {
   }, []);
 
   const setDisableExpand = useMemoizedFn((record: any) => {
-    return !!record?.deleted_at || !record?.replicas;
+    return (
+      !!record?.deleted_at ||
+      (!record?.replicas && !opensWithoutReplicas(record))
+    );
   });
 
   useImperativeHandle(ref, () => ({
@@ -574,7 +579,11 @@ const Models = forwardRef((props, ref) => {
   return (
     <TableProvider
       value={{
-        allChildren: modelInstances,
+        allChildren: withStandIns(
+          modelInstances,
+          dataSource.dataList,
+          opensWithoutReplicas
+        ),
         setDisableExpand: setDisableExpand
       }}
     >

@@ -1,3 +1,4 @@
+import { getDeploymentsPlugin } from '@/plugins/deployments';
 import type { FormInstance } from 'antd';
 import omit from 'lodash/omit';
 import type { FormData } from '../../config/types';
@@ -9,12 +10,15 @@ export function getCatalogFormValues<T extends Partial<FormData>>(
   // The store holds catalog source fields. Submitted values own normalized
   // roles and selectors, including an explicit null when PD is disabled.
   const stored = form?.getFieldsValue?.(true) ?? {};
+  // The store holds what a plugin's sections show, not what it submits: its
+  // fields come from the submitted values only, or not at all.
   const result = {
     ...omit(stored, [
       'scheduleType',
       'manualGpuMode',
       'pdMode',
-      'scheduler_validation'
+      'scheduler_validation',
+      ...(getDeploymentsPlugin().form?.fields ?? [])
     ]),
     ...values
   };

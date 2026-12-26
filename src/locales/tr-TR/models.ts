@@ -378,6 +378,7 @@ export default {
 
   'models.scaling.paused': 'Duraklatıldı',
   'models.scaling.waiting': 'Zamanlama bekleniyor',
+  'models.scaling.pause': 'Zamanlamayı Duraklat',
   'models.scaling.resume': 'Zamanlamayı Sürdür',
   'models.scaling.pause.tip':
     'Dağıtım duraklatılır ve zamanlama korunur. Sürdürüldüğünde plan geçerli saate göre uygulanır.',

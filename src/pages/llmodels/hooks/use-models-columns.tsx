@@ -41,6 +41,7 @@ import { backendOptionsMap } from '../constants/backend-parameters';
 import {
   canPauseDeployment,
   canResumeDeployment,
+  getStopLabel,
   isSchedulePaused,
   isWaitingForSchedule
 } from '../utils/deployment-lifecycle';
@@ -270,7 +271,9 @@ const useModelsColumns = ({
       isSchedulePaused(record) &&
       record.scaling_schedule?.enabled
         ? { ...action, label: 'models.scaling.resume' }
-        : action
+        : action.key === 'stop'
+          ? { ...action, label: getStopLabel([record]) }
+          : action
     );
   });
 

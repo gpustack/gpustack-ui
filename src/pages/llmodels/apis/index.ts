@@ -36,6 +36,7 @@ import {
   getStartUpdate,
   getStopUpdate
 } from '../utils/deployment-lifecycle';
+import { isEditVersionConflict } from '../utils/edit-conflict';
 import { assertPDImport, assertPDWrite } from '../utils/pd-write-intent';
 
 export const MODELS_API = '/models';
@@ -102,6 +103,7 @@ export async function queryGPUList<T extends Record<string, any>>(
 type ModelWriteOptions = {
   skipErrorHandler?: boolean;
   headers?: Record<string, string>;
+  params?: Record<string, string>;
 };
 
 export async function createModel(
@@ -200,30 +202,51 @@ export async function queryModelDetail(
   });
 }
 
+const MAX_LIFECYCLE_ATTEMPTS = 3;
+
+// The version also moves with the status, so a conflict is no reason to give
+// up: the latest deployment is read again and decides anew. The caller reports
+// what goes wrong, since a conflict in between is nothing to show.
 export async function updateModelLifecycle(
   id: number,
   action: 'start' | 'stop'
 ) {
-  const model = await queryModelDetail(id);
-  const canUpdate =
-    action === 'start' ? canResumeDeployment(model) : canPauseDeployment(model);
-  if (!canUpdate) return null;
-  return updateModel(
-    {
-      id,
-      data: {
-        ...omit(model, [
-          'id',
-          'ready_replicas',
-          'created_at',
-          'updated_at',
-          'rowIndex'
-        ]),
-        ...(action === 'start' ? getStartUpdate(model) : getStopUpdate(model))
-      } as FormData
-    },
-    { replicaStateOnly: true }
-  );
+  for (let attempt = 1; ; attempt += 1) {
+    const model = await queryModelDetail(id, { skipErrorHandler: true });
+    const canUpdate =
+      action === 'start'
+        ? canResumeDeployment(model)
+        : canPauseDeployment(model);
+    if (!canUpdate) return null;
+    try {
+      return await updateModel(
+        {
+          id,
+          data: {
+            ...omit(model, [
+              'id',
+              'ready_replicas',
+              'created_at',
+              'updated_at',
+              'rowIndex'
+            ]),
+            ...(action === 'start'
+              ? getStartUpdate(model)
+              : getStopUpdate(model))
+          } as FormData
+        },
+        {
+          replicaStateOnly: true,
+          expectedUpdatedAt: model.updated_at,
+          skipErrorHandler: true
+        }
+      );
+    } catch (error) {
+      if (!isEditVersionConflict(error) || attempt === MAX_LIFECYCLE_ATTEMPTS) {
+        throw error;
+      }
+    }
+  }
 }
 
 export async function queryModelLoraAdapter(

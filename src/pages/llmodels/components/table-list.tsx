@@ -5,6 +5,7 @@ import { PageActionType } from '@/config/types';
 import useNoResourceResult from '@/pages/llmodels/hooks/use-no-resource-result';
 import useOpenPlayground from '@/pages/model-routes/hooks/use-open-playground';
 import useGranfanaLink from '@/pages/resources/hooks/use-grafana-link';
+import { getDeploymentsPlugin } from '@/plugins/deployments';
 import { handleBatchRequest } from '@/utils';
 import { DownOutlined } from '@ant-design/icons';
 import {
@@ -61,6 +62,10 @@ import { useBenchmarkTargetInstance } from '../hooks/use-run-benchmark';
 import useViewInstanceLogs from '../hooks/use-view-instance-logs';
 import LeftFilters from '../instance-view/left-filters';
 import { getDeploymentFormReplicas } from '../utils/deployment-lifecycle';
+import {
+  getEditErrorMessage,
+  isEditVersionConflict
+} from '../utils/edit-conflict';
 import { instanceDeleteMessages } from '../utils/instance-recreation';
 import { getReplicasUpdate } from '../utils/manual-scaling';
 import { selectPrimaryActiveRouteTarget } from '../utils/model-routes';
@@ -125,6 +130,23 @@ const getFormattedData = (record: any, extraData = {}) => ({
     replicas: getDeploymentFormReplicas(record),
     ...extraData
   }
+});
+
+/** The row no longer shows what the server holds. */
+class OutdatedRowError extends Error {}
+
+const roleCounts = (record: any) =>
+  _.fromPairs(
+    (record.roles ?? []).map((role: any) => [role.name, role.replicas])
+  );
+
+// What an inline edit of a replica count was decided on. A schedule moves the
+// count by itself, so it is not compared while one is on.
+const shownScaling = (record: any) => ({
+  replicas: record.scaling_schedule?.enabled ? null : record.replicas,
+  roles: roleCounts(record),
+  schedule: record.scaling_schedule ?? null,
+  plugin: getDeploymentsPlugin().shownScaling?.(record)
 });
 
 const Models: React.FC<ModelsProps> = ({
@@ -202,8 +224,10 @@ const Models: React.FC<ModelsProps> = ({
     source: modelSourceMap.huggingface_value as SourceType
   });
   const [openImportModal, setOpenImportModal] = useState(false);
+  const [editConflictId, setEditConflictId] = useState<number | null>(null);
   const { exportDeployments } = useExportDeployments();
   const modalRef = useRef<any>(null);
+  const editingRowIdRef = useRef<number | null>(null);
   const deletingIds = useMemo(
     () =>
       new Set(
@@ -250,6 +274,43 @@ const Models: React.FC<ModelsProps> = ({
     onTableSort?.(order);
   };
 
+  const showWriteError = (error: any) => {
+    const text =
+      error instanceof OutdatedRowError || isEditVersionConflict(error)
+        ? intl.formatMessage({ id: 'models.form.update.conflict.title' })
+        : getEditErrorMessage(error);
+    if (text) {
+      message.error(text);
+    }
+  };
+
+  // The row may be old. Only the new count goes onto the latest settings, and
+  // only while the row still shows the scaling that is stored.
+  const saveInlineEdit = async (
+    record: any,
+    getUpdate: (latest: any) => Record<string, any>
+  ) => {
+    try {
+      const latest = await queryModelDetail(record.id, {
+        skipErrorHandler: true
+      });
+      if (!_.isEqual(shownScaling(record), shownScaling(latest))) {
+        throw new OutdatedRowError();
+      }
+      await updateModel(getFormattedData(latest, getUpdate(latest)), {
+        replicaStateOnly: true,
+        skipErrorHandler: true,
+        expectedUpdatedAt: latest.updated_at
+      });
+    } catch (error) {
+      showWriteError(error);
+      if (error instanceof OutdatedRowError || isEditVersionConflict(error)) {
+        handleSearch();
+      }
+      throw error;
+    }
+  };
+
   const handleOnCell = useMemoizedFn(async (record: any, extra: any) => {
     if (record.deleted_at) return;
     if (record.scaling_schedule?.enabled) {
@@ -259,9 +320,8 @@ const Models: React.FC<ModelsProps> = ({
         okText: 'common.button.save',
         operation: 'models.scaling.manual.confirm',
         async onOk() {
-          await updateModel(
-            getFormattedData(record, getReplicasUpdate(record, extra.newValue)),
-            { replicaStateOnly: true }
+          await saveInlineEdit(record, (latest) =>
+            getReplicasUpdate(latest, extra.newValue)
           );
           if (extra.newValue > extra.oldValue) {
             updateExpandedRowKeys([record.id, ...expandedRowKeys]);
@@ -271,16 +331,15 @@ const Models: React.FC<ModelsProps> = ({
       return;
     }
     try {
-      await updateModel(
-        getFormattedData(record, getReplicasUpdate(record, extra.newValue)),
-        { replicaStateOnly: true }
+      await saveInlineEdit(record, (latest) =>
+        getReplicasUpdate(latest, extra.newValue)
       );
       message.success(intl.formatMessage({ id: 'common.message.success' }));
       if (extra.newValue > extra.oldValue) {
         updateExpandedRowKeys([record.id, ...expandedRowKeys]);
       }
     } catch (error) {
-      // ignore
+      // shown by saveInlineEdit
     }
   });
 
@@ -289,22 +348,35 @@ const Models: React.FC<ModelsProps> = ({
   // group, because `replicas` is excluded from the spec digest.
   const handleUpdateRoles = useMemoizedFn(
     async (record: ListItem, roles: any[]) => {
-      await updateModel(getFormattedData(record, { roles }), {
-        replicaStateOnly: true
-      });
+      const counts = roleCounts({ roles });
+      await saveInlineEdit(record, (latest) => ({
+        roles: latest.roles?.map((role: any) => ({
+          ...role,
+          replicas: counts[role.name] ?? role.replicas
+        }))
+      }));
       message.success(intl.formatMessage({ id: 'common.message.success' }));
     }
   );
 
+  const changeLifecycle = async (id: number, action: 'start' | 'stop') => {
+    try {
+      return await updateModelLifecycle(id, action);
+    } catch (error) {
+      showWriteError(error);
+      throw error;
+    }
+  };
+
   const handleStartModel = async (row: Pick<ListItem, 'id'>) => {
-    const resumed = await updateModelLifecycle(row.id, 'start');
+    const resumed = await changeLifecycle(row.id, 'start');
     if (resumed?.scaling_schedule?.enabled && resumed.replicas === 0) {
       message.info(intl.formatMessage({ id: 'models.scaling.waiting' }));
     }
   };
 
   const handleStopModel = async (row: Pick<ListItem, 'id'>) => {
-    await updateModelLifecycle(row.id, 'stop');
+    await changeLifecycle(row.id, 'stop');
     removeExpandedRowKey([row.id]);
   };
 
@@ -321,15 +393,41 @@ const Models: React.FC<ModelsProps> = ({
         }
       }
       if (currentData.realAction === PageAction.EDIT) {
-        await updateModel({
-          data,
-          id: currentData.row.id as number
-        });
+        setEditConflictId(null);
+        const save = (options?: Parameters<typeof updateModel>[1]) =>
+          updateModel({ data, id: currentData.row.id as number }, options);
+        const { saveEdit } = getDeploymentsPlugin();
+        if (saveEdit) {
+          await saveEdit({
+            record: currentData.row,
+            data,
+            load: () => queryModelDetail(currentData.row.id),
+            save
+          });
+        } else {
+          try {
+            await save({
+              expectedUpdatedAt: currentData.row.updated_at,
+              skipErrorHandler: true
+            });
+          } catch (error: any) {
+            if (isEditVersionConflict(error)) {
+              setEditConflictId(currentData.row.id as number);
+            } else {
+              const errMsg = getEditErrorMessage(error);
+              if (errMsg) {
+                message.error(errMsg);
+              }
+            }
+            throw error;
+          }
+        }
 
         if (data.replicas > currentData.row.replicas) {
           updateExpandedRowKeys([currentData.row.id, ...expandedRowKeys]);
         }
       }
+      setEditConflictId(null);
       closeEditModal();
       message.success(intl.formatMessage({ id: 'common.message.success' }));
       setTimeout(() => {
@@ -339,7 +437,17 @@ const Models: React.FC<ModelsProps> = ({
     } catch (error) {}
   };
 
+  // Replaces what the open form holds by the deployment as it is now.
+  const handleReloadEdit = async () => {
+    const latest = await queryModelDetail(
+      openEditModalStatus.currentData.row.id
+    );
+    setEditConflictId(null);
+    openEditModal(generateFormValues(latest, []), latest);
+  };
+
   const handleModalCancel = useCallback(() => {
+    setEditConflictId(null);
     closeEditModal();
     restoreScrollHeight();
   }, []);
@@ -515,18 +623,33 @@ const Models: React.FC<ModelsProps> = ({
   }, []);
 
   const handleEdit = async (row: ListItem, realAction: PageActionType) => {
-    // A PD edit needs the detail response's current revision binding.
-    const current =
-      realAction === PageAction.EDIT && row.disaggregation
-        ? await queryModelDetail(row.id)
-        : row;
-    const initialValues = generateFormValues(current, []);
     if (realAction === PageAction.EDIT) {
-      openEditModal(initialValues, current);
-    } else if (realAction === PageAction.COPY) {
-      openDuplicateModal(initialValues, row);
+      if (editingRowIdRef.current === row.id) return;
+      editingRowIdRef.current = row.id;
     }
-    saveScrollHeight();
+    try {
+      // Always fetch the latest detail on edit so we record its current
+      // `updated_at` (for optimistic-lock saving), PD revision binding, and
+      // stored settings for plugin comparisons.
+      const current =
+        realAction === PageAction.EDIT ? await queryModelDetail(row.id) : row;
+      const initialValues = generateFormValues(current, []);
+      if (realAction === PageAction.EDIT) {
+        setEditConflictId(null);
+        openEditModal(initialValues, current);
+      } else if (realAction === PageAction.COPY) {
+        setEditConflictId(null);
+        openDuplicateModal(initialValues, row);
+      }
+      saveScrollHeight();
+    } finally {
+      if (
+        realAction === PageAction.EDIT &&
+        editingRowIdRef.current === row.id
+      ) {
+        editingRowIdRef.current = null;
+      }
+    }
   };
 
   const saveAsRecipe = useSaveAsRecipe();
@@ -596,8 +719,14 @@ const Models: React.FC<ModelsProps> = ({
       if (val === 'export') {
         exportDeployments([row.id]);
       }
-    } catch (error) {
-      // ignore
+    } catch (error: any) {
+      // HTTP errors are reported globally; transport failures on edit need local feedback.
+      if (val === 'edit' && !error?.response?.status) {
+        message.error(
+          getEditErrorMessage(error) ||
+            intl.formatMessage({ id: 'common.message.fail' })
+        );
+      }
     }
   });
 
@@ -918,8 +1047,13 @@ const Models: React.FC<ModelsProps> = ({
         title={openEditModalStatus.title}
         currentData={openEditModalStatus.currentData}
         clusterList={clusterList}
+        editConflict={
+          editConflictId !== null &&
+          editConflictId === openEditModalStatus.currentData.row?.id
+        }
         onCancel={handleModalCancel}
         onOk={handleModalOk}
+        onReload={handleReloadEdit}
       ></UpdateModelModal>
       <DeployModal
         open={openDeployModal.show}

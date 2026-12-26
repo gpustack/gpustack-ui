@@ -1,3 +1,4 @@
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import { CaretDownOutlined } from '@ant-design/icons';
 import { SectionTitle } from '@gpustack/core-ui';
 import {
@@ -125,6 +126,7 @@ const SpanAttributes = ({ span, t }: { span: TraceSpan; t: TraceMessage }) => (
         ]}
       />
     )}
+    <PluginExtraFields name="RequestTraceSpanDetails" context={{ span }} />
   </Flex>
 );
 

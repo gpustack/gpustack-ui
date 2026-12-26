@@ -156,6 +156,9 @@ export interface MonitoringScope {
 export type DetailTab =
   | 'overview'
   | 'monitoring'
+  // Filled by a plugin.
+  | 'scaling'
+  | 'benchmark'
   | 'instances'
   | 'gpu'
   | 'configuration'

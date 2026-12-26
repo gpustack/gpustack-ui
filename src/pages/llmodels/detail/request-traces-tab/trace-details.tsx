@@ -1,3 +1,4 @@
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import {
   CardWrapper,
   GSDrawer,
@@ -211,6 +212,12 @@ export default function TraceDetails({
               instanceName={instanceName}
               t={t}
             />
+            {detail && (
+              <PluginExtraFields
+                name="RequestTraceSummary"
+                context={{ detail }}
+              />
+            )}
             {state.loading && <Skeleton active />}
             {state.error != null && (
               <Alert

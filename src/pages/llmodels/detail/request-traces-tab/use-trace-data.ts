@@ -39,7 +39,11 @@ function useSnapshot<T>(store: ScopedResource<T>) {
   return useSyncExternalStore(store.subscribe, () => store.snapshot);
 }
 
-export function useTraceData(modelId: number, tenant: string) {
+export function useTraceData(
+  modelId: number,
+  tenant: string,
+  initialFilters: TraceFilters = defaultFilters
+) {
   const [stores] = useState(() => ({
     capabilities: new ScopedResource<TraceCapabilities>(),
     rows: new ScopedResource<TraceSamples>(),
@@ -50,6 +54,9 @@ export function useTraceData(modelId: number, tenant: string) {
   const detail = useSnapshot(stores.detail);
   const scope = JSON.stringify([tenant, modelId]);
   const activeScope = useRef<string | null>(null);
+  // The filters of a link belong to the deployment it was opened on.
+  const openedScope = useRef(scope);
+  const openedFilters = useRef(initialFilters);
   const pendingRefresh = useRef<RowsQuery | null>(null);
   const [append, setAppend] = useState(false);
   const [searchVersion, setSearchVersion] = useState(0);
@@ -105,7 +112,11 @@ export function useTraceData(modelId: number, tenant: string) {
   };
   useEffect(() => {
     activeScope.current = scope;
-    void refresh(defaultFilters);
+    if (openedScope.current !== scope) {
+      openedScope.current = scope;
+      openedFilters.current = defaultFilters;
+    }
+    void refresh(openedFilters.current);
     return () => {
       activeScope.current = null;
       pendingRefresh.current = null;

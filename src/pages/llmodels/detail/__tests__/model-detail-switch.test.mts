@@ -57,7 +57,13 @@ mock.module('@umijs/max', {
   namedExports: {
     useModel: () => ({ initialState: { currentUser: { id: 1 } } }),
     useAccess: () => ({ canSeeAdmin }),
-    useIntl: () => ({ formatMessage: ({ id }: any) => id }),
+    useIntl: () => ({
+      formatMessage: ({ id }: any) => {
+        // As the real one does.
+        if (!id) throw new Error('An `id` must be provided');
+        return id;
+      }
+    }),
     useLocation: () => ({
       pathname: '/models/deployments/detail',
       search: `?id=${selectedId}`
@@ -245,6 +251,7 @@ mock.module(new URL('../request-traces-tab/index.tsx', import.meta.url).href, {
 const { default: ModelDetail } = await import('../index');
 const { tenantKey } = await import('../hooks/use-monitoring-data');
 const { createRoot } = await import('react-dom/client');
+const { GPUStackPluginManager } = await import('../../../../plugins/manager');
 const switcher = () => document.querySelector('select')!;
 const selectedName = () => switcher().selectedOptions[0].textContent;
 const heading = () => document.querySelector('h1')?.textContent;
@@ -556,6 +563,155 @@ test('leaving configuration clears the tab query param so re-clicking the link w
       'menu.models.deployment'
     );
   } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+const tabKeys = () =>
+  [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
+
+test('a link to the tab of a plugin opens the overview without a plugin', async () => {
+  for (const tab of ['scaling', 'benchmark', 'request-traces']) {
+    detailTab = tab;
+    canSeeAdmin = true;
+    const root = createRoot(document.getElementById('root')!);
+    try {
+      await act(async () => root.render(createElement(ModelDetail)));
+      await act(async () =>
+        requests.get(7)!.resolve({ id: 7, name: 'API model A' })
+      );
+      assert.equal(activeTab(), 'modelMonitoring.performance');
+      // The administrator's traces are the only one that is not for all.
+      assert.deepEqual(tabKeys(), [
+        'modelMonitoring.performance',
+        'modelMonitoring.monitoring',
+        'requestTracing.title',
+        'modelMonitoring.instances',
+        'modelMonitoring.gpuResources',
+        'modelMonitoring.configuration'
+      ]);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  }
+});
+
+test('the tab of a plugin follows the monitoring, and a link opens it', async () => {
+  let mounted = 0;
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: { detailTabLabels: { scaling: 'plugin.scaling' } },
+    components: {
+      DeploymentScalingTab: ({ context }: any) => {
+        mounted += 1;
+        return createElement(
+          'button',
+          { onClick: () => context.openTraces?.() },
+          `scaling of ${context.record.id}`
+        );
+      }
+    }
+  } as any);
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => root.render(createElement(ModelDetail)));
+    await act(async () =>
+      requests.get(7)!.resolve({ id: 7, name: 'API model A' })
+    );
+    assert.deepEqual(tabKeys(), [
+      'modelMonitoring.performance',
+      'modelMonitoring.monitoring',
+      'plugin.scaling',
+      'modelMonitoring.instances',
+      'modelMonitoring.gpuResources',
+      'modelMonitoring.configuration'
+    ]);
+    assert.equal(mounted, 0);
+
+    await act(async () => tabButton('plugin.scaling')!.click());
+    assert.equal(detailTab, 'scaling');
+    assert.ok(mounted > 0);
+    const open = () =>
+      [...document.querySelectorAll('button')].find(
+        (button) => button.textContent === 'scaling of 7'
+      )!;
+
+    // The plugin gets no way to the traces for a user who may not see them.
+    await act(async () => open().click());
+    assert.equal(activeTab(), 'plugin.scaling');
+
+    canSeeAdmin = true;
+    detailTab = 'scaling';
+    await act(async () => root.render(createElement(ModelDetail)));
+    await act(async () => open().click());
+    assert.equal(activeTab(), 'requestTracing.title');
+  } finally {
+    GPUStackPluginManager.register('enterprise', {} as any);
+    await act(async () => root.unmount());
+  }
+});
+
+test('the benchmark tab of a plugin follows the scaling, and a link opens it', async () => {
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: {
+      detailTabLabels: {
+        scaling: 'plugin.scaling',
+        benchmark: 'plugin.benchmark'
+      }
+    },
+    components: {
+      DeploymentScalingTab: () => null,
+      DeploymentBenchmarkTab: ({ context }: any) =>
+        createElement('i', {}, `benchmarks of ${context.record.id}`)
+    }
+  } as any);
+  canSeeAdmin = false;
+  detailTab = 'benchmark';
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => root.render(createElement(ModelDetail)));
+    await act(async () =>
+      requests.get(7)!.resolve({ id: 7, name: 'API model A' })
+    );
+    assert.deepEqual(tabKeys().slice(1, 5), [
+      'modelMonitoring.monitoring',
+      'plugin.scaling',
+      'plugin.benchmark',
+      'modelMonitoring.instances'
+    ]);
+    assert.equal(activeTab(), 'plugin.benchmark');
+    assert.equal(document.querySelector('i')?.textContent, 'benchmarks of 7');
+  } finally {
+    GPUStackPluginManager.register('enterprise', {} as any);
+    await act(async () => root.unmount());
+  }
+});
+
+test('a plugin that names no titles for its tabs gets none, and the page works', async () => {
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: {},
+    components: {
+      DeploymentScalingTab: () => null,
+      DeploymentBenchmarkTab: () => null
+    }
+  } as any);
+  canSeeAdmin = false;
+  detailTab = 'scaling';
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => root.render(createElement(ModelDetail)));
+    await act(async () =>
+      requests.get(7)!.resolve({ id: 7, name: 'API model A' })
+    );
+    assert.deepEqual(tabKeys(), [
+      'modelMonitoring.performance',
+      'modelMonitoring.monitoring',
+      'modelMonitoring.instances',
+      'modelMonitoring.gpuResources',
+      'modelMonitoring.configuration'
+    ]);
+    assert.equal(activeTab(), 'modelMonitoring.performance');
+  } finally {
+    GPUStackPluginManager.register('enterprise', {} as any);
     await act(async () => root.unmount());
   }
 });

@@ -155,6 +155,7 @@ export const InstanceStatusMap = {
   Starting: 'starting',
   Pending: 'pending',
   Running: 'running',
+  Sleeping: 'sleeping',
   Scheduled: 'scheduled',
   Error: 'error',
   Downloading: 'downloading',
@@ -173,6 +174,7 @@ export const InstanceStatusMapValue = {
   [InstanceStatusMap.Initializing]: 'Initializing',
   [InstanceStatusMap.Pending]: 'Pending',
   [InstanceStatusMap.Running]: 'Running',
+  [InstanceStatusMap.Sleeping]: 'Sleeping',
   [InstanceStatusMap.Scheduled]: 'Scheduled',
   [InstanceStatusMap.Error]: 'Error',
   [InstanceStatusMap.Downloading]: 'Downloading',
@@ -214,6 +216,7 @@ export const isRestartInFlight = (since?: string | null): boolean => {
 
 export const status: any = {
   [InstanceStatusMap.Running]: StatusMaps.success,
+  [InstanceStatusMap.Sleeping]: StatusMaps.inactive,
   [InstanceStatusMap.Pending]: StatusMaps.transitioning,
   [InstanceStatusMap.Initializing]: StatusMaps.transitioning,
   [InstanceStatusMap.Scheduled]: StatusMaps.transitioning,

@@ -29,7 +29,9 @@ mock.module('@umijs/max', {
           ? `${values.count} instances`
           : id.endsWith('.modelsInstancesCount')
             ? `${values.models} models · ${values.instances} instances`
-            : id
+            : id.endsWith('.sleeping.tips')
+              ? `sleeps at ${values.level}`
+              : id
     })
   }
 });
@@ -43,7 +45,11 @@ mock.module('@gpustack/core-ui', {
         onClick: () => onSelect(items[0].key)
       }),
     StatusTag: ({ statusValue }: any) =>
-      createElement('span', {}, statusValue.text),
+      createElement(
+        'span',
+        { 'data-hint': statusValue.message || undefined },
+        statusValue.text
+      ),
     TextAttribute: wrap,
     Table: ({ columns, dataSource, loading }: any) =>
       createElement(
@@ -128,8 +134,14 @@ mock.module(
   new URL('../../../../llmodels/config/index.ts', import.meta.url).href,
   {
     namedExports: {
-      status: { running: 'success' },
-      InstanceStatusMapValue: { running: 'Running' }
+      status: { running: 'success', sleeping: 'inactive', unknown: 'inactive' },
+      InstanceStatusMap: {
+        Running: 'running',
+        Sleeping: 'sleeping',
+        Downloading: 'downloading',
+        Unknown: 'unknown'
+      },
+      InstanceStatusMapValue: { running: 'Running', sleeping: 'Sleeping' }
     }
   }
 );
@@ -340,4 +352,59 @@ test('GPU overview keeps its compact related-instance preview without a GPU colu
   );
   assert.equal(document.querySelector('button[aria-expanded]'), null);
   await act(async () => root.unmount());
+});
+test('the sleep level is in the hint of the status, on the page of a Worker and of a GPU', async () => {
+  for (const [kind, compact] of [
+    ['worker', false],
+    ['worker', true],
+    ['gpu', false],
+    ['gpu', true]
+  ] as const) {
+    const root = createRoot(document.getElementById('root')!);
+    const value = context(kind);
+    const [first, second, third] = value.detail.data.instances;
+    value.detail.data.instances = [
+      {
+        ...first,
+        state: 'sleeping',
+        sleep_status: { phase: 'asleep', current_level: 'L2', max_level: 'L1' }
+      },
+      // The level it is on its way to, until it is there.
+      {
+        ...second,
+        state: 'sleeping',
+        sleep_status: { current_level: null, max_level: 'L1' }
+      },
+      {
+        ...third,
+        state: 'downloading',
+        state_message: 'half way',
+        download_progress: 50
+      },
+      {
+        ...instance(4, 20, 'Model B'),
+        state: 'downloading',
+        state_message: 'done',
+        download_progress: 100
+      },
+      { ...instance(5, 20, 'Model B'), sleep_status: null }
+    ] as any;
+    await act(async () =>
+      root.render(
+        createElement(
+          ResourceContext.Provider,
+          { value: value as any },
+          createElement(InstancesTab, { compact })
+        )
+      )
+    );
+    assert.deepEqual(
+      [...document.querySelectorAll('[data-hint]')].map((tag) =>
+        tag.getAttribute('data-hint')
+      ),
+      ['sleeps at L2', 'sleeps at L1', 'half way'],
+      `${kind}, ${compact ? 'overview' : 'tab'}`
+    );
+    await act(async () => root.unmount());
+  }
 });

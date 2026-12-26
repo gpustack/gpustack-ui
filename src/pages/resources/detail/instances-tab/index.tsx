@@ -1,10 +1,14 @@
 import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import { HelpTooltip } from '@/pages/_components/monitoring';
 import ViewLogsModal from '@/pages/llmodels/components/view-logs-modal';
-import { InstanceStatusMapValue, status } from '@/pages/llmodels/config';
+import { status } from '@/pages/llmodels/config';
 import type { ModelInstanceListItem } from '@/pages/llmodels/config/types';
 import { gpuDeviceLabel } from '@/pages/llmodels/detail/utils/resources';
 import useViewInstanceLogs from '@/pages/llmodels/hooks/use-view-instance-logs';
+import {
+  getInstanceStatusMessage,
+  getInstanceStatusText
+} from '@/pages/llmodels/utils/instance-status';
 import { RightOutlined, SearchOutlined } from '@ant-design/icons';
 import {
   AutoTooltip,
@@ -15,6 +19,7 @@ import {
   TextAttribute,
   type TableColumnProps
 } from '@gpustack/core-ui';
+import { useIntl } from '@umijs/max';
 import { Button, Flex, Input, Typography } from 'antd';
 import { useState } from 'react';
 import styles from '../components/detail.module.less';
@@ -44,6 +49,7 @@ export default function InstancesTab({
     closeViewLogsModal,
     openViewLogsModalStatus: logs
   } = useViewInstanceLogs();
+  const intl = useIntl();
   const t = useResourceIntl();
   const data = detail.data!;
   const rows = data.instances.filter(
@@ -87,8 +93,8 @@ export default function InstancesTab({
         <StatusTag
           statusValue={{
             status: status[value] || status.unknown,
-            text: InstanceStatusMapValue[value] || value,
-            message: i.state_message || ''
+            text: getInstanceStatusText(value) || value,
+            message: getInstanceStatusMessage({ ...i, state: value }, intl)
           }}
         />
       )

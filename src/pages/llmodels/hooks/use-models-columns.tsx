@@ -300,7 +300,7 @@ const useModelsColumns = ({
       dataIndex: c.key,
       key: c.key,
       span: c.span ?? 4,
-      minWidth: 160,
+      minWidth: 112,
       render: (_text: any, record: ListItem) => c.render(record)
     }));
     return [
@@ -311,7 +311,7 @@ const useModelsColumns = ({
         hideable: false,
         sorter: tableSorter(1),
         span: 5,
-        minWidth: 220,
+        minWidth: 206,
         render: (text: string, record: ListItem) => (
           <Flex align="center" gap={4} style={{ maxWidth: '100%' }}>
             <AutoTooltip
@@ -346,7 +346,7 @@ const useModelsColumns = ({
         key: 'cluster_id',
         sorter: tableSorter(2),
         span: 3,
-        minWidth: 140,
+        minWidth: 122,
         render: (text: string, record: ListItem) => (
           <span className="flex flex-column" style={{ width: '100%' }}>
             <AutoTooltip ghost>
@@ -364,7 +364,7 @@ const useModelsColumns = ({
         key: 'source',
         sorter: tableSorter(3),
         span: spans.source,
-        minWidth: 200,
+        minWidth: 132,
         render: (text: string, record: ListItem) => (
           <span className="flex flex-column" style={{ width: '100%' }}>
             <AutoTooltip ghost>{generateSource(record)}</AutoTooltip>
@@ -387,12 +387,12 @@ const useModelsColumns = ({
         key: 'replicas',
         align: 'left',
         sorter: tableSorter(4),
-        span: hasPDModels ? spans.replicas : 2,
+        span: hasPDModels ? spans.replicas : 3,
         // Keep the PD replica editor's inputs and save controls on one line
-        // when PD models are present; plain deployments only need room for
-        // `0 / 1` and the 80px inline number editor, freeing width for Name
-        // and Source.
-        minWidth: hasPDModels ? 280 : 140,
+        // when PD models are present. Plain deployments need room for the 80px
+        // inline number editor, and for the state that is written beside or
+        // below the counts.
+        minWidth: hasPDModels ? 280 : 186,
         editable: {
           valueType: 'number',
           title: intl.formatMessage({ id: 'models.table.replicas.edit' })
@@ -435,16 +435,24 @@ const useModelsColumns = ({
           // status nobody can read the reason of is the silent-failure mode
           // this feature exists to beat.
           const dotStatus = getDeploymentStatus(record, intl, { ready });
+          const isScheduleWait =
+            isSchedulePaused(record) || isWaitingForSchedule(record);
           const statusLine = (
             <StatusDot
               statusValue={{
                 status: dotStatus.status,
-                text:
-                  isSchedulePaused(record) || isWaitingForSchedule(record)
-                    ? `${ready} / ${total} · ${dotStatus.text}`
-                    : `${ready} / ${total}`
+                text: isScheduleWait
+                  ? `${ready} / ${total} · ${dotStatus.text}`
+                  : `${ready} / ${total}`
               }}
-              style={REPLICA_LINE}
+              style={
+                isScheduleWait
+                  ? { ...REPLICA_LINE, flexShrink: 1 }
+                  : REPLICA_LINE
+              }
+              styles={
+                isScheduleWait ? { text: { whiteSpace: 'normal' } } : undefined
+              }
             />
           );
           // `StatusDot` is a plain function component, so the tooltip gets an
@@ -502,9 +510,7 @@ const useModelsColumns = ({
           // rather than a count of the expanded row's children.
           return (
             <Flex vertical gap={4} className={styles.hideInlineEditor}>
-              {(isSchedulePaused(record) || isWaitingForSchedule(record)) && (
-                <span>{dotStatus.text}</span>
-              )}
+              {isScheduleWait && <span>{dotStatus.text}</span>}
               <PDReplicasCell
                 record={record}
                 markers={markers}
@@ -522,7 +528,7 @@ const useModelsColumns = ({
         dataIndex: 'created_at',
         key: 'created_at',
         sorter: tableSorter(5),
-        width: 180,
+        width: 176,
         render: (text: number) => (
           <AutoTooltip ghost>
             {dayjs(text).format('YYYY-MM-DD HH:mm:ss')}
@@ -535,7 +541,7 @@ const useModelsColumns = ({
         dataIndex: 'operation',
         hideable: false,
         resizable: false,
-        width: 150,
+        width: 130,
         render: (_text: any, record: ListItem) =>
           record.deleted_at ? null : (
             <DropdownButtons

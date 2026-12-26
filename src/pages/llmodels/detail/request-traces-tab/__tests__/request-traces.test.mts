@@ -519,7 +519,7 @@ test('trace requests send the selected time range and identify details by scope 
   ]);
 });
 
-test('HTTP cells show a dot and code with response flags available on focus', async (t) => {
+test('HTTP cells show a dot and code, or that the client left, with the rest available on focus', async (t) => {
   const items = [
     { ...row, response_flags: 'DC, UT' },
     { ...row, entry_span_id: 'second', status_code: 0, response_flags: 'DC' },
@@ -560,22 +560,23 @@ test('HTTP cells show a dot and code with response flags available on focus', as
       cell.querySelector('[data-tone]')?.getAttribute('data-tone')
     ]),
     [
-      ['200', 'warning'],
-      ['—', 'warning'],
+      ['requestTracing.disconnected', 'warning'],
+      ['requestTracing.disconnected', 'warning'],
       ['499', 'error'],
       ['—', undefined],
       ['200', 'success'],
       ['302', 'inactive'],
       ['504', 'error'],
-      ['200', 'warning']
+      ['requestTracing.disconnected', 'warning']
     ]
   );
   assert.ok(!content().includes('requestTracing.success'));
   assert.equal(statuses[2].querySelector('[tabindex]'), null);
   for (const [index, notes] of [
-    [0, ['disconnected', 'upstreamTimeout']],
-    [1, ['disconnectedBeforeHeaders']],
-    [6, ['upstreamTimeout']]
+    [0, ['requestTracing.httpStatus: 200', 'requestTracing.upstreamTimeout']],
+    [1, ['requestTracing.disconnectedBeforeHeaders']],
+    [6, ['requestTracing.upstreamTimeout']],
+    [7, ['requestTracing.httpStatus: 200']]
   ] as const) {
     const trigger =
       statuses[index].querySelector<HTMLElement>('[tabindex="0"]');
@@ -584,7 +585,7 @@ test('HTTP cells show a dot and code with response flags available on focus', as
     await t.waitFor(() => {
       const tip = document.querySelector('[role="tooltip"]');
       for (const note of notes) {
-        assert.ok(tip?.textContent?.includes(`requestTracing.${note}`));
+        assert.ok(tip?.textContent?.includes(note));
       }
     });
     await act(async () => trigger.blur());

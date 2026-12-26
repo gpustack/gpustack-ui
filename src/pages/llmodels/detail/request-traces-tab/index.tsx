@@ -245,7 +245,7 @@ export default function RequestTracesTab({
     {
       dataIndex: 'path',
       title: t('endpoint'),
-      minWidth: 152,
+      minWidth: 204,
       span: 1.2,
       render: (_: unknown, row: TraceRecord) => (
         <AutoTooltip ghost>{row.path ?? '—'}</AutoTooltip>

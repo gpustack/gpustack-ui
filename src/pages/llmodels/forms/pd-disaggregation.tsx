@@ -200,6 +200,8 @@ interface PDDisaggregationProps {
    * the body would publish the same thing a second time.
    */
   variant?: 'toggle' | 'body';
+  /** Keeps the switch working but off the screen: another control flips it. */
+  hidden?: boolean;
   /**
    * A precondition this section cannot see (hostNetwork once it becomes a
    * field, a tenant quota, ...). Non-empty disables the whole block and is
@@ -1468,7 +1470,11 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
     // below (Group settings, Engine and image, Parameters, Resources, Shared
     // KV cache, Speculative Decoding) all sit 12px apart. The 3 was from when
     // this row lived in Basic Info among plain form rows.
-    return <Form.Item style={{ marginBottom: 12 }}>{withHint}</Form.Item>;
+    return (
+      <Form.Item hidden={props.hidden} style={{ marginBottom: 12 }}>
+        {withHint}
+      </Form.Item>
+    );
   }
 
   return (

@@ -30,7 +30,15 @@ import { CronExpressionParser } from 'cron-parser';
 import cronstrue from 'cronstrue/i18n';
 import dayjs from 'dayjs';
 import { useAtomValue } from 'jotai';
-import { Fragment, useMemo, useRef, useState } from 'react';
+import {
+  forwardRef,
+  Fragment,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { useFormContext } from '../config/form-context';
 import { FormData, ScalingSchedule } from '../config/types';
 import { getScalingSchedulePreviewCron } from './scaling-schedule-preview';
@@ -543,6 +551,7 @@ const RuleEditor: React.FC<{
   serverTimezone?: string;
   savedCrons?: ReadonlySet<string>;
   showRequiredError?: boolean;
+  replicasLabel?: string;
   onRemove: () => void;
   onChanged: () => void;
 }> = ({
@@ -550,6 +559,7 @@ const RuleEditor: React.FC<{
   serverTimezone,
   savedCrons,
   showRequiredError = false,
+  replicasLabel,
   onRemove,
   onChanged
 }) => {
@@ -622,6 +632,14 @@ const RuleEditor: React.FC<{
   const [replicasVal, setReplicasVal] = useState<number | null>(
     form.getFieldValue(path('replicas')) ?? null
   );
+  // A plugin may set the replicas of a rule while its editor is on screen.
+  const storedReplicas = Form.useWatch(path('replicas'), {
+    form,
+    preserve: true
+  });
+  useEffect(() => {
+    setReplicasVal(form.getFieldValue(path('replicas')) ?? null);
+  }, [storedReplicas]);
 
   const setStartCron = (cron: string) => {
     setCronText(cron);
@@ -829,9 +847,10 @@ const RuleEditor: React.FC<{
         <div className="fld">
           <CInputNumber
             style={{ width: '100%' }}
-            label={intl.formatMessage({
-              id: 'models.form.scaling.windowReplicas'
-            })}
+            label={
+              replicasLabel ??
+              intl.formatMessage({ id: 'models.form.scaling.windowReplicas' })
+            }
             min={0}
             value={replicasVal as any}
             onChange={(v: any) => {
@@ -1152,7 +1171,26 @@ const DEFAULT_RULE = {
   name: ''
 };
 
-const ScheduledScalingForm: React.FC = () => {
+export interface ScheduledScalingHandle {
+  /** Returns whether the schedule is on afterwards: a draft that cannot be
+   *  saved keeps it on until the user discards the draft. */
+  setEnabled: (enabled: boolean) => boolean;
+}
+
+export interface ScheduledScalingFormProps {
+  /** The switch is elsewhere: leave out the title row and the frame. */
+  embedded?: boolean;
+  /** Other words where the replicas of a rule mean something else, such as a
+   *  minimum; what is left out reads as usual. */
+  texts?: { windowReplicas?: string; hint?: string };
+  /** The baseline has no meaning here, so do not show it. */
+  hideBaselineSummary?: boolean;
+}
+
+const ScheduledScalingForm = forwardRef<
+  ScheduledScalingHandle,
+  ScheduledScalingFormProps
+>(({ embedded = false, texts, hideBaselineSummary = false }, ref) => {
   const intl = useIntl();
   const form = Form.useFormInstance<FormData>();
   const { styles } = useStyles();
@@ -1259,8 +1297,18 @@ const ScheduledScalingForm: React.FC = () => {
     notifyChange();
   };
 
+  useImperativeHandle(ref, () => ({
+    setEnabled: (checked) => {
+      handleEnableToggle(checked);
+      return !!form.getFieldValue(['scaling_schedule', 'enabled']);
+    }
+  }));
+
   return (
-    <div className={styles.sectionCard}>
+    <div
+      className={styles.sectionCard}
+      style={embedded ? { border: 'none', padding: 0 } : undefined}
+    >
       {modalContext}
       <Form.Item
         name={['scaling_schedule', 'baseline_replicas']}
@@ -1269,7 +1317,13 @@ const ScheduledScalingForm: React.FC = () => {
       >
         <input />
       </Form.Item>
-      <div className="section-title" style={{ marginBottom: enabled ? 12 : 0 }}>
+      <div
+        className="section-title"
+        style={{
+          marginBottom: enabled ? 12 : 0,
+          display: embedded ? 'none' : undefined
+        }}
+      >
         <LabelInfo
           label={intl.formatMessage({ id: 'models.form.scaling' })}
           description={intl.formatMessage({
@@ -1326,7 +1380,10 @@ const ScheduledScalingForm: React.FC = () => {
                 : 'models.form.scaling.baseline.tips'
             })}
           >
-            <div className="baseline-summary">
+            <div
+              className="baseline-summary"
+              style={hideBaselineSummary ? { display: 'none' } : undefined}
+            >
               <span className="label">
                 {intl.formatMessage({ id: 'models.form.scaling.baseline' })}:
               </span>
@@ -1399,9 +1456,10 @@ const ScheduledScalingForm: React.FC = () => {
                 <div className="rules-label">
                   {intl.formatMessage({ id: 'models.form.scaling.rules' })}
                   <Tooltip
-                    title={intl.formatMessage({
-                      id: 'models.form.scaling.hint'
-                    })}
+                    title={
+                      texts?.hint ??
+                      intl.formatMessage({ id: 'models.form.scaling.hint' })
+                    }
                   >
                     <QuestionCircleOutlined
                       style={{
@@ -1420,6 +1478,7 @@ const ScheduledScalingForm: React.FC = () => {
                     )}
                     <RuleEditor
                       name={field.name}
+                      replicasLabel={texts?.windowReplicas}
                       serverTimezone={serverTimezone}
                       savedCrons={savedCrons}
                       showRequiredError={errors.length > 0}
@@ -1492,6 +1551,8 @@ const ScheduledScalingForm: React.FC = () => {
       )}
     </div>
   );
-};
+});
+
+ScheduledScalingForm.displayName = 'ScheduledScalingForm';
 
 export default ScheduledScalingForm;

@@ -2,9 +2,16 @@ import {
   effectiveSchedulerValidation,
   schedulerValidationAtom
 } from '@/atoms/system';
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import { ProviderValueMap } from '@/pages/cluster-management/config';
+import {
+  getDeploymentsPlugin,
+  hasPluginComponent,
+  isPluginFormField,
+  isPluginSchedulingField
+} from '@/plugins/deployments';
 import {
   CollapsePanel,
   IconFont,
@@ -95,7 +102,8 @@ import PDDisaggregation, {
   type PDToggle
 } from './pd-disaggregation';
 import Performance from './performance';
-import Roles from './roles';
+import Roles, { type RolesHandle } from './roles';
+import { RoleSection } from './roles/override-section';
 import {
   deploymentEngineBackends,
   rolesFormToPayload,
@@ -103,13 +111,23 @@ import {
 } from './roles/transform';
 import { getScalingSchedulePayload } from './scaling-schedule';
 import ScheduleTypeForm from './schedule-type';
-import ScheduledScalingForm from './scheduled-scaling';
+import ScheduledScalingForm, {
+  type ScheduledScalingHandle
+} from './scheduled-scaling';
 import { useRuntimeChoiceMode } from './use-runtime-choice-mode';
 import { normalizeVolumeMountsForPayload } from './volume-mounts-utils';
 
 const baseRequiredFields = ['name', 'source'];
 
+// How long a panel takes to open.
+const PANEL_OPEN_MS = 400;
+
 const pdRequiredFields = ['disaggregation', 'roles'];
+
+// Where the navigation scrolls to when PD has no panel.
+const PD_SECTION_FIELD = 'pdSection';
+// One and the same, so that what is computed from it is not computed again.
+const NO_PARAMETERS: string[] = [];
 
 const advancedRequiredFields = [
   'backend',
@@ -198,7 +216,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     formKey,
     source,
     realAction,
-    initialValues,
+    initialValues: savedValues,
     sourceDisable = true,
     sourceList,
     clusterList = [],
@@ -212,6 +230,14 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     onOk
   } = props;
   const { getScrollElementScrollableHeight } = useWrapperContext();
+  const pluginForm = getDeploymentsPlugin().form;
+  const initialValues = useMemo(
+    () =>
+      pluginForm?.toFormValues
+        ? (pluginForm.toFormValues(savedValues ?? {}) as FormData)
+        : savedValues,
+    [pluginForm, savedValues]
+  );
   const { backendOptions, flatBackendOptions, getBackendOptions } =
     useQueryBackends();
   const {
@@ -245,6 +271,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   const modelScopeModelId = Form.useWatch('model_scope_model_id', form);
   const huggingfaceRepoId = Form.useWatch('huggingface_repo_id', form);
   const scrollTabsRef = React.useRef<any>(null);
+  const rolesRef = React.useRef<RolesHandle>(null);
+  const scheduleRef = React.useRef<ScheduledScalingHandle>(null);
+  // A plugin's replica section also shows the schedule and the choice of PD.
+  // The schedule then leaves the scheduling panel, and what PD turns on follows
+  // the section directly instead of sitting in a panel of its own.
+  const hasReplicaSection = hasPluginComponent('DeploymentReplicaSection');
   // Reported by the PD block, applied here: the effects land on sections the
   // block does not own (`replicas`, `scaling_schedule`, `extended_kv_cache`),
   // so it names them and this owner writes them.
@@ -505,13 +537,16 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     // pointing at a disabled switch: the section would be one control whose
     // only state is off, and a nav entry leading to it reads as a feature the
     // user failed to find rather than one their engine does not have.
-    ...(pdEligible
+    //
+    // Next to a plugin's choice of PD the entry leads to the group settings, so
+    // it exists only while they do.
+    ...((hasReplicaSection ? pdEffects.enabled : pdEligible)
       ? [
           {
             value: TABKeysMap.PD,
             label: intl.formatMessage({ id: 'models.form.tabs.pd' }),
             icon: <IconFont type="icon-alt-route" />,
-            field: 'pdMode'
+            field: hasReplicaSection ? PD_SECTION_FIELD : 'pdMode'
           }
         ]
       : []),
@@ -746,7 +781,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   // edit keeps them there: an untouched role, seeded with a copy of them, goes
   // back inheriting rather than holding the copy.
   const inheritedParameters: string[] =
-    (editingPD && initialValues?.backend_parameters) || [];
+    (editingPD && initialValues?.backend_parameters) || NO_PARAMETERS;
 
   // PD hides the model controls. Recover inherited defaults without sending
   // the unmounted algorithm selector's empty string to the API.
@@ -756,6 +791,17 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       ? { enabled: false }
       : config;
   };
+
+  const withPluginFields = <T extends object>(
+    payload: T,
+    values: Record<string, any>
+  ): T =>
+    pluginForm?.toPayload
+      ? (pluginForm.toPayload(payload, values, {
+          isEdit: (realAction ?? action) === PageAction.EDIT,
+          initialValues
+        }) as T)
+      : payload;
 
   // generate the data is available for the backend including the gpu_ids
   const buildPayload = (formdata: FormData) => {
@@ -893,9 +939,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       allValues.scaling_schedule,
       allValues.replicas
     );
-    return formKey === DeployFormKeyMap.CATALOG && allValues.roles?.length
-      ? getCatalogFormValues(form, allValues)
-      : allValues;
+    return withPluginFields(
+      formKey === DeployFormKeyMap.CATALOG && allValues.roles?.length
+        ? getCatalogFormValues(form, allValues)
+        : allValues,
+      form.getFieldsValue(true)
+    );
   };
 
   const asPDDraft = (deployment: FormData): PDDeploymentDraft => ({
@@ -925,12 +974,17 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       },
       savedRoles
     );
-    return asPDDraft({
-      ...merged,
-      backend_parameters: inheritedParameters,
-      worker_selector: {},
-      roles
-    } as FormData);
+    return asPDDraft(
+      withPluginFields(
+        {
+          ...merged,
+          backend_parameters: inheritedParameters,
+          worker_selector: {},
+          roles
+        } as FormData,
+        initialValues
+      )
+    );
   }, [
     policy,
     initialValues,
@@ -1215,6 +1269,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
           action === PageAction.EDIT && fieldName === 'request_priority_mode'
         )) ||
       isGPULabelSelectorField(fieldName) ||
+      isPluginFormField(fieldName) ||
       (action === PageAction.EDIT &&
         (DO_NOT_NOTIFY_RECREATE.includes(fieldName) ||
           isRoleNonRecreateOnlyChange(changedValues)))
@@ -1264,7 +1319,16 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const { errorFields } = errorInfo;
     if (errorFields && errorFields.length > 0) {
       const collapseKeys: string[] = [];
-      const names = errorFields.map((item: any) => item.name[0]);
+      const names = errorFields.map((item: any) => {
+        const name = item.name[0];
+        const inReplicaSection =
+          isPluginFormField(name) ||
+          (hasReplicaSection && name === 'scaling_schedule');
+        if (!inReplicaSection) return name;
+        // The sections of a plugin sit next to the replica counts: with the
+        // roles under PD, in Basic otherwise.
+        return pdEffects.enabled ? 'roles' : 'name';
+      });
       const isAdvancedRequired = names.some((name: string) =>
         advancedRequiredFields.includes(name)
       );
@@ -1289,7 +1353,16 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         collapseKeys.push(TABKeysMap.PD);
       }
 
-      if (isScheduleRequired) {
+      // A plugin may put fields of its own in the panel, which has none
+      // under PD.
+      const values = form.getFieldsValue(true);
+      const isPluginScheduling =
+        !pdEffects.enabled &&
+        errorFields.some((item: any) =>
+          isPluginSchedulingField(item.name, values)
+        );
+
+      if (isScheduleRequired || isPluginScheduling) {
         collapseKeys.push(TABKeysMap.SCHEDULING);
       }
 
@@ -1301,7 +1374,25 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         collapseKeys.push(TABKeysMap.ADVANCED);
       }
 
-      if (isBaseRequired) {
+      const firstError = errorFields[0].name;
+      // A section of a plugin can be longer than the screen, so going to the
+      // top of its panel is not enough: the form goes to the field instead.
+      // The same goes for the roles, which have no panel then. The switch of PD
+      // is hidden there, so its error leads to the section it belongs to.
+      const goToField =
+        isPluginFormField(firstError[0]) ||
+        (hasReplicaSection && firstError[0] === 'roles');
+
+      if (goToField) {
+        setTimeout(
+          () =>
+            form.scrollToField(firstError, {
+              behavior: 'smooth',
+              block: 'center'
+            }),
+          PANEL_OPEN_MS
+        );
+      } else if (isBaseRequired) {
         scrollTabsRef.current?.handleTargetChange(TABKeysMap.BASIC);
       } else if (isPDRequired) {
         scrollTabsRef.current?.handleTargetChange(TABKeysMap.PD);
@@ -1321,6 +1412,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       setActiveKey((prev: string[]) => [
         ...new Set([...prev, ...collapseKeys])
       ]);
+      if (
+        hasPluginComponent('PDRoleReplicaField') ||
+        isPluginFormField(firstError[0])
+      ) {
+        rolesRef.current?.revealError(errorFields);
+      }
     }
   };
 
@@ -1354,7 +1451,14 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
               env: _.omit(modelFields.env, [SKIP_MODEL_EVALUATION_ENV])
             }
           : null;
-        form.setFieldsValue(_.omit(values, Object.keys(modelFields)));
+        // A spec holds nothing for the sections of a plugin, e.g. a null
+        // policy, which must not wipe what the plugin set up or the user chose.
+        form.setFieldsValue(
+          _.omit(values, [
+            ...Object.keys(modelFields),
+            ...(pluginForm?.fields ?? [])
+          ])
+        );
         const activeFields = pdActive
           ? {
               ...getCatalogModelFields({}),
@@ -1416,6 +1520,85 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   const handleActiveChange = (key: string[]) => {
     setActiveKey(key);
   };
+
+  // Keep this mounted whether PD is on or off: see the note at its place below.
+  const pdSettings = (
+    <>
+      {/* Hidden, not left out, next to a plugin's choice of PD: that choice
+          flips this switch through the ref. */}
+      <PDDisaggregation
+        variant="toggle"
+        hidden={hasReplicaSection}
+        toggleRef={pdToggleRef}
+        onEffectsChange={handlePDEffectsChange}
+      ></PDDisaggregation>
+      {pdEffects.enabled && (
+        <Roles
+          ref={rolesRef}
+          enabled={pdEffects.enabled}
+          mode={pdEffects.modeData}
+          modeName={pdEffects.mode}
+          seedSchedulingFromModel={!pdEffects.modelSchedulingCleared}
+          previewPlan={previewPlan}
+          routerFamilies={routerFamilies}
+          // The PD block's body, mounted inside the
+          // group-settings card so «哪条通道 / 最紧到哪一档»
+          // read as one group-wide topic instead of two
+          // sections a scroll apart.
+          pdBody={
+            <>
+              <PDDisaggregation
+                variant="body"
+                // What the switch discarded on the way in.
+                // Produced by the other instance's handler
+                // and rendered by this one, so it travels
+                // through here rather than through state
+                // neither of them shares.
+                cacheCleared={pdEffects.cacheCleared}
+                modeCleared={pdEffects.modeCleared}
+                loraCleared={pdEffects.loraCleared}
+                schedulingCleared={pdEffects.schedulingCleared}
+                recipes={pdRecipes}
+                // The transport picker is in here, so the
+                // choice is made here — but the switch above
+                // owns `enabled`. Only the choice comes back,
+                // patched onto what the switch published.
+                onModeChange={(mode, data) => {
+                  clearIncompatibleRoleCaches(data);
+                  setPDEffects((prev) => ({
+                    ...prev,
+                    mode,
+                    modeData: data,
+                    isCustomMode: mode === PD_MODE_CUSTOM,
+                    // Picking one answers the notice.
+                    modeCleared: false
+                  }));
+                }}
+              />
+              <PDDeploymentPreview
+                open={open}
+                buildDraft={buildPDDraft}
+                initialDraft={initialPDDraft}
+                deferInitialPreview={editingPD}
+                onEvaluationChange={props.onPDEvaluationChange}
+                expectedSavedRevision={openedSavedRevision.current}
+                saveReviewRef={pdPlanReviewRef}
+                onPlanChange={setPreviewPlan}
+                onRecipesChange={setPDRecipes}
+                onRouterFamiliesChange={setRouterFamilies}
+                onTopologyChange={(topology) =>
+                  handleOnValuesChange(
+                    { disaggregation: { topology } },
+                    form.getFieldsValue()
+                  )
+                }
+              />
+            </>
+          }
+        ></Roles>
+      )}
+    </>
+  );
 
   return (
     <FormContext.Provider
@@ -1565,7 +1748,32 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
             handleClusterChange={handleClusterChange}
             onClusterSeed={handleClusterSeed}
             onSourceChange={onSourceChange}
+            replicaSectionContext={{
+              modelId: props.modelId,
+              getPayload: () => buildPayload(form.getFieldsValue()),
+              evaluate: () => handleOnValuesChange({}, form.getFieldsValue()),
+              schedule: {
+                render: (props) => (
+                  <ScheduledScalingForm ref={scheduleRef} embedded {...props} />
+                ),
+                setEnabled: (enabled) =>
+                  scheduleRef.current?.setEnabled(enabled) ?? enabled
+              },
+              pd: {
+                enabled: pdEffects.enabled,
+                available: pdEligible && !isGGUF,
+                setEnabled: (enabled) => {
+                  if (enabled === pdEffects.enabled) return;
+                  if (enabled && (!pdEligible || isGGUF)) return;
+                  void setPDEnabled(enabled);
+                }
+              },
+              Section: RoleSection
+            }}
           ></BasicForm>
+          {hasReplicaSection && pdEligible && (
+            <div data-field={PD_SECTION_FIELD}>{pdSettings}</div>
+          )}
           <CollapsePanel
             activeKey={activeKey}
             accordion={false}
@@ -1595,7 +1803,10 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
               // `handleBackendChange` turns PD off before the engine changes,
               // so `enabled: false` is what the section is coming back to
               // anyway. See `pdEligible`.
-              ...(pdEligible
+              //
+              // A plugin that offers the choice of PD itself gets the same
+              // content outside the panels, mounted under the same condition.
+              ...(pdEligible && !hasReplicaSection
                 ? [
                     {
                       key: TABKeysMap.PD,
@@ -1603,87 +1814,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                         id: 'models.form.tabs.pd'
                       }),
                       forceRender: true,
-                      children: (
-                        <>
-                          <PDDisaggregation
-                            variant="toggle"
-                            toggleRef={pdToggleRef}
-                            onEffectsChange={handlePDEffectsChange}
-                          ></PDDisaggregation>
-                          {pdEffects.enabled && (
-                            <Roles
-                              enabled={pdEffects.enabled}
-                              mode={pdEffects.modeData}
-                              modeName={pdEffects.mode}
-                              seedSchedulingFromModel={
-                                !pdEffects.modelSchedulingCleared
-                              }
-                              previewPlan={previewPlan}
-                              routerFamilies={routerFamilies}
-                              // The PD block's body, mounted inside the
-                              // group-settings card so «哪条通道 / 最紧到哪一档»
-                              // read as one group-wide topic instead of two
-                              // sections a scroll apart.
-                              pdBody={
-                                <>
-                                  <PDDisaggregation
-                                    variant="body"
-                                    // What the switch discarded on the way in.
-                                    // Produced by the other instance's handler
-                                    // and rendered by this one, so it travels
-                                    // through here rather than through state
-                                    // neither of them shares.
-                                    cacheCleared={pdEffects.cacheCleared}
-                                    modeCleared={pdEffects.modeCleared}
-                                    loraCleared={pdEffects.loraCleared}
-                                    schedulingCleared={
-                                      pdEffects.schedulingCleared
-                                    }
-                                    recipes={pdRecipes}
-                                    // The transport picker is in here, so the
-                                    // choice is made here — but the switch above
-                                    // owns `enabled`. Only the choice comes back,
-                                    // patched onto what the switch published.
-                                    onModeChange={(mode, data) => {
-                                      clearIncompatibleRoleCaches(data);
-                                      setPDEffects((prev) => ({
-                                        ...prev,
-                                        mode,
-                                        modeData: data,
-                                        isCustomMode: mode === PD_MODE_CUSTOM,
-                                        // Picking one answers the notice.
-                                        modeCleared: false
-                                      }));
-                                    }}
-                                  />
-                                  <PDDeploymentPreview
-                                    open={open}
-                                    buildDraft={buildPDDraft}
-                                    initialDraft={initialPDDraft}
-                                    deferInitialPreview={editingPD}
-                                    onEvaluationChange={
-                                      props.onPDEvaluationChange
-                                    }
-                                    expectedSavedRevision={
-                                      openedSavedRevision.current
-                                    }
-                                    saveReviewRef={pdPlanReviewRef}
-                                    onPlanChange={setPreviewPlan}
-                                    onRecipesChange={setPDRecipes}
-                                    onRouterFamiliesChange={setRouterFamilies}
-                                    onTopologyChange={(topology) =>
-                                      handleOnValuesChange(
-                                        { disaggregation: { topology } },
-                                        form.getFieldsValue()
-                                      )
-                                    }
-                                  />
-                                </>
-                              }
-                            ></Roles>
-                          )}
-                        </>
-                      )
+                      children: pdSettings
                     }
                   ]
                 : []),
@@ -1713,11 +1844,29 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                       label: intl.formatMessage({
                         id: 'models.form.tabs.scheduling'
                       }),
+                      // What a plugin has set here, readable while the panel
+                      // is closed.
+                      ...(hasPluginComponent('DeploymentSchedulingSummary')
+                        ? {
+                            extra: (
+                              <PluginExtraFields name="DeploymentSchedulingSummary" />
+                            )
+                          }
+                        : {}),
                       forceRender: true,
                       children: (
                         <>
-                          <ScheduleTypeForm></ScheduleTypeForm>
-                          <ScheduledScalingForm></ScheduledScalingForm>
+                          <PluginExtraFields
+                            name="DeploymentSchedulingSection"
+                            context={{ action, realAction }}
+                          />
+                          <PluginExtraFields
+                            name="DeploymentScheduleType"
+                            fallback={<ScheduleTypeForm></ScheduleTypeForm>}
+                          />
+                          {!hasReplicaSection && (
+                            <ScheduledScalingForm></ScheduledScalingForm>
+                          )}
                         </>
                       )
                     }

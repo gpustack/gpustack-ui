@@ -5,6 +5,7 @@ import {
   ClusterStatusLabelMap,
   ClusterStatusValueMap
 } from '@/pages/cluster-management/config';
+import { hasPluginComponent } from '@/plugins/deployments';
 import {
   AutoTooltip,
   Input as CInput,
@@ -13,7 +14,7 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import RecipeEntry from '../components/recipe/recipe-entry';
 import { DeployFormKeyMap, sourceOptions } from '../config';
 import { useFormContext } from '../config/form-context';
@@ -24,6 +25,7 @@ import CustomBackend from './custom-backend';
 import LocalPathSource from './local-path-source';
 import OnlineSource from './online-source';
 import RecipeConfigField from './recipe-config-field';
+import type { ScheduledScalingFormProps } from './scheduled-scaling';
 
 interface BasicFormProps {
   /**
@@ -49,6 +51,29 @@ interface BasicFormProps {
   handleClusterChange: (value: number) => void;
   onClusterSeed: (value: number) => void;
   onSourceChange?: (value: string) => void;
+  /** What a plugin's replica section may offer besides the replica field. */
+  replicaSectionContext?: {
+    /** Absent until the deployment exists. */
+    modelId?: number;
+    /** What the form would submit now. */
+    getPayload: () => Record<string, any>;
+    /** Checks the compatibility again, after a change the form does not see. */
+    evaluate: () => void;
+    schedule: {
+      /** Mount it in one place only, for it keeps its state there. */
+      render: (
+        props?: Pick<ScheduledScalingFormProps, 'texts' | 'hideBaselineSummary'>
+      ) => ReactNode;
+      setEnabled: (enabled: boolean) => boolean;
+    };
+    pd: {
+      enabled: boolean;
+      available: boolean;
+      setEnabled: (enabled: boolean) => void;
+    };
+    /** The bordered card the form's sections are framed with. */
+    Section: React.ComponentType<any>;
+  };
 }
 
 const BasicForm: React.FC<BasicFormProps> = (props) => {
@@ -215,6 +240,65 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
     );
   };
 
+  const replicaField = (
+    <>
+      {/* Gone entirely under PD, not restated as a read-only summary: the
+          counts are per role now, and they are *edited* one section down. An
+          echo here answered the same question twice in two places, only one
+          of which responds to a click. */}
+      {!props.pdActive && (
+        <Form.Item<FormData>
+          name="replicas"
+          preserve
+          rules={[
+            {
+              required: true,
+              message: getRuleMessage('input', 'models.form.replicas')
+            }
+          ]}
+        >
+          <CInput.Number
+            style={{ width: '100%' }}
+            // The Replicas field keeps its label/description unchanged even
+            // when scheduled scaling is on. While scheduling is on this value
+            // doubles as the baseline (idle) replica count — that's explained
+            // by a note in the Scheduled Scaling section rather than by
+            // relabeling this field.
+            label={intl.formatMessage({ id: 'models.form.replicas' })}
+            required
+            description={intl.formatMessage(
+              { id: 'models.form.replicas.tips' },
+              { api: `${window.location.origin}/${OPENAI_COMPATIBLE}` }
+            )}
+            min={0}
+          ></CInput.Number>
+        </Form.Item>
+      )}
+      {/* Still registered while PD is on, so the payload carries the 0/1
+          switch the backend expects. Hidden rather than absent: the effects
+          pin it to 1 and nothing on screen should invite editing it. */}
+      {props.pdActive && (
+        <Form.Item<FormData> name="replicas" hidden noStyle preserve>
+          <input />
+        </Form.Item>
+      )}
+    </>
+  );
+
+  const descriptionField = (
+    <Form.Item<FormData> name="description">
+      <CInput.TextArea
+        scaleSize={true}
+        label={intl.formatMessage({
+          id: 'common.table.description'
+        })}
+      ></CInput.TextArea>
+    </Form.Item>
+  );
+  // A plugin's replica section ends the form or leads on to the PD settings,
+  // which a field in between would cut off.
+  const descriptionFirst = hasPluginComponent('DeploymentReplicaSection');
+
   return (
     <>
       <Form.Item<FormData>
@@ -323,54 +407,17 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
           it reveals: the switch and everything it turns on are one topic, and
           splitting them put the control in one section and its entire
           consequence in another. */}
-      {/* Gone entirely under PD, not restated as a read-only summary: the
-          counts are per role now, and they are *edited* one section down. An
-          echo here answered the same question twice in two places, only one
-          of which responds to a click. */}
-      {!props.pdActive && (
-        <Form.Item<FormData>
-          name="replicas"
-          preserve
-          rules={[
-            {
-              required: true,
-              message: getRuleMessage('input', 'models.form.replicas')
-            }
-          ]}
-        >
-          <CInput.Number
-            style={{ width: '100%' }}
-            // The Replicas field keeps its label/description unchanged even
-            // when scheduled scaling is on. While scheduling is on this value
-            // doubles as the baseline (idle) replica count — that's explained
-            // by a note in the Scheduled Scaling section rather than by
-            // relabeling this field.
-            label={intl.formatMessage({ id: 'models.form.replicas' })}
-            required
-            description={intl.formatMessage(
-              { id: 'models.form.replicas.tips' },
-              { api: `${window.location.origin}/${OPENAI_COMPATIBLE}` }
-            )}
-            min={0}
-          ></CInput.Number>
-        </Form.Item>
-      )}
-      {/* Still registered while PD is on, so the payload carries the 0/1
-          switch the backend expects. Hidden rather than absent: the effects
-          pin it to 1 and nothing on screen should invite editing it. */}
-      {props.pdActive && (
-        <Form.Item<FormData> name="replicas" hidden noStyle preserve>
-          <input />
-        </Form.Item>
-      )}
-      <Form.Item<FormData> name="description">
-        <CInput.TextArea
-          scaleSize={true}
-          label={intl.formatMessage({
-            id: 'common.table.description'
-          })}
-        ></CInput.TextArea>
-      </Form.Item>
+      {descriptionFirst && descriptionField}
+      <PluginExtraFields
+        name="DeploymentReplicaSection"
+        context={{
+          ...props.replicaSectionContext,
+          action,
+          realAction
+        }}
+        fallback={replicaField}
+      />
+      {!descriptionFirst && descriptionField}
     </>
   );
 };

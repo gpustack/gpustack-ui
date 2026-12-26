@@ -1,3 +1,4 @@
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import { InputNumber, useAppUtils } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form, Input } from 'antd';
@@ -11,7 +12,7 @@ import ScheduleTypeForm from '../schedule-type';
 import SpeculativeDecode from '../speculative-decode';
 import { RoleVolumeMounts, RoleVolumeMountsMode } from '../volume-mounts-list';
 import LaunchCommandPreview from './launch-command-preview';
-import OverrideSection from './override-section';
+import OverrideSection, { RoleSection } from './override-section';
 import {
   flagLines,
   parameterDefaults,
@@ -61,7 +62,7 @@ const RoleForm: React.FC<RoleFormProps> = ({
   const form = Form.useFormInstance();
   const { getRuleMessage } = useAppUtils();
 
-  const { flatBackendOptions = [] } = useFormContext();
+  const { flatBackendOptions = [], action, realAction } = useFormContext();
   const roleDraft: RoleSpec | undefined = Form.useWatch(['roles', index], {
     form,
     preserve: true
@@ -196,24 +197,30 @@ const RoleForm: React.FC<RoleFormProps> = ({
           🔴 No `RoleSection` wrapper. It put the section's label above a field
           whose own floating label says the same word, so «副本数» rendered
           twice, one above the other. */}
-      <Form.Item
-        name={['roles', index, 'replicas']}
-        rules={[
-          {
-            required: true,
-            // Explicit, because antd's default builds the message from the
-            // field PATH — an empty role replica count read «请输入
-            // roles,0,replicas».
-            message: getRuleMessage('input', 'models.form.roles.replicas')
-          }
-        ]}
-      >
-        <InputNumber
-          min={1}
-          style={{ width: '100%' }}
-          label={intl.formatMessage({ id: 'models.form.roles.replicas' })}
-        ></InputNumber>
-      </Form.Item>
+      <PluginExtraFields
+        name="PDRoleReplicaField"
+        context={{ role, index, action, realAction, Section: RoleSection }}
+        fallback={
+          <Form.Item
+            name={['roles', index, 'replicas']}
+            rules={[
+              {
+                required: true,
+                // Explicit, because antd's default builds the message from the
+                // field PATH — an empty role replica count read «请输入
+                // roles,0,replicas».
+                message: getRuleMessage('input', 'models.form.roles.replicas')
+              }
+            ]}
+          >
+            <InputNumber
+              min={1}
+              style={{ width: '100%' }}
+              label={intl.formatMessage({ id: 'models.form.roles.replicas' })}
+            ></InputNumber>
+          </Form.Item>
+        }
+      />
 
       <RoleBackend index={index} useVersionedDefaults={v2} />
 

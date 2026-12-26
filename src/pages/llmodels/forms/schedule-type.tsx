@@ -1,3 +1,4 @@
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import { ProviderValueMap } from '@/pages/cluster-management/config';
 import {
   LabelInfo,
@@ -254,6 +255,62 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
     onSelectorChange(path('gpu_selector', 'label_selector'));
   };
 
+  const renderGPUPicker = (options: typeof gpuOptions) => (
+    <Form.Item
+      data-field={path('gpu_selector', 'gpu_ids').join('.')}
+      name={path('gpu_selector', 'gpu_ids')}
+      style={{
+        marginBottom: 16
+      }}
+      rules={[
+        {
+          required: true,
+          message: getRuleMessage('select', 'models.form.gpuselector')
+        }
+      ]}
+    >
+      <SealCascader
+        required
+        showSearch
+        expandTrigger="click"
+        multiple={
+          // Engine as context, not this section's field: a role
+          // that overrides only its GPUs has no `backend` of its
+          // own and runs the model's. Without a prefix both reads
+          // hit the same field.
+          (form.getFieldValue(path('backend')) ??
+            form.getFieldValue('backend')) !== backendOptionsMap.voxBox
+        }
+        classNames={{
+          popup: {
+            root: 'cascader-popup-wrapper gpu-selector'
+          }
+        }}
+        styles={{
+          popup: {
+            listItem: {
+              maxWidth: 'unset'
+            }
+          }
+        }}
+        maxTagCount={1}
+        label={intl.formatMessage({
+          id: 'models.form.gpuselector'
+        })}
+        options={options}
+        showCheckedStrategy="SHOW_CHILD"
+        value={form.getFieldValue(path('gpu_selector', 'gpu_ids'))}
+        optionNode={GPUCard}
+        displayRender={renderChosenGPU}
+        getPopupContainer={(triggerNode) => triggerNode.parentNode}
+        notFoundContent={intl.formatMessage({
+          id: 'models.form.gpus.notfound'
+        })}
+        onChange={handleGpuSelectorChange}
+      ></SealCascader>
+    </Form.Item>
+  );
+
   return (
     <>
       {/* The scroll-to-segment anchor is a document-wide `[data-field]`
@@ -338,63 +395,17 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
               <VGPUTypeForm namePrefix={namePrefix} />
             ) : (
               <>
-                <Form.Item
-                  data-field={path('gpu_selector', 'gpu_ids').join('.')}
-                  name={path('gpu_selector', 'gpu_ids')}
-                  style={{
-                    marginBottom: 16
+                {/* A plugin may mark options, e.g. GPUs that are taken. It
+                  exists only while whole cards are picked by hand. */}
+                <PluginExtraFields
+                  name="DeploymentGPUPicker"
+                  context={{
+                    options: gpuOptions,
+                    clusterId,
+                    render: renderGPUPicker
                   }}
-                  rules={[
-                    {
-                      required: true,
-                      message: getRuleMessage(
-                        'select',
-                        'models.form.gpuselector'
-                      )
-                    }
-                  ]}
-                >
-                  <SealCascader
-                    required
-                    showSearch
-                    expandTrigger="click"
-                    multiple={
-                      // Engine as context, not this section's field: a role
-                      // that overrides only its GPUs has no `backend` of its
-                      // own and runs the model's. Without a prefix both reads
-                      // hit the same field.
-                      (form.getFieldValue(path('backend')) ??
-                        form.getFieldValue('backend')) !==
-                      backendOptionsMap.voxBox
-                    }
-                    classNames={{
-                      popup: {
-                        root: 'cascader-popup-wrapper gpu-selector'
-                      }
-                    }}
-                    styles={{
-                      popup: {
-                        listItem: {
-                          maxWidth: 'unset'
-                        }
-                      }
-                    }}
-                    maxTagCount={1}
-                    label={intl.formatMessage({
-                      id: 'models.form.gpuselector'
-                    })}
-                    options={gpuOptions}
-                    showCheckedStrategy="SHOW_CHILD"
-                    value={form.getFieldValue(path('gpu_selector', 'gpu_ids'))}
-                    optionNode={GPUCard}
-                    displayRender={renderChosenGPU}
-                    getPopupContainer={(triggerNode) => triggerNode.parentNode}
-                    notFoundContent={intl.formatMessage({
-                      id: 'models.form.gpus.notfound'
-                    })}
-                    onChange={handleGpuSelectorChange}
-                  ></SealCascader>
-                </Form.Item>
+                  fallback={renderGPUPicker(gpuOptions)}
+                />
                 <Form.Item name={gpuCountPath} style={{ marginBottom: 12 }}>
                   <SealSelect
                     label={intl.formatMessage({

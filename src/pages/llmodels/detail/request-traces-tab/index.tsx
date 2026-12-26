@@ -75,10 +75,13 @@ function sameFilters(a: TraceFilters, b: TraceFilters) {
 
 export default function RequestTracesTab({
   modelId,
-  tenant
+  tenant,
+  initialQuery
 }: {
   modelId: number;
   tenant: string;
+  /** The request or trace to look for first. */
+  initialQuery?: string;
 }) {
   const intl = useIntl();
   const { model, instances } = useDetail();
@@ -87,9 +90,12 @@ export default function RequestTracesTab({
   const [filtersForm] = Form.useForm<FilterFields>();
   const scopeKey = JSON.stringify([tenant, modelId]);
   const prevScopeKey = useRef(scopeKey);
-  const activeFilters = useRef(defaultFilters);
+  const [initialFilters, setInitialFilters] = useState<TraceFilters>(() =>
+    initialQuery ? { ...defaultFilters, q: initialQuery } : defaultFilters
+  );
+  const activeFilters = useRef(initialFilters);
   const [selected, setSelected] = useState<TraceRecord | null>(null);
-  const trace = useTraceData(modelId, tenant);
+  const trace = useTraceData(modelId, tenant, initialFilters);
   const capabilities = trace.capabilities.data;
   const tracingEnabled = !!capabilities?.tracing_enabled;
   const listAvailable =
@@ -119,6 +125,16 @@ export default function RequestTracesTab({
     (id == null ? '—' : `#${id}`);
   const rows = trace.rows.data?.items ?? [];
 
+  // The initial values may hold the query of a link, so a reset of the form
+  // would bring it back.
+  const clearFilters = () =>
+    filtersForm.setFieldsValue({
+      q: undefined,
+      http_status: undefined,
+      instance_id: undefined,
+      min_duration_ms: undefined,
+      range: defaultFilters.range
+    });
   const closeDetails = () => {
     setSelected(null);
     trace.closeDetail();
@@ -134,9 +150,10 @@ export default function RequestTracesTab({
     if (prevScopeKey.current !== scopeKey) {
       prevScopeKey.current = scopeKey;
       debouncedApply.cancel();
+      setInitialFilters(defaultFilters);
       activeFilters.current = defaultFilters;
       setSelected(null);
-      if (showListSurfaceRef.current) filtersForm.resetFields();
+      if (showListSurfaceRef.current) clearFilters();
     }
     return () => {
       debouncedApply.cancel();
@@ -348,7 +365,7 @@ export default function RequestTracesTab({
           <ToolbarConfigProvider>
             <Form
               form={filtersForm}
-              initialValues={{ range: defaultFilters.range }}
+              initialValues={{ range: initialFilters.range, q: initialFilters.q }}
               layout="horizontal"
               className={styles.filterForm}
               onFinish={(values) => handleFiltersChange({}, values)}
@@ -424,7 +441,7 @@ export default function RequestTracesTab({
                   <Button
                     type="default"
                     onClick={() => {
-                      filtersForm.resetFields();
+                      clearFilters();
                       apply(defaultFilters);
                     }}
                   >

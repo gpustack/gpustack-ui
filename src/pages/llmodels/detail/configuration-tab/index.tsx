@@ -1,3 +1,4 @@
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import {
   CardWrapper,
   CopyButton,
@@ -432,13 +433,19 @@ const ConfigurationTab = ({
                 key: 'gpuAllocation',
                 label: intl.formatMessage({ id: 'models.form.gpuallocation' }),
                 children: (
-                  <GPUAllocationValue
-                    gpuSelector={data.gpu_selector}
-                    gpuTypeSelector={data.gpu_type_selector}
-                    gpuTypeDisplayNames={
-                      deploymentMetadata?.gpuTypeDisplayNames
+                  <PluginExtraFields
+                    name="DeploymentGPUAllocation"
+                    context={{ record: data }}
+                    fallback={
+                      <GPUAllocationValue
+                        gpuSelector={data.gpu_selector}
+                        gpuTypeSelector={data.gpu_type_selector}
+                        gpuTypeDisplayNames={
+                          deploymentMetadata?.gpuTypeDisplayNames
+                        }
+                        align="flex-start"
+                      />
                     }
-                    align="flex-start"
                   />
                 )
               }
@@ -586,6 +593,10 @@ const ConfigurationTab = ({
             </CardWrapper>
           </Col>
         )}
+        <PluginExtraFields
+          name="DeploymentConfigurationSection"
+          context={{ record: data }}
+        />
         {groups.map((group) => {
           const isVerticalGrid = Boolean(group.gridColumn);
           return (

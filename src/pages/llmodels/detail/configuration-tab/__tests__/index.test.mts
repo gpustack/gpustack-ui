@@ -14,6 +14,7 @@ after(() => dom.window.close());
 
 let modelData: any;
 let savedPlan: any = null;
+let plugin: any;
 
 const passthrough = ({ children }: any) =>
   createElement(Fragment, null, children);
@@ -93,6 +94,9 @@ mock.module('antd', {
   }
 });
 
+mock.module(new URL('../../../../../plugins/index.ts', import.meta.url).href, {
+  namedExports: { getGPUStackPlugin: () => plugin }
+});
 mock.module(new URL('../../config/context.ts', import.meta.url).href, {
   namedExports: { useDetail: () => ({ model: { data: modelData } }) }
 });
@@ -466,6 +470,52 @@ test('EnvBlock does not mask empty secret values and re-masks when a revealed se
     assert.ok(!rotatedText.includes('secret-v2'));
     assert.ok(rotatedText.includes('API_KEY=••••••••'));
   } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('a plugin can add a section and word the GPU allocation, which stays as it is without one', async () => {
+  modelData = {
+    id: 4,
+    name: 'slots',
+    source: 'huggingface',
+    huggingface_repo_id: 'Qwen/Qwen3-8B',
+    cluster_id: 1,
+    replicas: 1
+  };
+  const container = document.getElementById('root')!;
+  const root = createRoot(container);
+  const allocation = () =>
+    container.querySelector('[data-item="gpuAllocation"] dd')?.textContent;
+  const render = (components?: Record<string, any>) => {
+    plugin = components && { components };
+    return act(async () => root.render(createElement(ConfigurationTab)));
+  };
+  try {
+    await render();
+    const plain = container.innerHTML;
+    const automatic = allocation();
+    assert.ok(automatic);
+
+    // A plugin that knows neither place changes nothing.
+    await render({});
+    assert.equal(container.innerHTML, plain);
+
+    await render({
+      DeploymentConfigurationSection: ({ context }: any) =>
+        createElement('section', null, `section of ${context.record.name}`),
+      DeploymentGPUAllocation: ({ context, fallback }: any) =>
+        createElement(
+          Fragment,
+          null,
+          `allocation of ${context.record.name}, `,
+          fallback
+        )
+    });
+    assert.ok(container.textContent?.startsWith('section of slots'));
+    assert.equal(allocation(), `allocation of slots, ${automatic}`);
+  } finally {
+    plugin = undefined;
     await act(async () => root.unmount());
   }
 });

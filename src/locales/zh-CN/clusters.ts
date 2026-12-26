@@ -5,7 +5,7 @@ export default {
   'clusters.button.add': '添加集群',
   'clusters.button.addCredential': '添加凭证',
   'clusters.button.editCredential': '编辑云凭证',
-  'clusters.filterBy.cluster': '按集群过滤',
+  'clusters.filterBy.cluster': '按集群筛选',
   'clusters.add.cluster': '添加 {cluster} 集群',
   'clusters.edit.cluster': '编辑 {cluster}',
   'clusters.provider.custom': '自定义',

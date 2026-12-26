@@ -1,6 +1,7 @@
 import { PaginationKey } from '@/config/settings';
 import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import { queryRouteTargets } from '@/pages/model-routes/apis';
+import { opensWithoutReplicas } from '@/plugins/deployments';
 import {
   applyWatchChanges,
   createPaginatedWatchStream,
@@ -36,6 +37,7 @@ import TableList from './components/table-list';
 import { useDeploymentsContext } from './config/deploments-context';
 import { ListItem } from './config/types';
 import { shouldRefreshPDListStatus } from './utils/deployment-lifecycle';
+import { withStandIns } from './utils/rows-without-replicas';
 
 const MODEL_WATCH_EVENTS = ['UPDATE', 'DELETE', 'CREATE'] as const;
 
@@ -670,7 +672,10 @@ const Models = forwardRef((props, ref) => {
   }, []);
 
   const setDisableExpand = useMemoizedFn((record: any) => {
-    return !!record?.deleted_at || !record?.replicas;
+    return (
+      !!record?.deleted_at ||
+      (!record?.replicas && !opensWithoutReplicas(record))
+    );
   });
 
   useImperativeHandle(ref, () => ({
@@ -681,7 +686,11 @@ const Models = forwardRef((props, ref) => {
   return (
     <TableProvider
       value={{
-        allChildren: modelInstances,
+        allChildren: withStandIns(
+          modelInstances,
+          dataSource.dataList,
+          opensWithoutReplicas
+        ),
         setDisableExpand: setDisableExpand
       }}
     >

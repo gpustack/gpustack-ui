@@ -1,11 +1,17 @@
 import { modelsExpandKeysAtom, modelsSessionAtom } from '@/atoms/models';
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import { PageAction } from '@/config';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import { PageActionType } from '@/config/types';
 import useNoResourceResult from '@/pages/llmodels/hooks/use-no-resource-result';
 import useOpenPlayground from '@/pages/model-routes/hooks/use-open-playground';
 import useGranfanaLink from '@/pages/resources/hooks/use-grafana-link';
-import { getDeploymentsPlugin } from '@/plugins/deployments';
+import {
+  getDeploymentsPlugin,
+  hasPluginComponent,
+  opensWithoutReplicas,
+  withPluginActions
+} from '@/plugins/deployments';
 import { handleBatchRequest } from '@/utils';
 import { DownOutlined } from '@ant-design/icons';
 import {
@@ -33,7 +39,6 @@ import React, {
 } from 'react';
 import {
   MODELS_API,
-  createModel,
   deleteModel,
   deleteModelInstance,
   queryModelDetail,
@@ -62,6 +67,7 @@ import { fetchCatalog } from '../hooks/use-query-pd-modes';
 import { useBenchmarkTargetInstance } from '../hooks/use-run-benchmark';
 import useViewInstanceLogs from '../hooks/use-view-instance-logs';
 import LeftFilters from '../instance-view/left-filters';
+import { createDeployment } from '../services/create-deployment';
 import {
   getDeploymentFormReplicas,
   getStopLabel
@@ -73,6 +79,7 @@ import {
 import { instanceDeleteMessages } from '../utils/instance-recreation';
 import { getReplicasUpdate } from '../utils/manual-scaling';
 import { selectPrimaryActiveRouteTarget } from '../utils/model-routes';
+import { instancesOrStandIn, isStandIn } from '../utils/rows-without-replicas';
 import DeployModal from './deployment/deploy-modal';
 import ImportYamlModal from './deployment/import-yaml-modal';
 import useModelRevisions from './deployment/revisions/hooks/use-model-revisions';
@@ -170,6 +177,7 @@ const Models: React.FC<ModelsProps> = ({
   onTableSort,
   onStatusChange,
   onDeleteInstanceFromCache,
+  onFilterChange,
   sortOrder,
   deleteIds,
   dataSource,
@@ -232,6 +240,11 @@ const Models: React.FC<ModelsProps> = ({
   const { exportDeployments } = useExportDeployments();
   const modalRef = useRef<any>(null);
   const editingRowIdRef = useRef<number | null>(null);
+  // The selection holds the rows as they were when they were selected.
+  const dataSourceById = useMemo(
+    () => new Map(dataSource.map((row) => [row.id, row])),
+    [dataSource]
+  );
   const deletingIds = useMemo(
     () =>
       new Set(
@@ -404,9 +417,7 @@ const Models: React.FC<ModelsProps> = ({
     const currentData = openEditModalStatus.currentData;
     try {
       if (currentData.realAction === PageAction.COPY) {
-        const modelData = await createModel({
-          data
-        });
+        const modelData = await createDeployment(data);
 
         if (data.replicas > 0) {
           updateExpandedRowKeys([modelData.id, ...expandedRowKeys]);
@@ -457,7 +468,9 @@ const Models: React.FC<ModelsProps> = ({
         handleSearch();
       }, 150);
       restoreScrollHeight();
-    } catch (error) {}
+    } catch (error) {
+      // Told already: above, by the plugin that saves, or by the request handler.
+    }
   };
 
   // Replaces what the open form holds by the deployment as it is now.
@@ -506,9 +519,7 @@ const Models: React.FC<ModelsProps> = ({
 
   const handleCreateModel = async (data: FormData) => {
     try {
-      const modelData = await createModel({
-        data
-      });
+      const modelData = await createDeployment(data);
       setOpenDeployModal({
         ...openDeployModal,
         show: false
@@ -635,7 +646,7 @@ const Models: React.FC<ModelsProps> = ({
       const data = await queryModelInstancesList(params, {
         token: options?.token
       });
-      return data.items || [];
+      return instancesOrStandIn(row, data.items || [], opensWithoutReplicas);
     } catch (error) {
       return [];
     }
@@ -679,7 +690,24 @@ const Models: React.FC<ModelsProps> = ({
 
   const handleSelect = useMemoizedFn(async (val: any, row: ListItem) => {
     if (row.deleted_at) return;
+    const pluginAction = getDeploymentsPlugin().rowActions?.find(
+      ({ key }) => key === val
+    );
     try {
+      if (pluginAction) {
+        pluginAction.onClick(row, {
+          edit: () => handleSelect('edit', row),
+          openDetail: (tab, section) =>
+            navigate(
+              `/models/deployments/detail?${new URLSearchParams({
+                id: String(row.id),
+                tab,
+                ...(section && { section })
+              })}`
+            )
+        });
+        return;
+      }
       if (val === 'history') {
         saveScrollHeight();
         revisionHistory.open(row);
@@ -743,8 +771,9 @@ const Models: React.FC<ModelsProps> = ({
         exportDeployments([row.id]);
       }
     } catch (error: any) {
-      // HTTP errors are reported globally; transport failures on edit need local feedback.
-      if (val === 'edit' && !error?.response?.status) {
+      // HTTP errors are reported globally; transport failures on edit and what
+      // goes wrong in a plugin need local feedback.
+      if ((val === 'edit' || pluginAction) && !error?.response?.status) {
         message.error(
           getEditErrorMessage(error) ||
             intl.formatMessage({ id: 'common.message.fail' })
@@ -768,7 +797,7 @@ const Models: React.FC<ModelsProps> = ({
     (list: any, options: { parent?: any; [key: string]: any }) => {
       return (
         <Instances
-          list={list}
+          list={list.filter((item: any) => !isStandIn(item))}
           currentExpanded={options.currentExpanded}
           modelData={options.parent}
           handleChildSelect={handleChildSelect}
@@ -854,6 +883,18 @@ const Models: React.FC<ModelsProps> = ({
   };
 
   const handleActionSelect = (val: any) => {
+    const pluginAction = getDeploymentsPlugin().batchActions?.find(
+      ({ key }) => key === val
+    );
+    if (pluginAction) {
+      pluginAction.onClick(
+        rowSelection.selectedRows
+          .filter((row: ListItem) => !deletingIds.has(row.id))
+          .map((row: ListItem) => dataSourceById.get(row.id) ?? row),
+        { refresh: () => onStart?.() }
+      );
+      return;
+    }
     if (val === 'delete') {
       handleDeleteBatch();
     }
@@ -874,17 +915,15 @@ const Models: React.FC<ModelsProps> = ({
   };
 
   const batchButtons = useMemo(() => {
-    // The selection holds the rows as they were when they were selected.
-    const rows = new Map(dataSource.map((row) => [row.id, row]));
     const label = getStopLabel(
       rowSelection.selectedRows
         .filter((row: ListItem) => !deletingIds.has(row.id))
-        .map((row: ListItem) => rows.get(row.id) ?? row)
+        .map((row: ListItem) => dataSourceById.get(row.id) ?? row)
     );
     return ButtonList.map((item) =>
       item.key === 'stop' ? { ...item, label } : item
     );
-  }, [dataSource, deletingIds, rowSelection.selectedRows]);
+  }, [dataSourceById, deletingIds, rowSelection.selectedRows]);
 
   const hasPDModels = useMemo(
     () => dataSource.some((item) => isPDModel(item)),
@@ -939,6 +978,8 @@ const Models: React.FC<ModelsProps> = ({
       onClick: () => handleClickDropdown({ key: 'catalog' })
     }
   });
+  // One more filter than the row has room for, so that they may wrap.
+  const hasToolbarExtra = hasPluginComponent('DeploymentsToolbarExtra');
   const resourcesFailed =
     deploymentResourcesStatus === 'failed' ||
     deploymentResourcesStatus === 'forbidden';
@@ -973,6 +1014,11 @@ const Models: React.FC<ModelsProps> = ({
         <PageTools
           marginTop={0}
           marginBottom={16}
+          styles={
+            hasToolbarExtra
+              ? { left: { flex: '1 1 0', minWidth: 240 } }
+              : undefined
+          }
           left={
             <LeftFilters
               showCategory
@@ -983,6 +1029,14 @@ const Models: React.FC<ModelsProps> = ({
               handleStatusChange={onStatusChange}
               handleSearch={handleSearch}
               clusterList={clusterList}
+              extra={
+                hasToolbarExtra ? (
+                  <PluginExtraFields
+                    name="DeploymentsToolbarExtra"
+                    context={{ onFilterChange }}
+                  />
+                ) : undefined
+              }
             ></LeftFilters>
           }
           right={
@@ -1004,7 +1058,10 @@ const Models: React.FC<ModelsProps> = ({
                 </Button>
               </DropdownActions>
               <DropdownButtons
-                items={batchButtons}
+                items={withPluginActions(
+                  batchButtons,
+                  getDeploymentsPlugin().batchActions ?? []
+                )}
                 extra={
                   rowSelection.selectedRowKeys.length > 0 && (
                     <span>({rowSelection.selectedRowKeys.length})</span>
@@ -1126,6 +1183,10 @@ const Models: React.FC<ModelsProps> = ({
       ></ViewLogsModal>
       <DeleteModal ref={modalRef}></DeleteModal>
       {saveAsRecipe.drawer}
+      <PluginExtraFields
+        name="DeploymentsPageGlobal"
+        context={{ refresh: onStart }}
+      />
     </div>
   );
 };

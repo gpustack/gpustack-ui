@@ -4,7 +4,6 @@ import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import useTableFetch from '@/hooks/use-table-fetch';
 import PageBox from '@/pages/_components/page-box';
 import WorkerSelect from '@/pages/_components/worker-select';
-import { createModel } from '@/pages/llmodels/apis';
 import DeployModal from '@/pages/llmodels/components/deployment/deploy-modal';
 import DownloadModal from '@/pages/llmodels/components/download';
 import { modelSourceMap } from '@/pages/llmodels/config';
@@ -20,6 +19,7 @@ import {
   type WorkerOption
 } from '@/pages/llmodels/hooks/use-form-initial-values';
 import useRecognizeAudio from '@/pages/llmodels/hooks/use-recognize-audio';
+import { createDeployment } from '@/pages/llmodels/services/create-deployment';
 import { SearchOutlined, SyncOutlined } from '@ant-design/icons';
 import {
   DeleteModal,
@@ -352,9 +352,7 @@ const ModelFiles = () => {
 
   const handleCreateModel = async (data: any) => {
     try {
-      const modelData = await createModel({
-        data
-      });
+      const modelData = await createDeployment(data);
       setOpenDeployModal({
         ...openDeployModal,
         show: false

@@ -63,7 +63,7 @@ mock.module(
 mock.module(
   new URL('../../../../components/plugin-extra-fields.tsx', import.meta.url)
     .href,
-  { defaultExport: empty }
+  { defaultExport: ({ fallback }: any) => fallback ?? null }
 );
 for (const file of [
   'backend',

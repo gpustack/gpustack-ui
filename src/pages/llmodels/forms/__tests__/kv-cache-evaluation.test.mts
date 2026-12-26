@@ -1135,6 +1135,52 @@ test('an earlier result cannot replace the status of a later evaluation', async 
   }
 });
 
+// A plugin keeps settings of its own in the form, and some replace those of
+// the host, e.g. the GPUs that a resource pool gives out.
+test('a plugin decides what the evaluation looks at', async () => {
+  const { GPUStackPluginManager } = await import('../../../../plugins/manager');
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: {
+      form: {
+        fields: ['plugin_settings'],
+        toEvaluation: ({ plugin_settings, ...values }: any) => ({
+          ...values,
+          gpu_selector: null
+        })
+      }
+    }
+  });
+  const root = createRoot(find('#root'));
+  const check = createRef<CompatibilityCheck>();
+  const change = (window: number) =>
+    act(async () => {
+      await check.current!.handleOnValuesChange({
+        changedValues: {},
+        allValues: {
+          cluster_id: 1,
+          source,
+          local_path: '/models/test',
+          replicas: 1,
+          gpu_selector: { gpu_ids: ['w1:0'] },
+          plugin_settings: { window }
+        },
+        source
+      });
+    });
+  const before = requests().length;
+  try {
+    await act(async () => root.render(h(EvaluationStatus, { ref: check })));
+    await change(30);
+    const spec = requests().at(-1)!.arguments[1].data.model_specs[0];
+    assert.equal(spec.gpu_selector, null);
+    assert.equal('plugin_settings' in spec, false);
+    assert.equal(requests().length, before + 1);
+  } finally {
+    GPUStackPluginManager.register('enterprise', {});
+    await act(async () => root.unmount());
+  }
+});
+
 test('the evaluation env flag leaves zero replicas unevaluated', async () => {
   const root = createRoot(find('#root'));
   const check = createRef<CompatibilityCheck>();

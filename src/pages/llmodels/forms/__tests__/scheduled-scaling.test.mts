@@ -490,6 +490,76 @@ for (const cron of ['0 9 * * * 30', '0 9 * * L5', '@daily']) {
   });
 }
 
+test('replicas set from outside show in the editor of the rule, and the baseline can be left out', async () => {
+  const container = dom.window.document.createElement('div');
+  const root = createRoot(container);
+  let form!: ReturnType<typeof Form.useForm>[0];
+  const rules = [1, 2].map((replicas) => ({
+    start_cron: `0 ${replicas} * * *`,
+    duration_seconds: 3600,
+    replicas,
+    name: ''
+  }));
+  const initialValues = {
+    replicas: 0,
+    scaling_schedule: { enabled: true, baseline_replicas: 0, rules }
+  };
+  const Harness = ({ hideBaselineSummary }: any) => {
+    [form] = Form.useForm();
+    return createElement(
+      FormContext.Provider,
+      { value: { initialValues, realAction: 'edit' } as any },
+      createElement(
+        Form,
+        { form, preserve: false, initialValues },
+        createElement(ScheduledScalingForm, { hideBaselineSummary })
+      )
+    );
+  };
+  const shown = () =>
+    [
+      ...container.querySelectorAll(
+        '[data-field="models.form.scaling.windowReplicas"]'
+      )
+    ].map((field) => field.textContent);
+  const baseline = () =>
+    container.querySelector<HTMLElement>('.baseline-summary')!.style.display;
+
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.deepEqual(shown(), ['1', '2']);
+    assert.equal(baseline(), '');
+    await act(async () =>
+      form.setFieldValue(
+        ['scaling_schedule', 'rules'],
+        [{ ...rules[0], replicas: 5 }, rules[1]]
+      )
+    );
+    assert.deepEqual(shown(), ['5', '2']);
+
+    // The second rule takes the place of the first, with its own number.
+    await act(async () =>
+      container
+        .querySelector<HTMLElement>(
+          '[aria-label="models.form.scaling.removeRule"]'
+        )!
+        .click()
+    );
+    assert.deepEqual(shown(), ['2']);
+    assert.equal(
+      form.getFieldValue(['scaling_schedule', 'rules', 0, 'replicas']),
+      2
+    );
+
+    await act(async () =>
+      root.render(createElement(Harness, { hideBaselineSummary: true }))
+    );
+    assert.equal(baseline(), 'none');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 test('conflict detection normalizes equivalent 5-field expressions without rewriting rules', async () => {
   const original = savedSchedule('0 9 * * *');
   original.rules.push({

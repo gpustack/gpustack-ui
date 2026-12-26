@@ -105,6 +105,7 @@ const GPUCard: React.FC<{
               label={intl.formatMessage({ id: 'resources.table.allocated' })}
               value={convertFileSize(data?.memory?.allocated || 0)}
             />
+            {data?.note}
           </Flex>
         )
       }

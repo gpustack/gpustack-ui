@@ -116,12 +116,17 @@ const summarizeField = (field: string, value: any): string => {
 };
 
 interface RoleSectionProps {
-  /** Message id for the section's title. */
-  label: string;
+  /** The section's title; a node when it carries more than words. */
+  label: React.ReactNode;
   /** The title row's right-hand control (an override switch, usually). */
   extra?: React.ReactNode;
   description?: React.ReactNode;
   collapsible?: boolean;
+  /** Makes a collapsible card controlled; it starts expanded otherwise. */
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  /** For a container that spaces its cards itself. */
+  style?: React.CSSProperties;
   children?: React.ReactNode;
 }
 
@@ -136,29 +141,39 @@ export const RoleSection: React.FC<RoleSectionProps> = ({
   extra,
   description,
   collapsible = false,
+  expanded: controlledExpanded,
+  onExpandedChange,
+  style,
   children
 }) => {
   const { styles } = useStyles();
-  const [expanded, setExpanded] = React.useState(true);
+  const [ownExpanded, setOwnExpanded] = React.useState(true);
+  const expanded = controlledExpanded ?? ownExpanded;
   const contentId = React.useId();
+  const labelId = React.useId();
   return (
-    <div className={styles.sectionCard}>
+    <div className={styles.sectionCard} style={style}>
       <Flex
         className="section-title"
         data-collapsed={(collapsible && !expanded) || undefined}
         align="center"
         justify="space-between"
       >
-        <LabelInfo label={label} description={description}></LabelInfo>
+        <div id={labelId}>
+          <LabelInfo label={label} description={description}></LabelInfo>
+        </div>
         {collapsible ? (
           <Button
             type="text"
             size="small"
-            aria-label={label}
+            aria-labelledby={labelId}
             aria-expanded={expanded}
             aria-controls={contentId}
             icon={expanded ? <UpOutlined /> : <DownOutlined />}
-            onClick={() => setExpanded((value) => !value)}
+            onClick={() => {
+              setOwnExpanded(!expanded);
+              onExpandedChange?.(!expanded);
+            }}
           />
         ) : (
           extra

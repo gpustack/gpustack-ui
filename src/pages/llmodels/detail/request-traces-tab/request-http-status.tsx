@@ -23,23 +23,30 @@ export default function RequestHttpStatus({
   const flags = new Set(responseFlags?.split(',').map((flag) => flag.trim()));
   const notes: string[] = [];
   if (flags.has('DC')) {
-    notes.push(t(hasCode ? 'disconnected' : 'disconnectedBeforeHeaders'));
+    notes.push(
+      hasCode ? `${t('httpStatus')}: ${code}` : t('disconnectedBeforeHeaders')
+    );
   }
   if (flags.has('UT')) notes.push(t('upstreamTimeout'));
   if (!hasCode && !notes.length) return '—';
 
+  const statusText = () => {
+    if (flags.has('DC')) return t('disconnected');
+    return hasCode ? String(code) : '—';
+  };
   const status = (
     <StatusDot
       statusValue={{
         status: httpTone(code, flags),
-        text: hasCode ? String(code) : '—'
+        text: statusText()
       }}
       styles={
         notes.length > 0
           ? {
               text: {
                 borderBlockEnd: '1px dashed var(--http-status-underline)',
-                paddingBlockEnd: 2
+                paddingBlockEnd: 2,
+                whiteSpace: 'normal'
               }
             }
           : undefined

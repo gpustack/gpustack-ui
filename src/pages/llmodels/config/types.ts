@@ -205,6 +205,14 @@ export interface RoleFormItem extends RoleSpec {
   savedMtpDraftModel?: string;
   // Router only: "managed by the system" versus hand-written.
   managed?: boolean;
+  // The stored role had no `env_mode` (written before roles had one), so the
+  // form's mode was derived from `env`. Lets an untouched role go back without
+  // one instead of gaining a mode nobody chose.
+  legacyEnvMode?: boolean;
+  // The parameters as stored, which the form shows as one line per flag, and
+  // the place among the stored roles. Both let an untouched role go back as is.
+  savedBackendParameters?: string[];
+  savedOrder?: number;
 }
 
 export type PDTopology = 'pd' | 'epd';

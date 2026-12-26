@@ -619,10 +619,17 @@ export default {
   'models.form.check.claims.role.total':
     '{role} × {replicas}：合计约 {vram} 显存',
   'models.form.check.claims.role.ram': '{role} × {replicas}：合计约 {ram} 内存',
+  'models.form.update.unchanged': '没有改动，未保存。',
   'models.form.update.conflict.title': '这个部署刚被别人修改过',
   'models.form.update.conflict.tips':
     '为避免覆盖对方的修改，这次没有保存。你填写的内容还在；加载最新配置会清除它们。',
   'models.form.update.conflict.reload': '加载最新配置',
+  'models.form.pd.planRestart.title': '这个部署还没有执行计划',
+  'models.form.pd.planRestart.desc':
+    '它创建时没有带执行计划。保存改动会给它加上计划，正在运行的实例要重启后才会用上改动；在此之前，自动扩缩和自动恢复会暂停。',
+  'models.form.pd.planRestart.checkbox': '保存后重启部署',
+  'models.form.pd.planRestart.failed':
+    '已保存，但重启没有开始。请手动重启部署让改动生效。',
   'models.form.update.tips': '更改仅在删除并重新创建实例后生效。',
   'models.table.download.progress': '进度',
   'models.table.button.apiAccessInfo': 'API 接入信息',

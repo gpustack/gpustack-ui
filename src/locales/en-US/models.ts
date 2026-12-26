@@ -643,11 +643,19 @@ export default {
     '{role} × {replicas}: approximately {vram} VRAM in total',
   'models.form.check.claims.role.ram':
     '{role} × {replicas}: approximately {ram} RAM in total',
+  'models.form.update.unchanged': 'Nothing changed, so nothing was saved.',
   'models.form.update.conflict.title':
     'Someone has just changed this deployment',
   'models.form.update.conflict.tips':
     'Nothing was saved, so that their change is not lost. What you entered is still here. Loading the latest settings discards it.',
   'models.form.update.conflict.reload': 'Load latest settings',
+  'models.form.pd.planRestart.title':
+    'This deployment runs without an execution plan',
+  'models.form.pd.planRestart.desc':
+    'It was created without a plan. Saving a change gives it one, and the running instances only pick up the change after a restart. Until then, autoscaling and automatic recovery are paused.',
+  'models.form.pd.planRestart.checkbox': 'Restart the deployment after saving',
+  'models.form.pd.planRestart.failed':
+    'Saved, but the restart did not start. Restart the deployment to apply the change.',
   'models.form.update.tips':
     'Changes will only apply after you delete and recreate the instance.',
   'models.table.download.progress': 'Progress',

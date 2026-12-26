@@ -38,6 +38,7 @@ import {
   deleteModelInstance,
   queryModelDetail,
   queryModelInstancesList,
+  restartModel,
   updateModel,
   updateModelLifecycle
 } from '../apis';
@@ -380,7 +381,23 @@ const Models: React.FC<ModelsProps> = ({
     removeExpandedRowKey([row.id]);
   };
 
-  const handleModalOk = async (data: FormData) => {
+  // The save went through; a restart that fails leaves the saved change
+  // waiting for the next one, which is what the warning says.
+  const restartAfterSave = async (id: number) => {
+    try {
+      await restartModel(id);
+    } catch (error: any) {
+      message.warning(
+        error?.response?.data?.message ||
+          intl.formatMessage({ id: 'models.form.pd.planRestart.failed' })
+      );
+    }
+  };
+
+  const handleModalOk = async (
+    data: FormData,
+    options?: { restart?: boolean }
+  ) => {
     const currentData = openEditModalStatus.currentData;
     try {
       if (currentData.realAction === PageAction.COPY) {
@@ -421,6 +438,9 @@ const Models: React.FC<ModelsProps> = ({
             }
             throw error;
           }
+        }
+        if (options?.restart) {
+          await restartAfterSave(currentData.row.id);
         }
 
         if (data.replicas > currentData.row.replicas) {

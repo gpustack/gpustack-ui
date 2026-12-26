@@ -74,7 +74,8 @@ import {
 } from '../utils/pd-role-backends';
 import {
   pdDraftFingerprint,
-  requiresPDBinding
+  requiresPDBinding,
+  writesNothingNew
 } from '../utils/pd-write-intent';
 import {
   defaultRequestPriorityMode,
@@ -165,6 +166,10 @@ interface DataFormProps {
   ) => void;
   onSourceChange?: (value: string) => void;
   onOk: (values: FormData) => void;
+  /** The stored deployment an edit was opened on, in its wire shape. */
+  savedDeployment?: Record<string, any>;
+  /** Save was pressed on a PD edit that changes nothing stored. */
+  onUnchanged?: () => void;
   onBackendChange?: (value: string) => void;
   onRecipeApply?: () => void;
   getBackendSwitchBaseline?: () => BackendSwitchBaseline;
@@ -736,6 +741,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     (!realAction || realAction === PageAction.EDIT) &&
     initialPDEnabled;
   const savedRoles = editingPD ? initialValues?.roles : undefined;
+  // A PD deployment written through the API may keep its engine parameters at
+  // the deployment level, where every role without its own inherits them. An
+  // edit keeps them there: an untouched role, seeded with a copy of them, goes
+  // back inheriting rather than holding the copy.
+  const inheritedParameters: string[] =
+    (editingPD && initialValues?.backend_parameters) || [];
 
   // PD hides the model controls. Recover inherited defaults without sending
   // the unmounted algorithm selector's empty string to the API.
@@ -838,7 +849,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         {
           ...data,
           speculative_config: allValues.speculative_config,
-          backend_parameters: [],
+          backend_parameters: inheritedParameters,
           worker_selector: {},
           disaggregation: allValues.disaggregation
         },
@@ -855,7 +866,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
       // Unmounted fields are absent from onFinish. Explicit empty values
       // clear stored top-level settings; omitting them preserves them on PUT.
       allValues.lora_list = [];
-      allValues.backend_parameters = [];
+      allValues.backend_parameters = inheritedParameters;
       allValues.worker_selector = {};
     } else {
       allValues.roles = null;
@@ -908,7 +919,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
         : initialValues.roles,
       {
         ...merged,
-        backend_parameters: [],
+        backend_parameters: inheritedParameters,
         worker_selector: {},
         disaggregation: initialValues.disaggregation
       },
@@ -916,7 +927,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     );
     return asPDDraft({
       ...merged,
-      backend_parameters: [],
+      backend_parameters: inheritedParameters,
       worker_selector: {},
       roles
     } as FormData);
@@ -926,7 +937,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     initialPDEnabled,
     props.source,
     props.modelId,
-    savedRoles
+    savedRoles,
+    inheritedParameters
   ]);
   const buildPDDraft = () => asPDDraft(buildPayload(form.getFieldsValue()));
   const handleOk = async (formdata: FormData) => {
@@ -935,6 +947,17 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const payload = pdEffects.enabled
       ? buildPDDraft().deployment
       : buildPayload(formdata);
+    // Saving what was opened would still write a revision, and the plan the
+    // save attaches makes a deployment that ran without one stale.
+    if (
+      props.onUnchanged &&
+      editingPD &&
+      props.savedDeployment &&
+      writesNothingNew(payload, props.savedDeployment)
+    ) {
+      props.onUnchanged();
+      return;
+    }
     const fingerprint = pdDraftFingerprint(asPDDraft(payload));
     const review = payload.disaggregation ? pdPlanReviewRef.current : null;
     const bindingRequired =

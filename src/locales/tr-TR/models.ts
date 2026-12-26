@@ -649,11 +649,20 @@ export default {
     '{role} × {replicas}: toplamda yaklaşık {vram} VRAM',
   'models.form.check.claims.role.ram':
     '{role} × {replicas}: toplamda yaklaşık {ram} RAM',
+  'models.form.update.unchanged': 'Değişiklik yok, hiçbir şey kaydedilmedi.',
   'models.form.update.conflict.title':
     'Bu dağıtım az önce başka biri tarafından değiştirildi',
   'models.form.update.conflict.tips':
     'Diğer değişikliğin kaybolmaması için kayıt yapılmadı. Girdikleriniz duruyor. En son ayarları yüklemek bunları siler.',
   'models.form.update.conflict.reload': 'En son ayarları yükle',
+  'models.form.pd.planRestart.title':
+    'Bu dağıtım bir yürütme planı olmadan çalışıyor',
+  'models.form.pd.planRestart.desc':
+    'Plan olmadan oluşturuldu. Bir değişikliği kaydetmek ona bir plan ekler ve çalışan örnekler değişikliği yalnızca yeniden başlatmadan sonra alır. O zamana kadar otomatik ölçekleme ve otomatik kurtarma duraklatılır.',
+  'models.form.pd.planRestart.checkbox':
+    'Kaydettikten sonra dağıtımı yeniden başlat',
+  'models.form.pd.planRestart.failed':
+    'Kaydedildi, ancak yeniden başlatma başlamadı. Değişikliği uygulamak için dağıtımı yeniden başlatın.',
   'models.form.update.tips':
     'Değişiklikler yalnızca örneği silip yeniden oluşturduğunuzda geçerli olur.',
   'models.table.download.progress': 'İlerleme',

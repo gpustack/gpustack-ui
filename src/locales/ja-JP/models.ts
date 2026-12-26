@@ -651,11 +651,18 @@ export default {
     '{role} × {replicas}：合計で約{vram}のVRAM',
   'models.form.check.claims.role.ram':
     '{role} × {replicas}：合計で約{ram}のメモリ',
+  'models.form.update.unchanged': '変更がないため、保存しませんでした。',
   'models.form.update.conflict.title':
     'このデプロイは他のユーザーによって変更されました',
   'models.form.update.conflict.tips':
     '相手の変更を上書きしないよう、保存していません。入力内容は残っています。最新の設定を読み込むと入力内容は破棄されます。',
   'models.form.update.conflict.reload': '最新の設定を読み込む',
+  'models.form.pd.planRestart.title': 'このデプロイには実行プランがありません',
+  'models.form.pd.planRestart.desc':
+    'プランなしで作成されています。変更を保存するとプランが付与され、実行中のインスタンスは再起動後に変更が反映されます。それまでオートスケーリングと自動復旧は一時停止します。',
+  'models.form.pd.planRestart.checkbox': '保存後にデプロイを再起動する',
+  'models.form.pd.planRestart.failed':
+    '保存しましたが、再起動を開始できませんでした。変更を反映するにはデプロイを再起動してください。',
   'models.form.update.tips':
     '変更はインスタンスを削除して再作成した後にのみ適用されます。',
   'models.table.download.progress': '進行状況',

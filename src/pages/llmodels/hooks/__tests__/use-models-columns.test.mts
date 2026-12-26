@@ -262,8 +262,8 @@ test('replicas column stays compact without PD models and widens when PD models 
   };
 
   const compact = captureReplicas(false);
-  assert.equal(compact.minWidth, 140);
-  assert.equal(compact.span, 2);
+  assert.equal(compact.minWidth, 186);
+  assert.equal(compact.span, 3);
 
   const pd = captureReplicas(true);
   assert.equal(pd.minWidth, 280);

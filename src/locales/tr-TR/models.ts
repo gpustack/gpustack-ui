@@ -649,6 +649,11 @@ export default {
     '{role} × {replicas}: toplamda yaklaşık {vram} VRAM',
   'models.form.check.claims.role.ram':
     '{role} × {replicas}: toplamda yaklaşık {ram} RAM',
+  'models.form.update.conflict.title':
+    'Bu dağıtım az önce başka biri tarafından değiştirildi',
+  'models.form.update.conflict.tips':
+    'Diğer değişikliğin kaybolmaması için kayıt yapılmadı. Girdikleriniz duruyor. En son ayarları yüklemek bunları siler.',
+  'models.form.update.conflict.reload': 'En son ayarları yükle',
   'models.form.update.tips':
     'Değişiklikler yalnızca örneği silip yeniden oluşturduğunuzda geçerli olur.',
   'models.table.download.progress': 'İlerleme',

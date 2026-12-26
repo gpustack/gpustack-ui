@@ -651,6 +651,11 @@ export default {
     '{role} × {replicas}：合計で約{vram}のVRAM',
   'models.form.check.claims.role.ram':
     '{role} × {replicas}：合計で約{ram}のメモリ',
+  'models.form.update.conflict.title':
+    'このデプロイは他のユーザーによって変更されました',
+  'models.form.update.conflict.tips':
+    '相手の変更を上書きしないよう、保存していません。入力内容は残っています。最新の設定を読み込むと入力内容は破棄されます。',
+  'models.form.update.conflict.reload': '最新の設定を読み込む',
   'models.form.update.tips':
     '変更はインスタンスを削除して再作成した後にのみ適用されます。',
   'models.table.download.progress': '進行状況',

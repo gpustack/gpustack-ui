@@ -653,6 +653,10 @@ export default {
     '{role} × {replicas}: примерно {vram} VRAM суммарно',
   'models.form.check.claims.role.ram':
     '{role} × {replicas}: примерно {ram} RAM суммарно',
+  'models.form.update.conflict.title': 'Это развёртывание только что изменили',
+  'models.form.update.conflict.tips':
+    'Чтобы не потерять чужие изменения, сохранение не выполнено. Введённые данные остались в форме. При загрузке последних настроек они будут удалены.',
+  'models.form.update.conflict.reload': 'Загрузить последние настройки',
   'models.form.update.tips':
     'Изменения вступят в силу только после удаления и повторного создания инстанса.',
   'models.table.download.progress': 'Прогресс',

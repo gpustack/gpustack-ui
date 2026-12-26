@@ -643,6 +643,11 @@ export default {
     '{role} × {replicas}: approximately {vram} VRAM in total',
   'models.form.check.claims.role.ram':
     '{role} × {replicas}: approximately {ram} RAM in total',
+  'models.form.update.conflict.title':
+    'Someone has just changed this deployment',
+  'models.form.update.conflict.tips':
+    'Nothing was saved, so that their change is not lost. What you entered is still here. Loading the latest settings discards it.',
+  'models.form.update.conflict.reload': 'Load latest settings',
   'models.form.update.tips':
     'Changes will only apply after you delete and recreate the instance.',
   'models.table.download.progress': 'Progress',

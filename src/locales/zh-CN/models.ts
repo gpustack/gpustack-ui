@@ -619,6 +619,10 @@ export default {
   'models.form.check.claims.role.total':
     '{role} × {replicas}：合计约 {vram} 显存',
   'models.form.check.claims.role.ram': '{role} × {replicas}：合计约 {ram} 内存',
+  'models.form.update.conflict.title': '这个部署刚被别人修改过',
+  'models.form.update.conflict.tips':
+    '为避免覆盖对方的修改，这次没有保存。你填写的内容还在；加载最新配置会清除它们。',
+  'models.form.update.conflict.reload': '加载最新配置',
   'models.form.update.tips': '更改仅在删除并重新创建实例后生效。',
   'models.table.download.progress': '进度',
   'models.table.button.apiAccessInfo': 'API 接入信息',

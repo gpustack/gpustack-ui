@@ -530,7 +530,9 @@ const SiderMenu: React.FC<SiderMenuProps> = (props) => {
           'group-header-selected': showGroupSelected
         })}
         aria-haspopup={collapsed ? 'menu' : undefined}
-        aria-expanded={collapsed ? openFlyoutKey === groupKey : !isGroupCollapsed}
+        aria-expanded={
+          collapsed ? openFlyoutKey === groupKey : !isGroupCollapsed
+        }
         onClick={(e) => handleToggleGroup(e, item)}
         onKeyDown={(e) => {
           if (collapsed && e.key === 'Escape' && openFlyoutKey === groupKey) {

@@ -52,7 +52,8 @@ export async function queryRouteTargets(
       route_id: params.id,
       page: -1
     },
-    cancelToken: options?.token
+    cancelToken: options?.token,
+    skipErrorHandler: options?.skipErrorHandler
   });
 }
 

@@ -50,8 +50,9 @@ const subscriptions: Subscription[] = [];
 let latestTableListProps: any = null;
 const queryModelsList = mock.fn<(...args: any[]) => Promise<any>>();
 const queryModelsInstances = mock.fn<(...args: any[]) => Promise<any>>();
-const resumeTargetsWatch = mock.fn(async () => {});
-const cancelTargetsWatch = mock.fn();
+const queryRouteTargets = mock.fn<(...args: any[]) => Promise<any>>(
+  async () => ({ items: [] })
+);
 
 function useLatestCallback(fn: (...args: any[]) => any) {
   const latest = useRef(fn);
@@ -79,7 +80,10 @@ mock.module('@/hooks/use-pagination-status', {
   }
 });
 mock.module('@/pages/model-routes/apis', {
-  namedExports: { MODEL_ROUTE_TARGETS: '/model-route-targets' }
+  namedExports: {
+    MODEL_ROUTE_TARGETS: '/model-route-targets',
+    queryRouteTargets
+  }
 });
 mock.module('ahooks', {
   namedExports: {
@@ -118,12 +122,7 @@ mock.module('@gpustack/core-ui', {
           );
       }
     }),
-    useUpdateChunkedList,
-    useWatchList: () => ({
-      watchDataList: [],
-      resumeRequestsOnPageActive: resumeTargetsWatch,
-      cancelRequestsOnPageInactive: cancelTargetsWatch
-    })
+    useUpdateChunkedList
   }
 });
 mock.module('@umijs/max', {
@@ -310,8 +309,7 @@ test('Deployments restores watch streams on Retry after a transient filter or re
   latestTableListProps = null;
   queryModelsList.mock.resetCalls();
   queryModelsInstances.mock.resetCalls();
-  resumeTargetsWatch.mock.resetCalls();
-  cancelTargetsWatch.mock.resetCalls();
+  queryRouteTargets.mock.resetCalls();
 
   const m1 = makeModel(1);
   const m2 = makeModel(2);
@@ -381,24 +379,36 @@ test('Deployments restores watch streams on Retry after a transient filter or re
     [2, 1]
   );
 
-  // 2. Transient failure on resume skips streams until Retry recovers all streams.
+  // 2. Transient failure on resume skips streams until Retry recovers active streams.
+  await act(async () => {
+    latestTableListProps.onExpandedRowsChange(true);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
   await act(async () => pageRef.current.cancelRequestsOnPageInactive());
   shouldFail = true;
   const instancesBeforeResume = queryModelsInstances.mock.callCount();
+  const instanceWatchesBeforeResume = subscriptions.filter(
+    (sub) => sub.url === '/model-instances'
+  ).length;
   const modelWatchesBeforeResume = subscriptions.filter((sub) =>
     sub.url.startsWith('/models')
   ).length;
-  const targetsResumeBefore = resumeTargetsWatch.mock.callCount();
+  const targetsBeforeResume = queryRouteTargets.mock.callCount();
   await act(async () => {
     await pageRef.current.resumeRequestsOnPageActive();
   });
   assert.equal(latestTableListProps.loadError, 'failed');
   assert.equal(queryModelsInstances.mock.callCount(), instancesBeforeResume);
   assert.equal(
+    subscriptions.filter((sub) => sub.url === '/model-instances').length,
+    instanceWatchesBeforeResume
+  );
+  assert.equal(
     subscriptions.filter((sub) => sub.url.startsWith('/models')).length,
     modelWatchesBeforeResume
   );
-  assert.equal(resumeTargetsWatch.mock.callCount(), targetsResumeBefore);
+  assert.equal(queryRouteTargets.mock.callCount(), targetsBeforeResume);
 
   shouldFail = false;
   await act(async () => {
@@ -409,10 +419,14 @@ test('Deployments restores watch streams on Retry after a transient filter or re
     instancesBeforeResume + 1
   );
   assert.equal(
+    subscriptions.filter((sub) => sub.url === '/model-instances').length,
+    instanceWatchesBeforeResume + 1
+  );
+  assert.equal(
     subscriptions.filter((sub) => sub.url.startsWith('/models')).length,
     modelWatchesBeforeResume + 1
   );
-  assert.equal(resumeTargetsWatch.mock.callCount(), targetsResumeBefore + 1);
+  assert.ok(queryRouteTargets.mock.callCount() > targetsBeforeResume);
 
   currentPage = makePage([m3, m2], 3, 1, 2);
   await emit(findModelWatch(), [{ type: EventType.CREATE, data: m3 }]);

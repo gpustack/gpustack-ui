@@ -370,9 +370,12 @@ mock.module(new URL('../roles/router-scheduling.tsx', import.meta.url).href, {
 mock.module(new URL('../router-command-help.tsx', import.meta.url).href, {
   defaultExport: empty
 });
-mock.module(new URL('../volume-mounts-list.module.less', import.meta.url).href, {
-  defaultExport: {}
-});
+mock.module(
+  new URL('../volume-mounts-list.module.less', import.meta.url).href,
+  {
+    defaultExport: {}
+  }
+);
 const { default: DataForm } = await import('../index.tsx');
 const { hasRecreateRelevantChanges } =
   await import('../../components/deployment/recreate-check.ts');
@@ -686,10 +689,12 @@ test('editing legacy roles preserves their existing inherited or replacement map
     const payload = await submit();
     assert.deepEqual(
       payload.roles.map(({ env, env_mode }: any) => [env_mode, env]),
+      // Stored without a mode, they go back without one: the server reads
+      // a missing mode as exactly these maps.
       [
-        ['replace', env],
-        ['replace', {}],
-        ['merge', null]
+        [undefined, env],
+        [undefined, {}],
+        [undefined, null]
       ]
     );
   } finally {

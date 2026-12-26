@@ -345,3 +345,15 @@ for (const paused of [true, false]) {
     assert.deepEqual(config, schedule);
   });
 }
+
+test('completing a payload twice, as an edit does, changes nothing', () => {
+  for (const input of [
+    null,
+    undefined,
+    { ...schedule, enabled: false },
+    { ...schedule, enabled: true, paused: true }
+  ]) {
+    const once = getScalingSchedulePayload(input as any, 2);
+    assert.deepEqual(getScalingSchedulePayload(once, 2), once);
+  }
+});

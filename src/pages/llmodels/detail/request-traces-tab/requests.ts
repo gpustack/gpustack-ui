@@ -78,6 +78,8 @@ export interface TraceSpan {
   status: string;
   engine?: TraceEngineMetrics | null;
   phase?: 'prefill' | 'decode' | null;
+  /** What the server lets through of the attributes of the span. */
+  attributes?: Record<string, unknown> | null;
 }
 export interface TraceDetail {
   request: TraceRecord & { outcome: TraceOutcome; has_engine: boolean };

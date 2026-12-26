@@ -1142,5 +1142,6 @@ export default {
   'models.form.volumeMounts.role.inheritingCount':
     '当前继承部署级的 {count} 项卷挂载。',
   'models.form.volumeMounts.role.inheritingNone':
-    '当前继承部署级卷挂载（暂未配置）。'
+    '当前继承部署级卷挂载（暂未配置）。',
+  'models.instance.status.sleeping.tips': '正在 GPU 上休眠（{level}）'
 };

@@ -1200,5 +1200,6 @@ export default {
   'models.form.volumeMounts.role.inheritingCount':
     'Inheriting {count} deployment-level volume mount(s).',
   'models.form.volumeMounts.role.inheritingNone':
-    'Inheriting deployment-level volume mounts (none configured).'
+    'Inheriting deployment-level volume mounts (none configured).',
+  'models.instance.status.sleeping.tips': 'Sleeping on GPU ({level})'
 };

@@ -115,7 +115,8 @@ mock.module(new URL('../../../config/index.ts', import.meta.url).href, {
       Running: 'running',
       Error: 'error',
       Starting: 'starting',
-      Downloading: 'downloading'
+      Downloading: 'downloading',
+      Sleeping: 'sleeping'
     },
     InstanceStatusMapValue: {
       running: 'Running',
@@ -141,10 +142,11 @@ mockLocal('../../../../../plugins/list-extra-columns.ts', {
   namedExports: { usePluginListColumns: () => [] }
 });
 mockLocal('../../../../../utils/index.ts', {
-  namedExports: { convertFileSize: () => '0 GiB' }
+  namedExports: { convertFileSize: (size: number) => `${size} GiB` }
 });
+let allocatedVram = 0;
 mockLocal('../../../utils/index.ts', {
-  namedExports: { calcTotalVram: () => 0 }
+  namedExports: { calcTotalVram: () => allocatedVram }
 });
 mockLocal('../../../utils/instance-recreation.ts', {
   namedExports: { configurationChangeMessage: () => '' }
@@ -224,6 +226,37 @@ test('instance warnings require actual rule hits and preserve each message', asy
   });
   assert.match(html, /vision heads 16 \/ TP 3/);
   assert.match(html, /KV layout mismatch/);
+});
+
+test('the hint of a sleeping instance shows no allocated memory', async () => {
+  const { default: NameCell } = await import('../name-cell.tsx');
+  const rows = (state: string) => {
+    renderToStaticMarkup(
+      createElement(NameCell, {
+        record: { ...record(), state, gpu_indexes: [0] },
+        modelData: {}
+      })
+    );
+    return infoGroups
+      .at(-1)
+      .flat()
+      .map(({ label, value }: any) => [label, renderToStaticMarkup(value)])
+      .slice(-2);
+  };
+  allocatedVram = 20;
+  try {
+    assert.deepEqual(rows('running'), [
+      ['models.table.gpuindex', '[0]'],
+      ['models.table.vram.allocated', '20<span class="metric-unit">GiB</span>']
+    ]);
+    assert.deepEqual(rows('sleeping'), [
+      ['models.table.gpuindex', '[0]'],
+      ['models.table.vram.allocated', '-']
+    ]);
+  } finally {
+    allocatedVram = 0;
+    tooltips.length = 0;
+  }
 });
 
 test('legacy and an empty managed manifest keep distinct API semantics', () => {

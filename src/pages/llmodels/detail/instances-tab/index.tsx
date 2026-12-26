@@ -20,6 +20,10 @@ import {
 import type { ModelInstanceListItem } from '../../config/types';
 import useDownloadInstanceLogs from '../../hooks/use-download-instance-logs';
 import useViewInstanceLogs from '../../hooks/use-view-instance-logs';
+import {
+  getInstanceStatusMessage,
+  getInstanceStatusText
+} from '../../utils/instance-status';
 import { RequestNotice } from '../components/metric-state';
 import ScopeToolbar from '../components/scope-toolbar';
 import { useDetail } from '../config/context';
@@ -83,9 +87,9 @@ const InstancesTab = () => {
                       downloadCompleted ? InstanceStatusMap.Running : value
                     ] || instanceStatus[InstanceStatusMap.Unknown],
                   text:
-                    InstanceStatusMapValue[value] ||
+                    getInstanceStatusText(value) ||
                     InstanceStatusMapValue[InstanceStatusMap.Unknown],
-                  message: downloadCompleted ? '' : instance.state_message
+                  message: getInstanceStatusMessage(instance, intl)
                 }}
               />
               <EngineValidationWarning record={instance} />
@@ -209,6 +213,7 @@ const InstancesTab = () => {
         const canDownload = [
           InstanceStatusMap.Initializing,
           InstanceStatusMap.Running,
+          InstanceStatusMap.Sleeping,
           InstanceStatusMap.Error,
           InstanceStatusMap.Starting,
           InstanceStatusMap.Downloading

@@ -815,6 +815,11 @@ export interface ModelInstanceListItem {
    * whole window and then vanish out of without a word.
    */
   draining_since?: string | null;
+  sleep_status?: {
+    phase?: string;
+    current_level?: string | null;
+    max_level?: string | null;
+  } | null;
   download_progress: number;
   model_id: number;
   model_name: string;

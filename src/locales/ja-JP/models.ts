@@ -1212,5 +1212,6 @@ export default {
   'models.form.volumeMounts.role.inheritingCount':
     'デプロイメントレベルの {count} 件のボリュームマウントを継承しています。',
   'models.form.volumeMounts.role.inheritingNone':
-    'デプロイメントレベルのボリュームマウントを継承しています（未設定）。'
+    'デプロイメントレベルのボリュームマウントを継承しています（未設定）。',
+  'models.instance.status.sleeping.tips': 'GPU 上でスリープ中（{level}）'
 };

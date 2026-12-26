@@ -19,6 +19,7 @@ const childActionList = [
     status: [
       InstanceStatusMap.Initializing,
       InstanceStatusMap.Running,
+      InstanceStatusMap.Sleeping,
       InstanceStatusMap.Error,
       InstanceStatusMap.Starting,
       InstanceStatusMap.Downloading
@@ -31,6 +32,7 @@ const childActionList = [
     status: [
       InstanceStatusMap.Initializing,
       InstanceStatusMap.Running,
+      InstanceStatusMap.Sleeping,
       InstanceStatusMap.Error,
       InstanceStatusMap.Starting,
       InstanceStatusMap.Downloading

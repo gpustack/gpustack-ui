@@ -1216,5 +1216,6 @@ export default {
   'models.form.volumeMounts.role.inheritingCount':
     'Наследуется {count} монтирований уровня развёртывания.',
   'models.form.volumeMounts.role.inheritingNone':
-    'Наследуются монтирования уровня развёртывания (не настроены).'
+    'Наследуются монтирования уровня развёртывания (не настроены).',
+  'models.instance.status.sleeping.tips': 'Спит на GPU ({level})'
 };

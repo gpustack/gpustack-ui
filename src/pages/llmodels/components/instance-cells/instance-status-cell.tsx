@@ -3,13 +3,12 @@ import { StatusTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button } from 'antd';
 import React from 'react';
-import {
-  InstanceDrainingLabel,
-  InstanceStatusMap,
-  InstanceStatusMapValue,
-  status
-} from '../../config';
+import { InstanceDrainingLabel, InstanceStatusMap, status } from '../../config';
 import { ModelInstanceListItem } from '../../config/types';
+import {
+  getInstanceStatusMessage,
+  getInstanceStatusText
+} from '../../utils/instance-status';
 
 interface InstanceStatusProps {
   record: ModelInstanceListItem;
@@ -64,16 +63,12 @@ const InstanceStatusTag: React.FC<InstanceStatusProps> = ({
       }
       statusValue={{
         status:
-          record.state === InstanceStatusMap.Downloading &&
+          (record.state === InstanceStatusMap.Downloading &&
           record.download_progress === 100
             ? status[InstanceStatusMap.Running]
-            : status[record.state],
-        text: InstanceStatusMapValue[record.state],
-        message:
-          record.state === InstanceStatusMap.Downloading &&
-          record.download_progress === 100
-            ? ''
-            : record.state_message
+            : status[record.state]) || status[InstanceStatusMap.Unknown],
+        text: getInstanceStatusText(record.state) || record.state,
+        message: getInstanceStatusMessage(record, intl)
       }}
     />
   );

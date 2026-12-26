@@ -128,8 +128,14 @@ mock.module(
   new URL('../../../../llmodels/config/index.ts', import.meta.url).href,
   {
     namedExports: {
-      status: { running: 'success' },
-      InstanceStatusMapValue: { running: 'Running' }
+      status: { running: 'success', sleeping: 'inactive', unknown: 'inactive' },
+      InstanceStatusMap: {
+        Running: 'running',
+        Sleeping: 'sleeping',
+        Downloading: 'downloading',
+        Unknown: 'unknown'
+      },
+      InstanceStatusMapValue: { running: 'Running', sleeping: 'Sleeping' }
     }
   }
 );

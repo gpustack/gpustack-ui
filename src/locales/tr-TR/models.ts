@@ -1207,5 +1207,6 @@ export default {
   'models.form.volumeMounts.role.inheritingCount':
     '{count} dağıtım düzeyi birim bağlaması devralınıyor.',
   'models.form.volumeMounts.role.inheritingNone':
-    'Dağıtım düzeyi birim bağlamaları devralınıyor (yapılandırılmadı).'
+    'Dağıtım düzeyi birim bağlamaları devralınıyor (yapılandırılmadı).',
+  'models.instance.status.sleeping.tips': 'GPU üzerinde uyuyor ({level})'
 };

@@ -1,3 +1,4 @@
+import { modelReplicaCounts } from '../config';
 import type { ListItem } from '../config/types';
 
 type DeploymentLifecycle = Pick<ListItem, 'replicas' | 'scaling_schedule'>;
@@ -17,6 +18,22 @@ export const canResumeDeployment = (record: DeploymentLifecycle) =>
 export const canPauseDeployment = (record: DeploymentLifecycle) =>
   !isSchedulePaused(record) &&
   (record.replicas > 0 || !!record.scaling_schedule?.enabled);
+
+/**
+ * What stopping the deployments is called. Where nothing runs and all wait for
+ * their schedule, it only pauses the schedule.
+ */
+export const getStopLabel = (
+  records: (DeploymentLifecycle &
+    Pick<ListItem, 'ready_replicas' | 'roles' | 'role_status'>)[]
+) =>
+  records.length > 0 &&
+  records.every(
+    (record) =>
+      isWaitingForSchedule(record) && modelReplicaCounts(record).ready === 0
+  )
+    ? 'models.scaling.pause'
+    : 'common.button.stop';
 
 export const getDeploymentFormReplicas = (
   record?: Partial<DeploymentLifecycle>

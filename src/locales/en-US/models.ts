@@ -372,6 +372,7 @@ export default {
 
   'models.scaling.paused': 'Paused',
   'models.scaling.waiting': 'Waiting for scheduled scaling',
+  'models.scaling.pause': 'Pause Schedule',
   'models.scaling.resume': 'Resume Schedule',
   'models.scaling.pause.tip':
     'This pauses the deployment and preserves its schedule. Resume it to apply the schedule at the current time.',

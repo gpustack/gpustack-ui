@@ -5,6 +5,7 @@ import {
   canResumeDeployment,
   getDeploymentFormReplicas,
   getStartUpdate,
+  getStopLabel,
   getStopUpdate,
   isSchedulePaused,
   isWaitingForSchedule,
@@ -29,6 +30,32 @@ for (const replicas of [0, 4]) {
     });
   });
 }
+
+test('a stop is called a pause of the schedule only where nothing runs', () => {
+  const pause = 'models.scaling.pause';
+  const stop = 'common.button.stop';
+  const waiting = {
+    replicas: 0,
+    ready_replicas: 0,
+    scaling_schedule: schedule
+  };
+  const manual = { replicas: 0, ready_replicas: 0 };
+  assert.equal(getStopLabel([waiting]), pause);
+  assert.equal(getStopLabel([waiting, waiting]), pause);
+  for (const other of [
+    { ...waiting, replicas: 4, ready_replicas: 4 },
+    { ...waiting, replicas: 4 },
+    // Its target is zero already, a replica still runs.
+    { ...waiting, ready_replicas: 1 },
+    { ...waiting, scaling_schedule: { ...schedule, enabled: false } },
+    { ...manual, replicas: 1, ready_replicas: 1 },
+    manual
+  ]) {
+    assert.equal(getStopLabel([other]), stop);
+    assert.equal(getStopLabel([waiting, other]), stop);
+  }
+  assert.equal(getStopLabel([]), stop);
+});
 
 test('a paused schedule resumes through a config update preserving its plan', () => {
   const record = {

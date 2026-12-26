@@ -365,6 +365,7 @@ export default {
 
   'models.scaling.paused': '已暂停',
   'models.scaling.waiting': '等待定时伸缩',
+  'models.scaling.pause': '暂停调度',
   'models.scaling.resume': '恢复调度',
   'models.scaling.pause.tip':
     '暂停部署并保留定时计划。恢复后将按当前时间执行计划。',

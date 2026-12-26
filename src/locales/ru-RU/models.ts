@@ -378,6 +378,7 @@ export default {
 
   'models.scaling.paused': 'Приостановлено',
   'models.scaling.waiting': 'Ожидание расписания',
+  'models.scaling.pause': 'Приостановить расписание',
   'models.scaling.resume': 'Возобновить расписание',
   'models.scaling.pause.tip':
     'Развёртывание будет приостановлено с сохранением расписания. При возобновлении расписание применяется к текущему времени.',

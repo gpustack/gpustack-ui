@@ -126,7 +126,7 @@ mock.module('@gpustack/core-ui', {
     }),
     useBodyScroll: () => ({}),
     useExpandedRowKeys: () => ({ expandedRowKeys: [] }),
-    useTableRowSelection: () => ({ selectedRowKeys: [] })
+    useTableRowSelection: () => ({ selectedRowKeys: [], selectedRows: [] })
   }
 });
 

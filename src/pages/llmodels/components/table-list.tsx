@@ -62,7 +62,10 @@ import { fetchCatalog } from '../hooks/use-query-pd-modes';
 import { useBenchmarkTargetInstance } from '../hooks/use-run-benchmark';
 import useViewInstanceLogs from '../hooks/use-view-instance-logs';
 import LeftFilters from '../instance-view/left-filters';
-import { getDeploymentFormReplicas } from '../utils/deployment-lifecycle';
+import {
+  getDeploymentFormReplicas,
+  getStopLabel
+} from '../utils/deployment-lifecycle';
 import {
   getEditErrorMessage,
   isEditVersionConflict
@@ -870,6 +873,19 @@ const Models: React.FC<ModelsProps> = ({
     }
   };
 
+  const batchButtons = useMemo(() => {
+    // The selection holds the rows as they were when they were selected.
+    const rows = new Map(dataSource.map((row) => [row.id, row]));
+    const label = getStopLabel(
+      rowSelection.selectedRows
+        .filter((row: ListItem) => !deletingIds.has(row.id))
+        .map((row: ListItem) => rows.get(row.id) ?? row)
+    );
+    return ButtonList.map((item) =>
+      item.key === 'stop' ? { ...item, label } : item
+    );
+  }, [dataSource, deletingIds, rowSelection.selectedRows]);
+
   const hasPDModels = useMemo(
     () => dataSource.some((item) => isPDModel(item)),
     [dataSource]
@@ -988,7 +1004,7 @@ const Models: React.FC<ModelsProps> = ({
                 </Button>
               </DropdownActions>
               <DropdownButtons
-                items={ButtonList}
+                items={batchButtons}
                 extra={
                   rowSelection.selectedRowKeys.length > 0 && (
                     <span>({rowSelection.selectedRowKeys.length})</span>

@@ -378,6 +378,7 @@ export default {
 
   'models.scaling.paused': '一時停止中',
   'models.scaling.waiting': 'スケジュール待機中',
+  'models.scaling.pause': 'スケジュールを一時停止',
   'models.scaling.resume': 'スケジュールを再開',
   'models.scaling.pause.tip':
     'デプロイメントを一時停止し、スケジュールを保持します。再開時に現在の時刻で計画を適用します。',

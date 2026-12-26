@@ -18,6 +18,8 @@ export default {
   'menu.models.catalog': 'Model Catalog',
   'menu.models.deployment': 'Deployments',
   'menu.models.userModels': 'Models',
+  'menu.models.userMcpServers': 'MCP Servers',
+  'menu.models.userMcpServerDetail': 'MCP Server Details',
   'menu.models.benchmark': 'Benchmarks',
   'menu.models.benchmarkDetail': 'Benchmark Details',
   'menu.models.providers': 'Providers',
@@ -63,6 +65,7 @@ export default {
   'menu.gateway.providers': 'Providers',
   'menu.gateway.audit': 'Audit',
   'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcpDetail': 'MCP Server',
   'menu.gateway.plugins': 'Plugins',
   'menu.settings.priorityClasses': 'Priority Classes'
 };

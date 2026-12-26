@@ -22,6 +22,7 @@ import {
   Empty,
   Flex,
   Form,
+  Modal,
   Tooltip
 } from 'antd';
 import {
@@ -94,6 +95,18 @@ interface AccessControlFormProps {
   currentData?: RouteItem | null;
   onFinish: (values: AccessControlFormData) => void;
   onValuesChange?: (changedValues: any, allValues: any) => void;
+  // Read the current policy + grants. Defaults to the model-route endpoint;
+  // another resource family (MCP servers) passes its own so the same
+  // principal picker serves both.
+  queryAccess?: (id: number) => Promise<{
+    access_policy?: string;
+    principals?: any[];
+    items?: any[];
+  }>;
+  // Ask before selecting `public`, and revert when the operator declines.
+  // The route's own dialog is the only thing standing between a click and an
+  // anonymous endpoint.
+  confirmPublic?: boolean;
 }
 
 // Extension seam: an enterprise plugin can substitute the legacy
@@ -137,7 +150,14 @@ type PrependedPolicy = {
 };
 
 const AccessControlForm = forwardRef((props: AccessControlFormProps, ref) => {
-  const { action, currentData, onFinish, onValuesChange } = props;
+  const {
+    action,
+    currentData,
+    onFinish,
+    onValuesChange,
+    queryAccess,
+    confirmPublic
+  } = props;
   const intl = useIntl();
   const [form] = Form.useForm();
   const accessPolicy = Form.useWatch('access_policy', form);
@@ -248,6 +268,29 @@ const AccessControlForm = forwardRef((props: AccessControlFormProps, ref) => {
   };
 
   const handleOnPolicyChange = async (policy: string) => {
+    if (confirmPublic && policy === 'public') {
+      // The form store already holds `public` by the time this onChange
+      // runs, so the previous policy is the watched value from the last
+      // render, not a fresh read of the field.
+      const previous = accessPolicy;
+      const confirmed = await new Promise<boolean>((resolve) => {
+        Modal.confirm({
+          title: intl.formatMessage({ id: 'mcp.access.public.confirm.title' }),
+          content: intl.formatMessage({
+            id: 'mcp.access.public.confirm.content'
+          }),
+          okText: intl.formatMessage({ id: 'common.button.confirm' }),
+          cancelText: intl.formatMessage({ id: 'common.button.cancel' }),
+          okButtonProps: { danger: true },
+          onOk: () => resolve(true),
+          onCancel: () => resolve(false)
+        });
+      });
+      if (!confirmed) {
+        form.setFieldsValue({ access_policy: previous });
+        return;
+      }
+    }
     if (policy === ALLOWED_PRINCIPALS_POLICY) {
       form.setFieldsValue({ users: formDataCacheRef.current?.users || [] });
     } else {
@@ -290,7 +333,10 @@ const AccessControlForm = forwardRef((props: AccessControlFormProps, ref) => {
         form.setFieldsValue({
           access_policy: normalizeAccessPolicy(currentData?.access_policy)
         });
-        queryModelAccessUserList(currentData.id).then((res) => {
+        const accessQuery = queryAccess
+          ? queryAccess(currentData.id)
+          : queryModelAccessUserList(currentData.id);
+        accessQuery.then((res) => {
           // Fall back to the legacy `items` (USER-only) field when an
           // older backend doesn't return `principals` yet.
           const principals =

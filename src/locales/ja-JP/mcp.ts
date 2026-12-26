@@ -1,0 +1,80 @@
+export default {
+  'mcp.button.add': 'MCP サーバーを追加',
+  'mcp.table.slug': 'スラッグ',
+  'mcp.table.displayName': '表示名',
+  'mcp.table.endpoint': 'エンドポイント',
+  'mcp.table.transport': 'トランスポート',
+  'mcp.table.accessPolicy': 'アクセス ポリシー',
+  'mcp.form.slug.tips':
+    '/mcp/default/ 配下の URL セグメントです。小文字・数字・ハイフンのみ使用でき、先頭は英字にします。',
+  'mcp.form.slug.immutable':
+    'スラッグは公開パスであるため、作成後は変更できません。',
+  'mcp.form.slug.invalid':
+    'スラッグは小文字の英字で始まり、小文字・数字・ハイフンのみ使用できます（最大 63 文字）。',
+  'mcp.form.endpoint.invalid':
+    'エンドポイントは http:// または https:// で始まる必要があります',
+  'mcp.form.upstreamPath': 'アップストリーム パス',
+  'mcp.form.authType': 'アップストリーム認証',
+  'mcp.form.auth.token': 'トークン',
+  'mcp.form.auth.username': 'ユーザー名',
+  'mcp.form.auth.password': 'パスワード',
+  'mcp.form.auth.headerName': 'ヘッダー名',
+  'mcp.form.auth.headerValue': 'ヘッダー値',
+  'mcp.form.auth.addHeader': 'ヘッダーを追加',
+  'mcp.form.secret.placeholder': '空欄の場合は保存済みの値を維持します',
+  'mcp.form.enabled.tips':
+    '無効にすると設定は保持されますが、ゲートウェイには公開されません。',
+  'mcp.form.probe': '接続テスト',
+  'mcp.form.probe.success': '接続しました。{count} 個のツールを検出しました。',
+  'mcp.form.probe.failed': '接続テストに失敗しました。',
+  'mcp.transport.streamable': 'Streamable HTTP',
+  'mcp.transport.sse': 'SSE',
+  'mcp.auth.none': 'なし',
+  'mcp.auth.bearer': 'Bearer トークン',
+  'mcp.auth.basic': 'Basic 認証',
+  'mcp.auth.headers': 'カスタム ヘッダー',
+  'mcp.state.ready': '準備完了',
+  'mcp.state.pending': '処理中',
+  'mcp.state.error': 'エラー',
+  'mcp.state.unreachable': '到達不可',
+  'mcp.policy.public': '公開',
+  'mcp.policy.authed': '認証済みユーザー',
+  'mcp.policy.allowedPrincipals': '許可されたプリンシパル',
+  'mcp.detail.path': '公開パス',
+  'mcp.detail.lastChecked': '最終確認',
+  'mcp.detail.info.title': '基本情報',
+  'mcp.detail.tools.schema': '入力スキーマ',
+  'mcp.detail.tools.title': 'ツール',
+  'mcp.detail.tools.failed': 'ツール一覧を読み込めませんでした。',
+  'mcp.detail.tools.empty': 'このサーバーはツールを返しませんでした。',
+  'mcp.detail.clientConfig.title': 'クライアント設定',
+  'mcp.detail.clientConfig.path': 'サーバー URL',
+  'mcp.detail.clientConfig.keyPlaceholder':
+    'YOUR_GPUSTACK_API_KEY をご自身の GPUStack API キーに置き換えてください。上流の認証情報はゲートウェイが注入するため、ここには含まれません。',
+  'mcp.access.public.confirm.title': 'この MCP サーバーを公開にしますか？',
+  'mcp.access.public.confirm.content':
+    'ゲートウェイに到達できる人は誰でも、認証なしでこのサーバーとツールを呼び出せるようになります。',
+  'noresult.mcp.title': 'MCP サーバーがありません',
+  'noresult.mcp.subTitle':
+    '外部 MCP サーバーを登録すると、ゲートウェイ経由で GPUStack 認証付きで公開できます。',
+  'noresult.mcp.nofound': '一致する MCP サーバーがありません',
+  'mcp.user.table.description': '説明',
+  'mcp.user.button.viewTools': 'ツールを表示',
+  'mcp.user.button.clientConfig': 'クライアント設定',
+  'mcp.user.empty.title': '利用可能な MCP サーバーはありません',
+  'mcp.user.empty.nofound': '一致する MCP サーバーがありません',
+  'mcp.user.filter.nameOrSlug': '名前またはスラッグを検索',
+  'mcp.detail.clientConfig.createApiKey':
+    'API キーをお持ちでない場合は作成してください',
+  'mcp.detail.clientConfig.failed': 'クライアント設定を読み込めませんでした。',
+  'mcp.detail.notFound': 'MCP サーバーが見つかりません',
+  'mcp.clientConfig.modal.title': 'クライアント設定',
+  'mcp.clientConfig.modal.info':
+    '以下の設定を MCP クライアントに追加し、プレースホルダーを GPUStack API キーに置き換えてください。',
+  'mcp.clientConfig.modal.publicInfo':
+    'このサーバーへの接続に API キーは不要です。',
+  'mcp.clientConfig.modal.upstreamNote':
+    '上流の認証情報はゲートウェイが注入するため、ここには含まれません。',
+  'mcp.clientConfig.modal.curl': 'cURL',
+  'mcp.tools.drawer.title': 'ツールを表示'
+};

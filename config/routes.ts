@@ -167,6 +167,14 @@ const baseRoutes = [
         component: './gateway/mcp'
       },
       {
+        name: 'mcpDetail',
+        path: '/gateway/mcp/detail',
+        key: 'gatewayMcpDetail',
+        access: 'canSeeOrgAdmin',
+        hideInMenu: true,
+        component: './gateway/mcp/detail'
+      },
+      {
         name: 'plugins',
         path: '/gateway/plugins',
         key: 'gatewayPlugins',
@@ -198,6 +206,22 @@ const baseRoutes = [
         selectedIcon: 'icon-models-filled',
         defaultIcon: 'icon-models',
         component: './llmodels/user-models'
+      },
+      {
+        name: 'userMcpServers',
+        path: '/models/mcp-servers',
+        key: 'userMcpServers',
+        icon: 'icon-connection',
+        selectedIcon: 'icon-connection',
+        defaultIcon: 'icon-connection',
+        component: './llmodels/user-mcp-servers'
+      },
+      {
+        name: 'userMcpServerDetail',
+        path: '/models/mcp-servers/detail',
+        key: 'userMcpServerDetail',
+        hideInMenu: true,
+        component: './llmodels/user-mcp-servers/detail'
       },
       {
         name: 'modelCatalog',
@@ -233,6 +257,9 @@ const baseRoutes = [
         redirect: '/gateway/routes'
       },
       {
+        // The page moved to the Gateway group; the old URL stays reachable.
+        // No `name` here on purpose: a named route renders a menu item, which
+        // would duplicate the Providers entry under Gateway.
         path: '/models/providers',
         redirect: '/gateway/providers'
       },

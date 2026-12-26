@@ -51,5 +51,7 @@ export const PaginationKey = {
   UsageDetails: 'UsageDetails',
   UsageEvents: 'UsageEvents',
   MyRequests: 'MyRequests',
-  PriorityClasses: 'PriorityClasses'
+  PriorityClasses: 'PriorityClasses',
+  McpServers: 'McpServers',
+  MyMcpServers: 'MyMcpServers'
 };

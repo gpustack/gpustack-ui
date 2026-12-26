@@ -45,6 +45,8 @@ export default {
   'menu.resources.clusters': 'Кластеры',
   'menu.resources.credentials': 'Учётные данные',
   'menu.models.userModels': 'Модели',
+  'menu.models.userMcpServers': 'MCP-серверы',
+  'menu.models.userMcpServerDetail': 'Сведения о MCP-сервере',
   'menu.resources.clusterDetail': 'Детали кластера',
   'menu.resources.clusterCreate': 'Создать кластер',
   'menu.models.backendsList': 'Бэкенды',
@@ -63,6 +65,7 @@ export default {
   'menu.gateway.providers': 'Провайдеры',
   'menu.gateway.audit': 'Аудит',
   'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcpDetail': 'MCP-сервер',
   'menu.gateway.plugins': 'Плагины',
   'menu.settings.priorityClasses': 'Классы приоритета'
 };

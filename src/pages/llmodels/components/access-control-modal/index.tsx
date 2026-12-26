@@ -11,8 +11,28 @@ import { AccessControlFormData } from '../../config/types';
 import AccessControlForm, { ALLOWED_PRINCIPALS_POLICY } from './form';
 
 const AccessControlModal: React.FC<
-  Global.ScrollerModalProps<RouteItem, AccessControlFormData>
-> = ({ open, title, currentData, action, onCancel }) => {
+  Global.ScrollerModalProps<RouteItem, AccessControlFormData> & {
+    queryAccess?: (id: number) => Promise<{
+      access_policy?: string;
+      principals?: any[];
+      items?: any[];
+    }>;
+    updateAccess?: (params: {
+      id: number;
+      data: AccessControlFormData;
+    }) => Promise<any>;
+    confirmPublic?: boolean;
+  }
+> = ({
+  open,
+  title,
+  currentData,
+  action,
+  onCancel,
+  queryAccess,
+  updateAccess,
+  confirmPublic
+}) => {
   const intl = useIntl();
   const form = useRef<any>(null);
   const [isChanged, setIsChanged] = useState(false);
@@ -73,7 +93,8 @@ const AccessControlModal: React.FC<
       } else {
         data = { access_policy: values.access_policy };
       }
-      await updateModelAccessUser({
+      const save = updateAccess ?? updateModelAccessUser;
+      await save({
         id: currentData?.id as number,
         data: data
       });
@@ -148,6 +169,8 @@ const AccessControlModal: React.FC<
         action={action as PageActionType}
         onFinish={handleOnFinish}
         onValuesChange={handleOnValuesChange}
+        queryAccess={queryAccess}
+        confirmPublic={confirmPublic}
       />
     </FormDrawer>
   );

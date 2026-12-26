@@ -18,6 +18,8 @@ export default {
   'menu.models.catalog': 'Model Kataloğu',
   'menu.models.deployment': 'Dağıtımlar',
   'menu.models.userModels': 'Modeller',
+  'menu.models.userMcpServers': 'MCP Sunucuları',
+  'menu.models.userMcpServerDetail': 'MCP Sunucusu Ayrıntıları',
   'menu.models.benchmark': 'Kıyaslamalar',
   'menu.models.benchmarkDetail': 'Kıyaslama Detayları',
   'menu.models.providers': 'Sağlayıcılar',
@@ -63,6 +65,7 @@ export default {
   'menu.gateway.providers': 'Sağlayıcılar',
   'menu.gateway.audit': 'Denetim',
   'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcpDetail': 'MCP Sunucusu',
   'menu.gateway.plugins': 'Eklentiler',
   'menu.settings.priorityClasses': 'Öncelik Sınıfları'
 };

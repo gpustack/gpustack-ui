@@ -16,7 +16,7 @@ export default {
   'backend.isDefault': '默认',
   'backend.availableFrameworks': '支持框架',
   'backend.addVersion': '添加版本',
-  'backend.filter.framework': '按框架过滤',
+  'backend.filter.framework': '按框架筛选',
   'backend.export.yaml': '导出 YAML',
   'backend.mode.form': '表单模式',
   'backend.mode.yaml': 'YAML 模式',
@@ -51,7 +51,7 @@ export default {
     '如指定，镜像中定义的 ENTRYPOINT 将被忽略，下面的命令将作为容器启动入口命令使用。',
   'backend.form.defaultEnvironment': '默认环境变量',
   'backend.recommendModels': '推荐模型',
-  'backend.filter.source': '按来源过滤',
+  'backend.filter.source': '按来源筛选',
   'backend.community.title': '社区后端市场',
   'backend.form.add.hint':
     '如果需要使用内置后端（如 vLLM、SGLang、MindIE）的其他版本，请在对应后端中添加新版本，而不是添加自定义后端。',

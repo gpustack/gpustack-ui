@@ -40,9 +40,9 @@ export default {
   'usage.export.rowsSlow':
     '本次将导出约 {total} 行，可能需要一些时间，请勿关闭页面。',
   'usage.export.rowsExceeded':
-    '本次约 {total} 行，超出单次导出上限 {limit} 行。请把时间范围缩短到 {days} 天以内，或增加过滤条件。',
+    '本次约 {total} 行，超出单次导出上限 {limit} 行。请把时间范围缩短到 {days} 天以内，或增加筛选条件。',
   'usage.export.error.tooLarge':
-    '本次结果约 {total} 行，超出单次导出上限 {limit} 行。请把时间范围缩短到 {days} 天以内，或增加过滤条件。',
+    '本次结果约 {total} 行，超出单次导出上限 {limit} 行。请把时间范围缩短到 {days} 天以内，或增加筛选条件。',
   'usage.export.splitAsCsv':
     '结果过大，无法放进单个文件，将拆成 {parts} 个 CSV 文件打包下载。',
   'usage.export.csvFallback':

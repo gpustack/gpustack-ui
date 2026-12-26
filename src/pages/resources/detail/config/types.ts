@@ -1,3 +1,4 @@
+import type { ModelInstanceListItem } from '@/pages/llmodels/config/types';
 import type {
   ModelMetric,
   ResourceDevice
@@ -83,6 +84,8 @@ export interface ResourceAssociation {
   model_name: string;
   state: string;
   state_message?: string | null;
+  download_progress?: number | null;
+  sleep_status?: ModelInstanceListItem['sleep_status'];
   role?: string | null;
   backend?: string | null;
   backend_version?: string | null;

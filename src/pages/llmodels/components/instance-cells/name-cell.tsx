@@ -15,7 +15,11 @@ import { useIntl } from '@umijs/max';
 import { Tooltip } from 'antd';
 import _ from 'lodash';
 import React, { useEffect } from 'react';
-import { CACHE_METRICS_WINDOW, isPDModel } from '../../config';
+import {
+  CACHE_METRICS_WINDOW,
+  InstanceStatusMap,
+  isPDModel
+} from '../../config';
 import {
   DistributedServerItem,
   ModelInstanceListItem
@@ -97,9 +101,12 @@ const WorkerInfoContent: React.FC<NameCellProps> = ({
     backendVersion ? ` (${backendVersion})` : ''
   }`;
 
-  // "152 GiB" split so the unit stays subordinate to the figure.
+  // "152 GiB" split so the unit stays subordinate to the figure. A sleeping
+  // instance holds no memory: "-", as in the list.
   const [vramValue, vramUnit] = String(
-    convertFileSize(calcTotalVram(record), 1)
+    record.state === InstanceStatusMap.Sleeping
+      ? '-'
+      : convertFileSize(calcTotalVram(record), 1)
   ).split(' ');
 
   // A cross-worker instance spreads its claim over the main worker plus every

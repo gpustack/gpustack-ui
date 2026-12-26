@@ -65,6 +65,9 @@ const UI_ONLY_KEYS = [
   'overrides',
   'savedMtpDraftModel',
   'managed',
+  'savedBackendParameters',
+  'savedOrder',
+  'legacyEnvMode',
   'scheduleType',
   'manualGpuMode',
   // `RoleSpec` has no `placement_strategy`; a role always runs the model's.
@@ -210,7 +213,7 @@ export const rolesSpecToForm = (
     return [];
   }
   return _.sortBy(
-    roles,
+    roles.map((role, savedOrder) => ({ ...role, savedOrder })),
     (role: RoleSpec) => role.name === RoleValueMap.Encoder
   ).map((role: RoleSpec) => {
     const isVGPU = !!role.gpu_type_selector?.type;
@@ -253,9 +256,11 @@ export const rolesSpecToForm = (
           savedMtpDraftModel: role.speculative_config.draft_model
         }),
       ...(role.backend_parameters && {
-        backend_parameters: flagLines(role.backend_parameters)
+        backend_parameters: flagLines(role.backend_parameters),
+        savedBackendParameters: role.backend_parameters
       }),
       env_mode: role.env_mode ?? (role.env == null ? 'merge' : 'replace'),
+      ...(role.env_mode == null && { legacyEnvMode: true }),
       ...(role.volume_mounts != null
         ? {
             volume_mounts: role.volume_mounts,
@@ -292,6 +297,18 @@ export const rolesSpecToForm = (
     } as RoleFormItem;
   });
 };
+
+/**
+ * Whether a role stored without `env_mode` can go back without one.
+ *
+ * Without a mode the server runs the deployment's env when the role's is null
+ * and the role's whole map otherwise, which is `merge` over nothing and
+ * `replace` respectively. Adding the mode an edit did not choose rewrites the
+ * stored spec, and a PD deployment whose spec changed is stale until restarted.
+ * Only a `merge` that now carries role variables needs the mode.
+ */
+const keepsLegacyEnvMode = (payload: Record<string, any>) =>
+  payload.env_mode === 'replace' || payload.env == null;
 
 /**
  * One role, form shape → wire shape.
@@ -421,6 +438,9 @@ const roleFormToPayload = (
     payload.env_mode = role.env_mode;
     if (role.env_mode === 'replace') {
       payload.env = role.env ?? {};
+    }
+    if (role.legacyEnvMode && keepsLegacyEnvMode(payload)) {
+      delete payload.env_mode;
     }
   }
   const isMotorRouter = isRouter && payload.backend === 'MindIE-Motor';
@@ -563,20 +583,34 @@ export const rolesFormToPayload = (
         } as RoleFormItem)
       : role
   );
+  const sameRoles =
+    !!savedRoles?.length &&
+    savedRoles.every(({ savedOrder }) => savedOrder !== undefined) &&
+    _.isEqual(_.map(savedRoles, 'name').sort(), _.map(retained, 'name').sort());
   return _.sortBy(retained, (role: RoleFormItem) => {
+    if (sameRoles) {
+      return savedRoles.find(({ name }) => name === role.name)?.savedOrder;
+    }
     const index = RoleOrder.indexOf(role.name);
     return index === -1 ? RoleOrder.length : index;
-  })
-    .map(splitStructuredValues)
-    .map(stripDefaultResources)
-    .map((role: RoleFormItem) => demoteUntouchedGroups(role, modelValues))
-    .map((role: RoleFormItem) =>
-      roleFormToPayload(
-        role,
-        Boolean(modelValues?.speculative_config?.enabled),
-        savedRoles?.find((saved) => saved.name === role.name)
-      )
+  }).map((item: RoleFormItem) => {
+    const saved = savedRoles?.find(({ name }) => name === item.name);
+    const role = demoteUntouchedGroups(
+      stripDefaultResources(splitStructuredValues(item)),
+      modelValues
     );
+    const payload = roleFormToPayload(
+      role,
+      Boolean(modelValues?.speculative_config?.enabled),
+      saved
+    );
+    // The same lines go back in the spelling they are stored in, which may be
+    // one entry per word. Another one is a new configuration to the server.
+    return saved?.savedBackendParameters?.length &&
+      _.isEqual(item.backend_parameters, saved.backend_parameters)
+      ? { ...payload, backend_parameters: saved.savedBackendParameters }
+      : payload;
+  });
 };
 
 /**

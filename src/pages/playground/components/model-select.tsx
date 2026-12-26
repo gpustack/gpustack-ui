@@ -1,3 +1,4 @@
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import { Select as SealSelect } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
@@ -9,6 +10,8 @@ const ModelSelect: React.FC<{
   showModelSelector?: boolean;
 }> = ({ title, showModelSelector = true }) => {
   const intl = useIntl();
+  const form = Form.useFormInstance();
+  const selectedModel = Form.useWatch('model', form);
   const { onModelChange, modelList, modelDisabled } = useFormContext();
   return (
     <>
@@ -18,34 +21,40 @@ const ModelSelect: React.FC<{
         )}
       </h3>
       {showModelSelector && (
-        <Form.Item
-          name="model"
-          rules={[
-            {
-              required: true,
-              message: intl.formatMessage(
-                {
-                  id: 'common.form.rule.select'
-                },
-                {
-                  name: intl.formatMessage({ id: 'playground.model' })
-                }
-              )
-            }
-          ]}
-        >
-          <SealSelect
-            required
-            disabled={modelDisabled}
-            description={intl.formatMessage({
-              id: 'playground.model.noavailable.tips2'
-            })}
-            onChange={onModelChange}
-            showSearch={true}
-            options={modelList}
-            label={intl.formatMessage({ id: 'playground.model' })}
-          ></SealSelect>
-        </Form.Item>
+        <>
+          <Form.Item
+            name="model"
+            rules={[
+              {
+                required: true,
+                message: intl.formatMessage(
+                  {
+                    id: 'common.form.rule.select'
+                  },
+                  {
+                    name: intl.formatMessage({ id: 'playground.model' })
+                  }
+                )
+              }
+            ]}
+          >
+            <SealSelect
+              required
+              disabled={modelDisabled}
+              description={intl.formatMessage({
+                id: 'playground.model.noavailable.tips2'
+              })}
+              onChange={onModelChange}
+              showSearch={true}
+              options={modelList}
+              label={intl.formatMessage({ id: 'playground.model' })}
+            ></SealSelect>
+          </Form.Item>
+          <PluginExtraFields
+            name="PlaygroundModelNotice"
+            context={{ model: selectedModel }}
+          />
+        </>
       )}
     </>
   );

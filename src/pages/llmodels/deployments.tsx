@@ -1,6 +1,6 @@
 import { PaginationKey } from '@/config/settings';
 import { usePaginationStatus } from '@/hooks/use-pagination-status';
-import { MODEL_ROUTE_TARGETS } from '@/pages/model-routes/apis';
+import { queryRouteTargets } from '@/pages/model-routes/apis';
 import {
   applyWatchChanges,
   createPaginatedWatchStream,
@@ -13,8 +13,7 @@ import {
   TableProvider,
   useChunkRequest,
   useTableMultiSort,
-  useUpdateChunkedList,
-  useWatchList
+  useUpdateChunkedList
 } from '@gpustack/core-ui';
 import { useAccess } from '@umijs/max';
 import { useDebounceFn, useMemoizedFn } from 'ahooks';
@@ -75,15 +74,7 @@ const Models = forwardRef((props, ref) => {
   const { sortOrder, handleMultiSortChange } = useTableMultiSort();
   const { setChunkRequest, createAxiosToken } = useChunkRequest();
   const { setChunkRequest: setModelInstanceChunkRequest } = useChunkRequest();
-  const {
-    watchDataList: targetList,
-    resumeRequestsOnPageActive: resumeTargetsWatch,
-    cancelRequestsOnPageInactive: cancelTargetsWatch
-  } = useWatchList(MODEL_ROUTE_TARGETS, {
-    // this page drives pause/resume from its own tab routing (see llmodels
-    // index): an extra listener here would revive the watch on an inactive tab
-    pauseOnHidden: false
-  });
+  const [targetList, setTargetList] = useState<any[]>([]);
   const [modelInstances, setModelInstances] = useState<any[]>([]);
   const [dataSource, setDataSource] = useState<{
     dataList: ListItem[];
@@ -110,6 +101,9 @@ const Models = forwardRef((props, ref) => {
   const pdStatusRefreshTimer = useRef<ReturnType<typeof setTimeout>>();
   const silentSearchTimer = useRef<ReturnType<typeof setTimeout>>();
   const instancesToken = useRef<any>();
+  const targetsToken = useRef<any>();
+  const hasExpandedRows = useRef(false);
+  const instanceWatchActive = useRef(false);
   const modelRequest = useRef<ReturnType<typeof createAxiosToken>>();
   const [queryParams, setQueryParams] = useState({
     page: 1,
@@ -137,6 +131,22 @@ const Models = forwardRef((props, ref) => {
   });
 
   const [filterValues, setFilterValues] = useState<any>({});
+
+  const getAllRouteTargets = useMemoizedFn(async () => {
+    try {
+      targetsToken.current?.cancel?.();
+      targetsToken.current = createAxiosToken();
+      const res: any = await queryRouteTargets(
+        {},
+        { token: targetsToken.current.token, skipErrorHandler: true }
+      );
+      if (!isPageHidden.current) {
+        setTargetList(res?.items || []);
+      }
+    } catch (error) {
+      // ignore
+    }
+  });
 
   const getAllModelInstances = useMemoizedFn(async () => {
     try {
@@ -376,33 +386,67 @@ const Models = forwardRef((props, ref) => {
     }
   );
 
-  const createModelsInstanceChunkRequest = useMemoizedFn(async () => {
+  const createModelsInstanceChunkRequest = useMemoizedFn(
+    async (options?: { preserveCache?: boolean }) => {
+      chunkInstanceRequedtRef.current?.current?.cancel?.();
+      if (!options?.preserveCache) {
+        cacheInsDataListRef.current = [];
+      }
+      instanceWatchActive.current = true;
+      try {
+        chunkInstanceRequedtRef.current = setModelInstanceChunkRequest({
+          url: `${MODEL_INSTANCE_API}`,
+          params: {},
+          handler: updateInstanceHandler,
+          beforeReconnect() {
+            // treat the reconnect snapshot as the new baseline, otherwise
+            // instances deleted while the stream was down linger in the cache
+            // (their DELETE events are never re-sent)
+            cacheInsDataListRef.current = [];
+          }
+        });
+      } catch (error) {
+        instanceWatchActive.current = false;
+        // ignore
+      }
+    }
+  );
+
+  const stopModelsInstanceWatch = useMemoizedFn(() => {
+    instanceWatchActive.current = false;
     chunkInstanceRequedtRef.current?.current?.cancel?.();
-    cacheInsDataListRef.current = [];
-    try {
-      chunkInstanceRequedtRef.current = setModelInstanceChunkRequest({
-        url: `${MODEL_INSTANCE_API}`,
-        params: {},
-        handler: updateInstanceHandler,
-        beforeReconnect() {
-          // treat the reconnect snapshot as the new baseline, otherwise
-          // instances deleted while the stream was down linger in the cache
-          // (their DELETE events are never re-sent)
-          cacheInsDataListRef.current = [];
-        }
-      });
-    } catch (error) {
-      // ignore
+    instancesToken.current?.cancel?.();
+  });
+
+  const startModelsInstanceWatch = useMemoizedFn(async () => {
+    if (isPageHidden.current || instanceWatchActive.current) return;
+    // Mark active before awaiting so rapid expand clicks don't open two streams.
+    instanceWatchActive.current = true;
+    await getAllModelInstances();
+    if (isPageHidden.current || !hasExpandedRows.current) {
+      instanceWatchActive.current = false;
+      return;
+    }
+    await createModelsInstanceChunkRequest({ preserveCache: true });
+  });
+
+  const handleExpandedRowsChange = useMemoizedFn((hasExpanded: boolean) => {
+    hasExpandedRows.current = hasExpanded;
+    if (hasExpanded) {
+      void startModelsInstanceWatch();
+    } else {
+      stopModelsInstanceWatch();
     }
   });
 
   const restoreSuspendedStreams = useMemoizedFn(async () => {
     if (isPageHidden.current) return;
-    await getAllModelInstances();
-    if (isPageHidden.current) return;
-    await createModelsInstanceChunkRequest();
+    void getAllRouteTargets();
+    if (hasExpandedRows.current) {
+      await startModelsInstanceWatch();
+      if (isPageHidden.current) return;
+    }
     await createModelsChunkRequest();
-    await resumeTargetsWatch();
     if (!isPageHidden.current) {
       streamsSuspendedRef.current = false;
     }
@@ -453,9 +497,8 @@ const Models = forwardRef((props, ref) => {
     cancelModelsChunkRequest();
     cacheDataListRef.current = [];
     cacheInsDataListRef.current = [];
-    chunkInstanceRequedtRef.current?.current?.cancel?.();
-    instancesToken.current?.cancel?.();
-    cancelTargetsWatch();
+    stopModelsInstanceWatch();
+    targetsToken.current?.cancel?.();
   });
 
   const resumeRequestsOnPageActive = useMemoizedFn(async () => {
@@ -480,9 +523,12 @@ const Models = forwardRef((props, ref) => {
       fetchData({
         loadingVal: false
       });
+      void getAllRouteTargets();
       // re-align the instance cache with the backend as a backstop, in case a
       // DELETE watch event for terminated instances was missed
-      getAllModelInstances();
+      if (hasExpandedRows.current) {
+        getAllModelInstances();
+      }
     }, 300);
   });
 
@@ -502,6 +548,7 @@ const Models = forwardRef((props, ref) => {
     const generation = watchGenerationRef.current;
     const [loaded] = await Promise.all([
       fetchData(),
+      getAllRouteTargets(),
       deploymentResourcesStatus === 'failed' ||
       deploymentResourcesStatus === 'forbidden'
         ? refreshDeploymentResources?.()
@@ -576,7 +623,7 @@ const Models = forwardRef((props, ref) => {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
     const init = async () => {
-      const loaded = await fetchData();
+      const [loaded] = await Promise.all([fetchData(), getAllRouteTargets()]);
       if (disposed || isPageHidden.current) return;
       if (!loaded) {
         streamsSuspendedRef.current = true;
@@ -584,7 +631,9 @@ const Models = forwardRef((props, ref) => {
       }
       timer = setTimeout(() => {
         if (disposed || isPageHidden.current) return;
-        createModelsInstanceChunkRequest();
+        if (hasExpandedRows.current) {
+          void startModelsInstanceWatch();
+        }
         if (!modelsWatchActiveRef.current) {
           createModelsChunkRequest();
         }
@@ -604,7 +653,10 @@ const Models = forwardRef((props, ref) => {
   useEffect(() => {
     const timer = setInterval(() => {
       if (!isPageHidden.current) {
-        getAllModelInstances();
+        void getAllRouteTargets();
+        if (hasExpandedRows.current) {
+          getAllModelInstances();
+        }
         if (
           cacheDataListRef.current.some((model: ListItem) => model.deleted_at)
         ) {
@@ -643,7 +695,8 @@ const Models = forwardRef((props, ref) => {
         handleSearch={handleSearch}
         handlePageChange={handlePageChange}
         handleDeleteSuccess={fetchData}
-        handleOnToggleExpandAll={createModelsInstanceChunkRequest}
+        handleOnToggleExpandAll={startModelsInstanceWatch}
+        onExpandedRowsChange={handleExpandedRowsChange}
         onViewLogs={cancelRequestsOnPageInactive}
         onCancelViewLogs={handleOnCancelViewLogs}
         onStop={handleStop}

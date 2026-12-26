@@ -1,3 +1,4 @@
+import { getDeploymentsPlugin } from '@/plugins/deployments';
 import _ from 'lodash';
 import {
   DO_NOT_NOTIFY_RECREATE,
@@ -265,7 +266,10 @@ export const hasRecreateRelevantChanges = ({
   allStoreValues?: Record<string, any> | null;
   originalValues?: Record<string, any> | null;
 }): boolean => {
-  const current = currentValues || {};
+  const current = _.omit(
+    currentValues || {},
+    getDeploymentsPlugin().form?.fields ?? []
+  );
   const store = allStoreValues || current;
   const original = originalValues || {};
 

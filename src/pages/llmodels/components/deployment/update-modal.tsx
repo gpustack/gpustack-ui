@@ -1,4 +1,5 @@
 import { usePublishAssistantContext } from '@/components/assistant/page-context';
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import { ColumnWrapper, GSDrawer, ModalFooter } from '@gpustack/core-ui';
@@ -16,9 +17,11 @@ import { getScalingSchedulePayload } from '../../forms/scaling-schedule';
 import { useCheckCompatibility } from '../../hooks';
 import { generateGPUSelector } from '../../utils';
 import { deploymentSubmitState } from '../../utils/model-evaluation';
+import EditConflictNotice from './edit-conflict-notice';
 import DeploymentEvaluationPanel, {
   type PDEvaluationState
 } from './evaluation-panel';
+import PlanRestartNote, { runsWithoutPlan } from './plan-restart-note';
 import { hasRecreateRelevantChanges } from './recreate-check';
 
 type AddModalProps = {
@@ -27,15 +30,20 @@ type AddModalProps = {
   open: boolean;
   currentData: {
     data: FormData;
-    row?: Partial<
-      Pick<ListItem, 'id' | 'name' | 'pd_revision_status' | 'replicas'>
-    >;
+    row?: Partial<ListItem>;
     isGGUF: boolean;
     realAction?: PageActionType;
   };
   clusterList: ClusterOption[];
-  onOk: (values: FormData) => void | Promise<void>;
+  onOk: (
+    values: FormData,
+    options?: { restart?: boolean }
+  ) => void | Promise<void>;
   onCancel: () => void;
+  /** Replaces the form's values by the deployment as it is now. */
+  onReload?: () => Promise<void>;
+  /** Whether saving hit a concurrent edit conflict for this deployment. */
+  editConflict?: boolean;
 };
 
 const ModalFooterStyle = {
@@ -51,6 +59,8 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
     open,
     onOk,
     onCancel,
+    onReload,
+    editConflict,
     clusterList,
     currentData: { isGGUF, data: formData, realAction, row }
   } = props || {};
@@ -82,7 +92,11 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
   const [pdEvaluation, setPDEvaluation] = useState<PDEvaluationState | null>(
     null
   );
+  const withoutPlan = realAction === PageAction.EDIT && runsWithoutPlan(row);
+  const [restartAfterSave, setRestartAfterSave] = useState(true);
   const submitloadingRef = useRef<boolean>(false);
+  // Remounts the form, which reads its initial values only once.
+  const [formVersion, setFormVersion] = useState(0);
   const backendChangeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
@@ -229,11 +243,21 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
     );
     setLoading(true);
     try {
-      await onOk(submitData);
+      await onOk(submitData, {
+        // Only a save that attached a plan leaves the members behind it.
+        restart: withoutPlan && restartAfterSave && !!submitData.pd_plan_commit
+      });
     } finally {
       setLoading(false);
       submitloadingRef.current = false;
     }
+  };
+
+  const handleUnchanged = () => {
+    submitloadingRef.current = false;
+    setLoading(false);
+    message.info(intl.formatMessage({ id: 'models.form.update.unchanged' }));
+    onCancel();
   };
 
   const handleManulOnValuesChange = (changedValues: any, allValues: any) => {
@@ -242,6 +266,24 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
       allValues,
       source: formData?.source as string
     });
+  };
+
+  const handleReload = async () => {
+    await onReload?.();
+    // What is still being checked is about the values that are gone.
+    if (backendChangeTimerRef.current !== null) {
+      clearTimeout(backendChangeTimerRef.current);
+      backendChangeTimerRef.current = null;
+    }
+    handleOnValuesChange.cancel();
+    checkTokenRef.current?.cancel?.();
+    setPDEvaluation(null);
+    originFormData.current = null;
+    setWarningStatus({
+      show: false,
+      message: ''
+    });
+    setFormVersion((version) => version + 1);
   };
 
   const handleOnClose = () => {
@@ -260,6 +302,7 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
       submitloadingRef.current = false;
       setLoading(false);
       setPDEvaluation(null);
+      setRestartAfterSave(true);
       setWarningStatus({
         show: false,
         message: ''
@@ -361,6 +404,26 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
         }}
         footer={
           <>
+            <PluginExtraFields
+              name="DeploymentEditNotice"
+              context={{
+                record: row,
+                realAction,
+                editConflict,
+                onReload: handleReload
+              }}
+              fallback={
+                editConflict ? (
+                  <EditConflictNotice onReload={handleReload} />
+                ) : null
+              }
+            />
+            {withoutPlan && (
+              <PlanRestartNote
+                restart={restartAfterSave}
+                onChange={setRestartAfterSave}
+              />
+            )}
             <DeploymentEvaluationPanel
               pdEvaluation={pdEvaluation}
               warningStatus={
@@ -393,6 +456,7 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
         }
       >
         <DataForm
+          key={formVersion}
           open={open}
           expectedSavedRevision={expectedSavedRevision}
           onPDEvaluationChange={setPDEvaluation}
@@ -417,6 +481,8 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
           realAction={realAction}
           clusterList={clusterList}
           onOk={handleOk}
+          savedDeployment={realAction === PageAction.EDIT ? row : undefined}
+          onUnchanged={handleUnchanged}
           onFinishFailed={onFinishFailed}
           ref={formRef}
           isGGUF={isGGUF}

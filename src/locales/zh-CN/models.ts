@@ -365,6 +365,7 @@ export default {
 
   'models.scaling.paused': '已暂停',
   'models.scaling.waiting': '等待定时伸缩',
+  'models.scaling.pause': '暂停调度',
   'models.scaling.resume': '恢复调度',
   'models.scaling.pause.tip':
     '暂停部署并保留定时计划。恢复后将按当前时间执行计划。',
@@ -552,7 +553,7 @@ export default {
   'models.form.search.gguftips':
     '当 macOS 或 Windows 作节点时勾选 GGUF（搜索语音模型时取消勾选）',
   'models.form.button.addlabel': '添加标签',
-  'models.filter.category': '按类别过滤',
+  'models.filter.category': '按类别筛选',
   'models.list.more.logs': '查看更多',
   'models.catalog.release.date': '发布日期',
   'models.localpath.gguf.tips.title': 'GGUF 格式模型',
@@ -619,6 +620,17 @@ export default {
   'models.form.check.claims.role.total':
     '{role} × {replicas}：合计约 {vram} 显存',
   'models.form.check.claims.role.ram': '{role} × {replicas}：合计约 {ram} 内存',
+  'models.form.update.unchanged': '没有改动，未保存。',
+  'models.form.update.conflict.title': '这个部署刚被别人修改过',
+  'models.form.update.conflict.tips':
+    '为避免覆盖对方的修改，这次没有保存。你填写的内容还在；加载最新配置会清除它们。',
+  'models.form.update.conflict.reload': '加载最新配置',
+  'models.form.pd.planRestart.title': '这个部署还没有执行计划',
+  'models.form.pd.planRestart.desc':
+    '它创建时没有带执行计划。保存改动会给它加上计划，正在运行的实例要重启后才会用上改动；在此之前，自动扩缩和自动恢复会暂停。',
+  'models.form.pd.planRestart.checkbox': '保存后重启部署',
+  'models.form.pd.planRestart.failed':
+    '已保存，但重启没有开始。请手动重启部署让改动生效。',
   'models.form.update.tips': '更改仅在删除并重新创建实例后生效。',
   'models.table.download.progress': '进度',
   'models.table.button.apiAccessInfo': 'API 接入信息',
@@ -1142,5 +1154,6 @@ export default {
   'models.form.volumeMounts.role.inheritingCount':
     '当前继承部署级的 {count} 项卷挂载。',
   'models.form.volumeMounts.role.inheritingNone':
-    '当前继承部署级卷挂载（暂未配置）。'
+    '当前继承部署级卷挂载（暂未配置）。',
+  'models.instance.status.sleeping.tips': '正在 GPU 上休眠（{level}）'
 };

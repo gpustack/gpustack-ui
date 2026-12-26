@@ -1,4 +1,9 @@
 import { usePublishAssistantContext } from '@/components/assistant/page-context';
+import PluginExtraFields from '@/components/plugin-extra-fields';
+import {
+  getDeploymentsPlugin,
+  hasPluginComponent
+} from '@/plugins/deployments';
 import { HeaderLeft, PageBreadcrumb } from '@gpustack/core-ui';
 import { useAccess, useIntl, useSearchParams } from '@umijs/max';
 import { App, Button, Flex, Result, Tabs } from 'antd';
@@ -34,13 +39,43 @@ import InstancesTab from './instances-tab';
 import MonitoringTab, { type MonitoringTabHandle } from './monitoring-tab';
 import OverviewTab from './overview-tab';
 import RequestTracesTab from './request-traces-tab';
+import {
+  linkableTabs,
+  paramsOfDeployment,
+  paramsOfTab,
+  requestOfLink,
+  tabOfLink
+} from './utils/tab-link';
 
 type ModelLabel = { id: number; name: string };
+
+// Between the monitoring and the traces of the requests, if a plugin fills it.
+const SCALING_TAB_SLOT = 'DeploymentScalingTab';
+const BENCHMARK_TAB_SLOT = 'DeploymentBenchmarkTab';
+
+/** The locale id of the title of a plugin's tab. Without one there is no tab. */
+const pluginTabLabels = () => {
+  const labels = getDeploymentsPlugin().detailTabLabels;
+  return {
+    scaling: hasPluginComponent(SCALING_TAB_SLOT) && labels?.scaling,
+    benchmark: hasPluginComponent(BENCHMARK_TAB_SLOT) && labels?.benchmark
+  };
+};
+
+/** What a link to the page asked for within its tab. */
+interface LinkedDetail {
+  section?: string;
+  requestQuery?: string;
+  onOpenTraces: (query?: string) => void;
+}
 
 const DetailPage = ({
   id,
   tenant,
   tab,
+  section,
+  requestQuery,
+  onOpenTraces,
   onTabChange,
   onModelLabel,
   preparing,
@@ -57,7 +92,7 @@ const DetailPage = ({
   switching: boolean;
   onPrepared: (id: number, name?: string) => void;
   onPrepareFailed: (id: number) => void;
-}) => {
+} & LinkedDetail) => {
   const intl = useIntl();
   const { canSeeAdmin } = useAccess();
   const data = useMonitoringData(id, tenant, { initialTab: tab, preparing });
@@ -154,6 +189,7 @@ const DetailPage = ({
 
   if (preparing) return null;
   if (tenantKey() !== tenant) return <DetailPending />;
+  const pluginLabels = pluginTabLabels();
   const items = [
     {
       key: 'overview',
@@ -165,13 +201,54 @@ const DetailPage = ({
       label: t('monitoring'),
       children: <MonitoringTab ref={monitorRef} />
     },
+    ...(pluginLabels.scaling
+      ? [
+          {
+            key: 'scaling',
+            label: intl.formatMessage({ id: pluginLabels.scaling }),
+            destroyOnHidden: true,
+            children: (
+              <PluginExtraFields
+                name={SCALING_TAB_SLOT}
+                context={{
+                  record: model,
+                  section,
+                  openTraces: canSeeAdmin ? onOpenTraces : undefined
+                }}
+              />
+            )
+          }
+        ]
+      : []),
+    ...(pluginLabels.benchmark
+      ? [
+          {
+            key: 'benchmark',
+            label: intl.formatMessage({ id: pluginLabels.benchmark }),
+            destroyOnHidden: true,
+            children: (
+              <PluginExtraFields
+                name={BENCHMARK_TAB_SLOT}
+                context={{ record: model }}
+              />
+            )
+          }
+        ]
+      : []),
     ...(canSeeAdmin
       ? [
           {
             key: 'request-traces',
             label: intl.formatMessage({ id: 'requestTracing.title' }),
             destroyOnHidden: true,
-            children: <RequestTracesTab modelId={id} tenant={tenant} />
+            children: (
+              <RequestTracesTab
+                key={requestQuery}
+                modelId={id}
+                tenant={tenant}
+                initialQuery={requestQuery}
+              />
+            )
           }
         ]
       : []),
@@ -265,15 +342,18 @@ const DetailShell = ({
   id,
   tenant,
   initialTab,
+  linkable,
   onSyncTabParam,
-  replaceId
+  replaceId,
+  ...linked
 }: {
   id: number;
   tenant: string;
   initialTab: DetailTab;
+  linkable: DetailTab[];
   onSyncTabParam: (next: DetailTab) => void;
   replaceId: (id: number) => void;
-}) => {
+} & LinkedDetail) => {
   const intl = useIntl();
   const { message } = App.useApp();
   const [tab, setTab] = useState<DetailTab>(initialTab);
@@ -286,11 +366,13 @@ const DetailShell = ({
   const handleTabChange = useCallback(
     (next: DetailTab) => {
       syncedInitialTabRef.current =
-        next === 'configuration' ? 'configuration' : 'overview';
+        next !== 'request-traces' && linkable.includes(next)
+          ? next
+          : 'overview';
       setTab(next);
       onSyncTabParam(next);
     },
-    [onSyncTabParam]
+    [onSyncTabParam, linkable]
   );
   const [modelLabel, setModelLabel] = useState<ModelLabel | null>(null);
   const [selection, setSelection] = useState<{ from: number; to: number }>();
@@ -365,6 +447,7 @@ const DetailShell = ({
             }}
           >
             <DetailPage
+              {...linked}
               id={modelId}
               tenant={tenant}
               tab={tab}
@@ -387,34 +470,39 @@ const ModelDetail = () => {
   const tenant = useMonitoringTenant();
   const id = Number(params.get('id'));
   const intl = useIntl();
+  const { canSeeAdmin } = useAccess();
+  const pluginLabels = pluginTabLabels();
+  const linkable = linkableTabs({
+    scaling: !!pluginLabels.scaling,
+    benchmark: !!pluginLabels.benchmark,
+    traces: !!canSeeAdmin
+  });
   return Number.isSafeInteger(id) && id > 0 ? (
     <DetailShell
       key={tenant}
       id={id}
       tenant={tenant}
-      initialTab={
-        params.get('tab') === 'configuration' ? 'configuration' : 'overview'
-      }
+      initialTab={tabOfLink(params, linkable)}
+      linkable={linkable}
+      section={params.get('section') ?? undefined}
+      requestQuery={requestOfLink(params)}
+      onOpenTraces={(query) => {
+        const next = new URLSearchParams(params);
+        next.delete('section');
+        next.set('tab', 'request-traces');
+        if (query) next.set('q', query);
+        else next.delete('q');
+        setSearchParams(next, { replace: true });
+      }}
       onSyncTabParam={(nextTab) => {
-        const current = params.get('tab');
-        if (nextTab === 'configuration') {
-          if (current === 'configuration') return;
-          const next = new URLSearchParams(params);
-          next.set('tab', 'configuration');
-          setSearchParams(next, { replace: true });
-          return;
-        }
-        if (!params.has('tab')) return;
-        const next = new URLSearchParams(params);
-        next.delete('tab');
-        setSearchParams(next, { replace: true });
+        const next = paramsOfTab(params, nextTab, linkable);
+        if (next) setSearchParams(next, { replace: true });
       }}
-      replaceId={(nextId) => {
-        const next = new URLSearchParams(params);
-        next.set('id', String(nextId));
-        if (next.get('tab') !== 'configuration') next.delete('tab');
-        setSearchParams(next, { replace: true });
-      }}
+      replaceId={(nextId) =>
+        setSearchParams(paramsOfDeployment(params, nextId, linkable), {
+          replace: true
+        })
+      }
     />
   ) : (
     <Result

@@ -3,7 +3,6 @@ import { PageAction } from '@/config';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import useTableFetch from '@/hooks/use-table-fetch';
 import PageBox from '@/pages/_components/page-box';
-import { createModel } from '@/pages/llmodels/apis';
 import DeployModal from '@/pages/llmodels/components/deployment/deploy-modal';
 import DownloadModal from '@/pages/llmodels/components/download';
 import { modelSourceMap } from '@/pages/llmodels/config';
@@ -16,6 +15,7 @@ import { backendOptionsMap } from '@/pages/llmodels/constants/backend-parameters
 import useCheckBackend from '@/pages/llmodels/hooks/use-check-backend';
 import { useGenerateWorkerOptions } from '@/pages/llmodels/hooks/use-form-initial-values';
 import useRecognizeAudio from '@/pages/llmodels/hooks/use-recognize-audio';
+import { createDeployment } from '@/pages/llmodels/services/create-deployment';
 import {
   DeleteModal,
   FilterBar,
@@ -316,9 +316,7 @@ const ModelFiles = () => {
 
   const handleCreateModel = async (data: any) => {
     try {
-      const modelData = await createModel({
-        data
-      });
+      const modelData = await createDeployment(data);
       setOpenDeployModal({
         ...openDeployModal,
         show: false

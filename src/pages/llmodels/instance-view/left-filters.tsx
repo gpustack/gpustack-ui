@@ -17,6 +17,7 @@ interface LeftFiltersProps {
   clusterId?: number;
   showWorker?: boolean;
   showCategory?: boolean;
+  extra?: React.ReactNode;
   filterOptions?: {
     optionList: {
       label: string;
@@ -38,6 +39,7 @@ const LeftFilters: React.FC<LeftFiltersProps> = (props) => {
     clusterId,
     showWorker = true,
     showCategory = false,
+    extra,
     filterOptions
   } = props;
   const { labelRender, optionRender, statusOptions } =
@@ -45,7 +47,7 @@ const LeftFilters: React.FC<LeftFiltersProps> = (props) => {
   const intl = useIntl();
 
   return (
-    <Space>
+    <Space wrap={!!extra}>
       <Input
         prefix={
           <SearchOutlined
@@ -103,6 +105,7 @@ const LeftFilters: React.FC<LeftFiltersProps> = (props) => {
         options={statusOptions}
         onChange={handleStatusChange}
       ></BaseSelect>
+      {extra}
       <Button
         type="text"
         aria-label={intl.formatMessage({ id: 'common.button.refresh' })}

@@ -60,7 +60,9 @@ let tenant = 'org-a';
 let roles: { name: string }[] | null;
 let instances: { id: number; name: string; role?: string | null }[];
 let lastPagination: any;
+let plugin: any;
 beforeEach(() => {
+  plugin = undefined;
   tenant = 'org-a';
   roles = null;
   instances = [{ id: 1, name: 'Current instance' }];
@@ -81,6 +83,9 @@ mock.module(
   new URL('../../hooks/use-monitoring-data.ts', import.meta.url).href,
   { namedExports: { tenantKey: () => tenant } }
 );
+mock.module(new URL('../../../../../plugins/index.ts', import.meta.url).href, {
+  namedExports: { getGPUStackPlugin: () => plugin }
+});
 mock.module(new URL('../../config/context.ts', import.meta.url).href, {
   namedExports: {
     useDetail: () => ({
@@ -519,7 +524,7 @@ test('trace requests send the selected time range and identify details by scope 
   ]);
 });
 
-test('HTTP cells show a dot and code with response flags available on focus', async (t) => {
+test('HTTP cells show a dot and code, or that the client left, with the rest available on focus', async (t) => {
   const items = [
     { ...row, response_flags: 'DC, UT' },
     { ...row, entry_span_id: 'second', status_code: 0, response_flags: 'DC' },
@@ -560,22 +565,23 @@ test('HTTP cells show a dot and code with response flags available on focus', as
       cell.querySelector('[data-tone]')?.getAttribute('data-tone')
     ]),
     [
-      ['200', 'warning'],
-      ['—', 'warning'],
+      ['requestTracing.disconnected', 'warning'],
+      ['requestTracing.disconnected', 'warning'],
       ['499', 'error'],
       ['—', undefined],
       ['200', 'success'],
       ['302', 'inactive'],
       ['504', 'error'],
-      ['200', 'warning']
+      ['requestTracing.disconnected', 'warning']
     ]
   );
   assert.ok(!content().includes('requestTracing.success'));
   assert.equal(statuses[2].querySelector('[tabindex]'), null);
   for (const [index, notes] of [
-    [0, ['disconnected', 'upstreamTimeout']],
-    [1, ['disconnectedBeforeHeaders']],
-    [6, ['upstreamTimeout']]
+    [0, ['requestTracing.httpStatus: 200', 'requestTracing.upstreamTimeout']],
+    [1, ['requestTracing.disconnectedBeforeHeaders']],
+    [6, ['requestTracing.upstreamTimeout']],
+    [7, ['requestTracing.httpStatus: 200']]
   ] as const) {
     const trigger =
       statuses[index].querySelector<HTMLElement>('[tabindex="0"]');
@@ -584,7 +590,7 @@ test('HTTP cells show a dot and code with response flags available on focus', as
     await t.waitFor(() => {
       const tip = document.querySelector('[role="tooltip"]');
       for (const note of notes) {
-        assert.ok(tip?.textContent?.includes(`requestTracing.${note}`));
+        assert.ok(tip?.textContent?.includes(note));
       }
     });
     await act(async () => trigger.blur());
@@ -612,6 +618,36 @@ test('a detail loading from a list row shows HTTP status before the computed bus
     })
   );
   assert.ok(dialog.textContent?.includes('requestTracing.error 200'));
+});
+
+test('a plugin can add to the top of a request once its spans are read', async (t) => {
+  const pendingDetail = Promise.withResolvers<unknown>();
+  plugin = {
+    components: {
+      RequestTraceSummary: ({ context }: any) =>
+        createElement('p', null, `spans: ${context.detail.span_count}`)
+    }
+  };
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (path.endsWith('/request-traces')) return { ...page, items: [row] };
+    return pendingDetail.promise;
+  });
+  await mount(t);
+  await click(button('trace-request'));
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  assert.ok(!dialog.textContent?.includes('spans:'));
+  await act(async () =>
+    pendingDetail.resolve({ request: row, spans: [], span_count: 0 })
+  );
+  const shown = dialog.textContent!;
+  assert.ok(shown.includes('spans: 0'));
+  assert.ok(
+    shown.indexOf('requestTracing.requestMetrics') < shown.indexOf('spans: 0')
+  );
+  assert.ok(
+    shown.indexOf('spans: 0') < shown.indexOf('requestTracing.traceWaterfall')
+  );
 });
 
 test('the trace range dialog shows its query limits and trace history note', async (t) => {
@@ -956,4 +992,39 @@ test('changing modelId without remounting resets local filters, pagination, and 
   assert.equal(listQueries().at(-1)?.http_status, undefined);
   assert.equal(listQueries().at(-1)?.q, undefined);
   assert.equal(listQueries().at(-1)?.page_size, 10);
+});
+
+test('a link looks for its request once, not after a reset or on another deployment', async (t) => {
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : page
+  );
+  const root = createRoot(document.getElementById('root')!);
+  t.after(() => act(async () => root.unmount()));
+  const open = (modelId: number) =>
+    act(async () => {
+      root.render(
+        createElement(RequestTracesTab, {
+          modelId,
+          tenant,
+          initialQuery: 'req-linked'
+        })
+      );
+    });
+  const identifier = () =>
+    document.querySelector<HTMLInputElement>(
+      'input[placeholder="requestTracing.identifierPlaceholder"]'
+    )?.value;
+
+  await open(7);
+  assert.equal(listQueries().at(-1)?.q, 'req-linked');
+  assert.equal(identifier(), 'req-linked');
+
+  await open(8);
+  assert.equal(listQueries().at(-1)?.q, undefined);
+  assert.equal(identifier(), '');
+
+  await search('req-other');
+  await click(button('requestTracing.reset'));
+  assert.equal(listQueries().at(-1)?.q, undefined);
+  assert.equal(identifier(), '');
 });

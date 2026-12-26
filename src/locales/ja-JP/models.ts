@@ -378,6 +378,7 @@ export default {
 
   'models.scaling.paused': '一時停止中',
   'models.scaling.waiting': 'スケジュール待機中',
+  'models.scaling.pause': 'スケジュールを一時停止',
   'models.scaling.resume': 'スケジュールを再開',
   'models.scaling.pause.tip':
     'デプロイメントを一時停止し、スケジュールを保持します。再開時に現在の時刻で計画を適用します。',
@@ -651,6 +652,18 @@ export default {
     '{role} × {replicas}：合計で約{vram}のVRAM',
   'models.form.check.claims.role.ram':
     '{role} × {replicas}：合計で約{ram}のメモリ',
+  'models.form.update.unchanged': '変更がないため、保存しませんでした。',
+  'models.form.update.conflict.title':
+    'このデプロイは他のユーザーによって変更されました',
+  'models.form.update.conflict.tips':
+    '相手の変更を上書きしないよう、保存していません。入力内容は残っています。最新の設定を読み込むと入力内容は破棄されます。',
+  'models.form.update.conflict.reload': '最新の設定を読み込む',
+  'models.form.pd.planRestart.title': 'このデプロイには実行プランがありません',
+  'models.form.pd.planRestart.desc':
+    'プランなしで作成されています。変更を保存するとプランが付与され、実行中のインスタンスは再起動後に変更が反映されます。それまでオートスケーリングと自動復旧は一時停止します。',
+  'models.form.pd.planRestart.checkbox': '保存後にデプロイを再起動する',
+  'models.form.pd.planRestart.failed':
+    '保存しましたが、再起動を開始できませんでした。変更を反映するにはデプロイを再起動してください。',
   'models.form.update.tips':
     '変更はインスタンスを削除して再作成した後にのみ適用されます。',
   'models.table.download.progress': '進行状況',
@@ -1212,5 +1225,6 @@ export default {
   'models.form.volumeMounts.role.inheritingCount':
     'デプロイメントレベルの {count} 件のボリュームマウントを継承しています。',
   'models.form.volumeMounts.role.inheritingNone':
-    'デプロイメントレベルのボリュームマウントを継承しています（未設定）。'
+    'デプロイメントレベルのボリュームマウントを継承しています（未設定）。',
+  'models.instance.status.sleeping.tips': 'GPU 上でスリープ中（{level}）'
 };

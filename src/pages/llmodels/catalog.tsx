@@ -18,7 +18,7 @@ import _ from 'lodash';
 import React, { useCallback, useEffect, useState } from 'react';
 import PageBox, { HeaderLeft } from '../_components/page-box';
 import { useSourceConfigVisible } from '../_components/source-config';
-import { createModel, queryCatalogItemSpec, queryCatalogList } from './apis';
+import { queryCatalogItemSpec, queryCatalogList } from './apis';
 import { queryRecipe } from './apis/recipes';
 import CatalogList from './components/catalog/catalog-list';
 import CatalogSourceEntry from './components/catalog/catalog-source-entry';
@@ -32,6 +32,7 @@ import {
   recipeCard
 } from './config/recipes';
 import { CatalogItem as CatalogItemType, FormData } from './config/types';
+import { createDeployment } from './services/create-deployment';
 
 const ViewMap = {
   Models: 'models',
@@ -107,11 +108,9 @@ const Catalog: React.FC = () => {
   const handleCreateModel = useCallback(
     async (data: FormData) => {
       try {
-        const modelData = await createModel({
-          data: {
-            ..._.omit(data, ['size', 'quantization'])
-          }
-        });
+        const modelData = await createDeployment(
+          _.omit(data, ['size', 'quantization']) as FormData
+        );
         writeState(IS_FIRST_LOGIN, false);
         setOpenDeployModal({
           ...openDeployModal,

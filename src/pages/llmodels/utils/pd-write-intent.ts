@@ -30,6 +30,60 @@ export function pdDraftFingerprint(draft: PDDeploymentDraft) {
   );
 }
 
+// `null`, `undefined`, `''`, `[]` and `{}` all say "nothing set" on the wire.
+const withoutEmpty = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    const items = value.map(withoutEmpty);
+    return items.length ? items : undefined;
+  }
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value)
+      .map(([key, entry]) => [key, withoutEmpty(entry)] as const)
+      .filter(([, entry]) => entry !== undefined);
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  }
+  return value === null || value === '' ? undefined : value;
+};
+
+const canonical = (value: unknown) =>
+  JSON.stringify(withoutEmpty(value) ?? null, (_key, entry) =>
+    entry && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.fromEntries(
+          Object.keys(entry)
+            .sort()
+            .map((key) => [key, entry[key]])
+        )
+      : entry
+  );
+
+// A role without mounts of its own (`[]`) differs from one that takes those of
+// the deployment (`null`).
+const tellMountsApart = (roles: unknown) =>
+  Array.isArray(roles)
+    ? roles.map((role) =>
+        role?.volume_mounts?.length === 0
+          ? { ...role, volume_mounts: 'none' }
+          : role
+      )
+    : roles;
+
+/**
+ * Whether saving `payload` would leave the stored deployment as it is: every
+ * field it writes already holds that value, however an empty one is spelled.
+ * The plan commit a save attaches is not a setting.
+ */
+export function writesNothingNew(
+  payload: Record<string, any>,
+  saved: Record<string, any>
+) {
+  const valueOf = (values: Record<string, any>, key: string) =>
+    canonical(key === 'roles' ? tellMountsApart(values.roles) : values[key]);
+  return Object.keys(payload).every(
+    (key) =>
+      key === 'pd_plan_commit' || valueOf(payload, key) === valueOf(saved, key)
+  );
+}
+
 export function pdPreviewTokenExpired(commit?: PDPlanCommit) {
   // The resolver prefixes signed tokens with their expiry in Unix seconds.
   if (!commit?.preview_token) return false;

@@ -1,13 +1,13 @@
-import {
-  InstanceStatusMap,
-  InstanceStatusMapValue,
-  status
-} from '@/pages/llmodels/config';
+import { InstanceStatusMap, status } from '@/pages/llmodels/config';
 import {
   DistributedServerItem,
   ModelInstanceListItem as ListItem,
   ModelInstanceListItem
 } from '@/pages/llmodels/config/types';
+import {
+  getInstanceStatusMessage,
+  getInstanceStatusText
+} from '@/pages/llmodels/utils/instance-status';
 import { convertFileSize } from '@/utils';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import {
@@ -278,16 +278,13 @@ const InstanceStatusTag: React.FC<{
         }
         statusValue={{
           status:
-            instanceData.state === InstanceStatusMap.Downloading &&
+            (instanceData.state === InstanceStatusMap.Downloading &&
             instanceData.download_progress === 100
               ? status[InstanceStatusMap.Running]
-              : status[instanceData.state],
-          text: InstanceStatusMapValue[instanceData.state],
-          message:
-            instanceData.state === InstanceStatusMap.Downloading &&
-            instanceData.download_progress === 100
-              ? ''
-              : instanceData.state_message
+              : status[instanceData.state]) ||
+            status[InstanceStatusMap.Unknown],
+          text: getInstanceStatusText(instanceData.state) || instanceData.state,
+          message: getInstanceStatusMessage(instanceData, intl)
         }}
       />
     </>

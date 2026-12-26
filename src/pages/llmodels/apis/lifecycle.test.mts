@@ -3,6 +3,7 @@ import { mock, test } from 'node:test';
 
 const calls: Array<[string, any]> = [];
 const models = new Map<number, any>();
+const failures: any[] = [];
 mock.module('@umijs/max', {
   namedExports: {
     request: async (url: string, options: any) => {
@@ -12,6 +13,8 @@ mock.module('@umijs/max', {
         if (!models.has(id)) throw new Error('deployment not found');
         return structuredClone(models.get(id));
       }
+      const failure = failures.shift();
+      if (failure) throw failure;
       return { id, ...options.data };
     }
   }
@@ -160,4 +163,61 @@ test('failed reads do not fall back to a stale deployment or block other selecti
     calls.filter(([, options]) => options.method === 'PUT').map(([url]) => url),
     ['/models/5']
   );
+});
+
+const conflict = (message: string, code?: string) =>
+  Object.assign(new Error(message), {
+    response: {
+      status: 409,
+      data: { reason: 'Conflict', message, ...(code && { details: { code } }) }
+    }
+  });
+const outdated = () => conflict('Changed.', 'model_updated_at_conflict');
+const methods = () => calls.map(([, { method }]) => method);
+
+test('starting and stopping name the version they were decided on', async () => {
+  calls.length = 0;
+  models.set(9, { id: 9, name: 'm', replicas: 2, updated_at: 'T1' });
+  await updateModelLifecycle(9, 'stop');
+  const [[, read], [, write]] = calls;
+  assert.equal(write.headers['X-GPUStack-Expected-Updated-At'], 'T1');
+  assert.equal('updated_at' in write.data, false);
+  assert.equal(read.skipErrorHandler, true);
+  assert.equal(write.skipErrorHandler, true);
+});
+
+test('a status change in between does not keep a deployment from stopping', async () => {
+  calls.length = 0;
+  failures.push(outdated(), outdated());
+  await updateModelLifecycle(9, 'stop');
+  assert.deepEqual(methods(), ['GET', 'PUT', 'GET', 'PUT', 'GET', 'PUT']);
+
+  calls.length = 0;
+  failures.push(outdated(), outdated(), outdated());
+  await assert.rejects(updateModelLifecycle(9, 'stop'), /Changed/);
+  assert.equal(calls.length, 6);
+});
+
+test('nothing is sent once somebody else was faster', async () => {
+  calls.length = 0;
+  failures.push(outdated());
+  const pending = updateModelLifecycle(9, 'stop');
+  models.set(9, { id: 9, name: 'm', replicas: 2, updated_at: 'T1' });
+  await Promise.resolve();
+  models.set(9, { id: 9, name: 'm', replicas: 0, updated_at: 'T2' });
+  assert.equal(await pending, null);
+  assert.deepEqual(methods(), ['GET', 'PUT', 'GET']);
+});
+
+test('any other error is not tried again', async () => {
+  models.set(9, { id: 9, name: 'm', replicas: 2, updated_at: 'T1' });
+  for (const error of [
+    conflict('The model is being deleted; wait for its workloads to stop.'),
+    Object.assign(new Error('no'), { response: { status: 403 } })
+  ]) {
+    calls.length = 0;
+    failures.push(error);
+    await assert.rejects(updateModelLifecycle(9, 'stop'), (e) => e === error);
+    assert.deepEqual(methods(), ['GET', 'PUT']);
+  }
 });

@@ -424,7 +424,7 @@ const baseRoutes = [
         icon: 'icon-gpu1',
         selectedIcon: 'icon-gpu-filled',
         defaultIcon: 'icon-gpu1',
-        component: './resources/components/gpus',
+        component: './resources/gpus',
         subMenu: ['/resources/gpus/detail']
       },
       {

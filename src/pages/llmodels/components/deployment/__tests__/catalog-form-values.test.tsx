@@ -219,3 +219,32 @@ for (const roles of [null, []]) {
     assert.deepEqual(values.worker_selector, { pool: 'ascend' });
   });
 }
+
+// The store holds the form state of a plugin's sections; the plugin decides
+// what of it is submitted. Merged back, it reached the server as is.
+test('fields of a plugin come from the submitted values only', async () => {
+  const { GPUStackPluginManager } =
+    await import('../../../../../plugins/manager');
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: { form: { fields: ['plugin_settings'] } }
+  });
+  try {
+    const form = {
+      getFieldsValue: () => ({
+        backend: 'vLLM',
+        plugin_settings: { enabled: false, draft: true }
+      })
+    };
+    assert.equal(
+      Object.hasOwn(getCatalogFormValues(form, {}), 'plugin_settings'),
+      false
+    );
+    const submitted: any = getCatalogFormValues(form, {
+      plugin_settings: { enabled: true }
+    } as any);
+    assert.deepEqual(submitted.plugin_settings, { enabled: true });
+    assert.equal(getCatalogFormValues(form, {}).backend, 'vLLM');
+  } finally {
+    GPUStackPluginManager.register('enterprise', {});
+  }
+});

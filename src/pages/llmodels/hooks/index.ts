@@ -5,6 +5,7 @@ import {
 } from '@/atoms/system';
 import { queryModelFilesList } from '@/pages/resources/apis';
 import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
+import { getDeploymentsPlugin } from '@/plugins/deployments';
 import { convertFileSize } from '@/utils';
 import { createAxiosToken } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -766,7 +767,11 @@ export const useCheckCompatibility = () => {
     options?: EvaluationChangeOptions;
     onRetry?: () => void;
   }) => {
-    const { allValues, options, onRetry } = params;
+    const { options, onRetry } = params;
+    // First of all, so that a change the check does not look at starts none.
+    const allValues =
+      getDeploymentsPlugin().form?.toEvaluation?.(params.allValues) ??
+      params.allValues;
     if (options?.policyChanged) clearCacheFormValues();
     const roles = rolesFormToPayload(allValues.roles, allValues);
     if (

@@ -139,8 +139,9 @@ mock.module(
     namedExports: { categoryToPathMap: { llm: '/playground/chat' } }
   }
 );
+let plugin: any = {};
 mock.module(new URL('../../../../../plugins/index.ts', import.meta.url).href, {
-  namedExports: { getGPUStackPlugin: () => ({}) }
+  namedExports: { getGPUStackPlugin: () => plugin }
 });
 mock.module(new URL('../../../../../atoms/user.ts', import.meta.url).href, {
   namedExports: {
@@ -458,6 +459,33 @@ test('header distinguishes manual stops, scheduled zero targets, deleting, and u
   assert.equal(badge()?.textContent, 'models.state.error');
   assert.equal(badge()?.getAttribute('data-status-tag'), 'error');
   assert.equal(badge()?.getAttribute('title'), '1/1 instances failed');
+});
+
+test('a plugin may show the state in the header, and gets the one of the host', async (t) => {
+  t.after(() => {
+    plugin = {};
+  });
+  plugin = {
+    components: {
+      DeploymentDetailStatus: ({ context, fallback }: any) =>
+        createElement(
+          'span',
+          { 'data-plugin-status': context.record.id },
+          context.record.replicas ? fallback : 'asleep'
+        )
+    }
+  };
+  const header = await mount({ replicas: 0, ready_replicas: 0 });
+  t.after(header.unmount);
+  const status = () =>
+    document
+      .querySelector('h1')
+      ?.parentElement?.querySelector('[data-plugin-status="7"]');
+  assert.equal(status()?.textContent, 'asleep');
+  assert.equal(document.querySelector('[data-status-tag]'), null);
+
+  await header.render(baseModel);
+  assert.ok(status()?.querySelector('[data-status-tag="success"]'));
 });
 
 test('deleting PD deployment turns header and every role dot transitioning', async (t) => {

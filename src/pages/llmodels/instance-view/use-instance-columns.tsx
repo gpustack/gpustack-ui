@@ -24,6 +24,7 @@ import {
   getGPUTypeClusterId,
   getGPUTypeSelector
 } from '../components/instance-cells/vgpu-info';
+import { InstanceStatusMap } from '../config';
 import {
   DistributedServerItem,
   ModelInstanceListItem as ListItem,
@@ -209,10 +210,14 @@ const useInstancesColumns = (options: {
         minWidth: 130,
         render: (text, record) => (
           <AutoTooltip ghost>
-            {convertFileSize(
-              record.computed_resource_claim?.vram ? calcTotalVram(record) : 0,
-              1
-            )}
+            {record.state === InstanceStatusMap.Sleeping
+              ? '-'
+              : convertFileSize(
+                  record.computed_resource_claim?.vram
+                    ? calcTotalVram(record)
+                    : 0,
+                  1
+                )}
           </AutoTooltip>
         )
       },

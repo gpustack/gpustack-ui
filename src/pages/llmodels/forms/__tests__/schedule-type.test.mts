@@ -8,6 +8,7 @@ const empty = () => null;
 const manual = 'manual';
 const fullGPU = 'full';
 const missingGPU = 'models.form.gpuselector';
+let cascader: any;
 mock.module('@umijs/max', {
   namedExports: { useIntl: () => ({ formatMessage: ({ id }: any) => id }) }
 });
@@ -16,8 +17,13 @@ mock.module('antd-style', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    Cascader: ({ required }: { required: boolean }) =>
-      createElement('input', { 'data-gpu-selector': '', required }),
+    Cascader: (props: any) => {
+      cascader = props;
+      return createElement('input', {
+        'data-gpu-selector': '',
+        required: props.required
+      });
+    },
     LabelInfo: empty,
     LabelSelector: empty,
     LabelSelectorProvider: empty,
@@ -125,6 +131,24 @@ test('manual scheduling requires specific GPU devices even when gpus_per_replica
       )
     );
     assert.equal(await validate(), undefined);
+
+    // Only the text of a chosen GPU has its number; the stored value stays.
+    const { displayRender } = cascader;
+    assert.equal(
+      displayRender(
+        ['worker', 'NVIDIA A10'],
+        [{ value: 'worker' }, { value: 'worker:cuda:0', index: 0 }]
+      ),
+      'worker / GPU 0 · NVIDIA A10'
+    );
+    // One that is gone, or not read yet, is named by what is stored.
+    assert.equal(
+      displayRender(['worker', 'worker:cuda:0'], [undefined, undefined]),
+      'worker / worker:cuda:0'
+    );
+    assert.deepEqual(form.getFieldValue([...selectorPath, 'gpu_ids']), [
+      ['worker', 'worker:cuda:0']
+    ]);
   } finally {
     await act(async () => root.unmount());
     dom.window.close();

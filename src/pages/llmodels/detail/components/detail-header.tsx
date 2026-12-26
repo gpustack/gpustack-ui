@@ -1,4 +1,6 @@
+import PluginExtraFields from '@/components/plugin-extra-fields';
 import ToolbarConfigProvider from '@/components/toolbar-config-provider';
+import { canOpenDeploymentInPlayground } from '@/plugins/deployments';
 import { ApiOutlined, ExperimentOutlined } from '@ant-design/icons';
 import { IconFont, StatusTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -52,6 +54,10 @@ const DetailHeader = ({
   const deploymentStatus = getDeploymentStatus(model, intl, { instances });
   const canAccess =
     isCurrent() && isModelServable(model) && !!metadata.data?.target;
+  const canOpenPlayground =
+    isCurrent() &&
+    (isModelServable(model) || canOpenDeploymentInPlayground(model)) &&
+    !!metadata.data?.target;
   const canBenchmark =
     isCurrent() &&
     isModelServable(model) &&
@@ -66,13 +72,24 @@ const DetailHeader = ({
       openedRoute.current = null;
     }
   }, [canAccess, routeKey]);
+  const canRunServingAction = (
+    current: ListItem,
+    action: 'api' | 'playground'
+  ) =>
+    isModelServable(current) ||
+    (action === 'playground' && canOpenDeploymentInPlayground(current));
   const openServingAction = async (action: 'api' | 'playground') => {
-    if (!isCurrent() || !isModelServable(latestModel.current)) return;
+    if (!isCurrent() || !canRunServingAction(latestModel.current, action))
+      return;
     setPending(action);
     try {
       const verified = await reload();
       const current = latestModel.current;
-      if (!isCurrent() || !isModelServable(current) || !verified?.target)
+      if (
+        !isCurrent() ||
+        !canRunServingAction(current, action) ||
+        !verified?.target
+      )
         return;
       const route = {
         id: verified.target.route_id,
@@ -121,7 +138,11 @@ const DetailHeader = ({
             {model.name}
           </Typography.Title>
           <ModelTag categoryKey={model.categories?.[0] || ''} />
-          <StatusTag statusValue={deploymentStatus} />
+          <PluginExtraFields
+            name="DeploymentDetailStatus"
+            context={{ record: model }}
+            fallback={<StatusTag statusValue={deploymentStatus} />}
+          />
         </Flex>
         <ToolbarConfigProvider>
           <Flex
@@ -156,29 +177,29 @@ const DetailHeader = ({
               </Button>
             )}
             {canAccess && (
-              <>
-                <Button
-                  icon={<ApiOutlined />}
-                  onClick={() => void openServingAction('api')}
-                  loading={pending === 'api'}
-                  disabled={!!pending || metadata.loading}
-                  style={{ whiteSpace: 'nowrap' }}
-                >
-                  {intl.formatMessage({
-                    id: 'models.table.button.apiAccessInfo'
-                  })}
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<ExperimentOutlined />}
-                  onClick={() => void openServingAction('playground')}
-                  loading={pending === 'playground'}
-                  disabled={!!pending || metadata.loading}
-                  style={{ whiteSpace: 'nowrap' }}
-                >
-                  {intl.formatMessage({ id: 'models.openinplayground' })}
-                </Button>
-              </>
+              <Button
+                icon={<ApiOutlined />}
+                onClick={() => void openServingAction('api')}
+                loading={pending === 'api'}
+                disabled={!!pending || metadata.loading}
+                style={{ whiteSpace: 'nowrap' }}
+              >
+                {intl.formatMessage({
+                  id: 'models.table.button.apiAccessInfo'
+                })}
+              </Button>
+            )}
+            {canOpenPlayground && (
+              <Button
+                type="primary"
+                icon={<ExperimentOutlined />}
+                onClick={() => void openServingAction('playground')}
+                loading={pending === 'playground'}
+                disabled={!!pending || metadata.loading}
+                style={{ whiteSpace: 'nowrap' }}
+              >
+                {intl.formatMessage({ id: 'models.openinplayground' })}
+              </Button>
             )}
           </Flex>
         </ToolbarConfigProvider>

@@ -9,6 +9,7 @@ import type { PDModeResolution } from '../../config/types';
 
 const capacityMessage = '当前可用算力放不下这一组';
 let transportRows: string[] = [];
+let offeredFor: string[] | undefined;
 const mode = {
   name: 'vllm-nixl',
   transport: 'NIXL',
@@ -20,7 +21,7 @@ const mode = {
   roles: { prefill: {}, decode: {} }
 };
 const context = {
-  vendorsByCluster: { 1: ['nvidia'] },
+  vendorsByCluster: { 1: ['nvidia'] } as Record<number, string[]>,
   isGGUF: false,
   clusterList: [{ value: 1, ready_workers: 1, gpus: 1 }],
   flatBackendOptions: [
@@ -99,11 +100,18 @@ mock.module(
       () => ({
         pdModes: [mode],
         getPDModes: async () => [mode],
-        buildOptions: () => [
-          { value: mode.name, label: 'NIXL', disabled: false },
-          { value: 'vllm-mooncake', label: 'Mooncake', disabled: false },
-          { value: 'vllm-ascend-mooncake', label: 'Mooncake', disabled: false }
-        ],
+        buildOptions: (_backend?: string, vendors?: string[]) => {
+          offeredFor = vendors;
+          return [
+            { value: mode.name, label: 'NIXL', disabled: false },
+            { value: 'vllm-mooncake', label: 'Mooncake', disabled: false },
+            {
+              value: 'vllm-ascend-mooncake',
+              label: 'Mooncake',
+              disabled: false
+            }
+          ];
+        },
         isCustomMode: (name: string) => name === 'custom',
         findMode: (name: string) => (name === mode.name ? mode : undefined)
       }),
@@ -278,6 +286,23 @@ test('the transport menu distinguishes recipes with the same transport label', a
     assert.match(rows[0], /vllm-mooncake/);
     assert.match(rows[1], /vllm-ascend-mooncake/);
   } finally {
+    await rendered.cleanup();
+  }
+});
+
+test('the PD form opens before the GPUs of the cluster are known and follows them', async () => {
+  context.vendorsByCluster = {};
+  const rendered = await renderPD();
+  try {
+    assert.ok(rendered.container.querySelector('[data-field="pdMode"]'));
+    assert.deepEqual(offeredFor, []);
+    context.vendorsByCluster = { 1: ['ascend'], 2: ['nvidia'] };
+    await act(async () => {
+      rendered.form.setFieldValue(['roles', 0, 'replicas'], 2);
+    });
+    assert.deepEqual(offeredFor, ['ascend']);
+  } finally {
+    context.vendorsByCluster = { 1: ['nvidia'] };
     await rendered.cleanup();
   }
 });

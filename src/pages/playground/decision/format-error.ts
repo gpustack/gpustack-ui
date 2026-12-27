@@ -312,30 +312,28 @@ const extractPythonFieldValue = (
   }
   if (key === 'loc' && (firstChar === '(' || firstChar === '[')) {
     const closeChar = firstChar === '(' ? ')' : ']';
-    const closeIndex = entry.indexOf(closeChar, valueStart + 1);
-    if (closeIndex === -1) {
-      return null;
-    }
-    const inner = entry.slice(valueStart + 1, closeIndex);
     const parts: string[] = [];
-    for (let i = 0; i < inner.length; i += 1) {
-      const ch = inner[i];
+    for (let i = valueStart + 1; i < entry.length; i += 1) {
+      const ch = entry[i];
       if (ch === "'" || ch === '"') {
-        const parsed = readQuotedString(inner, i);
-        if (parsed) {
-          parts.push(parsed.value);
-          i = parsed.endIndex;
+        const parsed = readQuotedString(entry, i);
+        if (!parsed) {
+          return null;
         }
+        parts.push(parsed.value);
+        i = parsed.endIndex;
+      } else if (ch === closeChar) {
+        return formatLocArray(parts) || null;
       } else if (/\d/.test(ch)) {
         let j = i;
-        while (j < inner.length && /\d/.test(inner[j])) {
+        while (j < entry.length && /\d/.test(entry[j])) {
           j += 1;
         }
-        parts.push(inner.slice(i, j));
+        parts.push(entry.slice(i, j));
         i = j - 1;
       }
     }
-    return formatLocArray(parts) || null;
+    return null;
   }
   return null;
 };

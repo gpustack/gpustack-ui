@@ -286,6 +286,10 @@ export default {
     'アセットはありません。画像をアップロードすると img-N で参照できます。',
   'playground.decision.assets.deletedStillReferenced':
     'Assets から削除しましたが、Questions ではまだ {placeholders} が参照されています。必要に応じて質問を調整してください。',
+  'playground.decision.error.incompatibleImageParam':
+    'この推論エンジンは画像パラメータ "{field}" を受け付けません。アップロードした画像を削除して再試行するか、このエンジンがサポートする画像入力形式を確認してください。',
+  'playground.decision.error.incompatibleImageInput':
+    'この推論エンジンは今回のリクエストの画像入力形式に対応していません。アップロードした画像を削除して再試行するか、このエンジンがサポートする画像入力形式を確認してください。',
   'playground.tool': 'ツール',
   'playground.tools.title': 'ツール',
   'playground.tools.tips':

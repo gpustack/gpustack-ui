@@ -16,6 +16,8 @@ Flagging these as "missing" is a **false positive** — do not recommend them:
 6. **No English-only uppercase micro-labels**: `text-transform: uppercase` + wide `letter-spacing` breaks CJK typography.
 7. **No `@media` queries** unless explicitly requested by a developer (use Ant Design `Row` / `Col` for responsive columns).
 8. **Keep `FormDrawer` & `DeleteModal` `dismissible={false}` default**: Do not flag Escape/mask non-dismissal on these components as a defect.
+9. **Desktop-only (no mobile adaptation)**: GPUStack UI targets desktop browsers only (`ProLayout` sets `disableMobile={true}`). Never recommend phone/portrait-mobile layouts (`375px`/`390px`), mobile bottom navigation bars, hamburger menus, mobile card-list replacements for data tables, or `44×44px` touch-target inflation.
+10. **Keep built-in composite form micro-triggers native**: Antd / `@gpustack/core-ui` built-in sub-controls (`allowClear` clear icons at `12px`, `Tag` built-in `closeIcon`, `InputNumber` step arrows) intentionally keep their native dimensions — never override Antd internal classes to inflate them to `24px`/`28px` or flag them as target-size defects.
 
 ---
 
@@ -28,6 +30,7 @@ All theme configuration lives under `src/config/theme/`:
    - Antd 6 emits `--ant-*` CSS variables automatically. **NEVER write `--ant-*` declarations in any `.less` or `.css` file.**
 2. **Layer 2 — GPUStack Semantic CSS Tokens (`src/config/theme/tokens.less`)**:
    - Stores cross-package semantic variables not covered by Antd: layout paddings (`--layout-content-*`, `--page-content-padding`), extended borders (`--color-border-container`, `--color-border-overlay`), page background (`--color-bg-page`), status palette (`--color-status-*`), typography & modal radius vars.
+   - **NEVER alias `var(--ant-*)` inside `html` / `:root` blocks**: Antd 6 scopes `--ant-*` variables to a descendant `ConfigProvider` class, so root-level `--x: var(--ant-*)` aliases resolve to guaranteed-invalid/transparent (consuming `var(--ant-*)` directly on descendant elements is fine).
    - **Overlay rule**:
      - Light mode: use Antd's native multi-layer shadow (`--ant-box-shadow-secondary`), **no extra border**.
      - Dark mode: use `1px solid var(--color-border-overlay)` (`rgba(255, 255, 255, 0.12)`) + `background-clip: border-box`.
@@ -66,6 +69,18 @@ Core spatial rhythm: **`4 / 8 / 12 / 16 / 24px`** (outer loose, inner tight).
 | Chart / analytics card padding | **`16px 20px`** (regular small cards `16px`) | Analytics / monitoring chart cards |
 | Sider width | Expanded `220px` / collapsed `56px`, item height `32px`, icon-text `8px` | `sider-menu.tsx` / `theme/*.ts` |
 
+### Desktop Responsive Breakpoint Tiers (`src/config/breakpoints.ts`)
+
+GPUStack UI uses Ant Design's 24-column Grid (`<Row>` / `<Col>`, common gutter `16` or `24`) without hand-written `@media` queries, scoped to desktop viewports:
+
+| Breakpoint | Width | Role & Layout Expectation |
+| :--- | :--- | :--- |
+| **`xxl`** | `>= 1600px` | Wide desktop (`1920px+`) — full multi-column monitoring/card layouts; avoid lone `name` `span: 2` crushing sibling table columns |
+| **`xl`** | `1200–1599px` | **Primary design baseline** (`1280px` / `1440px`) — zero clipping or overlap across lists, details, monitoring, and forms (`minWidth >= 176` on timestamp columns) |
+| **`lg`** | `992–1199px` | Compact desktop / effective main-pane width when sider (`220px`) + docked AI assistant (`~460px`) are open together — collapse overflow filters via `ResponsiveFilterBar` and scroll `SealTable` horizontally via `scroll={{ x: true }}` |
+| **`md`** | `768–991px` | Desktop half-screen fallback — preserve functional structure and scrollability without mobile-specific redesign |
+| **`xs` / `sm`** | `< 768px` | **Non-target page viewports** — narrow-container rules (`min-width: 0`, `flex-wrap: wrap`, horizontal Markdown table scroll) apply only inside docked panels (`~460px` assistant) and narrow drawers |
+
 ---
 
 ## Border Radius Role Hierarchy
@@ -100,6 +115,12 @@ Because `src/layouts/index.tsx` sets global `<ConfigProvider componentSize="larg
 | Monitoring control strips, embedded cards, AI assistant confirmation cards & card inputs | **`32px`** | Explicitly set `size="middle"` (or local `componentSize="middle"`) |
 | Header icon buttons & pagination controls | **`28px`** | `height: 28px`, `border-radius: 6px` |
 
+### Pointer Hit-Target & Spacing Rules
+
+- **Minimum hit target (WCAG 2.2 SC 2.5.8)**: Standalone interactive controls and custom business icon triggers (toolbar/header icons, table row actions, card menus, custom copy/close/expand icons) MUST provide a hit area **`>= 24 × 24 CSS px`**. Wrap `14–16px` visual icons inside a **`>= 28 × 28px`** button hit area rather than binding `onClick` to bare `<Icon />` elements.
+- **Built-in composite sub-controls exempt**: Native Antd / `@gpustack/core-ui` form micro-triggers (`allowClear` clear icons, `Tag` built-in `closeIcon`, `InputNumber` step arrows) keep their library defaults and are exempt from the `24px`/`28px` hit-target requirement.
+- **Action spacing & anti-misclick**: Keep **`>= 8px`** spacing between adjacent standalone action buttons (`12–16px` between destructive and primary actions), and avoid placing another clickable custom `suffix` icon directly adjacent to an input's `allowClear` icon.
+
 ### List Toolbar Mandatory Rules
 
 - Every filter dropdown in a toolbar MUST use `@gpustack/core-ui`'s **`BaseSelect`**, never bare `antd Select`.
@@ -127,5 +148,5 @@ Pick by **meaning**, never generic `antd Tag` for status or category:
   - **Neutral filled button** (`variant="filled"`, default neutral color — as built into `MetadataList`, `LabelSelector`, and `ListInput`) inside field list containers; or
   - **Primary inline link button** (`<Button type="link"><PlusOutlined /> ...</Button>`) placed flush beside `SectionTitle` via its `extra` prop for adding section blocks (e.g., adding a backend version).
   - Avoid full-width `type="dashed" block` buttons or heavy solid `type="primary"` buttons for in-form dynamic additions.
-- **Contrast rule**: `--ant-color-text-tertiary` is ~3.36:1 in light mode (below AA 4.5:1) — use `--ant-color-text-secondary` for resting descriptions/body text; reserve `--ant-color-text-tertiary` for icons, placeholders, low-frequency action buttons (e.g., copy icon), and auxiliary chrome.
+- **Role-based contrast & text sizing rule**: Normal text, table headers, sider labels, and status tag labels require **`>= 4.5:1`** (`--ant-color-text-tertiary` is ~3.36:1 in light mode — use `--ant-color-text-secondary` for resting descriptions/body text and reserve `--ant-color-text-tertiary` for icons, placeholders, low-frequency action glyphs like copy icons, and auxiliary chrome); interactive control boundaries, focus indicators, and informative chart graphics require **`>= 3:1`**; purely decorative hairlines (such as `outlined` `StatusTag` borders at `1.41–1.68:1`) are exempt so borders never overpower their `>= 4.5:1` label. Avoid fixed `height` on text-wrapping containers that clips multi-line or resized text (use `min-height`).
 - **Keyboard focus visibility**: Distinguish **Class A** (keyboard-unreachable: `document.activeElement` cannot reach it — fix with a real `<button>`/`<a>` or `tabIndex` + key handler, not just a ring) from **Class B** (focusable, but `outline`, `box-shadow`, and `border-color` are all unchanged on `:focus-visible`). A faint focus *glow* alone (~`1.13:1` in this theme) does not count as a visible focus indicator.

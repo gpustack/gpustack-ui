@@ -216,6 +216,32 @@ test('formats inline Pydantic validation error using fallback param and escaped 
   assert.equal(result, "questions: Value doesn't match schema");
 });
 
+test('parses loc tuples and lists containing closing brackets inside quoted keys', () => {
+  const err = {
+    response: {
+      status: 400,
+      data: {
+        error: {
+          message:
+            "2 validation errors:\n  {'type': 'missing', 'loc': ('body', 'questions', 'q(1)', 'criteria'), 'msg': 'Field required', 'input': {}}\n  {'type': 'string_type', 'loc': ['body', 'questions', 'opt[0]', 'label'], 'msg': 'Input should be a valid string', 'input': 1}",
+          type: 'Bad Request',
+          code: 400
+        }
+      }
+    }
+  };
+
+  const result = formatDecisionError(err, {
+    withImages: false,
+    formatMessage: mockFormatMessage
+  });
+
+  assert.equal(
+    result,
+    'questions.q(1).criteria: Field required; questions.opt[0].label: Input should be a valid string'
+  );
+});
+
 test('formats non-image FastAPI detail arrays cleanly', () => {
   const err = {
     response: {

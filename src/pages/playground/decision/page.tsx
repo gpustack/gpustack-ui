@@ -31,7 +31,6 @@ import RightContainer from '../components/right-container';
 import ThumbImg from '../components/thumb-img';
 import UploadImg from '../components/upload-img';
 import ViewCommonCode from '../components/view-common-code';
-import { extractErrorMessage } from '../config';
 import { decisionSamples } from '../config/samples';
 import usePlaygroundAssistantContext from '../hooks/use-assistant-context';
 import '../style/decision.less';
@@ -40,6 +39,7 @@ import { generateDecisionCode } from '../view-code/decision';
 import DecisionWorkspace, {
   DecisionWorkspaceHandle
 } from './decision-workspace';
+import { formatDecisionError } from './format-error';
 import DataForm from './forms';
 
 interface MessageProps {
@@ -789,6 +789,11 @@ const GroundDecision: React.FC<MessageProps> = forwardRef((props, ref) => {
     // the loading flag of the run that replaced it.
     const token = requestToken.current;
     const isCurrent = () => requestToken.current === token;
+    let withImages = false;
+    let sentFields: { assets: boolean; images: boolean } = {
+      assets: false,
+      images: false
+    };
     try {
       // The selector's model wins: GPUStack resolves the target route from
       // body.model, so the selector is the single source of truth.
@@ -802,7 +807,7 @@ const GroundDecision: React.FC<MessageProps> = forwardRef((props, ref) => {
       // "images" engines get only the array, "assets" engines get only the
       // map, everyone else gets both.
       const { assets, topLevelImages } = buildImageRequest();
-      const withImages = Object.keys(assets).length > 0;
+      withImages = Object.keys(assets).length > 0;
       const contract = imageInputContract(parameters.model);
       if (withImages) {
         if (contract !== 'assets') {
@@ -811,6 +816,10 @@ const GroundDecision: React.FC<MessageProps> = forwardRef((props, ref) => {
         if (contract !== 'images') {
           requestBody.assets = assets;
         }
+        sentFields = {
+          assets: Boolean(requestBody.assets),
+          images: Boolean(requestBody.images)
+        };
       }
       // The opt-in image header, attached whenever assets are present
       // (issue #6622 item 3); the gateway passes it through.
@@ -836,10 +845,13 @@ const GroundDecision: React.FC<MessageProps> = forwardRef((props, ref) => {
       }
       setAnswers(null);
       setMeta(null);
-      // The axios response carries the engine's message; fall back to the
-      // error itself. extractErrorMessage always yields a string, so the
-      // alert never renders nothing.
-      setError(extractErrorMessage(err?.response) || extractErrorMessage(err));
+      setError(
+        formatDecisionError(err, {
+          withImages,
+          sentFields,
+          formatMessage: intl.formatMessage
+        })
+      );
     } finally {
       if (isCurrent()) {
         setLoading(false);

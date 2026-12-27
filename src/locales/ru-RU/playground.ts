@@ -281,6 +281,10 @@ export default {
     'Нет ассетов. Загрузите изображение, чтобы ссылаться на него как img-N.',
   'playground.decision.assets.deletedStillReferenced':
     'Удалено из Assets, но в Questions всё ещё есть ссылки на {placeholders}. При необходимости скорректируйте вопросы.',
+  'playground.decision.error.incompatibleImageParam':
+    'Этот движок инференса не принимает параметр изображения "{field}". Удалите загруженные изображения и повторите попытку или проверьте поддерживаемый формат ввода изображений.',
+  'playground.decision.error.incompatibleImageInput':
+    'Этот движок инференса не поддерживает формат ввода изображений из этого запроса. Удалите загруженные изображения и повторите попытку или проверьте поддерживаемый формат ввода изображений.',
   'playground.tool': 'Инструмент',
   'playground.tools.title': 'Инструменты',
   'playground.tools.tips':

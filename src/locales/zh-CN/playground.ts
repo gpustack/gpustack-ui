@@ -259,6 +259,10 @@ export default {
   'playground.decision.assets.empty': '暂无资产。上传图片后可用 img-N 引用。',
   'playground.decision.assets.deletedStillReferenced':
     '已从 Assets 移除，但 Questions 中仍引用 {placeholders}。请按需调整问题。',
+  'playground.decision.error.incompatibleImageParam':
+    '当前推理引擎不支持 "{field}" 图片参数。请移除已上传的图片后重试，或确认该引擎支持的图片输入格式。',
+  'playground.decision.error.incompatibleImageInput':
+    '当前推理引擎不支持本次请求的图片输入格式。请移除已上传的图片后重试，或确认该引擎支持的图片输入格式。',
   'playground.tool': '工具',
   'playground.tools.title': '工具',
   'playground.tools.tips':

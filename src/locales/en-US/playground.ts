@@ -279,6 +279,10 @@ export default {
     'No assets. Upload an image to reference it as img-N.',
   'playground.decision.assets.deletedStillReferenced':
     'Removed from Assets, but the questions still reference {placeholders}. Adjust the questions as needed.',
+  'playground.decision.error.incompatibleImageParam':
+    'This inference engine does not accept the "{field}" image parameter. Remove the uploaded image(s) to retry, or verify the image input format supported by this engine.',
+  'playground.decision.error.incompatibleImageInput':
+    'This inference engine does not support the image input format sent by this request. Remove the uploaded image(s) to retry, or verify the image input format supported by this engine.',
   'playground.tool': 'Tool',
   'playground.tools.title': 'Tools',
   'playground.tools.tips':

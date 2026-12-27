@@ -280,6 +280,10 @@ export default {
     'Varlık yok. Bir görsel yükleyip img-N olarak referans verebilirsiniz.',
   'playground.decision.assets.deletedStillReferenced':
     "Assets'ten kaldırıldı, ancak Questions hâlâ {placeholders} referansını içeriyor. Soruları gerektiği gibi ayarlayın.",
+  'playground.decision.error.incompatibleImageParam':
+    'Bu çıkarım motoru "{field}" görsel parametresini kabul etmiyor. Yeniden denemek için yüklenen görselleri kaldırın veya bu motorun desteklediği görsel giriş biçimini doğrulayın.',
+  'playground.decision.error.incompatibleImageInput':
+    'Bu çıkarım motoru bu istekte gönderilen görsel giriş biçimini desteklemiyor. Yeniden denemek için yüklenen görselleri kaldırın veya bu motorun desteklediği görsel giriş biçimini doğrulayın.',
   'playground.tool': 'Araç',
   'playground.tools.title': 'Araçlar',
   'playground.tools.tips':

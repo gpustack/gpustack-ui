@@ -28,6 +28,14 @@ const UNREFERENCED_ASSET_RE = /not referenced|unreferenced|must be referenced/i;
 
 const VALIDATION_ERROR_HEADER_RE = /\b\d+\s+validation errors?:/i;
 
+const ASSETS_WORD_RE = /\bassets\b/i;
+const IMAGES_WORD_RE = /\bimages\b/i;
+
+const PYTHON_FIELD_RE = {
+  msg: /['"]msg['"]\s*:\s*/,
+  loc: /['"]loc['"]\s*:\s*/
+} as const;
+
 const stripBodyPrefix = (loc: string): string => {
   const trimmed = loc.trim();
   if (trimmed.toLowerCase().startsWith('body.') && trimmed.length > 5) {
@@ -164,18 +172,10 @@ const extractImageParamFromLoc = (loc: unknown): ImageParamName | null => {
 
 const detectMentionedImageParams = (text: string): Set<ImageParamName> => {
   const found = new Set<ImageParamName>();
-  if (
-    /(?:body\.assets|\(\s*['"]body['"]\s*,\s*['"]assets['"]\s*\)|\[\s*['"]body['"]\s*,\s*['"]assets['"]\s*\]|['"`]assets['"`]|\bassets\b)/i.test(
-      text
-    )
-  ) {
+  if (ASSETS_WORD_RE.test(text)) {
     found.add('assets');
   }
-  if (
-    /(?:body\.images|\(\s*['"]body['"]\s*,\s*['"]images['"]\s*\)|\[\s*['"]body['"]\s*,\s*['"]images['"]\s*\]|['"`]images['"`]|\bimages\b)/i.test(
-      text
-    )
-  ) {
+  if (IMAGES_WORD_RE.test(text)) {
     found.add('images');
   }
   return found;
@@ -197,9 +197,6 @@ const detectIncompatibleImageField = (
   }
 
   const text = envelope.rawMessage;
-  if (UNREFERENCED_ASSET_RE.test(text)) {
-    return { matched: false, field: null };
-  }
 
   // 1. Structured FastAPI / Pydantic detail array
   if (Array.isArray(envelope.detail)) {
@@ -232,12 +229,22 @@ const detectIncompatibleImageField = (
   }
 
   const paramField = extractImageParamFromLoc(envelope.errorParam);
-  const isUnsupportedSignal =
-    FIELD_UNSUPPORTED_RE.test(text) ||
-    (envelope.errorType?.toLowerCase() === 'api_usage_error' &&
-      (paramField !== null || detectMentionedImageParams(text).size > 0));
+  let mentionedCache: Set<ImageParamName> | null = null;
+  const getMentioned = () => {
+    if (!mentionedCache) {
+      mentionedCache = detectMentionedImageParams(text);
+    }
+    return mentionedCache;
+  };
 
-  if (!isUnsupportedSignal) {
+  const isExplicitUnsupported = FIELD_UNSUPPORTED_RE.test(text);
+  const isApiUsageImageError =
+    !isExplicitUnsupported &&
+    envelope.errorType?.toLowerCase() === 'api_usage_error' &&
+    !UNREFERENCED_ASSET_RE.test(text) &&
+    (paramField !== null || getMentioned().size > 0);
+
+  if (!isExplicitUnsupported && !isApiUsageImageError) {
     return { matched: false, field: null };
   }
 
@@ -245,7 +252,7 @@ const detectIncompatibleImageField = (
     return { matched: true, field: paramField };
   }
 
-  const mentioned = detectMentionedImageParams(text);
+  const mentioned = new Set(getMentioned());
   const sent = context.sentFields;
   if (sent) {
     for (const field of [...mentioned]) {
@@ -299,8 +306,7 @@ const extractPythonFieldValue = (
   entry: string,
   key: 'msg' | 'loc'
 ): string | null => {
-  const keyRe = new RegExp(`['"]${key}['"]\\s*:\\s*`);
-  const match = keyRe.exec(entry);
+  const match = PYTHON_FIELD_RE[key].exec(entry);
   if (!match) {
     return null;
   }
@@ -347,7 +353,7 @@ const formatFastApiDetailArray = (detail: unknown): string | null => {
     return lines.length > 0 ? lines.join('; ') : null;
   }
 
-  const formatted: string[] = [];
+  const formatted = new Set<string>();
   for (const item of detail) {
     if (!item || typeof item !== 'object') {
       continue;
@@ -358,12 +364,9 @@ const formatFastApiDetailArray = (detail: unknown): string | null => {
       continue;
     }
     const loc = formatLocArray((item as any).loc);
-    const line = loc ? `${loc}: ${msg}` : msg;
-    if (!formatted.includes(line)) {
-      formatted.push(line);
-    }
+    formatted.add(loc ? `${loc}: ${msg}` : msg);
   }
-  return formatted.length > 0 ? formatted.join('; ') : null;
+  return formatted.size > 0 ? [...formatted].join('; ') : null;
 };
 
 const formatPydanticValidationText = (
@@ -387,7 +390,7 @@ const formatPydanticValidationText = (
     return null;
   }
 
-  const formatted: string[] = [];
+  const formatted = new Set<string>();
   for (const entry of entries) {
     const msg = extractPythonFieldValue(entry, 'msg')?.trim();
     if (!msg) {
@@ -399,13 +402,10 @@ const formatPydanticValidationText = (
       : entries.length === 1 && fallbackParam
         ? stripBodyPrefix(fallbackParam)
         : '';
-    const line = loc ? `${loc}: ${msg}` : msg;
-    if (!formatted.includes(line)) {
-      formatted.push(line);
-    }
+    formatted.add(loc ? `${loc}: ${msg}` : msg);
   }
 
-  return formatted.length > 0 ? formatted.join('; ') : null;
+  return formatted.size > 0 ? [...formatted].join('; ') : null;
 };
 
 const extractFallbackMessage = (result: any): string => {

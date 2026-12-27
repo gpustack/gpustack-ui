@@ -41,6 +41,14 @@ Load only the references relevant to the current task or diff:
    - Overriding Antd / `@gpustack/core-ui` built-in composite form micro-triggers (`allowClear`, `Tag` `closeIcon`, `InputNumber` steppers) to `24px`/`28px`
 3. **Separate diff scope from pre-existing debt**: When reviewing a PR, only flag issues introduced or directly touched by the diff unless a pre-existing bug actively breaks the new feature. Never ask to refactor untouched legacy `styled-components` or legacy `antd Table` files.
 4. **Calibrate severity honestly**: Never inflate `P2`/`P3` convention or polish items into `P0`/`P1`.
+5. **Target Ant Design v6 (`antd ^6.3`), never flag from v5 memory**: Never claim an Antd prop is invalid or non-existent based on v5 knowledge — TypeScript catches real prop errors, and local reviews must verify against `node_modules/antd/es/<component>/*.d.ts`. Common valid v6 props that replace deprecated v5 names include:
+   - `Alert`: `title` (replaces deprecated `message`)
+   - `Divider`: `orientation="vertical" | "horizontal"` (replaces `type`) and `titlePlacement` (replaces `orientation="left" | "right" | "center"`)
+   - `Space` / `Splitter`: `orientation` (replaces `direction` / `layout`)
+   - `Button`: `iconPlacement` (replaces `iconPosition`)
+   - `Drawer` / `Modal` / `Tooltip` / `Tabs`: `destroyOnHidden` (replaces `destroyOnClose` / `destroyInactiveTabPane`)
+   - `Spin`: `description` (replaces `tip`)
+   - `Tag`: `variant="filled" | "outlined" | "solid"` (replaces `bordered={false}`); plus semantic `classNames` / `styles` and `mask={{ closable }}`
 
 ## Review Workflow
 
@@ -86,6 +94,7 @@ Update this repository (`gpustack-ui-guidelines`) as the single source of truth 
 
 ### Revision Log
 
+- `2026-12-27`: Added Ant Design v6 (`antd ^6.3`) anti-false-positive rule and high-frequency v5-to-v6 prop rename reference (`Alert.title`, `Divider.orientation`/`titlePlacement`, `Space`/`Splitter.orientation`, `Button.iconPlacement`, `destroyOnHidden`, `Spin.description`, `Tag.variant`, semantic `classNames`/`styles`, `mask={{ closable }}`) to `SKILL.md` and `opencodereview/rule.json`.
 - `2026-12-27`: Formalized desktop-only (no mobile adaptation) and native built-in form micro-trigger (`allowClear`, `Tag` `closeIcon`, `InputNumber` steppers) exclusions in Explicit Non-Goals; added desktop responsive breakpoint tiers (`xxl`/`xl`/`lg`/`md`), WCAG 2.2 SC 2.5.8 pointer hit-target floor (`>= 24×24px`, wrapping `14–16px` custom icons in `>= 28px` buttons), role-based contrast bar (`4.5:1` text / `3:1` controls & informative graphics / decorative hairline exemption), and root-level `var(--ant-*)` alias red line across `tokens-and-controls.md`, `SKILL.md`, and `opencodereview/rule.json`.
 - `2026-12-25`: Narrowed table selection policy to default all new data tables to `SealTable` (documenting configurable `showRowNumber`/`columnSettings`/`resizable`/`rowSelection`/`stickyPagination` opt-outs and `SimpleTable` for minimal static/tooltip tables) while restricting new bare `antd Table` usage to an explicit capability-gap allowlist (`virtual` scroll, `fixed` columns, compact `size="small"`/`onRow`/radio form tables), and added structured Tooltip rules (`GroupedInfoTooltipContent` for grouped key-value details, `TooltipList` for categorized field descriptions).
 - `2026-12-25`: Expanded `component-catalog.yaml` with 14 audited high-frequency components and look-alike disambiguation rules (`AutoTooltip ghost`, `DropdownButtons` vs `DropdownActions` locale defaults, `SimpleSelect`/`MultipleSelect`, `CollapseContainer` vs `CollapsePanel`, `SectionHeader` vs `SectionTitle`, `CheckboxField` vs `Checkbox`, `AlertBlockInfo` vs `AlertInfo`, `HighlightCode` vs banned `ViewerEditor`, duplicate-name import routing) and synced key red lines into `opencodereview/rule.json`.

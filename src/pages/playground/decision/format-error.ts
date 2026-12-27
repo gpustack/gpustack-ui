@@ -215,7 +215,8 @@ const detectIncompatibleImageField = (
         typeof (item as any).msg === 'string' ? (item as any).msg : '';
       if (
         itemType === 'extra_forbidden' ||
-        FIELD_UNSUPPORTED_RE.test(itemMsg)
+        (FIELD_UNSUPPORTED_RE.test(itemMsg) &&
+          !UNREFERENCED_ASSET_RE.test(itemMsg))
       ) {
         rejectedFields.add(field);
       }
@@ -237,14 +238,12 @@ const detectIncompatibleImageField = (
     return mentionedCache;
   };
 
-  const isExplicitUnsupported = FIELD_UNSUPPORTED_RE.test(text);
-  const isApiUsageImageError =
-    !isExplicitUnsupported &&
-    envelope.errorType?.toLowerCase() === 'api_usage_error' &&
-    !UNREFERENCED_ASSET_RE.test(text) &&
-    (paramField !== null || getMentioned().size > 0);
+  const isUnsupportedSignal =
+    FIELD_UNSUPPORTED_RE.test(text) ||
+    (envelope.errorType?.toLowerCase() === 'api_usage_error' &&
+      (paramField !== null || getMentioned().size > 0));
 
-  if (!isExplicitUnsupported && !isApiUsageImageError) {
+  if (!isUnsupportedSignal || UNREFERENCED_ASSET_RE.test(text)) {
     return { matched: false, field: null };
   }
 

@@ -166,6 +166,32 @@ test('does not misclassify unreferenced asset api_usage_error as incompatible im
   );
 });
 
+test('does not misclassify unreferenced-asset errors even when wording says assets are not permitted', () => {
+  const err = {
+    response: {
+      status: 400,
+      data: {
+        error: {
+          message: 'Unreferenced assets are not permitted in this request.',
+          type: 'Bad Request',
+          code: 400
+        }
+      }
+    }
+  };
+
+  const result = formatDecisionError(err, {
+    withImages: true,
+    sentFields: { assets: true, images: false },
+    formatMessage: mockFormatMessage
+  });
+
+  assert.equal(
+    result,
+    'Unreferenced assets are not permitted in this request.'
+  );
+});
+
 test('formats non-image vLLM Pydantic validation errors without raw Python dict noise', () => {
   const err = {
     response: {

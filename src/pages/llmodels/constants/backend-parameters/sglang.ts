@@ -2001,7 +2001,9 @@ export const sglangParameterHints = (
   if (phaseGraphs) additions.push(...phaseGraphFlags);
   if (modern) additions.push(...replacementFlags);
   for (const flag of additions) {
-    byFlag.set(flag, { label: flag, value: flag });
+    if (!byFlag.has(flag)) {
+      byFlag.set(flag, { label: flag, value: flag });
+    }
   }
   return [...byFlag.values()];
 };

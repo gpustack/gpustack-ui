@@ -53,6 +53,12 @@ import {
 
 const filterPattern = /^(.*?)(?:-\d+-of-\d+)?(\.gguf)?$/;
 
+const DEPLOY_ERROR_MESSAGE_MAP = {
+  worker_not_found: 'resources.modelfiles.deploy.workerNotFound',
+  cluster_not_found: 'resources.modelfiles.deploy.clusterNotFound',
+  fetch_failed: 'resources.modelfiles.deploy.workerLoadFailed'
+} as const;
+
 const ModelFiles = () => {
   const { identifyModelTask } = useRecognizeAudio();
   const { checkCurrentbackend } = useCheckBackend();
@@ -113,7 +119,7 @@ const ModelFiles = () => {
   }, [dataSource.dataList, rowSelection.selectedRows]);
   const intl = useIntl();
   const { showSuccess } = useAppUtils();
-  const [downloadModalStatus, setDownlaodMoalStatus] = useState<{
+  const [downloadModalStatus, setDownloadModalStatus] = useState<{
     show: boolean;
     width: number | string;
     source: string;
@@ -250,12 +256,7 @@ const ModelFiles = () => {
           return;
         }
         if (resolved.status !== 'ok') {
-          const messageId =
-            resolved.status === 'worker_not_found'
-              ? 'resources.modelfiles.deploy.workerNotFound'
-              : resolved.status === 'cluster_not_found'
-                ? 'resources.modelfiles.deploy.clusterNotFound'
-                : 'resources.modelfiles.deploy.workerLoadFailed';
+          const messageId = DEPLOY_ERROR_MESSAGE_MAP[resolved.status];
           message.error(intl.formatMessage({ id: messageId }));
           return;
         }
@@ -282,7 +283,7 @@ const ModelFiles = () => {
   const handleClickDropdown = (item: any) => {
     const config = modalConfig[item.key];
     if (config) {
-      setDownlaodMoalStatus({ ...config });
+      setDownloadModalStatus({ ...config });
     }
   };
 
@@ -307,7 +308,7 @@ const ModelFiles = () => {
   };
 
   const handleDownloadCancel = () => {
-    setDownlaodMoalStatus({
+    setDownloadModalStatus({
       ...downloadModalStatus,
       show: false
     });
@@ -316,7 +317,7 @@ const ModelFiles = () => {
   const handleDownload = async (data: any) => {
     try {
       await downloadModelFile(data);
-      setDownlaodMoalStatus({
+      setDownloadModalStatus({
         ...downloadModalStatus,
         show: false
       });

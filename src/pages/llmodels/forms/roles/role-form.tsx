@@ -132,6 +132,7 @@ const RoleForm: React.FC<RoleFormProps> = ({
       footer: (
         <BackendParametersList
           namePrefix={['roles', index]}
+          resolvedBackendVersion={resolved?.backend_version}
           optionalDefaults={
             v2
               ? parameterDefaults(backendDefaults, recipeParameters)

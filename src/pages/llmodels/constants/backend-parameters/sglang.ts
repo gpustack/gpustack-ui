@@ -1,4 +1,5 @@
-import { BackendParameter } from './index';
+import { gte, valid } from 'semver';
+import type { BackendParameter } from './index';
 
 // Generated from the SGLang `launch_server` server arguments reference:
 // https://docs.sglang.io/docs/advanced_features/server_arguments
@@ -1887,5 +1888,122 @@ const options: BackendParameter[] = [
     options: []
   }
 ];
+
+// SGLang 0.5.14 introduces per-phase flags and deprecates the old aliases.
+const legacyGraphFlags = [
+  '--disable-cuda-graph',
+  '--cuda-graph-max-bs',
+  '--cuda-graph-bs',
+  '--disable-piecewise-cuda-graph',
+  '--enforce-piecewise-cuda-graph',
+  '--piecewise-cuda-graph-tokens',
+  '--piecewise-cuda-graph-compiler',
+  '--piecewise-cuda-graph-max-tokens'
+];
+const phaseGraphFlags = [
+  '--cuda-graph-config',
+  '--disable-decode-cuda-graph',
+  '--disable-prefill-cuda-graph',
+  '--cuda-graph-max-bs-decode',
+  '--cuda-graph-max-bs-prefill',
+  '--cuda-graph-bs-decode',
+  '--cuda-graph-bs-prefill'
+];
+
+// SGLang 1.0 removes PD multiplexing and rejects these flags and choices.
+const removedFlags = [
+  '--enable-dp-attention',
+  '--monokernel-backend',
+  '--enable-flashinfer-allreduce-fusion',
+  '--disable-fast-image-processor',
+  '--disable-outlines-disk-cache',
+  '--show-time-cost',
+  '--triton-attention-reduce-in-fp32',
+  '--enable-pdmux',
+  '--pdmux-config-path',
+  '--sm-group-num'
+];
+
+const removedAttentionBackends = ['nsa', 'compressed', 'tokenspeed_mla'];
+const toolParserReplacements = new Map([
+  ['qwen25', 'qwen'],
+  ['glm45', 'glm']
+]);
+const removedChoices = new Map([
+  ['--tool-call-parser', [...toolParserReplacements.keys()]],
+  ['--attention-backend', removedAttentionBackends],
+  ['--prefill-attention-backend', removedAttentionBackends],
+  ['--decode-attention-backend', removedAttentionBackends],
+  ['--speculative-draft-attention-backend', removedAttentionBackends],
+  ['--moe-a2a-backend', ['flashinfer']],
+  ['--speculative-moe-a2a-backend', ['flashinfer']]
+]);
+
+const replacementFlags = [
+  '--image-processor-backend',
+  '--flashinfer-allreduce-fusion-backend'
+];
+
+const engineRelease = (version?: string | null) =>
+  version?.toLowerCase().endsWith('-custom')
+    ? null
+    : valid(version?.replace(/\.post\d+$/, ''));
+
+const hintParts = (line: string) => line.trim().split(/[\s=]+/, 2);
+
+export function sglangParserReplacement(line: string, version?: string | null) {
+  const [flag, value] = hintParts(line);
+  if (flag !== '--tool-call-parser') return;
+  const replacement = toolParserReplacements.get(value);
+  const release = engineRelease(version);
+  if (!replacement || !release || !gte(release, '1.0.0')) return;
+  return `${flag}=${replacement}`;
+}
+
+export const sglangParameterHints = (
+  hints: Global.HintOptions[],
+  version?: string | null
+) => {
+  // Keep the common parameters first, including the built-in choices for
+  // flags that also appear as plain names in the server's hints.
+  const byFlag = new Map(hints.map((hint) => [hint.value, hint]));
+  const release = engineRelease(version);
+  if (version && !release) {
+    return [...byFlag.values()];
+  }
+
+  // Auto can resolve to either generation depending on the selected Worker.
+  const modern = release && gte(release, '1.0.0');
+  const attentionDP = release && gte(release, '0.5.22');
+  const phaseGraphs = release && gte(release, '0.5.14');
+  const exclude = new Set([
+    ...(!release || modern ? removedFlags : []),
+    ...(!release ? replacementFlags : []),
+    ...(!release || phaseGraphs ? legacyGraphFlags : []),
+    ...(!phaseGraphs ? phaseGraphFlags : []),
+    ...(!attentionDP
+      ? ['--attn-dp-size', '--attention-data-parallel-size']
+      : [])
+  ]);
+  for (const [line, hint] of byFlag) {
+    const [flag, argument] = hintParts(line);
+    const removed = !release || modern ? removedChoices.get(flag) : undefined;
+    if (exclude.has(flag) || removed?.includes(argument)) {
+      byFlag.delete(line);
+    } else if (removed && hint.opts) {
+      byFlag.set(line, {
+        ...hint,
+        opts: hint.opts.filter(({ value }) => !removed.includes(String(value)))
+      });
+    }
+  }
+  const additions = attentionDP ? ['--attn-dp-size'] : [];
+  if (phaseGraphs) additions.push(...phaseGraphFlags);
+  if (modern) additions.push(...replacementFlags);
+  for (const flag of additions) {
+    byFlag.set(flag, { label: flag, value: flag });
+  }
+  return [...byFlag.values()];
+};
 
 export default options;

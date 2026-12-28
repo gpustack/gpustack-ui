@@ -525,6 +525,8 @@ export default {
     'При смене бэкенда параметры, пользовательский образ и команда запуска сбрасываются. Переменные окружения будут очищены или заменены значениями нового бэкенда по умолчанию.',
   'models.form.backend': 'Бэкенд',
   'models.form.backend_parameters': 'Параметры бэкенда',
+  'models.form.backend_parameters.sglang.parserReplacement':
+    'В SGLang 1.0 это имя парсера вызовов инструментов удалено. Используйте {replacement}.',
   'models.form.backend_parameters.priorityScheduling.tips':
     'Включает планирование по приоритету в движке. При включённом «Включить приоритет запросов» GPUStack сам запускает движок с ним; политика, заданная здесь, используется вместо этого.',
   'models.instance.params.configured': 'Задано пользователем',

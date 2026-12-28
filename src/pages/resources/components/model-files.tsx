@@ -14,7 +14,10 @@ import {
 import { SourceType } from '@/pages/llmodels/config/types';
 import { backendOptionsMap } from '@/pages/llmodels/constants/backend-parameters';
 import useCheckBackend from '@/pages/llmodels/hooks/use-check-backend';
-import { useGenerateWorkerOptions } from '@/pages/llmodels/hooks/use-form-initial-values';
+import {
+  useGenerateWorkerOptions,
+  type WorkerOption
+} from '@/pages/llmodels/hooks/use-form-initial-values';
 import useRecognizeAudio from '@/pages/llmodels/hooks/use-recognize-audio';
 import {
   DeleteModal,
@@ -22,9 +25,9 @@ import {
   IconFont,
   NoResult,
   Table as SealTable,
-  type TableOrder,
   useAppUtils,
-  useBodyScroll
+  useBodyScroll,
+  type TableOrder
 } from '@gpustack/core-ui';
 import { useIntl, useNavigate } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
@@ -53,12 +56,18 @@ const filterPattern = /^(.*?)(?:-\d+-of-\d+)?(\.gguf)?$/;
 const ModelFiles = () => {
   const { identifyModelTask } = useRecognizeAudio();
   const { checkCurrentbackend } = useCheckBackend();
-  const { getWorkerOptionList, workerOptions, clusterList, workersList } =
-    useGenerateWorkerOptions();
+  const {
+    getWorkerOptionList,
+    resolveWorkerForDeploy,
+    workerOptions,
+    clusterList,
+    workersList
+  } = useGenerateWorkerOptions();
   const { saveScrollHeight, restoreScrollHeight } = useBodyScroll();
   const [modelsExpandKeys, setModelsExpandKeys] = useAtom(modelsExpandKeysAtom);
   const navigate = useNavigate();
   const modelFilesByIdRef = useRef<Map<string | number, ListItem>>(new Map());
+  const deployRequestIdRef = useRef(0);
   const deleteModelFileSafely = useMemoizedFn(
     async (id: string | number, params: { checked: boolean }) => {
       const record = modelFilesByIdRef.current.get(id);
@@ -108,11 +117,9 @@ const ModelFiles = () => {
     show: boolean;
     width: number | string;
     source: string;
-    hasLinuxWorker: boolean;
   }>({
     show: false,
     width: 600,
-    hasLinuxWorker: false,
     source: modelSourceMap.huggingface_value
   });
   const [openDeployModal, setOpenDeployModal] = useState<{
@@ -131,6 +138,9 @@ const ModelFiles = () => {
 
   useEffect(() => {
     getWorkerOptionList();
+    return () => {
+      deployRequestIdRef.current += 1;
+    };
   }, []);
 
   const extractFileName = (name: string) => {
@@ -172,7 +182,11 @@ const ModelFiles = () => {
     };
   };
 
-  const generateInitialValues = (record: ListItem, gpuOptions: any[]) => {
+  const generateInitialValues = (
+    record: ListItem,
+    gpuOptions: any[],
+    worker?: WorkerOption
+  ) => {
     const isGGUF = checkIsGGUF(record);
     const audioModelTag = identifyModelTask(
       record.source,
@@ -190,13 +204,12 @@ const ModelFiles = () => {
     );
 
     // select the worker current model file is downloaded to.
-    const targetWorker = _.find(workersList, { value: record.worker_id })
-      ?.labels?.['worker-name'];
+    const resolvedWorker =
+      worker ?? _.find(workersList, { value: record.worker_id });
+    const targetWorker = resolvedWorker?.labels?.['worker-name'];
 
     return {
-      cluster_id: workersList?.find(
-        (worker) => worker.value === record.worker_id
-      )?.cluster_id,
+      cluster_id: resolvedWorker?.cluster_id,
       ...getModelInfo(record),
       worker_selector: targetWorker
         ? {
@@ -231,15 +244,35 @@ const ModelFiles = () => {
         await retryDownloadModelFile(record.id);
         showSuccess();
       } else if (val === 'deploy') {
+        const requestId = ++deployRequestIdRef.current;
+        const resolved = await resolveWorkerForDeploy(record.worker_id);
+        if (requestId !== deployRequestIdRef.current) {
+          return;
+        }
+        if (resolved.status !== 'ok') {
+          const messageId =
+            resolved.status === 'worker_not_found'
+              ? 'resources.modelfiles.deploy.workerNotFound'
+              : resolved.status === 'cluster_not_found'
+                ? 'resources.modelfiles.deploy.clusterNotFound'
+                : 'resources.modelfiles.deploy.workerLoadFailed';
+          message.error(intl.formatMessage({ id: messageId }));
+          return;
+        }
+
         saveScrollHeight();
 
-        const initialValues = generateInitialValues(record, []);
-        setOpenDeployModal({
-          ...openDeployModal,
+        const initialValues = generateInitialValues(
+          record,
+          [],
+          resolved.worker
+        );
+        setOpenDeployModal((prev) => ({
+          ...prev,
           initialValues: initialValues,
           isGGUF: initialValues.isGGUF,
           show: true
-        });
+        }));
       }
     } catch (error) {
       // console.log('error', error);
@@ -248,11 +281,8 @@ const ModelFiles = () => {
 
   const handleClickDropdown = (item: any) => {
     const config = modalConfig[item.key];
-    const hasLinuxWorker = workersList.some(
-      (worker) => _.toLower(worker.labels?.os) === 'linux'
-    );
     if (config) {
-      setDownlaodMoalStatus({ ...config, hasLinuxWorker });
+      setDownlaodMoalStatus({ ...config });
     }
   };
 
@@ -298,10 +328,11 @@ const ModelFiles = () => {
   };
 
   const handleDeployModalCancel = () => {
-    setOpenDeployModal({
-      ...openDeployModal,
+    deployRequestIdRef.current += 1;
+    setOpenDeployModal((prev) => ({
+      ...prev,
       show: false
-    });
+    }));
     restoreScrollHeight();
   };
 
@@ -338,12 +369,12 @@ const ModelFiles = () => {
   });
 
   const readyWorkers = useMemo(() => {
-    return workerOptions.map((item) => {
-      item.children = item.children?.filter(
+    return workerOptions.map((item) => ({
+      ...item,
+      children: item.children?.filter(
         (child) => child.state === WorkerStatusMap.ready
-      );
-      return item;
-    });
+      )
+    }));
   }, [workerOptions]);
 
   return (
@@ -398,7 +429,6 @@ const ModelFiles = () => {
           open={downloadModalStatus.show}
           source={downloadModalStatus.source}
           width={downloadModalStatus.width}
-          hasLinuxWorker={downloadModalStatus.hasLinuxWorker}
           workerOptions={readyWorkers}
           workersList={workersList}
         ></DownloadModal>

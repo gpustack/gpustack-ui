@@ -1,7 +1,7 @@
 import { clusterListAtom } from '@/atoms/models';
 import { queryClusterList } from '@/pages/cluster-management/apis';
 import { ClusterListItem } from '@/pages/cluster-management/config/types';
-import { queryWorkersList } from '@/pages/resources/apis';
+import { queryWorker, queryWorkersList } from '@/pages/resources/apis';
 import {
   WorkerStatusMap,
   WorkerStatusMapValue
@@ -25,6 +25,48 @@ const toWorkerOption = (item: WorkerListItem) => ({
   labels: item.labels || {},
   name: item.name
 });
+
+const toClusterOption = (item: ClusterListItem) => ({
+  label: item.name,
+  value: item.id,
+  provider: item.provider as string,
+  state: item.state,
+  is_default: item.is_default,
+  owner_principal_id: item.owner_principal_id,
+  workers: item.workers,
+  ready_workers: item.ready_workers,
+  gpus: item.gpus
+});
+
+export type WorkerOption = ReturnType<typeof toWorkerOption>;
+export type ResolvedClusterOption = ReturnType<typeof toClusterOption>;
+
+export type ResolveWorkerForDeployResult =
+  | {
+      status: 'ok';
+      worker: WorkerOption;
+      cluster: ResolvedClusterOption;
+      clusterList: ResolvedClusterOption[];
+    }
+  | {
+      status: 'worker_not_found' | 'cluster_not_found' | 'fetch_failed';
+    };
+
+const DEPLOYABLE_CLUSTER_QUERY = {
+  page: -1,
+  // Exclude clusters that opt in to GPU-instance handling
+  // (k8s_options.gpu_instance_options set) — those are for the
+  // GPU-service flow, not model deployment. This feeds the
+  // deploy-from-model-file cluster picker, so a GPU Service cluster
+  // must not appear here either.
+  gpu_instance_enabled: false,
+  // Own-org clusters only. Feeds the deploy-from-model-file cluster
+  // picker, which must not offer another org's cluster (e.g. the
+  // Default org's "shared with everyone" clusters). The worker
+  // cascader on this page is already own-org via the owner-scoped
+  // worker list.
+  mine: true
+};
 
 type EmptyObject = Record<never, never>;
 
@@ -225,54 +267,52 @@ export const useGenerateWorkerOptions = () => {
   const [workerOptions, setWorkerOptions] = useState<
     CascaderOption<{ state: string }>[]
   >([]);
-  const [clusterList, setClusterList] = useState<
-    Global.BaseOption<
-      number,
-      { provider: string; state: string | number; owner_principal_id?: number }
-    >[]
-  >([]);
-  const [workersList, setWorkersList] = useState<
-    Global.BaseOption<
-      number,
-      {
-        state: string;
-        labels: Record<string, string>;
-        cluster_id: number;
-      }
-    >[]
-  >([]);
+  const [clusterList, setClusterList] = useState<ResolvedClusterOption[]>([]);
+  const [workersList, setWorkersList] = useState<WorkerOption[]>([]);
   const [, setClusterListAtom] = useAtom(clusterListAtom);
+  const workersListRef = useRef<WorkerOption[]>([]);
+  const clusterListRef = useRef<ResolvedClusterOption[]>([]);
+  const clusterVersionRef = useRef(0);
 
-  const generateCascaderWorkerOptions = (
-    workerList: WorkerListItem[],
-    clusterList: ClusterListItem[]
+  const buildCascaderWorkerOptions = (
+    workerList: Array<
+      Pick<WorkerListItem, 'id' | 'name' | 'cluster_id' | 'state'>
+    >,
+    clusters: Array<
+      Pick<ClusterOption, 'value' | 'label' | 'owner_principal_id'>
+    >
   ) => {
-    const options = clusterList
+    const readyByCluster = new Map<
+      number,
+      CascaderOption<{ state: string }>[]
+    >();
+    for (const worker of workerList) {
+      if (worker.state !== WorkerStatusMap.ready) {
+        continue;
+      }
+      const list = readyByCluster.get(worker.cluster_id) || [];
+      list.push({
+        disabled: false,
+        state: worker.state,
+        label: worker.name,
+        value: worker.id
+      });
+      readyByCluster.set(worker.cluster_id, list);
+    }
+
+    return clusters
       .map((cluster) => ({
-        label: cluster.name,
-        value: cluster.id,
+        label: cluster.label,
+        value: cluster.value,
         parent: true,
         // Carried so the download form can scope the worker picker to a
         // chosen org (admin "All" view). A model file's owner is derived
         // from the target worker's cluster, so filtering by the cluster's
         // owner keeps them aligned.
         owner_principal_id: cluster.owner_principal_id,
-        children: workerList
-          .filter(
-            (worker) =>
-              worker.cluster_id === cluster.id &&
-              worker.state === WorkerStatusMap.ready
-          )
-          .map((worker) => ({
-            disabled: WorkerStatusMap.ready !== worker.state,
-            state: worker.state,
-            label: worker.name,
-            value: worker.id
-          }))
+        children: readyByCluster.get(cluster.value) || []
       }))
       .filter((cluster) => cluster.children.length > 0); // Filter out clusters with no workers
-    setWorkerOptions(options);
-    return options;
   };
 
   const getDataList = async (): Promise<
@@ -282,51 +322,136 @@ export const useGenerateWorkerOptions = () => {
       queryWorkersList({
         page: -1
       }),
-      queryClusterList({
-        page: -1,
-        // Exclude clusters that opt in to GPU-instance handling
-        // (k8s_options.gpu_instance_options set) — those are for the
-        // GPU-service flow, not model deployment. This feeds the
-        // deploy-from-model-file cluster picker, so a GPU Service cluster
-        // must not appear here either.
-        gpu_instance_enabled: false,
-        // Own-org clusters only. Feeds the deploy-from-model-file cluster
-        // picker, which must not offer another org's cluster (e.g. the
-        // Default org's "shared with everyone" clusters). The worker
-        // cascader on this page is already own-org via the owner-scoped
-        // worker list.
-        mine: true
-      })
+      queryClusterList(DEPLOYABLE_CLUSTER_QUERY)
     ]);
     const workerList = workerRes.items || ([] as WorkerListItem[]);
     const clusterList = clusterRes.items || ([] as ClusterListItem[]);
     return [workerList, clusterList];
   };
 
-  const getWorkerOptionList = async () => {
-    const data = await getDataList();
-    const [workerList, clusterList] = data;
-    generateCascaderWorkerOptions(workerList, clusterList);
-
-    const workerOptions = workerList.map(toWorkerOption);
-    const clusterOptions = clusterList.map((item) => ({
-      label: item.name,
-      value: item.id,
-      provider: item.provider as string,
-      state: item.state,
-      is_default: item.is_default,
-      owner_principal_id: item.owner_principal_id,
-      workers: item.workers,
-      ready_workers: item.ready_workers,
-      gpus: item.gpus
-    }));
-
-    setWorkersList(workerOptions);
-    setClusterList(clusterOptions);
-    setClusterListAtom(clusterOptions);
+  const mergeWorkerOption = (nextWorker: WorkerOption) => {
+    const existingIndex = workersListRef.current.findIndex(
+      (item) => item.value === nextWorker.value
+    );
+    const nextWorkers =
+      existingIndex >= 0
+        ? workersListRef.current.map((item, index) =>
+            index === existingIndex ? nextWorker : item
+          )
+        : [...workersListRef.current, nextWorker];
+    workersListRef.current = nextWorkers;
+    setWorkersList(nextWorkers);
+    return nextWorkers;
   };
+
+  const getWorkerOptionList = async () => {
+    const version = ++clusterVersionRef.current;
+    const [workerList, clusterItems] = await getDataList();
+    const fetchedWorkerOptions = workerList.map(toWorkerOption);
+    const fetchedClusterOptions = clusterItems.map(toClusterOption);
+
+    const mergedById = new Map<number, WorkerOption>();
+    for (const item of fetchedWorkerOptions) {
+      mergedById.set(item.value, item);
+    }
+    for (const item of workersListRef.current) {
+      if (!mergedById.has(item.value)) {
+        mergedById.set(item.value, item);
+      }
+    }
+    const nextWorkers = Array.from(mergedById.values());
+    workersListRef.current = nextWorkers;
+    setWorkersList(nextWorkers);
+
+    const nextClusters =
+      version === clusterVersionRef.current
+        ? fetchedClusterOptions
+        : clusterListRef.current;
+    if (version === clusterVersionRef.current) {
+      clusterListRef.current = fetchedClusterOptions;
+      setClusterList(fetchedClusterOptions);
+      setClusterListAtom(fetchedClusterOptions);
+    }
+    setWorkerOptions(buildCascaderWorkerOptions(nextWorkers, nextClusters));
+  };
+
+  const resolveWorkerForDeploy = async (
+    workerId: number
+  ): Promise<ResolveWorkerForDeployResult> => {
+    const cachedWorker = workersListRef.current.find(
+      (worker) => worker.value === workerId
+    );
+    const cachedCluster = cachedWorker
+      ? clusterListRef.current.find(
+          (cluster) => cluster.value === cachedWorker.cluster_id
+        )
+      : undefined;
+    if (cachedWorker && cachedCluster && cachedCluster.workers !== 0) {
+      return {
+        status: 'ok',
+        worker: cachedWorker,
+        cluster: cachedCluster,
+        clusterList: clusterListRef.current
+      };
+    }
+
+    const version = ++clusterVersionRef.current;
+    const [workerResult, clusterResult] = await Promise.allSettled([
+      queryWorker(workerId, { skipErrorHandler: true }),
+      queryClusterList(DEPLOYABLE_CLUSTER_QUERY, { skipErrorHandler: true })
+    ]);
+
+    let freshClusters: ResolvedClusterOption[] | null = null;
+    if (clusterResult.status === 'fulfilled') {
+      freshClusters = (clusterResult.value?.items || []).map(toClusterOption);
+      if (version === clusterVersionRef.current) {
+        clusterListRef.current = freshClusters;
+        setClusterList(freshClusters);
+        setClusterListAtom(freshClusters);
+      }
+    }
+
+    if (workerResult.status === 'rejected') {
+      const statusCode =
+        workerResult.reason?.response?.status ?? workerResult.reason?.status;
+      return {
+        status: statusCode === 404 ? 'worker_not_found' : 'fetch_failed'
+      };
+    }
+
+    if (!workerResult.value || workerResult.value.id == null) {
+      return { status: 'worker_not_found' };
+    }
+
+    const workerOption = toWorkerOption(workerResult.value);
+    const nextWorkers = mergeWorkerOption(workerOption);
+
+    if (!freshClusters) {
+      return { status: 'fetch_failed' };
+    }
+
+    if (version === clusterVersionRef.current) {
+      setWorkerOptions(buildCascaderWorkerOptions(nextWorkers, freshClusters));
+    }
+
+    const matchedCluster = freshClusters.find(
+      (cluster) => cluster.value === workerOption.cluster_id
+    );
+    if (!matchedCluster) {
+      return { status: 'cluster_not_found' };
+    }
+
+    return {
+      status: 'ok',
+      worker: workerOption,
+      cluster: matchedCluster,
+      clusterList: freshClusters
+    };
+  };
+
   return {
     getWorkerOptionList,
+    resolveWorkerForDeploy,
     workerOptions,
     clusterList,
     workersList

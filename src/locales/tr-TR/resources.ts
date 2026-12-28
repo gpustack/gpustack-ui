@@ -130,6 +130,12 @@ export default {
   'resources.modelfiles.form.exsting': 'İndirilmiş',
   'resources.modelfiles.form.added': 'Eklenmiş',
   'resources.modelfiles.form.isLora': 'LoRA mı',
+  'resources.modelfiles.deploy.workerNotFound':
+    'Bu model dosyasını barındıran düğüm bulunamadı. Sayfayı yenileyip tekrar deneyin.',
+  'resources.modelfiles.deploy.clusterNotFound':
+    'Bu model dosyasının bulunduğu küme şu anda dağıtım için kullanılamıyor. Sayfayı yenileyip tekrar deneyin.',
+  'resources.modelfiles.deploy.workerLoadFailed':
+    'Bu model dosyası için düğüm ve küme bilgileri yüklenemedi. Lütfen tekrar deneyin.',
   'resources.worker.maintenance.title': 'Sistem Bakımı',
   'resources.worker.maintenance.enable': 'Bakım Moduna Gir',
   'resources.worker.maintenance.disable': 'Bakım Modundan Çık',

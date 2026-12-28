@@ -93,6 +93,12 @@ export default {
   'resources.modelfiles.delete.mixed.tips':
     '本地路径和自定义本地目录的模型文件仅删除记录，不会删除磁盘上的文件。',
   'resources.modelfiles.copy.tips': '复制完整路径',
+  'resources.modelfiles.deploy.workerNotFound':
+    '未找到该模型文件所在的节点，请刷新页面后重试。',
+  'resources.modelfiles.deploy.clusterNotFound':
+    '该模型文件所属集群当前不可用于部署，请刷新页面后重试。',
+  'resources.modelfiles.deploy.workerLoadFailed':
+    '加载该模型文件的节点和集群信息失败，请重试。',
   'resources.filter.path': '路径查询',
   'resources.register.worker.step1':
     '点击应用菜单<span class="bold-text">复制 Token</span>。',

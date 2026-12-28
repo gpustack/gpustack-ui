@@ -671,6 +671,32 @@ test('modelFiles deployment seeds defaults when initial params are empty and pre
   } finally {
     await second.unmount();
   }
+
+  // Case 3: undefined cluster_id in initialValues does not overwrite an already-seeded cluster.
+  resetHarness({ cluster_id: 1 });
+  nextEvaluateResult = { compatible: true };
+  const third = await mount({
+    title: 'Deploy Model File Preserves Seeded Cluster',
+    open: true,
+    action: 'create',
+    source: 'local_path',
+    deploymentType: 'modelFiles',
+    initialValues: {
+      cluster_id: undefined,
+      local_path: '/models/llama-8b',
+      backend: 'vLLM',
+      backend_parameters: []
+    },
+    clusterList: baseClusterList,
+    onOk: empty,
+    onCancel: empty
+  });
+  try {
+    assert.equal(store.cluster_id, 1);
+    assert.equal(evaluatedPayloads.at(-1).allValues.cluster_id, 1);
+  } finally {
+    await third.unmount();
+  }
 });
 
 test('in-flight backend_parameters edit is not overwritten and backend early-exit resets refs', async () => {

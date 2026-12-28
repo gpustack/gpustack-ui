@@ -33,7 +33,6 @@ const PaginationMain = styled(Pagination)`
 `;
 
 interface SearchInputProps {
-  hasLinuxWorker?: boolean;
   modelSource: string;
   isDownload?: boolean;
   gpuOptions?: any[];

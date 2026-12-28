@@ -134,6 +134,12 @@ export default {
   'resources.modelfiles.form.exsting': 'ダウンロード済み',
   'resources.modelfiles.form.added': '追加済み',
   'resources.modelfiles.form.isLora': 'LoRA モデル',
+  'resources.modelfiles.deploy.workerNotFound':
+    'このモデルファイルを保持する Worker が見つかりません。ページを更新してからもう一度お試しください。',
+  'resources.modelfiles.deploy.clusterNotFound':
+    'このモデルファイルが属するクラスターは現在デプロイに利用できません。ページを更新してからもう一度お試しください。',
+  'resources.modelfiles.deploy.workerLoadFailed':
+    'このモデルファイルの Worker およびクラスター情報の読み込みに失敗しました。もう一度お試しください。',
   'resources.worker.maintenance.title': 'システムメンテナンス',
   'resources.worker.maintenance.enable': 'メンテナンスモードを開始',
   'resources.worker.maintenance.disable': 'メンテナンスモードを終了',

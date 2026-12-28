@@ -439,6 +439,21 @@ test('parameter hints follow the router executable while engine roles retain eng
   }
 });
 
+test('SGLang version hints preserve existing labels and choices', async () => {
+  const { sglangParameterHints } =
+    await import('../../constants/backend-parameters/sglang.ts');
+  const hint = {
+    label: 'Attention DP size',
+    value: '--attn-dp-size',
+    opts: [{ label: '2', value: 2 }]
+  };
+  const hints = sglangParameterHints([hint], '1.0.0');
+  assert.deepEqual(
+    hints.filter((item) => item.value === hint.value),
+    [hint]
+  );
+});
+
 test('SGLang hints follow model and role versions without changing saved parameters', async () => {
   const root = createRoot(document.getElementById('root')!);
   const legacy = '--enable-dp-attention';
@@ -519,6 +534,10 @@ test('SGLang hints follow model and role versions without changing saved paramet
     assert.ok(!choices('--attention-backend').includes('nsa'));
     assert.deepEqual(listProps.value, explicit);
     assert.deepEqual(tips(), ['--tool-call-parser=qwen']);
+    await set('backend_parameters', ['--enable-priority-scheduling']);
+    assert.deepEqual(tips(), [
+      'models.form.backend_parameters.priorityScheduling.tips'
+    ]);
     const glm = ['--tool-call-parser glm45', '--reasoning-parser=glm45'];
     await set('backend_parameters', glm);
     assert.deepEqual(tips(), ['--tool-call-parser=glm']);

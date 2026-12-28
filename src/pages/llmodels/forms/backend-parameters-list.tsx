@@ -336,18 +336,21 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
             );
             const replacement =
               sglangEngine && sglangParserReplacement(data.value, version);
-            const tip = replacement
-              ? intl.formatMessage(
-                  {
-                    id: 'models.form.backend_parameters.sglang.parserReplacement'
-                  },
-                  { replacement }
-                )
-              : PRIORITY_SCHEDULING_FLAGS.has(parameterFlag(data.value) ?? '')
-                ? intl.formatMessage({
-                    id: 'models.form.backend_parameters.priorityScheduling.tips'
-                  })
-                : null;
+            let tip: string | undefined;
+            if (replacement) {
+              tip = intl.formatMessage(
+                {
+                  id: 'models.form.backend_parameters.sglang.parserReplacement'
+                },
+                { replacement }
+              );
+            } else if (
+              PRIORITY_SCHEDULING_FLAGS.has(parameterFlag(data.value) ?? '')
+            ) {
+              tip = intl.formatMessage({
+                id: 'models.form.backend_parameters.priorityScheduling.tips'
+              });
+            }
             // Keep the same input mounted as a typed parser starts or stops
             // matching a replacement.
             const hintedInput =

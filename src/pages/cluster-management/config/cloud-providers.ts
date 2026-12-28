@@ -416,8 +416,10 @@ const fluenceAdapter: CloudProviderAdapter = {
       const count = gpu.count || 1;
       const model = gpu.displayName || _.toUpper(gpu.model || '');
       const regionLabel = item.region?.label || '';
+      const currency = item.price?.currency;
+      const prefix = currency === 'USD' ? '$' : currency ? `${currency} ` : '';
       const price = item.price?.perHour
-        ? `${item.price.currency === 'USD' ? '$' : ''}${item.price.perHour}/h`
+        ? `${prefix}${item.price.perHour}/h`
         : '';
       const specInfo = {
         vram: gpu.vramGib ? `${gpu.vramGib} GiB` : '',

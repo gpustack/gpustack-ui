@@ -91,7 +91,9 @@ const requestProviderProxy = async (
       }
       const next = await requestPage({ ...endpoint.params, page });
       if (!next || !Array.isArray(next[arrayKey]) || !next.pagination) {
-        break;
+        throw new Error(
+          `Provider proxy list ${endpoint.path} returned an invalid page ${page}`
+        );
       }
       merged.push(...next[arrayKey]);
       last = next;

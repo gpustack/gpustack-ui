@@ -91,3 +91,9 @@ test('Fluence has no regions and no volumes', () => {
     params: { workload: 'vm', perPage: 500 }
   });
 });
+
+test('a price in another currency is shown with its code', () => {
+  const euro = { ...vm, price: { ...vm.price, currency: 'EUR' } };
+  const [item] = adapter.parseInstanceTypes({ items: [euro] });
+  assert.equal(item.specInfo.pricePerHour, 'EUR 0.1725/h');
+});

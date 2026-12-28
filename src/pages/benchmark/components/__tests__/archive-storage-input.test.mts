@@ -46,8 +46,15 @@ mock.module('@umijs/max', {
     useIntl: () => ({ formatMessage: ({ id }: any) => translations[id] || id })
   }
 });
+const { InputNumber } = await import('antd');
 mock.module('@gpustack/core-ui', {
   namedExports: {
+    InputNumber: ({
+      alwaysFocus: _focus,
+      isInFormItems: _form,
+      label: _label,
+      ...props
+    }: any) => createElement(InputNumber, props),
     useSubmitLock: () => {
       const lock = useRef(false);
       const [loading, setLoading] = useState(false);

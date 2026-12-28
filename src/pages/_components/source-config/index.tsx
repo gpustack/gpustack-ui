@@ -4,10 +4,11 @@ import { useAccess, useIntl } from '@umijs/max';
 import { Button, Tooltip } from 'antd';
 import React, { useState } from 'react';
 import SourceConfigDrawer from './drawer';
-import type { SourceScopeConfig } from './types';
+import type { SourceProbeKind, SourceScopeConfig } from './types';
 
 interface SourceConfigEntryProps {
   config: SourceScopeConfig;
+  source?: { kind: SourceProbeKind; name: string };
   // The merged result changed, so the list behind the drawer is stale.
   onSaved?: () => void;
   // The source write succeeded; notify before any delayed list refresh.
@@ -30,6 +31,7 @@ export const useSourceConfigVisible = () => !!useAccess().canSeeAdmin;
 
 const SourceConfigEntry: React.FC<SourceConfigEntryProps> = ({
   config,
+  source,
   onSaved,
   onSourceSaved
 }) => {
@@ -49,18 +51,26 @@ const SourceConfigEntry: React.FC<SourceConfigEntryProps> = ({
 
   return (
     <>
-      {/* Icon only, with the label as its tooltip: a secondary action sitting
-          beside the toolbar's primary button. Default styling, so it keeps the
-          border that tells it apart from the page behind it. */}
-      <Tooltip
-        title={intl.formatMessage({
-          id: config.entryLabelKey || 'common.source.manage'
-        })}
-      >
-        <Button icon={<SettingOutlined />} onClick={handleOpen}></Button>
-      </Tooltip>
+      {source ? (
+        <Button
+          type="link"
+          aria-label={`${intl.formatMessage({ id: 'common.button.management' })} · ${source.name}`}
+          onClick={handleOpen}
+        >
+          {intl.formatMessage({ id: 'common.button.management' })}
+        </Button>
+      ) : (
+        <Tooltip
+          title={intl.formatMessage({
+            id: config.entryLabelKey || 'common.source.manage'
+          })}
+        >
+          <Button icon={<SettingOutlined />} onClick={handleOpen}></Button>
+        </Tooltip>
+      )}
       <SourceConfigDrawer
         open={open}
+        initialKind={source?.kind}
         onCancel={handleCancel}
         onSaved={onSaved}
         onSourceSaved={onSourceSaved}

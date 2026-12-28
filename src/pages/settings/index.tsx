@@ -1,12 +1,18 @@
-import { getGPUStackPlugin } from '@/plugins';
+import { canInitializeConsole, getGPUStackPlugin } from '@/plugins';
 import type { SettingsSection } from '@/plugins/types';
 import { IconFont, ThemeTag, useIntl } from '@gpustack/core-ui';
-import { Flex, Tabs } from 'antd';
+import { request } from '@umijs/max';
+import { Alert, Flex, Spin, Tabs } from 'antd';
 import { createStyles } from 'antd-style';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import Editor from './components/editor';
+import { isGeneralKey, observabilityFields } from './config';
 import { resolveSettingsSections } from './config/sections';
+import type { Capability } from './config/types';
+import General from './general';
 import PriorityClasses from './priority-classes';
+import { loadCatalog } from './services/system-settings';
 
 // What the platform administrator configures once for the whole deployment,
 // as opposed to what a page under a group configures for its own objects.
@@ -21,6 +27,38 @@ const HOST_SETTINGS: SettingsSection[] = [
     component: PriorityClasses
   }
 ];
+function systemSections(catalog: Capability[]): SettingsSection[] {
+  const general = catalog.filter((group) => isGeneralKey(group.key));
+  const authentication = catalog.filter(
+    (group) => group.key === 'authentication'
+  );
+  const observability = catalog.filter(
+    (group) => group.key in observabilityFields
+  );
+  return [
+    {
+      key: 'general',
+      labelId: 'settings.general',
+      icon: <IconFont type="icon-settings" />,
+      visible: () => !!general.length,
+      component: () => <General groups={general} />
+    },
+    {
+      key: 'authentication',
+      labelId: 'settings.authentication',
+      icon: <IconFont type="icon-shield" />,
+      visible: () => !!authentication.length,
+      component: () => <Editor groups={authentication} />
+    },
+    {
+      key: 'observability',
+      labelId: 'settings.observability',
+      icon: <IconFont type="icon-monitor-02" />,
+      visible: () => !!observability.length,
+      component: () => <Editor groups={observability} />
+    }
+  ];
+}
 const SIDER_WIDTH = 200;
 const CONTAINER_MAX_WIDTH = 1152;
 
@@ -51,6 +89,23 @@ const useStyles = createStyles(({ css, token }) => {
         margin-inline-start: 0;
       }
     `,
+    inline: css`
+      div:has(> &) {
+        height: 100%;
+      }
+
+      &,
+      > .ant-tabs,
+      .ant-tabs-content-holder,
+      .ant-tabs-content,
+      .ant-tabs-tabpane-active {
+        height: 100%;
+        min-height: 0;
+      }
+      > .ant-tabs > nav {
+        overflow-y: auto;
+      }
+    `,
     nav: css`
       width: ${SIDER_WIDTH}px;
       flex-shrink: 0;
@@ -77,6 +132,10 @@ const useStyles = createStyles(({ css, token }) => {
       border-radius: ${Menu.itemBorderRadius}px;
       color: var(--ant-color-text-secondary);
       white-space: nowrap;
+      span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       overflow: hidden;
 
       /* Hover comes from the neutral fill scale, not from Menu's
@@ -86,6 +145,13 @@ const useStyles = createStyles(({ css, token }) => {
       &:hover {
         background-color: ${token.colorFillQuaternary};
         color: var(--ant-color-text);
+      }
+      &.general {
+        min-height: ${Menu.itemHeight}px;
+        height: auto;
+        line-height: ${token.lineHeight};
+        white-space: normal;
+        padding-block: var(--ant-padding-xxs);
       }
       &.is-selected {
         background-color: ${token.colorFillSecondary};
@@ -109,18 +175,41 @@ const Settings: React.FC = () => {
   const { styles, cx } = useStyles();
   const location = useLocation();
   const navigate = useNavigate();
-  // Plugins register, and settle what their `visible` reads, before the app
-  // renders, so the list is fixed for the life of the page.
+  const [catalog, setCatalog] = useState<Capability[] | null>();
+  useEffect(() => {
+    let active = true;
+    const initialize = async () => {
+      const allowed = await canInitializeConsole(request);
+      if (!active) return;
+      try {
+        const items = allowed ? await loadCatalog() : [];
+        if (active) setCatalog(items);
+      } catch {
+        if (active) setCatalog(null);
+      }
+    };
+    initialize();
+    return () => {
+      active = false;
+    };
+  }, []);
+  const system = useMemo(() => systemSections(catalog ?? []), [catalog]);
   const sections = useMemo(
-    () => resolveSettingsSections(HOST_SETTINGS, getGPUStackPlugin()?.settings),
-    []
+    () =>
+      resolveSettingsSections(
+        [...system, ...HOST_SETTINGS],
+        getGPUStackPlugin()?.settings
+      ),
+    [system]
   );
   const defaultKey = sections[0].key;
   // The section lives in the query rather than in child routes, so a link to
   // one is still a link to the one Settings page.
   const requestedTab = new URLSearchParams(location.search).get('active_tab');
-  const activeKey =
-    sections.find((item) => item.key === requestedTab)?.key ?? defaultKey;
+  const current =
+    sections.find((item) => item.key === requestedTab) ?? sections[0];
+  const activeKey = current.key;
+  const inline = system.includes(current);
 
   const handleTabChange = (key: string) => {
     const params = new URLSearchParams(location.search);
@@ -147,14 +236,28 @@ const Settings: React.FC = () => {
         return {
           key: item.key,
           label: intl.formatMessage({ id: item.labelId }),
-          children: <Comp />
+          children:
+            system.includes(item) && item.key !== activeKey ? null : <Comp />
         };
       }),
-    [sections, intl]
+    [sections, intl, activeKey, system]
   );
 
+  if (catalog === undefined)
+    return (
+      <Flex align="center" justify="center">
+        <Spin />
+      </Flex>
+    );
   return (
-    <div className={styles.layout}>
+    <div className={cx(styles.layout, inline && styles.inline)}>
+      {catalog === null && (
+        <Alert
+          showIcon
+          type="warning"
+          title={intl.formatMessage({ id: 'settings.catalogFailed' })}
+        />
+      )}
       <Tabs
         tabPlacement="start"
         activeKey={activeKey}
@@ -171,9 +274,11 @@ const Settings: React.FC = () => {
             {sections.map((item) => (
               <button
                 key={item.key}
+                title={intl.formatMessage({ id: item.labelId })}
                 type="button"
                 className={cx(styles.item, {
-                  'is-selected': activeKey === item.key
+                  'is-selected': activeKey === item.key,
+                  general: item.key === 'general'
                 })}
                 onClick={(e) => tabBarProps.onTabClick(item.key, e)}
                 role="tab"

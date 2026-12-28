@@ -44,6 +44,7 @@ export default {
   'benchmark.detail.image.topology': 'デプロイのトポロジー',
   'benchmark.detail.image.unknownTopology': '不明',
   'benchmark.detail.image.aggregateTopology': '一体型',
+  'benchmark.storage.panel': 'ベンチマークアーカイブ',
   'benchmark.storage.title': 'アーカイブストレージ',
   'benchmark.storage.used': '保存済みの監視データ',
   'benchmark.storage.remaining': '利用可能容量',

@@ -11,7 +11,7 @@ import { scheduleCacheProvidersRefresh } from '../services/provider-catalog';
 // starting point, and the server serves that baseline itself — without it, a
 // document written from scratch would silently drop every provider an extension
 // contributes.
-const cacheProviderSourceScope: SourceScopeConfig = {
+export const cacheProviderSourceScope: SourceScopeConfig = {
   titleKey: 'kvCache.source.manage',
   entryLabelKey: 'kvCache.source.manage',
   probe: querySourceProbe,

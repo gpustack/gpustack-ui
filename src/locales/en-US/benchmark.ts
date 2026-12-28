@@ -45,6 +45,7 @@ export default {
   'benchmark.detail.image.topology': 'Deployment topology',
   'benchmark.detail.image.unknownTopology': 'Unknown',
   'benchmark.detail.image.aggregateTopology': 'Co-located',
+  'benchmark.storage.panel': 'Benchmark archives',
   'benchmark.storage.title': 'Archive storage',
   'benchmark.storage.used': 'Saved monitoring data',
   'benchmark.storage.remaining': 'Available capacity',

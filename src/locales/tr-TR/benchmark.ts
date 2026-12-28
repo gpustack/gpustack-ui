@@ -44,6 +44,7 @@ export default {
   'benchmark.detail.image.topology': 'Dağıtım topolojisi',
   'benchmark.detail.image.unknownTopology': 'Bilinmiyor',
   'benchmark.detail.image.aggregateTopology': 'Birleşik dağıtım',
+  'benchmark.storage.panel': 'Kıyaslama arşivleri',
   'benchmark.storage.title': 'Arşiv depolama',
   'benchmark.storage.used': 'Kaydedilen izleme verileri',
   'benchmark.storage.remaining': 'Kullanılabilir kapasite',

@@ -23,6 +23,10 @@ function renderLayout(
   options: {
     hasGpuServiceCluster?: boolean;
     menuData?: Array<{ key?: string; path?: string; children?: any[] }>;
+    shouldShowMenuItem?: (
+      item: { key?: string; path?: string; children?: any[] },
+      context: { hasGpuServiceCluster: boolean }
+    ) => boolean;
     signedIn?: boolean;
     mustChangePassword?: boolean;
     storedMustChangePassword?: boolean;
@@ -44,20 +48,28 @@ function renderLayout(
     mounted.push(name);
     return h('div', {}, name);
   };
-  const plugin = mode
-    ? {
-        components: {
-          ConsoleGuard: ({ children, onLogout, AccessLayout }: any) => {
-            guardLogout = onLogout;
-            return mode === 'normal'
-              ? children
-              : AccessLayout
-                ? h(AccessLayout, { onLogout }, mode)
-                : h('div', {}, mode);
-          }
+  const plugin =
+    mode || options.shouldShowMenuItem
+      ? {
+          ...(mode
+            ? {
+                components: {
+                  ConsoleGuard: ({ children, onLogout, AccessLayout }: any) => {
+                    guardLogout = onLogout;
+                    return mode === 'normal'
+                      ? children
+                      : AccessLayout
+                        ? h(AccessLayout, { onLogout }, mode)
+                        : h('div', {}, mode);
+                  }
+                }
+              }
+            : {}),
+          ...(options.shouldShowMenuItem
+            ? { shouldShowMenuItem: options.shouldShowMenuItem }
+            : {})
         }
-      }
-    : undefined;
+      : undefined;
   const userAtom = {};
   const hasGpuServiceClusterAtom = {};
   const modules: Record<string, any> = {
@@ -324,6 +336,82 @@ test('preserves accessible GPU Service menu entries when a qualifying cluster ex
     menuData
   });
   assert.deepEqual(result.menuData(), menuData);
+});
+
+test('combines host GPU Service filtering with plugin shouldShowMenuItem recursively without hiding sibling entries', () => {
+  const accessControlChildren = [
+    { key: 'organizations', path: '/access-control/organizations' },
+    { key: 'orgMembers', path: '/access-control/members' },
+    { key: 'resourceQuotas', path: '/access-control/resource-quotas' },
+    { key: 'users', path: '/access-control/users' },
+    { key: 'apiKeys', path: '/access-control/api-keys' }
+  ];
+  const menuData = [
+    { key: 'models', path: '/models', children: [{ key: 'deployments' }] },
+    {
+      key: 'gpuService',
+      path: '/gpu-service/*',
+      children: [{ key: 'gpuServiceList' }]
+    },
+    {
+      key: 'accessControl',
+      path: '/access-control',
+      children: accessControlChildren
+    }
+  ];
+  const shouldShowMenuItem = (
+    item: { key?: string; path?: string },
+    context: { hasGpuServiceCluster: boolean }
+  ) =>
+    context.hasGpuServiceCluster ||
+    (item.key !== 'resourceQuotas' &&
+      item.path !== '/access-control/resource-quotas');
+
+  const hiddenResult = renderLayout(undefined, {
+    hasGpuServiceCluster: false,
+    menuData,
+    shouldShowMenuItem
+  });
+  assert.deepEqual(
+    hiddenResult.menuData().map((item: any) => item.key),
+    ['models', 'accessControl']
+  );
+  assert.deepEqual(
+    hiddenResult
+      .menuData()
+      .find((item: any) => item.key === 'accessControl')
+      .children.map((item: any) => item.key),
+    ['organizations', 'orgMembers', 'users', 'apiKeys']
+  );
+  // Original menuData is not mutated
+  assert.equal(accessControlChildren.length, 5);
+
+  const visibleResult = renderLayout(undefined, {
+    hasGpuServiceCluster: true,
+    menuData,
+    shouldShowMenuItem
+  });
+  assert.deepEqual(visibleResult.menuData(), menuData);
+});
+
+test('prunes a menu group when plugin shouldShowMenuItem filters out all of its children', () => {
+  const menuData = [
+    { key: 'models', path: '/models', children: [{ key: 'deployments' }] },
+    {
+      key: 'customGroup',
+      path: '/custom',
+      children: [{ key: 'onlyChild', path: '/custom/only' }]
+    }
+  ];
+  const result = renderLayout(undefined, {
+    hasGpuServiceCluster: true,
+    menuData,
+    shouldShowMenuItem: (item) => item.key !== 'onlyChild'
+  });
+  assert.deepEqual(
+    result.menuData().map((item: any) => item.key),
+    ['models']
+  );
 });
 
 test('hides empty menu groups from the menu but not from route matching', () => {

@@ -525,6 +525,8 @@ export default {
     '推論バックエンドを変更すると、バックエンドパラメーターやカスタムイメージ、起動コマンドがリセットされます。環境変数はクリアされるか、新しいバックエンドの既定値に置き換えられます。',
   'models.form.backend': 'バックエンド',
   'models.form.backend_parameters': 'バックエンドパラメータ',
+  'models.form.backend_parameters.sglang.parserReplacement':
+    'SGLang 1.0 でこのツール呼び出しパーサー名は削除されました。{replacement} を使用してください。',
   'models.form.backend_parameters.priorityScheduling.tips':
     'エンジンの優先度スケジューリングを有効にします。「リクエスト優先度を有効にする」がオンの場合、GPUStack が自らその状態でエンジンを起動します。ここにポリシーを書くと、代わりにそれで起動します。',
   'models.instance.params.configured': 'ユーザー設定',

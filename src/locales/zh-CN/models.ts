@@ -502,6 +502,8 @@ export default {
     '更换推理后端会重置后端参数、自定义镜像和运行命令。环境变量将被清空或替换为新后端的默认值。',
   'models.form.backend': '后端',
   'models.form.backend_parameters': '后端参数',
+  'models.form.backend_parameters.sglang.parserReplacement':
+    'SGLang 1.0 已移除这个工具调用解析器名称，请改用 {replacement}。',
   'models.form.backend_parameters.priorityScheduling.tips':
     '在引擎中开启优先级调度。开启「启用请求优先级」后，GPUStack 会自行让引擎以优先级调度启动；这里写了调度策略，则以这里的为准。',
   'models.instance.params.configured': '用户配置',

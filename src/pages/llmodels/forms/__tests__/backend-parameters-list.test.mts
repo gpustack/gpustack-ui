@@ -59,7 +59,8 @@ mock.module('@umijs/max', {
     useIntl: () => ({
       locale,
       formatMessage: ({ id }: { id: string }, values?: any) =>
-        values ? `${values.backend} <a href="${values.link}">docs</a>` : id
+        values?.replacement ??
+        (values ? `${values.backend} <a href="${values.link}">docs</a>` : id)
     })
   }
 });
@@ -433,6 +434,150 @@ test('parameter hints follow the router executable while engine roles retain eng
         'https://github.com/vllm-project/router/'
       );
     }
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('SGLang hints follow model and role versions without changing saved parameters', async () => {
+  const root = createRoot(document.getElementById('root')!);
+  const legacy = '--enable-dp-attention';
+  const dpa = '--attn-dp-size';
+  const explicit = [legacy, '--tool-call-parser=qwen25'];
+  const flatBackendOptions = [
+    {
+      value: 'SGLang',
+      common_parameters: [
+        ...explicit,
+        '--cuda-graph-max-bs=16',
+        '--image-processor-backend',
+        '--tool-call-parser',
+        '--tool-call-parser glm45',
+        '--extra'
+      ]
+    },
+    { value: 'vendor-sglang', backend_family: 'SGLang' }
+  ];
+  let form: any;
+  const render = async (pd = false, resolvedBackendVersion?: string) => {
+    const initialValues = {
+      backend: 'SGLang',
+      backend_version: '1.0.0',
+      backend_parameters: explicit,
+      roles: pd ? [{ name: 'prefill', backend_parameters: explicit }] : []
+    };
+    const params = createElement(BackendParametersList, {
+      namePrefix: pd ? ['roles', 0] : undefined,
+      resolvedBackendVersion
+    });
+    const ref = (instance: any) => {
+      form = instance;
+    };
+    await act(async () =>
+      root.render(
+        createElement(
+          FormContext.Provider,
+          { value: { flatBackendOptions } as any },
+          createElement(Form, { key: String(pd), ref, initialValues }, params)
+        )
+      )
+    );
+  };
+  const set = async (
+    path: string | (string | number)[],
+    value: string | string[] | null
+  ) => act(async () => form.setFieldValue(path, value));
+  const tips = () =>
+    [...document.querySelectorAll('.anticon-question-circle')].map((icon) =>
+      icon.getAttribute('aria-label')
+    );
+  const hint = (flag: string) =>
+    listProps.options.find((option: any) => option.value === flag);
+  const choices = (flag: string) =>
+    hint(flag).opts.map((option: any) => option.value);
+  try {
+    await render();
+    for (const flag of [
+      '--extra',
+      dpa,
+      '--cuda-graph-max-bs-decode',
+      '--cuda-graph-max-bs-prefill'
+    ])
+      assert.ok(hint(flag), flag);
+    for (const flag of [
+      ...explicit,
+      '--tool-call-parser glm45',
+      '--disable-cuda-graph',
+      '--enable-pdmux',
+      '--show-time-cost'
+    ])
+      assert.equal(hint(flag), undefined, flag);
+    assert.ok(choices('--tool-call-parser').includes('qwen'));
+    assert.ok(!choices('--tool-call-parser').includes('qwen25'));
+    assert.ok(!choices('--tool-call-parser').includes('glm45'));
+    assert.ok(choices('--reasoning-parser').includes('glm45'));
+    assert.ok(!choices('--attention-backend').includes('nsa'));
+    assert.deepEqual(listProps.value, explicit);
+    assert.deepEqual(tips(), ['--tool-call-parser=qwen']);
+    const glm = ['--tool-call-parser glm45', '--reasoning-parser=glm45'];
+    await set('backend_parameters', glm);
+    assert.deepEqual(tips(), ['--tool-call-parser=glm']);
+    await act(async () => {
+      assert.deepEqual(await form.validateFields(), {
+        backend_parameters: glm
+      });
+    });
+    await set('backend_parameters', explicit);
+
+    await set('backend_version', '0.5.6.post2');
+    assert.deepEqual(tips(), []);
+    assert.ok(hint(legacy));
+    assert.ok(choices('--tool-call-parser').includes('qwen25'));
+    assert.equal(hint(dpa), undefined);
+    assert.equal(hint('--cuda-graph-max-bs-decode'), undefined);
+    assert.ok(hint('--cuda-graph-max-bs'));
+    for (const release of ['0.5.14', '0.5.20', '0.5.23']) {
+      await set('backend_version', release);
+      assert.equal(hint('--cuda-graph-max-bs'), undefined, release);
+      assert.equal(hint('--cuda-graph-max-bs=16'), undefined, release);
+      assert.ok(hint('--cuda-graph-max-bs-decode'), release);
+    }
+    await set('backend_version', '0.5.22');
+    assert.ok(hint(dpa), dpa);
+    assert.ok(hint(legacy));
+    await set('backend_version', null);
+    assert.deepEqual(tips(), []);
+    assert.equal(hint(legacy), undefined);
+    assert.equal(hint(dpa), undefined);
+    assert.equal(hint('--image-processor-backend'), undefined);
+    assert.equal(hint('--cuda-graph-max-bs-decode'), undefined);
+    await set('backend_version', '1.0.0-custom');
+    assert.deepEqual(tips(), []);
+    assert.ok(hint(legacy));
+    assert.ok(hint('--cuda-graph-max-bs=16'));
+    await set('backend', 'vendor-sglang');
+    await set('backend_version', '1.0.0');
+    assert.deepEqual(tips(), []);
+    assert.ok(hint(legacy));
+    assert.deepEqual(form.getFieldValue('backend_parameters'), explicit);
+
+    await render(true);
+    assert.ok(hint(dpa), dpa);
+    await set('backend_version', '0.5.6.post2');
+    assert.ok(hint(legacy));
+    await set(['roles', 0, 'backend'], 'SGLang');
+    assert.equal(hint(legacy), undefined);
+    await render(true, '1.0.0');
+    assert.ok(hint(dpa), dpa);
+    assert.deepEqual(tips(), ['--tool-call-parser=qwen']);
+    await set(['roles', 0, 'backend_version'], '0.5.23');
+    assert.ok(hint(legacy));
+    await set(['roles', 0, 'backend_version'], null);
+    await set(['roles', 0, 'image_name'], 'example/engine');
+    assert.deepEqual(tips(), []);
+    assert.ok(hint(legacy));
+    assert.ok(hint('--tool-call-parser=qwen25'));
+    assert.deepEqual(listProps.value, explicit);
   } finally {
     await act(async () => root.unmount());
   }

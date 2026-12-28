@@ -17,6 +17,10 @@ import {
   isStagePolicyFlag
 } from '../constants/backend-parameters/router';
 import {
+  sglangParameterHints,
+  sglangParserReplacement
+} from '../constants/backend-parameters/sglang';
+import {
   conflictingExternalLBParameters,
   hasConflictingExternalLB
 } from '../constants/backend-parameters/vllm';
@@ -43,6 +47,7 @@ const PRIORITY_SCHEDULING_FLAGS = new Set([
 const ParameterHint: React.FC<{ tip: string }> = ({ tip }) => (
   <Tooltip title={tip} placement="top">
     <QuestionCircleOutlined
+      aria-label={tip}
       style={{ color: 'var(--ant-color-text-tertiary)', flexShrink: 0 }}
     />
   </Tooltip>
@@ -108,6 +113,7 @@ interface BackendParametersListProps {
    * Absent means the model-level path, byte-for-byte what it was.
    */
   namePrefix?: (string | number)[];
+  resolvedBackendVersion?: string | null;
   /** Undefined selects engine hints; null identifies a router without a recipe. */
   router?: PDMode['router'];
   routerHints?: string[] | null;
@@ -119,6 +125,7 @@ interface BackendParametersListProps {
 
 const BackendParametersList: React.FC<BackendParametersListProps> = ({
   namePrefix,
+  resolvedBackendVersion,
   router,
   routerHints,
   optionalDefaults,
@@ -129,8 +136,10 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
   const intl = useIntl();
   const { onValuesChange, flatBackendOptions } = useFormContext();
   const form = Form.useFormInstance();
+  const roleIndex =
+    typeof namePrefix?.[1] === 'number' ? namePrefix[1] : undefined;
   const { suppressed, restore, edit } = useDefaultSuppressions(
-    typeof namePrefix?.[1] === 'number' ? namePrefix[1] : undefined,
+    roleIndex,
     'backend_parameters'
   );
   const path = (...field: (string | number)[]) =>
@@ -149,6 +158,24 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
   const parameters = Form.useWatch(path('backend_parameters'), form);
   const env = Form.useWatch('env', { form, preserve: true });
   const roles = Form.useWatch('roles', { form, preserve: true });
+  const modelVersion = Form.useWatch('backend_version', {
+    form,
+    preserve: true
+  });
+  const modelImage = Form.useWatch('image_name', { form, preserve: true });
+  const role = roleIndex === undefined ? undefined : roles?.[roleIndex];
+  // An explicit role backend owns its version and image, even when set to Auto.
+  const inherits = !role?.backend?.trim();
+  const version =
+    role?.backend_version ??
+    (inherits ? modelVersion : null) ??
+    resolvedBackendVersion;
+  const image = role?.image_name ?? (inherits ? modelImage : null);
+  const sglangEngine =
+    router === undefined &&
+    routerHints == null &&
+    name === backendOptionsMap.SGLang &&
+    !image;
   const disaggregation = Form.useWatch('disaggregation', {
     form,
     preserve: true
@@ -194,8 +221,11 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
       opts?: { label: any; value: any }[];
     }>;
     const extra = commonParameterHints(selected?.common_parameters);
+    if (sglangEngine) {
+      return sglangParameterHints([...extra, ...builtIn], version);
+    }
     return _.uniqBy([...extra, ...builtIn], 'value');
-  }, [backend, selected, routerConfig, routerHints]);
+  }, [backend, selected, routerConfig, routerHints, sglangEngine, version]);
 
   const handleBackendParametersOnBlur = () => {
     onValuesChange?.({}, form.getFieldsValue());
@@ -304,25 +334,31 @@ const BackendParametersList: React.FC<BackendParametersListProps> = ({
                 invalid={conflicts.includes(data.value)}
               />
             );
-            const priorityHint = PRIORITY_SCHEDULING_FLAGS.has(
-              parameterFlag(data.value) ?? ''
-            ) ? (
-              <ParameterHint
-                tip={intl.formatMessage({
-                  id: 'models.form.backend_parameters.priorityScheduling.tips'
-                })}
-              />
-            ) : null;
-            // A hinted row keeps the input flexible and the icon fixed, as
-            // the editable-defaults row below already does for its note.
-            const hintedInput = priorityHint ? (
-              <Flex align="center" gap={4} style={{ flex: 1, minWidth: 0 }}>
-                {input}
-                {priorityHint}
-              </Flex>
-            ) : (
-              input
-            );
+            const replacement =
+              sglangEngine && sglangParserReplacement(data.value, version);
+            const tip = replacement
+              ? intl.formatMessage(
+                  {
+                    id: 'models.form.backend_parameters.sglang.parserReplacement'
+                  },
+                  { replacement }
+                )
+              : PRIORITY_SCHEDULING_FLAGS.has(parameterFlag(data.value) ?? '')
+                ? intl.formatMessage({
+                    id: 'models.form.backend_parameters.priorityScheduling.tips'
+                  })
+                : null;
+            // Keep the same input mounted as a typed parser starts or stops
+            // matching a replacement.
+            const hintedInput =
+              sglangEngine || tip ? (
+                <Flex align="center" gap={4} style={{ flex: 1, minWidth: 0 }}>
+                  {input}
+                  {tip && <ParameterHint tip={tip} />}
+                </Flex>
+              ) : (
+                input
+              );
             return optionalDefaults ? (
               <Flex
                 align="center"

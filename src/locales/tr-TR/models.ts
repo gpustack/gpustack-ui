@@ -522,6 +522,8 @@ export default {
     'Arka uç değiştirildiğinde parametreler, özel imaj ve başlatma komutu sıfırlanır. Ortam değişkenleri temizlenir veya yeni arka ucun varsayılan değerleriyle değiştirilir.',
   'models.form.backend': 'Altyapı',
   'models.form.backend_parameters': 'Altyapı Parametreleri',
+  'models.form.backend_parameters.sglang.parserReplacement':
+    'SGLang 1.0 sürümünde bu araç çağrısı ayrıştırıcısının adı kaldırıldı. {replacement} kullanın.',
   'models.form.backend_parameters.priorityScheduling.tips':
     'Motorda öncelikli zamanlamayı açar. «İstek Önceliğini Etkinle» açıkken GPUStack motoru kendisi bu modda başlatır; buraya yazılan politika yerine kullanılır.',
   'models.instance.params.configured': 'Kullanıcı Tarafından Yapılandırıldı',

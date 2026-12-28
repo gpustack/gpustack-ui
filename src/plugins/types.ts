@@ -10,6 +10,18 @@ export interface RouteConfig {
   [key: string]: any;
 }
 
+export interface MenuItemFilterCandidate {
+  key?: string;
+  name?: string;
+  path?: string;
+  children?: MenuItemFilterCandidate[];
+  [key: string]: any;
+}
+
+export interface MenuItemFilterContext {
+  hasGpuServiceCluster: boolean;
+}
+
 /**
  * dependency kit passed from host to plugin's custom login component
  */
@@ -229,6 +241,16 @@ export interface AppPlugin {
    * routes extension
    */
   routes?: RouteConfig[];
+
+  /**
+   * Optional per-item predicate for filtering sidebar menu entries.
+   * Combined with the host's built-in visibility checks via logical AND
+   * in a single recursive pass (`hostVisible && pluginVisible`).
+   */
+  shouldShowMenuItem?: (
+    item: MenuItemFilterCandidate,
+    context: MenuItemFilterContext
+  ) => boolean;
 
   /**
    * components extension

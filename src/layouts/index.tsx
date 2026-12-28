@@ -14,6 +14,7 @@ import useUserSettings from '@/hooks/use-user-settings';
 import useAddResource from '@/pages/dashboard/hooks/use-add-resource';
 import { logout } from '@/pages/login/apis';
 import { canInitializeConsole, getGPUStackPlugin } from '@/plugins';
+import type { AppPlugin } from '@/plugins/types';
 import { didInitialStateProbe, probeAccessFlags } from '@/utils/access-probes';
 import {
   readColumnSettings,
@@ -134,19 +135,66 @@ const MainContentShell = memo(
   )
 );
 
+const normalizeMenuPath = (path?: string): string =>
+  typeof path === 'string' ? path.replace(/\/\*$/, '') : '';
+
+const isMenuItemVisibleByGpuService = (
+  item: { key?: string; path?: string },
+  hasGpuServiceCluster: boolean
+): boolean => {
+  if (hasGpuServiceCluster) {
+    return true;
+  }
+  return (
+    item?.key !== GPU_SERVICE_MENU_KEY &&
+    normalizeMenuPath(item?.path) !== GPU_SERVICE_MENU_PATH
+  );
+};
+
 export const filterMenuDataByGpuService = <
-  T extends { key?: string; path?: string }
+  T extends { key?: string; path?: string; children?: T[] }
 >(
   menuData: T[] | undefined,
-  hasGpuServiceCluster: boolean
+  hasGpuServiceCluster: boolean,
+  pluginShouldShowMenuItem?: AppPlugin['shouldShowMenuItem']
 ): T[] | undefined => {
-  if (hasGpuServiceCluster || !Array.isArray(menuData)) {
+  if (!Array.isArray(menuData)) {
     return menuData;
   }
-  return menuData.filter(
-    (item) =>
-      item?.key !== GPU_SERVICE_MENU_KEY && item?.path !== GPU_SERVICE_MENU_PATH
-  );
+  if (hasGpuServiceCluster && !pluginShouldShowMenuItem) {
+    return menuData;
+  }
+
+  const context = { hasGpuServiceCluster };
+  const filterItems = (items: T[]): T[] => {
+    let changed = false;
+    const nextItems = items.flatMap((item) => {
+      if (
+        !isMenuItemVisibleByGpuService(item, hasGpuServiceCluster) ||
+        (pluginShouldShowMenuItem && !pluginShouldShowMenuItem(item, context))
+      ) {
+        changed = true;
+        return [];
+      }
+
+      if (Array.isArray(item?.children) && item.children.length > 0) {
+        const nextChildren = filterItems(item.children);
+        if (nextChildren.length === 0) {
+          changed = true;
+          return [];
+        }
+        if (nextChildren !== item.children) {
+          changed = true;
+          return [{ ...item, children: nextChildren }];
+        }
+      }
+
+      return [item];
+    });
+    return changed ? nextItems : items;
+  };
+
+  return filterItems(menuData);
 };
 
 // Filter out the routes that need to be displayed, where filterFn indicates the levels that should not be shown
@@ -415,7 +463,8 @@ export default (props: any) => {
   const menuContentRender = (menuProps: any, defaultDom: React.ReactNode) => {
     const menuData = filterMenuDataByGpuService(
       menuProps?.menuData,
-      hasGpuServiceCluster
+      hasGpuServiceCluster,
+      getGPUStackPlugin()?.shouldShowMenuItem
     );
     return <SiderMenu {...menuProps} menuData={menuData}></SiderMenu>;
   };

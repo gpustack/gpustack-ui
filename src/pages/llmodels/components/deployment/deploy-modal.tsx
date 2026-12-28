@@ -739,12 +739,13 @@ const AddModal: FC<AddModalProps> = (props) => {
     if (sessionId !== openSessionIdRef.current) {
       return;
     }
+    const clusterId = initClusterId();
     const [backendOptions, gpuOptions] = await Promise.all([
       form.current?.getBackendOptions?.({
-        cluster_id: initClusterId()
+        cluster_id: clusterId
       }),
       form.current?.getGPUOptionList?.({
-        clusterId: initClusterId()
+        clusterId: clusterId
       })
     ]);
     if (sessionId !== openSessionIdRef.current) {
@@ -759,8 +760,13 @@ const AddModal: FC<AddModalProps> = (props) => {
       baseBackendParamsRef.current = [];
       seededBackendParamsRef.current = [];
       seededEnvRef.current = {};
+      // Do not overwrite an already-seeded cluster_id with undefined/null.
+      const nextInitialValues =
+        props.initialValues?.cluster_id == null
+          ? _.omit(props.initialValues, ['cluster_id'])
+          : props.initialValues;
       form.current?.form?.setFieldsValue({
-        ...props.initialValues
+        ...nextInitialValues
       });
       form.current?.applyRuntimeChoice?.(
         resolveRuntimeChoice(props.initialValues)

@@ -130,6 +130,12 @@ export default {
   'resources.modelfiles.form.exsting': 'Загружено',
   'resources.modelfiles.form.added': 'Добавлено',
   'resources.modelfiles.form.isLora': 'Модель LoRA',
+  'resources.modelfiles.deploy.workerNotFound':
+    'Не удалось найти Worker, на котором хранится этот файл модели. Обновите страницу и повторите попытку.',
+  'resources.modelfiles.deploy.clusterNotFound':
+    'Кластер, которому принадлежит этот файл модели, сейчас недоступен для развёртывания. Обновите страницу и повторите попытку.',
+  'resources.modelfiles.deploy.workerLoadFailed':
+    'Не удалось загрузить данные о Worker и кластере для этого файла модели. Повторите попытку.',
   'resources.worker.maintenance.title': 'Обслуживание системы',
   'resources.worker.maintenance.enable': 'Включить режим обслуживания',
   'resources.worker.maintenance.disable': 'Выключить режим обслуживания',

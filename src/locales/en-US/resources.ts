@@ -95,6 +95,12 @@ export default {
   'resources.modelfiles.delete.mixed.tips':
     'Local path and custom local directory model files will only have their records removed; their files on disk will not be deleted.',
   'resources.modelfiles.copy.tips': 'Copy Full Path',
+  'resources.modelfiles.deploy.workerNotFound':
+    'The worker holding this model file could not be found. Refresh the page and try again.',
+  'resources.modelfiles.deploy.clusterNotFound':
+    'The cluster for this model file is not available for deployment. Refresh the page and try again.',
+  'resources.modelfiles.deploy.workerLoadFailed':
+    'Failed to load worker and cluster information for this model file. Please try again.',
   'resources.filter.path': 'Filter by path',
   'resources.register.worker.step1':
     'Click the <span class="bold-text">Copy Token</span> menu in the application.',

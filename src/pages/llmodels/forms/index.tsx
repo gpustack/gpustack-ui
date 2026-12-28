@@ -279,6 +279,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   const openedSavedRevision = React.useRef(props.expectedSavedRevision);
   const pdSaveInFlight = React.useRef(false);
   const backendChangeSessionRef = React.useRef(0);
+  const clusterSeedSessionRef = React.useRef(0);
   // Whether the user has set the request priority mode in this form. Kept
   // here rather than read off antd's touched state: the field is unmounted
   // while its engine is not one the gateway translates for, and an
@@ -287,6 +288,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
   useEffect(() => {
     return () => {
       backendChangeSessionRef.current += 1;
+      clusterSeedSessionRef.current += 1;
     };
   }, []);
   const [routerFamilies, setRouterFamilies] = React.useState<string[]>();
@@ -1055,12 +1057,63 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     onValuesChange?.({}, withRoles(form.getFieldsValue()));
   };
 
-  // The basic form seeds a default cluster on open, before a model is picked.
-  // Refresh scoped options for it but don't fire the evaluate request — there
-  // is no model to evaluate yet.
-  const handleClusterSeed = (value: number) => {
+  const hasSelectedModel = (values: Partial<FormData>) => {
+    switch (values.source) {
+      case modelSourceMap.huggingface_value:
+        return Boolean(values.huggingface_repo_id?.trim());
+      case modelSourceMap.modelscope_value:
+        return Boolean(values.model_scope_model_id?.trim());
+      case modelSourceMap.ollama_library_value:
+        return Boolean(values.ollama_library_model_name?.trim());
+      case modelSourceMap.local_path_value:
+        return Boolean(values.local_path?.trim());
+      default:
+        return false;
+    }
+  };
+
+  // The basic form seeds a default cluster on open or when the active org
+  // scope changes. Refresh scoped options, and re-evaluate when a model is
+  // already set so stale warnings (e.g. from an empty cluster) are cleared
+  // and evaluated against the seeded cluster.
+  const handleClusterSeed = async (value: number) => {
+    const session = ++clusterSeedSessionRef.current;
     applyClusterScopedOptions(value);
-    return onClusterChange?.(value);
+    if (onClusterChange) {
+      await onClusterChange(value);
+      if (clusterSeedSessionRef.current !== session) return;
+    }
+    if (!open || catalogLoadsScopedOptions || action === PageAction.EDIT) {
+      return;
+    }
+    // `OnlineSource` / `LocalPathSource` gate on `Form.useWatch('source')`,
+    // which is `undefined` on first render, so their Form.Items may not be
+    // registered yet when `BasicForm`'s mount effect seeds the cluster.
+    // Overlay model-identifying fields from the live store so `hasSelectedModel`
+    // and evaluation still see them while registered fields keep precedence.
+    const storeValues = form.getFieldsValue(true);
+    const modelSourceFields = _.pick(storeValues, [
+      'huggingface_repo_id',
+      'huggingface_filename',
+      'model_scope_model_id',
+      'model_scope_file_path',
+      'ollama_library_model_name',
+      'local_path',
+      'worker_selector',
+      'backend',
+      'backend_parameters',
+      'env'
+    ]);
+    const values = withRoles({
+      ...modelSourceFields,
+      ...form.getFieldsValue(),
+      source: storeValues.source ?? props.source,
+      cluster_id: value
+    });
+    if (!hasSelectedModel(values)) {
+      return;
+    }
+    onValuesChange?.({}, values);
   };
 
   // Track role settings that require a fresh evaluation as soon as they

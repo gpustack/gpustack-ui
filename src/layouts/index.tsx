@@ -151,7 +151,7 @@ const isMenuItemVisibleByGpuService = (
   );
 };
 
-export const filterMenuDataByGpuService = <
+export const filterMenuData = <
   T extends { key?: string; path?: string; children?: T[] }
 >(
   menuData: T[] | undefined,
@@ -177,6 +177,9 @@ export const filterMenuDataByGpuService = <
         return [];
       }
 
+      // Only prune groups that started with children and had every child
+      // filtered out; ProLayout leaf pages (and `hideChildrenInMenu` routes)
+      // can carry `children: []` and must stay visible.
       if (Array.isArray(item?.children) && item.children.length > 0) {
         const nextChildren = filterItems(item.children);
         if (nextChildren.length === 0) {
@@ -461,7 +464,7 @@ export default (props: any) => {
   };
 
   const menuContentRender = (menuProps: any, defaultDom: React.ReactNode) => {
-    const menuData = filterMenuDataByGpuService(
+    const menuData = filterMenuData(
       menuProps?.menuData,
       hasGpuServiceCluster,
       getGPUStackPlugin()?.shouldShowMenuItem

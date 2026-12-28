@@ -43,6 +43,7 @@ export default {
   'benchmark.detail.image.topology': 'Топология развертывания',
   'benchmark.detail.image.unknownTopology': 'Неизвестна',
   'benchmark.detail.image.aggregateTopology': 'Совместное размещение',
+  'benchmark.storage.panel': 'Архивы бенчмарков',
   'benchmark.storage.title': 'Хранилище архивов',
   'benchmark.storage.used': 'Сохранённые данные мониторинга',
   'benchmark.storage.remaining': 'Доступная ёмкость',

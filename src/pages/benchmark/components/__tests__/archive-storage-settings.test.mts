@@ -29,6 +29,16 @@ mock.module('@umijs/max', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
+    InputNumber: ({ value, onChange, ...props }: any) =>
+      createElement('input', {
+        id: props.id,
+        'aria-label': props['aria-label'],
+        'aria-invalid': props['aria-invalid'],
+        'aria-describedby': props['aria-describedby'],
+        value: value ?? '',
+        disabled: props.disabled,
+        onInput: (event: any) => onChange(event.target.value)
+      }),
     useSubmitLock: () => {
       const lock = useRef(false);
       const [loading, setLoading] = useState(false);
@@ -83,16 +93,6 @@ mock.module('antd', {
         checked,
         disabled,
         onChange: (event: any) => onChange(event.target.checked)
-      }),
-    InputNumber: ({ value, onChange, ...props }: any) =>
-      createElement('input', {
-        id: props.id,
-        'aria-label': props['aria-label'],
-        'aria-invalid': props['aria-invalid'],
-        'aria-describedby': props['aria-describedby'],
-        value: value ?? '',
-        disabled: props.disabled,
-        onInput: (event: any) => onChange(event.target.value)
       }),
     Button: ({ children, onClick, disabled }: any) =>
       createElement('button', { onClick, disabled }, children),

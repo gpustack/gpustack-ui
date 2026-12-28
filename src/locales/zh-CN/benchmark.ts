@@ -41,6 +41,7 @@ export default {
   'benchmark.detail.image.topology': '部署拓扑',
   'benchmark.detail.image.unknownTopology': '未知',
   'benchmark.detail.image.aggregateTopology': '聚合部署',
+  'benchmark.storage.panel': '基准测试归档',
   'benchmark.storage.title': '归档存储',
   'benchmark.storage.used': '已保存的监控数据',
   'benchmark.storage.remaining': '可用容量',
@@ -51,7 +52,7 @@ export default {
   'benchmark.storage.belowUsage':
     '上限低于当前用量。已有归档仍可查看，新增写入将暂停，直到有可用空间。',
   'benchmark.storage.policy':
-    '所有 Server 共用此上限，不会自动删除已有历史。调大上限或释放空间后，等待中的归档会自动重试。',
+    '所有组织共用归档空间。写满后保留历史记录，腾出空间或提高上限后自动重试。',
   'benchmark.storage.scope':
     '按 Benchmark 监控压缩包大小计量。数据库索引、日志和备份另计。',
   'benchmark.storage.invalid':

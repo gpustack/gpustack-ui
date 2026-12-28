@@ -553,7 +553,7 @@ const baseRoutes = [
     // The classes lived under Gateway before Settings existed; a bookmark or
     // a link in a doc still points there.
     path: '/gateway/priority-classes',
-    redirect: '/settings',
+    redirect: '/settings?active_tab=priority-classes',
     hideInMenu: true
   },
   {

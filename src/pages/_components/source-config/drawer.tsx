@@ -106,6 +106,7 @@ const LIST_REFETCH_DELAYS_MS = [1000, 3000];
 
 interface SourceConfigDrawerProps {
   open: boolean;
+  initialKind?: SourceProbeKind;
   onCancel: () => void;
   // The merged result changed, so the list behind the drawer is stale.
   onSaved?: () => void;
@@ -132,6 +133,7 @@ interface SourceConfigDrawerProps {
  */
 const SourceConfigDrawer: React.FC<SourceConfigDrawerProps> = ({
   open,
+  initialKind,
   onCancel,
   onSaved,
   onSourceSaved,
@@ -141,7 +143,8 @@ const SourceConfigDrawer: React.FC<SourceConfigDrawerProps> = ({
   const { styles } = useStyles();
   const { probeStatus, loadProbe } = useProbeStatus(scope.probe);
   const slots = scope.slots;
-  const [activeKind, setActiveKind] = useState<SourceProbeKind>(slots[0].kind);
+  const firstKind = initialKind ?? slots[0].kind;
+  const [activeKind, setActiveKind] = useState<SourceProbeKind>(firstKind);
   // Tracks each mounted slot's latest stored SourceConfig so cross-slot helpers
   // (such as suggesting a sibling `router.py.json` URL from `built-in-backend`)
   // react immediately after load or save without extra requests.
@@ -161,13 +164,13 @@ const SourceConfigDrawer: React.FC<SourceConfigDrawerProps> = ({
 
   useEffect(() => {
     if (!open) {
+      setActiveKind(firstKind);
       setSlotConfigs({});
       return;
     }
-    setActiveKind(slots[0].kind);
     loadProbe();
     // the fetch is tied to open; loadProbe is recreated every render
-  }, [open]);
+  }, [open, firstKind]);
 
   useEffect(() => cancelListRefetch, []);
 

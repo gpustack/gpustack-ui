@@ -1,6 +1,7 @@
 import { PageAction } from '@/config';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import useTableFetch from '@/hooks/use-table-fetch';
+import { PlusOutlined } from '@ant-design/icons';
 import {
   DeleteModal,
   FilterBar,
@@ -12,10 +13,11 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { message } from 'antd';
+import { Button, Divider, message } from 'antd';
 import _ from 'lodash';
 import { useMemo } from 'react';
 import PageBox from '../../_components/page-box';
+import { EditorHeader } from '../components/editor-layout';
 import {
   deletePriorityClass,
   PRIORITY_CLASS_API,
@@ -181,16 +183,34 @@ const PriorityClasses: React.FC = () => {
   return (
     <>
       <PageBox>
+        <EditorHeader
+          title={intl.formatMessage({ id: 'menu.settings.priorityClasses' })}
+          description={intl.formatMessage({
+            id: 'settings.priorityClasses.description'
+          })}
+        >
+          {canManage && (
+            <Button
+              type="primary"
+              style={{ height: 36 }}
+              icon={<PlusOutlined />}
+              onClick={handleAdd}
+            >
+              {intl.formatMessage({ id: 'gateway.priorityClasses.add' })}
+            </Button>
+          )}
+        </EditorHeader>
+        <Divider
+          style={{ margin: 'var(--ant-margin) 0 var(--ant-margin-lg)' }}
+        />
         <FilterBar
           showSelect={false}
           inputHolder={intl.formatMessage({
             id: 'gateway.priorityClasses.filter.name'
           })}
-          buttonText={intl.formatMessage({ id: 'gateway.priorityClasses.add' })}
           handleSearch={handleSearch}
-          handleClickPrimary={handleAdd}
           handleInputChange={handleNameChange}
-          showPrimaryButton={canManage}
+          showPrimaryButton={false}
           widths={{ input: 300 }}
         />
         <SealTable

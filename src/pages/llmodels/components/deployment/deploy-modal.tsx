@@ -761,10 +761,9 @@ const AddModal: FC<AddModalProps> = (props) => {
       seededBackendParamsRef.current = [];
       seededEnvRef.current = {};
       // Do not overwrite an already-seeded cluster_id with undefined/null.
-      const nextInitialValues =
-        props.initialValues?.cluster_id == null
-          ? _.omit(props.initialValues, ['cluster_id'])
-          : props.initialValues;
+      const nextInitialValues = _.isNil(props.initialValues?.cluster_id)
+        ? _.omit(props.initialValues, ['cluster_id'])
+        : props.initialValues;
       form.current?.form?.setFieldsValue({
         ...nextInitialValues
       });

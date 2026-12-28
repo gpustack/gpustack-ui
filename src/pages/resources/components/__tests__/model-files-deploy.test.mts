@@ -554,3 +554,98 @@ test('ignores a stale deploy resolution when another deploy click finishes later
     await mounted.unmount();
   }
 });
+
+test('a slower mount worker fetch keeps newer cluster and worker data resolved on deploy while preserving other workers', async () => {
+  resetMocks();
+  const mountWorkersDeferred = createDeferred<any>();
+  const mountClustersDeferred = createDeferred<any>();
+
+  queryWorkersList.mock.mockImplementationOnce(
+    () => mountWorkersDeferred.promise
+  );
+  let clusterCalls = 0;
+  queryClusterList.mock.mockImplementation(async () => {
+    clusterCalls += 1;
+    if (clusterCalls === 1) {
+      return mountClustersDeferred.promise;
+    }
+    return {
+      items: [
+        {
+          id: 1,
+          name: 'cluster-1',
+          provider: 'Docker',
+          state: 'ready',
+          is_default: true,
+          workers: 2,
+          ready_workers: 2,
+          gpus: 2
+        }
+      ]
+    };
+  });
+  queryWorker.mock.mockImplementation(async (id: number) => ({
+    id,
+    name: 'worker-20-fresh',
+    cluster_id: 1,
+    state: 'ready',
+    labels: { 'worker-name': 'worker-20-fresh' }
+  }));
+
+  const mounted = await mountModelFiles();
+  try {
+    // Deploy clicked before initial mount fetch completes.
+    await act(async () => {
+      await latestColumnsProps.handleSelect('deploy', makeFile(301, 20));
+    });
+    assert.equal(latestDeployModalProps.open, true);
+    assert.equal(latestDeployModalProps.clusterList[0].workers, 2);
+
+    // Mount fetch resolves late with stale cluster count and stale worker-20 label, plus worker-10.
+    await act(async () => {
+      mountWorkersDeferred.resolve({
+        items: [
+          {
+            id: 10,
+            name: 'worker-10',
+            cluster_id: 1,
+            state: 'ready',
+            labels: { 'worker-name': 'worker-10' }
+          },
+          {
+            id: 20,
+            name: 'worker-20-stale',
+            cluster_id: 1,
+            state: 'ready',
+            labels: { 'worker-name': 'worker-20-stale' }
+          }
+        ]
+      });
+      mountClustersDeferred.resolve({
+        items: [
+          {
+            id: 1,
+            name: 'cluster-1',
+            provider: 'Docker',
+            state: 'ready',
+            is_default: true,
+            workers: 0,
+            ready_workers: 0,
+            gpus: 0
+          }
+        ]
+      });
+    });
+
+    // Newer cluster count and newer worker-20 are kept, while worker-10 is still populated.
+    assert.equal(latestDeployModalProps.clusterList[0].workers, 2);
+    assert.equal(getDefaultStore().get(clusterListAtom)[0].workers, 2);
+    const byId = new Map(
+      latestColumnsProps.workersList.map((w: any) => [w.value, w])
+    );
+    assert.equal((byId.get(10) as any)?.label, 'worker-10');
+    assert.equal((byId.get(20) as any)?.label, 'worker-20-fresh');
+  } finally {
+    await mounted.unmount();
+  }
+});

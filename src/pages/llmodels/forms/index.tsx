@@ -1080,7 +1080,12 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     const session = ++clusterSeedSessionRef.current;
     applyClusterScopedOptions(value);
     if (onClusterChange) {
-      await onClusterChange(value);
+      try {
+        await onClusterChange(value);
+      } catch (error) {
+        console.error('Cluster seed onClusterChange failed:', error);
+        return;
+      }
       if (clusterSeedSessionRef.current !== session) return;
     }
     if (!open || catalogLoadsScopedOptions || action === PageAction.EDIT) {

@@ -272,6 +272,7 @@ export const useGenerateWorkerOptions = () => {
   const [, setClusterListAtom] = useAtom(clusterListAtom);
   const workersListRef = useRef<WorkerOption[]>([]);
   const clusterListRef = useRef<ResolvedClusterOption[]>([]);
+  const workerListVersionRef = useRef(0);
   const clusterVersionRef = useRef(0);
 
   const buildCascaderWorkerOptions = (
@@ -345,17 +346,22 @@ export const useGenerateWorkerOptions = () => {
   };
 
   const getWorkerOptionList = async () => {
-    const version = ++clusterVersionRef.current;
+    const workerVersion = ++workerListVersionRef.current;
+    const clusterVersion = ++clusterVersionRef.current;
     const [workerList, clusterItems] = await getDataList();
+    if (workerVersion !== workerListVersionRef.current) {
+      return;
+    }
     const fetchedWorkerOptions = workerList.map(toWorkerOption);
     const fetchedClusterOptions = clusterItems.map(toClusterOption);
 
+    const hasNewerClusterVersion = clusterVersion !== clusterVersionRef.current;
     const mergedById = new Map<number, WorkerOption>();
     for (const item of fetchedWorkerOptions) {
       mergedById.set(item.value, item);
     }
     for (const item of workersListRef.current) {
-      if (!mergedById.has(item.value)) {
+      if (hasNewerClusterVersion || !mergedById.has(item.value)) {
         mergedById.set(item.value, item);
       }
     }
@@ -363,11 +369,10 @@ export const useGenerateWorkerOptions = () => {
     workersListRef.current = nextWorkers;
     setWorkersList(nextWorkers);
 
-    const nextClusters =
-      version === clusterVersionRef.current
-        ? fetchedClusterOptions
-        : clusterListRef.current;
-    if (version === clusterVersionRef.current) {
+    const nextClusters = hasNewerClusterVersion
+      ? clusterListRef.current
+      : fetchedClusterOptions;
+    if (!hasNewerClusterVersion) {
       clusterListRef.current = fetchedClusterOptions;
       setClusterList(fetchedClusterOptions);
       setClusterListAtom(fetchedClusterOptions);
@@ -419,7 +424,11 @@ export const useGenerateWorkerOptions = () => {
       };
     }
 
-    if (!workerResult.value || workerResult.value.id == null) {
+    if (
+      !workerResult.value ||
+      workerResult.value.id === undefined ||
+      workerResult.value.id === null
+    ) {
       return { status: 'worker_not_found' };
     }
 

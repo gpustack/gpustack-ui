@@ -1112,7 +1112,10 @@ export interface AccessControlFormData {
   // accepted alongside the built-ins. The OSS "specific users" entry
   // now writes `allowed_principals` (with a user-only grant list);
   // `allowed_users` remains accepted as the deprecated released value.
-  access_policy: 'public' | 'authed' | 'allowed_users' | (string & {});
+  // `null` is the inherit payload: an MCP tool submits it to clear its
+  // override. Hosts that accept it (the tool access API) opt in through
+  // `allowInherit`; the others never produce it.
+  access_policy: 'public' | 'authed' | 'allowed_users' | (string & {}) | null;
   // Omitted when the caller isn't managing the user list (the
   // principal-based override, or authed/public) so the server leaves
   // existing grants untouched; an explicit (possibly empty) list

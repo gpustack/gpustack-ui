@@ -56,15 +56,23 @@ test('a single page is returned after one request', async () => {
   assert.equal(request.mock.callCount(), 1);
 });
 
-test('a malformed follow-up page fails the whole list', async () => {
+test('a malformed follow-up page keeps the loaded offers and warns', async () => {
   respond = (page) =>
     page === 2 ? { error: 'rate_limited' } : pageOf(1, 3, ['a', 'b']);
   request.mock.resetCalls();
-  await assert.rejects(
-    queryCloudInstanceTypes({ id: 4, provider: 'Fluence' }),
-    /invalid page 2/
+  const warn = mock.method(console, 'warn', () => {});
+  const res: any = await queryCloudInstanceTypes({
+    id: 4,
+    provider: 'Fluence'
+  });
+  assert.deepEqual(
+    res.items.map((item: any) => item.id),
+    ['a', 'b']
   );
+  assert.equal(res.error, undefined);
   assert.equal(request.mock.callCount(), 2);
+  assert.match(String(warn.mock.calls[0].arguments[0]), /invalid page 2/);
+  warn.mock.restore();
 });
 
 test('a walk past the page cap fails loudly', async () => {

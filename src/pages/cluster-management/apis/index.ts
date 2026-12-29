@@ -91,9 +91,12 @@ const requestProviderProxy = async (
       }
       const next = await requestPage({ ...endpoint.params, page });
       if (!next || !Array.isArray(next[arrayKey]) || !next.pagination) {
-        throw new Error(
-          `Provider proxy list ${endpoint.path} returned an invalid page ${page}`
+        // As in the next-link walk below, keep what has loaded rather than
+        // fail the whole form, and say that the list is incomplete.
+        console.warn(
+          `Provider proxy list ${endpoint.path} returned an invalid page ${page}; the list is incomplete`
         );
+        break;
       }
       merged.push(...next[arrayKey]);
       last = next;

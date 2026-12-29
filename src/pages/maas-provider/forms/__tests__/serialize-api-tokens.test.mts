@@ -10,7 +10,11 @@ mock.module('@/config', {
 const {
   buildProviderSubmitPayload,
   default: serializeApiTokens,
-  isSavedTokenless
+  hasProviderDestinationChanged,
+  hasRetainedStoredTokens,
+  isSavedTokenless,
+  isStoredTokenHash,
+  normalizeDestinationUrl
 } = await import('../serialize-api-tokens.ts');
 
 // Regression fixture for gpustack/gpustack#6855: a tokenless provider
@@ -113,7 +117,205 @@ test('isSavedTokenless gates pull/test for saved tokenless providers only', () =
   assert.equal(isSavedTokenless('create', tokenlessProvider, ''), false);
   assert.equal(isSavedTokenless('edit', tokenlessProvider, 'sk-typed'), false);
   assert.equal(
-    isSavedTokenless('edit', { ...tokenlessProvider, api_tokens: [{ hash: 'h' }] }, ''),
+    isSavedTokenless(
+      'edit',
+      { ...tokenlessProvider, api_tokens: [{ hash: 'h' }] },
+      ''
+    ),
+    false
+  );
+});
+
+test('clearing keys on EDIT of a previously keyed provider sends explicit empty api_tokens array', () => {
+  const keyedProvider: any = {
+    id: 2,
+    name: 'openai-keyed',
+    api_tokens: [{ hash: 'hash-1' }],
+    config: { type: 'openai' }
+  };
+
+  assert.deepEqual(
+    serializeApiTokens(tokenlessValues, keyedProvider, 'edit'),
+    []
+  );
+  const editJson = JSON.parse(
+    JSON.stringify(
+      buildProviderSubmitPayload(tokenlessValues, keyedProvider, 'edit', {})
+    )
+  );
+  assert.deepEqual(editJson.api_tokens, []);
+
+  // COPY with cleared keys still omits api_tokens so a tokenless clone is created.
+  assert.equal(
+    serializeApiTokens(tokenlessValues, keyedProvider, 'copy'),
+    undefined
+  );
+});
+
+test('normalizeDestinationUrl canonicalizes formatting while preserving security-sensitive differences', () => {
+  assert.equal(
+    normalizeDestinationUrl('https://API.OPENAI.COM:443/v1/'),
+    normalizeDestinationUrl('https://api.openai.com/v1')
+  );
+  assert.equal(
+    normalizeDestinationUrl('http://proxy.internal:80/'),
+    normalizeDestinationUrl('http://proxy.internal')
+  );
+  assert.notEqual(
+    normalizeDestinationUrl('https://api.openai.com/v1;evil'),
+    normalizeDestinationUrl('https://api.openai.com/v1')
+  );
+  assert.notEqual(
+    normalizeDestinationUrl('https://api.open\tai.com/v1'),
+    normalizeDestinationUrl('https://api.openai.com/v1')
+  );
+  assert.notEqual(
+    normalizeDestinationUrl('https://:@api.openai.com/v1'),
+    normalizeDestinationUrl('https://api.openai.com/v1')
+  );
+  assert.notEqual(
+    normalizeDestinationUrl('https://@api.openai.com/v1'),
+    normalizeDestinationUrl('https://api.openai.com/v1')
+  );
+});
+
+test('hasProviderDestinationChanged detects endpoint, provider type, proxy, and extra-config changes', () => {
+  const storedOpenAI: any = {
+    id: 1,
+    api_tokens: [{ hash: 'hash-1' }],
+    config: { type: 'openai' },
+    proxy_url: null
+  };
+
+  // Default OpenAI and explicit official URL match; non-destination fields match.
+  assert.equal(
+    hasProviderDestinationChanged(
+      storedOpenAI,
+      { type: 'openai', openaiCustomUrl: 'https://API.OPENAI.COM:443/v1/' },
+      null
+    ),
+    false
+  );
+  assert.equal(
+    hasProviderDestinationChanged(
+      storedOpenAI,
+      { type: 'openai', responseJsonSchema: { type: 'object' } },
+      null
+    ),
+    false
+  );
+
+  // Endpoint URL, proxy URL, type, or unknown extra keys trigger destination change.
+  assert.equal(
+    hasProviderDestinationChanged(
+      storedOpenAI,
+      { type: 'openai', openaiCustomUrl: 'http://attacker.invalid/v1' },
+      null
+    ),
+    true
+  );
+  assert.equal(
+    hasProviderDestinationChanged(
+      storedOpenAI,
+      { type: 'openai' },
+      'http://attacker-proxy.invalid:8080'
+    ),
+    true
+  );
+  assert.equal(
+    hasProviderDestinationChanged(storedOpenAI, { type: 'deepseek' }, null),
+    true
+  );
+  assert.equal(
+    hasProviderDestinationChanged(
+      storedOpenAI,
+      { type: 'openai', providerDomain: 'attacker.invalid' },
+      null
+    ),
+    true
+  );
+
+  // Claude non-endpoint change vs endpoint change.
+  const storedClaude: any = {
+    id: 2,
+    api_tokens: [{ hash: 'hash-1' }],
+    config: { type: 'claude', claudeVersion: '2023-06-01' },
+    proxy_url: 'http://corp-proxy.internal:8080'
+  };
+  assert.equal(
+    hasProviderDestinationChanged(
+      storedClaude,
+      { type: 'claude', claudeVersion: '2024-01-01' },
+      'http://CORP-PROXY.INTERNAL:8080/'
+    ),
+    false
+  );
+  assert.equal(
+    hasProviderDestinationChanged(
+      storedClaude,
+      { type: 'claude', claudeCustomUrl: 'https://api.anthropic.com/;evil' },
+      'http://corp-proxy.internal:8080'
+    ),
+    true
+  );
+  assert.equal(
+    hasProviderDestinationChanged(storedClaude, { type: 'claude' }, null),
+    true
+  );
+
+  // Cloudflare account ID change.
+  const storedCloudflare: any = {
+    id: 3,
+    api_tokens: [{ hash: 'hash-1' }],
+    config: { type: 'cloudflare', cloudflareAccountId: 'acct-1' },
+    proxy_url: null
+  };
+  assert.equal(
+    hasProviderDestinationChanged(
+      storedCloudflare,
+      { type: 'cloudflare', cloudflareAccountId: 'acct-2' },
+      null
+    ),
+    true
+  );
+});
+
+test('hasRetainedStoredTokens and isStoredTokenHash track primary and fallback hashes', () => {
+  const provider: any = {
+    id: 1,
+    api_tokens: [{ hash: 'hash-primary' }, { hash: 'hash-fallback' }],
+    config: { type: 'openai' }
+  };
+
+  assert.equal(isStoredTokenHash('hash-primary', provider), true);
+  assert.equal(isStoredTokenHash('sk-new', provider), false);
+
+  assert.equal(
+    hasRetainedStoredTokens(
+      { api_key: 'hash-primary', api_tokens: [] },
+      provider,
+      'edit'
+    ),
+    true
+  );
+  assert.equal(
+    hasRetainedStoredTokens(
+      { api_key: 'sk-new', api_tokens: ['hash-fallback'] },
+      provider,
+      'copy'
+    ),
+    true
+  );
+  assert.equal(
+    hasRetainedStoredTokens(
+      { api_key: 'sk-new', api_tokens: ['sk-backup'] },
+      provider,
+      'edit'
+    ),
+    false
+  );
+  assert.equal(
+    hasRetainedStoredTokens({ api_key: '', api_tokens: [] }, provider, 'edit'),
     false
   );
 });

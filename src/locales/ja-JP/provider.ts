@@ -5,6 +5,16 @@ export default {
   'providers.row.renderError': 'このアイテムは表示できません。',
   'providers.form.tokens.savedTokenlessWarning':
     'このプロバイダーには API キーが保存されていません。モデルの取得とテストには現在キーが必要です。モデルは手動で追加できます。',
+  'providers.form.tokens.reenterRequired':
+    'プロバイダーまたはプロキシの URL が変更されました。保存前に API キーを再入力してください（認証不要な場合は空欄のままにできます）。',
+  'providers.form.tokens.reenterPrimaryAndFallback':
+    'プロバイダーまたはプロキシの URL が変更されました。保存前に API キーを再入力してください（認証不要な場合は空欄のままにできます）。詳細設定にある {count} 件の保存済みフォールバック用 API キーも、再入力しない場合は保存時に削除されます。',
+  'providers.form.tokens.fallbackWillBeRemoved':
+    'プロバイダーまたはプロキシの URL が変更されました。詳細設定にある {count} 件の保存済みフォールバック用 API キーは、再入力しない場合、保存時に削除されます。',
+  'providers.form.tokens.reenterToTestOrPull':
+    'プロバイダーまたはプロキシの URL が変更されました。モデルを取得またはテストするには API キーを再入力してください。',
+  'providers.form.tokens.reenterFallbackRequired':
+    'プロバイダーまたはプロキシの URL が変更されたため、保存済みのフォールバック用 API キーは再利用できません。保存前に再入力するか削除してください。',
   'providers.table.providerName': 'プロバイダー',
   'providers.table.models': 'モデル',
   'providers.table.proxy': 'プロキシ',

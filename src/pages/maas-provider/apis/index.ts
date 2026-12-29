@@ -141,6 +141,7 @@ export async function testDecisionModel(
     data: {
       model_name?: string;
       api_token?: string;
+      proxy_url?: string | null;
       config: {
         type: string;
         [key: string]: any;
@@ -162,6 +163,7 @@ export async function testDecisionModelInEditing(
     data: {
       model_name?: string;
       api_token?: string;
+      proxy_url?: string | null;
       config?: {
         type: string;
         [key: string]: any;

@@ -5,6 +5,16 @@ export default {
   'providers.row.renderError': 'Bu öğe görüntülenemedi.',
   'providers.form.tokens.savedTokenlessWarning':
     'Bu sağlayıcı için bir API anahtarı kaydedilmedi. Model çekme ve test etme şu anda anahtar gerektiriyor; modelleri el ile ekleyebilirsiniz.',
+  'providers.form.tokens.reenterRequired':
+    "Sağlayıcı veya proxy URL'si değişti. Kaydetmeden önce API anahtarını yeniden girin (kimlik doğrulama gerekmiyorsa boş bırakabilirsiniz).",
+  'providers.form.tokens.reenterPrimaryAndFallback':
+    "Sağlayıcı veya proxy URL'si değişti. Kaydetmeden önce API anahtarını yeniden girin (kimlik doğrulama gerekmiyorsa boş bırakabilirsiniz). Gelişmiş altındaki {count} kayıtlı yedek API anahtarı da yeniden girilmezse kaydederken kaldırılacaktır.",
+  'providers.form.tokens.fallbackWillBeRemoved':
+    "Sağlayıcı veya proxy URL'si değişti. Gelişmiş altındaki {count} kayıtlı yedek API anahtarı yeniden girilmezse kaydederken kaldırılacaktır.",
+  'providers.form.tokens.reenterToTestOrPull':
+    "Sağlayıcı veya proxy URL'si değişti. Modelleri çekmek veya test etmek için API anahtarını yeniden girin.",
+  'providers.form.tokens.reenterFallbackRequired':
+    "Sağlayıcı veya proxy URL'si değişti; kayıtlı yedek API anahtarları yeniden kullanılamaz. Kaydetmeden önce yeniden girin veya kaldırın.",
   'providers.table.providerName': 'Sağlayıcı',
   'providers.table.models': 'Modeller',
   'providers.table.proxy': 'Proxy',

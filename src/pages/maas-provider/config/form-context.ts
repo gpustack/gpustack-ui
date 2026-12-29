@@ -9,6 +9,9 @@ interface FormContextProps {
   currentData?: any;
   id?: number;
   providerFields?: RequiredFields[];
+  destinationChanged?: boolean;
+  reenterApiKeysRequired?: boolean;
+  clearAutoClearedKeys?: () => void;
   getCustomConfig?: () => Record<string, any>;
   resetCustomConfig?: () => void;
 }

@@ -1,5 +1,4 @@
 import PluginExtraFields from '@/components/plugin-extra-fields';
-import { PageAction } from '@/config';
 import {
   Input as CInput,
   Password,
@@ -17,16 +16,25 @@ import {
 import { FormData } from '../config/types';
 import providerTypeStyles from '../styles/provider-type.less';
 import ProviderConfigs from './provider-configs';
+import { isStoredTokenHash } from './serialize-api-tokens';
 
 const Basic: React.FC<{
   onAPIKeyBlur?: (e: any) => void;
 }> = ({ onAPIKeyBlur }) => {
   const intl = useIntl();
   const form = Form.useFormInstance<FormData>();
-  const { action, resetCustomConfig } = useFormContext();
+  const {
+    action,
+    currentData,
+    destinationChanged,
+    clearAutoClearedKeys,
+    resetCustomConfig
+  } = useFormContext();
   const providerType = Form.useWatch(['config', 'type'], form);
   const configValues = Form.useWatch('config', form) || {};
+  const apiKey = Form.useWatch('api_key', form);
   const { getRuleMessage } = useAppUtils();
+  const apiKeyIsStoredHash = isStoredTokenHash(apiKey, currentData);
 
   // A provider pointed at a custom endpoint (openaiCustomUrl,
   // claudeCustomUrl, ...) may be a self-hosted service without auth — the
@@ -71,6 +79,7 @@ const Basic: React.FC<{
     form.setFieldValue('models', []);
     form.setFieldValue('api_key', '');
     form.setFieldValue('api_tokens', []);
+    clearAutoClearedKeys?.();
     resetCustomConfig?.();
   };
 
@@ -143,12 +152,26 @@ const Basic: React.FC<{
           {
             required: apiKeyRequired,
             message: getRuleMessage('input', 'providers.form.tokens.title')
+          },
+          {
+            validator: async (_, value) => {
+              if (destinationChanged && isStoredTokenHash(value, currentData)) {
+                return Promise.reject(
+                  new Error(
+                    intl.formatMessage({
+                      id: 'providers.form.tokens.reenterRequired'
+                    })
+                  )
+                );
+              }
+              return Promise.resolve();
+            }
           }
         ]}
       >
         <Password
           required={apiKeyRequired}
-          visibilityToggle={action !== PageAction.EDIT}
+          visibilityToggle={!apiKeyIsStoredHash}
           onBlur={onAPIKeyBlur}
           label={intl.formatMessage({
             id: 'providers.form.tokens.title'

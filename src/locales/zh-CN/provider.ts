@@ -5,6 +5,16 @@ export default {
   'providers.row.renderError': '该条目无法渲染。',
   'providers.form.tokens.savedTokenlessWarning':
     '该提供商尚未保存 API Key。拉取与测试模型目前需要 Key，你可以手动添加模型。',
+  'providers.form.tokens.reenterRequired':
+    '提供商或代理地址已更改。保存前请重新输入 API Key（若无需鉴权，可留空）。',
+  'providers.form.tokens.reenterPrimaryAndFallback':
+    '提供商或代理地址已更改。保存前请重新输入 API Key（若无需鉴权，可留空）；高级设置中原有 {count} 个已保存的备用 API Key 若不重新输入，保存时也将被移除。',
+  'providers.form.tokens.fallbackWillBeRemoved':
+    '提供商或代理地址已更改。高级设置中原有 {count} 个已保存的备用 API Key 将在保存时被移除，如需保留请重新输入。',
+  'providers.form.tokens.reenterToTestOrPull':
+    '提供商或代理地址已更改，请重新输入 API Key 后再拉取或测试模型。',
+  'providers.form.tokens.reenterFallbackRequired':
+    '提供商或代理地址已更改，无法复用已保存的备用 API Key。保存前请重新输入或移除。',
   'providers.table.providerName': '提供商',
   'providers.table.models': '模型',
   'providers.table.proxy': '代理',

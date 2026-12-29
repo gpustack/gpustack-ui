@@ -30,6 +30,10 @@ export default {
     '入力（キャッシュ外）{input} · キャッシュヒット {cached} · 出力 {output}',
   'gateway.audit.col.tokens.tip':
     '入力（括弧内はキャッシュヒット）/ 出力トークン。バーは割合です。画像生成リクエストでは、生成枚数とピクセル数を表示します。',
+  'gateway.audit.col.tokens.mcpTip':
+    'MCP ツール呼び出しは回数で計量され、トークンは消費しません。',
+  'gateway.audit.col.tokens.mcpBytesTip':
+    'リクエスト {input} / レスポンス {output}',
   'gateway.audit.col.images.tip': '{images} 枚の画像 / {pixels} ピクセル',
   'gateway.audit.col.duration': '所要時間',
   'gateway.audit.col.duration.tip':
@@ -41,6 +45,7 @@ export default {
   'gateway.audit.upstreamResponseId': 'レスポンス ID: {id}',
   'gateway.audit.provider': 'プロバイダー：{name}',
   'gateway.audit.cluster': 'クラスター: {name}',
+  'gateway.audit.mcpServer': 'MCP サーバー：{name}',
   'gateway.audit.status.allOf': '{status}すべて',
   'gateway.audit.status.ok': '成功',
   'gateway.audit.status.failed': '失敗',

@@ -30,6 +30,9 @@ export default {
     'Giriş (önbellek dışı) {input} · Önbellek isabeti {cached} · Çıkış {output}',
   'gateway.audit.col.tokens.tip':
     'Giriş (parantez içinde önbellek isabetleri) / çıkış tokenları; bar paylarını gösterir. Görsel oluşturma isteğinde üretilen görseller ve pikseller gösterilir.',
+  'gateway.audit.col.tokens.mcpTip':
+    'MCP araç çağrıları token ile değil, çağrı başına ölçülür.',
+  'gateway.audit.col.tokens.mcpBytesTip': 'İstek {input} / yanıt {output}',
   'gateway.audit.col.images.tip': '{images} görsel / {pixels} piksel',
   'gateway.audit.col.duration': 'Süre',
   'gateway.audit.col.duration.tip':
@@ -41,6 +44,7 @@ export default {
   'gateway.audit.upstreamResponseId': 'Yanıt ID: {id}',
   'gateway.audit.provider': 'Sağlayıcı: {name}',
   'gateway.audit.cluster': 'Küme: {name}',
+  'gateway.audit.mcpServer': 'MCP sunucusu: {name}',
   'gateway.audit.status.allOf': 'Tümü: {status}',
   'gateway.audit.status.ok': 'Başarılı',
   'gateway.audit.status.failed': 'Başarısız',

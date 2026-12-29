@@ -29,6 +29,8 @@ export default {
     '输入（未命中缓存）{input} · 缓存命中 {cached} · 输出 {output}',
   'gateway.audit.col.tokens.tip':
     '输入（括号内为缓存命中）/ 输出 Token，色条为三者占比。图片请求显示生成的图片数和像素数。',
+  'gateway.audit.col.tokens.mcpTip': 'MCP 工具调用按次计量，不消耗 Token。',
+  'gateway.audit.col.tokens.mcpBytesTip': '请求 {input} / 响应 {output}',
   'gateway.audit.col.images.tip': '{images} 张图片 / {pixels} 像素',
   'gateway.audit.col.duration': '耗时',
   'gateway.audit.col.duration.tip':
@@ -40,6 +42,7 @@ export default {
   'gateway.audit.upstreamResponseId': '响应 ID：{id}',
   'gateway.audit.provider': '服务商：{name}',
   'gateway.audit.cluster': '集群：{name}',
+  'gateway.audit.mcpServer': 'MCP 服务：{name}',
   'gateway.audit.status.allOf': '全部{status}',
   'gateway.audit.status.ok': '成功',
   'gateway.audit.status.failed': '失败',

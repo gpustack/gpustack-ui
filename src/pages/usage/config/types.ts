@@ -221,7 +221,8 @@ export type UsageDetailsOperation =
   | 'rerank'
   | 'image_generation'
   | 'audio_speech'
-  | 'audio_transcription';
+  | 'audio_transcription'
+  | 'mcp_tool_call';
 
 export interface UsageDetailsItem {
   id: number;
@@ -268,6 +269,15 @@ export interface UsageDetailsItem {
   ttft_ms: number | null;
   // Read from the archive table — past the hot-table retention window.
   archived: boolean;
+  // ``model`` for an inference request, ``mcp_tool`` for an MCP tools/call.
+  call_type?: string | null;
+  // The MCP function invoked, namespaced ``provider___tool``; null on a model
+  // row.
+  tool_name?: string | null;
+  // Request / response body sizes for an MCP call; null on a model row, whose
+  // consumption the token columns already carry.
+  input_bytes?: number | null;
+  output_bytes?: number | null;
 }
 
 // Totals over the whole filtered set, not the current page.
@@ -395,6 +405,14 @@ export interface UsageRequestItem {
   image_count: number;
   image_pixels: number;
   ttft_ms: number | null;
+  // ``model`` for an inference request, ``mcp_tool`` for an MCP tools/call.
+  call_type?: string | null;
+  // The MCP function invoked, namespaced ``provider___tool``; null on a model
+  // row.
+  tool_name?: string | null;
+  // Request / response body sizes for an MCP call; null on a model row.
+  input_bytes?: number | null;
+  output_bytes?: number | null;
 }
 
 export interface UsageRequestsResponse {

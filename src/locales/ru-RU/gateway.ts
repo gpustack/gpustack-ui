@@ -30,6 +30,9 @@ export default {
     'Вход (без кэша) {input} · Попадание в кэш {cached} · Выход {output}',
   'gateway.audit.col.tokens.tip':
     'Входные (в скобках — попадания в кэш) / выходные токены; полоса показывает их доли. Для генерации изображения показаны количество изображений и пиксели.',
+  'gateway.audit.col.tokens.mcpTip':
+    'Вызовы инструментов MCP учитываются по количеству, а не в токенах.',
+  'gateway.audit.col.tokens.mcpBytesTip': 'Запрос {input} / ответ {output}',
   'gateway.audit.col.images.tip': '{images} изображений / {pixels} пикселей',
   'gateway.audit.col.duration': 'Длительность',
   'gateway.audit.col.duration.tip':
@@ -41,6 +44,7 @@ export default {
   'gateway.audit.upstreamResponseId': 'ID ответа: {id}',
   'gateway.audit.provider': 'Провайдер: {name}',
   'gateway.audit.cluster': 'Кластер: {name}',
+  'gateway.audit.mcpServer': 'Сервер MCP: {name}',
   'gateway.audit.status.allOf': 'Все: {status}',
   'gateway.audit.status.ok': 'Успешно',
   'gateway.audit.status.failed': 'Ошибка',

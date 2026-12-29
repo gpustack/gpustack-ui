@@ -4,6 +4,8 @@ export default {
   'menu.models.deploymentDetail': '模型详情',
   'menu.dashboard': '概览',
   'menu.playground': '试验场',
+  'menu.playground.mcp': 'MCP',
+  'menu.playground.mcpDetail': 'MCP 详情',
   'menu.playground.rerank': '重排',
   'menu.playground.embedding': '嵌入',
   'menu.playground.chat': '对话',

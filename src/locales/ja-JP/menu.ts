@@ -4,6 +4,8 @@ export default {
   'menu.models.deploymentDetail': 'モデル詳細',
   'menu.dashboard': 'ダッシュボード',
   'menu.playground': 'プレイグラウンド',
+  'menu.playground.mcp': 'MCP',
+  'menu.playground.mcpDetail': 'MCP 詳細',
   'menu.playground.rerank': 'リランク',
   'menu.playground.embedding': '埋め込み',
   'menu.playground.chat': 'チャット',

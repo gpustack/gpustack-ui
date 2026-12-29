@@ -69,6 +69,16 @@ const baseRoutes = [
         component: './playground/decision/index'
       },
       {
+        name: 'mcp',
+        title: 'MCP',
+        path: '/playground/mcp',
+        key: 'mcp',
+        icon: 'icon-connection',
+        selectedIcon: 'icon-connection',
+        defaultIcon: 'icon-connection',
+        component: './playground/mcp'
+      },
+      {
         name: 'text2images',
         title: 'Text2Images',
         path: keepAliveRoutes.text2images,

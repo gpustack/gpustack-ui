@@ -4,6 +4,8 @@ export default {
   'menu.models.deploymentDetail': 'Сведения о модели',
   'menu.dashboard': 'Панель управления',
   'menu.playground': 'Песочница',
+  'menu.playground.mcp': 'MCP',
+  'menu.playground.mcpDetail': 'Детали MCP',
   'menu.playground.rerank': 'Переранжирование',
   'menu.playground.embedding': 'Векторизация',
   'menu.playground.chat': 'Чат',

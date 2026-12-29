@@ -74,6 +74,11 @@ const ModelFiles = () => {
   const navigate = useNavigate();
   const modelFilesByIdRef = useRef<Map<string | number, ListItem>>(new Map());
   const deployRequestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+  const isLoadingWorkersRef = useRef(false);
+  const hasLoadedWorkersRef = useRef(false);
+  const attemptedMissingWorkerIdsRef = useRef<Set<number>>(new Set());
+  const [workersFetchCount, setWorkersFetchCount] = useState(0);
   const deleteModelFileSafely = useMemoizedFn(
     async (id: string | number, params: { checked: boolean }) => {
       const record = modelFilesByIdRef.current.get(id);
@@ -98,10 +103,12 @@ const ModelFiles = () => {
     handleQueryChange
   } = useTableFetch<ListItem>({
     key: PaginationKey.ModelFiles,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
     fetchAPI: queryModelFilesList,
     deleteAPI: deleteModelFileSafely,
     API: MODEL_FILES_API,
     watch: true,
+    updateManually: true,
     contentForDelete: 'resources.modelfiles.modelfile'
   });
 
@@ -142,12 +149,63 @@ const ModelFiles = () => {
     isGGUF: false
   });
 
+  const loadWorkerOptions = useMemoizedFn(async () => {
+    if (isLoadingWorkersRef.current) {
+      return;
+    }
+    isLoadingWorkersRef.current = true;
+    let succeeded = false;
+    try {
+      await getWorkerOptionList();
+      succeeded = true;
+    } catch {
+      // Ignore error; handled by global request handler or retried on next update.
+    } finally {
+      isLoadingWorkersRef.current = false;
+      hasLoadedWorkersRef.current = true;
+      if (succeeded && mountedRef.current) {
+        setWorkersFetchCount((count) => count + 1);
+      }
+    }
+  });
+
   useEffect(() => {
-    getWorkerOptionList();
+    mountedRef.current = true;
+    loadWorkerOptions();
     return () => {
+      mountedRef.current = false;
       deployRequestIdRef.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    if (!hasLoadedWorkersRef.current || isLoadingWorkersRef.current) {
+      return;
+    }
+    const knownWorkerIds = new Set(workersList.map((worker) => worker.value));
+    for (const id of knownWorkerIds) {
+      attemptedMissingWorkerIdsRef.current.delete(id);
+    }
+    const missingWorkerIds = Array.from(
+      new Set(
+        dataSource.dataList
+          .map((item) => item.worker_id)
+          .filter(
+            (workerId): workerId is number =>
+              typeof workerId === 'number' &&
+              !knownWorkerIds.has(workerId) &&
+              !attemptedMissingWorkerIdsRef.current.has(workerId)
+          )
+      )
+    );
+    if (!missingWorkerIds.length) {
+      return;
+    }
+    for (const workerId of missingWorkerIds) {
+      attemptedMissingWorkerIdsRef.current.add(workerId);
+    }
+    loadWorkerOptions();
+  }, [dataSource.dataList, workersList, workersFetchCount]);
 
   const extractFileName = (name: string) => {
     return name.replace(filterPattern, '$1');
@@ -158,6 +216,11 @@ const ModelFiles = () => {
       page: 1,
       worker_id: value
     });
+  };
+
+  const handleRefresh = () => {
+    attemptedMissingWorkerIdsRef.current.clear();
+    handleSearch();
   };
 
   const checkIsGGUF = (record: ListItem) => {
@@ -391,7 +454,7 @@ const ModelFiles = () => {
           handleSelectChange={handleWorkerChange}
           handleDeleteByBatch={handleDeleteByBatch}
           handleClickPrimary={handleClickDropdown}
-          handleSearch={handleSearch}
+          handleSearch={handleRefresh}
           selectOptions={workersList}
           handleInputChange={handleNameChange}
           rowSelection={rowSelection}

@@ -37,5 +37,11 @@ export const accessScopeOptions = [
     value: 'inference',
     description: 'v1/',
     locale: true
+  },
+  {
+    label: 'apikeys.accessScope.mcp',
+    value: 'mcp',
+    description: '/mcp-hub',
+    locale: true
   }
 ];

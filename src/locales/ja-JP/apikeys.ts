@@ -20,7 +20,11 @@ export default {
   'apikeys.models.noModelsFound': 'モデルが見つかりません',
   'apikeys.accessScope.all': 'すべて',
   'apikeys.accessScope.management': 'プラットフォーム管理',
+  'apikeys.accessScope.management.short': '管理',
   'apikeys.accessScope.inference': '推論 API',
+  'apikeys.accessScope.mcp': 'MCP サーバー',
+  'apikeys.accessScope.mcp.tips':
+    'MCP API へのアクセスを付与。呼び出し可能なサーバーとツールは各アクセスポリシーに従う',
   'apikeys.access.permissions': 'アクセス権限',
   'apikeys.type.auto': '自動生成',
   'apikeys.type.custom': 'カスタム',

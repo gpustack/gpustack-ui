@@ -213,7 +213,7 @@ const AddModal: React.FC<AddModalProps> = ({
       parseExpireValue(currentData as ListItem);
       const isLegacyAllScope = currentData.scope?.includes('*');
       const normalizedScope = isLegacyAllScope
-        ? ['management', 'inference']
+        ? ['management', 'inference', 'mcp']
         : currentData.scope;
       const normalizedAllowedModelNames = isLegacyAllScope
         ? []

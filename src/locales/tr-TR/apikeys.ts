@@ -20,7 +20,11 @@ export default {
   'apikeys.models.noModelsFound': 'Model bulunamadı',
   'apikeys.accessScope.all': 'Tümü',
   'apikeys.accessScope.management': 'Platform Yönetimi',
+  'apikeys.accessScope.management.short': 'Yönetim',
   'apikeys.accessScope.inference': "Çıkarım API'leri",
+  'apikeys.accessScope.mcp': 'MCP sunucuları',
+  'apikeys.accessScope.mcp.tips':
+    'MCP API erişimi verir; çağrılabilir sunucu ve araçlar yine erişim politikalarına tabidir',
   'apikeys.access.permissions': 'Erişim İzinleri',
   'apikeys.type.auto': 'Otomatik oluşturulan',
   'apikeys.type.custom': 'Özel',

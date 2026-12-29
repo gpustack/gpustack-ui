@@ -127,8 +127,14 @@ function formatVramBytes(bytes: number): string {
     size /= 1024;
     index += 1;
   }
-  const precision = index >= 4 || (index === 3 && size < 10) ? 1 : 0;
-  const rounded = Number(size.toFixed(precision));
+  let precision = index >= 4 || (index === 3 && size < 10) ? 1 : 0;
+  let rounded = Number(size.toFixed(precision));
+  if (rounded === 1024 && index < units.length - 1) {
+    size /= 1024;
+    index += 1;
+    precision = index >= 4 || (index === 3 && size < 10) ? 1 : 0;
+    rounded = Number(size.toFixed(precision));
+  }
   return `${rounded} ${units[index]}`;
 }
 

@@ -208,3 +208,62 @@ test('shows allocated and total VRAM with scope help on the GPU card and keeps u
     await act(async () => root.unmount());
   }
 });
+
+test('carries rounded VRAM across unit boundaries in the card and tooltip', async () => {
+  const host = document.getElementById('root')!;
+  const root = createRoot(host);
+  const gib = 1024 ** 3;
+  const tib = 1024 ** 4;
+  const cases: [number, string][] = [
+    [1023.4, '1023 B'],
+    [1023.6, '1 KiB'],
+    [1024, '1 KiB'],
+    [1048063, '1023 KiB'],
+    [1048064, '1 MiB'],
+    [1048570, '1 MiB'],
+    [1048575, '1 MiB'],
+    [1073217536, '1 GiB'],
+    [1073741000, '1 GiB'],
+    [1.5 * gib, '1.5 GiB'],
+    [12 * gib, '12 GiB'],
+    [1023.49 * gib, '1023 GiB'],
+    [1023.5 * gib, '1 TiB'],
+    [5.5 * tib, '5.5 TiB'],
+    [1024 * tib, '1024 TiB']
+  ];
+  try {
+    for (const [bytes, expected] of cases) {
+      const resources: DashboardResourceSummary = {
+        ...sampleResources,
+        vram_allocated: bytes,
+        vram_total: bytes
+      };
+      await act(async () =>
+        root.render(createElement(OverviewResources, { resources }))
+      );
+      const card = host.querySelector('[data-resource-key="gpus"]')!;
+      const tooltip = card.querySelector('[data-tooltip]')!;
+      for (const field of ['allocated', 'total']) {
+        const value = `"${field}":"${expected}"`;
+        assert.ok(card.textContent?.includes(value), `${bytes}: ${field}`);
+        assert.ok(tooltip.getAttribute('data-tooltip')?.includes(value));
+      }
+    }
+    for (const allocated of [0, -1]) {
+      await act(async () =>
+        root.render(
+          createElement(OverviewResources, {
+            resources: {
+              ...sampleResources,
+              vram_allocated: allocated,
+              vram_total: gib
+            }
+          })
+        )
+      );
+      assert.ok(host.textContent?.includes('"allocated":"0 GiB"'));
+    }
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

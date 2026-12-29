@@ -328,7 +328,17 @@ async function withDom(
   }
 }
 
-test('tab focus refreshes model metadata (deduplicated) and updates Max Tokens automatically', async () => {
+async function editInput(dom: JSDOM, input: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      dom.window.HTMLInputElement.prototype,
+      'value'
+    )?.set?.call(input, value);
+    input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  });
+}
+
+test('tab focus refreshes metadata once and updates the Max Tokens bound without setting a value', async () => {
   modelQueryCount = 0;
   submittedPayloads.length = 0;
   let routeContextLen = 262144;
@@ -362,7 +372,7 @@ test('tab focus refreshes model metadata (deduplicated) and updates Max Tokens a
         'input[aria-label="Max Tokens"]'
       )!;
       assert.equal(modelQueryCount, 1);
-      assert.equal(maxTokensInput.value, '131072');
+      assert.equal(maxTokensInput.value, '');
       assert.equal(maxTokensInput.dataset.max, '262144');
 
       // Simulate switching back to the Playground tab (visibilitychange + focus).
@@ -393,7 +403,7 @@ test('tab focus refreshes model metadata (deduplicated) and updates Max Tokens a
         });
       });
 
-      assert.equal(maxTokensInput.value, '4096');
+      assert.equal(maxTokensInput.value, '');
       assert.equal(maxTokensInput.dataset.max, '8192');
     } finally {
       await act(async () => root.unmount());
@@ -435,7 +445,8 @@ test('sending a chat message refreshes stale route metadata before submitting an
       const maxTokensInput = container.querySelector<HTMLInputElement>(
         'input[aria-label="Max Tokens"]'
       )!;
-      assert.equal(maxTokensInput.value, '131072');
+      assert.equal(maxTokensInput.value, '');
+      await editInput(dom, maxTokensInput, '1024');
 
       // Route switches via REST API without leaving or focusing the browser tab.
       routeContextLen = 8192;
@@ -449,8 +460,8 @@ test('sending a chat message refreshes stale route metadata before submitting an
 
       assert.equal(submittedPayloads.length, 1);
       assert.equal(submittedPayloads[0].parameters.model, 'qa7213-manual');
-      assert.equal(submittedPayloads[0].parameters.max_tokens, 4096);
-      assert.equal(maxTokensInput.value, '4096');
+      assert.equal(submittedPayloads[0].parameters.max_tokens, 1024);
+      assert.equal(maxTokensInput.value, '1024');
       assert.equal(maxTokensInput.dataset.max, '8192');
 
       // If a later refresh fails after a parameter edit during the in-flight request,
@@ -466,15 +477,7 @@ test('sending a chat message refreshes stale route metadata before submitting an
         const tempInput = container.querySelector<HTMLInputElement>(
           'input[aria-label="Temperature"]'
         )!;
-        await act(async () => {
-          Object.getOwnPropertyDescriptor(
-            dom.window.HTMLInputElement.prototype,
-            'value'
-          )?.set?.call(tempInput, '0.3');
-          tempInput.dispatchEvent(
-            new dom.window.Event('input', { bubbles: true })
-          );
-        });
+        await editInput(dom, tempInput, '0.3');
 
         await act(async () => {
           rejectPendingFetch?.(new Error('network error'));
@@ -484,7 +487,7 @@ test('sending a chat message refreshes stale route metadata before submitting an
       }
 
       assert.equal(submittedPayloads.length, 2);
-      assert.equal(submittedPayloads[1].parameters.max_tokens, 4096);
+      assert.equal(submittedPayloads[1].parameters.max_tokens, 1024);
       assert.equal(submittedPayloads[1].parameters.temperature, 0.3);
     } finally {
       await act(async () => root.unmount());
@@ -599,7 +602,9 @@ test('older in-flight refresh resolving after a newer refresh does not overwrite
       )!;
 
       assert.equal(modelQueryCount, 1);
-      assert.equal(maxTokensInput.value, '131072');
+      assert.equal(maxTokensInput.value, '');
+      await editInput(dom, maxTokensInput, '8192');
+      assert.equal(maxTokensInput.value, '8192');
 
       // Start an earlier focus refresh (request #2) that remains pending.
       Object.defineProperty(dom.window.document, 'visibilityState', {
@@ -625,8 +630,9 @@ test('older in-flight refresh resolving after a newer refresh does not overwrite
       });
 
       assert.equal(submittedPayloads.length, 1);
-      assert.equal(submittedPayloads[0].parameters.max_tokens, 4096);
-      assert.equal(maxTokensInput.value, '4096');
+      // The manual limit now equals the context window and must be reset.
+      assert.equal(submittedPayloads[0].parameters.max_tokens, undefined);
+      assert.equal(maxTokensInput.value, '');
       assert.equal(maxTokensInput.dataset.max, '8192');
 
       // Older response (#2) resolves late with stale metadata and must be ignored.
@@ -636,7 +642,7 @@ test('older in-flight refresh resolving after a newer refresh does not overwrite
         });
       });
 
-      assert.equal(maxTokensInput.value, '4096');
+      assert.equal(maxTokensInput.value, '');
       assert.equal(maxTokensInput.dataset.max, '8192');
     } finally {
       await act(async () => root.unmount());
@@ -668,18 +674,12 @@ test('clearing Max Tokens via Slider (emitting 0) omits max_tokens and keeps it 
         'button[data-testid="send-btn"]'
       )!;
 
-      assert.equal(maxTokensInput.value, '131072');
+      assert.equal(maxTokensInput.value, '');
+      await editInput(dom, maxTokensInput, '1024');
+      assert.equal(maxTokensInput.value, '1024');
 
       // Clearing the numeric field causes Slider to emit 0; ChatParamsConfig normalizes it to undefined.
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(
-          dom.window.HTMLInputElement.prototype,
-          'value'
-        )?.set?.call(maxTokensInput, '');
-        maxTokensInput.dispatchEvent(
-          new dom.window.Event('input', { bubbles: true })
-        );
-      });
+      await editInput(dom, maxTokensInput, '');
 
       assert.equal(maxTokensInput.value, '');
 
@@ -690,13 +690,10 @@ test('clearing Max Tokens via Slider (emitting 0) omits max_tokens and keeps it 
       });
 
       assert.equal(submittedPayloads.length, 1);
-      assert.equal(
-        Object.prototype.hasOwnProperty.call(
-          submittedPayloads[0].parameters,
-          'max_tokens'
-        ),
-        false
+      const params = JSON.parse(
+        JSON.stringify(submittedPayloads[0].parameters)
       );
+      assert.ok(!('max_tokens' in params));
       assert.equal(maxTokensInput.dataset.max, '8192');
       assert.equal(maxTokensInput.value, '');
     } finally {
@@ -765,7 +762,7 @@ test('SingleChat exposes loading while refreshing metadata and rejects duplicate
       assert.equal(sendButton.dataset.addDisabled, 'false');
       assert.equal(modelSelect.disabled, false);
       assert.equal(submittedPayloads.length, 1);
-      assert.equal(submittedPayloads[0].parameters.max_tokens, 4096);
+      assert.equal(submittedPayloads[0].parameters.max_tokens, undefined);
     } finally {
       await act(async () => root.unmount());
     }

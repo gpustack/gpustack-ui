@@ -39,6 +39,9 @@ export const useInitLLmMeta = (
   const [paramsConfig, setParamsConfig] =
     useState<ParamsSchema[]>(defaultParamsConfig);
   const initializedRef = useRef(false);
+  const hasMaxTokensField = defaultParamsConfig.some(
+    (item) => item.name === 'max_tokens'
+  );
   const parametersRef = useRef<any>({
     model: ''
   });
@@ -58,10 +61,6 @@ export const useInitLLmMeta = (
   });
 
   const updateMaxTokensConfig = (maxTokens: number) => {
-    const hasMaxTokensField = defaultParamsConfig.some(
-      (item) => item.name === 'max_tokens'
-    );
-
     if (hasMaxTokensField) {
       const config = defaultParamsConfig.map((item) => {
         return {
@@ -93,7 +92,12 @@ export const useInitLLmMeta = (
 
     return {
       max_tokens: max_tokens || 16 * 1024,
-      defaultFormValue: max_tokens ? _.floor(_.divide(max_tokens, 2)) : 1024
+      // Chat and Compare use the context window only as a slider bound.
+      defaultFormValue: hasMaxTokensField
+        ? undefined
+        : max_tokens
+          ? _.floor(_.divide(max_tokens, 2))
+          : 1024
     };
   };
 
@@ -221,9 +225,16 @@ export const useInitLLmMeta = (
         maxTokensCustomizedRef.current = true;
       }
 
-      // a cleared optional param (e.g. reasoning_effort) is left out of the request
-      setParams(_.omitBy(allValues, _.isUndefined));
+      // Keep cleared chat fields for Compare. JSON omits their undefined values.
+      const nextParams = _.omitBy(
+        allValues,
+        (value: unknown, key: string) =>
+          _.isUndefined(value) &&
+          !(hasMaxTokensField && _.has(defaultValues, key))
+      );
+      setParams(nextParams);
       setFormValues(allValues);
+      return nextParams;
     }
   );
 

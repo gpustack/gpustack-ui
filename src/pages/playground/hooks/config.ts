@@ -47,7 +47,7 @@ export const llmInitialValues = {
   stop: null,
   temperature: 1,
   top_p: 1,
-  max_tokens: 1024,
+  max_tokens: undefined,
   frequency_penalty: 0,
   presence_penalty: 0,
   // no default reasoning effort, but the key must be here so switching model resets the field

@@ -38,6 +38,7 @@ export const ChatParamsConfig: ParamsSchema[] = [
       isLocalized: true
     },
     attrs: {
+      min: 1,
       step: 1,
       labelWidth: 314,
       inputnumber: true
@@ -51,6 +52,10 @@ export const ChatParamsConfig: ParamsSchema[] = [
       // core-ui Slider emits 0 when InputNumber is cleared; omit max_tokens instead of sending 0
       normalize(value: number | null | undefined) {
         return value && value > 0 ? value : undefined;
+      },
+      // Keep both controls empty when switching away from a manual limit.
+      getValueProps(value: number | undefined) {
+        return { value: value ?? null };
       }
     },
     rules: [

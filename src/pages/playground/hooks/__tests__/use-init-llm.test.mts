@@ -94,7 +94,7 @@ async function withInitLLmHook(
   }
 }
 
-test('reconciles default max_tokens and slider bounds when context window changes while preserving other edits', async () => {
+test('refreshes slider bounds while keeping max_tokens unset and preserving other edits', async () => {
   search = '';
   const initialModels = [
     {
@@ -108,7 +108,7 @@ test('reconciles default max_tokens and slider bounds when context window change
     initialModels,
     async ({ getCurrent, rerender, getFormValues }) => {
       assert.equal(getCurrent().parameters.model, 'qa-route');
-      assert.equal(getCurrent().parameters.max_tokens, 131072);
+      assert.equal(getCurrent().parameters.max_tokens, undefined);
       assert.equal(getCurrent().modelMeta.max_tokens, 262144);
       assert.equal(
         getCurrent().paramsConfig.find(
@@ -117,7 +117,7 @@ test('reconciles default max_tokens and slider bounds when context window change
         262144
       );
 
-      // Edit an unrelated parameter; max_tokens remains untouched default.
+      // Edit an unrelated parameter; max_tokens remains unset.
       await act(async () => {
         getCurrent().handleOnValuesChange(
           { temperature: 0.2 },
@@ -136,9 +136,9 @@ test('reconciles default max_tokens and slider bounds when context window change
       ]);
 
       assert.equal(getCurrent().modelMeta.max_tokens, 8192);
-      assert.equal(getCurrent().parameters.max_tokens, 4096);
+      assert.equal(getCurrent().parameters.max_tokens, undefined);
       assert.equal(getCurrent().parameters.temperature, 0.2);
-      assert.equal(getFormValues().max_tokens, 4096);
+      assert.equal(getFormValues().max_tokens, undefined);
       assert.equal(
         getCurrent().paramsConfig.find(
           (item: any) => item.name === 'max_tokens'
@@ -156,9 +156,9 @@ test('reconciles default max_tokens and slider bounds when context window change
       ]);
 
       assert.equal(getCurrent().modelMeta.max_tokens, 262144);
-      assert.equal(getCurrent().parameters.max_tokens, 131072);
+      assert.equal(getCurrent().parameters.max_tokens, undefined);
       assert.equal(getCurrent().parameters.temperature, 0.2);
-      assert.equal(getFormValues().max_tokens, 131072);
+      assert.equal(getFormValues().max_tokens, undefined);
     }
   );
 });
@@ -234,10 +234,19 @@ test('preserves valid customized max_tokens, resets out-of-range customized valu
       });
 
       // syncModelMeta returns updated parameters synchronously for immediate submission.
-      assert.equal(synced.max_tokens, 4096);
-      assert.equal(getCurrent().parameters.max_tokens, 4096);
+      assert.equal(synced.max_tokens, undefined);
+      assert.equal(getCurrent().parameters.max_tokens, undefined);
       assert.equal(getCurrent().modelMeta.max_tokens, 8192);
-      assert.equal(getFormValues().max_tokens, 4096);
+      assert.equal(getFormValues().max_tokens, undefined);
+
+      // A manual limit set after the reset can still be cleared.
+      await act(async () => {
+        getCurrent().handleOnValuesChange(
+          { max_tokens: 1024 },
+          { ...getCurrent().parameters, max_tokens: 1024 }
+        );
+      });
+      assert.equal(getFormValues().max_tokens, 1024);
 
       // Cleared max_tokens stays unset across context window changes.
       await act(async () => {
@@ -263,7 +272,8 @@ test('preserves valid customized max_tokens, resets out-of-range customized valu
         getCurrent().handleOnModelChange('other-route');
       });
       assert.equal(getCurrent().parameters.model, 'other-route');
-      assert.equal(getCurrent().parameters.max_tokens, 16384);
+      assert.equal(getCurrent().modelMeta.max_tokens, 32768);
+      assert.equal(getCurrent().parameters.max_tokens, undefined);
 
       await rerender([
         {
@@ -277,12 +287,13 @@ test('preserves valid customized max_tokens, resets out-of-range customized valu
           meta: { max_model_len: 8192 }
         }
       ]);
-      assert.equal(getCurrent().parameters.max_tokens, 4096);
+      assert.equal(getCurrent().modelMeta.max_tokens, 8192);
+      assert.equal(getCurrent().parameters.max_tokens, undefined);
     }
   );
 });
 
-test('syncModelMeta clamps out-of-range max_tokens overwritten via setParams even when context window is unchanged', async () => {
+test('syncModelMeta clears out-of-range max_tokens overwritten via setParams even when context window is unchanged', async () => {
   search = '';
   const initialModels = [
     {
@@ -303,7 +314,7 @@ test('syncModelMeta clamps out-of-range max_tokens overwritten via setParams eve
     initialModels,
     async ({ getCurrent, rerender, getFormValues }) => {
       await rerender(shrunkModels);
-      assert.equal(getCurrent().parameters.max_tokens, 4096);
+      assert.equal(getCurrent().parameters.max_tokens, undefined);
 
       // Simulate Compare "Apply to All" copying a larger model's parameters onto model-b.
       await act(async () => {
@@ -321,10 +332,10 @@ test('syncModelMeta clamps out-of-range max_tokens overwritten via setParams eve
         synced = getCurrent().syncModelMeta(shrunkModels);
       });
 
-      assert.equal(synced.max_tokens, 4096);
+      assert.equal(synced.max_tokens, undefined);
       assert.equal(synced.temperature, 0.4);
-      assert.equal(getCurrent().parameters.max_tokens, 4096);
-      assert.equal(getFormValues().max_tokens, 4096);
+      assert.equal(getCurrent().parameters.max_tokens, undefined);
+      assert.equal(getFormValues().max_tokens, undefined);
     }
   );
 });

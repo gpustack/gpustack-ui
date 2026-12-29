@@ -261,13 +261,13 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
 
   const OnValuesChange = useCallback(
     (changeValues: any, allValues: Record<string, any>) => {
-      handleOnValuesChange(changeValues, {
+      const nextParams = handleOnValuesChange(changeValues, {
         ...allValues,
         model: parameters.model
       });
-      if (isApplyToAllModels.current) {
+      if (isApplyToAllModels.current && nextParams) {
         setGlobalParams({
-          ...allValues,
+          ..._.omit(nextParams, 'model'),
           __toolsConfig: toolsState
         });
       }

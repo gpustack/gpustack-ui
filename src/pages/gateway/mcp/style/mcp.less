@@ -1,0 +1,27 @@
+// Shared by the MCP management components. A thin, theme-aware scrollbar
+// for the plain overflow regions (schema panels, the probe tool list, result
+// blocks), the same treatment the playground's scroll areas get: the gutter
+// stays transparent until the region is hovered, so dark mode shows no bright
+// native track.
+.mcp-thin-scroll {
+  &::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+  }
+
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 6px;
+  }
+
+  &:hover {
+    &::-webkit-scrollbar-thumb {
+      background-color: var(--color-scrollbar-thumb);
+      border-radius: 6px;
+    }
+  }
+}

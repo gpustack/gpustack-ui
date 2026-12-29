@@ -17,6 +17,7 @@ export default {
   'menu.models.modelCatalog': '模型库',
   'menu.models.deployment': '部署',
   'menu.models.userModels': '模型广场',
+  'menu.models.userMcpServerDetail': 'MCP 服务详情',
   'menu.models.benchmark': '基准测试',
   'menu.models.benchmarkDetail': '基准测试详情',
   'menu.models.providers': '提供商',
@@ -62,7 +63,8 @@ export default {
   'menu.gateway.routes': '路由',
   'menu.gateway.providers': '服务商',
   'menu.gateway.audit': '审计',
-  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcp': 'MCP 服务器',
+  'menu.gateway.mcpDetail': 'MCP 服务器详情',
   'menu.gateway.plugins': '插件',
   'menu.settings.priorityClasses': '优先级档位'
 };

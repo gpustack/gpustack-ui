@@ -8,11 +8,41 @@ import _ from 'lodash';
 import { useEffect, useRef, useState } from 'react';
 import { updateModelAccessUser } from '../../apis';
 import { AccessControlFormData } from '../../config/types';
-import AccessControlForm, { ALLOWED_PRINCIPALS_POLICY } from './form';
+import AccessControlForm, {
+  ALLOWED_PRINCIPALS_POLICY,
+  INHERIT_POLICY
+} from './form';
 
 const AccessControlModal: React.FC<
-  Global.ScrollerModalProps<RouteItem, AccessControlFormData>
-> = ({ open, title, currentData, action, onCancel }) => {
+  Global.ScrollerModalProps<RouteItem, AccessControlFormData> & {
+    queryAccess?: (id: number) => Promise<{
+      access_policy?: string;
+      principals?: any[];
+      items?: any[];
+    }>;
+    updateAccess?: (params: {
+      id: number;
+      data: AccessControlFormData;
+    }) => Promise<any>;
+    // Ask for confirmation before a switch to public. An object supplies the
+    // copy for a subject other than the model the default text names (an MCP
+    // tool, for instance).
+    confirmPublic?:
+      | boolean
+      | { title: React.ReactNode; content: React.ReactNode };
+    allowInherit?: boolean;
+  }
+> = ({
+  open,
+  title,
+  currentData,
+  action,
+  onCancel,
+  queryAccess,
+  updateAccess,
+  confirmPublic,
+  allowInherit
+}) => {
   const intl = useIntl();
   const form = useRef<any>(null);
   const [isChanged, setIsChanged] = useState(false);
@@ -53,7 +83,10 @@ const AccessControlModal: React.FC<
       }
 
       let data: AccessControlFormData;
-      if (usesPrincipals) {
+      if (values.access_policy === INHERIT_POLICY) {
+        // Clear the override so the tool follows its provider's policy.
+        data = { access_policy: null };
+      } else if (usesPrincipals) {
         data = {
           access_policy: values.access_policy,
           principals: values.principals || []
@@ -73,14 +106,15 @@ const AccessControlModal: React.FC<
       } else {
         data = { access_policy: values.access_policy };
       }
-      await updateModelAccessUser({
+      const save = updateAccess ?? updateModelAccessUser;
+      await save({
         id: currentData?.id as number,
         data: data
       });
       message.success(intl.formatMessage({ id: 'common.message.success' }));
       onCancel?.();
-    } catch (error) {
-      // do nothing, error message handled in request layer
+    } catch {
+      // The request layer already showed the error.
     }
   };
 
@@ -148,6 +182,9 @@ const AccessControlModal: React.FC<
         action={action as PageActionType}
         onFinish={handleOnFinish}
         onValuesChange={handleOnValuesChange}
+        queryAccess={queryAccess}
+        confirmPublic={confirmPublic}
+        allowInherit={allowInherit}
       />
     </FormDrawer>
   );

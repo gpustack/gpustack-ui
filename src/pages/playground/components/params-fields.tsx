@@ -74,7 +74,8 @@ const ParamsFields: React.FC<ParamsFieldsProps> = ({ paramsConfig = [] }) => {
               'disabledConfig',
               'description',
               'placeholder',
-              'initAttrs'
+              'initAttrs',
+              'jsonObject'
             ])}
             {...item.initAttrs?.(meta)}
           />
@@ -116,7 +117,9 @@ const ParamsFields: React.FC<ParamsFieldsProps> = ({ paramsConfig = [] }) => {
                 'disabledConfig',
                 'description',
                 'placeholder',
-                'initAttrs'
+                'initAttrs',
+                // A marker for the runner, never a DOM attribute.
+                'jsonObject'
               ])}
               {...item.initAttrs?.(meta)}
             />

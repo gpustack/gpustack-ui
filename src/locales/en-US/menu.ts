@@ -4,6 +4,8 @@ export default {
   'menu.models.deploymentDetail': 'Model detail',
   'menu.dashboard': 'Dashboard',
   'menu.playground': 'Playground',
+  'menu.playground.mcp': 'MCP',
+  'menu.playground.mcpDetail': 'MCP Details',
   'menu.playground.rerank': 'Rerank',
   'menu.playground.embedding': 'Embedding',
   'menu.playground.chat': 'Chat',

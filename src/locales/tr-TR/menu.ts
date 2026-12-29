@@ -4,6 +4,8 @@ export default {
   'menu.models.deploymentDetail': 'Model ayrıntıları',
   'menu.dashboard': 'Gösterge Paneli',
   'menu.playground': 'Deneme Alanı',
+  'menu.playground.mcp': 'MCP',
+  'menu.playground.mcpDetail': 'MCP Ayrıntıları',
   'menu.playground.rerank': 'Yeniden Sıralama',
   'menu.playground.embedding': 'Gömme',
   'menu.playground.chat': 'Sohbet',

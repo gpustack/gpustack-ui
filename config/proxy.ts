@@ -10,7 +10,14 @@ const proxyTableList = [
   'grafana',
   // backend-served static assets (e.g. cache-provider catalog icons under
   // /static/catalog_icons); without this the dev server 404s them
-  'static'
+  'static',
+  // The MCP data plane (/mcp/{owner}/{slug} and the aggregate /mcp-hub) the
+  // playground calls through the gateway, so dev testing reaches ext-auth and
+  // the mcp-provider plugin the same way an external client does. Both paths
+  // are listed: /mcp-hub does not start with /mcp/, so the 'mcp' entry alone
+  // would leave hub testing in dev on a 404.
+  'mcp',
+  'mcp-hub'
 ];
 
 // @ts-ingore

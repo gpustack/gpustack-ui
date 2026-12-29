@@ -118,6 +118,9 @@ export interface ParamsSchema {
       };
   attrs?: Record<string, any>;
   formItemAttrs?: Record<string, any>;
+  // True for a structured (object/array) argument rendered as a JSON
+  // textarea: the runner parses its string value before sending.
+  jsonObject?: boolean;
   description?: {
     text: string;
     html?: boolean;

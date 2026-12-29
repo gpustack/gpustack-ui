@@ -121,8 +121,7 @@ test('defaults can land during identification, but a manual choice or edit takes
     await act(async () =>
       root.render(
         createElement(RecipeEntry, {
-          allowAutoApply: () => true,
-          markApplied: () => {}
+          allowAutoApply: () => true
         })
       )
     );

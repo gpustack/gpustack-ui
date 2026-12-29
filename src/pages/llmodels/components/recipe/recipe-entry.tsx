@@ -61,8 +61,7 @@ const IDENTIFIED_SOURCES = [
  */
 const RecipeEntry: React.FC<{
   allowAutoApply: () => boolean;
-  markApplied: () => void;
-}> = ({ allowAutoApply, markApplied }) => {
+}> = ({ allowAutoApply }) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
   const {
@@ -107,6 +106,16 @@ const RecipeEntry: React.FC<{
   const applyRef = useRef(0);
   const appliedFields = useRef<string[]>([]);
   const fromCatalog = formKey === DeployFormKeyMap.CATALOG;
+
+  // Online searches select the first result automatically. It must not
+  // consume the default of a different repository selected in this drawer.
+  const applied = useRef(false);
+  useEffect(() => {
+    applied.current = false;
+  }, [huggingfaceRepoId, modelScopeModelId]);
+
+  const canApplyDefault = () =>
+    !applied.current && allowAutoApply() && !recipeEdited?.current;
 
   const applyRendered = async (rendered: RecipeRenderResult, auto = false) => {
     const generation = applyRef.current;
@@ -211,9 +220,7 @@ const RecipeEntry: React.FC<{
                   source: modelSource,
                   variants: match.variants,
                   suggestOnly:
-                    match.matched_by !== 'repo_id' ||
-                    !allowAutoApply() ||
-                    recipeEdited?.current
+                    match.matched_by !== 'repo_id' || !canApplyDefault()
                 });
               })
             : undefined,
@@ -227,17 +234,17 @@ const RecipeEntry: React.FC<{
         }
         const options = [...(own?.options || []), ...generic.options];
         const picked = own?.picked;
-        if (!match || !picked || !allowAutoApply() || recipeEdited?.current) {
+        if (!match || !picked || !canApplyDefault()) {
           setState({ loading: false, unfit: own?.unfit, options });
           return;
         }
-        markApplied();
-        const applied = await applyRendered(picked.rendered, true);
+        const didApply = await applyRendered(picked.rendered, true);
         if (!current()) return;
-        if (!applied) {
+        if (!didApply) {
           setState({ loading: false, options });
           return;
         }
+        applied.current = true;
         setState({
           loading: false,
           options,
@@ -260,7 +267,7 @@ const RecipeEntry: React.FC<{
   }, [modelSource, clusterId, isGGUF, fromCatalog]);
 
   const handleSelect = async (item: RecipeOptionItem) => {
-    markApplied();
+    applied.current = true;
     const applyId = ++applyRef.current;
     setState((current) => ({ ...current, loading: true }));
     try {
@@ -305,7 +312,7 @@ const RecipeEntry: React.FC<{
     variant,
     adjusted
   }: RecipeApplied) => {
-    markApplied();
+    applied.current = true;
     applyRef.current += 1;
     if (!(await applyRendered(rendered))) return;
     setOpen(false);

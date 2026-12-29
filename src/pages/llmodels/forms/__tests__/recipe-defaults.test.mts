@@ -271,3 +271,74 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
     }
   });
 }
+
+for (const [source, repoKey] of [
+  ['huggingface', 'huggingface_repo_id'],
+  ['model_scope', 'model_scope_model_id']
+]) {
+  test(`a second ${source} repository gets its own default in the same drawer`, async () => {
+    const root = createRoot(dom.window.document.getElementById('root')!);
+    let form!: FormInstance;
+    const recipeEdited = { current: false };
+    const Harness = () => {
+      [form] = Form.useForm();
+      return createElement(
+        Form,
+        {
+          form,
+          initialValues: { source, cluster_id: 1, [repoKey]: 'org/first' }
+        },
+        createElement(
+          FormContext.Provider,
+          {
+            value: {
+              action: 'create',
+              realAction: 'create',
+              recipeEdited,
+              formKey: 'deployment'
+            } as any
+          },
+          createElement(BasicForm, {
+            clusterList: [],
+            handleClusterChange: empty,
+            onClusterSeed: empty
+          })
+        ),
+        createElement(Form.Item, { name: repoKey }, createElement('input')),
+        createElement(
+          Form.Item,
+          { name: 'backend_parameters' },
+          createElement('input')
+        )
+      );
+    };
+    const settle = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 650));
+      });
+    const select = (repo: string) =>
+      act(async () => {
+        form.setFieldsValue({
+          [repoKey]: repo,
+          backend_parameters: ['--search-default']
+        });
+      });
+    try {
+      await act(async () => root.render(createElement(Harness)));
+      await settle();
+      assert.deepEqual(form.getFieldValue('backend_parameters'), ['--recipe']);
+      await select('org/second');
+      await settle();
+      assert.deepEqual(form.getFieldValue('backend_parameters'), ['--recipe']);
+      assert.equal(form.getFieldValue(repoKey), 'org/second');
+      recipeEdited.current = true;
+      await select('org/third');
+      await settle();
+      assert.deepEqual(form.getFieldValue('backend_parameters'), [
+        '--search-default'
+      ]);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+}

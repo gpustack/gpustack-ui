@@ -69,13 +69,13 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
   const enableModelRoute = Form.useWatch('enable_model_route', form);
   const isCreate =
     action === PageAction.CREATE || realAction === PageAction.COPY;
-  const autoApplied = useRef(false);
+  const pdConfigured = useRef(false);
   const allowAutoApply = () =>
     action === PageAction.CREATE &&
     realAction !== PageAction.COPY &&
-    !autoApplied.current;
+    !pdConfigured.current;
   useEffect(() => {
-    if (props.pdActive) autoApplied.current = true;
+    if (props.pdActive) pdConfigured.current = true;
   }, [props.pdActive]);
   const clusterDisabled =
     action === PageAction.EDIT &&
@@ -307,14 +307,7 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
       </Form.Item>
       <RecipeConfigField></RecipeConfigField>
       {/* Keep the active selection mounted while its PD roles are applied. */}
-      {isCreate && (
-        <RecipeEntry
-          allowAutoApply={allowAutoApply}
-          markApplied={() => {
-            autoApplied.current = true;
-          }}
-        />
-      )}
+      {isCreate && <RecipeEntry allowAutoApply={allowAutoApply} />}
       <BackendForm></BackendForm>
       <CustomBackend></CustomBackend>
       {/* 🔴 The PD switch used to sit here, between the backend fields and the

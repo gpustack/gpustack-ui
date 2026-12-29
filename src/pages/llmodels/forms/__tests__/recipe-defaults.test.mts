@@ -165,11 +165,20 @@ const { Form } = await import('antd');
 const { FormContext } = await import('../../config/form-context.ts');
 const { default: BasicForm } = await import('../basic.tsx');
 
-for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
+for (const scenario of [
+  'create',
+  'copy',
+  'manual',
+  'pd',
+  'fingerprint',
+  'pd-during-backend'
+]) {
   test(`recipe defaults respect the ${scenario} form`, async () => {
     const root = createRoot(dom.window.document.getElementById('root')!);
     let form!: FormInstance;
     const recipeEdited = { current: false };
+    const duringSwitch = scenario === 'pd-during-backend';
+    let resumeBackend: (() => void) | undefined;
     const EditParameters = ({ onChange }: any) =>
       createElement('button', {
         type: 'button',
@@ -205,6 +214,20 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
               action: copy ? 'edit' : 'create',
               realAction: copy ? 'copy' : 'create',
               recipeEdited,
+              onBackendChange: duringSwitch
+                ? async (
+                    _: string,
+                    _option: unknown,
+                    current: () => boolean
+                  ) => {
+                    await new Promise<void>((done) => {
+                      resumeBackend = done;
+                    });
+                    // The form writes engine defaults only if still current.
+                    if (current())
+                      form.setFieldValue('backend_parameters', ['--backend']);
+                  }
+                : undefined,
               formKey: 'deployment'
             } as any
           },
@@ -242,6 +265,17 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 650));
       });
+      if (duringSwitch) {
+        assert.ok(resumeBackend, 'the recipe should be switching engines');
+        await act(async () => {
+          form.setFieldValue('backend_parameters', []);
+          root.render(createElement(Harness, { pdActive: true }));
+        });
+        await act(async () => resumeBackend!());
+        assert.deepEqual(form.getFieldValue('backend_parameters'), []);
+        assert.deepEqual(form.getFieldValue('env'), { A: 'original' });
+        return;
+      }
       assert.equal(
         form.getFieldValue('backend'),
         scenario === 'create' ? 'vLLM' : 'SGLang'

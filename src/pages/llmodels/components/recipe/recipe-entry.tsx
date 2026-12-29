@@ -121,13 +121,17 @@ const RecipeEntry: React.FC<{
     const generation = applyRef.current;
     const current = () =>
       generation === applyRef.current && !(auto && recipeEdited?.current);
+    // PD can be enabled while the backend switch is suspended. Stop both
+    // writers before they restore model-level defaults cleared by the toggle.
+    // Once the recipe installs its own roles it may itself turn PD on.
+    const canWriteModel = () => current() && (!auto || allowAutoApply());
     const group = {
       getFieldValue: form.getFieldValue,
       setFieldValue: form.setFieldValue,
       setPDEnabled
     };
-    await leaveRecipeGroup(group, current);
-    if (!current()) return false;
+    await leaveRecipeGroup(group, canWriteModel);
+    if (!canWriteModel()) return false;
     const option = flatBackendOptions?.find(
       (item) => item.value === rendered.backend
     );
@@ -136,8 +140,8 @@ const RecipeEntry: React.FC<{
     form.setFieldValue('backend', rendered.backend);
     // The form's own backend switch first: it resets what belongs to the
     // previous engine, which the recipe's values then replace.
-    await onBackendChange?.(rendered.backend, option, current);
-    if (!current()) return false;
+    await onBackendChange?.(rendered.backend, option, canWriteModel);
+    if (!canWriteModel()) return false;
     // The roles are the group's, set up apart from the model-level fields.
     const { image_name, run_command, ...fields } = _.omit(
       rendered.fields || {},

@@ -1,14 +1,14 @@
-import { PageAction } from '@/config';
 import { MetadataList, Password, useAppUtils } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
+import { isStoredTokenHash } from './serialize-api-tokens';
 const AccessToken = () => {
   const intl = useIntl();
   const { getRuleMessage } = useAppUtils();
   const form = Form.useFormInstance<FormData>();
-  const { action } = useFormContext();
+  const { currentData, destinationChanged } = useFormContext();
   const tokenList = Form.useWatch('api_tokens', form) || [];
 
   const onAdd = () => {
@@ -43,6 +43,25 @@ const AccessToken = () => {
           {
             required: false,
             message: getRuleMessage('input', 'providers.form.tokens.title')
+          },
+          {
+            validator: async (_, value: string[] | undefined) => {
+              if (
+                destinationChanged &&
+                (value || []).some((item) =>
+                  isStoredTokenHash(item, currentData)
+                )
+              ) {
+                return Promise.reject(
+                  new Error(
+                    intl.formatMessage({
+                      id: 'providers.form.tokens.reenterFallbackRequired'
+                    })
+                  )
+                );
+              }
+              return Promise.resolve();
+            }
           }
         ]}
       >
@@ -57,7 +76,7 @@ const AccessToken = () => {
             <div style={{ width: '100%' }} key={index}>
               <Password
                 value={item}
-                visibilityToggle={action !== PageAction.EDIT}
+                visibilityToggle={!isStoredTokenHash(item, currentData)}
                 onChange={(e) => handleInputChange(index, e)}
               ></Password>
             </div>

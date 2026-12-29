@@ -9,7 +9,7 @@ import { isDecisionServiceType } from '../config/providers';
 import { FormData, ProviderModel } from '../config/types';
 import { useQueryProviderModels } from '../hooks/use-query-provider-models';
 import ModelItem from './model-item';
-import { isSavedTokenless } from './serialize-api-tokens';
+import { isSavedTokenless, isStoredTokenHash } from './serialize-api-tokens';
 
 const SupportedModels = () => {
   const intl = useIntl();
@@ -28,12 +28,13 @@ const SupportedModels = () => {
     api_key: string;
     [key: string]: any;
   }>({ type: '', api_key: '' });
-  const { id, action, currentData, getCustomConfig } = useFormContext();
+  const { id, action, currentData, destinationChanged, getCustomConfig } =
+    useFormContext();
 
   const generateCurrentAPIKey = (currentAPIKey: string) => {
     if (
       [PageAction.EDIT, PageAction.COPY].includes(action) &&
-      currentAPIKey === currentData?.api_tokens?.[0]?.hash
+      isStoredTokenHash(currentAPIKey, currentData)
     ) {
       return undefined;
     }
@@ -70,6 +71,9 @@ const SupportedModels = () => {
       await form.validateFields(['api_key', ['config', 'type']]);
 
       const proxyConfigEnabled = form.getFieldValue('proxy_enabled');
+      const proxyUrl = proxyConfigEnabled
+        ? form.getFieldValue('proxy_url') || null
+        : null;
       const currentAPIKey = form.getFieldValue('api_key') || '';
       const configType = form.getFieldValue(['config', 'type']);
       const customConfig = getCustomConfig?.();
@@ -77,6 +81,7 @@ const SupportedModels = () => {
       const currentConfig = {
         type: configType,
         api_key: currentAPIKey,
+        proxy_url: proxyUrl,
         ...customConfig
       };
 
@@ -87,6 +92,22 @@ const SupportedModels = () => {
         message.warning(
           intl.formatMessage({
             id: 'providers.form.tokens.savedTokenlessWarning'
+          })
+        );
+        resetProviderModels();
+        return;
+      }
+
+      // Stored tokens are bound to the saved destination — refuse to pull
+      // models against a modified endpoint/proxy until the user enters a
+      // plaintext API key.
+      if (
+        destinationChanged &&
+        (!currentAPIKey || isStoredTokenHash(currentAPIKey, currentData))
+      ) {
+        message.warning(
+          intl.formatMessage({
+            id: 'providers.form.tokens.reenterToTestOrPull'
           })
         );
         resetProviderModels();
@@ -105,9 +126,7 @@ const SupportedModels = () => {
           id: generateID(),
           data: {
             api_token: generateCurrentAPIKey(currentAPIKey) as string,
-            proxy_url: proxyConfigEnabled
-              ? form.getFieldValue('proxy_url') || null
-              : null,
+            proxy_url: proxyUrl,
             config: {
               type: form.getFieldValue(['config', 'type']) || '',
               ...customConfig

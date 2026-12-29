@@ -5,6 +5,16 @@ export default {
   'providers.row.renderError': 'This item could not be rendered.',
   'providers.form.tokens.savedTokenlessWarning':
     'No API key is saved for this provider. Model pulling and testing currently require a key; you can still add models manually.',
+  'providers.form.tokens.reenterRequired':
+    'Provider or proxy URL is changed. Re-enter the API key before saving (or leave blank if authentication is not required).',
+  'providers.form.tokens.reenterPrimaryAndFallback':
+    'Provider or proxy URL is changed. Re-enter the API key before saving (or leave blank if authentication is not required). {count, plural, one {# saved fallback API key} other {# saved fallback API keys}} under Advanced will be removed unless re-entered.',
+  'providers.form.tokens.fallbackWillBeRemoved':
+    'Provider or proxy URL is changed. {count, plural, one {# saved fallback API key} other {# saved fallback API keys}} under Advanced will be removed on save unless re-entered.',
+  'providers.form.tokens.reenterToTestOrPull':
+    'Provider or proxy URL is changed. Re-enter the API key to pull or test models.',
+  'providers.form.tokens.reenterFallbackRequired':
+    'Provider or proxy URL is changed. Saved fallback API keys cannot be reused; re-enter or remove them before saving.',
   'providers.table.providerName': 'Provider',
   'providers.table.models': 'Models',
   'providers.table.proxy': 'Proxy',

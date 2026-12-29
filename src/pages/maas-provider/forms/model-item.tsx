@@ -18,7 +18,7 @@ import {
   useTestDecisionModel,
   useTestProviderModel
 } from '../hooks/use-query-provider-models';
-import { isSavedTokenless } from './serialize-api-tokens';
+import { isSavedTokenless, isStoredTokenHash } from './serialize-api-tokens';
 
 const SelectWrapper = styled.div`
   width: 100%;
@@ -61,7 +61,8 @@ const ModelItem: React.FC<ModelItemProps> = ({
   const { runTestModel, loading: testLoading } = useTestProviderModel();
   const { runTestDecisionModel, loading: decisionTestLoading } =
     useTestDecisionModel();
-  const { id, action, currentData, getCustomConfig } = useFormContext();
+  const { id, action, currentData, destinationChanged, getCustomConfig } =
+    useFormContext();
   const [openTip, setOpenTip] = React.useState(false);
   // A decision service's models are decision engines: no category of their
   // own to pick (fixed "decision") and nothing to "test" like an LLM.
@@ -72,7 +73,7 @@ const ModelItem: React.FC<ModelItemProps> = ({
   const generateCurrentAPIKey = (currentAPIKey: string) => {
     if (
       [PageAction.EDIT, PageAction.COPY].includes(action) &&
-      currentAPIKey === currentData?.api_tokens?.[0]?.hash
+      isStoredTokenHash(currentAPIKey, currentData)
     ) {
       return undefined;
     }
@@ -87,9 +88,14 @@ const ModelItem: React.FC<ModelItemProps> = ({
   };
 
   const handleTestModel = async () => {
+    const currentAPIKey = form.getFieldValue('api_key') || '';
+    const customConfig = getCustomConfig?.() || {};
+    const hasCustomEndpoint = Object.entries(customConfig).some(
+      ([key, value]) => key.endsWith('CustomUrl') && !!value
+    );
     // The saved-provider endpoint (/{id}/test-model) rejects a provider whose
     // stored token list is empty — warn instead of firing a doomed request.
-    if (isSavedTokenless(action, currentData, form.getFieldValue('api_key'))) {
+    if (isSavedTokenless(action, currentData, currentAPIKey)) {
       message.warning(
         intl.formatMessage({
           id: 'providers.form.tokens.savedTokenlessWarning'
@@ -97,15 +103,32 @@ const ModelItem: React.FC<ModelItemProps> = ({
       );
       return;
     }
+    if (destinationChanged && isStoredTokenHash(currentAPIKey, currentData)) {
+      message.warning(
+        intl.formatMessage({
+          id: 'providers.form.tokens.reenterToTestOrPull'
+        })
+      );
+      return;
+    }
+    const useUnscopedEmptyToken =
+      destinationChanged && !currentAPIKey && hasCustomEndpoint;
+    if (destinationChanged && !currentAPIKey && !useUnscopedEmptyToken) {
+      message.warning(
+        intl.formatMessage({
+          id: 'providers.form.tokens.reenterToTestOrPull'
+        })
+      );
+      return;
+    }
     const proxyConfigEnabled = form.getFieldValue('proxy_enabled');
-    const customConfig = getCustomConfig?.();
     const res = await runTestModel({
-      id: generateID(),
+      id: useUnscopedEmptyToken ? 0 : generateID(),
       data: {
         model_name: item.name,
-        api_token: generateCurrentAPIKey(
-          form.getFieldValue('api_key')
-        ) as string,
+        api_token: useUnscopedEmptyToken
+          ? ''
+          : (generateCurrentAPIKey(currentAPIKey) as string),
         proxy_url: proxyConfigEnabled
           ? form.getFieldValue('proxy_url') || null
           : null,
@@ -128,10 +151,9 @@ const ModelItem: React.FC<ModelItemProps> = ({
   // along here.
   const handleTestDecisionModel = async () => {
     try {
+      const currentAPIKey = form.getFieldValue('api_key') || '';
       // Same saved-tokenless limitation as the inference test above.
-      if (
-        isSavedTokenless(action, currentData, form.getFieldValue('api_key'))
-      ) {
+      if (isSavedTokenless(action, currentData, currentAPIKey)) {
         message.warning(
           intl.formatMessage({
             id: 'providers.form.tokens.savedTokenlessWarning'
@@ -139,17 +161,27 @@ const ModelItem: React.FC<ModelItemProps> = ({
         );
         return;
       }
-      const apiKey = generateCurrentAPIKey(
-        form.getFieldValue('api_key')
-      ) as string;
+      if (destinationChanged && isStoredTokenHash(currentAPIKey, currentData)) {
+        message.warning(
+          intl.formatMessage({
+            id: 'providers.form.tokens.reenterToTestOrPull'
+          })
+        );
+        return;
+      }
+      const proxyConfigEnabled = form.getFieldValue('proxy_enabled');
+      const apiKey = generateCurrentAPIKey(currentAPIKey);
       const res = await runTestDecisionModel({
         id: generateID(),
         data: {
           model_name: item.name || undefined,
-          // The create-time test endpoint requires api_token to be present —
-          // send an explicit empty string for a tokenless service. On edit it
-          // is omitted so the backend falls back to the stored token.
-          api_token: apiKey || (action === PageAction.CREATE ? '' : undefined),
+          // Keep `undefined` only when reusing a stored hash; an explicitly
+          // cleared field sends `""` so the backend runs an unauthenticated
+          // check instead of falling back to stored tokens.
+          api_token: apiKey,
+          proxy_url: proxyConfigEnabled
+            ? form.getFieldValue('proxy_url') || null
+            : null,
           config: {
             type: form.getFieldValue(['config', 'type']) || '',
             endpoint: form.getFieldValue(['config', 'endpoint']) || undefined

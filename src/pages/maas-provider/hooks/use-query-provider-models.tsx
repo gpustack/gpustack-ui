@@ -154,9 +154,9 @@ export const useTestProviderModel = () => {
   };
 };
 
-// Decision-service connectivity test (design §13.2): unlike the inference
-// test there is no proxy_url, the saved-provider variant lets the server
-// default the token (first api_tokens entry) and reuse the stored config.
+// Decision-service connectivity test (design §13.2): the saved-provider
+// variant lets the server default the token (first api_tokens entry) and reuse
+// the stored config and proxy when unchanged.
 export const useTestDecisionModel = () => {
   const axiosTokenRef = useRef<CancelTokenSource | null>(null);
 
@@ -170,6 +170,7 @@ export const useTestDecisionModel = () => {
       data: {
         model_name?: string;
         api_token?: string;
+        proxy_url?: string | null;
         config: {
           type: string;
           [key: string]: any;

@@ -15,10 +15,12 @@ import { Form } from 'antd';
 import _ from 'lodash';
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
-  useRef
+  useRef,
+  useState
 } from 'react';
 import FormContext from '../config/form-context';
 import { ProviderEnum } from '../config/providers';
@@ -32,10 +34,19 @@ import AdvanceConfig from './advance-config';
 import Basic from './basic';
 import {
   buildProviderSubmitPayload,
+  hasProviderDestinationChanged,
+  hasRetainedStoredTokens,
+  isStoredTokenHash,
   normalizeConfig,
   ProviderSubmitPayload
 } from './serialize-api-tokens';
 import SupportedModels from './supported-models';
+
+export interface CredentialsClearedNotice {
+  primary: boolean;
+  fallback: boolean;
+  fallbackCount: number;
+}
 
 interface ProviderFormProps {
   ref?: any;
@@ -43,6 +54,7 @@ interface ProviderFormProps {
   currentData?: ListItem; // Used when action is EDIT
   onFinish: (values: ProviderSubmitPayload) => Promise<void>;
   onFinishFailed?: (errorInfo: any) => void;
+  onCredentialsClearedNoticeChange?: (notice: CredentialsClearedNotice) => void;
 }
 
 const TABKeysMap = {
@@ -59,11 +71,21 @@ const requiredFields = {
   [TABKeysMap.SUPPORTEDMODELS]: {
     sort: 2,
     fields: ['models']
+  },
+  [TABKeysMap.ADVANCED]: {
+    sort: 3,
+    fields: ['api_tokens', 'proxy_url']
   }
 };
 
 const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
-  const { action, currentData, onFinish, onFinishFailed } = props;
+  const {
+    action,
+    currentData,
+    onFinish,
+    onFinishFailed,
+    onCredentialsClearedNoticeChange
+  } = props;
   const intl = useIntl();
   const providerRequiredFieldsMap = useProviderRequiredFields();
   const [form] = Form.useForm();
@@ -110,6 +132,248 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
 
   const qwenDomain = Form.useWatch(['config', 'qwenDomain'], form);
   const modelList = Form.useWatch('models', form);
+  // preserve: true reads seeded values even while the Advanced collapse panel
+  // is closed (so proxy_enabled, proxy_url, api_tokens, and custom_config are
+  // not misread as unset before the user expands Advanced).
+  const watchedConfig = Form.useWatch('config', { form, preserve: true });
+  const watchedProxyEnabled = Form.useWatch('proxy_enabled', {
+    form,
+    preserve: true
+  });
+  const watchedProxyUrl = Form.useWatch('proxy_url', { form, preserve: true });
+  const watchedCustomConfig = Form.useWatch('custom_config', {
+    form,
+    preserve: true
+  });
+  const watchedApiKey = Form.useWatch('api_key', { form, preserve: true });
+  const watchedApiTokens = Form.useWatch('api_tokens', {
+    form,
+    preserve: true
+  });
+
+  const [seededRecord, setSeededRecord] = useState<ListItem | undefined>(
+    undefined
+  );
+
+  const destinationChanged = useMemo(() => {
+    if (
+      (action !== PageAction.EDIT && action !== PageAction.COPY) ||
+      !(currentData?.api_tokens || []).length ||
+      seededRecord !== currentData ||
+      !watchedConfig?.type
+    ) {
+      return false;
+    }
+    let parsedCustomConfig: Record<string, any> = {};
+    if (watchedCustomConfig) {
+      try {
+        parsedCustomConfig = yaml2Json(watchedCustomConfig) || {};
+      } catch {
+        parsedCustomConfig = {};
+      }
+    }
+    const formConfigKeys = [
+      'type',
+      ...providerFields.map((item: { name: string }) => item.name)
+    ];
+    const mergedConfig = {
+      ...normalizeConfig(_.pick(watchedConfig || {}, formConfigKeys)),
+      ...parsedCustomConfig
+    };
+    const effectiveProxyUrl = watchedProxyEnabled
+      ? watchedProxyUrl || null
+      : null;
+    return hasProviderDestinationChanged(
+      currentData,
+      mergedConfig,
+      effectiveProxyUrl
+    );
+  }, [
+    action,
+    currentData,
+    providerFields,
+    seededRecord,
+    watchedConfig,
+    watchedCustomConfig,
+    watchedProxyEnabled,
+    watchedProxyUrl
+  ]);
+
+  const reenterApiKeysRequired = useMemo(
+    () =>
+      destinationChanged &&
+      hasRetainedStoredTokens(
+        { api_key: watchedApiKey, api_tokens: watchedApiTokens },
+        currentData,
+        action
+      ),
+    [destinationChanged, watchedApiKey, watchedApiTokens, currentData, action]
+  );
+
+  // Track stored hashes that were auto-cleared when the destination changed so
+  // reverting the URL/proxy restores them merged with any newly typed keys.
+  const autoClearedRef = useRef<{
+    primary?: string;
+    fallbacks: string[];
+    typedFallbackBaseline: number;
+  }>({ fallbacks: [], typedFallbackBaseline: 0 });
+  const [primaryKeyAutoCleared, setPrimaryKeyAutoCleared] = useState(false);
+  const [fallbackKeysAutoCleared, setFallbackKeysAutoCleared] = useState(false);
+  const [clearedFallbackCount, setClearedFallbackCount] = useState(0);
+
+  const clearAutoClearedKeys = useCallback(() => {
+    autoClearedRef.current = { fallbacks: [], typedFallbackBaseline: 0 };
+    setPrimaryKeyAutoCleared(false);
+    setFallbackKeysAutoCleared(false);
+    setClearedFallbackCount(0);
+  }, []);
+
+  useEffect(() => {
+    if (
+      (action !== PageAction.EDIT && action !== PageAction.COPY) ||
+      !(currentData?.api_tokens || []).length ||
+      seededRecord !== currentData
+    ) {
+      return;
+    }
+
+    if (destinationChanged) {
+      const currentKey: string = form.getFieldValue('api_key') || '';
+      const currentFallbacks: string[] = form.getFieldValue('api_tokens') || [];
+
+      if (isStoredTokenHash(currentKey, currentData)) {
+        autoClearedRef.current.primary = currentKey;
+        form.setFieldValue('api_key', '');
+        setPrimaryKeyAutoCleared(true);
+      }
+
+      const storedFallbacks = currentFallbacks.filter((token) =>
+        isStoredTokenHash(token, currentData)
+      );
+      if (storedFallbacks.length > 0) {
+        const mergedCleared = [
+          ...autoClearedRef.current.fallbacks,
+          ...storedFallbacks.filter(
+            (hash) => !autoClearedRef.current.fallbacks.includes(hash)
+          )
+        ];
+        const remaining = currentFallbacks.filter(
+          (token) => !isStoredTokenHash(token, currentData)
+        );
+        const nonEmptyRemainingCount = remaining.filter((token) =>
+          Boolean(token?.trim())
+        ).length;
+        autoClearedRef.current.fallbacks = mergedCleared;
+        autoClearedRef.current.typedFallbackBaseline = nonEmptyRemainingCount;
+        form.setFieldValue('api_tokens', remaining);
+        setFallbackKeysAutoCleared(true);
+        setClearedFallbackCount(mergedCleared.length);
+      }
+      return;
+    }
+
+    // Destination matches the saved provider again: restore auto-cleared
+    // masked hashes, merging fallback hashes with any non-empty typed values.
+    const currentKey: string = form.getFieldValue('api_key') || '';
+    if (autoClearedRef.current.primary && !currentKey) {
+      form.setFieldValue('api_key', autoClearedRef.current.primary);
+    }
+    if (autoClearedRef.current.fallbacks.length > 0) {
+      const currentFallbacks: string[] = form.getFieldValue('api_tokens') || [];
+      const typedFallbacks = currentFallbacks.filter(
+        (token) =>
+          Boolean(token?.trim()) && !isStoredTokenHash(token, currentData)
+      );
+      form.setFieldValue('api_tokens', [
+        ...autoClearedRef.current.fallbacks,
+        ...typedFallbacks
+      ]);
+    }
+    clearAutoClearedKeys();
+
+    const apiKeyErrors = form.getFieldError('api_key');
+    const apiTokensErrors = form.getFieldError('api_tokens');
+    if (apiKeyErrors.length > 0 || apiTokensErrors.length > 0) {
+      form.validateFields(['api_key', 'api_tokens']).catch(() => {});
+    }
+  }, [
+    action,
+    clearAutoClearedKeys,
+    currentData,
+    destinationChanged,
+    form,
+    seededRecord
+  ]);
+
+  // Dismiss only the primary-key notice once the user enters a replacement
+  // primary key — fallback keys under Advanced stay tracked independently so
+  // saved fallback keys are never silently dropped on save.
+  useEffect(() => {
+    if (
+      primaryKeyAutoCleared &&
+      watchedApiKey &&
+      !isStoredTokenHash(watchedApiKey, currentData)
+    ) {
+      setPrimaryKeyAutoCleared(false);
+    }
+  }, [primaryKeyAutoCleared, watchedApiKey, currentData]);
+
+  // Dismiss the fallback notice once the user enters enough replacement
+  // fallback keys to cover the cleared count beyond any pre-existing typed
+  // entries.
+  useEffect(() => {
+    if (!fallbackKeysAutoCleared) {
+      return;
+    }
+    const typedCount = (watchedApiTokens || []).filter(
+      (token: string) =>
+        Boolean(token?.trim()) && !isStoredTokenHash(token, currentData)
+    ).length;
+    if (
+      typedCount >=
+      autoClearedRef.current.typedFallbackBaseline + clearedFallbackCount
+    ) {
+      setFallbackKeysAutoCleared(false);
+    }
+  }, [
+    fallbackKeysAutoCleared,
+    watchedApiTokens,
+    currentData,
+    clearedFallbackCount
+  ]);
+
+  const primaryRetained = Boolean(
+    destinationChanged && isStoredTokenHash(watchedApiKey, currentData)
+  );
+  const fallbackRetainedCount = destinationChanged
+    ? (watchedApiTokens || []).filter((token: string) =>
+        isStoredTokenHash(token, currentData)
+      ).length
+    : 0;
+
+  useEffect(() => {
+    const showPrimary = Boolean(
+      destinationChanged && (primaryKeyAutoCleared || primaryRetained)
+    );
+    const fallbackCount = Math.max(
+      fallbackKeysAutoCleared ? clearedFallbackCount : 0,
+      fallbackRetainedCount
+    );
+    const showFallback = Boolean(destinationChanged && fallbackCount > 0);
+    onCredentialsClearedNoticeChange?.({
+      primary: showPrimary,
+      fallback: showFallback,
+      fallbackCount
+    });
+  }, [
+    destinationChanged,
+    primaryKeyAutoCleared,
+    primaryRetained,
+    fallbackKeysAutoCleared,
+    clearedFallbackCount,
+    fallbackRetainedCount,
+    onCredentialsClearedNoticeChange
+  ]);
 
   // The compatible-mode image API exists only on DashScope workspace domains —
   // the legacy dashscope.aliyuncs.com answers 404 — so an image model on a
@@ -219,8 +483,12 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         custom_config: customConfigYaml
       });
       advanceRef.current?.setYamlValue?.(customConfigYaml);
+      clearAutoClearedKeys();
+      setSeededRecord(currentData);
+    } else {
+      setSeededRecord(undefined);
     }
-  }, [form, currentData, action]);
+  }, [form, currentData, action, clearAutoClearedKeys]);
 
   return (
     <ScrollSpyTabs
@@ -241,6 +509,9 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
           id: currentData?.id,
           currentData,
           providerFields,
+          destinationChanged,
+          reenterApiKeysRequired,
+          clearAutoClearedKeys,
           getCustomConfig: getCustomConfig,
           resetCustomConfig: resetCustomConfig
         }}

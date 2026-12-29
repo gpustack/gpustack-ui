@@ -66,8 +66,12 @@ const AdvanceConfig: React.FC<{
         }
         value={fileContent}
         height={300}
+        onChange={(content) => {
+          form.setFieldValue('custom_config', content || '');
+        }}
         onUpload={(content) => {
           setFileContent(content);
+          form.setFieldValue('custom_config', content || '');
         }}
       ></YamlEditor>
     </>

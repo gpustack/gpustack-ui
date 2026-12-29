@@ -47,8 +47,12 @@ const entry = (
           }
   }
 });
-const fixture = (filters: Partial<Record<Kind, Item[]>> = {}) => ({
-  filters: { routes: [], users: [], api_keys: [], ...filters }
+const fixture = (
+  filters: Partial<Record<Kind, Item[]>> = {},
+  extra: Record<string, any> = {}
+) => ({
+  filters: { routes: [], users: [], api_keys: [], ...filters },
+  ...extra
 });
 let response = fixture();
 const queryMeta = mock.fn(async () => clone(response));
@@ -378,4 +382,13 @@ test('current-user ordering, deleted ordering, API-key groups and display labels
       }
     ]
   );
+});
+
+test('metrics from /usage/meta are preserved', async (t) => {
+  const metrics = [
+    { key: 'image_count', label: 'Images Generated' },
+    { key: 'video_seconds', label: 'Video Seconds' }
+  ];
+  const view = await mount(t, fixture({}, { metrics }));
+  assert.deepEqual(view.data.metrics, metrics);
 });

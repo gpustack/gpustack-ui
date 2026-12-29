@@ -122,6 +122,12 @@ export default {
   // --- Summary tab ---
   'usage.summary.compute': 'Hesaplama',
   'usage.summary.tokensOverTime': 'Zaman içinde Token',
+  'usage.summary.mediaRequestsOverTime': 'Zaman içinde medya istekleri',
+  'usage.summary.requests': 'İstek',
+  'usage.summary.images': 'Görsel',
+  'usage.summary.videos': 'Video',
+  'usage.summary.ttsChars': 'TTS Karakter',
+  'usage.summary.stt': 'STT',
   'usage.summary.usageOverTime': 'Zaman içinde kullanım',
   'usage.summary.gbDaysOverTime': 'Zaman içinde GB-Gün',
 
@@ -145,5 +151,35 @@ export default {
   'usage.events.type.stopped': 'Durduruldu',
   'usage.events.type.updated': 'Güncellendi',
   'usage.events.type.attached': 'Eklendi',
-  'usage.events.type.detached': 'Ayrıldı'
+  'usage.events.type.detached': 'Ayrıldı',
+
+  // --- Media usage ---
+  'usage.tabs.media': 'Medya',
+  'usage.media.filter.all': 'Tümü',
+  'usage.media.filter.image': 'Görsel',
+  'usage.media.filter.video': 'Video',
+  'usage.media.filter.textToSpeech': 'TTS',
+  'usage.media.filter.speechToText': 'STT',
+  'usage.media.col.type': 'Tür',
+  'usage.media.chart.requestDistribution': 'İstek Dağılımı',
+  'usage.media.durationUnknown': 'Süre bilinmiyor',
+  'usage.media.tip.unknownDurationRequests':
+    'süresi ölçülemeyen {count} ek istek',
+  'usage.requests.asyncVideoNote':
+    'Eşzamansız video üretim görevleri tamamlandıktan veya sonlandırıldıktan sonra görünür.',
+  'usage.media.unit.images': '{count} görsel',
+  'usage.media.unit.videos': '{count} video',
+  'usage.media.unit.characters': '{count} karakter',
+  'usage.media.metric.imageCount': 'Üretilen Görsel',
+  'usage.media.metric.imagePixels': 'Toplam Piksel',
+  'usage.media.metric.videoCount': 'Üretilen Video',
+  'usage.media.metric.videoSeconds': 'Video Süresi',
+  'usage.media.metric.audioCharacters': 'TTS Karakterleri',
+  'usage.media.metric.audioSeconds': 'STT Süresi',
+  'usage.media.tip.imagePixels':
+    'Üretilen görsellerdeki toplam piksel sayısı (MP).',
+  'usage.media.tip.videoSeconds': 'Üretilen videoların toplam süresi.',
+  'usage.media.tip.audioCharacters':
+    'TTS ile sentezlenen toplam giriş karakter sayısı.',
+  'usage.media.tip.audioSeconds': 'STT ile yazıya dökülen toplam ses süresi.'
 };

@@ -29,8 +29,13 @@ export default {
   'gateway.audit.col.tokens.shares':
     '入力（キャッシュ外）{input} · キャッシュヒット {cached} · 出力 {output}',
   'gateway.audit.col.tokens.tip':
-    '入力（括弧内はキャッシュヒット）/ 出力トークン。バーは割合です。画像生成リクエストでは、生成枚数とピクセル数を表示します。',
+    '入力（括弧内はキャッシュヒット）/ 出力トークン。バーは割合です。メディアリクエストではネイティブ単位（画像枚数/ピクセル、動画本数/時間、TTS 文字数、STT 時間）を表示します。',
   'gateway.audit.col.images.tip': '{images} 枚の画像 / {pixels} ピクセル',
+  'gateway.audit.col.videos.tip': '{videos} 本の動画 / {seconds} 秒',
+  'gateway.audit.col.videosWithSize.tip':
+    '{videos} 本の動画 / {seconds} 秒 · {width}×{height}',
+  'gateway.audit.col.audioSpeech.tip': 'TTS: {characters} 文字',
+  'gateway.audit.col.audioTranscription.tip': 'STT: {seconds} 秒',
   'gateway.audit.col.duration': '所要時間',
   'gateway.audit.col.duration.tip':
     'リクエスト時間 / {ttft}（最初のレスポンスまでの時間）。2 行目は {tps}（デコード速度、最初のトークン以降の毎秒トークン数）。ストリーミングの数値のみ。',

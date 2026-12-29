@@ -123,6 +123,12 @@ export default {
   // --- Summary tab ---
   'usage.summary.compute': 'Вычисления',
   'usage.summary.tokensOverTime': 'Token по времени',
+  'usage.summary.mediaRequestsOverTime': 'Медиа-запросы по времени',
+  'usage.summary.requests': 'Запросы',
+  'usage.summary.images': 'Изображения',
+  'usage.summary.videos': 'Видео',
+  'usage.summary.ttsChars': 'TTS символы',
+  'usage.summary.stt': 'STT',
   'usage.summary.usageOverTime': 'Потребление во времени',
   'usage.summary.gbDaysOverTime': 'ГБ-дни по времени',
 
@@ -146,5 +152,37 @@ export default {
   'usage.events.type.stopped': 'Остановлен',
   'usage.events.type.updated': 'Обновлён',
   'usage.events.type.attached': 'Подключён',
-  'usage.events.type.detached': 'Отключён'
+  'usage.events.type.detached': 'Отключён',
+
+  // --- Media usage ---
+  'usage.tabs.media': 'Медиа',
+  'usage.media.filter.all': 'Все',
+  'usage.media.filter.image': 'Изображения',
+  'usage.media.filter.video': 'Видео',
+  'usage.media.filter.textToSpeech': 'TTS',
+  'usage.media.filter.speechToText': 'STT',
+  'usage.media.col.type': 'Тип',
+  'usage.media.chart.requestDistribution': 'Распределение запросов',
+  'usage.media.durationUnknown': 'Длительность неизвестна',
+  'usage.media.tip.unknownDurationRequests':
+    'ещё {count} запросов с неизвестной длительностью',
+  'usage.requests.asyncVideoNote':
+    'Асинхронные задачи генерации видео отображаются после завершения или отмены.',
+  'usage.media.unit.images': '{count} изобр.',
+  'usage.media.unit.videos': '{count} видео',
+  'usage.media.unit.characters': '{count} симв.',
+  'usage.media.metric.imageCount': 'Сгенерировано изображений',
+  'usage.media.metric.imagePixels': 'Всего пикселей',
+  'usage.media.metric.videoCount': 'Сгенерировано видео',
+  'usage.media.metric.videoSeconds': 'Длительность видео',
+  'usage.media.metric.audioCharacters': 'Символы TTS',
+  'usage.media.metric.audioSeconds': 'Длительность STT',
+  'usage.media.tip.imagePixels':
+    'Суммарное количество пикселей сгенерированных изображений (MP).',
+  'usage.media.tip.videoSeconds':
+    'Суммарная длительность сгенерированных видео.',
+  'usage.media.tip.audioCharacters':
+    'Общее число входных символов, озвученных через TTS.',
+  'usage.media.tip.audioSeconds':
+    'Общая длительность аудио, распознанного через STT.'
 };

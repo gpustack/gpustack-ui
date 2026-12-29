@@ -29,8 +29,13 @@ export default {
   'gateway.audit.col.tokens.shares':
     'Input (uncached) {input} · Cache hit {cached} · Output {output}',
   'gateway.audit.col.tokens.tip':
-    'Input (cache hits in parentheses) / output tokens; the bar shows their shares. An image request shows the images it produced and the pixels they cover instead.',
+    'Input (cache hits in parentheses) / output tokens; the bar shows their shares. Media requests show native units instead (images/pixels, videos/duration, TTS characters, or STT duration).',
   'gateway.audit.col.images.tip': '{images} image(s) / {pixels} pixels',
+  'gateway.audit.col.videos.tip': '{videos} video(s) / {seconds}s',
+  'gateway.audit.col.videosWithSize.tip':
+    '{videos} video(s) / {seconds}s · {width}×{height}',
+  'gateway.audit.col.audioSpeech.tip': 'TTS: {characters} character(s)',
+  'gateway.audit.col.audioTranscription.tip': 'STT: {seconds}s',
   'gateway.audit.col.duration': 'Duration',
   'gateway.audit.col.duration.tip':
     'Request duration / {ttft} (time to the first response chunk); the second line is {tps} (decode speed, tokens after the first per second). Streaming figures only.',

@@ -41,13 +41,13 @@ export const categoryOptions = [
     color: 'blue'
   },
   {
-    label: 'Text-to-Speech',
+    label: 'TTS',
     value: modelCategoriesMap.text_to_speech,
     icon: 'sound-wave',
     color: 'geekblue'
   },
   {
-    label: 'Speech-to-Text',
+    label: 'STT',
     value: modelCategoriesMap.speech_to_text,
     icon: 'audio',
     color: 'processing'

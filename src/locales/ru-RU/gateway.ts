@@ -29,8 +29,13 @@ export default {
   'gateway.audit.col.tokens.shares':
     'Вход (без кэша) {input} · Попадание в кэш {cached} · Выход {output}',
   'gateway.audit.col.tokens.tip':
-    'Входные (в скобках — попадания в кэш) / выходные токены; полоса показывает их доли. Для генерации изображения показаны количество изображений и пиксели.',
+    'Входные (в скобках — попадания в кэш) / выходные токены; полоса показывает их доли. Для медиа-запросов отображаются нативные единицы (изображения/пиксели, видео/длительность, символы TTS или длительность STT).',
   'gateway.audit.col.images.tip': '{images} изображений / {pixels} пикселей',
+  'gateway.audit.col.videos.tip': '{videos} видео / {seconds} с',
+  'gateway.audit.col.videosWithSize.tip':
+    '{videos} видео / {seconds} с · {width}×{height}',
+  'gateway.audit.col.audioSpeech.tip': 'TTS: {characters} символов',
+  'gateway.audit.col.audioTranscription.tip': 'STT: {seconds} с',
   'gateway.audit.col.duration': 'Длительность',
   'gateway.audit.col.duration.tip':
     'Длительность запроса / {ttft} (время до первого chunk ответа); во второй строке {tps} (скорость декодирования, токенов в секунду после первого). Только для потоковых запросов.',

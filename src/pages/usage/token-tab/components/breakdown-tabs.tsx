@@ -2,28 +2,12 @@ import { getGPUStackPlugin } from '@/plugins';
 import { useIntl } from '@umijs/max';
 import { Tabs } from 'antd';
 import React, { useMemo } from 'react';
-import { BreakdownFilters } from '../../config/types';
+import type { BreakdownExtraTab, BreakdownFilters } from '../../config/types';
 import ApiKeysTable from '../tables/apikeys-table';
 import ModelsTable from '../tables/models-table';
 import UsersTable from '../tables/users-table';
 
-// A breakdown sub-tab contributed by a plugin (e.g. the enterprise
-// Organization tab). ``isVisible`` is a PLAIN function (not a hook) called
-// during render to gate the tab on the current context — the plugin reads any
-// runtime state it needs non-reactively (e.g. the selected-org from storage),
-// so the host never calls a hook in a loop (Rules of Hooks).
-export interface BreakdownExtraTab {
-  key: string;
-  labelId: string;
-  isVisible?: (ctx: { scope: string }) => boolean;
-  Component: React.ComponentType<{
-    filters: BreakdownFilters;
-    dateRange: { start_date: string; end_date: string };
-    scope: string;
-    pageResetKey?: number;
-    refreshKey?: number;
-  }>;
-}
+export type { BreakdownExtraTab };
 
 const BreakdownTabs: React.FC<{
   dateRange: {

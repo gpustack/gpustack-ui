@@ -62,6 +62,23 @@ export const REQUEST_QUEUE_COLORS = {
   }
 } as const;
 
+// Monotonic blue ramp (deep → light) for Media category charts so adjacent
+// stacked layers separate cleanly without alternating dark/light stripes.
+export const MEDIA_OPERATION_COLORS = {
+  light: {
+    image_generation: '#0b63d6',
+    video_generation: '#3b8ef5',
+    audio_speech: '#7ab8fa',
+    audio_transcription: '#a3cbfc'
+  },
+  dark: {
+    image_generation: '#1d6fd8',
+    video_generation: '#4091f2',
+    audio_speech: '#74b3fa',
+    audio_transcription: '#aed3fc'
+  }
+} as const;
+
 export const CHART_COLORS = CHART_COLORS_LIGHT;
 
 export const getChartColors = (darkMode = false) =>

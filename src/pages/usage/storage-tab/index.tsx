@@ -14,7 +14,6 @@
 import useCoolColors from '@/hooks/use-cool-colors';
 import { getGPUStackPlugin } from '@/plugins';
 import { formatLargeNumber } from '@/utils';
-import { SimpleCard } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import { Tabs } from 'antd';
@@ -30,6 +29,7 @@ import MetricChartCard from '../components/metric-chart-card';
 import MetricLabel from '../components/metric-label';
 import ResourceExportData from '../components/resource-export-data';
 import ResourceFilterBar from '../components/resource-filter-bar';
+import UsageKpiCards from '../components/usage-kpi-cards';
 import useResourceMeta from '../hooks/use-resource-meta';
 import useExportUsage from '../services/use-export-usage';
 import {
@@ -73,10 +73,8 @@ interface ResourceBreakdownExtraTab {
 const StorageTab: React.FC = () => {
   const access = useAccess();
   const intl = useIntl();
-  // Factory kept for the grouped trend (sized to group count); 4-slot palette
-  // for the KPI cards.
+  // Factory kept for the grouped trend (sized to group count).
   const colorFactory = useCoolColors();
-  const coolColors = colorFactory(4);
 
   const METRIC_OPTIONS: { value: Metric; label: string }[] = useMemo(
     () => [
@@ -216,41 +214,41 @@ const StorageTab: React.FC = () => {
   const summaryCards = useMemo(
     () => [
       {
-        label: formatLargeNumber(
+        key: 'storage_gb_days',
+        value: formatLargeNumber(
           Math.round((summary?.storage_gb_days ?? 0) * 10) / 10
         ) as string,
-        value: (
+        title: (
           <MetricLabel
             text={intl.formatMessage({ id: 'usage.metric.gbDays' })}
             tooltip={intl.formatMessage({ id: 'usage.metric.gbDays.tip' })}
           />
-        ),
-        color: coolColors[0]
+        )
       },
       {
-        label: formatLargeNumber(
+        key: 'storage_gb_hours',
+        value: formatLargeNumber(
           Math.round((summary?.storage_gb_hours ?? 0) * 10) / 10
         ) as string,
-        value: (
+        title: (
           <MetricLabel
             text={intl.formatMessage({ id: 'usage.metric.gbHours' })}
             tooltip={intl.formatMessage({ id: 'usage.metric.gbHours.tip' })}
           />
-        ),
-        color: coolColors[1]
+        )
       },
       {
-        label: (summary?.active_volumes ?? 0).toString(),
-        value: intl.formatMessage({ id: 'usage.tabs.storage' }),
-        color: coolColors[2]
+        key: 'active_volumes',
+        value: (summary?.active_volumes ?? 0).toString(),
+        title: intl.formatMessage({ id: 'usage.tabs.storage' })
       },
       {
-        label: (summary?.active_users ?? 0).toString(),
-        value: intl.formatMessage({ id: 'usage.metric.activeUsers' }),
-        color: coolColors[3]
+        key: 'active_users',
+        value: (summary?.active_users ?? 0).toString(),
+        title: intl.formatMessage({ id: 'usage.metric.activeUsers' })
       }
     ],
-    [summary, coolColors, intl]
+    [summary, intl]
   );
 
   const xAxis = useMemo(() => {
@@ -400,16 +398,7 @@ const StorageTab: React.FC = () => {
       <div style={{ height: 16 }} />
 
       <div style={{ marginBottom: 16 }}>
-        <SimpleCard
-          dataList={summaryCards}
-          height={80}
-          styles={{
-            item: {
-              backgroundColor: 'var(--ant-color-fill-quaternary)',
-              borderRadius: 6
-            }
-          }}
-        />
+        <UsageKpiCards dataList={summaryCards} />
       </div>
 
       <div style={{ marginBottom: 16 }}>

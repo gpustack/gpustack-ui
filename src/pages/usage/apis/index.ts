@@ -1,7 +1,8 @@
 import { request } from '@umijs/max';
+import qs from 'query-string';
 import {
+  BreakdownFilters,
   BreakdownItem,
-  FilterOptionType,
   UsageBreakdownResponse,
   UsageExportEstimate,
   UsageExportRequest,
@@ -22,6 +23,7 @@ export async function queryUsageMetaData(
 ): Promise<UsageMeta> {
   return request<UsageMeta>(USAGE_META, {
     params,
+    paramsSerializer: (query) => qs.stringify(query),
     method: 'GET',
     cancelToken: options?.token
   });
@@ -38,11 +40,7 @@ export async function queryUsageTimeSeriesData(
     page?: number;
     perPage?: number;
     sort_by?: string;
-    filters: {
-      routes?: FilterOptionType[];
-      users?: FilterOptionType[];
-      api_keys?: FilterOptionType[];
-    };
+    filters: BreakdownFilters;
   },
   options?: any
 ): Promise<UsageBreakdownResponse> {
@@ -55,11 +53,7 @@ export async function queryUsageTimeSeriesData(
 
 export async function queryUsageBreakdownList(
   params: Global.SearchParams & {
-    filters: {
-      routes?: FilterOptionType[];
-      users?: FilterOptionType[];
-      api_keys?: FilterOptionType[];
-    };
+    filters: BreakdownFilters;
   },
   options?: any
 ) {

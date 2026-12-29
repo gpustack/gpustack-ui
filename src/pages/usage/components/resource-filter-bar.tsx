@@ -253,19 +253,28 @@ const ResourceFilterBar: React.FC<ResourceFilterBarProps> = (props) => {
               optionLabelRender: userOptionRender
             }}
           />
-          {onRefresh && (
-            <Button
-              type="text"
-              style={{ color: 'var(--ant-color-text-tertiary)' }}
-              onClick={onRefresh}
-              icon={<SyncOutlined />}
-            />
-          )}
         </div>
-        {(onExportChart || onExportTable) && (
-          <Dropdown menu={{ items: exportMenuItems }}>
-            <Button icon={<DownloadOutlined />} loading={exportingTable} />
-          </Dropdown>
+        {(onRefresh || onExportChart || onExportTable) && (
+          <div className={FilterBarCss.optionsWrapper}>
+            {onRefresh && (
+              <Button
+                onClick={onRefresh}
+                icon={<SyncOutlined />}
+                aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
+              />
+            )}
+            {(onExportChart || onExportTable) && (
+              <Dropdown menu={{ items: exportMenuItems }}>
+                <Button
+                  icon={<DownloadOutlined />}
+                  loading={exportingTable}
+                  aria-label={intl.formatMessage({
+                    id: 'common.button.export'
+                  })}
+                />
+              </Dropdown>
+            )}
+          </div>
         )}
       </div>
     </ToolbarConfigProvider>

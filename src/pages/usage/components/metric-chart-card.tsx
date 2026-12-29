@@ -10,7 +10,7 @@
 import BarChart, { BarSeriesItem } from '@/pages/_components/bar-chart';
 import { BaseSelect, CardWrapper } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Segmented } from 'antd';
+import { Divider, Segmented } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
 import styled from 'styled-components';
@@ -23,8 +23,18 @@ const ControlsWrapper = styled.div`
   margin-bottom: 8px;
   .group {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     align-items: center;
+    .ant-divider {
+      margin: 0;
+    }
+    .ant-select-borderless {
+      border-radius: 6px;
+      transition: background-color 0.2s ease;
+      &:hover {
+        background-color: var(--ant-color-fill-tertiary);
+      }
+    }
   }
 `;
 
@@ -89,6 +99,7 @@ const MetricChartCard: React.FC<MetricChartCardProps> = ({
       <ControlsWrapper>
         <div className="group">
           <BaseSelect
+            size="middle"
             variant="borderless"
             prefix={
               <ControlLabel>
@@ -102,20 +113,25 @@ const MetricChartCard: React.FC<MetricChartCardProps> = ({
             style={{ width: 'max-content' }}
           />
           {groupByOptions?.length && onGroupByChange ? (
-            <BaseSelect
-              allowClear
-              variant="borderless"
-              prefix={
-                <ControlLabel>
-                  {intl.formatMessage({ id: 'usage.filter.groupBy' })}
-                </ControlLabel>
-              }
-              options={groupByOptions}
-              value={groupBy ?? undefined}
-              popupMatchSelectWidth={false}
-              onChange={(v: string) => onGroupByChange(v || null)}
-              style={{ width: 'max-content' }}
-            />
+            <>
+              <Divider orientation="vertical" />
+              <BaseSelect
+                allowClear
+                size="middle"
+                variant="borderless"
+                prefix={
+                  <ControlLabel>
+                    {intl.formatMessage({ id: 'usage.filter.groupBy' })}
+                  </ControlLabel>
+                }
+                placeholder={intl.formatMessage({ id: 'common.options.none' })}
+                options={groupByOptions}
+                value={groupBy ?? undefined}
+                popupMatchSelectWidth={false}
+                onChange={(v: string) => onGroupByChange(v || null)}
+                style={{ width: 'max-content' }}
+              />
+            </>
           ) : null}
         </div>
         <Segmented

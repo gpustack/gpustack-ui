@@ -1,15 +1,15 @@
-import { baseColorMap } from '@/pages/dashboard/config';
 import { formatLargeNumber } from '@/utils';
-import { SimpleCard } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import AuditLink from '../components/audit-link';
 import DailyUsage from '../components/daily-usage';
 import ExportData from '../components/export-data';
 import FilterBar from '../components/filter-bar';
+import UsageKpiCards from '../components/usage-kpi-cards';
 import useExportTable from '../hooks/use-export-table';
 import { useUsageFilters } from '../hooks/use-usage-filters';
 import useQueryUsageMetaData from '../services/use-query-meta-data';
-import AuditLink from './components/audit-link';
+import { getMediaOperationsFromMeta } from '../utils/media-usage';
 import BreakdownTabs from './components/breakdown-tabs';
 
 type DateType = 'date' | 'week' | 'month' | 'quarter' | 'year';
@@ -72,18 +72,41 @@ const TokenTab: React.FC = () => {
   const { detailData: metaData, fetchData: fetchMetaData } =
     useQueryUsageMetaData();
 
+  const tokenBaseFilters = useMemo(
+    () => ({
+      exclude_operations: getMediaOperationsFromMeta(metaData.operations)
+    }),
+    [metaData.operations]
+  );
+
   const { filters, commonFilters, fetchData, timeSeriesData, filterBar } =
     useUsageFilters({
       initialScope: access.canSeeOrgAdmin ? 'all' : 'self',
       metaData,
       chartFilters,
-      summaryColumns
+      summaryColumns,
+      baseFilters: tokenBaseFilters
     });
 
+  const initialExcludeOpsKeyRef = useRef(
+    tokenBaseFilters.exclude_operations.join(',')
+  );
+
   useEffect(() => {
-    fetchMetaData();
-    fetchData(commonFilters, chartFilters);
+    fetchMetaData(tokenBaseFilters);
+    fetchData(commonFilters, chartFilters, tokenBaseFilters);
   }, []);
+
+  // Re-sync if `/usage/meta` advertises additional `domain === 'media'` operations
+  // beyond the built-in fallback used for the initial mount fetch.
+  useEffect(() => {
+    if (metaData.operations.length === 0) return;
+    const nextKey = tokenBaseFilters.exclude_operations.join(',');
+    if (nextKey !== initialExcludeOpsKeyRef.current) {
+      initialExcludeOpsKeyRef.current = nextKey;
+      fetchData(commonFilters, chartFilters, tokenBaseFilters);
+    }
+  }, [metaData.operations.length, tokenBaseFilters]);
 
   const handleChartFilterChange = (type: string, value: string) => {
     setChartFilters((prev) => ({ ...prev, [type]: value }));
@@ -100,32 +123,32 @@ const TokenTab: React.FC = () => {
     };
     return [
       {
-        label: formatLargeNumber(summary.input_tokens) as string,
-        value: intl.formatMessage({ id: 'usage.filter.inputTokens' }),
-        color: baseColorMap.baseR3
+        key: 'input_tokens',
+        value: formatLargeNumber(summary.input_tokens) as string,
+        title: intl.formatMessage({ id: 'usage.filter.inputTokens' })
       },
       {
-        label: formatLargeNumber(summary.output_tokens) as string,
-        value: intl.formatMessage({ id: 'usage.filter.outputTokens' }),
-        color: baseColorMap.base
+        key: 'output_tokens',
+        value: formatLargeNumber(summary.output_tokens) as string,
+        title: intl.formatMessage({ id: 'usage.filter.outputTokens' })
       },
       {
-        label: formatLargeNumber(summary.total_tokens) as string,
-        value: intl.formatMessage({ id: 'usage.filter.totalTokens' }),
-        color: baseColorMap.baseL1
+        key: 'total_tokens',
+        value: formatLargeNumber(summary.total_tokens) as string,
+        title: intl.formatMessage({ id: 'usage.filter.totalTokens' })
       },
       {
-        label: formatLargeNumber(summary.api_requests) as string,
-        value: intl.formatMessage({ id: 'usage.filter.apiRequests' }),
-        color: baseColorMap.baseR1
+        key: 'api_requests',
+        value: formatLargeNumber(summary.api_requests) as string,
+        title: intl.formatMessage({ id: 'usage.filter.apiRequests' })
       },
       {
-        label: summary.models_called.toString(),
-        value: intl.formatMessage({ id: 'usage.filter.modelsUsed' }),
-        color: baseColorMap.baseR2
+        key: 'models_called',
+        value: summary.models_called.toString(),
+        title: intl.formatMessage({ id: 'usage.filter.modelsUsed' })
       }
     ];
-  }, [timeSeriesData.summary]);
+  }, [timeSeriesData.summary, intl]);
 
   const breakdownDateRange = useMemo(
     () => ({
@@ -201,19 +224,10 @@ const TokenTab: React.FC = () => {
       />
       <div
         style={{
-          marginBlock: 24
+          marginBlock: 16
         }}
       >
-        <SimpleCard
-          dataList={summaryCards}
-          height={80}
-          styles={{
-            item: {
-              backgroundColor: 'var(--ant-color-fill-quaternary)',
-              borderRadius: '6px'
-            }
-          }}
-        />
+        <UsageKpiCards dataList={summaryCards} />
       </div>
       <DailyUsage
         timeSeriesData={timeSeriesData}
@@ -249,6 +263,7 @@ const TokenTab: React.FC = () => {
         granularity={chartFilters.granularity}
         initialScope={commonFilters.scope}
         commonFilters={commonFilters}
+        baseFilters={tokenBaseFilters}
         open={openExportModal}
         handlePickerChange={handlePickerChange}
         onCancel={() => setOpenExportModal(false)}

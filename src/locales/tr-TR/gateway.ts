@@ -29,8 +29,13 @@ export default {
   'gateway.audit.col.tokens.shares':
     'Giriş (önbellek dışı) {input} · Önbellek isabeti {cached} · Çıkış {output}',
   'gateway.audit.col.tokens.tip':
-    'Giriş (parantez içinde önbellek isabetleri) / çıkış tokenları; bar paylarını gösterir. Görsel oluşturma isteğinde üretilen görseller ve pikseller gösterilir.',
+    'Giriş (parantez içinde önbellek isabetleri) / çıkış tokenları; bar paylarını gösterir. Medya isteklerinde yerel birimler (görsel/piksel, video/süre, TTS karakteri veya STT süresi) gösterilir.',
   'gateway.audit.col.images.tip': '{images} görsel / {pixels} piksel',
+  'gateway.audit.col.videos.tip': '{videos} video / {seconds} sn',
+  'gateway.audit.col.videosWithSize.tip':
+    '{videos} video / {seconds} sn · {width}×{height}',
+  'gateway.audit.col.audioSpeech.tip': 'TTS: {characters} karakter',
+  'gateway.audit.col.audioTranscription.tip': 'STT: {seconds} sn',
   'gateway.audit.col.duration': 'Süre',
   'gateway.audit.col.duration.tip':
     'İstek süresi / {ttft} (ilk yanıt chunkına kadar süre); ikinci satırda {tps} (kod çözme hızı, ilk token sonrası saniye başına token). Yalnızca akış istekleri için.',

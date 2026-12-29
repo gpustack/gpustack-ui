@@ -1,9 +1,10 @@
 import useCoolColors from '@/hooks/use-cool-colors';
+import useUserSettings from '@/hooks/use-user-settings';
 import BarChart from '@/pages/_components/bar-chart';
 import { BaseSelect, CardWrapper } from '@gpustack/core-ui';
 import { formatLargeNumber } from '@gpustack/core-ui/utils';
 import { useAccess, useIntl } from '@umijs/max';
-import { Segmented } from 'antd';
+import { Divider, Segmented } from 'antd';
 import dayjs from 'dayjs';
 import React, { useCallback, useMemo, useState } from 'react';
 import styled from 'styled-components';
@@ -14,6 +15,15 @@ import {
   UsageFilterItem
 } from '../config/types';
 import { withDeletedMark } from '../utils/deleted-label';
+import {
+  AUDIO_SECONDS_METRIC,
+  formatUsageMetricValue,
+  getMediaOperationLabel,
+  IMAGE_PIXELS_METRIC,
+  MEDIA_OPERATION_COLORS,
+  MEDIA_OPERATION_ORDER,
+  VIDEO_SECONDS_METRIC
+} from '../utils/media-usage';
 import GroupedUsageDetailsModal, {
   UsageGroupBy
 } from './grouped-usage-details-modal';
@@ -33,8 +43,15 @@ const ControlsWrapper = styled.div`
   margin-bottom: 8px;
   .group {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     align-items: center;
+    .ant-select-borderless {
+      border-radius: 6px;
+      transition: background-color 0.2s ease;
+      &:hover {
+        background-color: var(--ant-color-fill-tertiary);
+      }
+    }
   }
 `;
 
@@ -44,14 +61,25 @@ const ControlLabel = styled.span`
   margin-right: 8px;
 `;
 
+const ChartTitle = styled.span`
+  font-size: 14px;
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--ant-color-text);
+  padding-inline: 4px;
+`;
+
 const tooltipNameMap: Record<string, string> = {
   input_cached_tokens: 'usage.filter.inputTokens'
 };
 
 interface DailyUsageProps {
   timeSeriesData: UsageBreakdownResponse | null;
+  /** Optional static title shown instead of the Metric dropdown when the chart has a single fixed metric (e.g. Media All overview). */
+  chartTitle?: string;
   metric: string;
+  metricOptions?: { value: string; label: string }[];
   groupBy: string | null;
+  groupByOptions?: { value: string; label: string }[];
   granularity: string;
   startDate: string;
   endDate: string;
@@ -84,8 +112,11 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
   const intl = useIntl();
   const {
     timeSeriesData,
+    chartTitle,
     metric,
+    metricOptions: customMetricOptions,
     groupBy,
+    groupByOptions: customGroupByOptions,
     granularity,
     startDate,
     endDate,
@@ -93,7 +124,9 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
     onGroupByChange,
     onGranularityChange
   } = props;
+  const activeMetricOptions = customMetricOptions ?? metricOptions;
   const generateCoolColors = useCoolColors();
+  const { isDarkTheme } = useUserSettings();
   // ``canSeeOrgAdmin`` widens to Org owners of the selected Org
   // (Personal Org excluded). Mirrors the BE's
   // ``_can_use_all_scope`` gate for the per-user breakdown
@@ -140,7 +173,12 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
       };
     }
 
-    const groupDim = groupBy as 'user' | 'route' | 'api_key' | null;
+    const groupDim = groupBy as
+      | 'user'
+      | 'route'
+      | 'api_key'
+      | 'operation'
+      | null;
     const isCached = metric === CACHED_METRIC;
 
     const dateSet = new Set<string>(
@@ -160,19 +198,40 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
 
     const groupOrder: string[] = [];
     const groupItemsMap = new Map<string, Map<string, BreakdownItem>>();
+    const groupOperationKeyMap = new Map<string, string>();
 
-    items.forEach((item) => {
-      const groupEntity = groupDim
-        ? (item[groupDim] as UsageFilterItem)
-        : undefined;
-      const groupLabel = groupDim
-        ? withDeletedMark(
-            groupEntity?.label ?? '-',
-            groupEntity?.deleted,
-            deletedWord,
-            groupEntity?.identity?.current?.[GROUP_ID_KEY[groupDim]]
-          )
-        : '__total__';
+    const orderedItems =
+      groupDim === 'operation'
+        ? [...items].sort((a, b) => {
+            const ai = MEDIA_OPERATION_ORDER.indexOf(
+              (a.operation?.value ||
+                '') as (typeof MEDIA_OPERATION_ORDER)[number]
+            );
+            const bi = MEDIA_OPERATION_ORDER.indexOf(
+              (b.operation?.value ||
+                '') as (typeof MEDIA_OPERATION_ORDER)[number]
+            );
+            return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+          })
+        : items;
+
+    orderedItems.forEach((item) => {
+      let groupLabel = '__total__';
+      if (groupDim === 'operation') {
+        const opKey = item.operation?.value || '';
+        groupLabel = getMediaOperationLabel(opKey, item.operation?.label);
+        if (opKey) {
+          groupOperationKeyMap.set(groupLabel, opKey);
+        }
+      } else if (groupDim) {
+        const groupEntity = item[groupDim] as UsageFilterItem;
+        groupLabel = withDeletedMark(
+          groupEntity?.label ?? '-',
+          groupEntity?.deleted,
+          deletedWord,
+          groupEntity?.identity?.current?.[GROUP_ID_KEY[groupDim]]
+        );
+      }
 
       if (!groupItemsMap.has(groupLabel)) {
         groupItemsMap.set(groupLabel, new Map());
@@ -185,7 +244,7 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
       }
     });
 
-    const metricOption = metricOptions.find((m) => m.value === metric);
+    const metricOption = activeMetricOptions.find((m) => m.value === metric);
     const metricLabel = metricOption?.label
       ? intl.formatMessage({ id: metricOption.label })
       : metric;
@@ -197,12 +256,20 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
 
     const barSeries: any[] = [];
     const groupColors = generateCoolColors(groupOrder.length);
+    const operationPalette = isDarkTheme
+      ? MEDIA_OPERATION_COLORS.dark
+      : MEDIA_OPERATION_COLORS.light;
 
     groupOrder.forEach((groupLabel, groupIdx) => {
       const dateMap = groupItemsMap.get(groupLabel)!;
       const isTotal = groupLabel === '__total__';
       const baseName = isTotal ? metricLabel : groupLabel;
-      const groupColor = groupColors[groupIdx];
+      const opKey = groupOperationKeyMap.get(groupLabel);
+      const groupColor =
+        (groupDim === 'operation' &&
+          opKey &&
+          operationPalette[opKey as keyof typeof operationPalette]) ||
+        groupColors[groupIdx];
       const seriesTooltipName = isTotal ? tooltipName : null;
 
       if (isCached) {
@@ -287,7 +354,13 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
       xAxisData: xAxis,
       legendData: dedupedLegend
     };
-  }, [timeSeriesData, intl, generateCoolColors]);
+  }, [
+    activeMetricOptions,
+    generateCoolColors,
+    intl,
+    isDarkTheme,
+    timeSeriesData
+  ]);
 
   const detailRows = useMemo(() => {
     const dateIndex = xAxisData.indexOf(detailDate ?? '');
@@ -316,7 +389,7 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
     onGranularityChange(value);
   };
 
-  const groupByOptionsFiltered = groupByOptions
+  const groupByOptionsFiltered = (customGroupByOptions ?? groupByOptions)
     .map((item) => ({
       label: intl.formatMessage({ id: item.label }),
       value: item.value
@@ -327,6 +400,17 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
       }
       return option.value !== 'user';
     });
+
+  const tooltipValueFormatter = useMemo(() => {
+    if (
+      metric !== IMAGE_PIXELS_METRIC &&
+      metric !== VIDEO_SECONDS_METRIC &&
+      metric !== AUDIO_SECONDS_METRIC
+    ) {
+      return undefined;
+    }
+    return (value: any) => formatUsageMetricValue(metric, Number(value) || 0);
+  }, [metric]);
 
   return (
     <div>
@@ -340,33 +424,42 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
       >
         <ControlsWrapper>
           <div className="group">
-            <BaseSelect
-              variant="borderless"
-              prefix={
-                <ControlLabel>
-                  {intl.formatMessage({ id: 'usage.filter.metric' })}
-                </ControlLabel>
-              }
-              options={metricOptions.map((item) => ({
-                label: intl.formatMessage({ id: item.label }),
-                value: item.value
-              }))}
-              value={metric}
-              popupMatchSelectWidth={false}
-              onChange={handleOnMetricChange}
-              style={{ width: 'max-content' }}
-            />
+            {chartTitle && activeMetricOptions.length <= 1 ? (
+              <ChartTitle>{chartTitle}</ChartTitle>
+            ) : (
+              <BaseSelect
+                size="middle"
+                variant="borderless"
+                prefix={
+                  <ControlLabel>
+                    {intl.formatMessage({ id: 'usage.filter.metric' })}
+                  </ControlLabel>
+                }
+                options={activeMetricOptions.map((item) => ({
+                  label: intl.formatMessage({ id: item.label }),
+                  value: item.value
+                }))}
+                value={metric}
+                popupMatchSelectWidth={false}
+                onChange={handleOnMetricChange}
+                style={{ width: 'max-content' }}
+              />
+            )}
+
+            <Divider orientation="vertical" style={{ margin: 0 }} />
 
             <BaseSelect
               allowClear
+              size="middle"
               variant="borderless"
               prefix={
                 <ControlLabel>
                   {intl.formatMessage({ id: 'usage.filter.groupBy' })}
                 </ControlLabel>
               }
+              placeholder={intl.formatMessage({ id: 'common.options.none' })}
               options={groupByOptionsFiltered}
-              value={groupBy}
+              value={groupBy ?? undefined}
               popupMatchSelectWidth={false}
               onChange={handleOnGroupByChange}
               style={{ width: 'max-content' }}
@@ -391,6 +484,7 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
           }}
           legendData={legendData}
           labelFormatter={labelFormatter}
+          tooltipValueFormatter={tooltipValueFormatter}
           legendIsolate={metric === CACHED_METRIC}
           hideZeroValuesInTooltip
           scrollableTooltip={!showGroupPreview}

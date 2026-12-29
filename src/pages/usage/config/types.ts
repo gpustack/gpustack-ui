@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react';
+
 export interface UsageFilterItem {
   identity: {
     value: {
@@ -29,12 +31,26 @@ export interface UsageFilterItem {
   deleted: boolean;
 }
 
+export interface UsageOption {
+  key: string;
+  label: string;
+  domain?: 'tokens' | 'media' | string;
+}
+
 export interface TimeSeriesSummary {
   input_tokens: number;
   output_tokens: number;
   total_tokens: number;
   api_requests: number;
   models_called: number;
+  image_count?: number;
+  image_pixels?: number;
+  video_count?: number;
+  video_seconds?: number;
+  video_unknown_duration_requests?: number;
+  audio_characters?: number;
+  audio_seconds?: number;
+  audio_unknown_duration_requests?: number;
 }
 
 export interface TimeLineItem {
@@ -66,6 +82,14 @@ export type BreakdownItem = {
   avg_tokens_per_request: number;
   models_called: number;
   api_keys_used: number;
+  image_count?: number;
+  image_pixels?: number;
+  video_count?: number;
+  video_seconds?: number;
+  video_unknown_duration_requests?: number;
+  audio_characters?: number;
+  audio_seconds?: number;
+  audio_unknown_duration_requests?: number;
   last_active: string;
   provider_type: string;
   provider_name: string;
@@ -77,6 +101,11 @@ export type BreakdownItem = {
   date: {
     value: string;
     label: string;
+  };
+  operation?: {
+    value: string | null;
+    label: string;
+    deleted?: boolean;
   };
 };
 
@@ -94,6 +123,9 @@ export interface UsageBreakdownResponse {
 }
 
 export interface UsageMeta {
+  metrics?: UsageOption[];
+  operations?: UsageOption[];
+  group_bys?: UsageOption[];
   filters: {
     users: UsageFilterItem[];
     api_keys: UsageFilterItem[];
@@ -117,7 +149,27 @@ export type BreakdownFilters = {
   api_keys?: FilterOptionType[];
   organizations?: FilterOptionType[];
   user_groups?: FilterOptionType[];
+  operations?: string[];
+  exclude_operations?: string[];
 };
+
+// A breakdown sub-tab contributed by a plugin (e.g. the enterprise
+// Organization tab). ``isVisible`` is a PLAIN function (not a hook) called
+// during render to gate the tab on the current context — the plugin reads any
+// runtime state it needs non-reactively (e.g. the selected-org from storage),
+// so the host never calls a hook in a loop (Rules of Hooks).
+export interface BreakdownExtraTab {
+  key: string;
+  labelId: string;
+  isVisible?: (ctx: { scope: string }) => boolean;
+  Component: ComponentType<{
+    filters: BreakdownFilters;
+    dateRange: { start_date: string; end_date: string };
+    scope: string;
+    pageResetKey?: number;
+    refreshKey?: number;
+  }>;
+}
 
 // One logical table in an export. A sheet is an INDEPENDENT breakdown query,
 // not another dimension on a shared one — which is why the number of tables
@@ -220,6 +272,7 @@ export type UsageDetailsOperation =
   | 'embedding'
   | 'rerank'
   | 'image_generation'
+  | 'video_generation'
   | 'audio_speech'
   | 'audio_transcription';
 
@@ -260,10 +313,15 @@ export interface UsageDetailsItem {
   input_cached_tokens: number;
   output_tokens: number;
   total_tokens: number;
-  // Image generation carries no tokens: it is metered in the images it
-  // produced and the pixels they cover. Zero on every other request.
+  // Media requests carry no tokens: they are metered in native physical units.
   image_count: number;
   image_pixels: number;
+  video_count?: number;
+  video_seconds?: number | null;
+  video_width?: number | null;
+  video_height?: number | null;
+  audio_characters?: number;
+  audio_seconds?: number | null;
   // Streaming only; null on the non-streaming path.
   ttft_ms: number | null;
   // Read from the archive table — past the hot-table retention window.
@@ -280,6 +338,12 @@ export interface UsageDetailsSummary {
   total_tokens: number;
   image_count: number;
   image_pixels: number;
+  video_count?: number;
+  video_seconds?: number;
+  video_unknown_duration_requests?: number;
+  audio_characters?: number;
+  audio_seconds?: number;
+  audio_unknown_duration_requests?: number;
 }
 
 export interface UsageDetailsResponse {
@@ -334,7 +398,7 @@ export type UsageDetailsFilters = {
   api_key_id?: number;
   user_id?: number;
   request_id?: string;
-  operation?: UsageDetailsOperation;
+  operation?: UsageDetailsOperation | UsageDetailsOperation[] | string[];
   request_path?: string;
   // Exact, folded to upper case server-side.
   request_method?: string;
@@ -394,6 +458,12 @@ export interface UsageRequestItem {
   total_tokens: number;
   image_count: number;
   image_pixels: number;
+  video_count?: number;
+  video_seconds?: number | null;
+  video_width?: number | null;
+  video_height?: number | null;
+  audio_characters?: number;
+  audio_seconds?: number | null;
   ttft_ms: number | null;
 }
 
@@ -430,7 +500,7 @@ export type UsageRequestsFilters = {
   api_key_id?: number;
   model_name?: string;
   request_id?: string;
-  operation?: UsageDetailsOperation;
+  operation?: UsageDetailsOperation | UsageDetailsOperation[] | string[];
   request_path?: string;
   request_method?: string;
   status?: UsageDetailsStatus;

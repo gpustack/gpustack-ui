@@ -744,10 +744,17 @@ export async function queryUsageSummary(
     creator_ids?: number[];
     organization_ids?: number[];
     user_group_ids?: number[];
+    exclude_operations?: string[];
   },
   options?: { token?: any }
 ): Promise<UsageSummaryResponse> {
-  const { creator_ids, organization_ids, user_group_ids, ...rest } = params;
+  const {
+    creator_ids,
+    organization_ids,
+    user_group_ids,
+    exclude_operations,
+    ...rest
+  } = params;
   const res = await request<{
     total_tokens: number;
     input_tokens: number;
@@ -768,6 +775,9 @@ export async function queryUsageSummary(
         : {}),
       ...(user_group_ids?.length
         ? { user_group_ids: user_group_ids.join(',') }
+        : {}),
+      ...(exclude_operations?.length
+        ? { exclude_operations: exclude_operations.join(',') }
         : {})
     },
     method: 'GET',

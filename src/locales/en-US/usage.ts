@@ -122,6 +122,12 @@ export default {
   // --- Summary tab ---
   'usage.summary.compute': 'Compute',
   'usage.summary.tokensOverTime': 'Tokens over time',
+  'usage.summary.mediaRequestsOverTime': 'Media requests over time',
+  'usage.summary.requests': 'Requests',
+  'usage.summary.images': 'Images',
+  'usage.summary.videos': 'Videos',
+  'usage.summary.ttsChars': 'TTS Chars',
+  'usage.summary.stt': 'STT',
   'usage.summary.usageOverTime': 'Usage over time',
   'usage.summary.gbDaysOverTime': 'GB-Days over time',
 
@@ -145,5 +151,34 @@ export default {
   'usage.events.type.stopped': 'Stopped',
   'usage.events.type.updated': 'Updated',
   'usage.events.type.attached': 'Attached',
-  'usage.events.type.detached': 'Detached'
+  'usage.events.type.detached': 'Detached',
+
+  // --- Media usage ---
+  'usage.tabs.media': 'Media',
+  'usage.media.filter.all': 'All',
+  'usage.media.filter.image': 'Image',
+  'usage.media.filter.video': 'Video',
+  'usage.media.filter.textToSpeech': 'TTS',
+  'usage.media.filter.speechToText': 'STT',
+  'usage.media.col.type': 'Type',
+  'usage.media.chart.requestDistribution': 'Request Distribution',
+  'usage.media.durationUnknown': 'Duration unknown',
+  'usage.media.tip.unknownDurationRequests':
+    '{count} additional requests without measured duration',
+  'usage.requests.asyncVideoNote':
+    'Asynchronous video generation tasks appear once completed or terminated.',
+  'usage.media.unit.images': '{count} images',
+  'usage.media.unit.videos': '{count} videos',
+  'usage.media.unit.characters': '{count} chars',
+  'usage.media.metric.imageCount': 'Images Generated',
+  'usage.media.metric.imagePixels': 'Total Pixels',
+  'usage.media.metric.videoCount': 'Videos Generated',
+  'usage.media.metric.videoSeconds': 'Video Duration',
+  'usage.media.metric.audioCharacters': 'TTS Characters',
+  'usage.media.metric.audioSeconds': 'STT Duration',
+  'usage.media.tip.imagePixels': 'Total pixels across generated images (MP).',
+  'usage.media.tip.videoSeconds': 'Total duration across generated videos.',
+  'usage.media.tip.audioCharacters':
+    'Total input characters synthesized via TTS.',
+  'usage.media.tip.audioSeconds': 'Total audio duration transcribed via STT.'
 };

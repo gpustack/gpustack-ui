@@ -4,6 +4,7 @@ import { Alert, Flex, Table } from 'antd';
 import dayjs from 'dayjs';
 import React, { useEffect } from 'react';
 import { XLSX_MAX_ROWS_PER_SHEET } from '../config';
+import type { BreakdownFilters } from '../config/types';
 import { useExportPreviewColumns } from '../hooks/use-export-preview-columns';
 import { useExportPreviewLayout } from '../hooks/use-export-preview-layout';
 import { useUsageFilters } from '../hooks/use-usage-filters';
@@ -42,6 +43,7 @@ const ExportData: React.FC<{
     users: string[];
     api_keys: string[];
   };
+  baseFilters?: Pick<BreakdownFilters, 'operations' | 'exclude_operations'>;
 
   handlePickerChange: (picker: DateType) => void;
 }> = (props) => {
@@ -52,7 +54,8 @@ const ExportData: React.FC<{
     metaData,
     granularity,
     handlePickerChange,
-    initialState
+    initialState,
+    baseFilters
   } = props || {};
   const intl = useIntl();
 
@@ -118,6 +121,7 @@ const ExportData: React.FC<{
       granularity: props.granularity || 'day'
     },
     initialState: initialState,
+    baseFilters,
     summaryColumns: [],
     autoFetchOnFilterChange: true,
     onFetchData: ({

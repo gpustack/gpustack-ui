@@ -13,6 +13,7 @@ export type AuditQueryParams = {
   userId?: number;
   status?: UsageDetailsStatus;
   statusCode?: number;
+  operations?: string[];
   requestPath?: string;
   requestMethod?: string;
   tagKey?: string;

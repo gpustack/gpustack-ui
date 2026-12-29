@@ -25,9 +25,11 @@ import type {
   UsageDetailsFilters
 } from '@/pages/usage/config/types';
 import useExportUsage from '@/pages/usage/services/use-export-usage';
-import { Table as SealTable } from '@gpustack/core-ui';
+import { getMediaOperationLabel } from '@/pages/usage/utils/media-usage';
+import { Table as SealTable, ThemeTag } from '@gpustack/core-ui';
 import { useAccess, useIntl, useSearchParams } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
+import { Button, Flex } from 'antd';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -70,6 +72,7 @@ const toFilters = (
   user_id: params.apiKeyId != null ? undefined : params.userId,
   status: params.status,
   status_code: params.statusCode,
+  operation: params.operations?.length ? params.operations : undefined,
   // A glob (``*`` / ``?``) or an exact path; a cleared box is no filter.
   request_path: params.requestPath?.trim() || undefined,
   // One method, upper-case as the gateway stores it.
@@ -114,7 +117,10 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const fromQuery = (
   search: URLSearchParams,
   canManageUsers: boolean
-): Pick<AuditQueryParams, 'dateRange' | 'routeId' | 'apiKeyId' | 'userId'> => {
+): Pick<
+  AuditQueryParams,
+  'dateRange' | 'routeId' | 'apiKeyId' | 'userId' | 'operations'
+> => {
   const queryDate = (key: string): dayjs.Dayjs | null => {
     const value = search.get(key);
     if (!value || !DATE_PATTERN.test(value)) return null;
@@ -130,12 +136,17 @@ const fromQuery = (
   const start = queryDate('start_date');
   const end = queryDate('end_date');
   const apiKeyId = queryId('api_key_id');
+  const operations = search
+    .getAll('operation')
+    .map((op) => op.trim())
+    .filter(Boolean);
   return {
     dateRange:
       start && end && !start.isAfter(end) ? [start, end] : defaultDateRange(),
     routeId: queryId('route_id'),
     apiKeyId,
-    userId: canManageUsers && apiKeyId == null ? queryId('user_id') : undefined
+    userId: canManageUsers && apiKeyId == null ? queryId('user_id') : undefined,
+    operations: operations.length > 0 ? operations : undefined
   };
 };
 
@@ -349,6 +360,52 @@ const Audit: React.FC = () => {
           onExport={handleExport}
           exporting={estimating || exporting}
         />
+        {/* Surface seeded operation filters (e.g. deep-linked from Usage > Media
+          View audit) as removable chips so no filter is ever applied invisibly. */}
+        {queryParams.operations && queryParams.operations.length > 0 && (
+          <Flex
+            align="center"
+            wrap
+            gap={8}
+            className="m-t-12"
+            aria-label={intl.formatMessage({ id: 'usage.media.col.type' })}
+          >
+            <span className="text-secondary" style={{ fontSize: 13 }}>
+              {intl.formatMessage({ id: 'usage.media.col.type' })}:
+            </span>
+            {queryParams.operations.map((op) => (
+              <ThemeTag
+                key={op}
+                variant="outlined"
+                opacity={1}
+                closable
+                style={{ margin: 0 }}
+                onClose={(e) => {
+                  e.preventDefault();
+                  const remaining = (queryRef.current.operations || []).filter(
+                    (item) => item !== op
+                  );
+                  fetchDetails({
+                    operations: remaining.length > 0 ? remaining : undefined,
+                    page: 1
+                  });
+                }}
+              >
+                {getMediaOperationLabel(op)}
+              </ThemeTag>
+            ))}
+            {queryParams.operations.length > 1 && (
+              <Button
+                type="link"
+                size="small"
+                style={{ paddingInline: 4 }}
+                onClick={() => fetchDetails({ operations: undefined, page: 1 })}
+              >
+                {intl.formatMessage({ id: 'common.button.clear' })}
+              </Button>
+            )}
+          </Flex>
+        )}
         {/* Align with the standard 16px FilterBar-to-table gap used across
           other list pages (e.g. Routes and Providers). */}
         <div style={{ marginTop: 16 }}>

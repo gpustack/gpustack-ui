@@ -1,4 +1,5 @@
 import { request } from '@umijs/max';
+import qs from 'query-string';
 import type {
   UsageDetailsFilters,
   UsageDetailsListParams,
@@ -17,6 +18,7 @@ export async function queryUsageDetails(
 ): Promise<UsageDetailsResponse> {
   return request<UsageDetailsResponse>(USAGE_DETAILS, {
     params,
+    paramsSerializer: (query) => qs.stringify(query),
     method: 'GET',
     cancelToken: options?.token
   });

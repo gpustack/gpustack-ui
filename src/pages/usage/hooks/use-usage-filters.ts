@@ -4,7 +4,11 @@ import dayjs from 'dayjs';
 import _ from 'lodash';
 import { useEffect, useRef, useState } from 'react';
 import { GroupOption } from '../config';
-import { BreakdownItem, UsageFilterItem } from '../config/types';
+import {
+  BreakdownFilters,
+  BreakdownItem,
+  UsageFilterItem
+} from '../config/types';
 import useQueryTimeSeriesData from '../services/use-query-timeseries-data';
 import { withDeletedMark } from '../utils/deleted-label';
 
@@ -31,8 +35,6 @@ type RouteOptionType = UsageFilterItem & {
   value: string;
 };
 type ValueType = string | number | null;
-
-type FilterOptionType = Omit<UsageFilterItem, 'label' | 'deleted'>;
 type GroupOptionType = GroupOption<UsageFilterItem>;
 
 interface UseUsageFiltersParams {
@@ -62,16 +64,11 @@ interface UseUsageFiltersParams {
     dataIndex: string;
     key: string;
   }[];
+  baseFilters?: Pick<BreakdownFilters, 'operations' | 'exclude_operations'>;
   autoFetchOnFilterChange?: boolean;
   onFetchData?: (params: {
     chartFilters: UseUsageFiltersParams['chartFilters'];
-    filters: {
-      routes?: FilterOptionType[];
-      users?: FilterOptionType[];
-      api_keys?: FilterOptionType[];
-      organizations?: FilterOptionType[];
-      user_groups?: FilterOptionType[];
-    };
+    filters: BreakdownFilters;
     commonFilters: {
       scope: string;
       routes: string[];
@@ -90,6 +87,7 @@ export const useUsageFilters = ({
   metaData,
   chartFilters,
   summaryColumns,
+  baseFilters,
   initialState,
   autoFetchOnFilterChange = true,
   onFetchData
@@ -169,14 +167,16 @@ export const useUsageFilters = ({
     start_date
   ]);
 
-  const buildFilters = (selected: typeof commonFilters) => {
-    const filters: {
-      routes?: FilterOptionType[];
-      users?: FilterOptionType[];
-      api_keys?: FilterOptionType[];
-      organizations?: FilterOptionType[];
-      user_groups?: FilterOptionType[];
-    } = {};
+  const buildFilters = (
+    selected: typeof commonFilters,
+    overrideBaseFilters = baseFilters
+  ) => {
+    const filters: BreakdownFilters = {};
+    if (overrideBaseFilters?.operations?.length) {
+      filters.operations = overrideBaseFilters.operations;
+    } else if (overrideBaseFilters?.exclude_operations?.length) {
+      filters.exclude_operations = overrideBaseFilters.exclude_operations;
+    }
 
     if (selected.routes.length > 0) {
       const routesSet = new Set(selected.routes);
@@ -241,9 +241,13 @@ export const useUsageFilters = ({
 
   const fetchData = (
     currentSelectedFilters = commonFilters,
-    currentChartFilters = chartFilters
+    currentChartFilters = chartFilters,
+    overrideBaseFilters = baseFilters
   ) => {
-    const nextFilters = buildFilters(currentSelectedFilters);
+    const nextFilters = buildFilters(
+      currentSelectedFilters,
+      overrideBaseFilters
+    );
 
     if (onFetchData) {
       onFetchData({
@@ -287,7 +291,6 @@ export const useUsageFilters = ({
   };
 
   const handleDateChange = (_: any, dateStrings: [string, string]) => {
-    console.log('Selected Time: ', dateStrings);
     const [start_date, end_date] = dateStrings;
     const next = { ...commonFilters, start_date, end_date };
     setCommonFilters(next);

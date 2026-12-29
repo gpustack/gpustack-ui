@@ -12,7 +12,6 @@
 import useCoolColors from '@/hooks/use-cool-colors';
 import { getGPUStackPlugin } from '@/plugins';
 import { formatLargeNumber } from '@/utils';
-import { SimpleCard } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
 import { Tabs } from 'antd';
 import dayjs from 'dayjs';
@@ -27,6 +26,7 @@ import MetricChartCard from '../components/metric-chart-card';
 import MetricLabel from '../components/metric-label';
 import ResourceExportData from '../components/resource-export-data';
 import ResourceFilterBar from '../components/resource-filter-bar';
+import UsageKpiCards from '../components/usage-kpi-cards';
 import useResourceMeta from '../hooks/use-resource-meta';
 import useExportUsage from '../services/use-export-usage';
 import {
@@ -113,11 +113,9 @@ const GpuInstancesTab: React.FC = () => {
     }
     return tabs;
   }, [intl, access.canSeeOrgAdmin]);
-  // ``useCoolColors`` returns a memoized factory; resolve a fixed 5-slot
-  // palette for the KPI cards, and keep the factory for the grouped trend
+  // ``useCoolColors`` returns a memoized factory for the grouped trend
   // (sized to the group count).
   const colorFactory = useCoolColors();
-  const coolColors = colorFactory(5);
 
   // No All/My dropdown (matches the Tokens tab): managers see the org-wide
   // view and narrow it with the user filter, others only their own rows.
@@ -245,51 +243,51 @@ const GpuInstancesTab: React.FC = () => {
         // that counts CPU instances, which a fleet is mostly made of. With GPU
         // Hours as the headline a CPU-only deployment read ~0 against a table
         // whose own column summed to hundreds.
-        label: hours(summary?.unit_hours),
-        value: (
+        key: 'unit_hours',
+        value: hours(summary?.unit_hours),
+        title: (
           <MetricLabel
             text={intl.formatMessage({ id: 'usage.metric.usage' })}
             tooltip={intl.formatMessage({ id: 'usage.metric.usage.tip' })}
           />
-        ),
-        color: coolColors[0]
+        )
       },
       {
-        label: formatLargeNumber(
+        key: 'gpu_hours',
+        value: formatLargeNumber(
           Math.round((summary?.gpu_hours ?? 0) * 10) / 10
         ) as string,
-        value: (
+        title: (
           <MetricLabel
             text={intl.formatMessage({ id: 'usage.metric.gpuHours' })}
             tooltip={intl.formatMessage({ id: 'usage.metric.gpuHours.tip' })}
           />
-        ),
-        color: coolColors[1]
+        )
       },
       {
-        label: hours(summary?.instance_hours),
-        value: (
+        key: 'instance_hours',
+        value: hours(summary?.instance_hours),
+        title: (
           <MetricLabel
             text={intl.formatMessage({ id: 'usage.metric.runningTime' })}
             tooltip={intl.formatMessage({
               id: 'usage.metric.runningTime.tip'
             })}
           />
-        ),
-        color: coolColors[2]
+        )
       },
       {
-        label: (summary?.active_instances ?? 0).toString(),
-        value: intl.formatMessage({ id: 'usage.metric.activeInstances' }),
-        color: coolColors[3]
+        key: 'active_instances',
+        value: (summary?.active_instances ?? 0).toString(),
+        title: intl.formatMessage({ id: 'usage.metric.activeInstances' })
       },
       {
-        label: (summary?.active_users ?? 0).toString(),
-        value: intl.formatMessage({ id: 'usage.metric.activeUsers' }),
-        color: coolColors[4]
+        key: 'active_users',
+        value: (summary?.active_users ?? 0).toString(),
+        title: intl.formatMessage({ id: 'usage.metric.activeUsers' })
       }
     ],
-    [summary, coolColors, intl]
+    [summary, intl]
   );
 
   // x-axis = the contiguous date range plus any buckets present in the data.
@@ -441,18 +439,8 @@ const GpuInstancesTab: React.FC = () => {
       />
 
       {/* KPI cards */}
-      <div style={{ height: 24 }} />
-      <div style={{ marginBottom: 24 }}>
-        <SimpleCard
-          dataList={summaryCards}
-          height={80}
-          styles={{
-            item: {
-              backgroundColor: 'var(--ant-color-fill-quaternary)',
-              borderRadius: 6
-            }
-          }}
-        />
+      <div style={{ marginBlock: 16 }}>
+        <UsageKpiCards dataList={summaryCards} />
       </div>
 
       {/* Daily trend chart */}

@@ -30,6 +30,7 @@ type DateType = 'date' | 'week' | 'month' | 'quarter' | 'year';
 
 interface FilterBarProps {
   pageType?: 'page' | 'modal';
+  prefix?: React.ReactNode;
   scope: string;
   startDate: string;
   endDate: string;
@@ -75,6 +76,7 @@ interface FilterBarProps {
 const FilterBar: React.FC<FilterBarProps> = (props) => {
   const {
     pageType = 'page',
+    prefix,
     startDate,
     endDate,
     selectedRoutes,
@@ -267,6 +269,7 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
     <ToolbarConfigProvider>
       <div className={FilterBarCss.wrapper}>
         <div className={FilterBarCss.filters}>
+          {prefix}
           <DatePicker.RangePicker
             maxDate={dayjs()}
             value={rangePickerValue}
@@ -383,18 +386,23 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
               optionLabelRender: singleOptionRender
             }}
           />
-          <Button
-            type="text"
-            style={{ color: 'var(--ant-color-text-tertiary)' }}
-            onClick={handleSearch}
-            icon={<SyncOutlined></SyncOutlined>}
-          ></Button>
         </div>
-        {pageType === 'page' && (
-          <Dropdown menu={{ items: exportMenuItems }}>
-            <Button icon={<DownloadOutlined />} loading={exportingTable} />
-          </Dropdown>
-        )}
+        <div className={FilterBarCss.optionsWrapper}>
+          <Button
+            onClick={handleSearch}
+            icon={<SyncOutlined />}
+            aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
+          />
+          {pageType === 'page' && (
+            <Dropdown menu={{ items: exportMenuItems }}>
+              <Button
+                icon={<DownloadOutlined />}
+                loading={exportingTable}
+                aria-label={intl.formatMessage({ id: 'common.button.export' })}
+              />
+            </Dropdown>
+          )}
+        </div>
       </div>
     </ToolbarConfigProvider>
   );

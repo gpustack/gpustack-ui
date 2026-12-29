@@ -3,7 +3,7 @@ import { useModel } from '@umijs/max';
 import { useState } from 'react';
 import { queryUsageMetaData } from '../apis';
 import { GroupOption, groupToOptions } from '../config';
-import { UsageFilterItem, UsageMeta } from '../config/types';
+import { UsageFilterItem, UsageMeta, UsageOption } from '../config/types';
 
 type UserOptionType = UsageFilterItem & {
   value: string;
@@ -12,6 +12,11 @@ type UserOptionType = UsageFilterItem & {
 type RouteOptionType = UsageFilterItem & {
   value: string;
 };
+
+export interface UsageMetaQueryParams {
+  operations?: string[];
+  exclude_operations?: string[];
+}
 
 // Organizations and groups are grouped by entity id rather than snapshots.
 const optionValue = (
@@ -70,12 +75,18 @@ export default function useQueryUsageMetaData() {
     routes: RouteOptionType[];
     organizations: RouteOptionType[];
     user_groups: RouteOptionType[];
+    metrics: UsageOption[];
+    operations: UsageOption[];
+    group_bys: UsageOption[];
   }>({
     users: [],
     api_keys: [],
     routes: [],
     organizations: [],
-    user_groups: []
+    user_groups: [],
+    metrics: [],
+    operations: [],
+    group_bys: []
   });
 
   // Current account first, deleted entries last, everything else keeps its
@@ -91,8 +102,8 @@ export default function useQueryUsageMetaData() {
     return [...users].sort((a, b) => rank(a) - rank(b));
   };
 
-  const queryMetaData = async () => {
-    const res = await fetchData({});
+  const queryMetaData = async (params: UsageMetaQueryParams = {}) => {
+    const res = await fetchData(params);
     const sortedUsers = sortUsers(res?.filters?.users || []);
     const data = {
       users: usageOptions(sortedUsers, 'user').map((item) => ({
@@ -136,7 +147,10 @@ export default function useQueryUsageMetaData() {
         (res?.filters?.user_groups || []).map((item, index) => ({
           ...item,
           value: optionValue(item.identity.current?.group_id, index)
-        })) || []
+        })) || [],
+      metrics: res?.metrics || [],
+      operations: res?.operations || [],
+      group_bys: res?.group_bys || []
     };
     setResult(data);
   };

@@ -122,6 +122,12 @@ export default {
   // --- Summary tab ---
   'usage.summary.compute': 'コンピュート',
   'usage.summary.tokensOverTime': 'Token数の推移',
+  'usage.summary.mediaRequestsOverTime': 'メディアリクエスト数の推移',
+  'usage.summary.requests': 'リクエスト',
+  'usage.summary.images': '画像',
+  'usage.summary.videos': '動画',
+  'usage.summary.ttsChars': 'TTS 文字',
+  'usage.summary.stt': 'STT',
   'usage.summary.usageOverTime': '使用量の推移',
   'usage.summary.gbDaysOverTime': 'GB·日の推移',
 
@@ -145,5 +151,33 @@ export default {
   'usage.events.type.stopped': '停止',
   'usage.events.type.updated': '更新済み',
   'usage.events.type.attached': 'アタッチ済み',
-  'usage.events.type.detached': 'デタッチ済み'
+  'usage.events.type.detached': 'デタッチ済み',
+
+  // --- Media usage ---
+  'usage.tabs.media': 'メディア',
+  'usage.media.filter.all': 'すべて',
+  'usage.media.filter.image': '画像',
+  'usage.media.filter.video': '動画',
+  'usage.media.filter.textToSpeech': 'TTS',
+  'usage.media.filter.speechToText': 'STT',
+  'usage.media.col.type': 'タイプ',
+  'usage.media.chart.requestDistribution': 'リクエスト分布',
+  'usage.media.durationUnknown': '長さ不明',
+  'usage.media.tip.unknownDurationRequests':
+    '長さ未計測のリクエストが他に {count} 件',
+  'usage.requests.asyncVideoNote':
+    '非同期動画生成タスクは完了または終了後に表示されます。',
+  'usage.media.unit.images': '{count} 枚',
+  'usage.media.unit.videos': '{count} 本',
+  'usage.media.unit.characters': '{count} 文字',
+  'usage.media.metric.imageCount': '生成画像数',
+  'usage.media.metric.imagePixels': '総ピクセル数',
+  'usage.media.metric.videoCount': '生成動画数',
+  'usage.media.metric.videoSeconds': '動画時間',
+  'usage.media.metric.audioCharacters': 'TTS 文字数',
+  'usage.media.metric.audioSeconds': 'STT 時間',
+  'usage.media.tip.imagePixels': '生成された画像の総ピクセル数（MP）。',
+  'usage.media.tip.videoSeconds': '生成された動画の合計時間。',
+  'usage.media.tip.audioCharacters': 'TTS で合成された入力文字数の合計。',
+  'usage.media.tip.audioSeconds': 'STT で文字起こしされた音声の合計時間。'
 };

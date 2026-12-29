@@ -28,8 +28,13 @@ export default {
   'gateway.audit.col.tokens.shares':
     '输入（未命中缓存）{input} · 缓存命中 {cached} · 输出 {output}',
   'gateway.audit.col.tokens.tip':
-    '输入（括号内为缓存命中）/ 输出 Token，色条为三者占比。图片请求显示生成的图片数和像素数。',
+    '输入（括号内为缓存命中）/ 输出 Token，色条为三者占比。多媒体请求显示原生计量（图像张数/像素、视频条数/时长、TTS 字符数或 STT 时长）。',
   'gateway.audit.col.images.tip': '{images} 张图片 / {pixels} 像素',
+  'gateway.audit.col.videos.tip': '{videos} 段视频 / {seconds} 秒',
+  'gateway.audit.col.videosWithSize.tip':
+    '{videos} 段视频 / {seconds} 秒 · {width}×{height}',
+  'gateway.audit.col.audioSpeech.tip': 'TTS：{characters} 字符',
+  'gateway.audit.col.audioTranscription.tip': 'STT：{seconds} 秒',
   'gateway.audit.col.duration': '耗时',
   'gateway.audit.col.duration.tip':
     '请求耗时 / {ttft}（首响应耗时）；第二行为 {tps}（解码速度，首 token 之后的每秒 token 数）。流式相关数值仅流式请求有。',

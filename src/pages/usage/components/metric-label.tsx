@@ -17,6 +17,7 @@ const MetricLabel: React.FC<{
       <QuestionCircleOutlined
         className="m-l-5"
         style={{ cursor: 'help', opacity: 0.6 }}
+        onClick={(e) => e.stopPropagation()}
       />
     </Tooltip>
   </span>

@@ -543,7 +543,16 @@ const RequestsTab: React.FC = () => {
       />
       {/* The gap the other Usage tabs leave between their filter bar and
           their content. */}
-      <div style={{ marginTop: 24 }}>
+      <div style={{ marginTop: 16 }}>
+        <div
+          className="text-secondary"
+          style={{
+            fontSize: 12,
+            marginBottom: 8
+          }}
+        >
+          {intl.formatMessage({ id: 'usage.requests.asyncVideoNote' })}
+        </div>
         <SealTable
           tableName={PaginationKey.MyRequests}
           rowKey={ROW_KEY}

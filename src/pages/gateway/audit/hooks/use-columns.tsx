@@ -22,6 +22,7 @@ import type {
   UsageDetailsEntity,
   UsageDetailsItem
 } from '@/pages/usage/config/types';
+import { formatDurationSeconds } from '@/pages/usage/utils/media-usage';
 import { ArrowRightOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import {
   AutoTooltip,
@@ -210,6 +211,12 @@ type TokenUsage = Pick<
   | 'output_tokens'
   | 'image_count'
   | 'image_pixels'
+  | 'video_count'
+  | 'video_seconds'
+  | 'video_width'
+  | 'video_height'
+  | 'audio_characters'
+  | 'audio_seconds'
 >;
 
 // Token counts with a stacked share bar, both read the same way:
@@ -221,12 +228,18 @@ type TokenUsage = Pick<
 // nothing more.
 export const TokenCell: React.FC<{ record: TokenUsage }> = ({ record }) => {
   const intl = useIntl();
-  // An image request is metered in the images it produced and the pixels
-  // they cover, so those stand in for the token counts — laid out the same
-  // way (a count, a slash, a second quantity) and without the bar: two
-  // units have no shares to split. Decided by the operation, so a failed
-  // generation that produced nothing reads ``0 / 0`` beside the rows that
-  // did, not as a token count with an empty bar.
+  const renderMediaCell = (title: string, children: React.ReactNode) => (
+    <Tooltip title={title} styles={{ root: { maxWidth: 'none' } }}>
+      <div className={CellsCss.tokenCell}>
+        <div className={CellsCss.numbers}>{children}</div>
+      </div>
+    </Tooltip>
+  );
+  // Media requests (image, video, audio TTS / STT) carry no token block and
+  // are metered in native physical units instead — shown without a share bar.
+  // Decided by operation first so a failed media generation reads ``0 / 0``
+  // (or ``0s`` / ``0 chars``) beside rows that succeeded, rather than as an
+  // empty token bar.
   if (
     record.operation === 'image_generation' ||
     record.image_count > 0 ||
@@ -239,20 +252,104 @@ export const TokenCell: React.FC<{ record: TokenUsage }> = ({ record }) => {
         pixels: formatNumberExact(record.image_pixels)
       }
     );
-    return (
-      <Tooltip title={title} styles={{ root: { maxWidth: 'none' } }}>
-        <div className={CellsCss.tokenCell}>
-          <div className={CellsCss.numbers}>
-            <span className={CellsCss.in}>
-              {formatNumber(record.image_count)}
-            </span>
-            <span className={CellsCss.separator}>/</span>
-            <span className={CellsCss.out}>
-              {formatNumber(record.image_pixels)}
-            </span>
-          </div>
-        </div>
-      </Tooltip>
+    return renderMediaCell(
+      title,
+      <>
+        <span className={CellsCss.in}>{formatNumber(record.image_count)}</span>
+        <span className={CellsCss.separator}>/</span>
+        <span className={CellsCss.out}>
+          {formatNumber(record.image_pixels)}
+        </span>
+      </>
+    );
+  }
+  const videoCount = record.video_count ?? 0;
+  const videoSeconds = record.video_seconds;
+  const hasKnownVideoDuration = videoSeconds != null && videoSeconds > 0;
+  if (
+    record.operation === 'video_generation' ||
+    videoCount > 0 ||
+    hasKnownVideoDuration
+  ) {
+    const hasDimensions =
+      record.video_width != null &&
+      record.video_height != null &&
+      record.video_width > 0 &&
+      record.video_height > 0;
+    const unknownLabel = intl.formatMessage({
+      id: 'usage.media.durationUnknown'
+    });
+    const baseUnknownTitle = `${intl.formatMessage(
+      { id: 'usage.media.unit.videos' },
+      { count: formatNumberExact(videoCount) }
+    )} / ${unknownLabel}`;
+    const buildVideoTitle = () => {
+      if (!hasKnownVideoDuration) {
+        return hasDimensions
+          ? `${baseUnknownTitle} (${record.video_width!}×${record.video_height!})`
+          : baseUnknownTitle;
+      }
+      if (hasDimensions) {
+        return intl.formatMessage(
+          { id: 'gateway.audit.col.videosWithSize.tip' },
+          {
+            videos: formatNumberExact(videoCount),
+            seconds: formatNumberExact(videoSeconds!),
+            width: record.video_width!,
+            height: record.video_height!
+          }
+        );
+      }
+      return intl.formatMessage(
+        { id: 'gateway.audit.col.videos.tip' },
+        {
+          videos: formatNumberExact(videoCount),
+          seconds: formatNumberExact(videoSeconds!)
+        }
+      );
+    };
+    const title = buildVideoTitle();
+    return renderMediaCell(
+      title,
+      <>
+        <span className={CellsCss.in}>{formatNumber(videoCount)}</span>
+        <span className={CellsCss.separator}>/</span>
+        <span className={CellsCss.out}>
+          {hasKnownVideoDuration ? formatDurationSeconds(videoSeconds!) : '-'}
+        </span>
+      </>
+    );
+  }
+  const audioCharacters = record.audio_characters ?? 0;
+  if (record.operation === 'audio_speech' || audioCharacters > 0) {
+    const title = intl.formatMessage(
+      { id: 'gateway.audit.col.audioSpeech.tip' },
+      { characters: formatNumberExact(audioCharacters) }
+    );
+    return renderMediaCell(
+      title,
+      <span className={CellsCss.in}>
+        {intl.formatMessage(
+          { id: 'usage.media.unit.characters' },
+          { count: formatNumber(audioCharacters) }
+        )}
+      </span>
+    );
+  }
+  const audioSeconds = record.audio_seconds;
+  const hasKnownAudioDuration = audioSeconds != null && audioSeconds > 0;
+  if (record.operation === 'audio_transcription' || hasKnownAudioDuration) {
+    const title = hasKnownAudioDuration
+      ? intl.formatMessage(
+          { id: 'gateway.audit.col.audioTranscription.tip' },
+          { seconds: formatNumberExact(audioSeconds!) }
+        )
+      : intl.formatMessage({ id: 'usage.media.durationUnknown' });
+    return renderMediaCell(
+      title,
+      <span className={CellsCss.in}>
+        {hasKnownAudioDuration ? formatDurationSeconds(audioSeconds!) : '-'}
+      </span>
     );
   }
   const uncached = Math.max(

@@ -1,8 +1,11 @@
 import { getGPUStackPlugin } from '@/plugins';
 import { useIntl } from '@umijs/max';
-import type { BreakdownFilters, UsageExportSheet } from '../config/types';
+import type {
+  BreakdownExtraTab,
+  BreakdownFilters,
+  UsageExportSheet
+} from '../config/types';
 import useExportUsage from '../services/use-export-usage';
-import type { BreakdownExtraTab } from '../token-tab/components/breakdown-tabs';
 
 // The bottom tables of the Tokens tab, as export sheets. Each is an
 // INDEPENDENT breakdown query over the shared filters — which is exactly what

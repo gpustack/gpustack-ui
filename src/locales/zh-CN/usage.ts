@@ -122,6 +122,12 @@ export default {
   // --- Summary tab ---
   'usage.summary.compute': '算力',
   'usage.summary.tokensOverTime': 'Token 数趋势',
+  'usage.summary.mediaRequestsOverTime': '多媒体请求趋势',
+  'usage.summary.requests': '请求',
+  'usage.summary.images': '图像',
+  'usage.summary.videos': '视频',
+  'usage.summary.ttsChars': 'TTS 字符',
+  'usage.summary.stt': 'STT',
   'usage.summary.usageOverTime': '用量趋势',
   'usage.summary.gbDaysOverTime': 'GB·天趋势',
 
@@ -145,5 +151,31 @@ export default {
   'usage.events.type.stopped': '已停止',
   'usage.events.type.updated': '已更新',
   'usage.events.type.attached': '已挂载',
-  'usage.events.type.detached': '已卸载'
+  'usage.events.type.detached': '已卸载',
+
+  // --- Media usage ---
+  'usage.tabs.media': '多媒体',
+  'usage.media.filter.all': '全部',
+  'usage.media.filter.image': '图像',
+  'usage.media.filter.video': '视频',
+  'usage.media.filter.textToSpeech': 'TTS',
+  'usage.media.filter.speechToText': 'STT',
+  'usage.media.col.type': '类型',
+  'usage.media.chart.requestDistribution': '请求数分布',
+  'usage.media.durationUnknown': '时长未知',
+  'usage.media.tip.unknownDurationRequests': '另有 {count} 个请求未测得时长',
+  'usage.requests.asyncVideoNote': '异步视频生成任务在完成或终止后显示。',
+  'usage.media.unit.images': '{count} 张图像',
+  'usage.media.unit.videos': '{count} 段视频',
+  'usage.media.unit.characters': '{count} 字符',
+  'usage.media.metric.imageCount': '生成图像数',
+  'usage.media.metric.imagePixels': '总像素',
+  'usage.media.metric.videoCount': '生成视频数',
+  'usage.media.metric.videoSeconds': '视频时长',
+  'usage.media.metric.audioCharacters': 'TTS 字符数',
+  'usage.media.metric.audioSeconds': 'STT 时长',
+  'usage.media.tip.imagePixels': '所有生成图像的总像素数（MP）。',
+  'usage.media.tip.videoSeconds': '所有生成视频的总时长。',
+  'usage.media.tip.audioCharacters': '语音合成（TTS）处理的输入总字符数。',
+  'usage.media.tip.audioSeconds': '语音转文本（STT）处理的音频总时长。'
 };

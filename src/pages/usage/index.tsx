@@ -1,39 +1,60 @@
 /**
  * Usage page — top-level tab shell.
  *
- * - Summary: cross-resource overview (KPIs + trend + by-type breakdown + donut)
- * - Tokens: existing per-request token usage page (untouched)
+ * - Summary: cross-resource overview (Tokens / Media / Compute / Storage)
+ * - Tokens: text/multimodal chat token usage (excludes media operations)
+ * - Media: Image, Video, and Audio (TTS / STT) physical-unit usage
+ * - My requests: caller's own per-request history (non-admins; admins use Gateway > Audit)
  * - GPU Instances: per-instance compute usage
  * - Storage: PV capacity usage
  * - Resource Events: lifecycle event list (created / metered / deleted / ...)
  *
- * The per-request rows behind the Tokens rollups are not a tab here: they
- * live under Gateway > Audit, and the Tokens tab links there with its date
- * range.
- *
  * Resource Events is kept as a tab (not a separate route) so the page filter
  * set stays consistent across all views.
  *
- * The Tokens tab's implementation lives in ``token-tab/``; this file only
- * hosts the tab panes. Resource tabs are gated on GPU service, and a caller
- * with none of them sees the remaining tabs without a tab bar when only one
- * is left.
+ * Tab implementations live in their respective ``*-tab/`` directories; this
+ * file only hosts the tab panes. Resource tabs are gated on GPU service, and a
+ * caller with none of them sees the remaining tabs without a tab bar when only
+ * one is left.
  */
 import { useAccess, useIntl } from '@umijs/max';
 import { Tabs, TabsProps } from 'antd';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ResourceEvents from './events-tab';
 import GpuInstancesTab from './instances-tab';
+import MediaTab from './media-tab';
 import RequestsTab from './requests-tab';
+import useQueryUsageMetaData from './services/use-query-meta-data';
 import StorageTab from './storage-tab';
 import SummaryTab from './summary-tab';
 import TokenTab from './token-tab';
+import { hasMediaSupport } from './utils/media-usage';
 
 const Usage: React.FC = () => {
   const access = useAccess();
   const intl = useIntl();
 
   const [activeKey, setActiveKey] = useState<string>('summary');
+  const {
+    detailData: usageMeta,
+    fetchData: fetchUsageMeta,
+    cancelRequest: cancelUsageMeta
+  } = useQueryUsageMetaData();
+
+  useEffect(() => {
+    fetchUsageMeta().catch(() => {
+      // Keep the tab visible on transient fetch errors; individual tabs handle errors.
+    });
+    return () => {
+      cancelUsageMeta();
+    };
+  }, []);
+
+  const showMediaTab = useMemo(() => {
+    const hasMeta =
+      usageMeta.operations.length > 0 || usageMeta.metrics.length > 0;
+    return !hasMeta || hasMediaSupport(usageMeta);
+  }, [usageMeta.metrics, usageMeta.operations]);
 
   const items: TabsProps['items'] = useMemo(() => {
     type AccessTab = NonNullable<TabsProps['items']>[number] & {
@@ -46,13 +67,22 @@ const Usage: React.FC = () => {
         key: 'summary',
         label: intl.formatMessage({ id: 'usage.tabs.summary' }),
         access: 'canSeeGpuService',
-        children: <SummaryTab />
+        children: <SummaryTab usageMeta={usageMeta} />
       },
       {
         key: 'tokens',
         label: intl.formatMessage({ id: 'usage.tabs.tokens' }),
         children: <TokenTab />
       },
+      ...(showMediaTab
+        ? [
+            {
+              key: 'media',
+              label: intl.formatMessage({ id: 'usage.tabs.media' }),
+              children: <MediaTab />
+            }
+          ]
+        : []),
       {
         key: 'requests',
         label: intl.formatMessage({ id: 'usage.tabs.requests' }),
@@ -88,7 +118,13 @@ const Usage: React.FC = () => {
       if (!item.access) return true;
       return (access as Record<string, boolean>)[item.access];
     });
-  }, [intl, access.canSeeGpuService, access.canSeeOrgAdmin]);
+  }, [
+    intl,
+    access.canSeeGpuService,
+    access.canSeeOrgAdmin,
+    showMediaTab,
+    usageMeta
+  ]);
 
   // A lone tab is rendered on its own — a single-item tab bar is chrome
   // that says nothing.

@@ -21,6 +21,7 @@ interface PieChartProps {
   width?: number | string;
   loading?: boolean;
   colorOffset?: number;
+  colors?: string[];
   total?: number;
   totalLabel?: string;
   // Unit for the centre figure, appended to it (e.g. "h"). The label under it
@@ -41,6 +42,7 @@ const PieChart: React.FC<PieChartProps> = ({
   width = '100%',
   loading = false,
   colorOffset = 0,
+  colors: customColors,
   total,
   totalLabel,
   totalUnit
@@ -71,9 +73,18 @@ const PieChart: React.FC<PieChartProps> = ({
   useEffect(() => () => resizeObserverRef.current?.disconnect(), []);
 
   const colors = useMemo(() => {
+    if (customColors && customColors.length > 0) {
+      if (customColors.length >= data.length) {
+        return customColors;
+      }
+      const fallback = generateCoolColors(data.length + colorOffset).slice(
+        colorOffset + customColors.length
+      );
+      return [...customColors, ...fallback];
+    }
     const generatedColors = generateCoolColors(data.length + colorOffset);
     return generatedColors.slice(colorOffset);
-  }, [colorOffset, data.length, generateCoolColors]);
+  }, [colorOffset, customColors, data.length, generateCoolColors]);
 
   const options = useMemo(
     () => ({

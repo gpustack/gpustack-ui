@@ -1,5 +1,5 @@
 /**
- * The link from the Tokens tab's rollups to the per-request rows behind
+ * The link from Usage tabs' rollups to the per-request rows behind
  * them (Gateway > Audit).
  *
  * Carries the tab's date range, so the audit list opens on the same period.
@@ -16,7 +16,7 @@ import { ArrowRightOutlined } from '@ant-design/icons';
 import { useAccess, useIntl, useNavigate } from '@umijs/max';
 import { Button } from 'antd';
 import React, { useMemo } from 'react';
-import type { BreakdownFilters, FilterOptionType } from '../../config/types';
+import type { BreakdownFilters, FilterOptionType } from '../config/types';
 
 export const GATEWAY_AUDIT_PATH = '/gateway/audit';
 
@@ -37,7 +37,8 @@ const onlyId = (
 export const auditQueryString = (
   filters: BreakdownFilters,
   dateRange: { start_date: string; end_date: string },
-  scope: string
+  scope: string,
+  operations?: string[]
 ): string => {
   const params = new URLSearchParams({
     start_date: dateRange.start_date,
@@ -63,6 +64,14 @@ export const auditQueryString = (
       onlyId(filters.users, (current) => current?.user_id)
     );
   }
+  const activeOps = operations?.length ? operations : filters.operations;
+  if (activeOps?.length) {
+    activeOps.forEach((op) => {
+      if (op) {
+        params.append('operation', op);
+      }
+    });
+  }
   return params.toString();
 };
 
@@ -70,9 +79,15 @@ type AuditLinkProps = {
   filters: BreakdownFilters;
   dateRange: { start_date: string; end_date: string };
   scope: string;
+  operations?: string[];
 };
 
-const AuditLink: React.FC<AuditLinkProps> = ({ filters, dateRange, scope }) => {
+const AuditLink: React.FC<AuditLinkProps> = ({
+  filters,
+  dateRange,
+  scope,
+  operations
+}) => {
   const intl = useIntl();
   const navigate = useNavigate();
   // The audit list is a management view and the server refuses everyone
@@ -80,8 +95,8 @@ const AuditLink: React.FC<AuditLinkProps> = ({ filters, dateRange, scope }) => {
   const access = useAccess();
   const canAudit = !!access.canSeeOrgAdmin;
   const search = useMemo(
-    () => auditQueryString(filters, dateRange, scope),
-    [filters, dateRange.start_date, dateRange.end_date, scope]
+    () => auditQueryString(filters, dateRange, scope, operations),
+    [filters, dateRange.start_date, dateRange.end_date, scope, operations]
   );
 
   if (!canAudit) {

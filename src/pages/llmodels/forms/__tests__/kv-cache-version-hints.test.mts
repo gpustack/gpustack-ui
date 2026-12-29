@@ -85,13 +85,16 @@ const services = [
     disabled: false
   }
 ];
+const fetchCacheServices = mock.fn(
+  async (_params: { backend?: string }) => services
+);
 mock.module(
   new URL('../../services/use-query-cache-services.ts', import.meta.url).href,
   {
     defaultExport: () => ({
       cacheServiceOptions: services,
       loading: false,
-      fetchCacheServices: async () => services
+      fetchCacheServices
     })
   }
 );
@@ -151,6 +154,13 @@ const backend: BackendOption = {
     is_deprecated: false
   }))
 };
+const communityBackend: BackendOption = {
+  ...backend,
+  value: 'vendor-sglang',
+  backend_source: 'community',
+  isBuiltIn: false,
+  backend_family: 'SGLang'
+};
 const mode: PDMode = {
   name: 'vllm-nixl',
   display_name: 'vLLM + NIXL',
@@ -192,7 +202,11 @@ const mountCacheForm = async (
       FormContext.Provider,
       {
         value: {
-          flatBackendOptions: [backend],
+          flatBackendOptions: [
+            backend,
+            communityBackend,
+            { value: 'plain-engine' }
+          ],
           onValuesChange: clearIncompatibleCaches
         } as any
       },
@@ -380,6 +394,36 @@ test('an independent Auto role does not inherit the parent version or image for 
       view.form.setFieldValue(['roles', 0, 'backend_version'], '0.24.0');
     });
     assert.equal(view.warnings().length, 1);
+  } finally {
+    await view.dispose();
+  }
+});
+
+test('a compatible role queries providers by family without adopting official runner hints', async () => {
+  const view = await mountCacheForm('0.24.0');
+  try {
+    fetchCacheServices.mock.resetCalls();
+    await act(async () => {
+      view.form.setFieldValue(['roles', 0, 'backend'], communityBackend.value);
+      view.form.setFieldValue(['roles', 0, 'backend_version'], '0.24.0');
+    });
+    assertChoicesEnabled(view.container);
+    assert.deepEqual(view.warnings(), []);
+    assert.deepEqual(fetchCacheServices.mock.calls.at(-1)?.arguments, [
+      { clusterId: 2, backend: 'SGLang' }
+    ]);
+    await act(async () =>
+      view.form.setFieldValue(['roles', 0, 'backend'], 'plain-engine')
+    );
+    assert.equal(
+      view.form.getFieldValue([
+        'roles',
+        0,
+        'extended_kv_cache',
+        'cache_service_id'
+      ]),
+      null
+    );
   } finally {
     await view.dispose();
   }

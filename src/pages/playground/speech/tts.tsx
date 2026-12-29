@@ -317,6 +317,7 @@ const GroundTTS: React.FC<MessageProps> = forwardRef((props, ref) => {
         )}
         <div className="ground-left-footer">
           <MessageInput
+            variant="card"
             actions={['check']}
             checkLabel={intl.formatMessage({
               id: 'playground.toolbar.autoplay'
@@ -325,8 +326,8 @@ const GroundTTS: React.FC<MessageProps> = forwardRef((props, ref) => {
               id: 'playground.input.text.holder'
             })}
             defaultSize={{
-              minRows: 5,
-              maxRows: 5
+              minRows: 2,
+              maxRows: 6
             }}
             title={intl.formatMessage({ id: 'playground.audio.textinput' })}
             onCheck={handleOnCheckChange}

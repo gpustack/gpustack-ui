@@ -1,4 +1,5 @@
 import { MetricChart } from '@/pages/_components/monitoring';
+import { compactMetricEmpty } from '@/pages/llmodels/detail/utils/metric-state';
 import { samplingIsStale } from '@/pages/resources/detail/utils/metrics';
 import { useIntl } from '@umijs/max';
 import { Col, Row, Spin } from 'antd';
@@ -39,9 +40,11 @@ export const useClusterCharts = () => {
 };
 
 export default function ClusterMetricGrid({
-  charts
+  charts,
+  compactEmpty = false
 }: {
   charts: ClusterChartSpec[];
+  compactEmpty?: boolean;
 }) {
   const { metrics, scope, switching, metricsTransitioning } =
     useClusterDetailContext();
@@ -73,6 +76,7 @@ export default function ClusterMetricGrid({
               measures={chart.measures}
               neutralMeasures={chart.neutralMeasures}
               suppressStaleNotice={suppressStaleNotice}
+              compactEmpty={compactEmpty && compactMetricEmpty(chart.metric)}
               note={chart.note}
               timeRange={timeRange}
             />

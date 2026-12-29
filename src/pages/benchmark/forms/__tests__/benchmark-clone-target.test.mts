@@ -762,6 +762,7 @@ for (const scenario of [
           )
       );
       expectTarget(plainModel, instances(plainModel)[0]);
+      assert.equal(form.getFieldValue('name'), 'cloned-benchmark');
       assert.equal(unavailableCloneTargetVisible(), false);
     } finally {
       await view.unmount();

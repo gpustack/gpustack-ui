@@ -87,6 +87,15 @@ export interface MetricChartProps {
   exactCursor?: boolean;
   timeSegments?: ChartTimeSegment[];
 }
+
+// Scaled units (e.g. bytes_per_second -> MiB/s) collapse ECharts' default
+// [0, 1] raw-unit range to repeated "0" labels when every sample is zero.
+const SCALED_ZERO_MAX: Record<string, number> = {
+  bytes_per_second: 1024 ** 2,
+  bytes: 1024 ** 3,
+  seconds: 1e-3
+};
+
 const MetricChart = ({
   metricKey,
   title,
@@ -233,8 +242,8 @@ const MetricChart = ({
   );
   const compact =
     !hasValues &&
-    metric &&
-    (compactEmpty || ['unsupported', 'not_applicable'].includes(metric.status));
+    (compactEmpty ||
+      (!!metric && ['unsupported', 'not_applicable'].includes(metric.status)));
   const plottedHasValues = plotted.some((item) =>
     item.points.some(([, value]) => finite(value) != null)
   );
@@ -300,7 +309,8 @@ const MetricChart = ({
       measures,
       !!config.isDark,
       colorSlots.current,
-      neutralMeasures
+      neutralMeasures,
+      metricKey
     );
   const axisInk = config.isDark
     ? config.token.colorTextSecondary || config.token.colorTextTertiary
@@ -313,6 +323,21 @@ const MetricChart = ({
     : config.token.colorBorder || '#c8cfd8';
   const bands = visibleTimeBands(timeBands, timeRange);
   const timeAxis = !!timeRange;
+  const scaledZeroMax = metric?.unit ? SCALED_ZERO_MAX[metric.unit] : undefined;
+  let maxPlottedValue = -Infinity;
+  for (const item of plotted) {
+    for (const [, value] of item.points) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        maxPlottedValue = Math.max(maxPlottedValue, value);
+      }
+    }
+  }
+  let yAxisMax: number | undefined;
+  if (metric?.unit === 'percent') {
+    yAxisMax = 100;
+  } else if (maxPlottedValue === 0 && scaledZeroMax != null) {
+    yAxisMax = scaledZeroMax;
+  }
   const options = {
     animation: false,
     aria: {
@@ -339,10 +364,12 @@ const MetricChart = ({
       confine: true,
       backgroundColor:
         config.token.colorBgElevated || config.token.colorBgContainer,
-      borderColor: config.token.colorBorderSecondary,
-      borderWidth: 1,
-      borderRadius: 4,
-      padding: 10,
+      borderColor: config.isDark ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+      borderWidth: config.isDark ? 1 : 0,
+      padding: [8, 10],
+      extraCssText: config.isDark
+        ? 'border: 1px solid var(--color-border-overlay, rgba(255, 255, 255, 0.12)); background-clip: border-box; box-shadow: var(--ant-box-shadow-secondary); border-radius: var(--ant-border-radius-lg);'
+        : 'box-shadow: var(--ant-box-shadow-secondary); border-radius: var(--ant-border-radius-lg);',
       textStyle: {
         fontSize: 12,
         color: config.token.colorTextSecondary,
@@ -459,7 +486,7 @@ const MetricChart = ({
       ...config.yAxis,
       min: 0,
       minInterval: metric?.unit === 'requests' ? 1 : undefined,
-      max: metric?.unit === 'percent' ? 100 : undefined,
+      max: yAxisMax,
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: {
@@ -505,7 +532,7 @@ const MetricChart = ({
         symbol: style.symbol,
         symbolSize: 6,
         lineStyle: {
-          width: 2,
+          width: 1.5,
           opacity: isFocusedSeries(item, focus) ? 1 : 0.18,
           color: style.color,
           type: style.pattern
@@ -518,7 +545,7 @@ const MetricChart = ({
         },
         emphasis: {
           scale: 1.3,
-          lineStyle: { width: 3 },
+          lineStyle: { width: 1.5 },
           itemStyle: { opacity: 1 }
         },
         ...((timeAxis || segmented) && plottedIndex === 0 && bands.length

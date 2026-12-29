@@ -1,5 +1,6 @@
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
+import type { RequestPriorityClassItem } from '@/hooks/use-request-priority-classes';
 import {
   AlertBlockInfo,
   Input as CInput,
@@ -30,6 +31,13 @@ type AddModalProps = {
   action: PageActionType;
   open: boolean;
   currentData?: Partial<ListItem> | null;
+  // The request priority classes and the key owner's grant, both read by
+  // the page that opens the drawer; see `APIKeyForm`.
+  priorityClasses: RequestPriorityClassItem[];
+  owner?: {
+    request_priority_policy?: string | null;
+    request_priority?: number | null;
+  } | null;
   onOk: () => void;
   onCancel: () => void;
 };
@@ -39,6 +47,8 @@ const AddModal: React.FC<AddModalProps> = ({
   action,
   open,
   currentData,
+  priorityClasses,
+  owner,
   onOk,
   onCancel
 }) => {
@@ -119,14 +129,30 @@ const AddModal: React.FC<AddModalProps> = ({
   const handleOnOk = async (formdata: FormData) => {
     await run(async () => {
       try {
-        const data = {
-          ..._.omit(formdata, ['allowed_type']),
-          allowed_model_names:
-            formdata.allowed_type === 'all' ||
-            !formdata.scope?.includes('inference')
-              ? []
-              : formdata.allowed_model_names || []
-        };
+        // The class is written only when it was changed. The server writes
+        // only the fields the client set, so an edit that leaves it alone --
+        // the selector not even on the form under a fixed policy, or a
+        // stored class the owner has since been lowered below -- sends
+        // nothing, and the stored class stands. Changed, the new one goes;
+        // cleared, ``null`` goes on purpose.
+        const classUnchanged =
+          action === PageAction.EDIT &&
+          (!('request_priority_class_id' in formdata) ||
+            (formdata.request_priority_class_id ?? null) ===
+              (currentData?.request_priority_class_id ?? null));
+        const data = _.omit(
+          {
+            ..._.omit(formdata, ['allowed_type']),
+            request_priority_class_id:
+              formdata.request_priority_class_id ?? null,
+            allowed_model_names:
+              formdata.allowed_type === 'all' ||
+              !formdata.scope?.includes('inference')
+                ? []
+                : formdata.allowed_model_names || []
+          },
+          classUnchanged ? ['request_priority_class_id'] : []
+        );
         if (action === PageAction.CREATE) {
           await createAPIKey(data);
         } else if (action === PageAction.EDIT && currentData?.id) {
@@ -198,7 +224,8 @@ const AddModal: React.FC<AddModalProps> = ({
         scope: normalizedScope,
         allowed_type: normalizedAllowedModelNames.length ? 'custom' : 'all',
         expires_in: parseExpireValue(currentData as ListItem),
-        allowed_model_names: normalizedAllowedModelNames
+        allowed_model_names: normalizedAllowedModelNames,
+        request_priority_class_id: currentData.request_priority_class_id ?? null
       });
     }
 
@@ -291,6 +318,8 @@ const AddModal: React.FC<AddModalProps> = ({
             <APIKeyForm
               action={action}
               currentData={currentData}
+              priorityClasses={priorityClasses}
+              owner={owner}
               onValuesChange={handleOnValuesChange}
             ></APIKeyForm>
           )}

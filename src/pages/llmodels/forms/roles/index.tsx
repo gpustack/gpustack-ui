@@ -13,6 +13,7 @@ import {
 import { PDMode, RoleFormItem } from '../../config/types';
 import { isGPUDeploymentRole } from '../../utils/pd-role-backends';
 import GatherLocality from '../gather-locality';
+import SchedulerValidationField from '../scheduler-validation-field';
 import KVConductorForm from './kv-conductor-form';
 import RoleForm from './role-form';
 import RouterForm from './router-form';
@@ -261,6 +262,9 @@ const Roles: React.FC<RolesProps> = ({
                   resolved={previewPlan?.roles[role.name]}
                   versionedDefaults={routerFamilies !== undefined}
                 ></RoleForm>
+              )}
+              {role.name !== RoleValueMap.KVConductor && (
+                <SchedulerValidationField roleIndex={index} />
               )}
             </div>
           )

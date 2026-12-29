@@ -48,6 +48,16 @@ export default {
   'resources.table.total': 'Toplam',
   'resources.table.used': 'Kullanılan',
   'resources.table.allocated': 'Ayrılan',
+  'resources.table.vramallocated': 'Ayrılan VRAM',
+  'resources.table.allocatable': 'Ayrılabilir',
+  'resources.table.systemReserved': 'Sistem İçin Ayrılan',
+  'resources.gpu.allocation.view':
+    'GPU {index} için VRAM dağılımını görüntüle, %{percent} ayrıldı',
+  'resources.gpu.allocation.tips':
+    'Ayrılan VRAM, zamanlayıcının model örnekleri için ayırdığı bellektir. Gerçekte kullanılan VRAM’den farklı olabilir.',
+  'resources.gpu.allocation.empty': 'Bu GPU’da VRAM kullanan model örneği yok',
+  'resources.gpu.allocation.hidden': 'Görüntüleme yetkiniz olmayan örnekler',
+  'resources.gpu.allocation.failed': 'VRAM dağılımı yüklenemedi',
   'resources.table.wokers': 'işçi düğümler',
   'resources.worker.linuxormaxos': 'Linux veya macOS',
   'resources.table.unified': 'Birleşik Bellek',
@@ -81,6 +91,10 @@ export default {
   'resources.filter.source': 'Kaynağa göre filtrele',
   'resources.filter.status': 'Duruma göre filtrele',
   'resources.modelfiles.delete.tips': 'Dosyayı diskten de sil',
+  'resources.modelfiles.delete.disabled.tips':
+    'Yerel yol veya özel yerel dizin model dosyaları için diskten silme desteklenmez.',
+  'resources.modelfiles.delete.mixed.tips':
+    'Yerel yol ve özel yerel dizin model dosyalarının yalnızca kayıtları kaldırılır; diskteki dosyaları silinmez.',
   'resources.modelfiles.copy.tips': 'Tam Yolu Kopyala',
   'resources.filter.path': 'Yola göre filtrele',
   'resources.register.worker.step1':
@@ -116,6 +130,12 @@ export default {
   'resources.modelfiles.form.exsting': 'İndirilmiş',
   'resources.modelfiles.form.added': 'Eklenmiş',
   'resources.modelfiles.form.isLora': 'LoRA mı',
+  'resources.modelfiles.deploy.workerNotFound':
+    'Bu model dosyasını barındıran düğüm bulunamadı. Sayfayı yenileyip tekrar deneyin.',
+  'resources.modelfiles.deploy.clusterNotFound':
+    'Bu model dosyasının bulunduğu küme şu anda dağıtım için kullanılamıyor. Sayfayı yenileyip tekrar deneyin.',
+  'resources.modelfiles.deploy.workerLoadFailed':
+    'Bu model dosyası için düğüm ve küme bilgileri yüklenemedi. Lütfen tekrar deneyin.',
   'resources.worker.maintenance.title': 'Sistem Bakımı',
   'resources.worker.maintenance.enable': 'Bakım Moduna Gir',
   'resources.worker.maintenance.disable': 'Bakım Modundan Çık',

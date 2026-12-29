@@ -1,4 +1,15 @@
 export default {
+  'models.recipe.contribute.action': 'Contribute Recipe',
+  'models.recipe.contribute.title': 'Contribute a recipe to GPUStack',
+  'models.recipe.contribute.export':
+    'Select the configurations you want to share and click Export YAML.',
+  'models.recipe.contribute.review':
+    'Check the file and remove credentials, private model names, local paths and internal addresses.',
+  'models.recipe.contribute.paste':
+    'Paste the full YAML into the GitHub issue form. Include your hardware and test results if available.',
+  'models.recipe.contribute.notice':
+    'The issue is public. After validation, a draft pull request opens automatically for maintainers to review.',
+  'models.recipe.contribute.create': 'Create GitHub Issue',
   'models.recipe.title': 'Recipe',
   'models.recipe.identifying': 'Identifying the recipe...',
   'models.recipe.waiting.model': 'Select a model to find its recipe',
@@ -34,6 +45,14 @@ export default {
   'models.recipe.hardware': 'Hardware',
   'models.recipe.checkpoint': 'Variant',
   'models.recipe.strategy': 'Strategy',
+  'models.recipe.parallel.single': 'Single GPU',
+  'models.recipe.parallel.multiStage': 'Multi-stage',
+  'models.recipe.parallel.tensor': 'Tensor Parallel',
+  'models.recipe.parallel.pipeline': 'Pipeline Parallel',
+  'models.recipe.parallel.data': 'Data Parallel',
+  'models.recipe.parallel.prefillContext': 'Prefill Context Parallel',
+  'models.recipe.parallel.dataAttention': 'Data Parallel Attention',
+  'models.recipe.parallel.expert': 'Expert Parallel',
   'models.recipe.advanced': 'Advanced',
   'models.recipe.advanced.tips': 'Performance tuning',
   'models.recipe.advanced.batchedTokens':
@@ -112,14 +131,19 @@ export default {
   'models.recipe.manage.card': 'Specific GPU',
   'models.recipe.manage.vendor': 'GPU vendor',
   'models.recipe.manage.gpuModel': 'GPU model',
+  'models.recipe.manage.gpuModelPlaceholder': 'Select or enter a GPU model',
   'models.recipe.manage.gpuModelTips':
     'The model in the GPU name, without the vendor. H200 also matches H200 NVL and H200-SXM, but not H20.',
   'models.recipe.manage.gpuCount': 'GPUs per worker',
   'models.recipe.manage.workerCount': 'Workers',
   'models.recipe.manage.features': 'Features on by default',
+  'models.recipe.manage.pdFailed': 'Could not load disaggregation options.',
   'models.recipe.manage.pdMode': 'Transport',
+  'models.recipe.manage.disaggregation': 'P/D and E/P/D disaggregation',
+  'models.recipe.manage.readyAll': 'Require all replicas to be ready',
+  'models.recipe.manage.recompute': 'Recompute on KV load failure',
   'models.recipe.manage.pdTips':
-    "The parameters and environment variables above run in both roles; each role's below are added to them. GPUStack sets up the KV connector, ports and router.",
+    'Engine roles use the shared settings above plus their own. Speculative decoding applies only to Prefill and Decode. Router and KV Conductor use separate settings.',
   'models.recipe.manage.new': 'Add Recipe',
   'models.recipe.manage.add': 'Add a configuration to {name}',
   'models.recipe.manage.copy': 'Clone configuration',
@@ -130,8 +154,7 @@ export default {
   'models.recipe.manage.verification': 'Verification',
   'models.recipe.manage.sourceColumn': 'Source',
   'models.recipe.manage.filter.all': 'All sources',
-  'models.recipe.manage.filter.platform': 'Built-in and upstream',
-  'models.recipe.manage.filter.custom': 'Custom',
+  'models.recipe.manage.community': 'Community',
   'models.recipe.manage.source.custom': 'Custom',
   'models.recipe.manage.source.gpustack-catalog': 'GPUStack Catalog',
   'models.recipe.manage.source.custom-catalog': 'Custom Catalog',
@@ -144,8 +167,8 @@ export default {
   'models.recipe.manage.platform': 'All organizations',
   'models.recipe.manage.visibility':
     'Visible to {scope}. Check parameters and environment variables for credentials before saving.',
-  'models.recipe.manage.ownRouterLeftOut':
-    'The router this deployment brings, its backend, image or command, is not kept: a configuration adds its parameters and environment variables to the router GPUStack runs for the PD mode.',
+  'models.recipe.manage.omittedRoleSettings':
+    'Custom images, commands, mounts, placement rules and shared cache services are omitted. Check the role settings before saving.',
   'models.recipe.manage.saveFromDeployment': 'Save as Recipe',
   'models.recipe.manage.exportTips': 'Select the configurations to export',
   'models.recipe.manage.import.tips':
@@ -159,6 +182,8 @@ export default {
   'models.recipe.manage.verified': 'Verified',
   'models.recipe.manage.verifiedOnly': 'Verified only',
   'models.recipe.manage.anyModel': 'Any model',
+  'models.recipe.manage.anyModelDeployTips':
+    'This recipe works with any model. Select a model first to deploy.',
   'models.recipe.manage.scope.model': 'Specific model',
   'models.recipe.manage.any': 'Any',
   'models.recipe.manage.recipe': 'Recipe',

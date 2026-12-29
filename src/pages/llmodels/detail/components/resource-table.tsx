@@ -11,6 +11,7 @@ import { Flex, Typography } from 'antd';
 import { useState, type CSSProperties } from 'react';
 import { useDetail } from '../config/context';
 import type { ResourceDevice } from '../config/types';
+import { metricStateMessageId } from '../utils/metric-state';
 import { displayCapacityValue, displayMetricValue } from '../utils/metrics';
 import { monitoringRoleName } from '../utils/monitoring-roles';
 import { gpuDeviceLabel, sortResourceDevices } from '../utils/resources';
@@ -32,6 +33,14 @@ const ResourceTable = ({
   const t = (key: string) =>
     intl.formatMessage({ id: `modelMonitoring.${key}` });
   const devices = sortResourceDevices(resources.data?.devices || [], order);
+  const availabilityReason = resources.data?.reason;
+  const availabilityMessageId = metricStateMessageId({
+    reason: availabilityReason
+  });
+  const showAvailabilityNotice =
+    devices.length > 0 ||
+    (availabilityMessageId !== 'modelMonitoring.state.no_data' &&
+      availabilityMessageId !== 'modelMonitoring.state.no_samples');
   const instanceLabels = (ids: number[]) =>
     ids.map((id) => {
       const instance = instances.data?.find((item) => item.id === id);
@@ -81,11 +90,13 @@ const ResourceTable = ({
       {showNotices && (
         <>
           <RequestNotice state={resources} showLoading={false} />
-          <AvailabilityNotice
-            available={resources.data?.available}
-            reason={resources.data?.reason}
-            history
-          />
+          {showAvailabilityNotice && (
+            <AvailabilityNotice
+              available={resources.data?.available}
+              reason={availabilityReason}
+              history
+            />
+          )}
         </>
       )}
       <SealTable

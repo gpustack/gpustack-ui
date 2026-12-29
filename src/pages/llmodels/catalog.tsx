@@ -24,8 +24,13 @@ import CatalogList from './components/catalog/catalog-list';
 import CatalogSourceEntry from './components/catalog/catalog-source-entry';
 import DelopyBuiltInModal from './components/deployment/deploy-builtin-modal';
 import RecipesView from './components/recipe-management/recipes-view';
+import RecipePicker from './components/recipe/recipe-picker';
 import { categoryOptions, modelSourceMap } from './config';
-import { recipeCard } from './config/recipes';
+import {
+  RecipeSelection,
+  RecipeVariantRow,
+  recipeCard
+} from './config/recipes';
 import { CatalogItem as CatalogItemType, FormData } from './config/types';
 
 const ViewMap = {
@@ -68,6 +73,10 @@ const Catalog: React.FC = () => {
   const [, setModelsSession] = useAtom(modelsSessionAtom);
   const sourceRef = React.useRef<string>('');
 
+  const [browsing, setBrowsing] = useState<{
+    open: boolean;
+    row?: RecipeVariantRow;
+  }>({ open: false });
   const deployRequest = React.useRef(0);
   useEffect(
     () => () => {
@@ -195,7 +204,7 @@ const Catalog: React.FC = () => {
   // its recipe, starting from that configuration.
   const handleDeployRecipe = async (
     recipe: { id: string; title: string },
-    variant: string
+    variant: string | RecipeSelection
   ) => {
     const ticket = ++deployRequest.current;
     try {
@@ -212,6 +221,7 @@ const Catalog: React.FC = () => {
           recipe.id
         );
       if (ticket !== deployRequest.current) return;
+      setBrowsing((state) => ({ ...state, open: false }));
       saveScrollHeight();
       setOpenDeployModal({
         show: true,
@@ -246,7 +256,13 @@ const Catalog: React.FC = () => {
     <PageBox>
       <HeaderLeft>{title}</HeaderLeft>
       {view === ViewMap.Recipes ? (
-        <RecipesView onDeploy={handleDeployRecipe} />
+        <RecipesView
+          onBrowse={(row) => {
+            deployRequest.current++;
+            setBrowsing({ open: true, row });
+          }}
+          onDeploy={handleDeployRecipe}
+        />
       ) : (
         <>
           <FilterBar
@@ -262,7 +278,7 @@ const Catalog: React.FC = () => {
             // have built it (`buttonText` / `buttonIcon` / `handleClickPrimary`)
             // have no effect and are not passed.
             right={
-              <Space size={16}>
+              <Space size={12}>
                 {showSourceEntry && (
                   <CatalogSourceEntry
                     onSaved={handleSearch}
@@ -310,6 +326,24 @@ const Catalog: React.FC = () => {
           </InfiniteScrollerProvider>
         </>
       )}
+      <RecipePicker
+        open={browsing.open}
+        recipeId={browsing.row?.recipe_id || ''}
+        browse={{
+          variant: browsing.row?.variant.name || '',
+          onDeploy: (selection) =>
+            browsing.row
+              ? handleDeployRecipe(
+                  {
+                    id: browsing.row.recipe_id,
+                    title: browsing.row.recipe_title
+                  },
+                  selection
+                )
+              : Promise.resolve()
+        }}
+        onCancel={() => setBrowsing((state) => ({ ...state, open: false }))}
+      />
       {deployModal}
     </PageBox>
   );

@@ -16,7 +16,11 @@ import {
   queryVersionInfo,
   updateCheck
 } from '@/services/profile/apis';
-import { fetchSystemConfig } from '@/services/system/query-system-config';
+import {
+  fetchSchedulerValidation,
+  fetchSystemConfig,
+  getSchedulerValidationSession
+} from '@/services/system/query-system-config';
 import { isOnline } from '@/utils';
 import {
   markInitialStateProbed,
@@ -111,6 +115,7 @@ export async function getInitialState(): Promise<{
   const fetchUserInfo = async (config?: {
     skipErrorHandler?: boolean;
   }): Promise<Global.UserInfo> => {
+    const validationSession = getSchedulerValidationSession();
     businessInitializationAllowed = false;
     try {
       const data = await queryCurrentUserState({
@@ -146,6 +151,9 @@ export async function getInitialState(): Promise<{
           console.error('onUserFetched plugin hook error:', err);
         }
         businessInitializationAllowed = await canInitializeConsole(umiRequest);
+        if (businessInitializationAllowed) {
+          void fetchSchedulerValidation(validationSession);
+        }
         if (data.is_admin && businessInitializationAllowed) {
           getUpdateCheck();
           fetchSystemConfig();

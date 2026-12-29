@@ -89,14 +89,18 @@ const IncompatiableInfo: React.FC<IncompatiableInfoProps> = (props) => {
       </CompatibleTag>
     );
   }
-  if (!data || data?.compatible) {
+  const warnings =
+    data?.compatible && !error ? data.validation_warnings : undefined;
+  if (!data || (data.compatible && !error && !warnings?.length)) {
     return null;
   }
-  const messageList = [
-    ...(compatibility_messages || []),
-    ...(scheduling_messages || []),
-    ...(error_message ? [error_message] : [])
-  ];
+  const messageList = warnings?.length
+    ? warnings
+    : [
+        ...(compatibility_messages || []),
+        ...(scheduling_messages || []),
+        ...(error_message ? [error_message] : [])
+      ];
   return (
     <TooltipOverlayScroller
       maxHeight={200}
@@ -105,9 +109,13 @@ const IncompatiableInfo: React.FC<IncompatiableInfoProps> = (props) => {
           <SMTitle $isTitle={true}>
             {error
               ? intl.formatMessage({ id: 'models.search.evaluate.error' })
-              : intl.formatMessage({ id: 'models.form.incompatible' })}
+              : intl.formatMessage({
+                  id: warnings?.length
+                    ? 'models.engineValidation.warning'
+                    : 'models.form.incompatible'
+                })}
           </SMTitle>
-          <MessageList messageList={messageList} error={error}></MessageList>
+          <MessageList messageList={messageList} error={!!error}></MessageList>
         </IncompatibleInfo>
       }
     >

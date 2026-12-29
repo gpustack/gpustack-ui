@@ -1,7 +1,7 @@
 import { displayMetricValue } from '@/pages/llmodels/detail/utils/metrics';
-import { Table as SealTable } from '@gpustack/core-ui';
+import { BaseSelect, Table as SealTable } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Flex, Select, Typography } from 'antd';
+import { Button, Flex, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { BenchmarkMonitoringData } from '../../config/monitoring-types';
 import {
@@ -321,7 +321,7 @@ export default function StageComparison({
       <MonitoringNotice data={data} hardware />
       <Flex align="center" gap={12} wrap>
         <Typography.Text>{t('baseline')}</Typography.Text>
-        <Select
+        <BaseSelect
           aria-label={t('baseline')}
           value={basis}
           options={[
@@ -332,7 +332,7 @@ export default function StageComparison({
           onChange={(value) => onBasisChange?.(value)}
         />
         {basis === 'custom' && (
-          <Select
+          <BaseSelect
             aria-label={t('custom')}
             placeholder={t('custom')}
             style={{ width: 220, maxWidth: '100%', flexShrink: 0 }}

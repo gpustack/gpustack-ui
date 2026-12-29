@@ -29,6 +29,7 @@ import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useCompareEnvs from '../hooks/use-compare-envs';
+import { supportsEnginePerformance } from '../utils/backend-engine';
 import { shouldConfirmBackendSwitch } from './backend-switch-confirm';
 import EnvsOverridePopover from './envs-override-popover';
 import { findBackendOption } from './find-backend-option';
@@ -313,22 +314,6 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     );
   };
 
-  const supportsBuiltInEngineFeatures = (
-    targetBackend?: string | null,
-    option?: any
-  ) => {
-    const resolvedOption =
-      option?.isBuiltIn !== undefined
-        ? option
-        : findBackendOption(flatBackendOptions, targetBackend || undefined);
-    return (
-      Boolean(resolvedOption?.isBuiltIn) &&
-      [backendOptionsMap.SGLang, backendOptionsMap.vllm].includes(
-        targetBackend as string
-      )
-    );
-  };
-
   const resetUnsupportedRoleEngineFeatures = (
     targetBackend?: string | null,
     option?: any
@@ -340,7 +325,11 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
     if (roleName !== RoleValueMap.Prefill && roleName !== RoleValueMap.Decode) {
       return;
     }
-    if (supportsBuiltInEngineFeatures(targetBackend, option)) {
+    const selected =
+      option?.isBuiltIn !== undefined
+        ? option
+        : findBackendOption(flatBackendOptions, targetBackend);
+    if (supportsEnginePerformance(targetBackend, selected)) {
       return;
     }
     if (form.getFieldValue(path('extended_kv_cache'))?.enabled) {

@@ -103,9 +103,12 @@ export const pdIngressStatistic = (metric: ModelMetric): 'p99' | 'avg' =>
 export const pdUsesBootstrap = (
   metrics: Record<string, ModelMetric>,
   backend = ''
-) =>
-  metrics.pd_kv_transfer?.measurement_scope === 'bootstrap_handshake' ||
-  backend.toLowerCase().includes('sglang');
+) => {
+  const scope = metrics.pd_kv_transfer?.measurement_scope;
+  if (scope === 'bootstrap_handshake') return true;
+  if (scope === 'kv_transfer_duration') return false;
+  return backend.toLowerCase() === 'sglang';
+};
 
 export const pdCompletionMetric = (metrics: Record<string, ModelMetric>) =>
   metrics.pd_kv_completion ||
@@ -117,8 +120,7 @@ export const pdPrefillPrimaryKey = (
   metrics: Record<string, ModelMetric>,
   backend = ''
 ): 'prefill' | 'input_tokens' =>
-  backend.toLowerCase().includes('sglang') ||
-  metrics.prefill?.status === 'unsupported'
+  pdUsesBootstrap(metrics, backend) || metrics.prefill?.status === 'unsupported'
     ? 'input_tokens'
     : 'prefill';
 
@@ -182,7 +184,7 @@ export const pdObservationGroups = (
       'pd_kv_transfer_failures',
       'pd_kv_bootstrap_failures',
       'pd_kv_expired',
-      ...(backend.toLowerCase().includes('sglang') ? lifecycle : [])
+      ...(pdUsesBootstrap(metrics, backend) ? lifecycle : [])
     ]
   };
 };

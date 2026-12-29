@@ -4,24 +4,16 @@ import {
   usePublishAssistantContext
 } from '@/components/assistant/page-context';
 import { CloseOutlined, QuestionCircleOutlined } from '@ant-design/icons';
-import { BaseSelect, LogsViewer, useChunkRequest } from '@gpustack/core-ui';
+import { BaseSelect, LogsViewer } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Checkbox, Flex, Tooltip } from 'antd';
+import { Alert, Button, Checkbox, Flex, Tooltip } from 'antd';
 import dayjs from 'dayjs';
-import React, {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useState
-} from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { MODELS_API } from '../apis';
 
 import { InstanceRealtimeLogStatus, InstanceStatusMap } from '../config';
-import useQueryModelInstanceRestartCount, {
-  RestartOption
-} from '../services/use-query-instance-restart-count';
+import useInstanceLogSession from '../hooks/use-instance-log-session';
+import type { RestartOption } from '../services/use-query-instance-restart-count';
 import styles from './view-logs-modal.module.less';
 
 export type ViewModalProps = {
@@ -33,29 +25,33 @@ export type ViewModalProps = {
   pausesModelWatch?: boolean;
   tail?: number;
   status?: string;
+  restartCount?: number | null;
+  workerId?: number | null;
   onCancel: () => void;
 };
 
-const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
+const ViewLogsModal: React.FC<ViewModalProps> = (props) =>
+  props.open ? (
+    <LogSession key={`${props.modelId}:${props.id}:${props.url}`} {...props} />
+  ) : null;
+
+const LogSession: React.FC<ViewModalProps> = (props) => {
   const intl = useIntl();
   const titleId = useId();
-  const { setChunkRequest } = useChunkRequest();
-  const { open, url, onCancel, tail, status } = props || {};
-  const [enableScorllLoad, setEnableScorllLoad] = useState(true);
-  const [isDownloading, setIsDownloading] = useState<boolean>(
-    status === InstanceStatusMap.Downloading
-  );
-  const [selectedContainer, setSelectedContainer] = useState<string | null>(
-    null
-  );
-  const [params, setParams] = useState<any>({
-    follow: true
-  });
-  const [showPrevious, setShowPrevious] = useState(false);
-  const logsViewerRef = React.useRef<any>(null);
-  const { countOptions, fetchData, cancelRequest } =
-    useQueryModelInstanceRestartCount();
-  const requestRef = React.useRef<any>(null);
+  const { open, url, onCancel, tail } = props;
+  const {
+    viewerRef: logsViewerRef,
+    countOptions,
+    option,
+    select: handleOnChange,
+    status,
+    notice,
+    retry,
+    viewerProps
+  } = useInstanceLogSession(props);
+  const { params } = viewerProps;
+  const showPrevious = !!option?.previous;
+  const selectedContainer = option?.parentValue;
   const contentRef = React.useRef<HTMLDivElement>(null);
   const containerOption = countOptions.find(
     (option) => option.value === selectedContainer
@@ -73,7 +69,7 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
         ),
         restart:
           params.source?.slice(0, 160) ??
-          (params.previous ? 'previous' : 'current')
+          (showPrevious ? 'previous' : 'current')
       }
     : undefined;
   usePublishAssistantContext(open ? instanceContext : undefined);
@@ -96,9 +92,8 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
   const currentWorkerCountList = containerOption?.children ?? [];
 
   const filteredCountOptions = useMemo(() => {
-    if (!showPrevious) return countOptions;
-    return countOptions?.filter((option) =>
-      option.children?.some((child) => child.previous)
+    return countOptions.filter((option) =>
+      option.children?.some((child) => child.previous === showPrevious)
     );
   }, [countOptions, showPrevious]);
 
@@ -151,18 +146,6 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open, onCancel]);
 
-  const updateHandler = (list: any) => {
-    const data = list?.find((item: any) => item.data?.id === props.id);
-    // state in InstanceRealtimeLogStatus will not enable scorll load, because it is in the trasisition state
-
-    if (data) {
-      setIsDownloading(data?.data?.state === InstanceStatusMap.Downloading);
-      setEnableScorllLoad(
-        () => !InstanceRealtimeLogStatus.includes(data?.data?.state)
-      );
-    }
-  };
-
   useLayoutEffect(() => {
     if (!open) return;
     const previous = document.activeElement;
@@ -173,39 +156,10 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
     };
   }, [open]);
 
-  const cancelOnClose = () => {
-    logsViewerRef.current?.abort();
-    requestRef.current?.current?.cancel?.();
-    setSelectedContainer(null);
-    setShowPrevious(false);
-    cancelRequest();
-  };
-
-  const handleOnChange = (option?: RestartOption) => {
-    if (!option) {
-      setParams({
-        follow: true
-      });
-    } else {
-      setParams({
-        // A previous run gains no more lines, so there is nothing to follow:
-        // open it on its last page and let the page controls move it.
-        follow: !option.previous,
-        watch: !option.previous,
-        worker_id: option.worker_id,
-        ...(option.source
-          ? { source: option.source }
-          : { previous: option.previous, container_name: option.container })
-      });
-    }
-    setSelectedContainer(option?.parentValue || null);
-    setShowPrevious(option?.previous ?? false);
-  };
-
   const handleContainerChange = (_value: string, option: any) => {
     const runs: RestartOption[] = option?.children || [];
-    const run = runs.find((item) => item.previous === showPrevious) ?? runs[0];
-    handleOnChange(run);
+    const run = runs.find((item) => item.previous === showPrevious);
+    if (run) handleOnChange(run);
   };
 
   const showCascader =
@@ -356,38 +310,6 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
     );
   };
 
-  useEffect(() => {
-    let active = true;
-    if (open && props.id) {
-      setIsDownloading(status === InstanceStatusMap.Downloading);
-      setEnableScorllLoad(!InstanceRealtimeLogStatus.includes(status || ''));
-      handleOnChange();
-      requestRef.current?.current?.cancel?.();
-      if (props.modelId) {
-        requestRef.current = setChunkRequest({
-          url: `${MODELS_API}/${props.modelId}/instances`,
-          handler: updateHandler
-        });
-      }
-      fetchData(props.id).then((list) => {
-        if (!active) return;
-        const lastItem = list.find((item) => item.isMain);
-        if (lastItem) {
-          handleOnChange(lastItem.children?.find((item) => !item.previous));
-        }
-      });
-    } else {
-      cancelOnClose();
-    }
-
-    return () => {
-      active = false;
-      cancelOnClose();
-    };
-  }, [props.id, props.modelId, open]);
-
-  if (!open) return null;
-
   return createPortal(
     <Flex
       vertical
@@ -398,19 +320,36 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
       data-paused-model-watch={props.pausesModelWatch || undefined}
     >
       {renderTitle()}
+      {notice && (
+        <Alert
+          type={notice === 'waiting' ? 'info' : 'warning'}
+          showIcon
+          title={intl.formatMessage({ id: `models.instance.logs.${notice}` })}
+          action={
+            retry && (
+              <Button size="small" onClick={retry}>
+                {intl.formatMessage({ id: 'common.button.retry' })}
+              </Button>
+            )
+          }
+        />
+      )}
       <div className={styles.viewer} ref={contentRef} tabIndex={0}>
         <LogsViewer
           ref={logsViewerRef}
           url={url}
           tail={tail}
-          enableScorllLoad={enableScorllLoad}
+          enableScorllLoad={
+            !InstanceRealtimeLogStatus.includes(status || '') &&
+            notice !== 'historyChanged'
+          }
           isDownloading={
-            isDownloading &&
-            !params.previous &&
+            status === InstanceStatusMap.Downloading &&
+            !showPrevious &&
             !params.source &&
             (!params.container_name || params.container_name === 'default')
           }
-          params={params}
+          {...viewerProps}
         ></LogsViewer>
       </div>
     </Flex>,

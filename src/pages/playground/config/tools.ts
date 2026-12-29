@@ -1,10 +1,21 @@
 import {
+  evaluateMathExpression,
+  evaluateMathExpressionDetailed,
+  normalizeMathExpression
+} from './math-evaluator';
+import {
   ChatToolDefinition,
   MessageItem,
   PlaygroundToolItem,
   ToolCallItem,
   ToolFunctionDefinition
 } from './types';
+
+export {
+  evaluateMathExpression,
+  evaluateMathExpressionDetailed,
+  normalizeMathExpression
+};
 
 export const MAX_TOOL_ROUNDS = 5;
 
@@ -102,11 +113,125 @@ export const NEW_TOOL_TEMPLATE: ToolFunctionDefinition = {
   }
 };
 
+const JSON_SCHEMA_NODE_DEF = {
+  type: 'object',
+  properties: {
+    type: {
+      oneOf: [
+        {
+          enum: [
+            'string',
+            'number',
+            'integer',
+            'boolean',
+            'object',
+            'array',
+            'null'
+          ]
+        },
+        {
+          type: 'array',
+          minItems: 1,
+          uniqueItems: true,
+          items: {
+            enum: [
+              'string',
+              'number',
+              'integer',
+              'boolean',
+              'object',
+              'array',
+              'null'
+            ]
+          }
+        }
+      ]
+    },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    pattern: { type: 'string' },
+    format: { type: 'string' },
+    $ref: { type: 'string' },
+    uniqueItems: { type: 'boolean' },
+    minimum: { type: 'number' },
+    maximum: { type: 'number' },
+    exclusiveMinimum: { oneOf: [{ type: 'number' }, { type: 'boolean' }] },
+    exclusiveMaximum: { oneOf: [{ type: 'number' }, { type: 'boolean' }] },
+    multipleOf: { type: 'number', exclusiveMinimum: 0 },
+    minLength: { type: 'integer', minimum: 0 },
+    maxLength: { type: 'integer', minimum: 0 },
+    minItems: { type: 'integer', minimum: 0 },
+    maxItems: { type: 'integer', minimum: 0 },
+    minProperties: { type: 'integer', minimum: 0 },
+    maxProperties: { type: 'integer', minimum: 0 },
+    properties: {
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/subSchema' }
+    },
+    required: {
+      type: 'array',
+      items: { type: 'string', minLength: 1 }
+    },
+    enum: {
+      type: 'array',
+      minItems: 1
+    },
+    items: {
+      oneOf: [
+        { $ref: '#/$defs/subSchema' },
+        { type: 'array', items: { $ref: '#/$defs/subSchema' } }
+      ]
+    },
+    additionalProperties: { $ref: '#/$defs/subSchema' },
+    anyOf: {
+      type: 'array',
+      minItems: 1,
+      items: { $ref: '#/$defs/subSchema' }
+    },
+    oneOf: {
+      type: 'array',
+      minItems: 1,
+      items: { $ref: '#/$defs/subSchema' }
+    },
+    allOf: {
+      type: 'array',
+      minItems: 1,
+      items: { $ref: '#/$defs/subSchema' }
+    },
+    not: { $ref: '#/$defs/subSchema' },
+    $defs: {
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/subSchema' }
+    },
+    definitions: {
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/subSchema' }
+    }
+  }
+};
+
+const ROOT_PARAMETERS_SCHEMA_DEF = {
+  ...JSON_SCHEMA_NODE_DEF,
+  properties: {
+    ...JSON_SCHEMA_NODE_DEF.properties,
+    type: {
+      const: 'object'
+    }
+  }
+};
+
 export const CUSTOM_TOOL_JSON_SCHEMA = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   type: 'object',
   description:
-    'OpenAI function tool definition ({ type: "function", function: { name, description, parameters } }) or shorthand ({ name, description, parameters }).',
+    'OpenAI function tool definition ({ type: "function", function: { name, description, parameters, strict } }) or shorthand ({ name, description, parameters, strict }).',
+  $defs: {
+    jsonSchema: JSON_SCHEMA_NODE_DEF,
+    subSchema: {
+      oneOf: [{ type: 'boolean' }, { $ref: '#/$defs/jsonSchema' }]
+    },
+    rootParametersSchema: ROOT_PARAMETERS_SCHEMA_DEF
+  },
   properties: {
     type: {
       const: 'function',
@@ -127,8 +252,13 @@ export const CUSTOM_TOOL_JSON_SCHEMA = {
           description: 'Clear description of what the function does.'
         },
         parameters: {
-          type: 'object',
+          $ref: '#/$defs/rootParametersSchema',
           description: 'JSON Schema object describing function arguments.'
+        },
+        strict: {
+          type: ['boolean', 'null'],
+          description:
+            'Whether to enable strict schema adherence when generating function arguments.'
         }
       }
     },
@@ -140,12 +270,321 @@ export const CUSTOM_TOOL_JSON_SCHEMA = {
       type: 'string'
     },
     parameters: {
-      type: 'object'
+      $ref: '#/$defs/rootParametersSchema'
+    },
+    strict: {
+      type: ['boolean', 'null']
     }
   }
 };
 
 const TOOL_NAME_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
+const VALID_JSON_SCHEMA_TYPES = new Set([
+  'string',
+  'number',
+  'integer',
+  'boolean',
+  'object',
+  'array',
+  'null'
+]);
+const MAX_SCHEMA_DEPTH = 32;
+
+const isPlainObject = (value: unknown): value is Record<string, any> =>
+  Boolean(value && typeof value === 'object' && !Array.isArray(value));
+
+export type SchemaValidationError = {
+  errorKey: string;
+  errorParams?: Record<string, string>;
+};
+
+export const validateJsonSchema = (
+  schema: unknown,
+  path = 'parameters',
+  isRoot = true,
+  depth = 0
+): SchemaValidationError | null => {
+  if (depth > MAX_SCHEMA_DEPTH) {
+    return {
+      errorKey: 'playground.tools.error.schemaTooDeep',
+      errorParams: { field: path }
+    };
+  }
+
+  if (!isRoot && typeof schema === 'boolean') {
+    return null;
+  }
+
+  if (!isPlainObject(schema)) {
+    return {
+      errorKey: 'playground.tools.error.schemaMustBeObject',
+      errorParams: { field: path }
+    };
+  }
+
+  if (schema.type !== undefined) {
+    if (isRoot) {
+      if (schema.type !== 'object') {
+        return {
+          errorKey: 'playground.tools.error.schemaMustBeObjectType',
+          errorParams: { field: `${path}.type` }
+        };
+      }
+    } else if (typeof schema.type === 'string') {
+      if (!VALID_JSON_SCHEMA_TYPES.has(schema.type)) {
+        return {
+          errorKey: 'playground.tools.error.schemaInvalidType',
+          errorParams: { field: `${path}.type` }
+        };
+      }
+    } else if (Array.isArray(schema.type)) {
+      const seen = new Set<string>();
+      const valid =
+        schema.type.length > 0 &&
+        schema.type.every((t) => {
+          if (
+            typeof t !== 'string' ||
+            !VALID_JSON_SCHEMA_TYPES.has(t) ||
+            seen.has(t)
+          ) {
+            return false;
+          }
+          seen.add(t);
+          return true;
+        });
+      if (!valid) {
+        return {
+          errorKey: 'playground.tools.error.schemaInvalidType',
+          errorParams: { field: `${path}.type` }
+        };
+      }
+    } else {
+      return {
+        errorKey: 'playground.tools.error.schemaInvalidType',
+        errorParams: { field: `${path}.type` }
+      };
+    }
+  }
+
+  for (const strKey of [
+    'title',
+    'description',
+    'pattern',
+    'format',
+    '$ref'
+  ] as const) {
+    if (schema[strKey] !== undefined && typeof schema[strKey] !== 'string') {
+      return {
+        errorKey: 'playground.tools.error.schemaMustBeString',
+        errorParams: { field: `${path}.${strKey}` }
+      };
+    }
+  }
+
+  if (
+    schema.uniqueItems !== undefined &&
+    typeof schema.uniqueItems !== 'boolean'
+  ) {
+    return {
+      errorKey: 'playground.tools.error.schemaMustBeBoolean',
+      errorParams: { field: `${path}.uniqueItems` }
+    };
+  }
+
+  for (const numKey of ['minimum', 'maximum'] as const) {
+    if (
+      schema[numKey] !== undefined &&
+      (typeof schema[numKey] !== 'number' || !Number.isFinite(schema[numKey]))
+    ) {
+      return {
+        errorKey: 'playground.tools.error.schemaMustBeNumber',
+        errorParams: { field: `${path}.${numKey}` }
+      };
+    }
+  }
+
+  for (const exclKey of ['exclusiveMinimum', 'exclusiveMaximum'] as const) {
+    if (
+      schema[exclKey] !== undefined &&
+      typeof schema[exclKey] !== 'boolean' &&
+      (typeof schema[exclKey] !== 'number' || !Number.isFinite(schema[exclKey]))
+    ) {
+      return {
+        errorKey: 'playground.tools.error.schemaMustBeNumber',
+        errorParams: { field: `${path}.${exclKey}` }
+      };
+    }
+  }
+
+  if (
+    schema.multipleOf !== undefined &&
+    (typeof schema.multipleOf !== 'number' ||
+      !Number.isFinite(schema.multipleOf) ||
+      schema.multipleOf <= 0)
+  ) {
+    return {
+      errorKey: 'playground.tools.error.schemaMustBePositiveNumber',
+      errorParams: { field: `${path}.multipleOf` }
+    };
+  }
+
+  for (const intKey of [
+    'minLength',
+    'maxLength',
+    'minItems',
+    'maxItems',
+    'minProperties',
+    'maxProperties'
+  ] as const) {
+    if (
+      schema[intKey] !== undefined &&
+      (typeof schema[intKey] !== 'number' ||
+        !Number.isInteger(schema[intKey]) ||
+        schema[intKey] < 0)
+    ) {
+      return {
+        errorKey: 'playground.tools.error.schemaMustBeNonNegativeInteger',
+        errorParams: { field: `${path}.${intKey}` }
+      };
+    }
+  }
+
+  if (schema.required !== undefined) {
+    if (
+      !Array.isArray(schema.required) ||
+      !schema.required.every(
+        (item) => typeof item === 'string' && item.trim().length > 0
+      )
+    ) {
+      return {
+        errorKey: 'playground.tools.error.schemaMustBeStringArray',
+        errorParams: { field: `${path}.required` }
+      };
+    }
+  }
+
+  if (schema.enum !== undefined) {
+    if (!Array.isArray(schema.enum) || schema.enum.length === 0) {
+      return {
+        errorKey: 'playground.tools.error.schemaMustBeNonEmptyArray',
+        errorParams: { field: `${path}.enum` }
+      };
+    }
+  }
+
+  if (schema.properties !== undefined) {
+    if (!isPlainObject(schema.properties)) {
+      return {
+        errorKey: 'playground.tools.error.schemaMustBeObject',
+        errorParams: { field: `${path}.properties` }
+      };
+    }
+    for (const [propName, propSchema] of Object.entries(schema.properties)) {
+      const err = validateJsonSchema(
+        propSchema,
+        `${path}.properties.${propName}`,
+        false,
+        depth + 1
+      );
+      if (err) return err;
+    }
+  }
+
+  if (schema.items !== undefined) {
+    if (Array.isArray(schema.items)) {
+      for (let i = 0; i < schema.items.length; i += 1) {
+        const err = validateJsonSchema(
+          schema.items[i],
+          `${path}.items[${i}]`,
+          false,
+          depth + 1
+        );
+        if (err) return err;
+      }
+    } else if (
+      typeof schema.items === 'boolean' ||
+      isPlainObject(schema.items)
+    ) {
+      const err = validateJsonSchema(
+        schema.items,
+        `${path}.items`,
+        false,
+        depth + 1
+      );
+      if (err) return err;
+    } else {
+      return {
+        errorKey: 'playground.tools.error.schemaInvalidItems',
+        errorParams: { field: `${path}.items` }
+      };
+    }
+  }
+
+  if (schema.additionalProperties !== undefined) {
+    if (typeof schema.additionalProperties !== 'boolean') {
+      if (!isPlainObject(schema.additionalProperties)) {
+        return {
+          errorKey: 'playground.tools.error.schemaInvalidAdditionalProperties',
+          errorParams: { field: `${path}.additionalProperties` }
+        };
+      }
+      const err = validateJsonSchema(
+        schema.additionalProperties,
+        `${path}.additionalProperties`,
+        false,
+        depth + 1
+      );
+      if (err) return err;
+    }
+  }
+
+  for (const combiner of ['anyOf', 'oneOf', 'allOf'] as const) {
+    if (schema[combiner] !== undefined) {
+      if (!Array.isArray(schema[combiner]) || schema[combiner].length === 0) {
+        return {
+          errorKey: 'playground.tools.error.schemaMustBeSchemaArray',
+          errorParams: { field: `${path}.${combiner}` }
+        };
+      }
+      for (let i = 0; i < schema[combiner].length; i += 1) {
+        const err = validateJsonSchema(
+          schema[combiner][i],
+          `${path}.${combiner}[${i}]`,
+          false,
+          depth + 1
+        );
+        if (err) return err;
+      }
+    }
+  }
+
+  if (schema.not !== undefined) {
+    const err = validateJsonSchema(schema.not, `${path}.not`, false, depth + 1);
+    if (err) return err;
+  }
+
+  for (const defsKey of ['$defs', 'definitions'] as const) {
+    if (schema[defsKey] !== undefined) {
+      if (!isPlainObject(schema[defsKey])) {
+        return {
+          errorKey: 'playground.tools.error.schemaMustBeObject',
+          errorParams: { field: `${path}.${defsKey}` }
+        };
+      }
+      for (const [defName, defSchema] of Object.entries(schema[defsKey])) {
+        const err = validateJsonSchema(
+          defSchema,
+          `${path}.${defsKey}.${defName}`,
+          false,
+          depth + 1
+        );
+        if (err) return err;
+      }
+    }
+  }
+
+  return null;
+};
 
 export type ParseCustomToolResult =
   | { ok: true; definition: ChatToolDefinition }
@@ -154,6 +593,35 @@ export type ParseCustomToolResult =
       errorKey: string;
       errorParams?: Record<string, string>;
     };
+
+const findNonFiniteNumberPath = (
+  value: unknown,
+  path: string,
+  depth = 0
+): string | null => {
+  if (depth > MAX_SCHEMA_DEPTH) return null;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? null : path;
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      const found = findNonFiniteNumberPath(
+        value[i],
+        `${path}[${i}]`,
+        depth + 1
+      );
+      if (found) return found;
+    }
+    return null;
+  }
+  if (isPlainObject(value)) {
+    for (const [k, v] of Object.entries(value)) {
+      const found = findNonFiniteNumberPath(v, `${path}.${k}`, depth + 1);
+      if (found) return found;
+    }
+  }
+  return null;
+};
 
 export const parseCustomToolJson = (
   raw: string,
@@ -186,7 +654,7 @@ export const parseCustomToolJson = (
     }
     fnObj = parsed.function;
   } else {
-    // Allow shorthand { name, description, parameters }
+    // Allow shorthand { name, description, parameters, strict }
     fnObj = parsed;
   }
 
@@ -208,12 +676,56 @@ export const parseCustomToolJson = (
   }
 
   if (
-    fnObj.parameters !== undefined &&
-    (typeof fnObj.parameters !== 'object' ||
-      fnObj.parameters === null ||
-      Array.isArray(fnObj.parameters))
+    fnObj.description !== undefined &&
+    typeof fnObj.description !== 'string'
   ) {
-    return { ok: false, errorKey: 'playground.tools.error.invalidParameters' };
+    return {
+      ok: false,
+      errorKey: 'playground.tools.error.invalidDescription'
+    };
+  }
+
+  if (
+    fnObj.strict !== undefined &&
+    fnObj.strict !== null &&
+    typeof fnObj.strict !== 'boolean'
+  ) {
+    return {
+      ok: false,
+      errorKey: 'playground.tools.error.invalidStrict'
+    };
+  }
+
+  if (fnObj.parameters !== undefined) {
+    if (!isPlainObject(fnObj.parameters)) {
+      return {
+        ok: false,
+        errorKey: 'playground.tools.error.invalidParameters'
+      };
+    }
+    const schemaError = validateJsonSchema(
+      fnObj.parameters,
+      'parameters',
+      true
+    );
+    if (schemaError) {
+      return {
+        ok: false,
+        errorKey: schemaError.errorKey,
+        errorParams: schemaError.errorParams
+      };
+    }
+    const nonFinitePath = findNonFiniteNumberPath(
+      fnObj.parameters,
+      'parameters'
+    );
+    if (nonFinitePath) {
+      return {
+        ok: false,
+        errorKey: 'playground.tools.error.schemaMustBeNumber',
+        errorParams: { field: nonFinitePath }
+      };
+    }
   }
 
   const definition: ChatToolDefinition = {
@@ -230,11 +742,74 @@ export const parseCustomToolJson = (
               type: 'object',
               properties: {}
             }
-          })
+          }),
+      ...(typeof fnObj.strict === 'boolean' ? { strict: fnObj.strict } : {})
     }
   };
 
   return { ok: true, definition };
+};
+
+export const isBuiltinToolSchemaCompatible = (
+  builtinKey: string | undefined,
+  definition: ChatToolDefinition
+): boolean => {
+  if (!builtinKey || !BUILTIN_TOOL_NAMES.has(builtinKey)) {
+    return false;
+  }
+  const fn = definition.function;
+  if (fn.name !== builtinKey) {
+    return false;
+  }
+  const params = fn.parameters;
+  if (!isPlainObject(params)) {
+    return false;
+  }
+  const props = isPlainObject(params.properties) ? params.properties : {};
+  const required: string[] = Array.isArray(params.required)
+    ? params.required
+    : [];
+
+  const isStringSchema = (schema: any) =>
+    Boolean(
+      isPlainObject(schema) &&
+      (schema.type === 'string' ||
+        (Array.isArray(schema.type) && schema.type.includes('string')))
+    );
+
+  if (builtinKey === 'calculator') {
+    return (
+      isStringSchema(props.expression) &&
+      required.includes('expression') &&
+      required.every((key) => key === 'expression')
+    );
+  }
+  if (builtinKey === 'get_weather') {
+    return (
+      isStringSchema(props.location) &&
+      required.includes('location') &&
+      required.every((key) => key === 'location' || key === 'unit')
+    );
+  }
+  if (builtinKey === 'get_current_time') {
+    return (
+      (props.timezone === undefined || isStringSchema(props.timezone)) &&
+      required.every((key) => key === 'timezone')
+    );
+  }
+  return false;
+};
+
+export const getActiveBuiltinToolNames = (
+  tools: PlaygroundToolItem[] = [],
+  toolsEnabled = true
+): Set<string> => {
+  if (!toolsEnabled || !tools.length) {
+    return new Set();
+  }
+  return new Set(
+    tools.filter((item) => Boolean(item.isBuiltin)).map((item) => item.name)
+  );
 };
 
 export const buildRequestToolsParams = (
@@ -250,295 +825,6 @@ export const buildRequestToolsParams = (
   return {
     tools: tools.map((item) => item.definition)
   };
-};
-
-// ============================================================================
-// Safe Recursive-Descent Math Expression Evaluator (no eval / new Function)
-// ============================================================================
-
-type MathToken =
-  | { type: 'number'; value: number }
-  | { type: 'ident'; value: string }
-  | { type: 'op'; value: string }
-  | { type: 'paren'; value: '(' | ')' }
-  | { type: 'comma' };
-
-const MATH_CONSTANTS: Record<string, number> = {
-  pi: Math.PI,
-  e: Math.E
-};
-
-const MATH_FUNCTIONS: Record<string, (...args: number[]) => number> = {
-  sqrt: (x) => Math.sqrt(x),
-  abs: (x) => Math.abs(x),
-  round: (x) => Math.round(x),
-  floor: (x) => Math.floor(x),
-  ceil: (x) => Math.ceil(x),
-  sin: (x) => Math.sin(x),
-  cos: (x) => Math.cos(x),
-  tan: (x) => Math.tan(x),
-  log: (x) => Math.log(x),
-  ln: (x) => Math.log(x),
-  log10: (x) => Math.log10(x),
-  exp: (x) => Math.exp(x),
-  pow: (x, y) => Math.pow(x, y),
-  min: (...args) => {
-    if (!args.length) throw new Error('min requires at least 1 argument');
-    return Math.min(...args);
-  },
-  max: (...args) => {
-    if (!args.length) throw new Error('max requires at least 1 argument');
-    return Math.max(...args);
-  }
-};
-
-const tokenizeMath = (input: string): MathToken[] => {
-  const tokens: MathToken[] = [];
-  let i = 0;
-
-  while (i < input.length) {
-    const ch = input[i];
-
-    if (/\s/.test(ch)) {
-      i += 1;
-      continue;
-    }
-
-    if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(input[i + 1] || ''))) {
-      let numStr = '';
-      let hasDot = false;
-      while (i < input.length && /[0-9.]/.test(input[i])) {
-        if (input[i] === '.') {
-          if (hasDot) throw new Error(`Invalid number near "${numStr}."`);
-          hasDot = true;
-        }
-        numStr += input[i];
-        i += 1;
-      }
-      // Scientific notation e.g. 1e-3, 2.5E+4
-      if (i < input.length && (input[i] === 'e' || input[i] === 'E')) {
-        const next = input[i + 1];
-        if (
-          next !== undefined &&
-          (/[0-9]/.test(next) ||
-            ((next === '+' || next === '-') &&
-              /[0-9]/.test(input[i + 2] || '')))
-        ) {
-          numStr += input[i];
-          i += 1;
-          if (input[i] === '+' || input[i] === '-') {
-            numStr += input[i];
-            i += 1;
-          }
-          while (i < input.length && /[0-9]/.test(input[i])) {
-            numStr += input[i];
-            i += 1;
-          }
-        }
-      }
-      const value = Number(numStr);
-      if (Number.isNaN(value)) {
-        throw new Error(`Invalid number "${numStr}"`);
-      }
-      tokens.push({ type: 'number', value });
-      continue;
-    }
-
-    if (/[a-zA-Z_]/.test(ch)) {
-      let ident = '';
-      while (i < input.length && /[a-zA-Z0-9_]/.test(input[i])) {
-        ident += input[i];
-        i += 1;
-      }
-      tokens.push({ type: 'ident', value: ident.toLowerCase() });
-      continue;
-    }
-
-    if (ch === '*' && input[i + 1] === '*') {
-      tokens.push({ type: 'op', value: '^' });
-      i += 2;
-      continue;
-    }
-
-    if ('+-*/%^'.includes(ch)) {
-      tokens.push({ type: 'op', value: ch });
-      i += 1;
-      continue;
-    }
-
-    if (ch === '(' || ch === ')') {
-      tokens.push({ type: 'paren', value: ch });
-      i += 1;
-      continue;
-    }
-
-    if (ch === ',') {
-      tokens.push({ type: 'comma' });
-      i += 1;
-      continue;
-    }
-
-    throw new Error(`Unexpected character "${ch}"`);
-  }
-
-  return tokens;
-};
-
-export const evaluateMathExpression = (expression: string): number => {
-  const trimmed = (expression || '').trim();
-  if (!trimmed) {
-    throw new Error('Expression cannot be empty');
-  }
-  if (trimmed.length > 500) {
-    throw new Error('Expression is too long');
-  }
-
-  const tokens = tokenizeMath(trimmed);
-  let pos = 0;
-
-  const peek = (): MathToken | undefined => tokens[pos];
-  const consume = (): MathToken => tokens[pos++];
-
-  const parseAddSub = (): number => {
-    let left = parseMulDiv();
-    while (true) {
-      const token = peek();
-      if (
-        token?.type !== 'op' ||
-        (token.value !== '+' && token.value !== '-')
-      ) {
-        break;
-      }
-      consume();
-      const right = parseMulDiv();
-      left = token.value === '+' ? left + right : left - right;
-    }
-    return left;
-  };
-
-  const parseMulDiv = (): number => {
-    let left = parseUnary();
-    while (true) {
-      const token = peek();
-      if (
-        token?.type !== 'op' ||
-        (token.value !== '*' && token.value !== '/' && token.value !== '%')
-      ) {
-        break;
-      }
-      consume();
-      const right = parseUnary();
-      if (token.value === '*') {
-        left *= right;
-      } else if (token.value === '/') {
-        if (right === 0) throw new Error('Division by zero');
-        left /= right;
-      } else {
-        if (right === 0) throw new Error('Modulo by zero');
-        left %= right;
-      }
-    }
-    return left;
-  };
-
-  const parseUnary = (): number => {
-    const token = peek();
-    if (token?.type === 'op' && (token.value === '+' || token.value === '-')) {
-      consume();
-      const val = parseUnary();
-      return token.value === '-' ? -val : val;
-    }
-    return parsePower();
-  };
-
-  const parsePower = (): number => {
-    const base = parsePrimary();
-    const token = peek();
-    if (token?.type === 'op' && token.value === '^') {
-      consume();
-      const exponent = parseUnary(); // right-associative, supports negative exponents like 2^-3
-      return Math.pow(base, exponent);
-    }
-    return base;
-  };
-
-  const parsePrimary = (): number => {
-    const token = peek();
-    if (!token) {
-      throw new Error('Unexpected end of expression');
-    }
-
-    if (token.type === 'number') {
-      consume();
-      return token.value;
-    }
-
-    if (token.type === 'paren' && token.value === '(') {
-      consume();
-      const value = parseAddSub();
-      const closing = peek();
-      if (!closing || closing.type !== 'paren' || closing.value !== ')') {
-        throw new Error('Missing closing parenthesis');
-      }
-      consume();
-      return value;
-    }
-
-    if (token.type === 'ident') {
-      consume();
-      const nextToken = peek();
-      if (nextToken?.type === 'paren' && nextToken.value === '(') {
-        const fn = MATH_FUNCTIONS[token.value];
-        if (!fn) {
-          throw new Error(`Unsupported function "${token.value}"`);
-        }
-        consume(); // '('
-        const args: number[] = [];
-        const firstArgToken = peek();
-        if (!(firstArgToken?.type === 'paren' && firstArgToken.value === ')')) {
-          args.push(parseAddSub());
-          while (peek()?.type === 'comma') {
-            consume();
-            args.push(parseAddSub());
-          }
-        }
-        const closing = peek();
-        if (!closing || closing.type !== 'paren' || closing.value !== ')') {
-          throw new Error(`Missing closing parenthesis for "${token.value}"`);
-        }
-        consume(); // ')'
-        return fn(...args);
-      }
-
-      if (token.value in MATH_CONSTANTS) {
-        return MATH_CONSTANTS[token.value];
-      }
-      throw new Error(`Unknown identifier "${token.value}"`);
-    }
-
-    throw new Error('Unexpected token in expression');
-  };
-
-  const result = parseAddSub();
-  if (pos < tokens.length) {
-    throw new Error('Unexpected trailing tokens in expression');
-  }
-  if (!Number.isFinite(result)) {
-    throw new Error('Result is not a finite number');
-  }
-  if (Number.isInteger(result)) {
-    return result;
-  }
-  // Clean up IEEE-754 floating point noise (e.g. 0.1 + 0.2 -> 0.3) without
-  // truncating meaningful precision on large or repeating decimals.
-  const rounded = Number(result.toPrecision(12));
-  if (
-    Math.abs(rounded - result) <=
-    Number.EPSILON * 64 * Math.max(1, Math.abs(result))
-  ) {
-    return rounded;
-  }
-  return result;
 };
 
 // ============================================================================
@@ -670,11 +956,18 @@ export const executeBuiltinTool = (
     const expression =
       typeof parsedArgs.expression === 'string' ? parsedArgs.expression : '';
     try {
-      const result = evaluateMathExpression(expression);
+      const evaluated = evaluateMathExpressionDetailed(expression);
+      if (
+        !/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(
+          evaluated.jsonLiteral
+        )
+      ) {
+        throw new Error('Result is not a valid JSON number');
+      }
       return {
         ok: true,
         isBuiltin: true,
-        output: JSON.stringify({ expression, result })
+        output: `{"expression":${JSON.stringify(expression)},"result":${evaluated.jsonLiteral}}`
       };
     } catch (err: any) {
       return {
@@ -884,12 +1177,180 @@ export const removeMessageWithToolIntegrity = (
   return messageList.filter((_, idx) => idx !== index);
 };
 
+// Lossless JSON pretty-printer: validates JSON syntax with JSON.parse first,
+// then formats tokens directly so arbitrary-precision numbers (> MAX_SAFE_INTEGER)
+// never lose precision via IEEE-754 double round-tripping.
+type JsonToken =
+  | { type: 'punct'; value: '{' | '}' | '[' | ']' | ':' | ',' }
+  | { type: 'string'; value: string }
+  | { type: 'number'; value: string }
+  | { type: 'literal'; value: 'true' | 'false' | 'null' };
+
+const tokenizeJson = (input: string): JsonToken[] => {
+  const tokens: JsonToken[] = [];
+  let i = 0;
+
+  while (i < input.length) {
+    const ch = input[i];
+    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+      i += 1;
+      continue;
+    }
+
+    if (
+      ch === '{' ||
+      ch === '}' ||
+      ch === '[' ||
+      ch === ']' ||
+      ch === ':' ||
+      ch === ','
+    ) {
+      tokens.push({ type: 'punct', value: ch });
+      i += 1;
+      continue;
+    }
+
+    if (ch === '"') {
+      const start = i;
+      i += 1;
+      while (i < input.length) {
+        if (input[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (input[i] === '"') {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      const rawStr = input.slice(start, i);
+      // Decode & re-encode string losslessly so \uXXXX escapes display cleanly
+      tokens.push({
+        type: 'string',
+        value: JSON.stringify(JSON.parse(rawStr))
+      });
+      continue;
+    }
+
+    if (ch === '-' || (ch >= '0' && ch <= '9')) {
+      const start = i;
+      if (input[i] === '-') i += 1;
+      while (i < input.length && input[i] >= '0' && input[i] <= '9') i += 1;
+      if (i < input.length && input[i] === '.') {
+        i += 1;
+        while (i < input.length && input[i] >= '0' && input[i] <= '9') i += 1;
+      }
+      if (i < input.length && (input[i] === 'e' || input[i] === 'E')) {
+        i += 1;
+        if (i < input.length && (input[i] === '+' || input[i] === '-')) i += 1;
+        while (i < input.length && input[i] >= '0' && input[i] <= '9') i += 1;
+      }
+      tokens.push({ type: 'number', value: input.slice(start, i) });
+      continue;
+    }
+
+    if (input.startsWith('true', i)) {
+      tokens.push({ type: 'literal', value: 'true' });
+      i += 4;
+      continue;
+    }
+    if (input.startsWith('false', i)) {
+      tokens.push({ type: 'literal', value: 'false' });
+      i += 5;
+      continue;
+    }
+    if (input.startsWith('null', i)) {
+      tokens.push({ type: 'literal', value: 'null' });
+      i += 4;
+      continue;
+    }
+
+    throw new Error(`Unexpected token at position ${i}`);
+  }
+
+  return tokens;
+};
+
+const MAX_JSON_FORMAT_DEPTH = 64;
+
+export const formatJsonStrict = (raw: string, indentSize = 2): string => {
+  const trimmed = raw.trim();
+  // Validate strict RFC 8259 JSON syntax first; throws native SyntaxError on invalid input.
+  JSON.parse(trimmed);
+  const tokens = tokenizeJson(trimmed);
+  let pos = 0;
+
+  const formatValue = (depth: number): string => {
+    if (depth > MAX_JSON_FORMAT_DEPTH) {
+      throw new Error('JSON nesting depth exceeds display limit');
+    }
+    const token = tokens[pos++];
+    if (!token) return '';
+
+    if (token.type === 'punct' && token.value === '{') {
+      if (tokens[pos]?.type === 'punct' && tokens[pos].value === '}') {
+        pos += 1;
+        return '{}';
+      }
+      const nextDepth = depth + 1;
+      const innerPad = ' '.repeat(nextDepth * indentSize);
+      const outerPad = ' '.repeat(depth * indentSize);
+      const entries: string[] = [];
+
+      while (pos < tokens.length) {
+        const keyToken = tokens[pos++];
+        pos += 1; // ':'
+        const valStr = formatValue(nextDepth);
+        entries.push(`${innerPad}${keyToken.value}: ${valStr}`);
+        if (tokens[pos]?.type === 'punct' && tokens[pos].value === ',') {
+          pos += 1;
+        } else {
+          break;
+        }
+      }
+      if (tokens[pos]?.type === 'punct' && tokens[pos].value === '}') {
+        pos += 1;
+      }
+      return `{\n${entries.join(',\n')}\n${outerPad}}`;
+    }
+
+    if (token.type === 'punct' && token.value === '[') {
+      if (tokens[pos]?.type === 'punct' && tokens[pos].value === ']') {
+        pos += 1;
+        return '[]';
+      }
+      const nextDepth = depth + 1;
+      const innerPad = ' '.repeat(nextDepth * indentSize);
+      const outerPad = ' '.repeat(depth * indentSize);
+      const items: string[] = [];
+
+      while (pos < tokens.length) {
+        items.push(`${innerPad}${formatValue(nextDepth)}`);
+        if (tokens[pos]?.type === 'punct' && tokens[pos].value === ',') {
+          pos += 1;
+        } else {
+          break;
+        }
+      }
+      if (tokens[pos]?.type === 'punct' && tokens[pos].value === ']') {
+        pos += 1;
+      }
+      return `[\n${items.join(',\n')}\n${outerPad}]`;
+    }
+
+    return token.value;
+  };
+
+  return formatValue(0);
+};
+
 export const formatJsonDisplay = (raw?: string): string => {
   if (!raw) return '';
   const trimmed = raw.trim();
   if (!trimmed) return '';
   try {
-    return JSON.stringify(JSON.parse(trimmed), null, 2);
+    return formatJsonStrict(trimmed, 2);
   } catch {
     return raw;
   }
@@ -925,6 +1386,25 @@ export const mergeUsageMetrics = (
       created_cache_tokens:
         (accumulated.prompt_tokens_details?.created_cache_tokens || 0) +
         (roundUsage.prompt_tokens_details?.created_cache_tokens || 0)
+    };
+  }
+
+  if (
+    accumulated.completion_tokens_details ||
+    roundUsage.completion_tokens_details
+  ) {
+    merged.completion_tokens_details = {
+      ...accumulated.completion_tokens_details,
+      ...roundUsage.completion_tokens_details,
+      ...(accumulated.completion_tokens_details?.reasoning_tokens !==
+        undefined ||
+      roundUsage.completion_tokens_details?.reasoning_tokens !== undefined
+        ? {
+            reasoning_tokens:
+              (accumulated.completion_tokens_details?.reasoning_tokens || 0) +
+              (roundUsage.completion_tokens_details?.reasoning_tokens || 0)
+          }
+        : {})
     };
   }
 

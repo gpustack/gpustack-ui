@@ -64,6 +64,8 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
   const form = Form.useFormInstance();
   const { getRuleMessage } = useAppUtils();
   const { onValuesChange, action, realAction, formKey } = useFormContext();
+  const manualCatalog =
+    formKey === DeployFormKeyMap.CATALOG && sourceDisable === false;
   const enableModelRoute = Form.useWatch('enable_model_route', form);
   const isCreate =
     action === PageAction.CREATE || realAction === PageAction.COPY;
@@ -261,7 +263,7 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
 
       <Form.Item<FormData>
         name="source"
-        hidden={formKey === DeployFormKeyMap.CATALOG}
+        hidden={formKey === DeployFormKeyMap.CATALOG && !manualCatalog}
         rules={[
           {
             required: true,
@@ -281,8 +283,8 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
           ></SealSelect>
         }
       </Form.Item>
-      <OnlineSource></OnlineSource>
-      <LocalPathSource></LocalPathSource>
+      <OnlineSource manualCatalog={manualCatalog} />
+      <LocalPathSource manualCatalog={manualCatalog} />
       <Form.Item<FormData>
         name="cluster_id"
         rules={[

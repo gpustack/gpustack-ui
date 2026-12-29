@@ -100,7 +100,7 @@ const Stat: React.FC<{ value: React.ReactNode; label: string }> = ({
   label
 }) => (
   <span style={{ whiteSpace: 'nowrap' }}>
-    <span className="font-600">{value}</span>{' '}
+    <span className="font-600 tabular-nums">{value}</span>{' '}
     <span className="text-secondary" style={{ fontSize: 13 }}>
       {label}
     </span>
@@ -151,7 +151,7 @@ const DomainSection: React.FC<{
   }, [trendData, trendColor]);
 
   return (
-    <CardWrapper style={{ paddingBlock: 16 }}>
+    <CardWrapper style={{ paddingBlock: 16, paddingInline: 20 }}>
       <div
         style={{
           display: 'flex',
@@ -171,7 +171,7 @@ const DomainSection: React.FC<{
               background: accent
             }}
           />
-          <span className="font-600" style={{ fontSize: 15 }}>
+          <span className="font-500" style={{ fontSize: 14 }}>
             {title}
           </span>
         </span>
@@ -575,9 +575,9 @@ const SummaryTab: React.FC = () => {
         onUserGroupsChange={handleUserGroupsChange}
         onRefresh={onRefresh}
       />
-      <div style={{ height: 24 }} />
+      <div style={{ height: 16 }} />
 
-      <Row gutter={[0, 24]}>
+      <Row gutter={[0, 16]}>
         <Col span={24}>
           <DomainSection
             title={t('usage.metric.tokens')}

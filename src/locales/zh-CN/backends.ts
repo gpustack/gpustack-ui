@@ -20,6 +20,9 @@ export default {
   'backend.export.yaml': '导出 YAML',
   'backend.mode.form': '表单模式',
   'backend.mode.yaml': 'YAML 模式',
+  'backend.form.family': '兼容引擎',
+  'backend.form.family.tips':
+    '仅当此后端支持对应引擎的启动参数和分布式推理时，才选择该引擎。',
   'backend.form.healthCheckPath': '健康检查路径',
   'backend.form.defaultEntrypoint': '默认镜像入口命令',
   'backend.form.defaultExecuteCommand': '默认执行命令',

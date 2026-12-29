@@ -1,4 +1,3 @@
-import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
@@ -66,7 +65,6 @@ const Wrapper = styled.div`
 
 interface InstanceItemProps {
   list: ModelInstanceListItem[];
-  workerList: WorkerListItem[];
   modelData?: any;
   currentExpanded?: string;
   gridTemplate?: string;
@@ -77,7 +75,6 @@ interface InstanceItemProps {
 
 const Instances: React.FC<InstanceItemProps> = ({
   list,
-  workerList,
   modelData,
   currentExpanded,
   gridTemplate,
@@ -126,7 +123,6 @@ const Instances: React.FC<InstanceItemProps> = ({
     <InstanceItem
       key={item.name}
       modelData={modelData}
-      workerList={workerList}
       instanceData={item}
       showRole={showRole}
       cacheHitRate={hitRates[item.name]}

@@ -45,5 +45,31 @@ export default {
   'gateway.audit.status.ok': 'Успешно',
   'gateway.audit.status.failed': 'Ошибка',
   'gateway.audit.archived': 'В архиве',
-  'gateway.audit.link': 'Открыть аудит'
+  'gateway.audit.link': 'Открыть аудит',
+
+  // --- Gateway > Priority Classes: what a request priority is granted as ---
+  'gateway.priorityClasses.add': 'Добавить класс',
+  'gateway.priorityClasses.edit': 'Изменить класс',
+  'gateway.priorityClasses.delete.tips':
+    'Класс, который всё ещё назначен пользователю или API-ключу, удалить нельзя; сначала переназначьте его.',
+  'gateway.priorityClasses.filter.name': 'Поиск по названию',
+  'gateway.priorityClasses.builtin': 'Встроенный',
+  'gateway.priorityClasses.table.name': 'Класс',
+  'gateway.priorityClasses.table.value': 'Значение',
+  'gateway.priorityClasses.form.rule.name':
+    'Начните со строчной буквы; используйте только a-z, 0-9, - или _, до 32 символов.',
+  'gateway.priorityClasses.form.name.placeholder':
+    'в нижнем регистре, напр. urgent',
+  'gateway.priorityClasses.form.value.description':
+    'От -100 до 100; чем больше значение, тем срочнее, 0 — базовый уровень. Каждое значение принадлежит только одному классу.',
+  'gateway.priorityClasses.default': 'По умолчанию',
+  'gateway.priorityClasses.setDefault': 'Сделать классом по умолчанию',
+  'gateway.priorityClasses.builtin.urgent':
+    'Начало очереди: интерактивные запросы, которые должны идти раньше всех. Выдавайте только там, где это действительно нужно.',
+  'gateway.priorityClasses.builtin.elevated':
+    'Выше базового уровня: онлайн-сервисы, чувствительные к задержке.',
+  'gateway.priorityClasses.builtin.baseline':
+    'Базовый уровень: запросы без приоритета выполняются здесь; его получает новый пользователь.',
+  'gateway.priorityClasses.builtin.deferred':
+    'Ниже базового уровня: запросы, которые могут подождать своей очереди.'
 };

@@ -2,13 +2,18 @@ import PluginExtraFields from '@/components/plugin-extra-fields';
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import {
+  formatPriorityClassName,
+  selectableRequestPriorityClasses,
+  type RequestPriorityClassItem
+} from '@/hooks/use-request-priority-classes';
+import {
   Input as CInput,
   Password,
   Select as SealSelect
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Form } from 'antd';
-import React from 'react';
+import { Form, Select } from 'antd';
+import React, { useMemo } from 'react';
 import { expirationOptions } from '../../config';
 import { FormData, ListItem } from '../../config/types';
 import AllowModelsForm from './allow-models';
@@ -17,9 +22,34 @@ const APIKeyForm: React.FC<{
   action: PageActionType;
   currentData?: Partial<ListItem> | null;
   onValuesChange?: (changedValues: any, allValues: any) => void;
-}> = ({ action, currentData, onValuesChange }) => {
+  // The classes, fetched once by the page that opens the drawer.
+  priorityClasses: RequestPriorityClassItem[];
+  // The key's owner, whose class and policy bound the choices -- also when
+  // an administrator is the one editing.
+  owner?: {
+    request_priority_policy?: string | null;
+    request_priority?: number | null;
+  } | null;
+}> = ({ action, currentData, onValuesChange, priorityClasses, owner }) => {
   const intl = useIntl();
   const keyType = Form.useWatch('key_type') as FormData['key_type'];
+  // What the owner's grant lets the key run as; nothing, and no field, under
+  // a fixed policy or without a class. The class a stored key already
+  // carries stays among the choices, named, where the owner has since been
+  // lowered below it: the server refuses it until it is moved, and leaving
+  // it out would show a bare id and let an unrelated edit fail on it.
+  const priorityOptions = useMemo(() => {
+    const selectable = selectableRequestPriorityClasses(priorityClasses, owner);
+    const storedId =
+      action === PageAction.EDIT
+        ? currentData?.request_priority_class_id
+        : null;
+    if (storedId == null || selectable.some((cls) => cls.id === storedId)) {
+      return selectable;
+    }
+    const stored = priorityClasses.find((cls) => cls.id === storedId);
+    return stored ? [stored, ...selectable] : selectable;
+  }, [priorityClasses, owner, action, currentData?.request_priority_class_id]);
 
   return (
     <>
@@ -78,6 +108,32 @@ const APIKeyForm: React.FC<{
           required
         ></SealSelect>
       </Form.Item>
+      {/* The class the key runs as, within what its owner's policy allows;
+          the server decides, and an empty choice inherits. */}
+      {priorityOptions.length > 0 && (
+        <Form.Item<FormData> name="request_priority_class_id">
+          <SealSelect
+            allowClear
+            optionLabelProp="label"
+            label={intl.formatMessage({
+              id: 'apikeys.form.requestPriorityClass'
+            })}
+            description={intl.formatMessage({
+              id: 'apikeys.form.requestPriorityClass.description'
+            })}
+          >
+            {priorityOptions.map((cls) => (
+              <Select.Option
+                value={cls.id}
+                key={cls.id}
+                label={`${formatPriorityClassName(cls.name)} (${cls.value})`}
+              >
+                {formatPriorityClassName(cls.name)} ({cls.value})
+              </Select.Option>
+            ))}
+          </SealSelect>
+        </Form.Item>
+      )}
       <Form.Item<FormData> name="description" rules={[{ required: false }]}>
         <CInput.TextArea
           scaleSize={true}

@@ -6,8 +6,9 @@ import {
   ReloadOutlined,
   RightOutlined
 } from '@ant-design/icons';
+import { BaseSelect } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Flex, Select, Space, Tooltip, Typography } from 'antd';
+import { Button, Flex, Space, Tooltip, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import dayjs from 'dayjs';
 import {
@@ -481,10 +482,19 @@ const StageMonitoring = forwardRef<
       );
   };
   const curveControls = (
-    <Flex align="center" justify="space-between" gap={10} wrap>
-      <Flex align="center" gap={10} wrap>
+    <Flex
+      align="center"
+      justify="space-between"
+      wrap
+      style={{ gap: 'var(--ant-padding-xs) var(--ant-padding-sm)' }}
+    >
+      <Flex
+        align="center"
+        wrap
+        style={{ gap: 'var(--ant-padding-xs) var(--ant-padding-sm)' }}
+      >
         {selected && (
-          <Select
+          <BaseSelect
             size="middle"
             aria-label={t('selectedStage')}
             data-benchmark-measurement-switcher
@@ -555,7 +565,7 @@ const StageMonitoring = forwardRef<
         <Flex align="center" gap={6}>
           <Button
             size="middle"
-            type="text"
+            type="default"
             icon={<ReloadOutlined />}
             aria-label={t('refreshMonitoring')}
             title={t('refreshMonitoring')}
@@ -693,7 +703,8 @@ const StageMonitoring = forwardRef<
               >
                 <Button
                   size="small"
-                  type={selected?.id === probe.id ? 'primary' : 'default'}
+                  color={selected?.id === probe.id ? 'primary' : 'default'}
+                  variant={selected?.id === probe.id ? 'filled' : 'text'}
                   aria-pressed={selected?.id === probe.id}
                   onClick={() => onSelect(probe)}
                   onFocus={() => {
@@ -765,6 +776,7 @@ const StageMonitoring = forwardRef<
             >
               {t('stageResults')}
             </Button>
+            <span className={styles.headerDivider} aria-hidden />
             <Button
               type="link"
               size="small"

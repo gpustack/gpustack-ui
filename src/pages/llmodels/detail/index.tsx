@@ -242,6 +242,13 @@ const DetailPage = ({
                 : '404'
             }
             title={t('deploymentUnavailable')}
+            style={{
+              minHeight: 'calc(100vh - 300px)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              alignItems: 'center'
+            }}
             extra={<Button onClick={data.refresh}>{t('refresh')}</Button>}
           />
         )}
@@ -415,6 +422,13 @@ const ModelDetail = () => {
       title={intl.formatMessage({
         id: 'modelMonitoring.deploymentUnavailable'
       })}
+      style={{
+        minHeight: 'calc(100vh - 300px)',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center'
+      }}
     />
   );
 };

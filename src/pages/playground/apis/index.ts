@@ -76,7 +76,8 @@ export const decisionQuery = async (
     cancelToken: options?.cancelToken,
     // Extra request headers (e.g. the opt-in image header
     // `TypeSafe-Danger-Zone-Images: true`); the gateway passes them through.
-    headers: options?.headers
+    headers: options?.headers,
+    skipErrorHandler: options?.skipErrorHandler ?? true
   });
 };
 

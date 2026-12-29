@@ -17,6 +17,7 @@ import {
   pdObservationGroups,
   pdRoleMetric,
   pdUnsupportedMetric,
+  pdUsesBootstrap,
   type PDRole
 } from '../utils/pd-metrics';
 import { pdTimingMetric } from '../utils/pd-timing';
@@ -262,7 +263,7 @@ export default function PDMonitoringContent({
   );
   const flowSpan =
     flowMetrics.length === 3 ? 8 : flowMetrics.length === 2 ? 12 : 24;
-  const sglang = backend?.toLowerCase().includes('sglang');
+  const sglang = pdUsesBootstrap(metrics, backend);
   const pdMetric = (
     key: string,
     title: string,

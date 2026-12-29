@@ -25,5 +25,15 @@ export default {
   'apikeys.type.auto': 'Создан автоматически',
   'apikeys.type.custom': 'Пользовательский',
   'apikeys.button.ipConfig': 'Управление доступом по IP',
-  'quotaLimits.button.title': 'Ограничение квоты'
+  'quotaLimits.button.title': 'Ограничение квоты',
+  'apikeys.table.requestPriority': 'Класс приоритета',
+  'apikeys.table.requestPriority.tips':
+    'Класс, с которым выполняются запросы ключа; выбирается в форме ключа в пределах политики владельца — кто бы ни редактировал ключ.',
+  'apikeys.form.requestPriorityClass': 'Класс приоритета',
+  'apikeys.form.requestPriorityClass.description':
+    'Если пусто, ключ выполняется с вашим собственным классом; при политике «Выбор в пределах потолка» — с baseline.',
+  'apikeys.requestPriority.current':
+    'Ваш класс приоритета: {name} ({value}). Политика: {policy}.',
+  'apikeys.requestPriority.fixedHint':
+    'Ваши ключи всегда выполняются с этим классом.'
 };

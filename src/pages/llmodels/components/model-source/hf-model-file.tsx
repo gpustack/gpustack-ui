@@ -324,7 +324,7 @@ const HFModelFile: React.FC<HFModelFileProps> = forwardRef((props, ref) => {
           ></Spin>
         </div>
       )}
-      <SimpleOverlay height={collapsed ? 'max-content' : 'calc(100vh - 300px)'}>
+      <SimpleOverlay height={collapsed ? 'max-content' : 'calc(100vh - 316px)'}>
         <div style={{ padding: '16px 24px' }}>
           {dataSource.loading ? (
             <ItemFileWrapper>

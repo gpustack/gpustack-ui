@@ -1,13 +1,14 @@
 // Render thinking and grouped tool progress from the ordered timeline.
 
 import {
+  BulbOutlined,
   CheckCircleOutlined,
   ExclamationCircleOutlined,
   MinusCircleOutlined,
   RightOutlined
 } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
-import { Button, Flex, Spin } from 'antd';
+import { Flex, Spin } from 'antd';
 import { useId, useState } from 'react';
 import type { ToolStep } from './timeline';
 import styles from './tool-activity.module.less';
@@ -275,9 +276,8 @@ export default function ToolActivity({
       aria-label={intl.formatMessage({ id: 'assistant.executionSteps' })}
       data-status={status}
     >
-      <Button
-        type="text"
-        block
+      <button
+        type="button"
         className={styles.toggle}
         aria-expanded={expanded}
         aria-controls={id}
@@ -299,9 +299,12 @@ export default function ToolActivity({
           {suffix && <span className={styles.suffix}>{suffix}</span>}
           {progress && <span className={styles.progress}> · {progress}</span>}
         </Flex>
-        <span className={styles.hint}>{toggle}</span>
-        <RightOutlined rotate={expanded ? 90 : 0} aria-hidden />
-      </Button>
+        <RightOutlined
+          className={styles.chevron}
+          rotate={expanded ? 90 : 0}
+          aria-hidden
+        />
+      </button>
       <ol id={id} className={styles.steps} hidden={!expanded}>
         {expanded &&
           rows.map((row) => (
@@ -324,15 +327,17 @@ export function ThinkingActivity({
   const [userExpanded, setUserExpanded] = useState<boolean>();
   const expanded = userExpanded ?? active;
   return (
-    <div className={styles.group}>
-      <Button
-        type="text"
-        block
+    <div className={styles.group} data-status={active ? 'running' : 'thinking'}>
+      <button
+        type="button"
         className={styles.toggle}
         aria-expanded={expanded}
         aria-controls={id}
         onClick={() => setUserExpanded(!expanded)}
       >
+        <span className={styles.marker} aria-hidden>
+          {active ? <Spin size="small" /> : <BulbOutlined />}
+        </span>
         <Flex component="span" align="center" className={styles.headline}>
           {intl.formatMessage({
             id: active
@@ -340,8 +345,12 @@ export function ThinkingActivity({
               : 'assistant.activity.thoughtProcess'
           })}
         </Flex>
-        <RightOutlined rotate={expanded ? 90 : 0} aria-hidden />
-      </Button>
+        <RightOutlined
+          className={styles.chevron}
+          rotate={expanded ? 90 : 0}
+          aria-hidden
+        />
+      </button>
       <div id={id} className={styles.thinking} hidden={!expanded}>
         {expanded && content}
       </div>

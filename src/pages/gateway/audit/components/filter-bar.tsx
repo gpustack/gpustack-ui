@@ -12,6 +12,7 @@
  * caller's role and the user filter is offered to managers only, matching the
  * resource tabs.
  */
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import useRangePickerPreset from '@/pages/dashboard/hooks/use-rangepicker-preset';
 import type { UsageDetailsStatus } from '@/pages/usage/config/types';
 import FilterBarCss from '@/pages/usage/styles/filter-bar.less';
@@ -468,199 +469,206 @@ const FilterBar: React.FC<FilterBarProps> = (props) => {
   );
 
   return (
-    <div className={FilterBarCss.wrapper}>
-      <div className={AuditCss.filters}>
-        <DatePicker.RangePicker
-          maxDate={dayjs()}
-          value={rangePickerValue}
-          format={'YYYY-MM-DD'}
-          picker={picker}
-          disabledDate={disabledDate}
-          presets={rangePresets}
-          allowClear={false}
-          style={{ width: '100%' }}
-          onChange={(dates) => {
-            if (dates?.[0] && dates?.[1]) {
-              onChange({ dateRange: [dates[0], dates[1]] });
-            }
-          }}
-        />
-        <SimpleSelect
-          allowClear
-          options={statusOptions}
-          placeholder={intl.formatMessage({ id: 'gateway.audit.col.status' })}
-          styles={{
-            wrapper: {
-              ...(statusValue != null ? activeFilterStyle : {})
-            }
-          }}
-          value={statusValue}
-          onChange={(value) => onStatusChange(single<StatusValue>(value))}
-        />
-        {canManageUsers ? (
-          <div
-            className={AuditCss.callerField}
-            style={{
-              ...(userId != null || apiKeyId != null ? activeFilterStyle : {})
-            }}
-          >
-            <Cascader
-              allowClear
-              showSearch
-              changeOnSelect
-              // antd 6 sizes its Cascader one step taller than a Select at
-              // every size name (lg: 54 vs 40), so the height is pinned to
-              // the bar's 40px instead of trusted to a size name.
-              style={{ height: 40, width: '100%' }}
-              isInFormItems={false}
-              placeholder={intl.formatMessage({
-                id: 'gateway.audit.filter.caller'
-              })}
-              options={callerTree}
-              value={callerPath}
-              expandTrigger="hover"
-              // Not the global ``cascader-popup-wrapper``: that one pins the
-              // popup into a field-anchored container, and this popup is
-              // rendered to the body. The class is this bar's own (hashed by
-              // the CSS Module), set beside antd's on the popup's root.
-              classNames={{
-                popup: { root: AuditCss.callerCascader }
-              }}
-              optionNode={callerOptionNode}
-              onChange={(value: (string | number | null)[] | undefined) => {
-                const leaf = String(value?.[value.length - 1] ?? '');
-                // An unresolved owner's heading is no filter: it stands for
-                // keys whose user is unknown, not for a user id to send.
-                // Ignored here, since a cascader option cannot be made
-                // unselectable without disabling the keys beneath it —
-                // reporting it would clear the caller filter in effect.
-                if (leaf.startsWith('owner:')) return;
-                onChange({
-                  userId: leaf.startsWith('user:')
-                    ? Number(leaf.slice(5))
-                    : undefined,
-                  apiKeyId: leaf.startsWith('key:')
-                    ? Number(leaf.slice(4))
-                    : undefined
-                });
-              }}
-            />
-          </div>
-        ) : (
-          entitySelect('apiKeyId', apiKeyOptions, 'usage.filter.apikey')
-        )}
-        {entitySelect('routeId', routeOptions, 'gateway.audit.filter.route')}
-        {entitySelect(
-          'clusterId',
-          clusterOptions,
-          'gateway.audit.filter.cluster'
-        )}
-        {modelSelect}
-        {entitySelect(
-          'providerId',
-          providerOptions,
-          'gateway.audit.filter.provider'
-        )}
-        {/* The two actions take the grid's trailing auto-width column, at
-              the end of the first row. */}
-        <Flex
-          align="center"
-          gap={4}
-          style={{ gridRow: '1', gridColumn: '8', justifySelf: 'end' }}
-        >
-          <Button
-            type="text"
-            style={{ color: 'var(--ant-color-text-tertiary)' }}
-            onClick={onRefresh}
-            icon={<SyncOutlined />}
-            // An icon-only button: the name is what a screen reader announces
-            // and what a keyboard user sees on focus.
-            title={intl.formatMessage({ id: 'common.button.refresh' })}
-            aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
-          />
-          <Button
-            icon={<DownloadOutlined />}
-            loading={exporting}
-            onClick={onExport}
-            title={intl.formatMessage({ id: 'usage.export.table' })}
-            aria-label={intl.formatMessage({ id: 'usage.export.table' })}
-          />
-        </Flex>
-        {/* The text filters take the second row on the first row's grid:
-            Request ID under date + status, method + URI under caller + route,
-            the tag key under cluster, the tag value under model + provider. */}
-        <Input
-          allowClear
-          size="large"
-          className={AuditCss.span2}
-          placeholder={intl.formatMessage({ id: 'gateway.audit.requestId' })}
-          value={requestId}
-          onChange={(e) => onRequestIdChange(e.target.value)}
-        />
-        {/* The method and the URI share the two columns the URI had: the
-            method takes a fixed share and the URI keeps the rest, so only
-            the URI gets narrower and the row's edges stay where they were. */}
-        <div className={AuditCss.methodAndUri}>
-          <SimpleSelect
-            allowClear
-            options={HTTP_METHODS.map((method) => ({
-              value: method,
-              label: method
-            }))}
-            placeholder={intl.formatMessage({
-              id: 'gateway.audit.filter.method'
-            })}
-            styles={{
-              wrapper: {
-                ...(requestMethod != null ? activeFilterStyle : {})
+    <ToolbarConfigProvider>
+      <div className={FilterBarCss.wrapper}>
+        <div className={AuditCss.filters}>
+          <DatePicker.RangePicker
+            maxDate={dayjs()}
+            value={rangePickerValue}
+            format={'YYYY-MM-DD'}
+            picker={picker}
+            disabledDate={disabledDate}
+            presets={rangePresets}
+            allowClear={false}
+            style={{ width: '100%' }}
+            onChange={(dates) => {
+              if (dates?.[0] && dates?.[1]) {
+                onChange({ dateRange: [dates[0], dates[1]] });
               }
             }}
-            value={requestMethod}
-            onChange={(value) =>
-              onChange({ requestMethod: single<string>(value) })
-            }
           />
+          <SimpleSelect
+            allowClear
+            options={statusOptions}
+            placeholder={intl.formatMessage({ id: 'gateway.audit.col.status' })}
+            styles={{
+              wrapper: {
+                ...(statusValue != null ? activeFilterStyle : {})
+              }
+            }}
+            value={statusValue}
+            onChange={(value) => onStatusChange(single<StatusValue>(value))}
+          />
+          {canManageUsers ? (
+            <div
+              className={AuditCss.callerField}
+              style={{
+                ...(userId != null || apiKeyId != null ? activeFilterStyle : {})
+              }}
+            >
+              <Cascader
+                allowClear
+                showSearch
+                changeOnSelect
+                // antd 6 sizes its Cascader one step taller than a Select at
+                // every size name (lg: 54 vs 40), so the height is pinned to
+                // the toolbar's 36px instead of trusted to a size name.
+                style={{
+                  height: 'var(--ant-control-height-lg, 36px)',
+                  width: '100%'
+                }}
+                isInFormItems={false}
+                placeholder={intl.formatMessage({
+                  id: 'gateway.audit.filter.caller'
+                })}
+                options={callerTree}
+                value={callerPath}
+                expandTrigger="hover"
+                // Not the global ``cascader-popup-wrapper``: that one pins the
+                // popup into a field-anchored container, and this popup is
+                // rendered to the body. The class is this bar's own (hashed by
+                // the CSS Module), set beside antd's on the popup's root.
+                classNames={{
+                  popup: { root: AuditCss.callerCascader }
+                }}
+                optionNode={callerOptionNode}
+                onChange={(value: (string | number | null)[] | undefined) => {
+                  const leaf = String(value?.[value.length - 1] ?? '');
+                  // An unresolved owner's heading is no filter: it stands for
+                  // keys whose user is unknown, not for a user id to send.
+                  // Ignored here, since a cascader option cannot be made
+                  // unselectable without disabling the keys beneath it —
+                  // reporting it would clear the caller filter in effect.
+                  if (leaf.startsWith('owner:')) return;
+                  onChange({
+                    userId: leaf.startsWith('user:')
+                      ? Number(leaf.slice(5))
+                      : undefined,
+                    apiKeyId: leaf.startsWith('key:')
+                      ? Number(leaf.slice(4))
+                      : undefined
+                  });
+                }}
+              />
+            </div>
+          ) : (
+            entitySelect('apiKeyId', apiKeyOptions, 'usage.filter.apikey')
+          )}
+          {entitySelect('routeId', routeOptions, 'gateway.audit.filter.route')}
+          {entitySelect(
+            'clusterId',
+            clusterOptions,
+            'gateway.audit.filter.cluster'
+          )}
+          {modelSelect}
+          {entitySelect(
+            'providerId',
+            providerOptions,
+            'gateway.audit.filter.provider'
+          )}
+          {/* The two actions take the grid's trailing auto-width column, at
+              the end of the first row. */}
+          <Flex
+            align="center"
+            gap={4}
+            style={{ gridRow: '1', gridColumn: '8', justifySelf: 'end' }}
+          >
+            <Button
+              type="text"
+              style={{ color: 'var(--ant-color-text-tertiary)' }}
+              onClick={onRefresh}
+              icon={<SyncOutlined />}
+              // An icon-only button: the name is what a screen reader announces
+              // and what a keyboard user sees on focus.
+              title={intl.formatMessage({ id: 'common.button.refresh' })}
+              aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
+            />
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exporting}
+              onClick={onExport}
+              title={intl.formatMessage({ id: 'usage.export.table' })}
+              aria-label={intl.formatMessage({ id: 'usage.export.table' })}
+            />
+          </Flex>
+          {/* The text filters take the second row on the first row's grid:
+            Request ID under date + status, method + URI under caller + route,
+            the tag key under cluster, the tag value under model + provider. */}
           <Input
             allowClear
             size="large"
-            placeholder={intl.formatMessage({ id: 'gateway.audit.filter.uri' })}
-            value={requestPath}
-            onChange={(e) => onRequestPathChange(e.target.value)}
+            className={AuditCss.span2}
+            placeholder={intl.formatMessage({ id: 'gateway.audit.requestId' })}
+            value={requestId}
+            onChange={(e) => onRequestIdChange(e.target.value)}
+          />
+          {/* The method and the URI share the two columns the URI had: the
+            method takes a fixed share and the URI keeps the rest, so only
+            the URI gets narrower and the row's edges stay where they were. */}
+          <div className={AuditCss.methodAndUri}>
+            <SimpleSelect
+              allowClear
+              options={HTTP_METHODS.map((method) => ({
+                value: method,
+                label: method
+              }))}
+              placeholder={intl.formatMessage({
+                id: 'gateway.audit.filter.method'
+              })}
+              styles={{
+                wrapper: {
+                  ...(requestMethod != null ? activeFilterStyle : {})
+                }
+              }}
+              value={requestMethod}
+              onChange={(value) =>
+                onChange({ requestMethod: single<string>(value) })
+              }
+            />
+            <Input
+              allowClear
+              size="large"
+              placeholder={intl.formatMessage({
+                id: 'gateway.audit.filter.uri'
+              })}
+              value={requestPath}
+              onChange={(e) => onRequestPathChange(e.target.value)}
+            />
+          </div>
+          <SimpleSelect
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            options={tagKeyOptions}
+            placeholder={intl.formatMessage({ id: 'gateway.audit.filter.tag' })}
+            // The note that only some tags are listed is a sentence, not a
+            // key: at the select's own width it would be cut to its first
+            // words. The popup is let grow to fit it instead.
+            popupMatchSelectWidth={false}
+            styles={{
+              wrapper: {
+                flex: 'unset',
+                ...(tagKey != null ? activeFilterStyle : {})
+              }
+            }}
+            value={tagKey}
+            onChange={(value) => onTagKeyChange(single<string>(value))}
+          />
+          <AutoComplete
+            allowClear
+            size="large"
+            className={AuditCss.span2}
+            disabled={!tagKey}
+            options={tagValueOptions.map((value) => ({ value }))}
+            placeholder={intl.formatMessage({
+              id: 'gateway.audit.filter.tagValue'
+            })}
+            value={tagValue}
+            onChange={(value) => onTagValueChange(String(value ?? ''))}
           />
         </div>
-        <SimpleSelect
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          options={tagKeyOptions}
-          placeholder={intl.formatMessage({ id: 'gateway.audit.filter.tag' })}
-          // The note that only some tags are listed is a sentence, not a
-          // key: at the select's own width it would be cut to its first
-          // words. The popup is let grow to fit it instead.
-          popupMatchSelectWidth={false}
-          styles={{
-            wrapper: {
-              flex: 'unset',
-              ...(tagKey != null ? activeFilterStyle : {})
-            }
-          }}
-          value={tagKey}
-          onChange={(value) => onTagKeyChange(single<string>(value))}
-        />
-        <AutoComplete
-          allowClear
-          size="large"
-          className={AuditCss.span2}
-          disabled={!tagKey}
-          options={tagValueOptions.map((value) => ({ value }))}
-          placeholder={intl.formatMessage({
-            id: 'gateway.audit.filter.tagValue'
-          })}
-          value={tagValue}
-          onChange={(value) => onTagValueChange(String(value ?? ''))}
-        />
       </div>
-    </div>
+    </ToolbarConfigProvider>
   );
 };
 

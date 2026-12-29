@@ -1,9 +1,10 @@
 // Display draft attachments and edit their labels and notes.
 
 import { useIntl } from '@umijs/max';
-import { Button, Flex, Input, Modal, Tag, Typography } from 'antd';
+import { Flex, Input, Modal, Tag, Typography } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { referenceUrl } from './composer-attachments';
+import styles from './index.module.less';
 
 export type AttachmentMetadata = { name?: string; note?: string };
 type EditableAttachment = AttachmentMetadata & { url?: string };
@@ -53,17 +54,19 @@ export function AttachmentEditor({
         else onClose();
       }}
     >
-      <Flex vertical gap="small">
+      <Flex vertical gap="middle">
         {saveError && (
           <Typography.Text type="danger">{saveError}</Typography.Text>
         )}
         {details && (
-          <Typography.Text type="secondary">{details}</Typography.Text>
+          <Typography.Text type="secondary" className={styles.settingsHint}>
+            {details}
+          </Typography.Text>
         )}
         {children}
         {isLink && (
-          <label>
-            {t('url')}
+          <label className={styles.fieldGroup}>
+            <span className={styles.fieldLabel}>{t('url')}</span>
             <Input
               aria-label={t('url')}
               value={value.url}
@@ -71,13 +74,13 @@ export function AttachmentEditor({
               placeholder="https://"
               onChange={(event) => change({ url: event.target.value })}
             />
-            <Typography.Text type="secondary">
+            <Typography.Text type="secondary" className={styles.settingsHint}>
               {t('linkNotice')}
             </Typography.Text>
           </label>
         )}
-        <label>
-          {t('name')}
+        <label className={styles.fieldGroup}>
+          <span className={styles.fieldLabel}>{t('name')}</span>
           <Input
             placeholder={fallback}
             value={value.name ?? ''}
@@ -85,8 +88,8 @@ export function AttachmentEditor({
             onChange={(event) => change({ name: event.target.value })}
           />
         </label>
-        <label>
-          {t('note')}
+        <label className={styles.fieldGroup}>
+          <span className={styles.fieldLabel}>{t('note')}</span>
           <Input.TextArea
             value={value.note ?? ''}
             maxLength={500}
@@ -124,16 +127,15 @@ export default function AttachmentChip({
           .join(' · ')}
         onClose={onRemove}
       >
-        <Button
-          type="text"
-          size="small"
-          style={{ maxWidth: 'min(14rem, 45vw)' }}
+        <button
+          type="button"
+          className={styles.chipTrigger}
           onClick={() => setEditing(true)}
         >
-          <Typography.Text ellipsis>
+          <Typography.Text ellipsis style={{ color: 'inherit' }}>
             {metadata?.name || fallback}
           </Typography.Text>
-        </Button>
+        </button>
       </Tag>
       {editing && (
         <AttachmentEditor

@@ -1,4 +1,14 @@
 export default {
+  'models.recipe.contribute.action': '贡献社区配方',
+  'models.recipe.contribute.title': '向 GPUStack 社区贡献配方',
+  'models.recipe.contribute.export': '选中要分享的配置，点击「导出 YAML」。',
+  'models.recipe.contribute.review':
+    '检查文件，移除凭据、私有模型名称、本地路径和内网地址。',
+  'models.recipe.contribute.paste':
+    '将完整的 YAML 粘贴到 GitHub Issue 表单中，可补充硬件环境和测试结果。',
+  'models.recipe.contribute.notice':
+    'Issue 将公开显示。校验通过后，系统会自动创建草稿 PR，供维护者审核。',
+  'models.recipe.contribute.create': '创建 GitHub Issue',
   'models.recipe.title': '配方',
   'models.recipe.identifying': '正在识别部署配方...',
   'models.recipe.waiting.model': '选择模型后查找部署配方',
@@ -32,6 +42,14 @@ export default {
   'models.recipe.hardware': '硬件',
   'models.recipe.checkpoint': '版本',
   'models.recipe.strategy': '策略',
+  'models.recipe.parallel.single': '单卡',
+  'models.recipe.parallel.multiStage': '多阶段部署',
+  'models.recipe.parallel.tensor': '张量并行',
+  'models.recipe.parallel.pipeline': '流水线并行',
+  'models.recipe.parallel.data': '数据并行',
+  'models.recipe.parallel.prefillContext': '预填充上下文并行',
+  'models.recipe.parallel.dataAttention': '注意力数据并行',
+  'models.recipe.parallel.expert': '专家并行',
   'models.recipe.advanced': '高级',
   'models.recipe.advanced.tips': '性能调优',
   'models.recipe.advanced.batchedTokens':
@@ -107,14 +125,19 @@ export default {
   'models.recipe.manage.card': '指定显卡',
   'models.recipe.manage.vendor': 'GPU 厂商',
   'models.recipe.manage.gpuModel': '显卡型号',
+  'models.recipe.manage.gpuModelPlaceholder': '选择或输入 GPU 型号',
   'models.recipe.manage.gpuModelTips':
     'GPU 名称中的型号，不含厂商名。H200 也匹配 H200 NVL、H200-SXM，但不匹配 H20。',
   'models.recipe.manage.gpuCount': '每节点卡数',
   'models.recipe.manage.workerCount': '节点数',
   'models.recipe.manage.features': '默认开启的功能',
+  'models.recipe.manage.pdFailed': '无法加载分离部署选项。',
   'models.recipe.manage.pdMode': '传输方案',
+  'models.recipe.manage.disaggregation': 'P/D 与 E/P/D 分离部署',
+  'models.recipe.manage.readyAll': '等待所有副本就绪',
+  'models.recipe.manage.recompute': 'KV 加载失败时重新计算',
   'models.recipe.manage.pdTips':
-    '上面的参数和环境变量两个角色都会使用，下面各角色的参数会追加在其后。KV 连接器、端口和路由由 GPUStack 配置。',
+    '各引擎角色使用上方的共享配置，并追加各自的参数和环境变量。推测解码仅用于 Prefill 和 Decode。Router 和 KV Conductor 使用独立配置。',
   'models.recipe.manage.new': '添加配方',
   'models.recipe.manage.add': '为 {name} 添加配置',
   'models.recipe.manage.copy': '克隆配置',
@@ -125,8 +148,7 @@ export default {
   'models.recipe.manage.verification': '验证',
   'models.recipe.manage.sourceColumn': '来源',
   'models.recipe.manage.filter.all': '全部来源',
-  'models.recipe.manage.filter.platform': '内置与上游',
-  'models.recipe.manage.filter.custom': '自定义',
+  'models.recipe.manage.community': '社区',
   'models.recipe.manage.source.custom': '自定义',
   'models.recipe.manage.source.gpustack-catalog': 'GPUStack 模型库',
   'models.recipe.manage.source.custom-catalog': '自定义模型库',
@@ -137,8 +159,8 @@ export default {
   'models.recipe.manage.platform': '所有组织',
   'models.recipe.manage.visibility':
     '此配方对 {scope} 可见。保存前请检查启动参数和环境变量中是否包含凭据。',
-  'models.recipe.manage.ownRouterLeftOut':
-    '部署自带的 Router（后端、镜像或启动命令）不会保存到配方：配方只把参数和环境变量加到 PD 模式由 GPUStack 运行的 Router 上。',
+  'models.recipe.manage.omittedRoleSettings':
+    '配方不包含自定义镜像、启动命令、挂载、调度规则和共享缓存服务。保存前请检查各角色配置。',
   'models.recipe.manage.saveFromDeployment': '保存为配方',
   'models.recipe.manage.exportTips': '勾选要导出的配置',
   'models.recipe.manage.import.tips':
@@ -152,6 +174,8 @@ export default {
   'models.recipe.manage.verified': '已验证',
   'models.recipe.manage.verifiedOnly': '仅已验证',
   'models.recipe.manage.anyModel': '任意模型',
+  'models.recipe.manage.anyModelDeployTips':
+    '此配方适用于任意模型，请先选择模型再部署。',
   'models.recipe.manage.scope.model': '指定模型',
   'models.recipe.manage.any': '任意',
   'models.recipe.manage.recipe': '配方',

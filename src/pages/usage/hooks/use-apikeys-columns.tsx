@@ -5,6 +5,14 @@ import { useMemo } from 'react';
 import DeletedTag from '../components/deleted-tag';
 import { BreakdownItem as ListItem } from '../config/types';
 
+const formatCount = (value?: number | null) =>
+  typeof value === 'number' ? value.toLocaleString() : (value ?? '-');
+
+const formatPositiveCount = (value?: number | string | null) => {
+  if (!value) return '-';
+  return typeof value === 'number' ? value.toLocaleString() : value;
+};
+
 const useAPIKeysColumns = () => {
   const intl = useIntl();
 
@@ -14,6 +22,7 @@ const useAPIKeysColumns = () => {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: ['api_key', 'identity', 'value', 'api_key_name'],
         key: 'api_key_name',
+        width: 220,
         render: (text: string, record: ListItem) => (
           <span className="flex items-center gap-8">
             <AutoTooltip ghost title={<span>{text}</span>}>
@@ -46,8 +55,8 @@ const useAPIKeysColumns = () => {
         dataIndex: 'models_called',
         key: 'models_called',
         sorter: true,
-        render: (text: string, record: ListItem) => (
-          <AutoTooltip ghost>{text || '-'}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatPositiveCount(text)}</AutoTooltip>
         )
       },
       {
@@ -55,8 +64,8 @@ const useAPIKeysColumns = () => {
         dataIndex: 'input_tokens',
         key: 'input_tokens',
         sorter: true,
-        render: (text: string[], record: ListItem) => (
-          <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
@@ -68,16 +77,16 @@ const useAPIKeysColumns = () => {
         dataIndex: 'input_cached_tokens',
         key: 'input_cached_tokens',
         sorter: true,
-        render: (text: number, record: ListItem) => (
-          <AutoTooltip ghost>{text ?? '-'}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
         title: intl.formatMessage({ id: 'usage.filter.outputTokens' }),
         dataIndex: 'output_tokens',
         key: 'output_tokens',
-        render: (text: string[], record: ListItem) => (
-          <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
@@ -88,7 +97,9 @@ const useAPIKeysColumns = () => {
         ellipsis: {
           showTitle: false
         },
-        render: (text: number) => <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
+        )
       },
       {
         title: intl.formatMessage({ id: 'usage.filter.apiRequests' }),
@@ -98,12 +109,15 @@ const useAPIKeysColumns = () => {
         ellipsis: {
           showTitle: false
         },
-        render: (text: number) => <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
+        )
       },
       {
         title: intl.formatMessage({ id: 'usage.table.lastActive' }),
         dataIndex: 'last_active',
         key: 'last_active',
+        width: 130,
         ellipsis: {
           showTitle: false
         },

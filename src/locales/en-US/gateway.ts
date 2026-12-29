@@ -45,5 +45,30 @@ export default {
   'gateway.audit.status.ok': 'Succeeded',
   'gateway.audit.status.failed': 'Failed',
   'gateway.audit.archived': 'Archived',
-  'gateway.audit.link': 'View audit'
+  'gateway.audit.link': 'View audit',
+
+  // --- Gateway > Priority Classes: what a request priority is granted as ---
+  'gateway.priorityClasses.add': 'Add Class',
+  'gateway.priorityClasses.edit': 'Edit Class',
+  'gateway.priorityClasses.delete.tips':
+    'A class still granted to a user or an API key cannot be deleted; reassign them first.',
+  'gateway.priorityClasses.filter.name': 'Search by name',
+  'gateway.priorityClasses.builtin': 'Built-in',
+  'gateway.priorityClasses.table.name': 'Class',
+  'gateway.priorityClasses.table.value': 'Value',
+  'gateway.priorityClasses.form.rule.name':
+    'Start with a lowercase letter; use only a-z, 0-9, - or _, up to 32 characters.',
+  'gateway.priorityClasses.form.name.placeholder': 'lowercase, e.g. realtime',
+  'gateway.priorityClasses.form.value.description':
+    'From -100 to 100; a larger value is more urgent, 0 is the baseline. Each value belongs to one class only.',
+  'gateway.priorityClasses.default': 'Default',
+  'gateway.priorityClasses.setDefault': 'Set as default',
+  'gateway.priorityClasses.builtin.urgent':
+    'Front of the queue: interactive requests that must go ahead of everything. Grant only where truly needed.',
+  'gateway.priorityClasses.builtin.elevated':
+    'Above the baseline: latency-sensitive online services.',
+  'gateway.priorityClasses.builtin.baseline':
+    'The baseline: requests without a priority run here, and it is what a new user is given.',
+  'gateway.priorityClasses.builtin.deferred':
+    'Below the baseline: requests that can wait their turn.'
 };

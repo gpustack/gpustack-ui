@@ -40,12 +40,12 @@ export const nsSessionJSONStorage: JSONStorage<any> = {
 export const clearStorageUserSettings = () => {
   try {
     const savedSettings = JSON.parse(nsLocal.get('userSettings') || '{}');
-    // colorPrimary is an enterprise-wide branding setting (set by admins
-    // and applied by `onAppInit` from /enterprise/settings), not a per-user
-    // preference. Preserve it across login — otherwise the next layout
-    // mount triggers `atomWithStorage.onMount`, re-reads localStorage,
-    // and falls back to the default color until a full page refresh
-    // re-runs `applyEnterpriseSettings`.
+    // colorPrimary and colorLink are enterprise-wide branding settings (set by
+    // admins and applied by `onAppInit` from /enterprise/settings), not
+    // per-user preferences. Preserve them across login — otherwise the next
+    // layout mount triggers `atomWithStorage.onMount`, re-reads localStorage,
+    // and falls back to the default colors until a full page refresh re-runs
+    // `applyEnterpriseSettings`.
     nsLocal.set(
       'userSettings',
       JSON.stringify({
@@ -64,7 +64,8 @@ export const resetStorageUserSettings = () => {
       'userSettings',
       JSON.stringify({
         ...defaultSettings,
-        colorPrimary: undefined
+        colorPrimary: undefined,
+        colorLink: undefined
       })
     );
   } catch (error) {

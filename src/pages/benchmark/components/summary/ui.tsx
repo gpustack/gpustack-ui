@@ -102,7 +102,7 @@ const useStyles = createStyles(({ css }) => ({
     }
   `,
   tagRecommended: css`
-    color: var(--ant-color-primary);
+    color: var(--ant-color-primary-text);
     background: var(--ant-color-primary-bg);
   `,
   tagPeak: css`
@@ -138,7 +138,7 @@ const useStyles = createStyles(({ css }) => ({
       align-items: center;
       gap: 12px;
       flex-wrap: wrap;
-      padding: 14px 20px;
+      padding: 16px 20px;
     }
     .panel-head.divided {
       border-bottom: 1px solid var(--ant-color-border-secondary);
@@ -151,7 +151,7 @@ const useStyles = createStyles(({ css }) => ({
       flex: 1;
     }
     .panel-body {
-      padding: 4px 16px 14px;
+      padding: 4px 16px 16px;
     }
     .panel-body.flush {
       padding: 0;
@@ -159,9 +159,10 @@ const useStyles = createStyles(({ css }) => ({
   `,
   // Monospace pill carrying the selected stage's load value.
   loadChip: css`
+    font-family: var(--ant-font-family-code);
     font-size: 12px;
     font-weight: 600;
-    color: var(--ant-color-primary);
+    color: var(--ant-color-primary-text);
     background: var(--ant-color-primary-bg);
     border: 1px solid var(--ant-color-primary-border);
     border-radius: 6px;

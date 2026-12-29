@@ -1,113 +1,84 @@
 ---
 name: create-crud-page
-description: Scaffold a CRUD list/table page module in the gpustack-ui monorepo. Use when creating a new page module, building a list/table page, adding a create/edit drawer, or setting up the components/config/forms/hooks/services structure for a feature.
+description: >-
+  Scaffold a CRUD list/table page module in gpustack-ui or adopting GPUStack UI packages.
+  Use when creating a new page module, building a list/table page, adding a
+  create/edit FormDrawer, or setting up the components/config/forms/hooks/services
+  structure for a feature.
 ---
 
 # Create a CRUD Table Page
 
-## Inputs (do this first)
+## Inputs (Collect First)
 
-- The argument passed to this skill is the **module name** (e.g. `/create-crud-page api-keys` → module `api-keys`). If no name was given, ask for it.
-- **Always ask the user for the API documentation before generating any code**, even if a module name was provided:
+1. Confirm the **module name** (e.g., `api-keys`).
+2. **Always ask for the API documentation before generating any code** (OpenAPI/Swagger URL, schema file path, or interface description). Derive `config/types.ts` (`FormData`, `ListItem`), `services/` request hooks, and form fields strictly from that schema — never guess field names or endpoints.
+3. **Ask which form layout to scaffold**: (1) a plain form without tabs (default), or (2) a tabbed form using `ScrollSpyTabs` (only when the schema genuinely has multiple grouped sections).
 
-  > Where is the API documentation for this module? (OpenAPI/Swagger URL, schema file path, or an interface description)
+Before building anything: **prioritize reusing shared `components`, `hooks`, and `utils` from `@gpustack/core-ui`** (see `../gpustack-ui-review/references/component-catalog.yaml`).
 
-- Wait for the answer, then read/fetch it. Derive `config/types.ts` (`FormData`, `ListItem`), the `services` request hooks, and form fields from that schema. Do not guess field names or endpoints — if the doc is missing details, ask.
+## Module Structure
 
-- **Also ask which form layout to scaffold:**
-
-  > Should the form use tabs? (1) a plain form without tabs, or (2) a tabbed form
-
-  Choose the form structure in section 3 accordingly. Default to **no tabs** unless the user picks tabs or the schema clearly has many grouped sections.
-
----
-
-Before anything: **reuse common `components`, `hooks`, and `utils` from `@gpustack/core-ui` whenever possible.**
-
-Reference implementation for sections below: `src/pages/model-routes`.
-
-## Module structure
-
-Create the module under `src/pages/{module}`:
+Create the module under `src/pages/{module}` (or the package's `src/lib/pages/{module}` directory in plugin packages):
 
 ```text
-{module}
-├── components
-├── config
-├── forms
-├── hooks
-├── index.tsx
-└── services
+{module}/
+├── apis/         # plain HTTP request functions (URLs, payloads, response types)
+├── components/   # add-{feature}-modal.tsx, extracted {feature}-cell.tsx
+├── config/
+│   ├── index.ts  # static constants, enums, *ValueMap / *LabelMap, StatusMaps mapping
+│   └── types.ts  # TypeScript types only (FormData, ListItem)
+├── forms/        # index.tsx (+ optional FormContext for complex multi-component forms)
+├── hooks/        # use-{feature}-columns.tsx, use-create-{feature}.ts
+├── services/     # request hooks via useQueryDataList / useQueryData from @gpustack/core-ui
+└── index.tsx     # list page entry
 ```
 
-## 1. components
+For multi-tab pages, give each tab its own `{tab}/` subdirectory and keep page-level `components/`, `hooks/`, `config/`, and `services/` strictly for code shared by two or more tabs.
 
-Module-specific components.
+## Section Conventions
 
-- The create/edit form component is named `add-xxx-modal.tsx` (repo convention — keep the `-modal` suffix even though it is built with `FormDrawer`).
-- Use `FormDrawer` from `@gpustack/core-ui`.
-- If a table cell's render logic/structure is complex, extract it into `xxx-cell.tsx`.
+### 1. Components (`components/`)
+- Name the create/edit drawer `add-{feature}-modal.tsx` (keep the `-modal` suffix even when built with `FormDrawer`).
+- Use `FormDrawer` from `@gpustack/core-ui` for create/edit forms (bundles `GSDrawer` + `ColumnWrapper` + `ModalFooter` + `destroyOnHidden={true}`, `dismissible={false}` default; wrap `onSubmit` with `useSubmitLock`'s `guard` in the caller). Use `GSDrawer` with `destroyOnHidden` and `ColumnWrapper` (or explicit `paddingInline: 24` for plain content) for non-form detail drawers.
+- Use `DeleteModal` for destructive deletions and `ConfirmModal` for non-destructive confirmations.
+- Extract complex table cell renderers into `{feature}-cell.tsx`.
 
-## 2. config
+### 2. Config (`config/`)
+- `config/types.ts`: types only (`FormData` for form shape, `ListItem` for table rows).
+- `config/index.ts`: static constants, value/label maps, and status mappings.
+- Translatable `Select` options: set `label` to the locale key and `locale: true`.
 
-```text
-config
-├── index.ts   # static configs & constants
-└── types.ts   # TypeScript types
-```
+### 3. Forms (`forms/`)
+- Put the main form in `forms/index.tsx`; wrap with `ScrollSpyTabs` only when tabbed.
+- Use `getRuleMessage` from `useAppUtils()` (`@gpustack/core-ui`) for standard required-field validation.
+- Match dynamic add-item fields to schema: plain object → `LabelSelector`, `string[]` → `ListInput`, object array → `MetadataList`.
+- For cascading/dependent selections and async race protection, follow the **form-patterns** skill (`../form-patterns/SKILL.md`).
+- Use `SectionTitle` from `@gpustack/core-ui` (fixed `medium`/`500` weight, not `<Divider titlePlacement="left">`) and pass flush inline `type="link"` `<PlusOutlined />` add buttons via `SectionTitle`'s `extra` prop rather than full-width dashed block buttons.
 
-Naming: form types → `FormData`; table list item types → `ListItem`.
+### 4. List Page Entry & Columns (`index.tsx` & `hooks/`)
+- **Data fetching & `pageSize` persistence**: Use `useTableFetch({ key: PaginationKey.X })` from `@gpustack/core-ui` (cross-repo standard) — or `usePaginationStatus(PaginationKey.X)` from `@/hooks/use-pagination-status` in `gpustack-ui` for custom-fetch paginated lists — so `pageSize` persists across route switches.
+- **Toolbar**: Use `FilterBar` or `PageTools` (`36px` toolbar height, `8px` left / `12px` right / `16px` bottom margin) with `BaseSelect` for all filter dropdowns (never bare `antd Select`). Trigger queries on filter change with debounce + abort/race cancellation.
+- **Table**: Default to `Table as SealTable` from `@gpustack/core-ui` for all new data tables (never bare `antd Table` for a list/detail/overview table; omit `tableName`/`rowSelection` or disable `showRowNumber`/`columnSettings`/`resizable`/`stickyPagination` on lightweight embedded tables):
+  - Pass `tableName` aligned to `PaginationKey`.
+  - Give **every** column a unique `dataIndex` (including render-only action/operation columns) to prevent cell key collisions.
+  - Mark primary identifier and action columns `hideable: false`, and action columns `resizable: false`.
+  - Set `scroll={{ x: true }}` (never `'max-content'`), keep `minWidth` floors (`>= 176` for timestamps), and avoid lone `name` `span: 2` against `1fr` siblings.
+  - Wrap single-line long text in `AutoTooltip` (never `flexWrap` untruncated text).
+  - Pass `showSizeChanger: true` with `hideOnSinglePage: pageSize === DEFAULT_PAGE_SIZE`.
+- **Empty state**: Pass `NoResult` for page lists and pair its `minHeight` with equal `emptyMinHeight` on `SealTable` to prevent refresh jumps. Use `Empty` with `image={Empty.PRESENTED_IMAGE_SIMPLE}` for simple non-page tables.
+- **Card-style lists**: Use `InfiniteScrollerProvider` and Ant Design `Row` / `Col` (no `@media` queries unless requested).
 
-## 3. forms
+### 5. APIs & Services (`apis/` & `services/`)
+- Put plain HTTP request functions in `apis/` and wrap them into React hooks in `services/` using `useQueryDataList` (lists) or `useQueryData` (single records; `useRequest` is an alias for `useQueryData`) from `@gpustack/core-ui`. Keep requests action-driven (avoid `useEffect` fetch chains) and guard writes with `useSubmitLock`.
 
-Main form component goes in `forms/index.tsx`.
-
-- **Complex interactions** (Form.Item split across components): create a dedicated Form Context and wrap with `FormContext.Provider`.
-- **Tab-based forms**: use `ScrollSpyTabs` from `@gpustack/core-ui`, wrapping the `Form` or `FormContext.Provider`. Do not use tabs unless necessary.
-- **Required-field validation**: use `getRuleMessage` for standard `input`/`select`.
-- For cascading selectors and async race protection, follow the **form-patterns** skill.
-
-## 4. hooks
-
-- Table columns → `use-xxx-columns.tsx`.
-- Open/close hooks for `add-xxx-modal.tsx` → `use-create-xxx.ts`.
-
-## 5. index.tsx (list page entry)
-
-- **Data fetching**: `useTableFetch` from `@gpustack/core-ui`.
-- **Data display**:
-  - Standard table → Ant Design `Table`. Ref: `src/pages/users/index.tsx`.
-  - Expandable/collapsible rows → `Table` from `@gpustack/core-ui`. Ref: `src/pages/model-routes/index.tsx`.
-  - Card-style lists → use `InfiniteScrollerProvider`. Ref: `src/pages/backends/index.tsx`.
-
-## 6. services
-
-`request` is injected via a provider — do **not** create a centralized `apis` directory like in `gpustack-ui`. Define request hooks directly in `services`.
-
-- Use `useRequest` from `@gpustack/core-ui`, or `useQueryData` (same underlying method).
-- Ref: `src/pages/gpu-service/storage-types/services/use-create-storage-type.ts`.
-
-## 7. Empty data
-
-- Page table lists → `NoResult`.
-- Simple (non-page) tables → `Empty` with `image={Empty.PRESENTED_IMAGE_SIMPLE}`.
-
-## Common UI conventions
-
-- **Drawer/Modal open/close**: use `useBodyScroll` from `@gpustack/core-ui`. Ref: `src/pages/model-routes/hooks/use-create-route.ts`.
-- **Status display** (success/failed/processing/warning): use `StatusTag`, never `Tag` from `antd` directly. See **Status display** below. Ref: `src/pages/llmodels/components/table-list.tsx`.
-- **Permission-gated visibility**: use `Access` / `useAccess`. Ref: `src/pages/access/index.tsx`.
-- **Styles**: avoid `styled-components` for complex/large styling. Prefer `createStyles` for component-scoped dynamic styles, CSS Modules (`xxx.module.less`) for static structured styles.
-
-## Status display
-
-Use `StatusTag` from `@gpustack/core-ui` for status display. Do not use `Tag` from `antd` directly.
-
-1. Define the mapping from business status values to UI status values in the module's `config/index.ts`:
+### 6. Status Display, Permissions, Styles & i18n
+- **Status & tags**: Route by meaning — `StatusTag` (semantic status with dynamic message, mapped via `StatusMaps`), `StatusDot` (fixed enum, no message), `ThemeTag` (standalone category), `TextAttribute` (subordinate annotation). Never pass raw backend strings (`running`, `pending`) directly to `StatusTag.status`:
 
 ```ts
-import { StatusMaps } from '@/config';
-import { StatusType } from '@/config/types';
+import { config, type StatusType } from '@gpustack/core-ui';
+
+const { StatusMaps } = config;
 
 export const XxxStatusValueMap = {
   Running: 'running',
@@ -115,29 +86,15 @@ export const XxxStatusValueMap = {
   Failed: 'failed'
 };
 
-export const XxxStatusLabelMap: Record<string, string> = {
-  [XxxStatusValueMap.Running]: 'Running',
-  [XxxStatusValueMap.Pending]: 'Pending',
-  [XxxStatusValueMap.Failed]: 'Failed'
-};
-
-export const status: Record<string, StatusType> = {
+export const XxxStatusStatusMap: Record<string, StatusType> = {
   [XxxStatusValueMap.Running]: StatusMaps.success,
   [XxxStatusValueMap.Pending]: StatusMaps.transitioning,
   [XxxStatusValueMap.Failed]: StatusMaps.error
 };
 ```
 
-2. In table columns, pass only the UI status value and display text required by `StatusTag`:
-
-```tsx
-<StatusTag
-  statusValue={{
-    status: status[value],
-    text: XxxStatusLabelMap[value] || value,
-    message: record.state_message
-  }}
-/>
-```
-
-`statusValue.status` must be a value mapped from `StatusMaps` (`success`, `transitioning`, `warning`, `error`, `inactive`). Do not pass business status values such as `running` or `pending` directly.
+- **Permissions**: Gate admin/org-admin actions with `Access` / `useAccess`.
+- **Modal body scroll lock**: `ScrollerModal` manages `useBodyScroll` automatically — keep it mounted and toggle `open` (never conditionally unmount while open). Use `useBodyScroll` directly only in custom scroll-locking overlays.
+- **Styles**: Avoid new `styled-components`; prefer `createStyles` or `*.module.less` with theme tokens.
+- **i18n**: Add every new key to all 5 locales (`en-US`, `zh-CN`, `ja-JP`, `ru-RU`, `tr-TR`) and run the repository's locale check script (e.g., `npm run check:locales`).
+- **Tests**: Place new tests in the owning directory's `__tests__/`.

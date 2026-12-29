@@ -23,7 +23,7 @@ const RightActions: React.FC<RightActionsProps> = ({
   const showSourceEntry = useSourceConfigVisible();
 
   return (
-    <Space size={16}>
+    <Space size={12}>
       {showSourceEntry && (
         <BackendSourceEntry onSaved={onSourceSaved}></BackendSourceEntry>
       )}

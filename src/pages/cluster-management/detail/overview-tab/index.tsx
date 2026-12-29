@@ -78,7 +78,7 @@ export default function OverviewTab() {
     : [charts.host[0], charts.host[1]];
 
   return (
-    <Flex vertical gap={20}>
+    <Flex vertical gap={16}>
       <Flex gap={6} align="center" justify="space-between">
         <Flex align="center" gap={4}>
           <Typography.Text type="secondary">

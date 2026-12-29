@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 export interface FormContextProps {
   meta?: Record<string, any>;
   modelList: Global.BaseOption<string, Global.EmptyObject>[];
+  modelDisabled?: boolean;
   onValuesChange?: (changeValues: any, value: Record<string, any>) => void;
   onModelChange?: (model: string) => void;
 }

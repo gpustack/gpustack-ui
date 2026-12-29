@@ -36,7 +36,12 @@ mock.module(
 );
 mock.module(
   new URL('../../components/scope-toolbar.tsx', import.meta.url).href,
-  { defaultExport: () => null }
+  {
+    defaultExport: ({ showViewControl, onViewChange }: any) => {
+      if (showViewControl) viewControl = { onChange: onViewChange };
+      return null;
+    }
+  }
 );
 mock.module(
   new URL('../../components/monitoring-view-control.tsx', import.meta.url).href,

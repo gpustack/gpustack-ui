@@ -63,5 +63,6 @@ export default {
   'menu.gateway.providers': 'プロバイダー',
   'menu.gateway.audit': '監査',
   'menu.gateway.mcp': 'MCP',
-  'menu.gateway.plugins': 'プラグイン'
+  'menu.gateway.plugins': 'プラグイン',
+  'menu.settings.priorityClasses': '優先度クラス'
 };

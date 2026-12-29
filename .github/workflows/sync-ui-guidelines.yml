@@ -1,0 +1,74 @@
+# Pull-based sync workflow for adopting GPUStack UI repositories.
+# Copy to .github/workflows/sync-ui-guidelines.yml in each adopting repository.
+#
+# Pulls skills and OpenCodeReview rules from the public gpustack/gpustack-ui-guidelines
+# repository on demand (Actions UI -> "Run workflow" or
+# `gh workflow run sync-ui-guidelines.yml`), requiring no cross-repository PAT.
+#
+# Prerequisite in target repository settings:
+#   Settings -> Actions -> General -> Workflow permissions ->
+#   Allow GitHub Actions to create and approve pull requests.
+
+name: Sync UI Guidelines
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag, or commit SHA of gpustack/gpustack-ui-guidelines to sync'
+        required: false
+        default: 'main'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          path: target
+
+      - name: Checkout gpustack/gpustack-ui-guidelines
+        id: guidelines
+        uses: actions/checkout@v4
+        with:
+          repository: gpustack/gpustack-ui-guidelines
+          ref: ${{ inputs.ref || 'main' }}
+          path: source
+
+      - name: Sync skills and OpenCodeReview rules
+        run: |
+          mkdir -p target/.claude/skills target/.agents/skills target/.opencodereview
+          for skill_dir in source/skills/*; do
+            [ -d "$skill_dir" ] || continue
+            skill_name=$(basename "$skill_dir")
+            rm -rf "target/.claude/skills/$skill_name"
+            mkdir -p "target/.claude/skills/$skill_name"
+            cp -R "$skill_dir/." "target/.claude/skills/$skill_name/"
+            rm -rf "target/.agents/skills/$skill_name"
+            ln -s "../../.claude/skills/$skill_name" "target/.agents/skills/$skill_name"
+          done
+          cp source/opencodereview/rule.json target/.opencodereview/rule.json
+
+      - name: Create or update sync Pull Request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          path: target
+          branch: chore/sync-ui-guidelines
+          commit-message: 'chore(ui-rules): sync guidelines and review rules from gpustack-ui-guidelines'
+          title: 'chore(ui-rules): sync UI guidelines and review rules'
+          body: |
+            Automated sync from `gpustack/gpustack-ui-guidelines` (`${{ steps.guidelines.outputs.commit }}`).
+
+            Updated files:
+            - `.claude/skills/{gpustack-ui-review,create-crud-page,form-patterns,visual-refinement}/**`
+            - `.agents/skills/*` (relative symlinks to `.claude/skills/*`)
+            - `.opencodereview/rule.json`
+
+            Do not edit these files directly in this repository; make changes upstream in `gpustack/gpustack-ui-guidelines`.
+          delete-branch: true

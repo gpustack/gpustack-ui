@@ -1,0 +1,72 @@
+import { PageActionType } from '@/config/types';
+import { FormDrawer, ModalFooter, useSubmitLock } from '@gpustack/core-ui';
+import { useRef } from 'react';
+import { FormData, ListItem } from '../config/types';
+import PriorityClassForm from '../forms';
+
+type EditPriorityClassModalProps = {
+  title: string;
+  action: PageActionType;
+  open: boolean;
+  onOk: (values: FormData) => void;
+  data?: ListItem | null;
+  onCancel: () => void;
+};
+
+const EditPriorityClassModal: React.FC<EditPriorityClassModalProps> = ({
+  title,
+  action,
+  open,
+  onOk,
+  data,
+  onCancel
+}) => {
+  const form = useRef<any>(null);
+  const { loading, guard, run, release } = useSubmitLock();
+
+  const handleSubmit = () => {
+    guard(() => form.current?.submit());
+  };
+
+  const handleCancel = () => {
+    form.current?.resetFields();
+    onCancel();
+  };
+
+  const onFinish = async (values: FormData) => {
+    await run(() => onOk({ ...values }));
+  };
+
+  return (
+    <FormDrawer
+      title={title}
+      open={open}
+      onCancel={handleCancel}
+      onSubmit={handleSubmit}
+      width={600}
+      footer={
+        <ModalFooter
+          onOk={handleSubmit}
+          onCancel={handleCancel}
+          loading={loading}
+          style={{
+            padding: '16px 24px 8px',
+            display: 'flex',
+            justifyContent: 'flex-end'
+          }}
+        />
+      }
+    >
+      <PriorityClassForm
+        ref={form}
+        action={action}
+        currentData={data}
+        onFinish={onFinish}
+        onFinishFailed={release}
+        open={open}
+      />
+    </FormDrawer>
+  );
+};
+
+export default EditPriorityClassModal;

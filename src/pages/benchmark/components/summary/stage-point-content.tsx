@@ -42,7 +42,7 @@ export default function StagePointContent({
           label: intl.formatMessage({
             id: 'benchmark.detail.status.recommended'
           }),
-          color: 'var(--ant-color-primary)',
+          color: 'var(--ant-color-primary-text)',
           bg: 'var(--ant-color-primary-bg)'
         }
       : null,

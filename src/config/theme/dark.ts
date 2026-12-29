@@ -1,4 +1,4 @@
-import { COLOR_PRIMARY, FONT_FAMILY } from './constants';
+import { COLOR_PRIMARY, FONT_FAMILY, FONT_FAMILY_CODE } from './constants';
 
 export default {
   'root-entry-name': 'variable',
@@ -8,6 +8,13 @@ export default {
     // is set here rather than left to the global borderRadiusLG.
     Modal: {
       borderRadiusLG: 12
+    },
+    // Keep in step with light.ts — Segmented sits one step up the radius scale.
+    Segmented: {
+      borderRadiusLG: 8,
+      borderRadius: 6,
+      borderRadiusSM: 4,
+      borderRadiusXS: 3
     },
     Input: {
       inputFontSize: 14,
@@ -25,8 +32,8 @@ export default {
     },
     Table: {
       headerBorderRadius: 6,
-      cellPaddingInline: 16,
-      cellPaddingBlock: 6,
+      cellPaddingInline: 12,
+      cellPaddingBlock: 12,
       cellFontSize: 14,
       rowSelectedHoverBg: '#272727',
       rowHoverBg: '#272727',
@@ -34,6 +41,7 @@ export default {
       headerSortActiveBg: 'transparent',
       headerSortHoverBg: 'transparent',
       bodySortBg: 'transparent',
+      headerSplitColor: 'rgba(255, 255, 255, 0.12)',
       headerBg: 'none'
     },
     Button: {
@@ -60,11 +68,11 @@ export default {
       itemSelectedColor: COLOR_PRIMARY,
       darkItemSelectedBg: '#141414',
       darkItemHoverBg: 'rgba(255, 255, 255, 0.03)',
-      groupTitleColor: 'rgba(0,0,0,1)',
-      itemHoverColor: 'rgba(0,0,0,1)',
-      itemColor: 'rgba(0,0,0,1)',
-      itemHoverBg: 'rgb(24 25 27)',
-      itemActiveBg: 'rgb(24 25 27)',
+      groupTitleColor: 'rgba(255, 255, 255, 0.88)',
+      itemHoverColor: 'rgba(255, 255, 255, 0.88)',
+      itemColor: 'rgba(255, 255, 255, 0.65)',
+      itemHoverBg: 'rgba(255, 255, 255, 0.06)',
+      itemActiveBg: 'rgba(255, 255, 255, 0.08)',
       menuItemSelectedBg: '#292929'
     },
     Progress: {
@@ -107,14 +115,30 @@ export default {
   token: {
     darkMode: true,
     fontFamily: FONT_FAMILY,
+    fontFamilyCode: FONT_FAMILY_CODE,
     colorText: '#ccc',
     colorPrimary: COLOR_PRIMARY,
+    // Raised lightness for link / text-button readability in dark mode:
+    // #4ca3ff clears 5.8:1 on #1e1e1e containers and 5.05:1 on #292929 overlays.
+    colorPrimaryText: '#4ca3ff',
+    colorPrimaryTextHover: '#73b7ff',
+    colorLink: '#4ca3ff',
+    colorLinkHover: '#73b7ff',
+    colorLinkActive: '#3b8fe8',
     colorSuccess: '#48A77E',
-    colorBorder: '#3a3a3a',
+    // Translucent alpha borders preserve crisp, uniform separation across all
+    // dark surface depths (#141414 layout, #1e1e1e container, #292929 elevated).
+    colorBorder: 'rgba(255, 255, 255, 0.14)',
+    colorBorderSecondary: 'rgba(255, 255, 255, 0.08)',
+    colorSplit: 'rgba(255, 255, 255, 0.08)',
+    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.36)',
+    boxShadowSecondary:
+      '0 6px 20px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.32)',
     borderRadiusOuter: 6,
     borderRadiusLG: 6,
     borderRadius: 4,
     borderRadiusSM: 3,
+    borderRadiusXS: 2,
     fontSize: 14,
     motion: true,
     // `colorFill: '#0A0A0A'` was here alongside `colorBgBase` and is gone.

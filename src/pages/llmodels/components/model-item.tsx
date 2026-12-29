@@ -48,7 +48,7 @@ const CardWrapper = styled.div`
   &:hover {
     .operations {
       background-color: var(--ant-color-fill-tertiary);
-      border-radius: var(--ant-border-radius-lg);
+      border-radius: var(--ant-border-radius);
     }
   }
   height: 100%;
@@ -108,7 +108,6 @@ const ModelItemContent = styled.div`
       border-radius: 4px;
       font-size: 12px;
       height: 22px;
-      opacity: 0.7;
     }
   }
 `;

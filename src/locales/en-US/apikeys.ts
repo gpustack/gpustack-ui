@@ -25,5 +25,14 @@ export default {
   'apikeys.type.auto': 'Auto-generated',
   'apikeys.type.custom': 'Custom',
   'apikeys.button.ipConfig': 'IP Access Control',
-  'quotaLimits.button.title': 'Quota Limit'
+  'quotaLimits.button.title': 'Quota Limit',
+  'apikeys.table.requestPriority': 'Priority Class',
+  'apikeys.table.requestPriority.tips':
+    "The class the key's requests run as, chosen in the key's form within what the owner's policy allows, by whoever edits the key.",
+  'apikeys.form.requestPriorityClass': 'Priority Class',
+  'apikeys.form.requestPriorityClass.description':
+    'Left empty, the key runs at your own class; under the Ceiling policy, at baseline.',
+  'apikeys.requestPriority.current':
+    'Your priority class: {name} ({value}). Policy: {policy}.',
+  'apikeys.requestPriority.fixedHint': 'Your keys always run at this class.'
 };

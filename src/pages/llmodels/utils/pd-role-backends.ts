@@ -5,7 +5,10 @@ import type {
   RoleFormItem,
   RoleSpec
 } from '../config/types';
-import { backendOptionsMap } from '../constants/backend-parameters';
+import {
+  resolveBackendEngine,
+  supportsEnginePerformance
+} from './backend-engine';
 
 export const isGPUDeploymentRole = (name: string) =>
   ['encoder', 'prefill', 'decode'].includes(name);
@@ -83,9 +86,10 @@ export const resetInheritingRolesOnBackendChange = (
   if (!hasInheritingEngine) return roles;
 
   const { nextBackend, backendOption, useVersionedDefaults } = options;
-  const supportsEngineFeatures =
-    Boolean(backendOption?.isBuiltIn) &&
-    [backendOptionsMap.SGLang, backendOptionsMap.vllm].includes(nextBackend);
+  const supportsEngineFeatures = supportsEnginePerformance(
+    nextBackend,
+    backendOption
+  );
 
   let changed = false;
   const nextRoles = roles.map((role) => {
@@ -162,14 +166,25 @@ export const pdEngineConfigs = (
 /** Custom images carry the selected recipe's contract without naming an engine. */
 export const pdResolverBackends = (
   roles: readonly RoleSpec[] | null | undefined,
-  deployment: DeploymentBackend
+  deployment: DeploymentBackend,
+  options: readonly Pick<BackendOption, 'value' | 'backend_family'>[]
 ): (string | undefined)[] => {
   const engines = pdEngineConfigs(roles, deployment);
   const backends = engines.length
     ? engines.map((engine) => engine.backend)
     : [deployment.backend || 'vLLM'];
+  const families = backends.map((backend) =>
+    resolveBackendEngine(
+      backend,
+      options.find((option) => option.value === backend)
+    )
+  );
   const known = [
-    ...new Set(backends.filter((backend) => backend !== 'Custom'))
+    ...new Set(
+      families.filter(
+        (engine): engine is string => !!engine && engine !== 'Custom'
+      )
+    )
   ].sort();
   return known.length ? known : [undefined];
 };

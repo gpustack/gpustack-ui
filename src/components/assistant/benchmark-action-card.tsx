@@ -215,12 +215,12 @@ export default function BenchmarkActionCard({
           canDeploy &&
           pending && (
             <>
-              <Button size="large" disabled={!canRespond} onClick={cancel}>
+              <Button size="middle" disabled={!canRespond} onClick={cancel}>
                 {actionText('cancel')}
               </Button>
               {onAdjust && (
                 <Button
-                  size="large"
+                  size="middle"
                   disabled={!canRespond}
                   onClick={() => {
                     if (locked.current) return;
@@ -232,8 +232,8 @@ export default function BenchmarkActionCard({
                 </Button>
               )}
               <Button
+                size="middle"
                 type="primary"
-                size="large"
                 loading={status.state === 'submitting'}
                 disabled={!canRespond}
                 onClick={confirm}

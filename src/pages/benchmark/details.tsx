@@ -1,4 +1,5 @@
 import { usePublishAssistantContext } from '@/components/assistant/page-context';
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import {
   AutoTooltip,
   BaseSelect,
@@ -117,6 +118,19 @@ const Details: React.FC = () => {
     });
   };
 
+  const renderBenchmarkLabel = useMemoizedFn(
+    ({ label }: { label: React.ReactNode }) => (
+      <AutoTooltip
+        ghost
+        showTitle
+        style={{ width: 'fit-content' }}
+        tooltipProps={{ open: benchmarkSelectOpen ? false : undefined }}
+      >
+        {label}
+      </AutoTooltip>
+    )
+  );
+
   const breadcrumbItems = [
     {
       title: (
@@ -133,19 +147,20 @@ const Details: React.FC = () => {
           options={benchmarkOptions}
           value={currentId}
           aria-label={name}
-          style={{ minWidth: 100 }}
-          // The read-only input overlays the selected label in Ant Design.
-          styles={{ input: { pointerEvents: 'none' } }}
+          showSearch={{ optionFilterProp: 'label' }}
+          style={{ width: 'fit-content', maxWidth: '100%' }}
+          // The read-only input overlays the selected label when closed.
+          styles={{
+            input: { pointerEvents: benchmarkSelectOpen ? 'auto' : 'none' },
+            popup: {
+              root: {
+                maxWidth: 'calc(100vw - 2 * var(--ant-padding))'
+              }
+            }
+          }}
           popupMatchSelectWidth={false}
-          labelRender={({ label }) => (
-            <AutoTooltip
-              ghost
-              style={{ width: 'fit-content' }}
-              tooltipProps={{ open: benchmarkSelectOpen ? false : undefined }}
-            >
-              {label}
-            </AutoTooltip>
-          )}
+          popupAlign={{ overflow: { shiftX: true, adjustY: true } }}
+          labelRender={renderBenchmarkLabel}
           onOpenChange={setBenchmarkSelectOpen}
           onChange={handleOnChange}
         ></BaseSelect>
@@ -241,26 +256,20 @@ const Details: React.FC = () => {
           tabBarExtraContent={{
             right: hasCurrentDetail ? (
               <FadeIn>
-                <div
-                  style={{
-                    position: 'relative',
-                    bottom: 1,
-                    right: -1
-                  }}
-                >
+                <ToolbarConfigProvider>
                   <Flex align="center" gap={8}>
                     <DashboardLink id={detailData.id} />
                     <RowActions
                       page="detail"
                       record={detailData as any}
                       handleSelect={handleSelect}
-                    ></RowActions>
+                    />
                   </Flex>
-                </div>
+                </ToolbarConfigProvider>
               </FadeIn>
             ) : null
           }}
-        ></DetailContent>
+        />
       </DetailContext.Provider>
       <ViewLogsModal
         open={openViewLogsModalStatus.open}

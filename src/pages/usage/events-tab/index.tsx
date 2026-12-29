@@ -8,16 +8,19 @@
  * tab (date range + "filter by user" for managers); the resource-type /
  * event-type selects ride in the bar's ``extra`` slot.
  */
+import { PaginationKey } from '@/config/settings';
 import { type StatusType } from '@/config/types';
+import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import {
   AutoTooltip,
+  BaseSelect,
   Table as SealTable,
   SimpleSelect,
   StatusDot
 } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { Input, Select } from 'antd';
+import { Input } from 'antd';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,6 +28,8 @@ import { ResourceEventItem } from '../apis/resource';
 import ResourceFilterBar from '../components/resource-filter-bar';
 import { parseRollup } from '../utils/time-buckets';
 import useQueryResourceEvents from './services/use-query-resource-events';
+
+const DEFAULT_PER_PAGE = 50;
 
 // Only these four are ever emitted (see resource_event_logger): create/delete
 // + the metering-window pair. updated/attached/detached exist as enum values
@@ -116,12 +121,15 @@ const ResourceEvents: React.FC = () => {
     page: number;
     perPage: number;
   };
+  const { pagination, setPagination } = usePaginationStatus(
+    PaginationKey.UsageEvents
+  );
   const [queryParams, setQueryParams] = useState<QueryParams>({
     dateRange: [dayjs().subtract(29, 'day'), dayjs()],
     resourceType: undefined,
     eventTypes: [],
     nameQuery: '',
-    perPage: 50,
+    perPage: pagination.perPage || DEFAULT_PER_PAGE,
     page: 1
   });
   const { detailData: data, loading, fetchData } = useQueryResourceEvents();
@@ -144,7 +152,7 @@ const ResourceEvents: React.FC = () => {
       resource_name: params.nameQuery || undefined,
       event_types: params.eventTypes,
       page: params.page,
-      perPage: 50
+      perPage: params.perPage
     });
   });
 
@@ -255,9 +263,9 @@ const ResourceEvents: React.FC = () => {
                 id: 'usage.events.resourceName'
               })}
               onChange={(e) => onNameChange(e.target.value)}
-              style={{ width: 200 }}
+              style={{ flex: 1, minWidth: 130, maxWidth: 180 }}
             />
-            <Select
+            <BaseSelect
               allowClear
               placeholder={intl.formatMessage({
                 id: 'usage.events.resourceType'
@@ -265,7 +273,7 @@ const ResourceEvents: React.FC = () => {
               value={queryParams.resourceType}
               onChange={(v) => fetchEvents({ resourceType: v, page: 1 })}
               options={RESOURCE_TYPE_OPTIONS}
-              style={{ minWidth: 200 }}
+              style={{ width: 140 }}
             />
             <SimpleSelect
               mode="multiple"
@@ -278,10 +286,11 @@ const ResourceEvents: React.FC = () => {
               value={queryParams.eventTypes}
               onChange={(v) => fetchEvents({ eventTypes: v, page: 1 })}
               options={EVENT_TYPE_OPTIONS}
-              style={{ width: 240 }}
               styles={{
                 wrapper: {
-                  flex: 'unset'
+                  flex: 1,
+                  minWidth: 130,
+                  maxWidth: 160
                 }
               }}
             />
@@ -289,22 +298,34 @@ const ResourceEvents: React.FC = () => {
         }
       />
 
-      <div style={{ marginTop: 24 }}>
+      <div style={{ marginTop: 16 }}>
         <SealTable
-          tableName="UsageEvents"
+          tableName={PaginationKey.UsageEvents}
           rowKey="id"
           dataSource={data?.items ?? []}
           columns={columns as any}
           loading={loading}
+          emptyMinHeight="calc(100vh - 340px)"
           scroll={{ x: true }}
           pagination={{
             size: 'middle',
             current: queryParams.page,
-            pageSize: data?.pagination?.perPage ?? 50,
+            pageSize: queryParams.perPage,
             total: data?.pagination?.total ?? 0,
-            showSizeChanger: false,
-            hideOnSinglePage: queryParams.perPage === 50,
-            onChange: (p) => fetchEvents({ page: p })
+            showSizeChanger: true,
+            hideOnSinglePage: queryParams.perPage === DEFAULT_PER_PAGE,
+            onChange: (p, size) => {
+              const resolvedSize = size || DEFAULT_PER_PAGE;
+              const resolvedPage =
+                resolvedSize !== queryRef.current.perPage ? 1 : p;
+              if (resolvedSize !== queryRef.current.perPage) {
+                setPagination({ perPage: resolvedSize });
+              }
+              fetchEvents({
+                page: resolvedPage,
+                perPage: resolvedSize
+              });
+            }
           }}
         />
       </div>

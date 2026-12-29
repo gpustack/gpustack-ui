@@ -10,19 +10,30 @@ import { gpuDeviceLabel } from '@/pages/llmodels/detail/utils/resources';
 import { HeaderLeft } from '@gpustack/core-ui';
 import { useLocation, useSearchParams } from '@umijs/max';
 import { Button, Flex, Result, Skeleton, Tabs } from 'antd';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import styles from './components/detail.module.less';
 import GpuSwitcher from './components/gpu-switcher';
 import ResourceHeader from './components/resource-header';
 import { ResourceContext } from './config/context';
-import type { ResourceTab, ResourceTarget, TimeScope } from './config/types';
+import type {
+  MonitoringFocus,
+  ResourceTab,
+  ResourceTarget,
+  TimeScope
+} from './config/types';
 import ConfigurationTab from './configuration-tab';
 import { useResourceDetail } from './hooks/use-resource-detail';
 import { useResourceIntl } from './hooks/use-resource-intl';
 import InstancesTab from './instances-tab';
 import MonitoringTab from './monitoring-tab';
 import OverviewTab from './overview-tab';
-import { resourceHref, timeScopeFromParams } from './utils/navigation';
+import TopologyTab from './topology-tab';
+import {
+  parseResourceTab,
+  resourceHref,
+  timeScopeFromParams
+} from './utils/navigation';
+import { rdmaPortKey } from './utils/rdma';
 
 const DetailPage = ({
   target,
@@ -37,6 +48,25 @@ const DetailPage = ({
 }) => {
   const data = useResourceDetail(target, tenant, initialScope);
   const [tab, setTab] = useState(initialTab);
+  const [monitoringFocus, setMonitoringFocus] =
+    useState<MonitoringFocus | null>(null);
+  const navigateToMonitoringPort = useCallback(
+    (adapter: string, port: number) => {
+      setMonitoringFocus({
+        section: 'network',
+        portKey: rdmaPortKey(adapter, port)
+      });
+      setTab('monitoring');
+    },
+    []
+  );
+  const clearMonitoringFocus = useCallback(() => {
+    setMonitoringFocus(null);
+  }, []);
+  const handleTabChange = (nextTab: ResourceTab) => {
+    if (nextTab !== 'monitoring') setMonitoringFocus(null);
+    setTab(nextTab);
+  };
   const t = useResourceIntl();
   const current = data.detail.data;
   usePublishAssistantContext(
@@ -101,7 +131,16 @@ const DetailPage = ({
           }
         ];
   return (
-    <ResourceContext.Provider value={{ ...data, tab, setTab }}>
+    <ResourceContext.Provider
+      value={{
+        ...data,
+        tab,
+        setTab: handleTabChange,
+        monitoringFocus,
+        navigateToMonitoringPort,
+        clearMonitoringFocus
+      }}
+    >
       <HeaderLeft>
         <Flex align="center">
           <div className={breadcrumbStyles.breadcrumb}>
@@ -109,15 +148,26 @@ const DetailPage = ({
           </div>
         </Flex>
       </HeaderLeft>
-      <Flex vertical gap={20} className={styles.page}>
-        <RequestNotice state={data.detail} />
+      <Flex vertical gap={16} className={styles.page}>
+        <RequestNotice state={data.detail} showLoading={false} />
         {!current ? (
           data.detail.loading ? (
             <Skeleton active />
           ) : (
             <Result
-              status="404"
+              status={
+                (data.detail.error as any)?.response?.status === 403
+                  ? '403'
+                  : '404'
+              }
               title={t('unavailable')}
+              style={{
+                minHeight: 'calc(100vh - 300px)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                alignItems: 'center'
+              }}
               extra={
                 <Button onClick={() => void data.refresh()}>
                   {t('refresh')}
@@ -138,7 +188,7 @@ const DetailPage = ({
               type="card"
               size="middle"
               activeKey={tab}
-              onChange={(key) => setTab(key as ResourceTab)}
+              onChange={(key) => handleTabChange(key as ResourceTab)}
               items={[
                 {
                   key: 'overview',
@@ -150,6 +200,15 @@ const DetailPage = ({
                   label: t('monitoring'),
                   children: <MonitoringTab />
                 },
+                ...(target.kind === 'worker'
+                  ? [
+                      {
+                        key: 'topology',
+                        label: t('topology'),
+                        children: <TopologyTab />
+                      }
+                    ]
+                  : []),
                 {
                   key: 'instances',
                   label: t('modelsAndInstances'),
@@ -180,16 +239,8 @@ export default function ResourceDetailPage() {
     id: params.get('worker_id') || params.get('id') || '',
     deviceId: kind === 'gpu' ? params.get('device_id') || undefined : undefined
   };
-  const initialScope = timeScopeFromParams(params),
-    requestedTab = params.get('tab');
-  const initialTab: ResourceTab = [
-    'overview',
-    'monitoring',
-    'instances',
-    'configuration'
-  ].includes(requestedTab || '')
-    ? (requestedTab as ResourceTab)
-    : 'overview';
+  const initialScope = timeScopeFromParams(params);
+  const initialTab = parseResourceTab(params.get('tab'), kind);
   const t = useResourceIntl();
   const valid =
     target.id.length > 0 &&
@@ -210,6 +261,16 @@ export default function ResourceDetailPage() {
       initialTab={initialTab}
     />
   ) : (
-    <Result status="404" title={t('unavailable')} />
+    <Result
+      status="404"
+      title={t('unavailable')}
+      style={{
+        minHeight: 'calc(100vh - 300px)',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center'
+      }}
+    />
   );
 }

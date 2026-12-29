@@ -1,16 +1,14 @@
-import useGrafanaLink from '@/pages/resources/hooks/use-grafana-link';
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import { StarFilled } from '@ant-design/icons';
-import { GrafanaIcon, StatusTag } from '@gpustack/core-ui';
+import { StatusTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, Flex, Tooltip } from 'antd';
-import dayjs from 'dayjs';
 import {
   ClusterStatus,
   ClusterStatusLabelMap,
   ProviderLabelMap
 } from '../../config';
 import { useClusterDetailContext } from '../config/context';
-import { clusterGrafanaHref } from '../services/requests';
 import styles from './detail.module.less';
 
 export default function ClusterHeader({
@@ -18,9 +16,8 @@ export default function ClusterHeader({
 }: {
   onConfigureTopology: () => void;
 }) {
-  const { detail, scope } = useClusterDetailContext();
+  const { detail } = useClusterDetailContext();
   const intl = useIntl();
-  const { showMonitoring } = useGrafanaLink({ type: 'cluster' });
   const cluster = detail.data!;
 
   return (
@@ -34,7 +31,7 @@ export default function ClusterHeader({
                 id: 'clusters.form.setDefault.tips'
               })}
             >
-              <StarFilled style={{ color: 'var(--ant-gold-4)' }} />
+              <StarFilled style={{ color: 'var(--ant-gold-6)' }} />
             </Tooltip>
           )}
           <StatusTag
@@ -70,35 +67,15 @@ export default function ClusterHeader({
             {intl.formatMessage({ id: 'clusters.table.deployments' })}:{' '}
             {cluster.models}
           </span>
-          {cluster.created_at && (
-            <>
-              <span>·</span>
-              <span>
-                {dayjs(cluster.created_at).format('YYYY-MM-DD HH:mm:ss')}
-              </span>
-            </>
-          )}
         </Flex>
       </Flex>
-      <Flex gap={8} wrap className={styles.actions}>
-        <Button onClick={onConfigureTopology}>
-          {intl.formatMessage({ id: 'clusters.topology.title' })}
-        </Button>
-        {showMonitoring && (
-          <Button
-            icon={
-              <Flex component="span" align="center" aria-hidden>
-                <GrafanaIcon style={{ width: 16, height: 16 }} />
-              </Flex>
-            }
-            href={clusterGrafanaHref(cluster.id, scope)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {intl.formatMessage({ id: 'resourceDetail.grafana' })}
+      <ToolbarConfigProvider>
+        <Flex gap={12} wrap className={styles.actions}>
+          <Button onClick={onConfigureTopology}>
+            {intl.formatMessage({ id: 'clusters.topology.title' })}
           </Button>
-        )}
-      </Flex>
+        </Flex>
+      </ToolbarConfigProvider>
     </Flex>
   );
 }

@@ -18,9 +18,9 @@ const baseRoutes = [
   },
   {
     name: 'playground',
-    icon: 'icon-experiment',
-    selectedIcon: 'icon-experiment-filled',
-    defaultIcon: 'icon-experiment',
+    icon: 'icon-chat',
+    selectedIcon: 'icon-chat-filled',
+    defaultIcon: 'icon-chat',
     path: '/playground',
     key: 'playground',
     routes: [
@@ -182,6 +182,9 @@ const baseRoutes = [
     name: 'models',
     path: '/models',
     key: 'models',
+    icon: 'icon-models',
+    selectedIcon: 'icon-models-filled',
+    defaultIcon: 'icon-models',
     routes: [
       {
         path: '/models',
@@ -301,6 +304,9 @@ const baseRoutes = [
     name: 'gpuService',
     path: '/gpu-service',
     key: 'gpuService',
+    icon: 'icon-cloud-outlined',
+    selectedIcon: 'icon-cloud-filled',
+    defaultIcon: 'icon-cloud-outlined',
     access: 'canSeeGpuService',
     routes: [
       {
@@ -374,6 +380,9 @@ const baseRoutes = [
     name: 'resources',
     path: '/resources',
     key: 'resources',
+    icon: 'icon-cluster-outline',
+    selectedIcon: 'icon-cluster-filled',
+    defaultIcon: 'icon-cluster-outline',
     access: 'canSeeOrgAdmin',
     routes: [
       {
@@ -433,15 +442,6 @@ const baseRoutes = [
         access: 'canSeeOrgAdmin',
         hideInMenu: true,
         component: './resources/detail'
-      },
-      {
-        name: 'credentials',
-        path: '/resources/credentials',
-        key: 'credentials',
-        icon: 'icon-credential-outline',
-        selectedIcon: 'icon-credential-filled',
-        defaultIcon: 'icon-credential-outline',
-        component: './cluster-management/credentials'
       }
     ]
   },
@@ -489,6 +489,9 @@ const baseRoutes = [
     name: 'accessControl',
     path: '/access-control',
     key: 'accessControl',
+    icon: 'icon-shield',
+    selectedIcon: 'icon-shield-filled',
+    defaultIcon: 'icon-shield',
     routes: [
       {
         path: '/access-control',
@@ -545,6 +548,24 @@ const baseRoutes = [
     key: 'assistant',
     hideInMenu: true,
     component: './assistant'
+  },
+  {
+    // The classes lived under Gateway before Settings existed; a bookmark or
+    // a link in a doc still points there.
+    path: '/gateway/priority-classes',
+    redirect: '/settings',
+    hideInMenu: true
+  },
+  {
+    // What the platform administrator configures once for the deployment.
+    // Reached from the gear in the header rather than the sidebar, and its
+    // sections are tabs within the page, not child routes.
+    name: 'settings',
+    path: '/settings',
+    key: 'settings',
+    hideInMenu: true,
+    access: 'canSeeAdmin',
+    component: './settings'
   },
   {
     name: 'profile',

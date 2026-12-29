@@ -280,6 +280,10 @@ export default {
     'Varlık yok. Bir görsel yükleyip img-N olarak referans verebilirsiniz.',
   'playground.decision.assets.deletedStillReferenced':
     "Assets'ten kaldırıldı, ancak Questions hâlâ {placeholders} referansını içeriyor. Soruları gerektiği gibi ayarlayın.",
+  'playground.decision.error.incompatibleImageParam':
+    'Bu çıkarım motoru "{field}" görsel parametresini kabul etmiyor. Yeniden denemek için yüklenen görselleri kaldırın veya bu motorun desteklediği görsel giriş biçimini doğrulayın.',
+  'playground.decision.error.incompatibleImageInput':
+    'Bu çıkarım motoru bu istekte gönderilen görsel giriş biçimini desteklemiyor. Yeniden denemek için yüklenen görselleri kaldırın veya bu motorun desteklediği görsel giriş biçimini doğrulayın.',
   'playground.tool': 'Araç',
   'playground.tools.title': 'Araçlar',
   'playground.tools.tips':
@@ -306,6 +310,36 @@ export default {
     '"{name}" adlı bir araç zaten mevcut.',
   'playground.tools.error.invalidParameters':
     'Fonksiyon "parameters" alanı bir JSON Schema nesnesi olmalıdır.',
+  'playground.tools.error.invalidDescription':
+    'Fonksiyon "description" alanı bir metin olmalıdır.',
+  'playground.tools.error.invalidStrict':
+    'Fonksiyon "strict" alanı bir mantıksal değer (boolean) olmalıdır.',
+  'playground.tools.error.schemaMustBeObject': '{field} bir nesne olmalıdır.',
+  'playground.tools.error.schemaMustBeObjectType':
+    '{field} "object" olmalıdır.',
+  'playground.tools.error.schemaInvalidType':
+    '{field} geçerli bir JSON Schema türü (string, number, integer, boolean, object, array, null) veya bu türlerin bir dizisi olmalıdır.',
+  'playground.tools.error.schemaMustBeString': '{field} bir metin olmalıdır.',
+  'playground.tools.error.schemaMustBeBoolean':
+    '{field} bir mantıksal değer (boolean) olmalıdır.',
+  'playground.tools.error.schemaMustBeNumber': '{field} bir sayı olmalıdır.',
+  'playground.tools.error.schemaMustBePositiveNumber':
+    '{field} pozitif bir sayı olmalıdır.',
+  'playground.tools.error.schemaMustBeNonNegativeInteger':
+    '{field} negatif olmayan bir tam sayı olmalıdır.',
+  'playground.tools.error.schemaMustBeStringArray':
+    '{field} bir metin dizisi olmalıdır.',
+  'playground.tools.error.schemaMustBeNonEmptyArray':
+    '{field} boş olmayan bir dizi olmalıdır.',
+  'playground.tools.error.schemaMustBeSchemaArray':
+    '{field} boş olmayan bir şema nesneleri dizisi olmalıdır.',
+  'playground.tools.error.schemaInvalidItems':
+    '{field} bir şema nesnesi veya şema nesneleri dizisi olmalıdır.',
+  'playground.tools.error.schemaInvalidAdditionalProperties':
+    '{field} bir mantıksal değer veya şema nesnesi olmalıdır.',
+  'playground.tools.error.schemaTooDeep':
+    '{field} maksimum iç içe geçme derinliğini aşıyor.',
+  'playground.tools.error.emptyMockOutput': 'Mock araç çıktısı boş olamaz.',
   'playground.tools.status.calling': 'Çağrılıyor...',
   'playground.tools.status.completed': 'Tamamlandı',
   'playground.tools.status.error': 'Hata',

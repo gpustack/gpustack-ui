@@ -57,6 +57,7 @@ export default {
   'common.table.rowNumber': '序号',
   'common.table.columnSettings': '列设置',
   'common.table.resizeColumn': '调整列宽',
+  'common.table.total': '共 {total} 条',
   'common.table.creator': '创建者',
   'common.table.createTime': '创建时间',
   'common.table.updateTime': '更新时间',
@@ -348,5 +349,6 @@ export default {
   'common.source.sync.hint.dirty':
     '请先保存——保存会写入新 URL 并拉取它。立即更新只会重新拉取已保存的 URL。',
   'common.source.load.failed':
-    '无法读取已保存的配置，因此这里没有可保存的内容。请关闭后重新打开重试。'
+    '无法读取已保存的配置，因此这里没有可保存的内容。请关闭后重新打开重试。',
+  'common.menu.search.placeholder': '搜索菜单'
 };

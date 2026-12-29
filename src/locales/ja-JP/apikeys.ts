@@ -25,5 +25,15 @@ export default {
   'apikeys.type.auto': '自動生成',
   'apikeys.type.custom': 'カスタム',
   'apikeys.button.ipConfig': 'IP アクセス制御',
-  'quotaLimits.button.title': 'クォータ制限'
+  'quotaLimits.button.title': 'クォータ制限',
+  'apikeys.table.requestPriority': '優先度クラス',
+  'apikeys.table.requestPriority.tips':
+    'キーのリクエストがどのクラスでスケジュールされるか。キーのフォームで選択します。編集者が誰であっても、選択肢は所有者のポリシーが許す範囲です。',
+  'apikeys.form.requestPriorityClass': '優先度クラス',
+  'apikeys.form.requestPriorityClass.description':
+    '空欄にすると、キーはあなた自身のクラスで実行されます。「上限内で選択」ポリシーでは baseline で実行されます。',
+  'apikeys.requestPriority.current':
+    '現在の優先度クラス：{name}（{value}）。ポリシー：{policy}。',
+  'apikeys.requestPriority.fixedHint':
+    'あなたのキーは常にこのクラスで実行されます。'
 };

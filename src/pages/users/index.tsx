@@ -76,7 +76,14 @@ const Users: React.FC = () => {
     const params = {
       ...openAddModalStatus.currentData,
       ...data,
-      is_admin: data.is_admin === 'admin'
+      is_admin: data.is_admin === 'admin',
+      // A cleared class must clear the stored one: ``null`` is sent on
+      // purpose, since the server only writes fields the client set.
+      request_priority_class_id: data.request_priority_class_id ?? null,
+      // The row carries the resolved name and value for display; they are
+      // not the administrator's to write.
+      request_priority: undefined,
+      request_priority_class_name: undefined
     };
     try {
       if (openAddModalStatus.action === PageAction.EDIT) {

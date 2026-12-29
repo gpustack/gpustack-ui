@@ -1,3 +1,4 @@
+import ToolbarConfigProvider from '@/components/toolbar-config-provider';
 import useGrafanaLink from '@/pages/resources/hooks/use-grafana-link';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { BaseSelect, GrafanaIcon, SimpleSelect } from '@gpustack/core-ui';
@@ -126,7 +127,7 @@ const ScopeToolbar = ({
       className={embedded ? styles.embedded : undefined}
       gap={
         tab === 'monitoring' || tab === 'gpu'
-          ? 'var(--ant-padding)'
+          ? 'var(--ant-padding-xs) var(--ant-padding-sm)'
           : 'var(--ant-padding-sm) var(--ant-padding-lg)'
       }
     >
@@ -176,14 +177,22 @@ const ScopeToolbar = ({
         />
       )}
       {tab === 'monitoring' && showViewControl && (
-        <MonitoringViewControl onChange={onViewChange} />
+        <MonitoringViewControl showLabel={!embedded} onChange={onViewChange} />
       )}
       {tab === 'monitoring' && (
         <LatencyStatisticsControl size={effectiveSize} />
       )}
       <Space wrap align="center" size={8} style={{ marginInlineStart: 'auto' }}>
         {tab !== 'instances' ? (
-          <Flex align="center" className={styles.refreshGroup}>
+          <Flex
+            align="center"
+            className={styles.refreshGroup}
+            style={{
+              height: embedded
+                ? 'var(--ant-control-height)'
+                : 'var(--ant-control-height-lg)'
+            }}
+          >
             <Typography.Text
               type="secondary"
               className={styles.refreshTimestamp}
@@ -263,7 +272,7 @@ const ScopeToolbar = ({
   return embedded ? (
     <ConfigProvider componentSize="middle">{toolbar}</ConfigProvider>
   ) : (
-    toolbar
+    <ToolbarConfigProvider>{toolbar}</ToolbarConfigProvider>
   );
 };
 export default ScopeToolbar;

@@ -19,6 +19,9 @@ import {
   formatPDReasonSetting,
   formatPDResolutionReason,
   getPDAdvisoryMessageKey,
+  getPDResolutionCandidate,
+  getPDResolutionReasons,
+  isEngineValidationWarning,
   isInlinePDAdvisory,
   isLowNoisePDMetadata
 } from '../utils/pd-resolution-reason';
@@ -210,20 +213,14 @@ function CheckList({
 export function getPDPreviewSeverity(
   resolution: PDDeploymentResolution
 ): 'error' | 'warning' | 'success' {
-  const { plan, candidates, status } = resolution;
+  const { plan, status } = resolution;
   const committable =
     !!plan &&
     (resolution.can_commit === true ||
       (status === 'satisfied' && resolution.can_commit !== false));
   const blockedConfirmation = status === 'needs_confirmation' && !committable;
   const blockedMismatch = status === 'mismatch' && !committable;
-  const chosen = plan
-    ? candidates.find(({ router }) => router === plan.router)
-    : (candidates.find((candidate) => candidate.status === status) ??
-      candidates[0]);
-  const reasons = resolution.reasons.length
-    ? resolution.reasons
-    : (chosen?.reasons ?? []);
+  const reasons = getPDResolutionReasons(resolution);
   const nonLowNoiseReasons = reasons.filter(
     (reason) => !isLowNoisePDMetadata(reason)
   );
@@ -232,6 +229,10 @@ export function getPDPreviewSeverity(
       ? nonLowNoiseReasons.length > 0 || (!committable && reasons.length > 0)
       : reasons.some(isInlinePDAdvisory);
 
+  if (resolution.can_commit === false && status === 'satisfied') return 'error';
+  if (status === 'satisfied' && reasons.some(isEngineValidationWarning)) {
+    return 'warning';
+  }
   if (
     status === 'satisfied' ||
     (status === 'needs_confirmation' && committable && !hasInlineChecks)
@@ -272,25 +273,22 @@ export function PDPreviewSummary({
   const settingLabel = (setting: string) =>
     formatPDReasonSetting(setting, intl.formatMessage);
 
-  const { plan, candidates, status } = resolution;
+  const { plan, status } = resolution;
   const committable =
     !!plan &&
     (resolution.can_commit === true ||
       (status === 'satisfied' && resolution.can_commit !== false));
   const blockedConfirmation = status === 'needs_confirmation' && !committable;
-  const chosen = plan
-    ? candidates.find(({ router }) => router === plan.router)
-    : (candidates.find((candidate) => candidate.status === status) ??
-      candidates[0]);
-  const reasons = resolution.reasons.length
-    ? resolution.reasons
-    : (chosen?.reasons ?? []);
+  const chosen = getPDResolutionCandidate(resolution);
+  const reasons = getPDResolutionReasons(resolution);
   const checks = displayChecks(reasons);
   const nonLowNoiseReasons = reasons.filter(
     (reason) => !isLowNoisePDMetadata(reason)
   );
   const inlineChecks =
-    status === 'mismatch' || blockedConfirmation
+    status === 'mismatch' ||
+    blockedConfirmation ||
+    resolution.can_commit === false
       ? nonLowNoiseReasons.length > 0
         ? displayChecks(nonLowNoiseReasons)
         : !committable
@@ -494,14 +492,8 @@ export default function PDPreviewResult({
   const settingLabel = (setting: string) =>
     formatPDReasonSetting(setting, intl.formatMessage);
 
-  const { plan, candidates, status } = resolution;
-  const chosen = plan
-    ? candidates.find(({ router }) => router === plan.router)
-    : (candidates.find((candidate) => candidate.status === status) ??
-      candidates[0]);
-  const reasons = resolution.reasons.length
-    ? resolution.reasons
-    : (chosen?.reasons ?? []);
+  const { plan } = resolution;
+  const reasons = getPDResolutionReasons(resolution);
   const checks = displayChecks(reasons);
   const runtimes = roleRuntimes(plan?.roles ?? {});
   const startup = plan && getStartupDetails(plan);

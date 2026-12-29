@@ -1,8 +1,8 @@
 @font-face {
   font-family: "iconfont"; /* Project id 4613488 */
-  src: url('iconfont.woff2?t=1793936997651') format('woff2'),
-       url('iconfont.woff?t=1793936997651') format('woff'),
-       url('iconfont.ttf?t=1793936997651') format('truetype');
+  src: url('iconfont.woff2?t=1798094148145') format('woff2'),
+       url('iconfont.woff?t=1798094148145') format('woff'),
+       url('iconfont.ttf?t=1798094148145') format('truetype');
 }
 
 .iconfont {
@@ -11,6 +11,26 @@
   font-style: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.icon-chat_spark_filled:before {
+  content: "\e74b";
+}
+
+.icon-chat_spark_outline:before {
+  content: "\e74c";
+}
+
+.icon-ai-settings:before {
+  content: "\e74a";
+}
+
+.icon-object:before {
+  content: "\e748";
+}
+
+.icon-json-outlined:before {
+  content: "\e749";
 }
 
 .icon-target:before {

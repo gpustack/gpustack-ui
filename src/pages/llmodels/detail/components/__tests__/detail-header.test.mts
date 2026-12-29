@@ -44,6 +44,7 @@ mock.module('@umijs/max', {
 });
 mock.module('antd', {
   namedExports: {
+    ConfigProvider: ({ children }: any) => children,
     Button: ({ children, onClick, loading, disabled, ...rest }: any) =>
       createElement(
         'button',

@@ -18,7 +18,6 @@ type AddModalProps = {
   open: boolean;
   source: string;
   width?: string | number;
-  hasLinuxWorker?: boolean;
   workerOptions: any[];
   workersList?: any[];
   onOk: (values: FormData) => void;
@@ -43,7 +42,6 @@ const DownloadModel: React.FC<AddModalProps> = (props) => {
     open,
     onOk,
     onCancel,
-    hasLinuxWorker,
     source,
     width = 600,
     workerOptions,
@@ -175,7 +173,6 @@ const DownloadModel: React.FC<AddModalProps> = (props) => {
           <>
             <ColWrapper>
               <SearchModel
-                hasLinuxWorker={hasLinuxWorker}
                 modelSource={props.source}
                 onSelectModel={handleOnSelectModel}
                 isDownload={true}

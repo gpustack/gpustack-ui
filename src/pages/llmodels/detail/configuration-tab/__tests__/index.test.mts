@@ -26,7 +26,12 @@ mock.module('@gpustack/core-ui', {
     icons: { Permission: null },
     SectionTitle: ({ children, extra }: any) =>
       createElement('h4', null, children, extra),
-    StatusDot: () => null,
+    StatusDot: ({ statusValue }: any) =>
+      createElement(
+        'span',
+        { 'data-status': statusValue?.status },
+        statusValue?.text
+      ),
     TextAttribute: ({ children }: any) =>
       createElement('span', { 'data-attr': 'true' }, children),
     ThemeTag: ({ children }: any) =>

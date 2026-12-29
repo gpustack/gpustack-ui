@@ -2,7 +2,13 @@ import { roleLabel } from '@/pages/llmodels/components/pd/role-status';
 import { convertFileSize } from '@/utils';
 import { AutoTooltip, ThemeTag } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Flex, Tag } from 'antd';
+import { Flex } from 'antd';
+
+const monoStyle: React.CSSProperties = {
+  fontFamily: 'var(--ant-font-family-code)',
+  whiteSpace: 'nowrap'
+};
+
 export default function useWorkerColumns(): {
   title: string;
   dataIndex: string;
@@ -18,17 +24,17 @@ export default function useWorkerColumns(): {
       title: intl.formatMessage({ id: 'benchmark.env.workerName' }),
       dataIndex: 'name',
       key: 'name',
-      span: 5,
+      span: 4,
       render: (value: string, record: any) => {
         return (
-          <>
+          <Flex align="center" gap={8} style={{ minWidth: 0 }}>
             <AutoTooltip ghost>{value}</AutoTooltip>
             {record.isMain && (
-              <Tag color="geekblue" style={{ marginLeft: 8 }}>
-                Main
-              </Tag>
+              <ThemeTag color="geekblue" style={{ flexShrink: 0 }}>
+                {intl.formatMessage({ id: 'resourceDetail.mainWorker' })}
+              </ThemeTag>
             )}
-          </>
+          </Flex>
         );
       }
     },
@@ -40,7 +46,7 @@ export default function useWorkerColumns(): {
       title: intl.formatMessage({ id: 'benchmark.env.hostedMembers' }),
       dataIndex: 'hosted',
       key: 'hosted',
-      span: 5,
+      span: 4,
       render: (hosted: { name: string; role?: string }[]) => {
         if (!hosted?.length) {
           return '-';
@@ -64,7 +70,7 @@ export default function useWorkerColumns(): {
       dataIndex: 'os',
       key: 'system',
       span: 4,
-      render: (os: { name: string; version: string }, record: any) => {
+      render: (_os: { name: string; version: string }, record: any) => {
         return (
           <AutoTooltip
             ghost
@@ -77,8 +83,12 @@ export default function useWorkerColumns(): {
       dataIndex: 'runtime_version',
       key: 'runtime_version',
       span: 3,
-      render: (val: any, record: any) => {
-        return <AutoTooltip ghost>{record.runtime_version || ''}</AutoTooltip>;
+      render: (_val: any, record: any) => {
+        return (
+          <AutoTooltip ghost>
+            <span style={monoStyle}>{record.runtime_version || ''}</span>
+          </AutoTooltip>
+        );
       }
     },
     {
@@ -86,22 +96,29 @@ export default function useWorkerColumns(): {
       dataIndex: 'driver_version',
       key: 'driver_version',
       span: 3,
-      render: (val: any, record: any) => {
-        return <AutoTooltip ghost>{record.driver_version || ''}</AutoTooltip>;
+      render: (_val: any, record: any) => {
+        return (
+          <AutoTooltip ghost>
+            <span style={monoStyle}>{record.driver_version || ''}</span>
+          </AutoTooltip>
+        );
       }
     },
     {
       title: intl.formatMessage({ id: 'benchmark.env.cpuCounts' }),
       dataIndex: 'cpu_total',
       key: 'cpu_total',
-      span: 2
+      span: 3,
+      render: (value: number) => <span style={monoStyle}>{value ?? '-'}</span>
     },
     {
       title: intl.formatMessage({ id: 'resources.table.memory' }),
       dataIndex: 'memory_total',
       key: 'memory_total',
-      span: 2,
-      render: (value: number) => convertFileSize(value)
+      span: 3,
+      render: (value: number) => (
+        <span style={monoStyle}>{convertFileSize(value)}</span>
+      )
     }
   ];
 }

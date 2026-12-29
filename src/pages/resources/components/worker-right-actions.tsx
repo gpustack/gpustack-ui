@@ -57,7 +57,7 @@ const WorkerRightActions: React.FC<WorkerRightActionsProps> = ({
   );
 
   return (
-    <Space size="middle" wrap style={{ maxWidth: '100%' }}>
+    <Space size={12} wrap style={{ maxWidth: '100%' }}>
       {MonitorButton}
       <Button
         icon={<PlusOutlined />}

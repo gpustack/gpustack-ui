@@ -12,7 +12,7 @@ import { useIntl } from '@umijs/max';
 import { Button, Flex, Input, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useState } from 'react';
-import { formatJsonDisplay, isBuiltinTool } from '../../config/tools';
+import { formatJsonDisplay } from '../../config/tools';
 import { MessageItem, ToolCallItem } from '../../config/types';
 import { ToolOutputSubmission } from '../../hooks/use-chat-completion';
 
@@ -135,6 +135,9 @@ const ToolCallsPanel: React.FC<ToolCallsPanelProps> = ({
   const { styles, cx } = useStyles();
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>({});
   const [mockDrafts, setMockDrafts] = useState<Record<string, string>>({});
+  const [invalidCallIds, setInvalidCallIds] = useState<Record<string, boolean>>(
+    {}
+  );
 
   if (!toolCalls.length) {
     return null;
@@ -144,19 +147,42 @@ const ToolCallsPanel: React.FC<ToolCallsPanelProps> = ({
     ? toolCalls.filter((call) => !toolResultsByCallId?.has(call.id))
     : [];
 
+  const hasOwn = (obj: Record<string, any>, key: string) =>
+    Object.prototype.hasOwnProperty.call(obj, key);
+
   const toggleCard = (key: string) => {
     setCollapsedMap((prev) => ({
       ...prev,
-      [key]: !prev[key]
+      [key]: !hasOwn(prev, key) || !prev[key]
     }));
   };
 
   const getDraftValue = (callId: string) => {
-    return mockDrafts[callId] ?? DEFAULT_MOCK_OUTPUT;
+    return hasOwn(mockDrafts, callId)
+      ? mockDrafts[callId]
+      : DEFAULT_MOCK_OUTPUT;
   };
+
+  const isCallInvalid = (callId: string) =>
+    hasOwn(invalidCallIds, callId) && Boolean(invalidCallIds[callId]);
 
   const handleSubmitPending = () => {
     if (!onSubmitToolOutputs || !pendingCalls.length) return;
+    const nextInvalid: Record<string, boolean> = {};
+    let hasEmpty = false;
+    for (const call of pendingCalls) {
+      if (!getDraftValue(call.id).trim()) {
+        nextInvalid[call.id] = true;
+        hasEmpty = true;
+      } else {
+        nextInvalid[call.id] = false;
+      }
+    }
+    if (hasEmpty) {
+      setInvalidCallIds((prev) => ({ ...prev, ...nextInvalid }));
+      return;
+    }
+
     const outputs: ToolOutputSubmission[] = pendingCalls.map((call) => ({
       tool_call_id: call.id,
       name: call.function.name,
@@ -181,7 +207,9 @@ const ToolCallsPanel: React.FC<ToolCallsPanelProps> = ({
         const isPending = Boolean(isPendingTurn && !loading && !hasResult);
         const isRunning = Boolean(loading && !hasResult);
         const hasError = hasResult && isErrorResultContent(resultMsg?.content);
-        const isCollapsed = isPending ? false : Boolean(collapsedMap[key]);
+        const isCollapsed = isPending
+          ? false
+          : hasOwn(collapsedMap, key) && Boolean(collapsedMap[key]);
         const formattedArgs = formatJsonDisplay(call.function.arguments);
         const formattedResult = hasResult
           ? formatJsonDisplay(resultMsg?.content)
@@ -256,7 +284,7 @@ const ToolCallsPanel: React.FC<ToolCallsPanelProps> = ({
                   {call.function.name && (
                     <TextAttribute>
                       {intl.formatMessage({
-                        id: isBuiltinTool(call.function.name)
+                        id: call.isBuiltin
                           ? 'playground.tools.tag.builtin'
                           : 'playground.tools.tag.custom'
                       })}
@@ -337,15 +365,28 @@ const ToolCallsPanel: React.FC<ToolCallsPanelProps> = ({
                     <Input.TextArea
                       className={styles.mockInput}
                       value={getDraftValue(call.id)}
+                      status={isCallInvalid(call.id) ? 'error' : undefined}
                       autoSize={{ minRows: 2, maxRows: 8 }}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const nextValue = e.target.value;
                         setMockDrafts((prev) => ({
                           ...prev,
-                          [call.id]: e.target.value
-                        }))
-                      }
+                          [call.id]: nextValue
+                        }));
+                        setInvalidCallIds((prev) => ({
+                          ...prev,
+                          [call.id]: !nextValue.trim()
+                        }));
+                      }}
                       placeholder={DEFAULT_MOCK_OUTPUT}
                     />
+                    {isCallInvalid(call.id) && (
+                      <Typography.Text type="danger" style={{ fontSize: 12 }}>
+                        {intl.formatMessage({
+                          id: 'playground.tools.error.emptyMockOutput'
+                        })}
+                      </Typography.Text>
+                    )}
                   </Flex>
                 )}
               </Flex>

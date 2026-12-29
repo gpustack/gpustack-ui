@@ -25,7 +25,7 @@ const RunningHint: React.FC<{ points: number }> = ({ points }) => {
     <Alert
       type="info"
       showIcon
-      message={intl.formatMessage(
+      title={intl.formatMessage(
         {
           id: finalizing
             ? 'benchmark.detail.running.finalizing'

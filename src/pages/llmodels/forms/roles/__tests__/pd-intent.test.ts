@@ -15,6 +15,26 @@ import {
   syncConductorRole
 } from '../transform';
 
+test('role validation round-trips independently from backend and model defaults', () => {
+  const roles = rolesSpecToForm([
+    { name: 'prefill', replicas: 1, scheduler_validation: 'strict' },
+    { name: 'decode', replicas: 1, scheduler_validation: 'warn' },
+    { name: 'router', replicas: 1 }
+  ])!;
+  for (const scheduler_validation of ['strict', 'warn']) {
+    const payload = rolesFormToPayload(roles, { scheduler_validation })!;
+    assert.equal(payload[0].scheduler_validation, 'strict');
+    assert.equal(payload[1].scheduler_validation, 'warn');
+    assert.ok(!Object.hasOwn(payload[2], 'scheduler_validation'));
+  }
+  roles[0].scheduler_validation = null;
+  assert.equal(
+    rolesFormToPayload(roles, { scheduler_validation: 'warn' })![0]
+      .scheduler_validation,
+    null
+  );
+});
+
 test('editing a prefilled parameter keeps its original position', () => {
   const defaults = ['--kv-transfer-config {"x":1}', '--policy cache_aware'];
   const edited = '--kv-transfer-config {"x":2}';
@@ -85,6 +105,105 @@ test('Motor KV Events seed one editable CPU role and remove it when disabled', (
   assert.deepEqual(
     syncConductorRole(roles, { ...intent, mode: 'vllm-nixl' }),
     roles
+  );
+});
+
+test('Auto Router ignores a KV Conductor policy even when hidden or reset', () => {
+  const disaggregation = {
+    mode: 'vllm-ascend-mooncake',
+    features: ['kv_event_routing']
+  };
+  const roles = syncConductorRole(
+    createDefaultRoles(),
+    disaggregation,
+    'MindIE-Motor'
+  );
+  const conductor = roles.at(-1)!;
+  const saved = [{ ...conductor, scheduler_validation: 'warn' as const }];
+  const expected = rolesFormToPayload(createDefaultRoles(), { disaggregation });
+  assert.deepEqual(
+    rolesFormToPayload(roles, { disaggregation }, saved),
+    expected
+  );
+  for (const mode of ['strict', 'warn', null] as const) {
+    conductor.scheduler_validation = mode;
+    assert.deepEqual(rolesFormToPayload(roles, { disaggregation }), expected);
+    assert.ok(
+      !Object.hasOwn(rolesSpecToForm(roles).at(-1)!, 'scheduler_validation')
+    );
+  }
+});
+
+test('Auto Router only pins Motor for actual Conductor overrides', () => {
+  const disaggregation = {
+    mode: 'vllm-ascend-mooncake',
+    features: ['kv_event_routing']
+  };
+  const roles = syncConductorRole(
+    createDefaultRoles(),
+    disaggregation,
+    'MindIE-Motor'
+  );
+  const conductor = roles.at(-1)!;
+  Object.assign(conductor, {
+    image_name: '  ',
+    run_command: '  ',
+    backend_parameters: ['--default', ' '],
+    env: { AUTO: '1' },
+    __injected: { params: ['--default'], env: { AUTO: '1' } }
+  });
+  assert.deepEqual(
+    rolesFormToPayload(roles, { disaggregation }),
+    rolesFormToPayload(createDefaultRoles(), { disaggregation })
+  );
+  conductor.scheduler_validation = 'warn';
+  conductor.env = { AUTO: '2' };
+  const draft = rolesFormToPayload(roles, { disaggregation })!;
+  assert.equal(
+    draft.find(({ name }) => name === 'router')?.backend,
+    'MindIE-Motor'
+  );
+  assert.deepEqual(
+    draft.find(({ name }) => name === 'kv-conductor'),
+    {
+      name: 'kv-conductor',
+      replicas: 1,
+      env: { AUTO: '2' }
+    }
+  );
+});
+
+test('managed Motor synthesizes default Conductor unless explicitly saved', () => {
+  const disaggregation = {
+    mode: 'vllm-ascend-mooncake',
+    features: ['kv_event_routing']
+  };
+  const saved = rolesSpecToForm([
+    { name: 'prefill', replicas: 1 },
+    { name: 'decode', replicas: 1 },
+    { name: 'router', backend: 'MindIE-Motor', replicas: 1 }
+  ]);
+  const roles = syncConductorRole(saved, disaggregation);
+  const expected = rolesFormToPayload(saved, { disaggregation });
+  assert.deepEqual(rolesFormToPayload(roles, { disaggregation }), expected);
+  assert.deepEqual(
+    rolesFormToPayload(roles, { disaggregation }, saved),
+    expected
+  );
+  roles.at(-1)!.scheduler_validation = 'strict';
+  assert.deepEqual(
+    rolesFormToPayload(roles, { disaggregation }, roles)?.at(-1),
+    {
+      name: 'kv-conductor',
+      replicas: 1
+    }
+  );
+  assert.deepEqual(
+    rolesFormToPayload(roles, { disaggregation: { mode: 'custom' } })?.at(-1),
+    {
+      name: 'kv-conductor',
+      replicas: 1
+    }
   );
 });
 

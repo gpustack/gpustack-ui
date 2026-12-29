@@ -3,7 +3,7 @@ export default {
   'clusters.table.provider': 'Sağlayıcı',
   'clusters.table.deployments': 'Dağıtımlar',
   'clusters.button.add': 'Küme Ekle',
-  'clusters.button.addCredential': 'Bulut Kimlik Bilgisi Ekle',
+  'clusters.button.addCredential': 'Kimlik Bilgisi Ekle',
   'clusters.button.editCredential': 'Bulut Kimlik Bilgisini Düzenle',
   'clusters.filterBy.cluster': 'Kümeye göre filtrele',
   'clusters.add.cluster': '{cluster} Kümesi Ekle',
@@ -13,6 +13,7 @@ export default {
   'clusters.button.addNodePool': 'İşçi Havuzu Ekle',
   'clusters.button.add.credential': '{provider} Kimlik Bilgisi Ekle',
   'clusters.credential.title': 'Bulut Kimlik Bilgisi',
+  'clusters.credential.filter.allProviders': 'Tüm sağlayıcılar',
   'clusters.credential.signinToCreate':
     'Henüz {name} yok mu? Oluşturmak için <a href="{link}" target="_blank">giriş yapın veya kaydolun</a>.',
   'clusters.credential.token': 'Erişim Anahtarı',
@@ -173,6 +174,10 @@ export default {
     '<span class="bold-text">/usr/local/PPU_SDK</span> dizini mevcut değilse, lütfen T-Head PPU SDK kurulum yoluna işaret eden sembolik bağlantı oluşturun: <span class="bold-text">ln -s /path/to/PPU_SDK /usr/local/PPU_SDK</span>.',
   'clusters.addworker.theadNotes-02':
     'T-Head PPU, cihaz enjeksiyonu için Container Device Interface (CDI) kullanır ve CDI oluşturma için <span class="bold-text">/var/run/cdi</span> dizininin kullanılabilir olmasını gerektirir.',
+  'clusters.addworker.intelNotes':
+    'Intel GPU, cihaz enjeksiyonu için Docker Container Device Interface (CDI) kullanır. Docker üzerinde CDI desteğinin etkin olduğundan ve CDI oluşturma için <span class="bold-text">/var/run/cdi</span> dizininin kullanılabilir olduğundan emin olun. CDI politikası çalışan (worker) düzeyinde uygulandığından, karma üreticili ana makinelerde (örneğin Intel + NVIDIA) diğer üretici için de CDI belirtimlerinin oluşturulduğundan emin olun (ör. <span class="bold-text">nvidia-ctk</span> ile).',
+  'clusters.addworker.denglinNotes':
+    'Denglin GPU, <span class="bold-text">dlrt</span> konteyner çalışma zamanını gerektirir. Çalışanı eklemeden önce Docker içinde kaydedin; DLRT, çalışan kapsayıcısına DLML ve aygıt düğümlerini enjekte eder.',
   'clusters.addworker.nvidiaNotes':
     'GPUStack\'teki yerleşik çıkarım altyapıları <span class="bold-text">CUDA 12.8+</span> gerektirir. Lütfen NVIDIA sürücü sürümünüzün <span class="bold-text">570</span> veya daha yeni olduğundan emin olun.',
   'clusters.volume.title': 'Birim Bağlamaları',

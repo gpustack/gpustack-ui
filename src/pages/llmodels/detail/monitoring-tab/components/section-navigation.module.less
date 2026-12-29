@@ -5,13 +5,33 @@
   border: 1px solid var(--ant-color-border);
   border-radius: var(--ant-border-radius-lg);
   background: var(--ant-color-bg-container);
+  box-shadow: var(--ant-box-shadow-tertiary);
 }
 
 .embeddedBar {
-  padding: 6px var(--ant-padding);
+  padding: 6px 12px;
   border-top: 1px solid var(--ant-color-border-secondary);
   border-radius: 0 0 var(--ant-border-radius-lg) var(--ant-border-radius-lg);
   background: var(--ant-color-fill-quaternary);
+}
+
+.toolbarBar {
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-bg-container);
+  box-shadow: var(--ant-box-shadow-tertiary);
+
+  > [role='group'] {
+    padding: 8px 12px;
+  }
+}
+
+.standaloneBar {
+  padding: 8px 12px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-bg-container);
+  box-shadow: var(--ant-box-shadow-tertiary);
 }
 
 .links {
@@ -44,7 +64,8 @@
   padding-block: 2px;
 }
 
-.embeddedBar .sections {
+.embeddedBar .sections,
+.standaloneBar .sections {
   margin-inline-start: 0;
   padding-block: 0;
 }
@@ -66,10 +87,9 @@
 
 .sectionLinkActive,
 .sectionLinkActive:not(:disabled):hover {
-  color: var(--ant-color-primary);
-  background: var(--ant-color-bg-elevated);
+  color: var(--ant-color-primary-text);
+  background: var(--ant-color-primary-bg);
   font-weight: var(--font-weight-medium);
-  box-shadow: var(--ant-box-shadow-tertiary);
 }
 
 :global([data-model-monitor-layout]) [id^='model-monitor-'] {

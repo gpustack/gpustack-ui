@@ -1,9 +1,11 @@
 // Collect clarification answers and pass them back as a conversation turn.
 
+import { CheckOutlined } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
 import { Button, Card, Flex, Input, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import type { AssistantQuestion } from './api';
+import styles from './index.module.less';
 
 type Answer = { selected: number[]; other?: string };
 type Answers = Map<string, Answer>;
@@ -107,8 +109,8 @@ export default function QuestionCard({
   }
 
   return (
-    <Card size="small">
-      <Flex vertical gap="middle">
+    <Card size="small" styles={{ body: { padding: 0 } }}>
+      <Flex vertical gap="middle" style={{ padding: 12 }}>
         {questions.map((question) => (
           <Flex
             key={question.id}
@@ -128,26 +130,44 @@ export default function QuestionCard({
                   disabled={submitting}
                   color={selected ? 'primary' : undefined}
                   variant={selected ? 'outlined' : undefined}
-                  style={{
-                    height: 'auto',
-                    whiteSpace: 'normal',
-                    textAlign: 'start',
-                    justifyContent: 'start'
-                  }}
+                  className={
+                    selected
+                      ? `${styles.questionOption} ${styles.questionOptionSelected}`
+                      : styles.questionOption
+                  }
                   onClick={() => select(question, index)}
                 >
-                  <Flex vertical align="start">
-                    <Flex gap="small" align="center" wrap>
-                      <span>{option.label}</span>
-                      {option.recommended && (
-                        <Tag color="blue">{t('recommended')}</Tag>
+                  <Flex align="start" gap={8} style={{ width: '100%' }}>
+                    <span
+                      aria-hidden="true"
+                      className={[
+                        styles.questionIndicator,
+                        question.multi_select && styles.questionIndicatorMulti,
+                        selected && styles.questionIndicatorSelected
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      {selected && <CheckOutlined />}
+                    </span>
+                    <Flex vertical align="start" style={{ minWidth: 0 }}>
+                      <Flex gap={6} align="center" wrap>
+                        <span>{option.label}</span>
+                        {option.recommended && (
+                          <Tag color="blue" className={styles.recommendedTag}>
+                            {t('recommended')}
+                          </Tag>
+                        )}
+                      </Flex>
+                      {option.description && (
+                        <Typography.Text
+                          type="secondary"
+                          className={styles.popoverOptionDesc}
+                        >
+                          {option.description}
+                        </Typography.Text>
                       )}
                     </Flex>
-                    {option.description && (
-                      <Typography.Text type="secondary">
-                        {option.description}
-                      </Typography.Text>
-                    )}
                   </Flex>
                 </Button>
               );
@@ -155,7 +175,7 @@ export default function QuestionCard({
             {question.allow_other !== false && (
               <Flex gap="small">
                 <Input
-                  size="small"
+                  size="middle"
                   aria-label={t('other')}
                   placeholder={t('other')}
                   value={answers.get(question.id)?.other ?? ''}
@@ -180,25 +200,30 @@ export default function QuestionCard({
             )}
           </Flex>
         ))}
-        <Flex gap="small" wrap>
+      </Flex>
+      <Flex
+        justify="end"
+        gap="small"
+        wrap
+        className={styles.questionCardFooter}
+      >
+        {!!recommendedContent && (
           <Button
-            type="primary"
-            size="large"
-            disabled={submitting || !content}
-            onClick={() => submit(content)}
+            size="middle"
+            disabled={submitting}
+            onClick={() => submit(recommendedContent)}
           >
-            {t('submit')}
+            {t('useRecommended')}
           </Button>
-          {!!recommendedContent && (
-            <Button
-              size="large"
-              disabled={submitting}
-              onClick={() => submit(recommendedContent)}
-            >
-              {t('useRecommended')}
-            </Button>
-          )}
-        </Flex>
+        )}
+        <Button
+          size="middle"
+          type="primary"
+          disabled={submitting || !content}
+          onClick={() => submit(content)}
+        >
+          {t('submit')}
+        </Button>
       </Flex>
     </Card>
   );

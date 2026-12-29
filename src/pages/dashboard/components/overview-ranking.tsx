@@ -214,10 +214,12 @@ export default function OverviewRanking({
               ) : null}
             </>
           ) : (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={t('empty')}
-            />
+            <div className={css.emptyBox}>
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t('empty')}
+              />
+            </div>
           )}
         </div>
       </Flex>

@@ -54,6 +54,9 @@ interface MessageBodyProps {
   toolResultsByCallId?: Map<string, MessageItem>;
   isPendingToolTurn?: boolean;
   onSubmitToolOutputs?: (outputs: ToolOutputSubmission[]) => void;
+  onStartEdit?: () => void;
+  onSaveEdit?: () => void;
+  onCancelEdit?: () => void;
   updateMessage?: (message: MessageItem) => void;
   onDelete?: () => void;
 }
@@ -70,6 +73,9 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
       toolResultsByCallId,
       isPendingToolTurn,
       onSubmitToolOutputs,
+      onStartEdit,
+      onSaveEdit,
+      onCancelEdit,
       updateMessage
     },
     ref
@@ -163,16 +169,6 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
       });
     };
 
-    const handleMessageChange = (e: any) => {
-      updateMessage?.({
-        imgs: data.imgs || [],
-        audio: data.audio || [],
-        role: data.role,
-        content: e.target.value,
-        uid: data.uid
-      });
-    };
-
     const handleEdit = (e: any) => {
       setEditContent(e.target.value);
     };
@@ -199,7 +195,69 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
       inputRef.current?.focus();
     };
 
+    const handleEditKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCancelEdit?.();
+      } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        onSaveEdit?.();
+      }
+    };
+
+    const renderUserBubble = () => {
+      const hasMedia = Boolean(
+        data.imgs?.length || (data.audio && data.audio?.length > 0)
+      );
+      return (
+        <div
+          className={classNames('user-bubble', {
+            'user-bubble-editable': Boolean(onStartEdit),
+            'has-img': hasMedia
+          })}
+          onClick={() => {
+            if (onStartEdit) {
+              onStartEdit();
+            }
+          }}
+        >
+          {hasMedia && (
+            <ThumbImgWrapper
+              className={classNames({
+                'has-content': hasMedia
+              })}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <ThumbImg
+                style={{ paddingBlockEnd: 0 }}
+                editable={editable}
+                dataList={data.imgs || []}
+                onDelete={handleDeleteImg}
+              />
+              {data.audio && data.audio.length > 0 && (
+                <AudioWrapper>
+                  <SimpleAudio
+                    url={data.audio?.[0]?.data?.url}
+                    name={data.audio?.[0]?.data?.name}
+                    onDelete={editable ? handleDeleteAudio : undefined}
+                    actions={editable ? undefined : []}
+                    height={50}
+                  ></SimpleAudio>
+                </AudioWrapper>
+              )}
+            </ThumbImgWrapper>
+          )}
+          {data.content && (
+            <div className="user-bubble-text">{data.content}</div>
+          )}
+        </div>
+      );
+    };
+
     const renderReadOnlyMode = () => {
+      if (data.role === Roles.User) {
+        return renderUserBubble();
+      }
       return (
         <div
           className={classNames('content-item-content', {
@@ -216,8 +274,8 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
             {data.audio && data.audio.length > 0 && (
               <AudioWrapper>
                 <SimpleAudio
-                  url={data.audio?.[0]?.data.url}
-                  name={data.audio?.[0]?.data.name}
+                  url={data.audio?.[0]?.data?.url}
+                  name={data.audio?.[0]?.data?.name}
                   actions={[]}
                   height={50}
                 ></SimpleAudio>
@@ -241,47 +299,55 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
     };
 
     const renderEditMode = () => {
+      if (data.role === Roles.User && showMarkdown) {
+        return renderUserBubble();
+      }
+      const hasMedia = Boolean(
+        data.imgs?.length || (data.audio && data.audio?.length > 0)
+      );
       return (
         <div
           className={classNames('message-content-input', {
-            'has-img':
-              data.imgs?.length || (data.audio && data.audio?.length > 0)
+            'has-img': hasMedia
           })}
           onClick={handleClickWrapper}
         >
-          <ThumbImgWrapper
-            className={classNames({
-              'has-content':
-                data.imgs?.length || (data.audio && data.audio?.length > 0)
-            })}
-          >
-            <ThumbImg
-              style={{ paddingBlockEnd: 0 }}
-              editable={editable}
-              dataList={data.imgs || []}
-              onDelete={handleDeleteImg}
-            />
-            {data.audio && data.audio.length > 0 && (
-              <AudioWrapper>
-                <SimpleAudio
-                  url={data.audio?.[0]?.data.url}
-                  name={data.audio?.[0]?.data.name}
-                  onDelete={handleDeleteAudio}
-                  height={50}
-                ></SimpleAudio>
-              </AudioWrapper>
-            )}
-          </ThumbImgWrapper>
+          {hasMedia && (
+            <ThumbImgWrapper
+              className={classNames({
+                'has-content': hasMedia
+              })}
+            >
+              <ThumbImg
+                style={{ paddingBlockEnd: 0 }}
+                editable={editable}
+                dataList={data.imgs || []}
+                onDelete={handleDeleteImg}
+              />
+              {data.audio && data.audio.length > 0 && (
+                <AudioWrapper>
+                  <SimpleAudio
+                    url={data.audio?.[0]?.data?.url}
+                    name={data.audio?.[0]?.data?.name}
+                    onDelete={handleDeleteAudio}
+                    height={50}
+                  ></SimpleAudio>
+                </AudioWrapper>
+              )}
+            </ThumbImgWrapper>
+          )}
           <>
             {data.role === Roles.User ? (
               <Input.TextArea
                 ref={inputRef}
-                value={data.content}
-                variant="filled"
-                autoSize={{ minRows: 1 }}
-                style={{ borderRadius: 'var(--border-radius-mini)' }}
+                autoFocus
+                value={editContent}
+                variant="outlined"
+                autoSize={{ minRows: 1, maxRows: 10 }}
+                className="message-edit-textarea"
                 readOnly={loading}
-                onChange={handleMessageChange}
+                onChange={handleEdit}
+                onKeyDown={handleEditKeyDown}
                 onPaste={handleOnPaste}
               />
             ) : (
@@ -303,7 +369,7 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
                       />
                     )}
                     {reasoningContent.result && (
-                      <div style={{ paddingInline: 4 }}>
+                      <div className="assistant-markdown">
                         <FullMarkdown
                           content={`${reasoningContent.result || ''}`}
                         ></FullMarkdown>
@@ -313,12 +379,13 @@ const MessageBody: React.FC<MessageBodyProps> = forwardRef(
                 ) : (
                   <Input.TextArea
                     ref={inputRef}
+                    autoFocus
                     value={editContent}
-                    defaultValue={data.content}
-                    variant="filled"
-                    autoSize={{ minRows: 1 }}
-                    style={{ borderRadius: 'var(--border-radius-mini)' }}
+                    variant="outlined"
+                    autoSize={{ minRows: 1, maxRows: 12 }}
+                    className="message-edit-textarea"
                     onChange={handleEdit}
+                    onKeyDown={handleEditKeyDown}
                     onPaste={handleOnPaste}
                   />
                 )}

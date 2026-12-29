@@ -7,12 +7,16 @@ import { DeployFormKeyMap, modelSourceMap } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 
-const HuggingFaceForm: React.FC = () => {
+const HuggingFaceForm: React.FC<{ manualCatalog?: boolean }> = ({
+  manualCatalog
+}) => {
   const intl = useIntl();
   const formInstance = Form.useFormInstance();
   const formCtx = useFormContext();
   const { getRuleMessage } = useAppUtils();
   const { formKey, action, isGGUF, onValuesChange } = formCtx;
+  const hidden = formKey === DeployFormKeyMap.CATALOG && !manualCatalog;
+  const disabled = action === PageAction.CREATE && !manualCatalog;
   const source = Form.useWatch('source');
 
   if (
@@ -35,7 +39,7 @@ const HuggingFaceForm: React.FC = () => {
           <Form.Item<FormData>
             name="huggingface_repo_id"
             key="huggingface_repo_id"
-            hidden={formKey === DeployFormKeyMap.CATALOG}
+            hidden={hidden}
             rules={[
               {
                 required: true,
@@ -46,19 +50,19 @@ const HuggingFaceForm: React.FC = () => {
             <CInput.Input
               label={intl.formatMessage({ id: 'models.form.repoid' })}
               required
-              disabled={action === PageAction.CREATE}
+              disabled={disabled}
               onBlur={handleOnBlur}
             ></CInput.Input>
           </Form.Item>
           {isGGUF && (
             <Form.Item<FormData>
-              hidden={formKey === DeployFormKeyMap.CATALOG}
+              hidden={hidden}
               name="huggingface_filename"
               key="huggingface_filename"
             >
               <CInput.Input
                 label={intl.formatMessage({ id: 'models.form.filename' })}
-                disabled={action === PageAction.CREATE}
+                disabled={disabled}
               ></CInput.Input>
             </Form.Item>
           )}
@@ -68,7 +72,7 @@ const HuggingFaceForm: React.FC = () => {
           <Form.Item<FormData>
             name="model_scope_model_id"
             key="model_scope_model_id"
-            hidden={formKey === DeployFormKeyMap.CATALOG}
+            hidden={hidden}
             rules={[
               {
                 required: true,
@@ -79,7 +83,7 @@ const HuggingFaceForm: React.FC = () => {
             <CInput.Input
               required
               label={intl.formatMessage({ id: 'models.form.repoid' })}
-              disabled={action === PageAction.CREATE}
+              disabled={disabled}
               onBlur={handleOnBlur}
             ></CInput.Input>
           </Form.Item>
@@ -87,11 +91,11 @@ const HuggingFaceForm: React.FC = () => {
             <Form.Item<FormData>
               name="model_scope_file_path"
               key="model_scope_file_path"
-              hidden={formKey === DeployFormKeyMap.CATALOG}
+              hidden={hidden}
             >
               <CInput.Input
                 label={intl.formatMessage({ id: 'models.form.filename' })}
-                disabled={action === PageAction.CREATE}
+                disabled={disabled}
               ></CInput.Input>
             </Form.Item>
           )}

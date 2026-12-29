@@ -144,3 +144,16 @@ test('tenant changes prevent a late response from publishing', async () => {
   await act(async () => next.resolve(response(next.scope)));
   assert.equal(state.metrics.data, null);
 });
+test('same-identity scope changes retain previous metrics during reload', async () => {
+  await reset();
+  const initial = state.metrics.data;
+  assert.ok(initial);
+  defer = true;
+  await act(async () => state.changeScope({ window: '24h' }));
+  assert.equal(state.metricsTransitioning, true);
+  assert.equal(state.metrics.data, initial);
+  const next = pending.at(-1)!;
+  await act(async () => next.resolve(response({ window: '24h', start: 2000, end: 5600 })));
+  assert.equal(state.metricsTransitioning, false);
+  assert.equal(state.metrics.data?.start, 2000);
+});

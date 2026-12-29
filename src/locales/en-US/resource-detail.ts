@@ -111,5 +111,71 @@ export default {
   'resourceDetail.filesystemHelp':
     'Capacity utilization is shown per mount, not disk I/O throughput. Mounts are not summed. History requires owner-qualified filesystem metrics from the Worker.',
   'resourceDetail.associationHelp':
-    'Only currently visible deployments and instances are listed. Physical readings are not apportioned to instances. Current associations do not replay historical placement.'
+    'Only currently visible deployments and instances are listed. Physical readings are not apportioned to instances. Current associations do not replay historical placement.',
+  'resourceDetail.topology': 'Topology',
+  'resourceDetail.networkLinkHealth': 'Network / Link Health',
+  'resourceDetail.networkHelp':
+    'Per-adapter physical InfiniBand and RoCE port status and windowed link-health counters. Unsupported counters are marked Unavailable and never shown as zero.',
+  'resourceDetail.noRdmaPorts':
+    'No physical InfiniBand or RoCE adapters detected on this Worker.',
+  'resourceDetail.rdmaAdapter': 'Adapter',
+  'resourceDetail.rdmaPort': 'Port',
+  'resourceDetail.rdmaLinkLayer': 'Link layer',
+  'resourceDetail.rdmaState': 'State',
+  'resourceDetail.rdmaRate': 'Rate',
+  'resourceDetail.rdmaLinkDown': 'Window link-down',
+  'resourceDetail.rdmaPcsSymbolErrors': 'PCS symbol errors',
+  'resourceDetail.rdmaFecCorrectedBits': 'FEC corrected bits',
+  'resourceDetail.rdmaFecCorrectedBlocks': 'FEC corrected blocks',
+  'resourceDetail.rdmaFecUncorrectableBlocks': 'FEC uncorrectable blocks',
+  'resourceDetail.counterUnavailable': 'Unavailable',
+  'resourceDetail.expandPortTrends': 'Expand trend charts for {port}',
+  'resourceDetail.collapsePortTrends': 'Collapse trend charts for {port}',
+  'resourceDetail.rdmaChartPcsFec': 'PCS & FEC error trends',
+  'resourceDetail.rdmaChartPortErrors': 'RDMA port errors',
+  'resourceDetail.rdmaChartRoceCongestion': 'RoCE congestion',
+  'resourceDetail.rdmaChartThroughput': 'Port throughput',
+  'resourceDetail.rdmaPortRcvErrors': 'Port receive errors',
+  'resourceDetail.rdmaPortXmitDiscards': 'Port transmit discards',
+  'resourceDetail.rdmaExcessiveBufferOverrun': 'Buffer overrun errors',
+  'resourceDetail.rdmaNpCnpSent': 'NP CNP sent',
+  'resourceDetail.rdmaRpCnpHandled': 'RP CNP handled',
+  'resourceDetail.rdmaOutOfBuffer': 'Out of buffer',
+  'resourceDetail.rdmaRxThroughput': 'RX throughput',
+  'resourceDetail.rdmaTxThroughput': 'TX throughput',
+  'resourceDetail.rdmaPhysicalState': 'Physical state: {state}',
+  'resourceDetail.topologyUnavailable':
+    'Single-node interconnect topology is unavailable on this Worker.',
+  'resourceDetail.topologyUnavailableHint':
+    'Topology discovery requires a supported multi-GPU node and a compatible runtime.',
+  'resourceDetail.topologySummaryGpus': 'Accelerators',
+  'resourceDetail.topologySummaryFastLinks': 'High-speed link pairs',
+  'resourceDetail.topologySummaryRdma': 'RDMA ports',
+  'resourceDetail.topologyDegradedCount': '{count} degraded',
+  'resourceDetail.crossCpuWarningTitle': 'Cross-CPU GPU communication detected',
+  'resourceDetail.crossCpuWarningDescription':
+    '{count} GPU pairs traverse CPU interconnects (NODE/SYS) without a direct high-speed link, which can reduce distributed inference throughput.',
+  'resourceDetail.interconnectMatrix': 'Interconnect matrix',
+  'resourceDetail.interconnectMatrixHelp':
+    'Single-node GPU-to-GPU interconnect tiers and GPU-to-RDMA NIC PCIe affinity. Click any RDMA port to inspect link health in Monitoring.',
+  'resourceDetail.gpuInterconnect': 'Interconnect',
+  'resourceDetail.gpuRdmaAffinity': 'NIC Affinity',
+  'resourceDetail.topologyTierSelf': 'Self',
+  'resourceDetail.topologyTierFast': 'High-speed link',
+  'resourceDetail.topologyTierSwitch': 'PCIe switch',
+  'resourceDetail.topologyTierHost': 'PCIe host bridge',
+  'resourceDetail.topologyTierCrossCpu': 'Cross-CPU / NUMA',
+  'resourceDetail.topologyTierUnknown': 'Unknown',
+  'resourceDetail.topologyDegraded': 'Degraded',
+  'resourceDetail.topologyNuma': 'NUMA {node}',
+  'resourceDetail.topologyActiveLinks': 'Active links: {active} / {total}',
+  'resourceDetail.topologyDeviceDegraded':
+    'Degraded interconnect link detected',
+  'resourceDetail.topologyPortDegraded':
+    'Port is degraded or reporting link errors',
+  'resourceDetail.topologyClickToInspectPort':
+    'Click to inspect link health in Monitoring',
+  'resourceDetail.inspectPortInMonitoring':
+    'Inspect {port} link health in Monitoring',
+  'resourceDetail.topologyRdmaPorts': 'RDMA ports'
 };

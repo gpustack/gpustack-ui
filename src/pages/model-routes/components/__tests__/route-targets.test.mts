@@ -116,6 +116,16 @@ test('displays full LoRA overridden_model_name for local LoRA targets and base n
     assert.match(rows[2], /LoRA/);
     assert.match(rows[3], /kimi\/kimi-k3/);
     assert.doesNotMatch(rows[3], /LoRA/);
+
+    const statusSubGrid = dom.window.document.querySelector(
+      '.stub-row > div[style*="grid-template-columns"]'
+    ) as HTMLElement | null;
+    assert.ok(statusSubGrid, 'expected merged middle sub-grid');
+    assert.match(
+      statusSubGrid.style.gridTemplateColumns,
+      /minmax\(max-content,\s*3fr\)/
+    );
+    assert.equal(statusSubGrid.style.overflow, 'hidden');
   } finally {
     await act(async () => root.unmount());
   }

@@ -9,6 +9,14 @@ interface ColumnsHookProps {
   sortOrder: string[];
 }
 
+const formatCount = (value?: number | null) =>
+  typeof value === 'number' ? value.toLocaleString() : (value ?? '-');
+
+const formatPositiveCount = (value?: number | string | null) => {
+  if (!value) return '-';
+  return typeof value === 'number' ? value.toLocaleString() : value;
+};
+
 const useUsersColumns = () => {
   const intl = useIntl();
 
@@ -18,6 +26,7 @@ const useUsersColumns = () => {
         title: intl.formatMessage({ id: 'common.table.name' }),
         dataIndex: ['user', 'identity', 'value', 'user_name'],
         key: 'user_name',
+        width: 200,
         render: (text: string, record: ListItem) => (
           <span className="flex items-center gap-8">
             <AutoTooltip
@@ -44,9 +53,9 @@ const useUsersColumns = () => {
         dataIndex: 'models_called',
         key: 'models_called',
         sorter: true,
-        render: (text: string, record: ListItem) => (
+        render: (text: number) => (
           <AutoTooltip ghost style={{ maxWidth: 400 }}>
-            {text || '-'}
+            {formatPositiveCount(text)}
           </AutoTooltip>
         )
       },
@@ -55,8 +64,8 @@ const useUsersColumns = () => {
         dataIndex: 'api_keys_used',
         key: 'api_keys_used',
         sorter: true,
-        render: (text: string, record: ListItem) => (
-          <AutoTooltip ghost>{text || '-'}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatPositiveCount(text)}</AutoTooltip>
         )
       },
       {
@@ -64,8 +73,8 @@ const useUsersColumns = () => {
         dataIndex: 'input_tokens',
         key: 'input_tokens',
         sorter: true,
-        render: (text: string[], record: ListItem) => (
-          <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
@@ -77,8 +86,8 @@ const useUsersColumns = () => {
         dataIndex: 'input_cached_tokens',
         key: 'input_cached_tokens',
         sorter: true,
-        render: (text: number, record: ListItem) => (
-          <AutoTooltip ghost>{text ?? '-'}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
@@ -86,8 +95,8 @@ const useUsersColumns = () => {
         dataIndex: 'output_tokens',
         key: 'output_tokens',
         sorter: true,
-        render: (text: string[], record: ListItem) => (
-          <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
         )
       },
       {
@@ -98,7 +107,9 @@ const useUsersColumns = () => {
         ellipsis: {
           showTitle: false
         },
-        render: (text: number) => <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
+        )
       },
       {
         title: intl.formatMessage({ id: 'usage.filter.apiRequests' }),
@@ -108,12 +119,15 @@ const useUsersColumns = () => {
         ellipsis: {
           showTitle: false
         },
-        render: (text: number) => <AutoTooltip ghost>{text}</AutoTooltip>
+        render: (text: number) => (
+          <AutoTooltip ghost>{formatCount(text)}</AutoTooltip>
+        )
       },
       {
         title: intl.formatMessage({ id: 'usage.table.lastActive' }),
         dataIndex: 'last_active',
         key: 'last_active',
+        width: 130,
         ellipsis: {
           showTitle: false
         },

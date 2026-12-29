@@ -1,9 +1,23 @@
 // Filter and select models in the composer. Persist choices through useAssistantModel.
 
-import { CheckOutlined, DownOutlined, SearchOutlined } from '@ant-design/icons';
+import {
+  CheckOutlined,
+  DownOutlined,
+  ReloadOutlined,
+  SearchOutlined
+} from '@ant-design/icons';
 import { OverlayScroller } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Alert, Button, Flex, Input, Popover, Spin, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Flex,
+  Input,
+  Popover,
+  Spin,
+  Tooltip,
+  Typography
+} from 'antd';
 import { useId, useRef, useState } from 'react';
 import {
   assistantModelKey,
@@ -11,6 +25,7 @@ import {
   type AssistantModels
 } from './api';
 import AssistantLink from './assistant-link';
+import styles from './index.module.less';
 
 export type AssistantModelList =
   | { status: 'loading' | 'error' }
@@ -77,15 +92,18 @@ export default function ComposerPicker({
     return (
       <Button
         key={key}
-        color={selected ? 'primary' : 'default'}
-        variant={selected ? 'filled' : 'text'}
+        type="text"
         block
         aria-pressed={selected}
         onClick={() => {
           onSelect(model);
           closeAndFocusTrigger();
         }}
-        style={{ justifyContent: 'space-between' }}
+        className={
+          selected
+            ? `${styles.pickerOption} ${styles.pickerOptionSelected}`
+            : styles.pickerOption
+        }
       >
         <Typography.Text
           ellipsis={{ tooltip: model.model }}
@@ -93,7 +111,7 @@ export default function ComposerPicker({
         >
           {model.model}
         </Typography.Text>
-        {selected && <CheckOutlined />}
+        {selected && <CheckOutlined className={styles.pickerCheckIcon} />}
       </Button>
     );
   };
@@ -102,6 +120,9 @@ export default function ComposerPicker({
     handleOpenChange(false);
   };
 
+  const showSearchBar = list.status !== 'loaded' || hasModels;
+  const refreshLabel = intl.formatMessage({ id: 'common.button.refresh' });
+
   return (
     <Popover
       trigger="click"
@@ -109,6 +130,8 @@ export default function ComposerPicker({
       open={open && !disabled}
       onOpenChange={handleOpenChange}
       destroyOnHidden
+      arrow={false}
+      classNames={{ root: styles.pickerPopover }}
       content={
         <div
           id={panelId}
@@ -123,32 +146,65 @@ export default function ComposerPicker({
         >
           <Flex
             vertical
-            gap="small"
-            style={{ width: 'min(360px, calc(100vw - 48px))' }}
+            style={{
+              width: hasModels
+                ? 'min(340px, calc(100vw - 48px))'
+                : 'min(280px, calc(100vw - 48px))'
+            }}
           >
-            <Input
-              autoFocus
-              allowClear
-              prefix={<SearchOutlined />}
-              value={query}
-              aria-label={t('composer.search')}
-              placeholder={t('composer.search')}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+            {showSearchBar && (
+              <div className={styles.pickerSearchBar}>
+                <Input
+                  autoFocus
+                  allowClear
+                  variant="borderless"
+                  prefix={<SearchOutlined />}
+                  value={query}
+                  aria-label={t('composer.search')}
+                  placeholder={t('composer.search')}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <Tooltip title={refreshLabel}>
+                  <Button
+                    size="small"
+                    type="text"
+                    aria-label={refreshLabel}
+                    className={styles.pickerRefreshBtn}
+                    icon={<ReloadOutlined spin={list.status === 'loading'} />}
+                    onClick={onRefresh}
+                  />
+                </Tooltip>
+              </div>
+            )}
             <OverlayScroller
               maxHeight="min(280px, 35vh)"
               style={{ padding: 0 }}
             >
-              <Flex vertical gap="small">
-                {list.status === 'loading' && <Spin size="small" />}
+              <Flex
+                vertical
+                gap={4}
+                className={
+                  models && !hasModels ? styles.popoverEmpty : styles.pickerList
+                }
+              >
+                {list.status === 'loading' && (
+                  <Flex justify="center" style={{ paddingBlock: 12 }}>
+                    <Spin size="small" />
+                  </Flex>
+                )}
                 {list.status === 'error' && (
-                  <Flex vertical align="start" gap="small">
+                  <Flex
+                    vertical
+                    align="start"
+                    gap="small"
+                    style={{ padding: 6 }}
+                  >
                     <Alert
                       type="error"
                       showIcon
                       title={t('settings.loadFailed')}
                     />
-                    <Button size="large" onClick={onRefresh}>
+                    <Button size="small" onClick={onRefresh}>
                       {t('composer.retry')}
                     </Button>
                   </Flex>
@@ -157,56 +213,72 @@ export default function ComposerPicker({
                   !deployments?.length &&
                   !providers?.length &&
                   (hasModels ? (
-                    <Typography.Text type="secondary">
+                    <Typography.Text
+                      type="secondary"
+                      className={styles.popoverGroupTitle}
+                    >
                       {t('composer.noMatches')}
                     </Typography.Text>
                   ) : (
                     <Flex vertical gap="small">
-                      <Typography.Text type="secondary">
-                        {t('composer.noModels')}
-                      </Typography.Text>
+                      <Flex align="center" justify="space-between" gap="small">
+                        <Typography.Text type="secondary">
+                          {t('composer.noModels')}
+                        </Typography.Text>
+                        <Tooltip title={refreshLabel}>
+                          <Button
+                            size="small"
+                            type="text"
+                            aria-label={refreshLabel}
+                            className={styles.pickerRefreshBtn}
+                            icon={<ReloadOutlined />}
+                            onClick={onRefresh}
+                          />
+                        </Tooltip>
+                      </Flex>
                       {canManageModels && (
-                        <Flex gap="small" wrap>
+                        <Flex gap="middle" wrap>
                           <AssistantLink
                             to="/models/deployments"
                             onClick={navigate}
                           >
-                            {intl.formatMessage({
-                              id: 'menu.models.deployment'
-                            })}
+                            {t('onboarding.deployModel')}
                           </AssistantLink>
                           <AssistantLink
                             to="/gateway/providers"
                             onClick={navigate}
                           >
-                            {intl.formatMessage({
-                              id: 'menu.gateway.providers'
-                            })}
+                            {t('onboarding.addProvider')}
                           </AssistantLink>
                         </Flex>
                       )}
                     </Flex>
                   ))}
                 {!!deployments?.length && (
-                  <Flex vertical>
-                    <Typography.Text type="secondary">
+                  <Flex vertical gap={2}>
+                    <Typography.Text
+                      type="secondary"
+                      className={styles.popoverGroupTitle}
+                    >
                       {t('composer.deployments')}
                     </Typography.Text>
                     {deployments.map(renderModel)}
                   </Flex>
                 )}
                 {!!providers?.length && (
-                  <Flex vertical gap="small">
-                    <Typography.Text type="secondary">
+                  <Flex vertical gap={4}>
+                    <Typography.Text
+                      type="secondary"
+                      className={styles.popoverGroupTitle}
+                    >
                       {t('composer.providers')}
                     </Typography.Text>
                     {providers.map((provider) => (
-                      <Flex
-                        vertical
-                        key={provider.id}
-                        style={{ paddingInlineStart: 'var(--ant-padding-xs)' }}
-                      >
-                        <Typography.Text type="secondary">
+                      <Flex vertical gap={2} key={provider.id}>
+                        <Typography.Text
+                          type="secondary"
+                          className={styles.popoverSubgroupTitle}
+                        >
                           {provider.name}
                         </Typography.Text>
                         {provider.models.map((model) =>
@@ -228,26 +300,22 @@ export default function ComposerPicker({
     >
       <Button
         ref={triggerRef}
+        size="small"
+        type="text"
         disabled={disabled}
-        color={selection ? 'default' : 'primary'}
-        variant="outlined"
         aria-haspopup="dialog"
         aria-expanded={open && !disabled}
         aria-controls={open && !disabled ? panelId : undefined}
-        icon={<DownOutlined />}
+        icon={<DownOutlined style={{ fontSize: 11 }} />}
         iconPlacement="end"
         title={modelLabel}
-        style={{
-          justifyContent: 'space-between',
-          minWidth: 'var(--ant-control-height-lg)',
-          maxWidth: '100%',
-          paddingInline: 'var(--ant-padding-xs)'
-        }}
+        className={
+          selection
+            ? styles.modelTrigger
+            : `${styles.modelTrigger} ${styles.modelTriggerUnset}`
+        }
       >
-        <Typography.Text
-          ellipsis
-          style={{ minWidth: 0, color: selection ? undefined : 'inherit' }}
-        >
+        <Typography.Text ellipsis style={{ minWidth: 0, color: 'inherit' }}>
           {modelLabel}
         </Typography.Text>
       </Button>

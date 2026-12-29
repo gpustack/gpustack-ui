@@ -1,42 +1,76 @@
 .group {
-  container-type: inline-size;
   min-width: 0;
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: var(--ant-border-radius);
 
   &[data-status='failed'],
   &[data-status='warning'] {
-    border-color: var(--ant-color-warning-border);
-
     .toggle {
+      margin-inline-start: 0;
+      border: 1px solid var(--ant-color-warning-border);
       background-color: var(--ant-color-warning-bg);
       color: var(--ant-color-warning-text);
+
+      &:hover {
+        background-color: var(--ant-color-warning-bg-hover);
+        color: var(--ant-color-warning-text);
+      }
     }
   }
 
   &[data-status='running'] .toggle,
   &[data-status='retrying'] .toggle {
-    background-color: var(--ant-color-primary-bg);
     color: var(--ant-color-primary-text);
   }
 }
 
-.toggle.toggle {
-  justify-content: flex-start;
-  height: var(--ant-control-height-lg);
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
   min-width: 0;
-  padding-inline: var(--ant-padding-sm);
-  background-color: var(--ant-color-fill-quaternary);
+  height: 28px;
+  padding: 0 8px;
+  margin-inline-start: -8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ant-color-text-secondary);
+  font-family: inherit;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 
   &:hover {
-    background-color: var(--ant-color-fill-secondary);
+    background-color: var(--ant-color-fill-tertiary);
+    color: var(--ant-color-text);
+
+    .chevron {
+      color: var(--ant-color-text-secondary);
+    }
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.chevron {
+  flex: none;
+  font-size: 10px;
+  color: var(--ant-color-text-tertiary);
+  transition:
+    transform 0.15s ease,
+    color 0.12s ease;
 }
 
 .toggle .headline {
   min-width: 0;
-  margin-inline-end: auto;
   white-space: nowrap;
 }
 
@@ -58,7 +92,6 @@
   white-space: pre;
 }
 
-.hint,
 .result,
 .toolName,
 .note {
@@ -67,55 +100,91 @@
   font-weight: normal;
 }
 
-@container (max-width: 365px) {
-  .hint {
-    display: none;
-  }
-  .toggle.toggle {
-    padding-inline: var(--ant-padding-xs);
-  }
-}
-
 .steps {
-  margin: 0;
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-fill-quaternary);
+  overflow: hidden;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .thinking {
-  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  margin-top: 4px;
+  margin-inline-start: 7px;
+  padding: 2px 0 2px 12px;
+  border-inline-start: 2px solid var(--ant-color-border);
+  max-height: 240px;
+  overflow-y: auto;
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ant-color-fill-secondary) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--ant-color-fill-secondary);
+  }
 }
 
 .steps .step {
-  border-block-start: 1px solid var(--ant-color-split);
-  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  padding: 8px 10px;
+  font-size: 13px;
+
+  & + .step {
+    border-block-start: 1px solid var(--ant-color-split);
+  }
 
   .marker {
     margin-block-start: 0.25em;
   }
 
-  &[data-status='warning'] .result,
-  &[data-status='failed'] .result {
+  &[data-status='warning'] .result {
     color: var(--ant-color-warning-text);
+  }
+
+  &[data-status='failed'] .result {
+    color: var(--ant-color-error-text);
   }
 }
 
 .marker {
   display: inline-flex;
+  align-items: center;
   justify-content: center;
   flex: 0 0 var(--ant-font-size);
+  font-size: 14px;
+
+  [data-status='thinking'] & {
+    color: var(--ant-color-text-tertiary);
+  }
 
   [data-status='succeeded'] & {
     color: var(--ant-color-success);
   }
 
-  [data-status='warning'] &,
-  [data-status='failed'] & {
+  [data-status='warning'] & {
     color: var(--ant-color-warning);
+  }
+
+  [data-status='failed'] & {
+    color: var(--ant-color-error);
   }
 
   [data-status='unfinished'] &,

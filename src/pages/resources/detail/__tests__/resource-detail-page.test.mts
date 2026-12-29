@@ -13,6 +13,9 @@ Object.defineProperties(globalThis, {
 });
 after(() => dom.window.close());
 
+let currentSearch = new URLSearchParams({ id: '7' });
+let currentPathname = '/resources/workers/detail';
+
 const wrap = ({ children }: any) => createElement('div', {}, children);
 const requestNotice = ({ state }: any) =>
   state.error
@@ -25,8 +28,8 @@ mock.module('../../../../atoms/user.ts', {
 mock.module('@umijs/max', {
   namedExports: {
     useModel: () => ({ initialState: { currentUser: { id: 1 } } }),
-    useSearchParams: () => [new URLSearchParams({ id: '7' })],
-    useLocation: () => ({ pathname: '/resources/workers/detail' }),
+    useSearchParams: () => [currentSearch],
+    useLocation: () => ({ pathname: currentPathname }),
     useIntl: () => ({ formatMessage: ({ id }: any) => id })
   }
 });
@@ -42,7 +45,11 @@ mock.module('antd', {
         'div',
         {},
         ...items.map(({ key, label }: any) =>
-          createElement('button', { key, onClick: () => onChange(key) }, label)
+          createElement(
+            'button',
+            { key, 'data-tab-key': key, onClick: () => onChange(key) },
+            label
+          )
         ),
         items.find(({ key }: any) => key === activeKey)?.children
       )
@@ -90,12 +97,39 @@ for (const [path, text] of [
     defaultExport: () => createElement('div', {}, text)
   });
 }
-mock.module(new URL('../monitoring-tab/index.tsx', import.meta.url).href, {
+mock.module(new URL('../topology-tab/index.tsx', import.meta.url).href, {
   defaultExport: () => {
-    const { metrics, capabilities } = useResource();
+    const { navigateToMonitoringPort } = useResource();
     return createElement(
       'div',
       {},
+      'Topology view',
+      createElement(
+        'button',
+        {
+          type: 'button',
+          onClick: () => navigateToMonitoringPort('mlx5_0', 1)
+        },
+        'Inspect mlx5_0:1'
+      )
+    );
+  }
+});
+mock.module(new URL('../monitoring-tab/index.tsx', import.meta.url).href, {
+  defaultExport: () => {
+    const { metrics, capabilities, monitoringFocus } = useResource();
+    return createElement(
+      'div',
+      {},
+      monitoringFocus
+        ? createElement(
+            'p',
+            {
+              'data-focus': `${monitoringFocus.section}:${monitoringFocus.portKey || ''}`
+            },
+            `Focus: ${monitoringFocus.section}:${monitoringFocus.portKey || ''}`
+          )
+        : null,
       createElement(requestNotice, { state: metrics }),
       createElement(requestNotice, { state: capabilities })
     );
@@ -134,6 +168,8 @@ const click = (key: string) =>
   );
 
 test('monitoring authorization and capability errors leave inventory and configuration accessible', async () => {
+  currentPathname = '/resources/workers/detail';
+  currentSearch = new URLSearchParams({ id: '7' });
   const root = createRoot(document.getElementById('root')!);
   try {
     await act(async () => root.render(createElement(ResourceDetailPage)));
@@ -152,8 +188,47 @@ test('monitoring authorization and capability errors leave inventory and configu
   }
 });
 
+test('worker page supports ?tab=topology and lifts RDMA port focus to monitoring tab', async () => {
+  currentPathname = '/resources/workers/detail';
+  currentSearch = new URLSearchParams({ id: '7', tab: 'topology' });
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => root.render(createElement(ResourceDetailPage)));
+    assert.ok(document.querySelector('[data-tab-key="topology"]'));
+    assert.match(document.body.textContent!, /Topology view/);
+
+    const inspectButton = [...document.querySelectorAll('button')].find(
+      (el) => el.textContent === 'Inspect mlx5_0:1'
+    )!;
+    await act(async () => inspectButton.click());
+    assert.match(document.body.textContent!, /Focus: network:mlx5_0:1/);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('single-GPU page hides topology tab and falls back ?tab=topology to overview', async () => {
+  currentPathname = '/resources/gpus/detail';
+  currentSearch = new URLSearchParams({
+    worker_id: '7',
+    device_id: 'gpu-0',
+    tab: 'topology'
+  });
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => root.render(createElement(ResourceDetailPage)));
+    assert.equal(document.querySelector('[data-tab-key="topology"]'), null);
+    assert.match(document.body.textContent!, /GPU inventory/);
+    assert.doesNotMatch(document.body.textContent!, /Topology view/);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 for (const status of [403, 404]) {
   test(`detail status ${status} makes the resource page unavailable`, async () => {
+    currentPathname = '/resources/workers/detail';
+    currentSearch = new URLSearchParams({ id: '7' });
     const root = createRoot(document.getElementById('root')!);
     try {
       detailStatus = status;

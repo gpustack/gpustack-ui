@@ -3,11 +3,20 @@ import { ProviderType } from '.';
 export interface CredentialFormData {
   name: string;
   provider: string;
-  key: string;
-  secret: string;
+  key?: string;
+  secret?: string;
   description?: string;
+  owner_principal_id?: number | null;
   id?: number;
 }
+
+export type CredentialOption = Global.BaseOption<
+  number,
+  {
+    provider: ProviderType;
+    owner_principal_id?: number | null;
+  }
+>;
 
 export type ClusterStatusType = 'provisioning' | 'provisioned' | 'ready';
 

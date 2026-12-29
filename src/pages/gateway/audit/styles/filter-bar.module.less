@@ -43,12 +43,12 @@
 
 // --- The caller cascader ---
 // core-ui wraps the Cascader in a select wrapper sized for antd's "large"
-// (54px); the bar's other controls are 40px, so the wrapper is pinned to
+// (54px); the bar's other controls are 36px, so the wrapper is pinned to
 // match and the dropdown is placed from the right edge. ``seal-select-wrapper``
 // and ``__wrapper__`` are core-ui's own class names, hence global here.
 .callerField > div,
 .callerField [class*='seal-select-wrapper'] {
-  height: 40px;
+  height: var(--ant-control-height-lg, 36px);
 }
 
 // core-ui squares the cascader field off at the bottom while its dropdown

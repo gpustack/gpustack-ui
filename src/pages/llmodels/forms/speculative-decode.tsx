@@ -16,6 +16,10 @@ import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import { backendOptionsMap } from '../constants/backend-parameters';
 import useQueryDraftModels from '../hooks/use-query-draftModels';
+import {
+  resolveBackendEngine,
+  supportsEnginePerformance
+} from '../utils/backend-engine';
 import { RoleSection } from './roles/override-section';
 
 // GPUStack's own three, then the backends' own most recipes use. Each is
@@ -57,10 +61,6 @@ interface SpeculativeDecodeProps {
  * `Tooltip` and the switch would never see it. Same reason
  * `ExtendedKVCacheSwitch` exists next door.
  *
- * The disabled state carries its reason. A control greyed out with no
- * explanation is the failure this form keeps having to fix -- the answer
- * ("built-in backends only") is already written, it just has to be reachable
- * from the control that is refusing.
  */
 const SpeculativeSwitch: React.FC<{
   checked?: boolean;
@@ -98,9 +98,9 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
     namePrefix ? [...namePrefix, ...field] : field;
   // The engine is context, not this section's own field: a role that
   // overrides speculation without overriding its engine runs the model's.
-  const roleBackend = Form.useWatch(path('backend'), form);
-  const modelBackend = Form.useWatch('backend', form);
-  const backend = namePrefix ? (roleBackend ?? modelBackend) : modelBackend;
+  const roleBackend = Form.useWatch(path('backend'), { form, preserve: true });
+  const modelBackend = Form.useWatch('backend', { form, preserve: true });
+  const backend = roleBackend?.trim() || modelBackend;
   const speculativeEnabled = Form.useWatch(
     path('speculative_config', 'enabled'),
     form
@@ -166,21 +166,11 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
     onValuesChangeDebounced();
   };
 
-  const builtInBackend = useMemo(() => {
-    const currentBackend = flatBackendOptions.find(
-      (item) => item.value === backend
-    );
-
-    return (
-      currentBackend?.isBuiltIn &&
-      [backendOptionsMap.SGLang, backendOptionsMap.vllm].includes(
-        backend as string
-      )
-    );
-  }, [backend, flatBackendOptions]);
-
+  const selected = flatBackendOptions.find((item) => item.value === backend);
+  const supported = supportsEnginePerformance(backend, selected);
   const unsupported = intl.formatMessage({ id: 'models.form.kvCache.tips2' });
-  const isVLLM = backend === backendOptionsMap.vllm;
+  const isVLLM =
+    resolveBackendEngine(backend, selected) === backendOptionsMap.vllm;
   const draftRequired = !algorithm || algorithm === AlgorithmMap.Eagle3;
   // Without an algorithm, only a draft model already given is shown: the
   // algorithm is empty for a moment while the section's value is restored,
@@ -202,7 +192,7 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
       noStyle
     >
       <SpeculativeSwitch
-        disabled={!builtInBackend}
+        disabled={!supported}
         reason={unsupported}
         onChange={handleSpeculativeEnabledChange}
       />
@@ -213,7 +203,7 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
       valuePropName="checked"
       style={{ marginBottom: 8 }}
       extra={
-        !builtInBackend && (
+        !supported && (
           <span
             dangerouslySetInnerHTML={{
               __html: intl.formatMessage({ id: 'models.form.kvCache.tips' })
@@ -228,7 +218,7 @@ const SpeculativeDecode: React.FC<SpeculativeDecodeProps> = ({
           id: 'models.form.enableSpeculativeDecoding'
         })}
         onChange={handleSpeculativeEnabledChange}
-        disabled={!builtInBackend}
+        disabled={!supported}
       ></CheckboxField>
     </Form.Item>
   );

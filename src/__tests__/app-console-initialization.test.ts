@@ -80,6 +80,10 @@ function application(
       }
     },
     '@/services/system/query-system-config': {
+      getSchedulerValidationSession: () => 0,
+      fetchSchedulerValidation: () => {
+        calls.push('validation');
+      },
       fetchSystemConfig: () => {
         calls.push('config');
       }
@@ -132,6 +136,7 @@ for (const permission of [true, 'oss'] as const) {
     assert.deepEqual(app.calls, [
       'version',
       'identity',
+      'validation',
       'update',
       'config',
       'clusters',
@@ -146,6 +151,7 @@ test('non-admin normal access still probes capabilities without admin configurat
   assert.deepEqual(app.calls, [
     'version',
     'identity',
+    'validation',
     'clusters',
     'resource-events',
     'marked'

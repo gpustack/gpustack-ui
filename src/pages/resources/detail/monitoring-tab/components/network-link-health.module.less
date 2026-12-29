@@ -1,0 +1,88 @@
+.wrapper {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.adapterName {
+  font-family: var(--ant-font-family-code);
+  font-weight: 500;
+  color: var(--ant-color-text);
+  white-space: nowrap;
+}
+
+.adapterMeta {
+  font-size: var(--font-size-caption, 12px);
+  line-height: 16px;
+  color: var(--ant-color-text-secondary);
+  font-family: var(--ant-font-family-code);
+  white-space: nowrap;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.noData {
+  color: var(--ant-color-text-secondary);
+}
+
+.counterWarning {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-status-warning-outline, var(--color-status-warning-text));
+}
+
+.counterError {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-status-error-outline, var(--color-status-error-text));
+}
+
+.portRow {
+  scroll-margin-top: calc(
+    var(--model-monitor-nav-height, 56px) + var(--ant-margin-lg, 24px)
+  );
+}
+
+.stateTrigger {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ant-border-radius-xs);
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.wrapper
+  :global(.ant-table-tbody)
+  > .highlightedRow
+  > :global(td.ant-table-cell) {
+  background: var(--color-status-transitioning-bg, var(--ant-color-primary-bg));
+  transition: background-color 0.3s ease;
+}
+
+.expandedPanel {
+  padding: var(--ant-padding-sm) var(--ant-padding-xs);
+  background: var(--ant-color-fill-quaternary);
+  border-radius: var(--ant-border-radius);
+}
+
+.chartCol {
+  min-width: 0;
+}
+
+.chartCol > * {
+  height: 100%;
+}
+
+.emptyContainer {
+  padding: var(--ant-padding-md) 0;
+}

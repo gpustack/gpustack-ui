@@ -9,9 +9,9 @@ import { ListItem } from '../../config/types';
 import {
   MemberPlacement,
   VariantFormValues,
-  bringsOwnRouter,
   deploymentToForm,
   gpuModel,
+  hasOmittedRoleSettings,
   withoutDeploymentEnv
 } from './custom-recipe';
 import RecipeVariantDrawer from './recipe-variant-drawer';
@@ -114,8 +114,10 @@ const useSaveAsRecipe = () => {
                 intl.formatMessage({ id: 'models.recipe.manage.platform' })
             }
           ),
-          bringsOwnRouter(model) &&
-            intl.formatMessage({ id: 'models.recipe.manage.ownRouterLeftOut' })
+          hasOmittedRoleSettings(model) &&
+            intl.formatMessage({
+              id: 'models.recipe.manage.omittedRoleSettings'
+            })
         ]
           .filter(Boolean)
           .join(' ')

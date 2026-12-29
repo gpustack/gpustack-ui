@@ -9,7 +9,7 @@ import GPUList from '@/pages/resources/components/gpus';
 import WorkerList from '@/pages/resources/components/workers';
 import { timeScopeFromParams } from '@/pages/resources/detail/utils/navigation';
 import { getGPUStackPlugin } from '@/plugins';
-import { BaseSelect, HeaderLeft } from '@gpustack/core-ui';
+import { AutoTooltip, BaseSelect, HeaderLeft } from '@gpustack/core-ui';
 import { useIntl, useNavigate, useSearchParams } from '@umijs/max';
 import {
   Button,
@@ -20,7 +20,7 @@ import {
   Tabs,
   type TabsProps
 } from 'antd';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import TopologyDrawer from '../components/topology';
 import { useQueryClusterList } from '../services/use-query-cluster-list';
 import ClusterHeader from './components/cluster-header';
@@ -31,6 +31,20 @@ import { useClusterDetailData } from './hooks/use-cluster-detail-data';
 import MonitoringTab from './monitoring-tab';
 import OverviewTab from './overview-tab';
 
+const renderClusterLabel = ({ label }: { label?: ReactNode }) => (
+  <AutoTooltip ghost showTitle style={{ width: 'fit-content' }}>
+    {label}
+  </AutoTooltip>
+);
+
+const resultCenterStyle = {
+  minHeight: 'calc(100vh - 300px)',
+  display: 'flex',
+  flexDirection: 'column' as const,
+  justifyContent: 'center',
+  alignItems: 'center'
+};
+
 const ClusterDetailContent = ({
   clusterId,
   tenant,
@@ -40,7 +54,7 @@ const ClusterDetailContent = ({
   clusterId: number;
   tenant: string;
   initialScope: TimeScope;
-  initialTab: ClusterTab;
+  initialTab: string;
 }) => {
   const intl = useIntl();
   const navigate = useNavigate();
@@ -94,10 +108,21 @@ const ClusterDetailContent = ({
           <BaseSelect
             size="small"
             variant="borderless"
+            aria-label={intl.formatMessage({ id: 'clusters.title' })}
             options={clusterList}
             value={clusterId}
-            style={{ minWidth: 120 }}
+            showSearch={{ optionFilterProp: 'label' }}
+            style={{ width: 'fit-content', maxWidth: '100%' }}
             popupMatchSelectWidth={false}
+            popupAlign={{ overflow: { shiftX: true, adjustY: true } }}
+            styles={{
+              popup: {
+                root: {
+                  maxWidth: 'calc(100vw - 2 * var(--ant-padding))'
+                }
+              }
+            }}
+            labelRender={renderClusterLabel}
             onChange={handleClusterSwitch}
           />
         ) : (
@@ -107,13 +132,27 @@ const ClusterDetailContent = ({
   ];
 
   type TabItem = NonNullable<TabsProps['items']>[number];
-  const extraTabs = (getGPUStackPlugin()?.clusterDetail?.extraTabs?.(
-    clusterId,
-    intl
-  ) ?? []) as TabItem[];
+  const extraTabs = (
+    current
+      ? (getGPUStackPlugin()?.clusterDetail?.extraTabs?.(
+          clusterId,
+          intl,
+          current
+        ) ?? [])
+      : []
+  ) as TabItem[];
+  const availableTabKeys = [
+    'overview',
+    'monitoring',
+    'workers',
+    'gpus',
+    ...extraTabs.map((item) => item.key)
+  ];
+  const activeTab =
+    current && !availableTabKeys.includes(tab) ? 'overview' : tab;
 
   return (
-    <ClusterDetailContext.Provider value={{ ...data, tab, setTab }}>
+    <ClusterDetailContext.Provider value={{ ...data, tab: activeTab, setTab }}>
       <HeaderLeft>
         <Flex align="center">
           <div className={breadcrumbStyles.breadcrumb}>
@@ -121,15 +160,20 @@ const ClusterDetailContent = ({
           </div>
         </Flex>
       </HeaderLeft>
-      <Flex vertical gap={20} className={styles.page}>
+      <Flex vertical gap={16} className={styles.page}>
         <RequestNotice state={data.detail} showLoading={false} />
         {!current ? (
           data.detail.loading ? (
             <Skeleton active />
           ) : (
             <Result
-              status="404"
+              status={
+                (data.detail.error as any)?.response?.status === 403
+                  ? '403'
+                  : '404'
+              }
               title={intl.formatMessage({ id: 'resourceDetail.unavailable' })}
+              style={resultCenterStyle}
               extra={
                 <Button onClick={() => void data.refresh()}>
                   {intl.formatMessage({ id: 'resourceDetail.refresh' })}
@@ -139,14 +183,14 @@ const ClusterDetailContent = ({
           )
         ) : (
           <Spin spinning={data.switching} size="middle">
-            <Flex vertical gap={20}>
+            <Flex vertical gap={16}>
               <ClusterHeader
                 onConfigureTopology={() => setTopologyOpen(true)}
               />
               <Tabs
                 type="card"
                 size="middle"
-                activeKey={tab}
+                activeKey={activeTab}
                 onChange={(key) => setTab(key)}
                 items={[
                   {
@@ -212,11 +256,10 @@ export default function ClusterDetailPage() {
   const clusterId = valid ? Number(rawId) : 0;
   const initialScope = timeScopeFromParams(params);
   const requestedTab = params.get('tab');
-  const initialTab: ClusterTab = (
-    ['overview', 'monitoring', 'workers', 'gpus'] as const
-  ).includes(requestedTab as ClusterTab)
-    ? (requestedTab as ClusterTab)
-    : 'overview';
+  const initialTab =
+    requestedTab && /^[a-z0-9-]+$/i.test(requestedTab)
+      ? requestedTab
+      : ('overview' as ClusterTab);
 
   return valid ? (
     <ClusterDetailContent
@@ -230,6 +273,7 @@ export default function ClusterDetailPage() {
     <Result
       status="404"
       title={intl.formatMessage({ id: 'resourceDetail.unavailable' })}
+      style={resultCenterStyle}
     />
   );
 }

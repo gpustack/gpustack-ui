@@ -397,9 +397,9 @@ const StorageTab: React.FC = () => {
         exportingTable={exportingTable}
         onExportTable={handleExportTable}
       />
-      <div style={{ height: 24 }} />
+      <div style={{ height: 16 }} />
 
-      <div style={{ marginBottom: 24 }}>
+      <div style={{ marginBottom: 16 }}>
         <SimpleCard
           dataList={summaryCards}
           height={80}
@@ -412,7 +412,7 @@ const StorageTab: React.FC = () => {
         />
       </div>
 
-      <div style={{ marginBottom: 24 }}>
+      <div style={{ marginBottom: 16 }}>
         <MetricChartCard
           metric={metric}
           metricOptions={METRIC_OPTIONS}

@@ -62,6 +62,11 @@ declare namespace Global {
     source: string;
     avatar_url: string;
     org_name?: string;
+    // The request priority class the administrator granted, with its value
+    // and the policy for the user's own API keys; see ``/users/me``.
+    request_priority_class_id?: number | null;
+    request_priority?: number | null;
+    request_priority_policy?: string | null;
   }
   type EmptyObject = Record<never, never>;
 

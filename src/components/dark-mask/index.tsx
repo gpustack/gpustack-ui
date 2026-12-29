@@ -24,7 +24,7 @@ const Mask = styled.div<{ $isHiding: boolean }>`
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(59, 59, 59, 1);
+  background-color: #141414;
   z-index: 9999;
   animation: ${({ $isHiding }) => ($isHiding ? fadeOut : 'none')} ${duration}s
     ease forwards;

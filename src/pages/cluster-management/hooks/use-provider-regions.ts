@@ -82,6 +82,14 @@ export const useProviderRegions = (provider?: ProviderType | string | null) => {
     setOSImageList(adapter.filterOSImages?.(list, region) || list);
   };
 
+  const resetProviderOptions = () => {
+    setRegions([]);
+    setInstanceTypes([]);
+    setOSImageList([]);
+    setAllInstanceTypes([]);
+    setAllOSImageList([]);
+  };
+
   return {
     regions,
     loading,
@@ -90,6 +98,7 @@ export const useProviderRegions = (provider?: ProviderType | string | null) => {
     getInstanceTypes,
     getOSImages,
     updateOSImages,
-    updateInstanceTypes
+    updateInstanceTypes,
+    resetProviderOptions
   };
 };

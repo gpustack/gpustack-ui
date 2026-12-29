@@ -1,4 +1,15 @@
 export default {
+  'models.recipe.contribute.action': 'Предложить рецепт',
+  'models.recipe.contribute.title': 'Предложить рецепт сообществу GPUStack',
+  'models.recipe.contribute.export':
+    'Выберите конфигурации и нажмите «Экспорт YAML».',
+  'models.recipe.contribute.review':
+    'Проверьте файл и удалите учётные данные, имена закрытых моделей, локальные пути и внутренние адреса.',
+  'models.recipe.contribute.paste':
+    'Вставьте весь YAML в форму GitHub Issue. При желании укажите оборудование и результаты тестов.',
+  'models.recipe.contribute.notice':
+    'Issue будет общедоступным. После проверки автоматически создаётся черновик PR для рассмотрения сопровождающими проекта.',
+  'models.recipe.contribute.create': 'Создать GitHub Issue',
   'models.recipe.title': 'Рецепт',
   'models.recipe.identifying': 'Определение рецепта...',
   'models.recipe.waiting.model': 'Выберите модель, чтобы найти рецепт',
@@ -35,6 +46,15 @@ export default {
   'models.recipe.hardware': 'Оборудование',
   'models.recipe.checkpoint': 'Вариант',
   'models.recipe.strategy': 'Стратегия',
+  'models.recipe.parallel.single': 'Один GPU',
+  'models.recipe.parallel.multiStage': 'Многоэтапное развёртывание',
+  'models.recipe.parallel.tensor': 'Тензорный параллелизм',
+  'models.recipe.parallel.pipeline': 'Конвейерный параллелизм',
+  'models.recipe.parallel.data': 'Параллелизм по данным',
+  'models.recipe.parallel.prefillContext':
+    'Параллелизм по контексту при предзаполнении',
+  'models.recipe.parallel.dataAttention': 'Параллелизм внимания по данным',
+  'models.recipe.parallel.expert': 'Параллелизм по экспертам',
   'models.recipe.advanced': 'Дополнительно',
   'models.recipe.advanced.tips': 'Настройка производительности',
   'models.recipe.advanced.batchedTokens':
@@ -113,14 +133,19 @@ export default {
   'models.recipe.manage.card': 'Конкретный GPU',
   'models.recipe.manage.vendor': 'Производитель GPU',
   'models.recipe.manage.gpuModel': 'Модель GPU',
+  'models.recipe.manage.gpuModelPlaceholder': 'Выберите или введите модель GPU',
   'models.recipe.manage.gpuModelTips':
     'Модель из названия GPU, без производителя. H200 подходит и для H200 NVL, и для H200-SXM, но не для H20.',
   'models.recipe.manage.gpuCount': 'GPU на воркер',
   'models.recipe.manage.workerCount': 'Воркеры',
   'models.recipe.manage.features': 'Функции, включенные по умолчанию',
+  'models.recipe.manage.pdFailed': 'Не удалось загрузить параметры разделения.',
   'models.recipe.manage.pdMode': 'Транспорт',
+  'models.recipe.manage.disaggregation': 'Разделение P/D и E/P/D',
+  'models.recipe.manage.readyAll': 'Ожидать готовности всех реплик',
+  'models.recipe.manage.recompute': 'Пересчитывать при сбое загрузки KV',
   'models.recipe.manage.pdTips':
-    'Параметры и переменные окружения выше используются в обеих ролях; параметры каждой роли ниже добавляются к ним. KV-коннектор, порты и роутер настраивает GPUStack.',
+    'Роли движка используют общие настройки выше и свои параметры. Спекулятивное декодирование относится только к Prefill и Decode. Router и KV Conductor настраиваются отдельно.',
   'models.recipe.manage.new': 'Добавить рецепт',
   'models.recipe.manage.add': 'Добавить конфигурацию в {name}',
   'models.recipe.manage.copy': 'Клонировать конфигурацию',
@@ -131,8 +156,7 @@ export default {
   'models.recipe.manage.verification': 'Проверка',
   'models.recipe.manage.sourceColumn': 'Источник',
   'models.recipe.manage.filter.all': 'Все источники',
-  'models.recipe.manage.filter.platform': 'Встроенные и upstream',
-  'models.recipe.manage.filter.custom': 'Пользовательские',
+  'models.recipe.manage.community': 'Сообщество',
   'models.recipe.manage.source.custom': 'Пользовательский',
   'models.recipe.manage.source.gpustack-catalog': 'Каталог GPUStack',
   'models.recipe.manage.source.custom-catalog': 'Пользовательский каталог',
@@ -147,8 +171,8 @@ export default {
   'models.recipe.manage.platform': 'Все организации',
   'models.recipe.manage.visibility':
     'Область видимости — {scope}. Перед сохранением проверьте параметры и переменные окружения на наличие секретов.',
-  'models.recipe.manage.ownRouterLeftOut':
-    'Собственный маршрутизатор развертывания (бэкенд, образ или команда запуска) не сохраняется: рецепт лишь добавляет параметры и переменные окружения к маршрутизатору, который GPUStack запускает для режима PD.',
+  'models.recipe.manage.omittedRoleSettings':
+    'Пользовательские образы, команды, монтирования, правила размещения и сервисы общего кэша не сохраняются. Проверьте параметры ролей перед сохранением.',
   'models.recipe.manage.saveFromDeployment': 'Сохранить как рецепт',
   'models.recipe.manage.exportTips': 'Выберите конфигурации для экспорта',
   'models.recipe.manage.import.tips':
@@ -163,6 +187,8 @@ export default {
   'models.recipe.manage.verified': 'Проверено',
   'models.recipe.manage.verifiedOnly': 'Только проверенные',
   'models.recipe.manage.anyModel': 'Любая модель',
+  'models.recipe.manage.anyModelDeployTips':
+    'Этот рецепт подходит для любой модели. Сначала выберите модель для развёртывания.',
   'models.recipe.manage.scope.model': 'Конкретная модель',
   'models.recipe.manage.any': 'Любая',
   'models.recipe.manage.recipe': 'Рецепт',

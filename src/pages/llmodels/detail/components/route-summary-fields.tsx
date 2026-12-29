@@ -103,6 +103,44 @@ const RouteListPopoverContent = ({
   );
 };
 
+const overflowCountButtonStyle = {
+  height: 20,
+  paddingInline: 6,
+  fontSize: 'var(--font-size-caption)',
+  lineHeight: 1
+} as const;
+
+const RouteOverflowTrigger = ({
+  routes,
+  count
+}: {
+  routes: ModelRouteSummary[];
+  count: number;
+}) => {
+  const intl = useIntl();
+  return (
+    <Popover
+      trigger={['hover', 'click']}
+      placement="bottomRight"
+      content={<RouteListPopoverContent routes={routes} />}
+    >
+      <Button
+        color="primary"
+        variant="filled"
+        size="small"
+        shape="round"
+        aria-label={intl.formatMessage(
+          { id: 'modelMonitoring.viewAllRoutes' },
+          { count: routes.length }
+        )}
+        style={overflowCountButtonStyle}
+      >
+        +{count}
+      </Button>
+    </Popover>
+  );
+};
+
 export const ModelRouteField = ({
   routes,
   loaded,
@@ -141,31 +179,17 @@ export const ModelRouteField = ({
   return (
     <Flex align="center" justify="flex-end" gap={6} wrap>
       {primaryDot}
-      <Popover
-        trigger={['hover', 'click']}
-        placement="bottomRight"
-        content={<RouteListPopoverContent routes={routes} />}
-      >
-        <Button
-          type="link"
-          size="small"
-          aria-label={intl.formatMessage(
-            { id: 'modelMonitoring.viewAllRoutes' },
-            { count: routes.length }
-          )}
-          style={{ paddingInline: 0, height: 'auto' }}
-        >
-          +{routes.length - 1}
-        </Button>
-      </Popover>
+      <RouteOverflowTrigger routes={routes} count={routes.length - 1} />
     </Flex>
   );
 };
 
 export const AccessPolicyField = ({
-  routes
+  routes,
+  align = 'flex-end'
 }: {
   routes: ModelRouteSummary[];
+  align?: 'flex-start' | 'flex-end';
 }) => {
   const intl = useIntl();
   const knownPolicies = routes
@@ -189,30 +213,14 @@ export const AccessPolicyField = ({
   const extraCount = routes.length - 1;
 
   return (
-    <Flex align="center" justify="flex-end" gap={6} wrap>
+    <Flex align="center" justify={align} gap={6} wrap>
       {primaryLabel ? (
         <PolicyTag label={primaryLabel} />
       ) : (
         <Typography.Text type="secondary">—</Typography.Text>
       )}
       {extraCount > 0 && (
-        <Popover
-          trigger={['hover', 'click']}
-          placement="bottomRight"
-          content={<RouteListPopoverContent routes={routes} />}
-        >
-          <Button
-            type="link"
-            size="small"
-            aria-label={intl.formatMessage(
-              { id: 'modelMonitoring.viewAllRoutes' },
-              { count: routes.length }
-            )}
-            style={{ paddingInline: 0, height: 'auto' }}
-          >
-            +{extraCount}
-          </Button>
-        </Popover>
+        <RouteOverflowTrigger routes={routes} count={extraCount} />
       )}
     </Flex>
   );

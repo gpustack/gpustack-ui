@@ -2,16 +2,26 @@ import { PageActionType } from '@/config/types';
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import ClusterForm from '../components/cluster-form';
 import { ProviderType } from '../config';
+import { CredentialListItem, CredentialOption } from '../config/types';
 
 interface BasicFormProps {
   provider: ProviderType;
   action: PageActionType;
-  credentialList: Global.BaseOption<number>[];
+  credentialList: CredentialOption[];
+  credentialsLoaded?: boolean;
+  onCredentialCreated?: (credential: CredentialListItem) => void;
   currentData?: any;
 }
 
 const BasicForm = forwardRef((props: BasicFormProps, ref) => {
-  const { provider, credentialList, action, currentData } = props;
+  const {
+    provider,
+    credentialList,
+    credentialsLoaded,
+    onCredentialCreated,
+    action,
+    currentData
+  } = props;
   const formRef = useRef<any>(null);
 
   const handleOnFinish = (values: any) => {
@@ -42,6 +52,8 @@ const BasicForm = forwardRef((props: BasicFormProps, ref) => {
       action={action}
       ref={formRef}
       credentialList={credentialList}
+      credentialsLoaded={credentialsLoaded}
+      onCredentialCreated={onCredentialCreated}
       onFinish={handleOnFinish}
       currentData={currentData}
     ></ClusterForm>

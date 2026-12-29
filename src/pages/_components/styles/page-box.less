@@ -59,6 +59,25 @@
     padding-inline: var(--layout-content-inlinepadding);
   }
 
+  .footerSlot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    padding: 12px var(--layout-content-inlinepadding);
+    border-top: 1px solid var(--ant-color-split);
+    background-color: var(--ant-color-bg-container);
+
+    &:empty {
+      display: none;
+    }
+
+    :global(.pagination-wrapper) {
+      margin: 0;
+      width: 100%;
+    }
+  }
+
   .title {
     display: flex;
     align-items: center;

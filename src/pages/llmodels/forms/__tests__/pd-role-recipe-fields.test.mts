@@ -42,6 +42,14 @@ mock.module(new URL('../roles/system-managed.tsx', import.meta.url).href, {
 mock.module(new URL('../roles/role-environment.tsx', import.meta.url).href, {
   defaultExport: { __esModule: true, default: env, RoleEnvironmentMode: empty }
 });
+mock.module(new URL('../volume-mounts-list.tsx', import.meta.url).href, {
+  defaultExport: {
+    __esModule: true,
+    default: empty,
+    RoleVolumeMounts: empty,
+    RoleVolumeMountsMode: empty
+  }
+});
 
 const dom = new JSDOM('<div id="root"></div>');
 for (const key of [

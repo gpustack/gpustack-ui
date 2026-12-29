@@ -12,6 +12,7 @@
  * debounce window.
  */
 import { PaginationKey } from '@/config/settings';
+import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import {
   Cell,
   EntityText,
@@ -40,7 +41,7 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { ConfigProvider, Flex, Tag, Tooltip } from 'antd';
+import { Flex, Tag, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -115,11 +116,14 @@ const toRows = (items: UsageRequestItem[] | undefined, page: number): Row[] =>
 
 const RequestsTab: React.FC = () => {
   const intl = useIntl();
+  const { pagination, setPagination } = usePaginationStatus(
+    PaginationKey.MyRequests
+  );
   const [params, setParams] = useState<RequestsParams>(() => ({
     dateRange: defaultDateRange(),
     tagValue: '',
     page: 1,
-    perPage: DEFAULT_PER_PAGE
+    perPage: pagination.perPage || DEFAULT_PER_PAGE
   }));
   // Latest params, so the stable debounced handlers read current values.
   const paramsRef = useRef(params);
@@ -483,8 +487,14 @@ const RequestsTab: React.FC = () => {
     exportWithPreflight(toFilters(paramsRef.current));
   };
 
-  const handlePageChange = (page: number, pageSize: number) =>
-    fetchRequests({ page, perPage: pageSize });
+  const handlePageChange = (page: number, pageSize: number) => {
+    const resolvedSize = pageSize || DEFAULT_PER_PAGE;
+    const resolvedPage = resolvedSize !== paramsRef.current.perPage ? 1 : page;
+    if (resolvedSize !== paramsRef.current.perPage) {
+      setPagination({ perPage: resolvedSize });
+    }
+    fetchRequests({ page: resolvedPage, perPage: resolvedSize });
+  };
 
   const rows = useMemo(
     () => toRows(data?.items, params.page),
@@ -534,27 +544,23 @@ const RequestsTab: React.FC = () => {
       {/* The gap the other Usage tabs leave between their filter bar and
           their content. */}
       <div style={{ marginTop: 24 }}>
-        <ConfigProvider
-          theme={{ components: { Table: { cellPaddingInline: 8 } } }}
-        >
-          <SealTable
-            tableName={PaginationKey.MyRequests}
-            rowKey={ROW_KEY}
-            columns={columns}
-            dataSource={rows}
-            loading={loading}
-            scroll={{ x: true }}
-            pagination={{
-              size: 'middle',
-              showSizeChanger: true,
-              pageSize: params.perPage,
-              current: params.page,
-              total: data?.pagination?.total ?? 0,
-              hideOnSinglePage: params.perPage === DEFAULT_PER_PAGE,
-              onChange: handlePageChange
-            }}
-          />
-        </ConfigProvider>
+        <SealTable
+          tableName={PaginationKey.MyRequests}
+          rowKey={ROW_KEY}
+          columns={columns}
+          dataSource={rows}
+          loading={loading}
+          scroll={{ x: true }}
+          pagination={{
+            size: 'middle',
+            showSizeChanger: true,
+            pageSize: params.perPage,
+            current: params.page,
+            total: data?.pagination?.total ?? 0,
+            hideOnSinglePage: params.perPage === DEFAULT_PER_PAGE,
+            onChange: handlePageChange
+          }}
+        />
       </div>
     </div>
   );

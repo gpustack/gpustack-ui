@@ -59,10 +59,12 @@ const request =
 let tenant = 'org-a';
 let roles: { name: string }[] | null;
 let instances: { id: number; name: string; role?: string | null }[];
+let lastPagination: any;
 beforeEach(() => {
   tenant = 'org-a';
   roles = null;
   instances = [{ id: 1, name: 'Current instance' }];
+  lastPagination = undefined;
   request.mock.resetCalls();
 });
 mock.module('@umijs/max', {
@@ -144,8 +146,9 @@ mock.module('@gpustack/core-ui', {
       ),
     CopyButton: () => null,
     NoResult: ({ title }: { title: string }) => title,
-    Table: ({ dataSource, columns, empty, pagination }: any) =>
-      createElement(
+    Table: ({ dataSource, columns, empty, pagination }: any) => {
+      lastPagination = pagination;
+      return createElement(
         'section',
         { 'data-pagination-size': pagination?.size },
         ...columns.map(({ title }: { title: string }) =>
@@ -167,7 +170,8 @@ mock.module('@gpustack/core-ui', {
             )
           : empty,
         pagination && createElement(Pagination, pagination)
-      )
+      );
+    }
   }
 });
 const { default: RequestTracesTab } = await import('../index');
@@ -240,7 +244,7 @@ const select = async (key: string, value: string, namespace?: string) => {
 };
 const instanceOptions = () =>
   Array.from(selectField('instance')!.options, (option) => option.value);
-const search = async (q: string) => {
+const typeIdentifier = async (q: string) => {
   const input = document.querySelector<HTMLInputElement>(
     'input[placeholder="requestTracing.identifierPlaceholder"]'
   )!;
@@ -251,8 +255,12 @@ const search = async (q: string) => {
     )!.set!.call(input, q);
     input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
   });
+};
+const search = async (q: string) => {
+  await typeIdentifier(q);
   await click(button('requestTracing.search'));
 };
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('a search supersedes an in-flight query without button loading, preserves pasted identifier whitespace, and omits refresh', async (t) => {
   const initialQuery = Promise.withResolvers<typeof page>();
@@ -728,4 +736,224 @@ test('only a list 503 with the trace search limit code asks users to narrow thei
   assert.ok(content().includes('requestTracing.queryFailed'));
   assert.ok(content().includes('requestTracing.narrowSearch'));
   assert.ok(button('requestTracing.retry'));
+});
+
+test('dropdown filters requery immediately on selection, abort superseded queries, and Search still refreshes explicitly', async (t) => {
+  const pendingQueries: ReturnType<
+    typeof Promise.withResolvers<typeof page>
+  >[] = [];
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    const deferred = Promise.withResolvers<typeof page>();
+    pendingQueries.push(deferred);
+    return deferred.promise;
+  });
+  await mount(t);
+  const listCalls = () =>
+    request.mock.calls.filter(({ arguments: [path] }) =>
+      path.endsWith('/request-traces')
+    );
+  assert.equal(listCalls().length, 1);
+
+  await select('httpStatus', '5xx');
+  assert.equal(listCalls().length, 2);
+  assert.ok(listCalls()[0].arguments[1].signal.aborted);
+  assert.equal(listQueries().at(-1)?.http_status, '5xx');
+
+  await select('instance', '1');
+  assert.equal(listCalls().length, 3);
+  assert.ok(listCalls()[1].arguments[1].signal.aborted);
+  assert.equal(listQueries().at(-1)?.instance_id, 1);
+
+  await select('window', '1h', 'modelMonitoring');
+  assert.equal(listCalls().length, 4);
+  assert.ok(listCalls()[2].arguments[1].signal.aborted);
+  assert.equal(listQueries().at(-1)?.window, '1h');
+
+  await act(async () =>
+    pendingQueries.at(-1)!.resolve({ ...page, items: [row] })
+  );
+
+  // Clearing a dropdown also applies immediately without clicking Search.
+  await select('httpStatus', '');
+  assert.equal(listCalls().length, 5);
+  assert.equal(listQueries().at(-1)?.http_status, undefined);
+  await act(async () =>
+    pendingQueries.at(-1)!.resolve({ ...page, items: [row] })
+  );
+
+  // Clicking Search without changing filters acts as an explicit refresh.
+  await click(button('requestTracing.search'));
+  assert.equal(listCalls().length, 6);
+  assert.equal(listQueries().at(-1)?.instance_id, 1);
+  assert.equal(listQueries().at(-1)?.window, '1h');
+});
+
+test('identifier input debounces edits, skips no-op reverts, and cancels pending timers on immediate actions', async (t) => {
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : { ...page, items: [row] }
+  );
+  await mount(t);
+  assert.equal(listQueries().length, 1);
+
+  // Rapid keystrokes coalesce into a single debounced request.
+  await typeIdentifier('req-');
+  await typeIdentifier('req-1');
+  await typeIdentifier('req-123');
+  assert.equal(listQueries().length, 1);
+  await act(async () => {
+    await wait(420);
+  });
+  assert.equal(listQueries().length, 2);
+  assert.equal(listQueries().at(-1)?.q, 'req-123');
+
+  // Clearing back to empty triggers a debounced unfiltered query.
+  await typeIdentifier('');
+  assert.equal(listQueries().length, 2);
+  await act(async () => {
+    await wait(420);
+  });
+  assert.equal(listQueries().length, 3);
+  assert.equal(listQueries().at(-1)?.q, undefined);
+
+  // Typing and reverting back to the active value within the debounce window skips a redundant scan.
+  await typeIdentifier('tmp');
+  await typeIdentifier('');
+  await act(async () => {
+    await wait(420);
+  });
+  assert.equal(listQueries().length, 3);
+
+  // Selecting a dropdown cancels a pending identifier debounce and sends both values in one query.
+  await typeIdentifier('req-combined');
+  await select('httpStatus', '4xx');
+  assert.equal(listQueries().length, 4);
+  assert.equal(listQueries().at(-1)?.q, 'req-combined');
+  assert.equal(listQueries().at(-1)?.http_status, '4xx');
+  await act(async () => {
+    await wait(420);
+  });
+  assert.equal(listQueries().length, 4);
+
+  // Reset filters cancels a pending identifier debounce.
+  await typeIdentifier('req-stale');
+  await click(button('requestTracing.reset'));
+  assert.equal(listQueries().length, 5);
+  assert.equal(listQueries().at(-1)?.q, undefined);
+  assert.equal(listQueries().at(-1)?.http_status, undefined);
+  await act(async () => {
+    await wait(420);
+  });
+  assert.equal(listQueries().length, 5);
+});
+
+test('pagination exposes a bounded page-size selector, resets cursors on size change, and stays visible for non-default sizes', async (t) => {
+  request.mock.mockImplementation(async (path, { params }) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (!path.endsWith('/request-traces')) {
+      return { request: row, spans: [], span_count: 0 };
+    }
+    if (params?.page_size === 20) {
+      return { items: [row], cursor: 'first-20', next_cursor: null };
+    }
+    if (params?.cursor === 'next-10') {
+      return { items: [row], cursor: 'next-10', next_cursor: null };
+    }
+    return { items: [row], cursor: 'first-10', next_cursor: 'next-10' };
+  });
+  await mount(t);
+  assert.equal(lastPagination?.showSizeChanger, true);
+  assert.deepEqual(lastPagination?.pageSizeOptions, [10, 20, 50]);
+  assert.equal(lastPagination?.hideOnSinglePage, true);
+  assert.ok(document.querySelector('.ant-pagination-options-size-changer'));
+
+  // Advance to page 2, open details, then change page size to 20.
+  await click(
+    document.querySelector<HTMLElement>('.ant-pagination-next button')!
+  );
+  assert.equal(listQueries().at(-1)?.cursor, 'next-10');
+  assert.equal(listQueries().at(-1)?.page_size, 10);
+  await click(button('trace-request'));
+  assert.ok(document.querySelector('[role="dialog"]'));
+
+  await act(async () => {
+    lastPagination.onChange(2, 20);
+  });
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.equal(listQueries().at(-1)?.page_size, 20);
+  assert.equal(listQueries().at(-1)?.cursor, undefined);
+  assert.equal(lastPagination?.current, 1);
+  assert.equal(lastPagination?.pageSize, 20);
+  // Even when a larger page size fits on one page, keep the pager visible so the user can switch back.
+  assert.equal(lastPagination?.hideOnSinglePage, false);
+  assert.ok(document.querySelector('.ant-pagination'));
+
+  // Switching back to the default page size on a single-page response hides the pager again.
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities')
+      ? enabled
+      : { items: [row], cursor: 'only-10', next_cursor: null }
+  );
+  await act(async () => {
+    lastPagination.onChange(1, 10);
+  });
+  assert.equal(listQueries().at(-1)?.page_size, 10);
+  assert.equal(lastPagination?.hideOnSinglePage, true);
+  assert.equal(document.querySelector('.ant-pagination'), null);
+});
+
+test('changing modelId without remounting resets local filters, pagination, and open details', async (t) => {
+  request.mock.mockImplementation(async (path, { params }) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    if (!path.endsWith('/request-traces')) {
+      return { request: row, spans: [], span_count: 0 };
+    }
+    return {
+      items: [row],
+      cursor: `first-${params?.page_size ?? 10}`,
+      next_cursor: 'next'
+    };
+  });
+  const root = createRoot(document.getElementById('root')!);
+  t.after(() => act(async () => root.unmount()));
+  const renderWithoutKey = (modelId: number) =>
+    act(async () => {
+      root.render(
+        createElement(
+          ConfigProvider,
+          { theme: { token: { motion: false } } },
+          createElement(RequestTracesTab, { modelId, tenant })
+        )
+      );
+    });
+
+  await renderWithoutKey(7);
+  await select('httpStatus', '5xx');
+  await typeIdentifier('req-old');
+  await act(async () => {
+    lastPagination.onChange(1, 20);
+  });
+  await click(
+    document.querySelector<HTMLElement>('.ant-pagination-next button')!
+  );
+  await click(button('trace-request'));
+  assert.ok(document.querySelector('[role="dialog"]'));
+  assert.equal(lastPagination?.current, 2);
+  assert.equal(lastPagination?.pageSize, 20);
+
+  // Switch modelId in place (no key change): local UI state resets to match the fresh fetch.
+  await renderWithoutKey(8);
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.equal(selectField('httpStatus')?.value, '');
+  assert.equal(
+    document.querySelector<HTMLInputElement>(
+      'input[placeholder="requestTracing.identifierPlaceholder"]'
+    )?.value,
+    ''
+  );
+  assert.equal(lastPagination?.current, 1);
+  assert.equal(lastPagination?.pageSize, 10);
+  assert.equal(listQueries().at(-1)?.http_status, undefined);
+  assert.equal(listQueries().at(-1)?.q, undefined);
+  assert.equal(listQueries().at(-1)?.page_size, 10);
 });

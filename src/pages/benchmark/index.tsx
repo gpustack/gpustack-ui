@@ -28,17 +28,17 @@ import AddBenchmarkModal from './components/add-benchmark-modal';
 import LeftActions from './components/left-actions';
 import RightActions from './components/right-actions';
 import ViewLogsModal from './components/view-logs-modal';
-import {
-  datasetList,
-  genBenchmarkName,
-  prepareBenchmarkSubmitParams
-} from './config';
+import { datasetList, prepareBenchmarkSubmitParams } from './config';
 import { FormData, BenchmarkListItem as ListItem } from './config/types';
 import useBenchmarkColumns from './hooks/use-benchmark-columns';
 import useCloneBenchmark from './hooks/use-clone-benchmark';
 import useColumnSettings from './hooks/use-column-settings';
 import useCreateBenchmark from './hooks/use-create-benchmark';
 import useViewLogs from './hooks/use-view-logs';
+import {
+  cloneErrorMessage,
+  genBenchmarkCloneName
+} from './services/clone-benchmark';
 import { useExportBenchmark } from './services/use-export-benchmark';
 import useQueryProfiles from './services/use-query-profiles';
 import useStopBenchmark from './services/use-stop-benchmark';
@@ -123,14 +123,17 @@ const Benchmark: React.FC = () => {
     // Expand `slo_targets`, strip UI-only fields (`dataset_worker_*`,
     // `sharegpt_filter_enabled`), and normalize `env` (omitting empty objects).
     const params = prepareBenchmarkSubmitParams(data) as FormData;
+    const { action, currentData, submitClone } = openBenchmarkModalStatus;
     try {
-      if (openBenchmarkModalStatus.action === PageAction.EDIT) {
+      if (action === PageAction.EDIT) {
         await updateBenchmark({
           data: {
             ...params
           },
-          id: openBenchmarkModalStatus.currentData!.id
+          id: currentData!.id
         });
+      } else if (submitClone) {
+        await submitClone(params);
       } else {
         await createBenchmark({ data: params });
       }
@@ -138,8 +141,17 @@ const Benchmark: React.FC = () => {
       closeBenchmarkModal();
       message.success(intl.formatMessage({ id: 'common.message.success' }));
     } catch (error) {
+      if (submitClone) {
+        // Clone requests suppress intermediate errors. Report the final failure once.
+        message.error(
+          cloneErrorMessage(error) ||
+            intl.formatMessage({ id: 'common.text.error' })
+        );
+        return false;
+      }
       closeBenchmarkModal();
     }
+    return true;
   };
 
   const handleModalCancel = () => {
@@ -154,13 +166,11 @@ const Benchmark: React.FC = () => {
     );
   };
 
-  // Clone = open the create form pre-filled with this row's config but a fresh
-  // auto-generated name (CREATE mode → fully editable, submits as a new record).
   const handleClone = (row: ListItem) => {
     openBenchmarkModal(
       PageAction.CREATE,
       intl.formatMessage({ id: 'benchmark.button.clone' }),
-      { ...row, name: genBenchmarkName(row.model_name, row.profile) }
+      { ...row, name: genBenchmarkCloneName(row.name) }
     );
   };
 

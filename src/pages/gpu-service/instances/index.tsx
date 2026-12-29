@@ -380,7 +380,7 @@ const GPUService: React.FC = () => {
           rowSelection={rowSelection}
           widths={{ input: 300 }}
           right={
-            <Space size={16}>
+            <Space size={12}>
               {hasK8sCluster && (
                 <Button
                   icon={<PlusOutlined />}

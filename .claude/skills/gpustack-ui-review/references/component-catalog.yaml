@@ -1,0 +1,526 @@
+# GPUStack UI Component Usage Catalog
+# Curated selection guide for high-frequency and easily confused components
+# across @gpustack/core-ui and gpustack-ui.
+# Consult before building new UI and during code/PR reviews.
+# Note: `refs` is a list and supports multiple reference files per component.
+
+tables_and_toolbars:
+  - name: Table (SealTable)
+    import: "@gpustack/core-ui"
+    use: Default data table for all new list, tab, detail, overview, and breakdown tables (configurable row selection, row numbers, column settings, resizable columns, and sticky pagination)
+    avoid:
+      - "Bare antd Table in new code (only allowed for SealTable capability gaps: virtual scrolling, fixed columns, or compact size='small'/onRow/radio-selection form tables)"
+      - "scroll={{ x: 'max-content' }} (use scroll={{ x: true }})"
+      - Local Table.cellPaddingInline overrides (keep global 12px)
+      - "Lone name column span: 2 against default 1fr siblings"
+    notes:
+      - "Pass tableName aligned to PaginationKey on primary lists; mark key/action cols hideable: false and action cols resizable: false"
+      - "For lightweight/embedded tables, omit tableName and rowSelection (or pass showRowNumber={false}, columnSettings={false}, resizable={false}, stickyPagination={false}) — showRowNumber/columnSettings/resizable default to Boolean(tableName)"
+      - "Give EVERY column a unique dataIndex (even render-only operation/action columns) — SealTable keys cells by dataIndex-rowIndex"
+      - "Persist pageSize across route switches via @gpustack/core-ui useTableFetch({ key: PaginationKey.X }), or @/hooks/use-pagination-status in gpustack-ui for custom-fetch lists (tableName alone only persists column preferences)"
+      - Set minWidth >= 176 for YYYY-MM-DD HH:mm:ss timestamp columns
+      - Pair <NoResult minHeight={...}> with equal emptyMinHeight on SealTable
+      - "Pass showSizeChanger: true with hideOnSinglePage: pageSize === DEFAULT_PAGE_SIZE"
+      - Pass stickyPagination={false} on embedded overview tables
+    refs:
+      - src/pages/resources/components/workers.tsx
+      - src/pages/benchmark/index.tsx
+
+  - name: SimpleTable
+    import: "@gpustack/core-ui"
+    use: Lightweight static, key-value, tooltip/popover mini-tables, or rowSpan/colSpan layouts (no loading, sorting, or pagination)
+    avoid:
+      - Paginated, sortable, or standard detail/overview data tables (use SealTable)
+      - Using InfoColumn in light body text (InfoColumn is a horizontal metric strip styled exclusively for dark tooltips)
+    refs:
+      - src/pages/benchmark/components/detail-content.tsx
+      - src/pages/cluster-management/hooks/use-cluster-columns.tsx
+
+  - name: TablePagination
+    import: "@gpustack/core-ui"
+    use: Standalone GPUStack-styled pagination bar (28px controls, neutral active page, localized default showTotal, hide-when-empty guard, optional sticky prop for page/drawer footers) for non-SealTable paginated views (card lists, custom lists, drawers)
+    avoid:
+      - Bare antd Pagination in new paginated card grids, drawers, or custom lists
+      - Duplicating TablePagination alongside SealTable (SealTable renders TablePagination internally)
+    notes:
+      - "Pass sticky={true} when mounting inside sticky page footers or drawer footers to remove vertical margin and span full width"
+    refs:
+      - "@gpustack/core-ui"
+
+  - name: ExpandedRowGrid
+    import: "@gpustack/core-ui"
+    use: Structured multi-column grid inside SealTable expanded rows
+    avoid:
+      - Repeating parent row fields (status, counts, name)
+      - "Unconstrained flex/grid columns that overlap on narrow screens (use minmax(0, ...fr) + overflow: hidden)"
+    refs:
+      - src/pages/llmodels/components/instance/instance-item.tsx
+
+  - name: PageTools
+    import: "@gpustack/core-ui"
+    use: Custom multi-filter list/detail toolbars (applies 36px sizing, 8px left / 12px right / 16px bottom rhythm)
+    avoid:
+      - Hand-written <Flex> filter toolbars (controls inherit global 40px)
+    refs:
+      - src/pages/llmodels/components/table-list.tsx
+
+  - name: FilterBar
+    import: "@gpustack/core-ui"
+    use: Standard search + filter selects + bulk/create action bar on CRUD list pages
+    notes:
+      - Prefer FilterBar over custom PageTools when standard slots fit
+      - Primary add button carries icon={<PlusOutlined />}
+    refs:
+      - src/pages/benchmark/index.tsx
+
+  - name: ResponsiveFilterBar / ResponsiveFilters
+    import: "@gpustack/core-ui"
+    use: Overflow-aware multi-filter toolbar (3+ filters) that collapses excess filters into a counted FilterPopover on narrow viewports
+    avoid:
+      - Legacy FilterForm side-drawer filter panel for new list pages
+      - Local duplicate copies in @/components/responsive-filters (import from @gpustack/core-ui)
+    refs:
+      - src/pages/benchmark/index.tsx
+      - src/pages/benchmark/components/left-actions.tsx
+
+  - name: ToolbarConfigProvider
+    import: "@/components/toolbar-config-provider"
+    use: "Lightweight 36px controlHeightLG ConfigProvider for custom toolbars (detail headers, inline drawer strips) that do not wrap in PageTools/FilterBar"
+    avoid:
+      - Leaving bare toolbar buttons/inputs at global 40px height
+    notes:
+      - gpustack-ui helper (PageTools and FilterBar in @gpustack/core-ui already embed controlHeightLG 36)
+    refs:
+      - src/pages/benchmark/details.tsx
+      - src/pages/cluster-management/components/credentials-drawer.tsx
+
+  - name: DropdownButtons
+    import: "@gpustack/core-ui"
+    use: Standard Space.Compact split action control for table operation columns and page top-right actions (first item exposed, remainder in More menu, built-in useAccess)
+    avoid:
+      - Hand-rolling Space + Button + Dropdown menus for table row actions
+      - "Confusing locale defaults with DropdownActions: DropdownButtons translates item labels by default (pass locale: false to opt out)"
+      - "Confusing with MoreButton (MoreButton is an infinite-scroll load-more button, not an action menu)"
+    refs:
+      - src/pages/api-keys/hooks/use-keys-columns.tsx
+      - src/pages/benchmark/components/right-actions.tsx
+
+  - name: DropdownActions
+    import: "@gpustack/core-ui"
+    use: Thin antd Dropdown wrapper around a custom trigger element (card '...' trigger, header user/theme menu) with built-in useAccess
+    avoid:
+      - "Assuming labels auto-translate: DropdownActions does NOT translate labels by default (pass locale: true explicitly, opposite of DropdownButtons)"
+    refs:
+      - src/layouts/extraRender.tsx
+      - src/pages/backends/components/backend-card.tsx
+
+  - name: NoResult
+    import: "@gpustack/core-ui"
+    use: Empty state for primary list tables (36px CTA button)
+    notes:
+      - Always pass matching emptyMinHeight on parent SealTable whenever minHeight is set
+    refs:
+      - src/pages/benchmark/index.tsx
+
+  - name: AutoTooltip
+    import: "@gpustack/core-ui"
+    use: Single-line truncated text with hover tooltip in table cells and tight headers
+    avoid:
+      - Allowing long names or paths to wrap across multiple lines in standard table cells
+      - "Omitting ghost on plain text cells: ghost defaults to false and renders a bordered <Tag> pill — always write <AutoTooltip ghost> for plain table text truncation"
+    refs:
+      - src/pages/api-keys/hooks/use-keys-columns.tsx
+
+tags_and_status:
+  - name: StatusTag
+    import: "@gpustack/core-ui"
+    use: Semantic lifecycle status WITH dynamic detail/message (error tooltip, download progress, failure reason)
+    avoid:
+      - Generic antd Tag for semantic status
+      - Passing raw backend state strings directly (always map via StatusMaps in src/config/index.ts)
+    refs:
+      - src/pages/llmodels/components/table-list.tsx
+
+  - name: StatusDot
+    import: "@gpustack/core-ui"
+    use: Semantic status for a fixed enum with NO dynamic message (event type, health state, feature toggle)
+    avoid:
+      - Generic antd Tag
+      - Using StatusDot when an error or progress detail must be surfaced (use StatusTag)
+    refs:
+      - src/components/assistant/action-summary.tsx
+
+  - name: ThemeTag
+    import: "@gpustack/core-ui"
+    use: Standalone neutral category label (permission scope, model/backend badge, primary worker label)
+    avoid:
+      - Generic antd Tag for categories
+      - Using ThemeTag for semantic health/error states
+      - Hand-rolling model category colors/icons in gpustack-ui (reuse @/pages/_components/model-tag ModelTag)
+    refs:
+      - src/pages/api-keys/hooks/use-keys-columns.tsx
+      - src/pages/llmodels/components/catalog/catalog-item.tsx
+
+  - name: TextAttribute
+    import: "@gpustack/core-ui"
+    use: Subordinate neutral pill trailing primary text (e.g., key-name [custom], instance role annotation)
+    avoid:
+      - Standalone column category tags (use ThemeTag)
+    refs:
+      - src/pages/api-keys/hooks/use-keys-columns.tsx
+
+drawers_modals_and_containers:
+  - name: FormDrawer
+    import: "@gpustack/core-ui"
+    use: Create/edit form drawers (bundles GSDrawer + ColumnWrapper + ModalFooter + destroyOnHidden={true}, dismissible={false} default)
+    avoid:
+      - Hand-rolling form drawers with raw antd Drawer
+      - Flagging dismissible={false} as a defect
+    notes:
+      - Wrap onSubmit with useSubmitLock's guard in the caller to prevent double submits
+    refs:
+      - src/pages/benchmark/components/add-benchmark-modal.tsx
+
+  - name: GSDrawer
+    import: "@gpustack/core-ui"
+    use: Non-form detail/inspection drawers (top-right close, 8px floating margin, 12px radius, Flex height chain)
+    avoid:
+      - Raw antd Drawer (renders close button on the left of the title)
+      - Using GSDrawer for create/edit forms (use FormDrawer)
+      - Hardcoding 100vh inside drawer body
+      - Deprecated destroyOnClose (use destroyOnHidden)
+    notes:
+      - "GSDrawer sets paddingInline: 0 by default; wrap scrollable content with ColumnWrapper, or apply paddingInline: 24 for plain content"
+    refs:
+      - src/pages/benchmark/components/summary/stage-results-drawer.tsx
+
+  - name: SubDrawer
+    import: "@gpustack/core-ui"
+    use: Secondary nested drawer opened from inside an existing drawer
+    avoid:
+      - Top-level drawers
+    refs:
+      - "@gpustack/core-ui"
+
+  - name: ScrollerModal
+    import: "@gpustack/core-ui"
+    use: Content-heavy modals needing internal scroll without viewport overflow
+    avoid:
+      - Raw antd Modal when body content can exceed viewport height
+    refs:
+      - src/pages/gpu-service/instances/components/view-events-modal.tsx
+
+  - name: ModalFooter
+    import: "@gpustack/core-ui"
+    use: "Standard bottom action bar for modals/drawers (16px gap, min-width: 88px)"
+    avoid:
+      - Hand-written custom button flex footers with inconsistent spacing or narrow widths
+      - Legacy FormButtons (hardcoded 80px top margin and 40px gap)
+    refs:
+      - src/pages/benchmark/components/add-benchmark-modal.tsx
+
+  - name: DeleteModal
+    import: "@gpustack/core-ui"
+    use: All destructive delete/remove confirmations (dismissible={false} default)
+    avoid:
+      - Benign confirm dialogs or custom modals for permanent deletion
+    refs:
+      - src/pages/benchmark/index.tsx
+
+  - name: ConfirmModal
+    import: "@gpustack/core-ui"
+    use: Non-destructive confirmation dialogs (recreate, restart, stop)
+    avoid:
+      - Destructive deletion flows (use DeleteModal)
+    refs:
+      - src/pages/kv-cache/hooks/use-recreate-instance.ts
+
+  - name: ColumnWrapper
+    import: "@gpustack/core-ui"
+    use: "Standard scrollable drawer/split-pane content column (16px 24px padding, OverlayScroller, sticky footer slot, ScrollSpyTabs context)"
+    avoid:
+      - Confusing with ContentWrapper (unused plain div without scrolling)
+      - Hand-rolling drawer body scroll + footer flex chains inside GSDrawer
+    refs:
+      - src/pages/api-keys/components/add-apikey-modal/index.tsx
+      - src/pages/backends/community/add-community-modal.tsx
+
+  - name: SectionTitle
+    import: "@gpustack/core-ui"
+    use: Unified bare section heading above field groups or content blocks (fixed medium/500 weight, 12px bottom margin, no border/divider, optional flush extra slot)
+    avoid:
+      - "<Divider titlePlacement='left'> for form or detail section headers"
+      - "One-off font-weight 600/700 headings in UI chrome"
+      - Full-width type="dashed" block add buttons at the bottom of append lists
+      - "Using SectionTitle for bordered settings card headers with icon + description + bottom divider (use SectionHeader)"
+    notes:
+      - Pass inline type="link" <PlusOutlined /> add buttons via the extra prop so they stay flush with the title
+    refs:
+      - src/pages/benchmark/components/configuration.tsx
+      - src/pages/benchmark/components/summary/index.tsx
+
+  - name: SectionHeader
+    import: "@gpustack/core-ui"
+    use: Bordered settings-card top header bar (optional icon + h3 title + description + extra + bottom horizontal divider)
+    avoid:
+      - Bare form/drawer field group headings (use SectionTitle)
+    refs:
+      - "@gpustack/core-ui"
+
+  - name: CardWrapper
+    import: "@gpustack/core-ui"
+    use: Standard 1px bordered section card on detail, config, and dashboard pages
+    avoid:
+      - Nesting card inside card
+      - "Confusing with SimpleCard (SimpleCard is a horizontal KPI summary strip taking dataList[], not a generic card container)"
+    notes:
+      - Use 16px padding on standard cards and 16px 20px on chart/analysis cards
+    refs:
+      - src/pages/benchmark/components/configuration.tsx
+
+  - name: TemplateCard
+    import: "@gpustack/core-ui"
+    use: Clickable grid card with icon/header/footer and keyboard accessibility (role="button" + Enter/Space), paired with TemplateCardSkeleton and ResizeContainer
+    avoid:
+      - Clickable divs without keyboard support for card grids
+    refs:
+      - src/pages/backends/components/backend-card.tsx
+      - src/components/assistant/welcome.tsx
+
+  - name: CollapseContainer
+    import: "@gpustack/core-ui"
+    use: Single bordered collapsible card (antd Card with 1px border, tinted header, subtitle, right slot, and hover deleteBtn)
+    avoid:
+      - Borderless multi-item accordion lists (use CollapsePanel)
+    refs:
+      - src/pages/backends/forms/versions-config.tsx
+      - src/pages/cluster-management/components/add-worker/step-collapse.tsx
+
+  - name: CollapsePanel
+    import: "@gpustack/core-ui"
+    use: Borderless ghost multi-item collapsible sections (antd Collapse with ghost + bordered={false}, gray pill headers, optional accordion)
+    avoid:
+      - "Expecting an outer 1px card border or hover delete button (use CollapseContainer instead)"
+      - Raw antd Collapse where consistent header rhythm is expected
+    refs:
+      - src/components/assistant/action-summary.tsx
+
+  - name: AlertBlockInfo
+    import: "@gpustack/core-ui"
+    use: Multi-semantic block alert inside drawers, modals, and forms (danger/warning/transition/success, optional title, built-in OverlayScroller with maxHeight to avoid drawer overflow)
+    avoid:
+      - "AlertInfo outside Playground (AlertInfo hardcodes red error background even when type='warning')"
+    refs:
+      - src/pages/_components/source-config/slot-form.tsx
+      - src/pages/api-keys/components/add-apikey-modal/index.tsx
+
+  - name: OverlayScroller / TooltipOverlayScroller
+    import: "@gpustack/core-ui"
+    use: Custom overlayscrollbars-react scrollers on panels, popovers, code blocks, chat lists, and long tooltips
+    avoid:
+      - "SimpleOverlay for general scrolling (pulls in a second scrollbar library, simplebar-react)"
+    notes:
+      - Style thin dark-mode-safe fallback scrollbars on native overflow containers
+    refs:
+      - src/components/assistant/action-summary.tsx
+      - src/pages/llmodels/components/incompatiable-info.tsx
+
+  - name: TooltipList
+    import: "@gpustack/core-ui"
+    use: Categorized multi-item explanations inside form field `description` or help Tooltips (bold title + muted description per category, e.g., backend options or scheduling strategies)
+    avoid:
+      - Flattening multi-category field help or option comparisons into one unbroken prose paragraph in a Tooltip
+    refs:
+      - src/pages/llmodels/forms/backend.tsx
+      - src/pages/llmodels/forms/schedule-type.tsx
+
+  - name: GroupedInfoTooltipContent
+    import: "@/pages/_components/grouped-info-tooltip-content"
+    use: Structured multi-group key-value detail Tooltips (semantic groups separated by subtle dividers, icon + muted label on left, right-aligned value, optional hint)
+    avoid:
+      - Flat multi-line strings or ungrouped key-value lists for multi-dimensional entity details inside Tooltips
+      - Using page-themed text colors inside dark-surface Tooltips (stick to `--color-white-*` / `--ant-color-text-light-solid`)
+    refs:
+      - src/pages/llmodels/components/instance-cells/name-cell.tsx
+      - src/pages/kv-cache/components/instance-rows.tsx
+
+forms_and_dynamic_lists:
+  - name: BaseSelect
+    import: "@gpustack/core-ui"
+    use: All list and detail filter toolbar dropdowns (36px toolbar height, clear behavior, dark theme)
+    avoid:
+      - Bare antd Select in filter toolbars
+      - Floating-label core-ui Select inside compact filter bars
+    refs:
+      - src/pages/benchmark/filters/index.tsx
+
+  - name: SimpleSelect / MultipleSelect
+    import: "@gpustack/core-ui"
+    use: Multi-select dropdown with top "Select All" checkbox, per-option checkboxes, and built-in search (SimpleSelect has no floating label for toolbars/cards; MultipleSelect adds the 54px floating-label wrapper for forms)
+    avoid:
+      - "Mistaking SimpleSelect for a simpler single-select (use BaseSelect or Select for single-select or plain multi-select without checkboxes)"
+    refs:
+      - src/pages/dashboard/components/usage-inner/filter-bar.tsx
+      - src/pages/gpu-service/instances/forms/index.tsx
+
+  - name: Select / Input / InputNumber (Floating-Label Form Family)
+    import: "@gpustack/core-ui"
+    use: Standard 54px floating-label fields inside FormDrawer and full forms (also includes Textarea, AutoComplete, Cascader, Switch, Password, DatePicker, and LabelInfo for custom non-Wrapper labels)
+    avoid:
+      - Using floating-label Select inside 36px list filter toolbars (use BaseSelect)
+      - Using RowTextarea for normal forms (Playground multimodal row only)
+    notes:
+      - "Set locale: true on translatable Select options whose label is a locale key"
+    refs:
+      - src/pages/benchmark/forms/index.tsx
+      - src/pages/backends/forms/basic.tsx
+      - src/pages/cluster-management/components/default-registry-field.tsx
+
+  - name: CheckboxField
+    import: "@gpustack/core-ui"
+    use: Standard borderless boolean checkbox inside forms with muted label and optional '?' Tooltip
+    avoid:
+      - "Using Checkbox (SealCheckbox) for routine boolean options (renders a full-row 54px bordered Wrapper box)"
+    refs:
+      - src/pages/_components/source-config/slot-form.tsx
+      - src/pages/gpu-service/instances/forms/index.tsx
+
+  - name: CardRadioGroup
+    import: "@gpustack/core-ui"
+    use: Multi-column selectable radio cards with title, optional description, and badge (compatible with Form.Item)
+    avoid:
+      - Legacy RadioButtons / CheckButtons (no keyboard accessibility; RadioButtons emits synthetic events)
+      - Using CardRadioGroup for short single-line view switches without descriptions (use antd Segmented)
+    refs:
+      - src/pages/_components/source-config/slot-form.tsx
+      - src/pages/cluster-management/components/k8s-pod-spec.tsx
+
+  - name: LabelSelector
+    import: "@gpustack/core-ui"
+    use: Dynamic add-item field for plain key-value objects (Record<string, string>)
+    avoid:
+      - Hand-rolling key/value pair rows
+    refs:
+      - src/pages/llmodels/forms/backend-parameters-list.tsx
+
+  - name: ListInput
+    import: "@gpustack/core-ui"
+    use: Dynamic add-item field for string arrays (string[], e.g., backend parameters)
+    avoid:
+      - Hand-rolling dynamic string lists
+    refs:
+      - src/pages/llmodels/forms/backend-parameters-list.tsx
+
+  - name: MetadataList
+    import: "@gpustack/core-ui"
+    use: Dynamic add-item field for object arrays with a custom item renderer
+    avoid:
+      - Hand-rolling object array editors
+    refs:
+      - src/pages/llmodels/forms/model-lora-list.tsx
+
+  - name: ScrollSpyTabs
+    import: "@gpustack/core-ui"
+    use: Long multi-section forms that genuinely have distinct schema groups
+    avoid:
+      - Adding tabs to short forms gratuitously
+    refs:
+      - src/pages/benchmark/forms/index.tsx
+
+charts_editors_and_utilities:
+  - name: FullMarkdown
+    import: "@/components/full-markdown"
+    use: Rendering Markdown and KaTeX math in chat, assistant, and docs
+    avoid:
+      - "NEVER import directly from @gpustack/core-ui/markdown (bypasses lazy katex.min.css loading and blocks first paint with ~1.4MB of fonts)"
+    refs:
+      - src/components/full-markdown/index.tsx
+
+  - name: useChartConfig & Charts
+    import: "@gpustack/core-ui/charts"
+    use: All ECharts wrappers and unified light/dark Tooltip styling
+    avoid:
+      - Importing ECharts synchronously into the main bundle
+      - Hardcoded hex series colors (use src/config/chart-colors.ts)
+    refs:
+      - src/pages/llmodels/detail/components/metric-chart.tsx
+
+  - name: HighlightCode
+    import: "@gpustack/core-ui"
+    use: Lightweight highlight.js read-only code/command/YAML/JSON block with light/dark theme and CopyButton (zero Monaco bundle overhead)
+    avoid:
+      - Loading Monaco (YamlEditor / JsonEditor / ViewerEditor) for read-only code snippets
+    notes:
+      - "Note: SegmentLine is an underlined Segmented tab bar (used by CommandViewer), NOT a progress bar (use ProgressBar for progress)"
+    refs:
+      - src/pages/benchmark/components/import-benchmark.tsx
+      - src/pages/cluster-management/components/add-worker/specify-arguments.tsx
+
+  - name: JsonEditor / YamlEditor / YamlDiffEditor
+    import: "@gpustack/core-ui/json-editor | @gpustack/core-ui/yaml-editor"
+    use: Lazy-loaded editable Monaco JSON/YAML editors and diff viewer (supports preloadYamlEditor)
+    avoid:
+      - Bundling Monaco synchronously into the main entry
+      - "NEVER import ViewerEditor from @gpustack/core-ui (synchronously pulls @monaco-editor/react into the main bundle and has no onChange)"
+    refs:
+      - src/components/assistant/action-editor.tsx
+      - src/pages/llmodels/components/deployment/revisions/revision-comparison.tsx
+
+  - name: LogsViewer
+    import: "@gpustack/core-ui"
+    use: Streaming and paginated ANSI log viewer (built-in Web Worker ANSI parser and TailBuffer)
+    avoid:
+      - Hand-rolling log streaming views with plain pre/textarea blocks
+    refs:
+      - src/pages/benchmark/components/logs/index.tsx
+      - src/pages/benchmark/components/view-logs-modal.tsx
+
+  - name: IconFont / icons / GrafanaIcon
+    import: "@gpustack/core-ui"
+    use: Product glyph icons, preset action icon map (icons), and Grafana shortcut icon
+    notes:
+      - Always provide aria-label or title on icon-only buttons
+    refs:
+      - src/components/assistant/index.tsx
+      - src/pages/api-keys/hooks/use-keys-columns.tsx
+      - src/pages/benchmark/components/dashboard-link.tsx
+
+  - name: PageBox / HeaderLeft / HeaderRight & Duplicate-Name Routing
+    import: "@gpustack/core-ui | @/pages/_components/*"
+    use: Page root passthrough wrapper (PageBox) and page-header portal slots (HeaderLeft / HeaderRight); documents canonical imports where gpustack-ui and core-ui share component names
+    notes:
+      - "PageBreadcrumb: use @/pages/_components/page-breadcrumb in gpustack-ui when long titles need AutoTooltip truncation (core-ui PageBreadcrumb has no truncation)"
+      - "DocLink: use @/pages/_components/doc-link in gpustack-ui for locale-aware documentation URLs (core-ui DocLink is a bare anchor)"
+      - "ErrorMessage: always use @gpustack/core-ui ErrorMessage (includes copy button; avoid legacy @/pages/_components/error-message-content)"
+      - "ResponsiveFilters / ResponsiveFilterBar: prefer @gpustack/core-ui over local @/components/responsive-filters"
+    refs:
+      - src/pages/cluster-management/detail/index.tsx
+      - src/pages/benchmark/details.tsx
+
+  - name: CopyButton
+    import: "@gpustack/core-ui"
+    use: Secure-context clipboard copy button with built-in feedback
+    notes:
+      - Style in --ant-color-text-tertiary (hover --ant-color-text) for low-frequency reply action rows
+    refs:
+      - src/components/assistant/conversation-messages.tsx
+
+  - name: Access / useAccess
+    import: "@umijs/max | @gpustack/core-ui"
+    use: Permission-gated rendering for admin and org-admin actions
+    avoid:
+      - Hiding admin UI solely through ad-hoc checks or omission
+    refs:
+      - src/components/assistant/index.tsx
+
+  - name: useSubmitLock
+    import: "@gpustack/core-ui"
+    use: Preventing double-submit on async modal/drawer write handlers
+    refs:
+      - src/pages/benchmark/components/add-benchmark-modal.tsx
+
+  - name: useBodyScroll
+    import: "@gpustack/core-ui"
+    use: Locking and restoring body scroll when drawers or modals open
+    refs:
+      - "@gpustack/core-ui"

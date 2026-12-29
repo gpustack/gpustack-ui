@@ -20,6 +20,9 @@ export default {
   'backend.export.yaml': 'Export YAML',
   'backend.mode.form': 'Form Mode',
   'backend.mode.yaml': 'YAML Mode',
+  'backend.form.family': 'Engine Family',
+  'backend.form.family.tips':
+    'Select an engine only if this backend supports its launch arguments and distributed inference.',
   'backend.form.healthCheckPath': 'Health Check Path',
   'backend.form.defaultEntrypoint': 'Default Image Entrypoint',
   'backend.form.defaultExecuteCommand': 'Default Execution Command',

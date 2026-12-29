@@ -14,6 +14,8 @@ mock.module('@gpustack/core-ui', {
         { 'data-auto-tooltip': String(Boolean(ghost)) },
         children
       ),
+    StatusDot: ({ statusValue }: any) =>
+      createElement('span', { 'data-status-dot': 'true' }, statusValue?.text),
     ThemeTag: ({ children, style }: any) =>
       createElement(
         'span',

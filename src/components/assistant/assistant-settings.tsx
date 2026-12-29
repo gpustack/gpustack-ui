@@ -14,6 +14,7 @@ import {
   type AssistantModel,
   type AssistantModels
 } from './api';
+import styles from './index.module.less';
 import { useAssistantModel } from './use-assistant-model';
 
 export default function AssistantSettings({
@@ -142,7 +143,9 @@ export default function AssistantSettings({
       }}
     >
       <Flex vertical gap="small">
-        <Typography.Text type="secondary">{t('scope')}</Typography.Text>
+        <Typography.Text type="secondary" className={styles.settingsHint}>
+          {t('scope')}
+        </Typography.Text>
         {sending && <Alert type="info" title={t('busy')} />}
         <Typography.Text strong>{t('model')}</Typography.Text>
         <BaseSelect
@@ -166,27 +169,31 @@ export default function AssistantSettings({
           <Alert type="warning" showIcon title={t('unavailable')} />
         )}
         {!!models && !options.length && (
-          <Typography.Text type="secondary">
+          <Typography.Text type="secondary" className={styles.settingsHint}>
             {intl.formatMessage({ id: 'assistant.composer.noModels' })}
           </Typography.Text>
         )}
-        <Button
-          color="primary"
-          variant="outlined"
-          style={{ alignSelf: 'flex-start' }}
-          disabled={disabled || !selected}
-          loading={test?.status === 'running'}
-          onClick={() => void runTest()}
-        >
-          {t('test')}
-        </Button>
-        <Typography.Text type="secondary">{t('providerHint')}</Typography.Text>
+        <Flex align="center" gap="small" wrap>
+          <Button
+            color="primary"
+            variant="outlined"
+            disabled={disabled || !selected}
+            loading={test?.status === 'running'}
+            onClick={() => void runTest()}
+          >
+            {t('test')}
+          </Button>
+          <Typography.Text type="secondary" className={styles.settingsHint}>
+            {t('providerHint')}
+          </Typography.Text>
+        </Flex>
         {test?.status === 'success' && (
           <Alert type="success" showIcon title={t('testPassed')} />
         )}
         {test?.status === 'error' && (
           <Alert type="error" showIcon title={test.error} />
         )}
+        <div className={styles.settingsDivider} />
         <Flex vertical gap="middle">
           <LimitField
             label={t('rounds')}
@@ -241,14 +248,13 @@ function LimitField({
 }) {
   const hintId = useId();
   return (
-    <Flex vertical gap="small">
+    <Flex vertical gap={4}>
       <Flex justify="space-between" gap="middle" align="center">
-        <Typography.Text>{label}</Typography.Text>
+        <Typography.Text strong>{label}</Typography.Text>
         <InputNumber<string>
           aria-label={label}
           aria-describedby={hintId}
           aria-invalid={invalid}
-          size="large"
           stringMode
           min="1"
           max={String(max)}
@@ -257,14 +263,18 @@ function LimitField({
           status={invalid ? 'error' : undefined}
           value={value}
           disabled={disabled}
-          style={{ width: 104, flex: 'none' }}
+          style={{ width: 96, flex: 'none' }}
           // Validate the typed text before InputNumber normalizes it.
           formatter={() => value}
           onInput={onChange}
           onStep={onChange}
         />
       </Flex>
-      <Typography.Text id={hintId} type={invalid ? 'danger' : 'secondary'}>
+      <Typography.Text
+        id={hintId}
+        type={invalid ? 'danger' : 'secondary'}
+        className={styles.settingsHint}
+      >
         {hint}
       </Typography.Text>
     </Flex>

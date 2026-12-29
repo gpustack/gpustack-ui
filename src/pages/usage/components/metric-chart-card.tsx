@@ -78,7 +78,14 @@ const MetricChartCard: React.FC<MetricChartCardProps> = ({
         : dayjs(v).format('MM-DD');
 
   return (
-    <CardWrapper style={{ width: '100%', marginTop: 20 }}>
+    <CardWrapper
+      style={{
+        width: '100%',
+        marginTop: 16,
+        paddingBlock: 16,
+        paddingInline: 20
+      }}
+    >
       <ControlsWrapper>
         <div className="group">
           <BaseSelect
@@ -107,7 +114,7 @@ const MetricChartCard: React.FC<MetricChartCardProps> = ({
               value={groupBy ?? undefined}
               popupMatchSelectWidth={false}
               onChange={(v: string) => onGroupByChange(v || null)}
-              style={{ width: 'max-content', minWidth: 140 }}
+              style={{ width: 'max-content' }}
             />
           ) : null}
         </div>

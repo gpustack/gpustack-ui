@@ -165,14 +165,18 @@ const RouteItem: React.FC<TargetItemProps> = ({
           <ExpandedRowGrid.Cell span={1}>{statusNode}</ExpandedRowGrid.Cell>
         </>
       ) : (
-        // Only `targets` exists: share the one track via a 5:2:3 sub-grid.
-        // A raw grid div (not <Cell>) because it needs `display: grid`.
+        // Only `targets` (or `targets` + `lb_mode`) exists: reserve the
+        // intrinsic width of the status pill so it never overflows into the
+        // adjacent `created_at` column when the viewport narrows, while source
+        // and weight share the remaining space and ellipsize via AutoTooltip.
         <div
           style={{
             gridColumn: `span ${middleSpan}`,
             minWidth: 0,
+            overflow: 'hidden',
             display: 'grid',
-            gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 2fr) minmax(0, 3fr)',
+            gridTemplateColumns:
+              'minmax(0, 5fr) minmax(0, 3fr) minmax(max-content, 3fr)',
             alignItems: 'center'
           }}
         >

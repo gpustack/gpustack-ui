@@ -13,7 +13,7 @@ import {
 import { useAccess, useIntl, useNavigate } from '@umijs/max';
 import useMemoizedFn from 'ahooks/lib/useMemoizedFn';
 import { Button, Input, Space } from 'antd';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import PageBox from '../_components/page-box';
 import { MY_MODELS_API, queryMyModels } from './apis';
 import APIAccessInfoModal from './components/api-access-info';
@@ -60,27 +60,13 @@ const UserModels: React.FC = () => {
   // learns what the overlay is. OSS renders nothing.
   const CardActionOverlay = getGPUStackPlugin()?.myModels?.CardActionOverlay;
 
-  // Only managers (platform admin or org owner) can see / manage
-  // clusters and workers, so only they hit those endpoints. A plain
-  // user falls straight through to the default "no models" empty state
-  // without the infra-guidance queries firing.
+  // Resource guidance needs cluster counts only and is limited to managers.
   const canManageResources = access?.canSeeAdmin || access?.canSeeOrgAdmin;
-  const { getClusterList, getWorkerList, clusterList, workerList } =
+  const { getClusterList, clusterList, clustersLoading, clustersLoaded } =
     useFormInitialValues();
 
-  // Managers start in a loading state so the empty state waits for the
-  // infra queries to resolve — otherwise the initially-empty
-  // cluster/worker lists briefly flash the "no clusters" / "no workers"
-  // guidance before the real data lands.
-  const [infraLoading, setInfraLoading] = useState(!!canManageResources);
-
   useEffect(() => {
-    if (canManageResources) {
-      setInfraLoading(true);
-      Promise.all([getClusterList(), getWorkerList()]).finally(() => {
-        setInfraLoading(false);
-      });
-    }
+    if (canManageResources) void getClusterList();
   }, [canManageResources]);
 
   const statusOptions = useMemo(() => {
@@ -166,9 +152,7 @@ const UserModels: React.FC = () => {
   };
 
   const { noResourceResult } = useNoResourceResult({
-    // Hold the empty state until infra queries resolve so managers don't
-    // see a "no clusters/workers" flash before the real data arrives.
-    loading: dataSource.loading || infraLoading,
+    loading: dataSource.loading || (!!canManageResources && clustersLoading),
     loadend: dataSource.loadend,
     dataSource: dataList,
     // Preserve the original filters heuristic: only treat the current
@@ -177,9 +161,11 @@ const UserModels: React.FC = () => {
     queryParams: dataSource.totalPage > 0 ? queryParams : {},
     iconType: 'icon-models',
     title: intl.formatMessage({ id: 'noresult.mymodels.title' }),
-    noClusters: !!canManageResources && !clusterList.length,
+    noClusters: !!canManageResources && clustersLoaded && !clusterList.length,
     noWorkers:
-      !!canManageResources && workerList.length === 0 && clusterList.length > 0,
+      !!canManageResources &&
+      clusterList.length > 0 &&
+      clusterList.every((cluster) => cluster.workers === 0),
     defaultContent: {
       // Infra is in place but no models yet: guide managers to deploy
       // one, reusing the deployments-page copy so the two empty states

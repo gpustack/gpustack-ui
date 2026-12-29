@@ -47,6 +47,16 @@ export default {
   'resources.table.total': '总量',
   'resources.table.used': '已用',
   'resources.table.allocated': '已分配',
+  'resources.table.vramallocated': '已分配显存',
+  'resources.table.allocatable': '可分配',
+  'resources.table.systemReserved': '系统预留',
+  'resources.gpu.allocation.view':
+    '查看 GPU {index} 的显存分配，已分配 {percent}%',
+  'resources.gpu.allocation.tips':
+    '已分配显存是调度器为模型实例预留的显存，可能与实际使用的显存不同。',
+  'resources.gpu.allocation.empty': '没有模型实例占用该 GPU 的显存',
+  'resources.gpu.allocation.hidden': '无权查看的实例',
+  'resources.gpu.allocation.failed': '显存分配信息加载失败',
   'resources.table.wokers': '节点',
   'resources.table.unified': '统一内存',
   'resources.worker.linuxormaxos': 'Linux 或 macOS',
@@ -78,7 +88,17 @@ export default {
   'resources.filter.source': '按来源筛选',
   'resources.filter.status': '按状态筛选',
   'resources.modelfiles.delete.tips': '同时从磁盘删除文件',
+  'resources.modelfiles.delete.disabled.tips':
+    '本地路径或自定义本地目录的模型文件不支持从磁盘删除。',
+  'resources.modelfiles.delete.mixed.tips':
+    '本地路径和自定义本地目录的模型文件仅删除记录，不会删除磁盘上的文件。',
   'resources.modelfiles.copy.tips': '复制完整路径',
+  'resources.modelfiles.deploy.workerNotFound':
+    '未找到该模型文件所在的节点，请刷新页面后重试。',
+  'resources.modelfiles.deploy.clusterNotFound':
+    '该模型文件所属集群当前不可用于部署，请刷新页面后重试。',
+  'resources.modelfiles.deploy.workerLoadFailed':
+    '加载该模型文件的节点和集群信息失败，请重试。',
   'resources.filter.path': '路径查询',
   'resources.register.worker.step1':
     '点击应用菜单<span class="bold-text">复制 Token</span>。',

@@ -66,6 +66,18 @@ test('create and update YAML schemas expose nullable entrypoints and string comm
   }
 });
 
+test('custom YAML accepts the supported engine families and explicit clearing', () => {
+  for (const schema of [createSchema, updateSchema]) {
+    assert.deepEqual(schema.properties.backend_family.enum, [
+      'vLLM',
+      'SGLang',
+      null
+    ]);
+    assert.equal(schema.required.includes('backend_family'), false);
+  }
+  assert.equal('backend_family' in updateBuiltinSchema.properties, false);
+});
+
 test('create and update-custom schemas do not require default_version', () => {
   assert.equal(createSchema.required.includes('default_version'), false);
   assert.equal(updateSchema.required.includes('default_version'), false);

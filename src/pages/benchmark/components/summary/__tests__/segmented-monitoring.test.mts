@@ -70,6 +70,14 @@ mock.module('@umijs/max', {
     })
   }
 });
+mock.module('@gpustack/core-ui', {
+  namedExports: {
+    BaseSelect: (props: any) => {
+      measurementSwitcher = props;
+      return null;
+    }
+  }
+});
 mock.module('antd', {
   namedExports: {
     Flex: element,

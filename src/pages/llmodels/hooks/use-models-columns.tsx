@@ -27,6 +27,7 @@ import { useMemo, type CSSProperties } from 'react';
 import ModelTag from '../../_components/model-tag';
 import { MarkerReasons, markerTexts } from '../components/pd/pd-markers';
 import PDReplicasCell from '../components/pd/pd-replicas-cell';
+import { canSaveRecipeRoles } from '../components/recipe-management/pd-options';
 import {
   isModelServable,
   isPDModel,
@@ -191,6 +192,9 @@ interface ModelsColumnsHookProps {
     number,
     { provider: string; state: string | number }
   >[];
+  // Widen the replicas column only when the current page has PD deployments
+  // whose inline multi-role editor needs room for role inputs + save controls.
+  hasPDModels?: boolean;
   // Per-role scaling from the replica cell. Separate from the column's
   // `editable` hook, which is a single number and cannot express a shape.
   onUpdateRoles: (record: ListItem, roles: RoleSpec[]) => Promise<void>;
@@ -203,6 +207,7 @@ const useModelsColumns = ({
   clusterList,
   sortOrder,
   targetList,
+  hasPDModels = false,
   onUpdateRoles,
   canSaveRecipe
 }: ModelsColumnsHookProps & { targetList: any[] }): TableColumnProps[] => {
@@ -253,11 +258,7 @@ const useModelsColumns = ({
           record.backend !== backendOptionsMap.custom &&
           record.disaggregation?.mode !== 'custom' &&
           record.source !== modelSourceMap.ollama_library_value &&
-          !record.roles?.some(
-            (role: RoleSpec) =>
-              role.name === 'encoder' ||
-              (role.name !== 'router' && role.backend != null)
-          )
+          canSaveRecipeRoles(record.backend, record.roles)
         );
       }
 
@@ -383,9 +384,12 @@ const useModelsColumns = ({
         key: 'replicas',
         align: 'left',
         sorter: tableSorter(4),
-        span: spans.replicas,
-        // Keep the PD replica editor's inputs and save controls on one line.
-        minWidth: 280,
+        span: hasPDModels ? spans.replicas : 2,
+        // Keep the PD replica editor's inputs and save controls on one line
+        // when PD models are present; plain deployments only need room for
+        // `0 / 1` and the 80px inline number editor, freeing width for Name
+        // and Source.
+        minWidth: hasPDModels ? 280 : 140,
         editable: {
           valueType: 'number',
           title: intl.formatMessage({ id: 'models.table.replicas.edit' })
@@ -544,6 +548,7 @@ const useModelsColumns = ({
     clusterList,
     intl,
     handleSelect,
+    hasPDModels,
     onUpdateRoles,
     setModelActionList,
     pluginCols,

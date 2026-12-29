@@ -1,17 +1,29 @@
 import { argumentGroups } from '../../config/backend-arguments';
 import {
+  CONDUCTOR_ROLE,
   CUSTOM_RECIPE_SOURCE,
   CustomRecipeDocument,
+  encoderParameters,
   RecipeDetail,
   RecipeHardware,
   RecipeRole,
   RecipeVariant,
   ROUTER_ROLE
 } from '../../config/recipes';
+import type { DisaggregationSpec, RoleSpec } from '../../config/types';
 
 export type VersionRule = 'any' | 'atLeast' | 'exactly' | 'range';
 
-export interface RoleFormValues {
+type PortableRole = Pick<
+  RoleSpec,
+  | 'backend'
+  | 'backend_version'
+  | 'resources'
+  | 'default_suppressions'
+  | 'extended_kv_cache'
+>;
+
+export interface RoleFormValues extends PortableRole {
   replicas?: number;
   gpu_count: number;
   worker_count: number;
@@ -48,13 +60,16 @@ export interface VariantFormValues {
   default_features: string[];
   pd_enabled: boolean;
   pd_mode?: string;
+  pd_options?: Omit<DisaggregationSpec, 'mode'>;
+  encoder?: RoleFormValues;
+  'kv-conductor'?: RouterFormValues;
   prefill: RoleFormValues;
   decode: RoleFormValues;
   // What it adds to the router GPUStack runs for the PD mode.
   router: RouterFormValues;
 }
 
-export interface RouterFormValues {
+export interface RouterFormValues extends PortableRole {
   replicas?: number;
   backend_parameters: string[];
   env: Record<string, string>;
@@ -106,7 +121,45 @@ const slug = (value: string) =>
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 
+const positiveSettings = (settings: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(settings).filter(
+      ([, value]) =>
+        typeof value === 'number' && Number.isFinite(value) && value > 0
+    )
+  );
+
+const roleOptions = (value?: PortableRole): PortableRole => {
+  const resources = positiveSettings({
+    cpu: value?.resources?.cpu,
+    memory: value?.resources?.memory
+  });
+  const cache = value?.extended_kv_cache;
+  const suppressed = value?.default_suppressions;
+  return {
+    ...(value?.backend && { backend: value.backend }),
+    ...(value?.backend_version && { backend_version: value.backend_version }),
+    ...(Object.keys(resources).length > 0 && { resources }),
+    ...(cache?.enabled &&
+      cache.mode !== 'shared' && {
+        extended_kv_cache: {
+          enabled: true,
+          mode: 'local',
+          ...positiveSettings({
+            ram_ratio: cache.ram_ratio,
+            ram_size: cache.ram_size,
+            chunk_size: cache.chunk_size
+          })
+        }
+      }),
+    ...((suppressed?.env?.length || suppressed?.backend_parameters?.length) && {
+      default_suppressions: suppressed
+    })
+  };
+};
+
 const routerForm = (role?: RecipeRole): RouterFormValues => ({
+  ...roleOptions(role),
   replicas: role?.replicas || 1,
   backend_parameters: [...(role?.backend_parameters || [])],
   env: { ...role?.env }
@@ -115,13 +168,28 @@ const routerForm = (role?: RecipeRole): RouterFormValues => ({
 const roleForm = (role?: RecipeRole): RoleFormValues =>
   role
     ? {
-        replicas: role.replicas || 1,
+        ...routerForm(role),
         gpu_count: role.gpu_count || 1,
-        worker_count: role.worker_count || 1,
-        backend_parameters: [...role.backend_parameters],
-        env: { ...role.env }
+        worker_count: role.worker_count || 1
       }
     : emptyRole();
+
+// Copy only portable intent. A resolved plan and its confirmation belong to the target cluster.
+const pdOptions = (pd?: Partial<DisaggregationSpec> | null) => ({
+  ...(pd?.topology === 'epd' && { topology: pd.topology }),
+  ...(pd?.features?.length && { features: [...pd.features] }),
+  ...(pd?.vendor && { vendor: pd.vendor }),
+  ...(pd?.readiness === 'all' && { readiness: pd.readiness }),
+  ...(pd?.kv_load_failure_policy === 'recompute' && {
+    kv_load_failure_policy: pd.kv_load_failure_policy
+  })
+});
+
+export const usesConductor = (values: Partial<VariantFormValues>) =>
+  values.pd_mode === 'vllm-ascend-mooncake' &&
+  values.pd_options?.topology !== 'epd' &&
+  values.router?.backend === 'MindIE-Motor' &&
+  values.pd_options?.features?.includes('kv_event_routing');
 
 /** A configuration as the drawer edits it. */
 export const variantToForm = (variant: RecipeVariant): VariantFormValues => {
@@ -145,6 +213,9 @@ export const variantToForm = (variant: RecipeVariant): VariantFormValues => {
     default_features: [...variant.default_features],
     pd_enabled: !!variant.disaggregation,
     pd_mode: variant.disaggregation?.mode,
+    pd_options: pdOptions(variant.disaggregation),
+    encoder: roleForm(roles.find((r) => r.name === 'encoder')),
+    [CONDUCTOR_ROLE]: routerForm(roles.find((r) => r.name === CONDUCTOR_ROLE)),
     prefill: roleForm(roles.find((r) => r.name === 'prefill')),
     decode: roleForm(roles.find((r) => r.name === 'decode')),
     router: routerForm(roles.find((r) => r.name === ROUTER_ROLE))
@@ -156,6 +227,7 @@ const role = (
   values: Partial<RoleFormValues> = {}
 ): RecipeRole => ({
   name,
+  ...roleOptions(values),
   ...(values.replicas && values.replicas > 1
     ? { replicas: values.replicas }
     : {}),
@@ -167,39 +239,39 @@ const role = (
   env: values.env || {}
 });
 
-// The router role, when the configuration adds anything to it.
-const routerOf = (values?: RouterFormValues): RecipeRole[] => {
+// An omitted service uses the deployment catalog defaults.
+const serviceRole = (name: string, values?: RouterFormValues): RecipeRole[] => {
   const params = (values?.backend_parameters || []).filter(Boolean);
   const env = values?.env || {};
-  const replicas = values?.replicas || 1;
-  return params.length || Object.keys(env).length || replicas > 1
-    ? [
-        {
-          name: ROUTER_ROLE,
-          ...(replicas > 1 ? { replicas } : {}),
-          backend_parameters: params,
-          env
-        }
-      ]
+  const options = roleOptions(values);
+  return params.length || Object.keys(env).length || Object.keys(options).length
+    ? [{ name, ...options, backend_parameters: params, env }]
     : [];
 };
 
-/**
- * The hardware a configuration is written for. A disaggregated one's covers
- * both roles, each on workers of its own.
- */
+const engineRoles = (values: VariantFormValues) => [
+  ...(values.pd_options?.topology === 'epd'
+    ? [role('encoder', values.encoder)]
+    : []),
+  role('prefill', values.prefill),
+  role('decode', values.decode)
+];
+
 const hardware = (values: VariantFormValues): RecipeHardware | null => {
   const label = gpuModel(values.gpu_label || '');
   if (values.hardware_mode !== 'card' || !values.vendor || !label) {
     return null;
   }
-  const [gpus, workers] = values.pd_enabled
-    ? [
-        Math.max(values.prefill?.gpu_count || 1, values.decode?.gpu_count || 1),
-        (values.prefill?.worker_count || 1) * (values.prefill?.replicas || 1) +
-          (values.decode?.worker_count || 1) * (values.decode?.replicas || 1)
-      ]
-    : [values.gpu_count || 1, values.worker_count || 1];
+  const members = values.pd_enabled ? engineRoles(values) : [];
+  const gpus = members.length
+    ? Math.max(...members.map((r) => r.gpu_count || 1))
+    : values.gpu_count || 1;
+  const workers = members.length
+    ? members.reduce(
+        (total, r) => total + (r.worker_count || 1) * (r.replicas || 1),
+        0
+      )
+    : values.worker_count || 1;
   return {
     id: slug(label),
     label,
@@ -294,10 +366,13 @@ export const formToVariant = (
         values.pd_enabled && values.pd_mode
           ? {
               mode: values.pd_mode,
+              ...pdOptions(values.pd_options),
               roles: [
-                role('prefill', values.prefill),
-                role('decode', values.decode),
-                ...routerOf(values.router)
+                ...engineRoles(values),
+                ...serviceRole(ROUTER_ROLE, values.router),
+                ...(usesConductor(values)
+                  ? serviceRole(CONDUCTOR_ROLE, values[CONDUCTOR_ROLE])
+                  : [])
               ]
             }
           : null
@@ -366,6 +441,67 @@ export const copyName = (name: string, taken: string[]) => {
 /** The name a checkpoint is shown by: its repository's or directory's. */
 export const checkpointTitle = (repoId: string) =>
   repoId.replace(/\/+$/, '').split('/').pop() || repoId;
+
+// Suggestions use device model names, without card counts or memory sizes.
+// The form accepts other device names with the same matching rules.
+const GPU_MODELS: Record<string, string[]> = {
+  nvidia: [
+    'H100',
+    'H200',
+    'B200',
+    'B300',
+    'GB200',
+    'GB300',
+    'A100',
+    'A800',
+    'H800',
+    'H20',
+    'H20-3e',
+    'L40S',
+    'L40',
+    'L20',
+    'L4',
+    'A10',
+    'T4',
+    'RTX PRO 6000',
+    'RTX PRO 5000',
+    'RTX 5090',
+    'RTX 4090',
+    'RTX 3090',
+    'GB10'
+  ],
+  amd: ['MI300X', 'MI325X', 'MI350X', 'MI355X', 'MI250X'],
+  ascend: [
+    '910B',
+    '910B1',
+    '910B2',
+    '910B3',
+    '910B4',
+    '910C',
+    '950PR',
+    '950DT'
+  ],
+  hygon: ['K100_AI', 'K100 AI', 'Z100', 'BW1000'],
+  mthreads: ['MTT S4000', 'MTT S5000'],
+  iluvatar: ['BI-V150'],
+  cambricon: ['MLU590', 'MLU580', 'MLU370'],
+  metax: ['C500', 'C550'],
+  thead: ['810E', 'M890']
+};
+
+const gpuSearchKey = (value: string) =>
+  value.toLowerCase().replace(/[\s_-]/g, '');
+
+export const gpuModelOptions = (vendor?: string, input = '') => {
+  const search = gpuSearchKey(input);
+  return Object.entries(GPU_MODELS)
+    .filter(([key]) => !vendor || vendor === key)
+    .flatMap(([key, names]) =>
+      names
+        .filter((name) => gpuSearchKey(name).includes(search))
+        .map((value) => ({ value, vendor: key }))
+    );
+};
 
 // Words a device name starts with that the server drops before matching it
 // against a card's patterns.
@@ -478,35 +614,40 @@ export interface DeploymentShape {
   backend_parameters?: string[] | null;
   env?: Record<string, string> | null;
   speculative_config?: SpeculativeShape | null;
-  disaggregation?: { mode: string } | null;
+  disaggregation?: DisaggregationSpec | null;
   roles?:
-    | {
+    | (PortableRole & {
         name: string;
         replicas?: number;
         env_mode?: 'merge' | 'replace' | null;
         backend_parameters?: string[] | null;
         env?: Record<string, string> | null;
         speculative_config?: SpeculativeShape | null;
-        // A router the deployment brings, which a recipe does not carry.
-        backend?: string | null;
+
         image_name?: string | null;
         run_command?: string | null;
-      }[]
+        volume_mounts?: unknown[] | null;
+        gpu_selector?: unknown;
+        gpu_type_selector?: unknown;
+        worker_selector?: unknown;
+      })[]
     | null;
 }
 
-/**
- * Whether a deployment brings a router of its own, by its backend, image or
- * command: a recipe keeps only what it adds to the one the PD mode runs.
- */
-export const bringsOwnRouter = (model: DeploymentShape) => {
-  const router = model.roles?.find((r) => r.name === 'router');
-  return !!(
-    router?.backend?.trim() ||
-    router?.image_name?.trim() ||
-    router?.run_command?.trim()
-  );
-};
+export const hasOmittedRoleSettings = (model: DeploymentShape) =>
+  model.roles?.some((role) =>
+    Boolean(
+      role.backend === 'Custom' ||
+      (role.extended_kv_cache?.enabled &&
+        role.extended_kv_cache.mode === 'shared') ||
+      role.image_name?.trim() ||
+      role.run_command?.trim() ||
+      role.volume_mounts?.length ||
+      [role.gpu_selector, role.gpu_type_selector, role.worker_selector].some(
+        (selector) => Object.keys(selector || {}).length > 0
+      )
+    )
+  ) ?? false;
 
 const sensitive =
   /(?:^|[_-])(?:token|api[_-]?key|secret|password|passwd|private[_-]?key|credentials?|authorization|access[_-]?key)(?:$|[_-])/i;
@@ -521,6 +662,10 @@ export const withoutDeploymentEnv = (
 ): VariantFormValues => ({
   ...draft,
   env: {},
+  ...(draft.encoder && { encoder: { ...draft.encoder, env: {} } }),
+  ...(draft[CONDUCTOR_ROLE] && {
+    [CONDUCTOR_ROLE]: { ...draft[CONDUCTOR_ROLE], env: {} }
+  }),
   prefill: { ...draft.prefill, env: {} },
   decode: { ...draft.decode, env: {} },
   router: { ...draft.router, env: {} }
@@ -558,7 +703,7 @@ const sharedArguments = (left: string[], right: string[]) => {
 /**
  * A running deployment as a configuration to save: its backend, version and
  * parameters, written for the card and count it was placed on. A
- * disaggregated one keeps what both roles run on the configuration and each
+ * disaggregated one keeps what all engine roles run on the configuration and each
  * role's own on the role, as an imported one does.
  */
 export const deploymentToForm = (
@@ -576,8 +721,10 @@ export const deploymentToForm = (
   const prefill = roles.prefill;
   const decode = roles.decode;
   const pd = !!(model.disaggregation?.mode && prefill && decode);
+  const epd = pd && model.disaggregation?.topology === 'epd';
   const roleParams = (role: typeof prefill) =>
     role?.backend_parameters ?? model.backend_parameters ?? [];
+  const encoderParams = epd ? encoderParameters(roleParams(roles.encoder)) : [];
   const prefillParams = roleParams(prefill);
   const decodeParams = roleParams(decode);
   const spec = (role: typeof prefill) =>
@@ -590,7 +737,8 @@ export const deploymentToForm = (
   const commonSpec = sharedArguments(prefillSpec, decodeSpec);
   // Explicit speculative flags override the generated configuration, so
   // keep them after any role-specific speculative defaults.
-  const params = sharedArguments(prefillParams, decodeParams);
+  const pdParams = sharedArguments(prefillParams, decodeParams);
+  const params = epd ? sharedArguments(pdParams, encoderParams) : pdParams;
   const shared =
     (commonSpec.length !== prefillSpec.length ||
       commonSpec.length !== decodeSpec.length) &&
@@ -603,16 +751,57 @@ export const deploymentToForm = (
   };
   const prefillEnv = publicEnv(effectiveEnv(prefill));
   const decodeEnv = publicEnv(effectiveEnv(decode));
+  const encoderEnv = epd ? publicEnv(effectiveEnv(roles.encoder)) : {};
   const sharedEnv = pd
     ? Object.fromEntries(
-        Object.entries(prefillEnv).filter(([k, v]) => decodeEnv[k] === v)
+        Object.entries(prefillEnv).filter(
+          ([k, v]) => decodeEnv[k] === v && (!epd || encoderEnv[k] === v)
+        )
       )
     : publicEnv(model.env);
   const own = (env: Record<string, string>) =>
     Object.fromEntries(
       Object.entries(env).filter(([k, v]) => sharedEnv[k] !== v)
     );
-  const placement = placements.prefill || placements.decode || placements[''];
+  const placement =
+    placements.prefill ||
+    placements.decode ||
+    placements.encoder ||
+    placements[''];
+  const member = (
+    name: string,
+    defaults: string[],
+    args: string[],
+    env: Record<string, string>
+  ) => ({
+    ...roleOptions(roles[name]),
+    ...placedRole(
+      placements[name],
+      [...defaults, ...args.slice(shared.length)],
+      own(env),
+      roles[name]?.replicas
+    )
+  });
+  const service = (name: string): RouterFormValues => {
+    const current = pd ? roles[name] : undefined;
+    // Custom service flags and environment belong to its image and command.
+    if (current?.backend === 'Custom') return routerForm();
+    const options = roleOptions(current);
+    if (current?.backend === 'SGLang Router') {
+      // A family selection lets the deployment resolver pick the concrete router.
+      delete options.backend;
+    }
+    if (name === CONDUCTOR_ROLE) {
+      delete options.backend;
+      delete options.backend_version;
+    }
+    return {
+      ...options,
+      backend_parameters: [...(current?.backend_parameters || [])],
+      replicas: 1,
+      env: publicEnv(current?.env)
+    };
+  };
   return {
     scope: 'model',
     repo_id: repo,
@@ -637,30 +826,23 @@ export const deploymentToForm = (
     default_features: [],
     pd_enabled: pd,
     pd_mode: pd ? model.disaggregation?.mode : undefined,
-    prefill: placedRole(
-      placements.prefill,
-      [
-        ...prefillSpec.slice(commonSpec.length),
-        ...prefillParams.slice(shared.length)
-      ],
-      own(prefillEnv),
-      prefill?.replicas
+    pd_options: pdOptions(model.disaggregation),
+    encoder: epd
+      ? member('encoder', [], encoderParams, encoderEnv)
+      : emptyRole(),
+    prefill: member(
+      'prefill',
+      prefillSpec.slice(commonSpec.length),
+      prefillParams,
+      prefillEnv
     ),
-    decode: placedRole(
-      placements.decode,
-      [
-        ...decodeSpec.slice(commonSpec.length),
-        ...decodeParams.slice(shared.length)
-      ],
-      own(decodeEnv),
-      decode?.replicas
+    decode: member(
+      'decode',
+      decodeSpec.slice(commonSpec.length),
+      decodeParams,
+      decodeEnv
     ),
-    router: {
-      backend_parameters: [
-        ...(pd ? roles.router?.backend_parameters || [] : [])
-      ],
-      replicas: roles.router?.replicas || 1,
-      env: publicEnv(pd ? roles.router?.env : {})
-    }
+    router: service(ROUTER_ROLE),
+    [CONDUCTOR_ROLE]: service(CONDUCTOR_ROLE)
   };
 };

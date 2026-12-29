@@ -1,0 +1,34 @@
+# Caller workflow for adopting GPUStack UI repositories.
+# Copy to .github/workflows/code-review.yml in each adopting UI repository.
+# Uses the shared org-level reusable workflow in gpustack/.github along with
+# the repository's synced .opencodereview/rule.json.
+
+name: Code Review
+
+permissions:
+  contents: read
+  pull-requests: write
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
+
+jobs:
+  review:
+    uses: gpustack/.github/.github/workflows/code-review.yml@main
+    with:
+      llm-url: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_URL }}"
+      llm-model: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_MODEL }}"
+      llm-thinking: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_THINKING }}"
+      llm-reasoning-effort: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_REASONING_EFFORT }}"
+      llm-temperature: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_TEMPERATURE }}"
+      llm-top-p: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_TOP_P }}"
+      llm-thinking-clear: "${{ vars.CI_GPUSTACK_CODEREVIEW_LLM_THINKING_CLEAR }}"
+      # Optional: keep P3 (low) findings in PR summary only (org default is "low").
+      route-severity-below: "low"
+    secrets:
+      llm-auth-token: ${{ secrets.CI_GPUSTACK_CODEREVIEW_LLM_AUTH_TOKEN }}
+      app-id: ${{ secrets.CI_GPUSTACK_CODEREVIEW_APP_ID }}
+      app-private-key: ${{ secrets.CI_GPUSTACK_CODEREVIEW_APP_PRIVATE_KEY }}

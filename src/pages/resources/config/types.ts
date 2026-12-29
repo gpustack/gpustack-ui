@@ -45,6 +45,8 @@ export interface GPUDeviceItem {
     is_unified_memory?: boolean | null;
     used?: number | null;
     allocated?: number | null;
+    // What the scheduler may still allocate; null when the capacity is unknown.
+    allocatable?: number | null;
   } | null;
   temperature?: number | null;
   labels?: Record<string, string>;
@@ -57,6 +59,25 @@ export interface GPUDeviceItem {
   // Denormalized from the parent worker → cluster on the wire so
   // per-row tenant filtering works without joining.
   owner_principal_id?: number | null;
+}
+
+export interface GPUAllocationItem {
+  model_id: number;
+  model_name: string;
+  model_instance_id: number;
+  model_instance_name: string;
+  state: string;
+  vram: number;
+}
+
+export interface GPUAllocations {
+  total: number | null;
+  system_reserved: number;
+  allocated: number;
+  allocatable: number | null;
+  items: GPUAllocationItem[];
+  // Held by model instances the caller may not view.
+  hidden_vram: number;
 }
 
 export interface Filesystem {
@@ -124,6 +145,7 @@ export interface ListItem {
       total?: number | null;
       used?: number | null;
       allocated?: number | null;
+      allocatable?: number | null;
       is_unified_memory?: boolean | null;
     } | null;
     gpu_devices?: GPUDeviceItem[] | null;

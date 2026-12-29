@@ -83,5 +83,10 @@ export default {
   'noresult.kvCache.title': 'No cache services yet',
   'noresult.kvCache.subTitle':
     'Create a cache service to reuse KV cache across model instances.',
-  'noresult.kvCache.nofound': 'No matching cache services found.'
+  'noresult.kvCache.nofound': 'No matching cache services found.',
+  'noresult.gateway.priorityClasses.nofound':
+    'No matching priority classes found.',
+  'noresult.gateway.priorityClasses.title': 'No Priority Classes',
+  'noresult.gateway.priorityClasses.subTitle':
+    'Classes are what a request priority is granted as. The four built-in ones are created by the server.'
 };

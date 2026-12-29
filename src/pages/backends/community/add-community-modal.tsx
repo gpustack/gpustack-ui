@@ -14,6 +14,7 @@ const Container = styled.div`
   display: grid;
   grid-template-columns: 1fr 1fr;
   height: 100%;
+  min-height: 0;
 `;
 
 const AddCommunityModal: React.FC<{
@@ -70,11 +71,12 @@ const AddCommunityModal: React.FC<{
       <Container>
         <div
           style={{
-            display: 'flex'
+            display: 'flex',
+            height: '100%',
+            minHeight: 0
           }}
         >
           <ColumnWrapper
-            maxHeight={'calc(100vh - 90px)'}
             styles={{
               container: {
                 paddingTop: 0
@@ -95,7 +97,6 @@ const AddCommunityModal: React.FC<{
           ></Separator>
         </div>
         <ColumnWrapper
-          maxHeight={'calc(100vh - 90px)'}
           styles={{
             container: {
               paddingTop: 0

@@ -1,7 +1,8 @@
 import { MetricChart } from '@/pages/_components/monitoring';
 import type { ModelMetric } from '@/pages/llmodels/detail/config/types';
+import { compactMetricEmpty } from '@/pages/llmodels/detail/utils/metric-state';
 import { gpuDeviceLabel } from '@/pages/llmodels/detail/utils/resources';
-import { Col, Row } from 'antd';
+import { Col, Row, Spin } from 'antd';
 import { useResource } from '../config/context';
 import { useResourceIntl } from '../hooks/use-resource-intl';
 import {
@@ -81,35 +82,44 @@ export const useHardwareCharts = () => {
     storage: [item('filesystem_usage', t('filesystem'), t('filesystemHelp'))]
   };
 };
-export default function MetricGrid({ charts }: { charts: HardwareChart[] }) {
-  const { detail, metrics, scope } = useResource();
+export default function MetricGrid({
+  charts,
+  compactEmpty = false
+}: {
+  charts: HardwareChart[];
+  compactEmpty?: boolean;
+}) {
+  const { detail, metrics, metricsTransitioning, scope } = useResource();
   const domain = (detail.data?.devices || []).map((d) => `device:${d.id}`);
   return (
-    <Row gutter={[16, 16]}>
-      {charts.map((chart) => (
-        <Col
-          xs={24}
-          lg={charts.length === 1 ? 24 : 12}
-          key={chart.key}
-          className={styles.cardCol}
-        >
-          <MetricChart
-            metricKey={chart.key}
-            title={chart.title}
-            metric={chart.metric}
-            measures={chart.measures}
-            neutralMeasures={chart.neutralMeasures}
-            suppressStaleNotice={samplingIsStale(metrics.data?.metrics)}
-            note={chart.note}
-            colorDomain={domain}
-            timeRange={
-              scope.start != null && metrics.data
-                ? { start: metrics.data.start, end: metrics.data.end }
-                : undefined
-            }
-          />
-        </Col>
-      ))}
-    </Row>
+    <Spin spinning={Boolean(metricsTransitioning)} size="middle">
+      <Row gutter={[16, 16]}>
+        {charts.map((chart) => (
+          <Col
+            xs={24}
+            lg={charts.length === 1 ? 24 : 12}
+            key={chart.key}
+            className={styles.cardCol}
+          >
+            <MetricChart
+              metricKey={chart.key}
+              title={chart.title}
+              metric={chart.metric}
+              measures={chart.measures}
+              neutralMeasures={chart.neutralMeasures}
+              suppressStaleNotice={samplingIsStale(metrics.data?.metrics)}
+              compactEmpty={compactEmpty && compactMetricEmpty(chart.metric)}
+              note={chart.note}
+              colorDomain={domain}
+              timeRange={
+                scope.start != null && metrics.data
+                  ? { start: metrics.data.start, end: metrics.data.end }
+                  : undefined
+              }
+            />
+          </Col>
+        ))}
+      </Row>
+    </Spin>
   );
 }

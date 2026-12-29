@@ -111,3 +111,32 @@ test('switching PD recipes starts a new group with the selected mode', async () 
   assert.deepEqual(form.switched, [false, true]);
   assert.deepEqual(form.values.disaggregation, next.disaggregation);
 });
+
+test('applying E/P/D installs the full intent and switching to P/D removes the encoder', async () => {
+  const form = fakeForm();
+  const intent = {
+    mode: 'vllm-nixl',
+    topology: 'epd',
+    features: ['kv_event_routing'],
+    readiness: 'all'
+  };
+  await enterRecipeGroup(form, {
+    disaggregation: intent,
+    roles: [
+      ...group.roles,
+      { name: 'encoder', replicas: 2, backend_parameters: ['--tp=2'] }
+    ]
+  });
+  assert.deepEqual(form.values.disaggregation, intent);
+  assert.equal(
+    form.values.roles.find((r: any) => r.name === 'encoder').replicas,
+    2
+  );
+  await leaveRecipeGroup(form);
+  await enterRecipeGroup(form, group);
+  assert.deepEqual(form.values.disaggregation, group.disaggregation);
+  assert.deepEqual(
+    form.values.roles.map((r: any) => r.name),
+    ['prefill', 'decode', 'router']
+  );
+});

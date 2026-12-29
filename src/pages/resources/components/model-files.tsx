@@ -14,7 +14,10 @@ import {
 import { SourceType } from '@/pages/llmodels/config/types';
 import { backendOptionsMap } from '@/pages/llmodels/constants/backend-parameters';
 import useCheckBackend from '@/pages/llmodels/hooks/use-check-backend';
-import { useGenerateWorkerOptions } from '@/pages/llmodels/hooks/use-form-initial-values';
+import {
+  useGenerateWorkerOptions,
+  type WorkerOption
+} from '@/pages/llmodels/hooks/use-form-initial-values';
 import useRecognizeAudio from '@/pages/llmodels/hooks/use-recognize-audio';
 import {
   DeleteModal,
@@ -22,16 +25,16 @@ import {
   IconFont,
   NoResult,
   Table as SealTable,
-  type TableOrder,
   useAppUtils,
-  useBodyScroll
+  useBodyScroll,
+  type TableOrder
 } from '@gpustack/core-ui';
 import { useIntl, useNavigate } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
 import { message } from 'antd';
 import { useAtom } from 'jotai';
 import _ from 'lodash';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MODEL_FILES_API,
   deleteModelFile,
@@ -42,17 +45,48 @@ import {
 import { WorkerStatusMap } from '../config';
 import { ModelFile as ListItem } from '../config/types';
 import useFilesColumns from '../hooks/use-files-columns';
+import {
+  buildBatchDeleteCheckConfig,
+  buildSingleDeleteCheckConfig,
+  resolveDeleteCleanup
+} from './model-files-delete';
 
 const filterPattern = /^(.*?)(?:-\d+-of-\d+)?(\.gguf)?$/;
+
+const DEPLOY_ERROR_MESSAGE_MAP = {
+  worker_not_found: 'resources.modelfiles.deploy.workerNotFound',
+  cluster_not_found: 'resources.modelfiles.deploy.clusterNotFound',
+  fetch_failed: 'resources.modelfiles.deploy.workerLoadFailed'
+} as const;
 
 const ModelFiles = () => {
   const { identifyModelTask } = useRecognizeAudio();
   const { checkCurrentbackend } = useCheckBackend();
-  const { getWorkerOptionList, workerOptions, clusterList, workersList } =
-    useGenerateWorkerOptions();
+  const {
+    getWorkerOptionList,
+    resolveWorkerForDeploy,
+    workerOptions,
+    clusterList,
+    workersList
+  } = useGenerateWorkerOptions();
   const { saveScrollHeight, restoreScrollHeight } = useBodyScroll();
   const [modelsExpandKeys, setModelsExpandKeys] = useAtom(modelsExpandKeysAtom);
   const navigate = useNavigate();
+  const modelFilesByIdRef = useRef<Map<string | number, ListItem>>(new Map());
+  const deployRequestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+  const isLoadingWorkersRef = useRef(false);
+  const hasLoadedWorkersRef = useRef(false);
+  const attemptedMissingWorkerIdsRef = useRef<Set<number>>(new Set());
+  const [workersFetchCount, setWorkersFetchCount] = useState(0);
+  const deleteModelFileSafely = useMemoizedFn(
+    async (id: string | number, params: { checked: boolean }) => {
+      const record = modelFilesByIdRef.current.get(id);
+      return deleteModelFile(id, {
+        checked: resolveDeleteCleanup(record, Boolean(params?.checked))
+      });
+    }
+  );
   const {
     dataSource,
     rowSelection,
@@ -69,23 +103,36 @@ const ModelFiles = () => {
     handleQueryChange
   } = useTableFetch<ListItem>({
     key: PaginationKey.ModelFiles,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
     fetchAPI: queryModelFilesList,
-    deleteAPI: deleteModelFile,
+    deleteAPI: deleteModelFileSafely,
     API: MODEL_FILES_API,
     watch: true,
+    updateManually: true,
     contentForDelete: 'resources.modelfiles.modelfile'
   });
+
+  useEffect(() => {
+    const next = new Map(modelFilesByIdRef.current);
+    for (const item of dataSource.dataList) {
+      next.set(item.id, item);
+    }
+    for (const item of (rowSelection.selectedRows || []) as ListItem[]) {
+      if (item?.id !== undefined) {
+        next.set(item.id, item);
+      }
+    }
+    modelFilesByIdRef.current = next;
+  }, [dataSource.dataList, rowSelection.selectedRows]);
   const intl = useIntl();
   const { showSuccess } = useAppUtils();
-  const [downloadModalStatus, setDownlaodMoalStatus] = useState<{
+  const [downloadModalStatus, setDownloadModalStatus] = useState<{
     show: boolean;
     width: number | string;
     source: string;
-    hasLinuxWorker: boolean;
   }>({
     show: false,
     width: 600,
-    hasLinuxWorker: false,
     source: modelSourceMap.huggingface_value
   });
   const [openDeployModal, setOpenDeployModal] = useState<{
@@ -102,9 +149,63 @@ const ModelFiles = () => {
     isGGUF: false
   });
 
+  const loadWorkerOptions = useMemoizedFn(async () => {
+    if (isLoadingWorkersRef.current) {
+      return;
+    }
+    isLoadingWorkersRef.current = true;
+    let succeeded = false;
+    try {
+      await getWorkerOptionList();
+      succeeded = true;
+    } catch {
+      // Ignore error; handled by global request handler or retried on next update.
+    } finally {
+      isLoadingWorkersRef.current = false;
+      hasLoadedWorkersRef.current = true;
+      if (succeeded && mountedRef.current) {
+        setWorkersFetchCount((count) => count + 1);
+      }
+    }
+  });
+
   useEffect(() => {
-    getWorkerOptionList();
+    mountedRef.current = true;
+    loadWorkerOptions();
+    return () => {
+      mountedRef.current = false;
+      deployRequestIdRef.current += 1;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!hasLoadedWorkersRef.current || isLoadingWorkersRef.current) {
+      return;
+    }
+    const knownWorkerIds = new Set(workersList.map((worker) => worker.value));
+    for (const id of knownWorkerIds) {
+      attemptedMissingWorkerIdsRef.current.delete(id);
+    }
+    const missingWorkerIds = Array.from(
+      new Set(
+        dataSource.dataList
+          .map((item) => item.worker_id)
+          .filter(
+            (workerId): workerId is number =>
+              typeof workerId === 'number' &&
+              !knownWorkerIds.has(workerId) &&
+              !attemptedMissingWorkerIdsRef.current.has(workerId)
+          )
+      )
+    );
+    if (!missingWorkerIds.length) {
+      return;
+    }
+    for (const workerId of missingWorkerIds) {
+      attemptedMissingWorkerIdsRef.current.add(workerId);
+    }
+    loadWorkerOptions();
+  }, [dataSource.dataList, workersList, workersFetchCount]);
 
   const extractFileName = (name: string) => {
     return name.replace(filterPattern, '$1');
@@ -115,6 +216,11 @@ const ModelFiles = () => {
       page: 1,
       worker_id: value
     });
+  };
+
+  const handleRefresh = () => {
+    attemptedMissingWorkerIdsRef.current.clear();
+    handleSearch();
   };
 
   const checkIsGGUF = (record: ListItem) => {
@@ -145,7 +251,11 @@ const ModelFiles = () => {
     };
   };
 
-  const generateInitialValues = (record: ListItem, gpuOptions: any[]) => {
+  const generateInitialValues = (
+    record: ListItem,
+    gpuOptions: any[],
+    worker?: WorkerOption
+  ) => {
     const isGGUF = checkIsGGUF(record);
     const audioModelTag = identifyModelTask(
       record.source,
@@ -163,13 +273,12 @@ const ModelFiles = () => {
     );
 
     // select the worker current model file is downloaded to.
-    const targetWorker = _.find(workersList, { value: record.worker_id })
-      ?.labels?.['worker-name'];
+    const resolvedWorker =
+      worker ?? _.find(workersList, { value: record.worker_id });
+    const targetWorker = resolvedWorker?.labels?.['worker-name'];
 
     return {
-      cluster_id: workersList?.find(
-        (worker) => worker.value === record.worker_id
-      )?.cluster_id,
+      cluster_id: resolvedWorker?.cluster_id,
       ...getModelInfo(record),
       worker_selector: targetWorker
         ? {
@@ -190,31 +299,44 @@ const ModelFiles = () => {
   const handleSelect = useMemoizedFn(async (val: any, record: ListItem) => {
     try {
       if (val === 'delete') {
+        modelFilesByIdRef.current.set(record.id, record);
         handleDelete(
           {
             ...record,
             name: record.resolved_paths?.[0]
           },
           {
-            checkConfig: {
-              checkText: 'resources.modelfiles.delete.tips',
-              defautlChecked: record.source !== modelSourceMap.local_path_value
-            }
+            checkConfig: buildSingleDeleteCheckConfig(record)
           }
         );
       } else if (val === 'retry') {
         await retryDownloadModelFile(record.id);
         showSuccess();
       } else if (val === 'deploy') {
+        const requestId = ++deployRequestIdRef.current;
+        const resolved = await resolveWorkerForDeploy(record.worker_id);
+        if (requestId !== deployRequestIdRef.current) {
+          return;
+        }
+        if (resolved.status !== 'ok') {
+          const messageId = DEPLOY_ERROR_MESSAGE_MAP[resolved.status];
+          message.error(intl.formatMessage({ id: messageId }));
+          return;
+        }
+
         saveScrollHeight();
 
-        const initialValues = generateInitialValues(record, []);
-        setOpenDeployModal({
-          ...openDeployModal,
+        const initialValues = generateInitialValues(
+          record,
+          [],
+          resolved.worker
+        );
+        setOpenDeployModal((prev) => ({
+          ...prev,
           initialValues: initialValues,
           isGGUF: initialValues.isGGUF,
           show: true
-        });
+        }));
       }
     } catch (error) {
       // console.log('error', error);
@@ -223,11 +345,8 @@ const ModelFiles = () => {
 
   const handleClickDropdown = (item: any) => {
     const config = modalConfig[item.key];
-    const hasLinuxWorker = workersList.some(
-      (worker) => _.toLower(worker.labels?.os) === 'linux'
-    );
     if (config) {
-      setDownlaodMoalStatus({ ...config, hasLinuxWorker });
+      setDownloadModalStatus({ ...config });
     }
   };
 
@@ -252,7 +371,7 @@ const ModelFiles = () => {
   };
 
   const handleDownloadCancel = () => {
-    setDownlaodMoalStatus({
+    setDownloadModalStatus({
       ...downloadModalStatus,
       show: false
     });
@@ -261,7 +380,7 @@ const ModelFiles = () => {
   const handleDownload = async (data: any) => {
     try {
       await downloadModelFile(data);
-      setDownlaodMoalStatus({
+      setDownloadModalStatus({
         ...downloadModalStatus,
         show: false
       });
@@ -273,19 +392,20 @@ const ModelFiles = () => {
   };
 
   const handleDeployModalCancel = () => {
-    setOpenDeployModal({
-      ...openDeployModal,
+    deployRequestIdRef.current += 1;
+    setOpenDeployModal((prev) => ({
+      ...prev,
       show: false
-    });
+    }));
     restoreScrollHeight();
   };
 
   const handleDeleteByBatch = () => {
+    const selectedRecords = rowSelection.selectedRowKeys
+      .map((key) => modelFilesByIdRef.current.get(key as string | number))
+      .filter((item): item is ListItem => Boolean(item));
     handleDeleteBatch({
-      checkConfig: {
-        checkText: 'resources.modelfiles.delete.tips',
-        defautlChecked: false
-      }
+      checkConfig: buildBatchDeleteCheckConfig(selectedRecords)
     });
   };
 
@@ -313,12 +433,12 @@ const ModelFiles = () => {
   });
 
   const readyWorkers = useMemo(() => {
-    return workerOptions.map((item) => {
-      item.children = item.children?.filter(
+    return workerOptions.map((item) => ({
+      ...item,
+      children: item.children?.filter(
         (child) => child.state === WorkerStatusMap.ready
-      );
-      return item;
-    });
+      )
+    }));
   }, [workerOptions]);
 
   return (
@@ -334,7 +454,7 @@ const ModelFiles = () => {
           handleSelectChange={handleWorkerChange}
           handleDeleteByBatch={handleDeleteByBatch}
           handleClickPrimary={handleClickDropdown}
-          handleSearch={handleSearch}
+          handleSearch={handleRefresh}
           selectOptions={workersList}
           handleInputChange={handleNameChange}
           rowSelection={rowSelection}
@@ -373,7 +493,6 @@ const ModelFiles = () => {
           open={downloadModalStatus.show}
           source={downloadModalStatus.source}
           width={downloadModalStatus.width}
-          hasLinuxWorker={downloadModalStatus.hasLinuxWorker}
           workerOptions={readyWorkers}
           workersList={workersList}
         ></DownloadModal>

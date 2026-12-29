@@ -5,6 +5,7 @@ import { useMemoizedFn } from 'ahooks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HeaderLeft } from '../_components/page-box';
 import PageBreadcrumb from '../_components/page-breadcrumb';
+import breadcrumbStyles from '../_components/page-breadcrumb/index.module.less';
 import {
   queryCacheServiceDetail,
   queryCacheServiceInstances,
@@ -149,7 +150,9 @@ const CacheServiceDetail: React.FC = () => {
   return (
     <>
       <HeaderLeft>
-        <PageBreadcrumb items={breadcrumbItems} />
+        <div className={breadcrumbStyles.breadcrumb}>
+          <PageBreadcrumb items={breadcrumbItems} />
+        </div>
       </HeaderLeft>
       <SubTitle style={{ marginTop: 0 }}>
         {intl.formatMessage({ id: 'kvCache.detail.overview' })}

@@ -10,6 +10,7 @@ import {
   type ReactNode
 } from 'react';
 import { createPortal } from 'react-dom';
+import styles from './index.module.less';
 
 const assistantDockInset = '--assistant-dock-inset';
 const minPanelWidth = 360;
@@ -153,6 +154,7 @@ function AssistantDrawer({
     event.preventDefault();
     const handle = event.currentTarget;
     handle.setPointerCapture(event.pointerId);
+    handle.dataset.dragging = 'true';
     const startWidth = element.offsetWidth;
     dragRef.current = {
       handle,
@@ -185,6 +187,7 @@ function AssistantDrawer({
     if (!drag || event.pointerId !== drag.pointerId || !element) return;
 
     dragRef.current = undefined;
+    delete drag.handle.dataset.dragging;
     releaseDockDrag(drag);
     const commit = event.type === 'pointerup';
     const finalWidth = commit ? drag.nextWidth : drag.startWidth;
@@ -210,27 +213,22 @@ function AssistantDrawer({
     >
       {insetActive && (
         <div
-          className="gpustack-assistant-dock-resize-handle"
+          className={`gpustack-assistant-dock-resize-handle ${styles.resizeHandle}`}
           aria-hidden
+          style={{ zIndex: 601 }}
           onPointerDown={startResize}
           onPointerMove={moveResize}
           onPointerUp={finishResize}
           onPointerCancel={finishResize}
           onLostPointerCapture={finishResize}
-          style={{
-            position: 'absolute',
-            insetBlock: 0,
-            left: -5,
-            width: 10,
-            cursor: 'col-resize',
-            zIndex: 601,
-            touchAction: 'none',
-            userSelect: 'none'
-          }}
         />
       )}
       <DrawerComponent
-        rootClassName="gpustack-assistant-drawer"
+        rootClassName={
+          docked
+            ? `gpustack-assistant-drawer ${styles.dockedDrawer}`
+            : 'gpustack-assistant-drawer'
+        }
         open={visibleOpen}
         closable={false}
         size={docked ? '100%' : 720}
@@ -268,6 +266,17 @@ function AssistantDrawer({
             maxWidth: '100vw',
             ...(docked && { boxShadow: 'none' })
           },
+          header: docked
+            ? {
+                flex: 'none',
+                height: 'var(--page-header-height)',
+                paddingBlock: 0,
+                paddingInline: 'var(--ant-padding-lg)'
+              }
+            : {
+                paddingBlock: 12,
+                paddingInline: 'var(--ant-padding-lg)'
+              },
           section: docked
             ? {
                 borderRadius: 'var(--border-radius-container)',
@@ -277,10 +286,17 @@ function AssistantDrawer({
             : undefined,
           body: {
             height: 'auto',
-            paddingBlock: 16,
+            paddingBlock: 0,
+            paddingInline: 0,
             minHeight: 0,
-            paddingInline: 'var(--ant-padding-lg)',
-            overflow: 'hidden'
+            overflow: 'hidden',
+            ['--assistant-body-pad-x' as string]: 'var(--ant-padding-lg)',
+            ['--assistant-body-pad-y' as string]: 'var(--ant-padding-lg)'
+          },
+          footer: {
+            borderTop: 'none',
+            paddingBlock: '0 16px',
+            paddingInline: 'var(--ant-padding-lg)'
           }
         }}
       >

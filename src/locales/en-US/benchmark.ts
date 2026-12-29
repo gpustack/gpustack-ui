@@ -510,7 +510,7 @@ export default {
   'benchmark.detail.instanceName': 'Instance Name',
   'benchmark.detail.members.title': 'Members',
   'benchmark.detail.members.role': 'Role',
-  'benchmark.detail.members.injected': 'Injected parameters',
+  'benchmark.detail.members.autoInjected': 'Auto-injected',
   'benchmark.detail.members.endpoint': 'Endpoint',
   'benchmark.detail.configure': 'Configuration',
   'benchmark.detail.config.deployment': 'Deployment',

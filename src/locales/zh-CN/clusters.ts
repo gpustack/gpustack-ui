@@ -3,7 +3,7 @@ export default {
   'clusters.table.provider': '提供商',
   'clusters.table.deployments': '部署',
   'clusters.button.add': '添加集群',
-  'clusters.button.addCredential': '添加云凭证',
+  'clusters.button.addCredential': '添加凭证',
   'clusters.button.editCredential': '编辑云凭证',
   'clusters.filterBy.cluster': '按集群过滤',
   'clusters.add.cluster': '添加 {cluster} 集群',
@@ -13,6 +13,7 @@ export default {
   'clusters.button.addNodePool': '添加节点池',
   'clusters.button.add.credential': '添加 {provider} 凭证',
   'clusters.credential.title': '云凭证',
+  'clusters.credential.filter.allProviders': '全部厂商',
   'clusters.credential.signinToCreate':
     '还没有{name}？<a href="{link}" target="_blank">登录或注册</a>后创建。',
   'clusters.credential.token': '访问令牌',
@@ -166,6 +167,10 @@ export default {
     '如果 <span class="bold-text">/usr/local/PPU_SDK</span> 目录不存在，请创建一个指向已安装平头哥（T-Head）PPU SDK 路径的符号链接：<span class="bold-text">ln -s /path/to/PPU_SDK /usr/local/PPU_SDK</span>。',
   'clusters.addworker.theadNotes-02':
     '平头哥（T-Head）PPU 使用容器设备接口（CDI）进行设备注入，因此需要确保 <span class="bold-text">/var/run/cdi</span> 目录可用以生成 CDI。',
+  'clusters.addworker.intelNotes':
+    'Intel GPU 使用 Docker 容器设备接口（CDI）进行设备注入，请确保 Docker 已启用 CDI 且 <span class="bold-text">/var/run/cdi</span> 目录可用以生成 CDI。由于 CDI 策略对整个 Worker 生效，在混合厂商宿主机（例如 Intel + NVIDIA）上，请确保其他厂商也已生成 CDI 规范（如通过 <span class="bold-text">nvidia-ctk</span>）。',
+  'clusters.addworker.denglinNotes':
+    '登临 GPU 需要 <span class="bold-text">dlrt</span> 容器运行时。添加 Worker 前请先在 Docker 中注册该运行时；DLRT 会向 Worker 容器注入 DLML 和设备节点。',
   'clusters.addworker.nvidiaNotes':
     'GPUStack 内置推理后端依赖 <span class="bold-text">CUDA 12.8</span> 及以上版本，请确保 NVIDIA 驱动版本为 <span class="bold-text">570</span> 或以上。',
   'clusters.volume.title': '卷挂载',

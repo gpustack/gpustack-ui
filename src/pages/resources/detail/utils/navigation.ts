@@ -56,6 +56,18 @@ export const timeScopeFromParams = (params: URLSearchParams): TimeScope => {
     window: /^(5m|15m|30m|1h|3h|6h|12h|24h|2d|7d)$/.test(window) ? window : '1h'
   };
 };
+export const parseResourceTab = (
+  requestedTab: string | null | undefined,
+  kind: ResourceTarget['kind']
+): ResourceTab => {
+  const allowed: ResourceTab[] =
+    kind === 'worker'
+      ? ['overview', 'monitoring', 'topology', 'instances', 'configuration']
+      : ['overview', 'monitoring', 'instances', 'configuration'];
+  return allowed.includes(requestedTab as ResourceTab)
+    ? (requestedTab as ResourceTab)
+    : 'overview';
+};
 export const targetPath = (target: ResourceTarget) =>
   `/${target.kind === 'gpu' && !target.deviceId ? 'gpu-devices' : 'workers'}/${encodeURIComponent(target.id)}`;
 export const targetParams = (target: ResourceTarget) =>
@@ -76,6 +88,7 @@ export const resourceHref = (
       );
     }
   }
-  if (tab && tab !== 'overview') params.set('tab', tab);
+  const safeTab = tab ? parseResourceTab(tab, target.kind) : undefined;
+  if (safeTab && safeTab !== 'overview') params.set('tab', safeTab);
   return `#/resources/${target.kind === 'gpu' ? 'gpus' : 'workers'}/detail?${params}`;
 };

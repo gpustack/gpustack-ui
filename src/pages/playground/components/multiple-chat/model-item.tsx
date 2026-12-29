@@ -29,7 +29,10 @@ import DataForm from '../../chat/forms';
 import { ChatParamsConfig } from '../../chat/params-config';
 import { Roles, generateMessagesByListContent } from '../../config';
 import CompareContext from '../../config/compare-context';
-import { buildRequestToolsParams } from '../../config/tools';
+import {
+  buildRequestToolsParams,
+  getActiveBuiltinToolNames
+} from '../../config/tools';
 import {
   MessageItem,
   ModelSelectionItem,
@@ -65,11 +68,15 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     handleDeleteModel,
     handleApplySystemChangeToAll,
     modelFullList,
+    refreshing,
+    refreshModels,
+    invalidatePendingSubmit,
     actions
   } = useContext(CompareContext);
   const {
     handleOnValuesChange,
     handleOnModelChange,
+    syncModelMeta,
     setParams,
     formRef,
     paramsConfig,
@@ -98,6 +105,16 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   });
   const [show, setShow] = useState(false);
   const scroller = useRef<any>(null);
+  const activeToolSubmitEpochRef = useRef<number | null>(null);
+  const submitEpochRef = useRef(0);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const {
     submitMessage,
@@ -135,8 +152,16 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   }, [messageList, systemMessage, requestParameters]);
 
   const abortFetch = () => {
+    submitEpochRef.current += 1;
+    activeToolSubmitEpochRef.current = null;
     handleStopConversation();
     setLoadingStatus(instanceId, false);
+  };
+
+  const handleClearMessages = () => {
+    submitEpochRef.current += 1;
+    activeToolSubmitEpochRef.current = null;
+    handleClear();
   };
 
   const handleDelete = () => {
@@ -150,29 +175,65 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
     return message;
   };
 
-  const handleSubmit = (currentMessage: Omit<MessageItem, 'uid'>) => {
+  const handleSubmit = (
+    currentMessage: Omit<MessageItem, 'uid'>,
+    latestModels?: Global.BaseOption<string>[] | null
+  ) => {
     if (pendingToolCalls) {
       return;
     }
     const currentMsg = generateValidMessage(currentMessage);
+    const nextParameters = syncModelMeta(latestModels ?? undefined);
 
     submitMessage({
       system: systemMessage
         ? { role: Roles.System, content: systemMessage }
         : undefined,
       current: currentMsg,
-      parameters: requestParameters
+      parameters: {
+        ...nextParameters,
+        ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
+      },
+      builtinToolNames: getActiveBuiltinToolNames(
+        toolsState.tools,
+        toolsState.toolsEnabled
+      )
     });
   };
 
-  const handleSubmitToolOutputs = (outputs: ToolOutputSubmission[]) => {
-    submitToolOutputs({
-      outputs,
-      system: systemMessage
-        ? { role: Roles.System, content: systemMessage }
-        : undefined,
-      parameters: requestParameters
-    });
+  const handleSubmitToolOutputs = async (outputs: ToolOutputSubmission[]) => {
+    if (activeToolSubmitEpochRef.current === submitEpochRef.current) {
+      return;
+    }
+    const epoch = submitEpochRef.current;
+    activeToolSubmitEpochRef.current = epoch;
+    try {
+      const latestModels = refreshModels
+        ? await refreshModels({ force: true })
+        : null;
+      if (!mountedRef.current || epoch !== submitEpochRef.current) {
+        return;
+      }
+      const nextParameters = syncModelMeta(latestModels ?? undefined);
+      submitToolOutputs({
+        outputs,
+        system: systemMessage
+          ? { role: Roles.System, content: systemMessage }
+          : undefined,
+        parameters: {
+          ...nextParameters,
+          ...buildRequestToolsParams(toolsState.tools, toolsState.toolsEnabled)
+        },
+        builtinToolNames: getActiveBuiltinToolNames(
+          toolsState.tools,
+          toolsState.toolsEnabled
+        )
+      });
+    } finally {
+      if (activeToolSubmitEpochRef.current === epoch) {
+        activeToolSubmitEpochRef.current = null;
+      }
+    }
   };
 
   const handleApplyToAllModels = (e: any) => {
@@ -200,13 +261,13 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
 
   const OnValuesChange = useCallback(
     (changeValues: any, allValues: Record<string, any>) => {
-      handleOnValuesChange(changeValues, {
+      const nextParams = handleOnValuesChange(changeValues, {
         ...allValues,
         model: parameters.model
       });
-      if (isApplyToAllModels.current) {
+      if (isApplyToAllModels.current && nextParams) {
         setGlobalParams({
-          ...allValues,
+          ..._.omit(nextParams, 'model'),
           __toolsConfig: toolsState
         });
       }
@@ -219,19 +280,35 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
   };
 
   const onModelChange = (value: string) => {
+    if (refreshing) {
+      return;
+    }
+    invalidatePendingSubmit?.();
     handleOnModelChange(value);
-    handleClear();
+    handleClearMessages();
+    refreshModels?.();
   };
 
   const actionItems = useMemo(() => {
-    const list = [
+    const list: {
+      label: string;
+      key: string;
+      icon: React.ReactNode;
+      danger?: boolean;
+      disabled?: boolean;
+      onClick: () => void;
+    }[] = [
       {
         label: intl.formatMessage({ id: 'common.button.clear' }),
         key: 'clear',
         icon: <ClearOutlined />,
         danger: false,
+        disabled: Boolean(refreshing),
         onClick: () => {
-          setMessageList([]);
+          if (refreshing) {
+            return;
+          }
+          handleClearMessages();
           setSystemMessage('');
         }
       },
@@ -251,13 +328,17 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
         key: 'delete',
         icon: <DeleteOutlined />,
         danger: true,
+        disabled: Boolean(refreshing),
         onClick: () => {
+          if (refreshing) {
+            return;
+          }
           handleDelete();
         }
       });
     }
     return list;
-  }, [modelList, intl]);
+  }, [modelList, intl, refreshing]);
 
   useEffect(() => {
     const { __toolsConfig, ...restGlobalParams } = globalParams || {};
@@ -298,7 +379,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
       submit: handleSubmit,
       abortFetch,
       addNewMessage: handleAddNewMessage,
-      clear: handleClear,
+      clear: handleClearMessages,
       setSystemMessage,
       loading
     };
@@ -311,6 +392,7 @@ const ModelItem: React.FC<ModelItemProps> = forwardRef((props, ref) => {
           <BaseSelect
             style={{ width: '100%' }}
             variant="borderless"
+            disabled={Boolean(refreshing)}
             options={modelFullList}
             onChange={onModelChange}
             value={parameters.model}

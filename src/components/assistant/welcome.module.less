@@ -1,3 +1,7 @@
+.welcome {
+  overflow-x: hidden;
+}
+
 .title {
   margin: 0;
   color: var(--ant-color-text-heading);
@@ -7,67 +11,91 @@
 }
 
 .welcome .scenario {
-  padding: var(--ant-padding-sm);
+  padding: 10px 12px;
   border-color: var(--ant-color-border-secondary);
   background: var(--ant-color-bg-container);
   overflow: visible;
 
   :global(.template-card-inner) {
-    gap: var(--ant-margin-xxs);
+    gap: 6px;
   }
 }
 
 .welcome .scenario:global(.template-card-wrapper):global(.clickable) {
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
   &:hover,
   &:focus-visible {
-    border-color: var(--ant-color-primary-border-hover);
-    background: var(--ant-color-primary-bg);
+    border-color: var(--ant-color-border);
+    background: var(--ant-color-fill-tertiary);
   }
 
-  &:hover .example,
-  &:focus-visible .example {
-    color: var(--ant-color-primary);
+  &:hover .scenarioIcon,
+  &:focus-visible .scenarioIcon,
+  &:hover .example :global(.anticon),
+  &:focus-visible .example :global(.anticon) {
+    color: var(--ant-color-text);
+  }
+
+  &:hover .example :global(.anticon),
+  &:focus-visible .example :global(.anticon) {
+    transform: translateX(2px);
   }
 }
 
 .scenarioTitle {
   color: var(--ant-color-text);
-  font-weight: var(--ant-font-weight-strong);
+  font-weight: var(--ant-font-weight-medium, 500);
 }
 
 .scenarioIcon {
-  display: grid;
+  display: inline-flex;
+  align-items: center;
   flex: none;
-  width: var(--ant-control-height-sm);
-  height: var(--ant-control-height-sm);
-  place-items: center;
-  color: var(--ant-color-primary);
-  font-size: var(--ant-font-size-lg);
-  background: var(--ant-color-primary-bg);
-  border-radius: var(--ant-border-radius);
+  color: var(--ant-color-text-secondary);
+  font-size: 16px;
+  transition: color 0.15s ease;
+}
+
+.welcome .description {
+  color: var(--ant-color-text-tertiary);
 }
 
 .description,
 .example,
 .moreContent :global(.ant-typography) {
   font-size: var(--ant-font-size-sm);
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 .example {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ant-color-split);
   color: var(--ant-color-text);
 }
 
-.example :global(.anticon),
+.example :global(.anticon) {
+  flex: none;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--ant-font-size-sm);
+  transition:
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
 .moreContent :global(.anticon) {
   flex: none;
-  margin-top: var(--ant-margin-xxs);
   color: var(--ant-color-text-tertiary);
   font-size: var(--ant-font-size-sm);
 }
 
 .welcome .moreButton {
   padding-inline: 0 var(--ant-padding-xs);
+  color: var(--ant-color-text-secondary);
 }
 
 .moreList {
@@ -78,20 +106,20 @@
 .moreList .moreRow {
   height: auto;
   min-height: var(--ant-control-height);
-  padding: var(--ant-padding-xs) var(--ant-padding-xxs);
+  padding: 8px 6px;
   text-align: start;
   white-space: normal;
-
-  & + & {
-    border-top-color: var(--ant-color-border-secondary);
-  }
+  border-radius: var(--ant-border-radius);
 }
 
 .moreContent {
   width: 100%;
 }
 
+.moreRowHeader {
+  width: 100%;
+}
+
 .moreExample {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
 }

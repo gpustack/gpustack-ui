@@ -1,6 +1,7 @@
 import { theme } from 'antd';
 import React, { useEffect, useRef } from 'react';
 import echarts, { ECharts } from './echarts';
+import { buildBenchmarkTooltipStyle } from './summary/chart-theme';
 
 interface DistributionChartProps {
   mean?: number | null; // distribution center (Input/Output Token Length)
@@ -24,6 +25,7 @@ const DistributionChart: React.FC<DistributionChartProps> = ({
   max
 }) => {
   const { token } = theme.useToken();
+  const darkMode = Boolean('darkMode' in token && token.darkMode);
   const ref = useRef<HTMLDivElement>(null);
   const inst = useRef<ECharts | null>(null);
 
@@ -97,6 +99,11 @@ const DistributionChart: React.FC<DistributionChartProps> = ({
         grid: { left: 8, right: 8, top: 18, bottom: 22 },
         tooltip: {
           trigger: 'axis',
+          ...buildBenchmarkTooltipStyle({
+            darkMode,
+            tooltipBg: token.colorBgElevated,
+            tooltipText: token.colorText
+          }),
           formatter: (p: any) => `~${p[0].data[0]} tokens`
         },
         xAxis: {

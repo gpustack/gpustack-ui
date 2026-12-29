@@ -129,6 +129,10 @@ mockSource('../services/profile/apis.ts', {
   }
 });
 mockSource('../services/system/query-system-config.ts', {
+  getSchedulerValidationSession: () => 0,
+  fetchSchedulerValidation: async () => {
+    requests.push('scheduler-validation');
+  },
   fetchSystemConfig: async () => {
     requests.push('system-config');
   }
@@ -268,6 +272,7 @@ test('a prefixed public cold startup preserves management initialization for pri
     '/test-plugin/settings',
     'version',
     'current-user',
+    'scheduler-validation',
     'access-probes'
   ]) {
     assert.equal(

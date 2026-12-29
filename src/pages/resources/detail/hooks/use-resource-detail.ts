@@ -48,6 +48,10 @@ export const useResourceDetail = (
   const scopeRef = useRef(scope),
     active = useRef(true),
     generation = useRef(0);
+  const lastMetricsRef = useRef<{
+    identity: string;
+    data: ResourceMetrics;
+  } | null>(null);
   const current = () => active.current && tenantKey() === tenant;
   const key = (part: unknown) => JSON.stringify([tenant, target, part]);
   const loadMetrics = (next: TimeScope, data: ResourceDetail) =>
@@ -117,20 +121,40 @@ export const useResourceDetail = (
       active.current = false;
       generation.current++;
       clearInterval(timer);
+      lastMetricsRef.current = null;
       Object.values(stores).forEach((store) => store.reset());
     };
   }, []);
-  const identity = detail.data ? resourceIdentity(detail.data) : null;
-  const scopedMetrics =
-    identity && metrics.key === key([identity, scope])
-      ? metrics
-      : {
-          ...metrics,
-          data: null,
-          error: null,
-          stale: false,
-          loading: !!detail.data
-        };
+  const tenantActive = tenantKey() === tenant;
+  const identity =
+    tenantActive && detail.data ? resourceIdentity(detail.data) : null;
+  if (!identity || lastMetricsRef.current?.identity !== identity) {
+    lastMetricsRef.current = null;
+  }
+  const metricsMatchesScope =
+    !!identity && metrics.key === key([identity, scope]);
+  const currentMetrics = metricsMatchesScope ? metrics.data : null;
+  const metricsLoading = identity
+    ? metricsMatchesScope
+      ? metrics.loading
+      : true
+    : false;
+  if (currentMetrics && identity) {
+    lastMetricsRef.current = { identity, data: currentMetrics };
+  } else if (!metricsLoading && !detail.loading) {
+    lastMetricsRef.current = null;
+  }
+  const metricsTransitioning = metricsLoading && !currentMetrics;
+  const displayMetrics =
+    currentMetrics ??
+    (metricsLoading ? (lastMetricsRef.current?.data ?? null) : null);
+  const scopedMetrics = {
+    ...metrics,
+    data: displayMetrics,
+    error: metricsMatchesScope ? metrics.error : null,
+    stale: metricsMatchesScope ? metrics.stale : false,
+    loading: metricsLoading
+  };
   const scopedCapabilities =
     identity && capabilities.key === key(identity)
       ? capabilities
@@ -138,6 +162,7 @@ export const useResourceDetail = (
   return {
     detail,
     metrics: scopedMetrics,
+    metricsTransitioning,
     capabilities: scopedCapabilities,
     scope,
     changeScope,

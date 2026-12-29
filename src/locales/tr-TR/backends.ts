@@ -20,6 +20,9 @@ export default {
   'backend.export.yaml': 'YAML Dışa Aktar',
   'backend.mode.form': 'Form Modu',
   'backend.mode.yaml': 'YAML Modu',
+  'backend.form.family': 'Uyumlu Motor',
+  'backend.form.family.tips':
+    'Yalnızca bu arka uç motorun başlatma parametrelerini ve dağıtık çıkarımı destekliyorsa bir motor seçin.',
   'backend.form.healthCheckPath': 'Sağlık Kontrolü Yolu',
   'backend.form.defaultEntrypoint': 'Varsayılan İmaj Giriş Noktası',
   'backend.form.defaultExecuteCommand': 'Varsayılan Çalıştırma Komutu',

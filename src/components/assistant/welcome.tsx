@@ -83,7 +83,7 @@ export default function AssistantWelcome({
                     }
                     footer={
                       <Flex
-                        align="start"
+                        align="center"
                         justify="space-between"
                         gap="small"
                         className={styles.example}
@@ -140,18 +140,26 @@ export default function AssistantWelcome({
                         onClick={() => onChoose(example)}
                       >
                         <Flex
+                          vertical
                           align="start"
-                          gap="small"
+                          gap={2}
                           className={styles.moreContent}
                         >
-                          <Typography.Text strong>{title}</Typography.Text>
+                          <Flex
+                            align="center"
+                            justify="space-between"
+                            gap="small"
+                            className={styles.moreRowHeader}
+                          >
+                            <Typography.Text strong>{title}</Typography.Text>
+                            <ArrowRightOutlined aria-hidden="true" />
+                          </Flex>
                           <Typography.Text
                             type="secondary"
                             className={styles.moreExample}
                           >
                             {example}
                           </Typography.Text>
-                          <ArrowRightOutlined aria-hidden="true" />
                         </Flex>
                       </Button>
                     );

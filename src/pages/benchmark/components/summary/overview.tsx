@@ -7,7 +7,7 @@ import {
   WarningOutlined
 } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
-import { Button, Flex, Tooltip } from 'antd';
+import { Button, Col, Flex, Row, Tooltip } from 'antd';
 import { createStyles } from 'antd-style';
 import _ from 'lodash';
 import React, { useMemo, useState } from 'react';
@@ -60,21 +60,6 @@ const useStyles = createStyles(({ css }) => ({
     .pill.bad {
       color: var(--color-status-error-text);
       background: var(--ant-color-error-bg);
-    }
-    .charts-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-    }
-    @media (max-width: 1200px) {
-      .charts-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-    @media (max-width: 760px) {
-      .charts-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
     }
     .totals {
       display: flex;
@@ -192,33 +177,6 @@ const useStyles = createStyles(({ css }) => ({
     }
     &[data-stage-table-only='true'] .row-wrapper .data-overflow {
       white-space: nowrap;
-    }
-    /* Table runs to the card edges: a tinted header band, no border of its own
-       (the Panel provides it), and rows tall enough for the inline bar. */
-    .stage-table .ant-table-thead > tr > th {
-      background: var(--ant-color-fill-quaternary) !important;
-      border-bottom: 1px solid var(--ant-color-border-secondary);
-      color: var(--ant-color-text-secondary);
-      font-weight: 600;
-      font-size: 12px;
-    }
-    .stage-table .ant-table-thead > tr > th::before {
-      display: none !important;
-    }
-    .stage-table .ant-table-thead > tr > th:first-child,
-    .stage-table .ant-table-tbody > tr > td:first-child {
-      padding-left: 20px;
-    }
-    .stage-table .ant-table-thead > tr > th:last-child,
-    .stage-table .ant-table-tbody > tr > td:last-child {
-      padding-right: 20px;
-    }
-    .stage-table .ant-table-tbody > tr > td {
-      height: 48px;
-      border-bottom: 1px solid var(--ant-color-fill-quaternary);
-    }
-    .stage-table .ant-table-tbody > tr:last-child > td {
-      border-bottom: none;
     }
     .col-title {
       display: flex;
@@ -488,7 +446,9 @@ const Overview: React.FC<OverviewProps> = ({
       render: (_v: unknown, p: StagePoint) => (
         <span
           style={
-            p.isOverloaded ? { color: 'var(--ant-color-error)' } : undefined
+            p.isOverloaded
+              ? { color: 'var(--color-status-error-text)' }
+              : undefined
           }
         >
           {num(p.tpotP99)}
@@ -511,7 +471,9 @@ const Overview: React.FC<OverviewProps> = ({
       render: (_v: unknown, p: StagePoint) => (
         <span
           style={
-            p.isOverloaded ? { color: 'var(--ant-color-error)' } : undefined
+            p.isOverloaded
+              ? { color: 'var(--color-status-error-text)' }
+              : undefined
           }
         >
           {num(p.itlP99)}
@@ -746,32 +708,37 @@ const Overview: React.FC<OverviewProps> = ({
               )}
             </div>
             <div className="panel-body">
-              <div className="charts-grid">
+              <Row gutter={[16, 16]}>
                 {visible.map((spec) => (
-                  <StageChart
-                    dataLabels={{
-                      data: t('benchmark.monitoring.viewData'),
-                      chart: t('benchmark.monitoring.backChart'),
-                      lower: t('benchmark.monitoring.lowerBound'),
-                      upper: t('benchmark.monitoring.upperBound')
-                    }}
-                    key={spec.key}
-                    spec={spec}
-                    points={points}
-                    onSelect={(point) => onSelect(point.raw)}
-                    selectedId={selectedId}
-                    loadAxisName={loadAxisName}
-                    loadAxisTitle={loadAxisTitle}
-                    markerLabels={{
-                      primary: primaryLabel,
-                      peak: peakLabel,
-                      primaryHint: t('benchmark.detail.marker.sloCapacity.tip'),
-                      peakHint: t('benchmark.detail.marker.peakThroughput.tip')
-                    }}
-                    logHint={t('benchmark.detail.chart.logHint')}
-                  />
+                  <Col xs={24} md={12} xl={8} key={spec.key}>
+                    <StageChart
+                      dataLabels={{
+                        data: t('benchmark.monitoring.viewData'),
+                        chart: t('benchmark.monitoring.backChart'),
+                        lower: t('benchmark.monitoring.lowerBound'),
+                        upper: t('benchmark.monitoring.upperBound')
+                      }}
+                      spec={spec}
+                      points={points}
+                      onSelect={(point) => onSelect(point.raw)}
+                      selectedId={selectedId}
+                      loadAxisName={loadAxisName}
+                      loadAxisTitle={loadAxisTitle}
+                      markerLabels={{
+                        primary: primaryLabel,
+                        peak: peakLabel,
+                        primaryHint: t(
+                          'benchmark.detail.marker.sloCapacity.tip'
+                        ),
+                        peakHint: t(
+                          'benchmark.detail.marker.peakThroughput.tip'
+                        )
+                      }}
+                      logHint={t('benchmark.detail.chart.logHint')}
+                    />
+                  </Col>
                 ))}
-              </div>
+              </Row>
             </div>
           </Panel>
         </>

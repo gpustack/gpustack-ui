@@ -60,6 +60,7 @@ export default {
   'common.table.rowNumber': 'No.',
   'common.table.columnSettings': 'Column Settings',
   'common.table.resizeColumn': 'Resize column',
+  'common.table.total': 'Total {total}',
   'common.table.creator': 'Creator',
   'common.table.createTime': 'Created',
   'common.table.updateTime': 'Updated',
@@ -364,5 +365,6 @@ export default {
   'common.source.sync.hint.dirty':
     'Save first — Save writes the new URL and fetches it. Update Now only re-pulls the URL already saved.',
   'common.source.load.failed':
-    'Could not read the stored configuration, so there is nothing here to save. Close and reopen to try again.'
+    'Could not read the stored configuration, so there is nothing here to save. Close and reopen to try again.',
+  'common.menu.search.placeholder': 'Search menu'
 };

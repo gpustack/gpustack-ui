@@ -1,6 +1,11 @@
 {
   "type": "object",
   "properties": {
+    "backend_family": {
+      "type": ["string", "null"],
+      "enum": ["vLLM", "SGLang", null],
+      "description": "Engine behavior this backend declares compatibility with"
+    },
     "description": {
       "type": ["string", "null"],
       "description": "backend description"

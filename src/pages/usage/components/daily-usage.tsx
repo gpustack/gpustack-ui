@@ -330,7 +330,14 @@ const DailyUsage: React.FC<DailyUsageProps> = (props) => {
 
   return (
     <div>
-      <CardWrapper style={{ width: '100%', marginTop: 20 }}>
+      <CardWrapper
+        style={{
+          width: '100%',
+          marginTop: 16,
+          paddingBlock: 16,
+          paddingInline: 20
+        }}
+      >
         <ControlsWrapper>
           <div className="group">
             <BaseSelect

@@ -12,7 +12,7 @@ import {
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
 import { useEffect } from 'react';
-import { BackendSourceValueMap } from '../config';
+import { backendFamilyOptions, BackendSourceValueMap } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import formStyles from '../styles/form.less';
@@ -76,6 +76,20 @@ const BasicForm = () => {
       <Form.Item<FormData> hidden name="backend_source">
         <CInput.Input></CInput.Input>
       </Form.Item>
+      {backendSource === BackendSourceValueMap.CUSTOM && (
+        <Form.Item<FormData>
+          name="backend_family"
+          getValueProps={(value) => ({ value: value ?? '' })}
+          normalize={(value) => value || null}
+        >
+          <SealSelect
+            alwaysFocus
+            label={intl.formatMessage({ id: 'backend.form.family' })}
+            description={intl.formatMessage({ id: 'backend.form.family.tips' })}
+            options={backendFamilyOptions}
+          />
+        </Form.Item>
+      )}
       {backendSource !== BackendSourceValueMap.BUILTIN && (
         <>
           <Form.Item<FormData>

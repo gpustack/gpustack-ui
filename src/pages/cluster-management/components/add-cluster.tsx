@@ -11,6 +11,7 @@ import { useIntl } from '@umijs/max';
 import React, { useRef, useState } from 'react';
 import { ProviderType, ProviderValueMap } from '../config';
 import {
+  CredentialOption,
   ClusterFormData as FormData,
   ClusterListItem as ListItem
 } from '../config/types';
@@ -32,7 +33,7 @@ type AddModalProps = {
   open: boolean;
   currentData?: ListItem; // Used when action is EDIT
   provider: ProviderType;
-  credentialList: Global.BaseOption<number>[];
+  credentialList: CredentialOption[];
   onOk: (values: FormData) => void;
   onCancel: () => void;
 };

@@ -123,8 +123,9 @@ const ToolsConfig: React.FC<ToolsConfigProps> = ({
 
   const handleSaveTool = (
     definition: ChatToolDefinition,
-    editingId?: string
+    options: { editingId?: string; isBuiltin: boolean }
   ) => {
+    const { editingId, isBuiltin } = options;
     if (editingId) {
       onChange({
         tools: tools.map((item) =>
@@ -133,7 +134,8 @@ const ToolsConfig: React.FC<ToolsConfigProps> = ({
                 ...item,
                 name: definition.function.name,
                 description: definition.function.description,
-                definition
+                definition,
+                isBuiltin
               }
             : item
         ),
@@ -144,7 +146,8 @@ const ToolsConfig: React.FC<ToolsConfigProps> = ({
         id: `tool-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name: definition.function.name,
         description: definition.function.description,
-        definition
+        definition,
+        isBuiltin
       };
       onChange({
         tools: [...tools, newTool],

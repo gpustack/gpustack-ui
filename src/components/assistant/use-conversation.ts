@@ -616,6 +616,7 @@ export function useConversation({
       !draft.editor.readingFiles &&
       !pendingActions,
     messages: {
+      conversationId,
       entries,
       error,
       retryTurn,

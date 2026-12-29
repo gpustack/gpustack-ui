@@ -9,7 +9,9 @@ export const GPUDriverMap = {
   ILUVATAR: 'corex',
   CAMBRICON: 'neuware',
   METAX: 'maca',
-  THEAD: 'hggc'
+  THEAD: 'hggc',
+  INTEL: 'oneapi',
+  DENGLIN: 'dl'
 };
 
 export const ManufacturerMap = {
@@ -21,7 +23,9 @@ export const ManufacturerMap = {
   [GPUDriverMap.ILUVATAR]: 'vendor.iluvatar',
   [GPUDriverMap.CAMBRICON]: 'vendor.cambricon',
   [GPUDriverMap.METAX]: 'vendor.metax',
-  [GPUDriverMap.THEAD]: 'vendor.thead'
+  [GPUDriverMap.THEAD]: 'vendor.thead',
+  [GPUDriverMap.INTEL]: 'vendor.intel',
+  [GPUDriverMap.DENGLIN]: 'vendor.denglin'
 };
 
 export const manfacturerValueMap = {
@@ -33,7 +37,9 @@ export const manfacturerValueMap = {
   ILUVATAR: 'iluvatar',
   CAMBRICON: 'cambricon',
   METAX: 'metax',
-  THEAD: 'thead'
+  THEAD: 'thead',
+  INTEL: 'intel',
+  DENGLIN: 'denglin'
 };
 
 // A GPU device reports its manufacturer in `status.gpu_devices[].vendor` using
@@ -49,7 +55,9 @@ export const VendorDriverKeyMap: Record<string, string> = {
   [manfacturerValueMap.ILUVATAR]: GPUDriverMap.ILUVATAR,
   [manfacturerValueMap.CAMBRICON]: GPUDriverMap.CAMBRICON,
   [manfacturerValueMap.METAX]: GPUDriverMap.METAX,
-  [manfacturerValueMap.THEAD]: GPUDriverMap.THEAD
+  [manfacturerValueMap.THEAD]: GPUDriverMap.THEAD,
+  [manfacturerValueMap.INTEL]: GPUDriverMap.INTEL,
+  [manfacturerValueMap.DENGLIN]: GPUDriverMap.DENGLIN
 };
 
 export const getDriverKeysByVendors = (vendors: (string | undefined)[]) => {
@@ -172,10 +180,35 @@ export const GPUsConfigs: Record<
       label: 'vendor.thead',
       locale: true
     }
+  },
+  [GPUDriverMap.INTEL]: {
+    label: 'Intel',
+    value: GPUDriverMap.INTEL,
+    runtime: 'intel',
+    // The worker image bundles the Level Zero libraries, so the host needs no
+    // user-space driver: check that the kernel driver (i915 or xe) exposes a DRM
+    // render node. The card node is not required.
+    driver: 'ls /dev/dri/renderD*',
+    gpuVendor: 'intel',
+    locales: {
+      label: 'vendor.intel',
+      locale: true
+    }
+  },
+  [GPUDriverMap.DENGLIN]: {
+    label: 'Denglin',
+    value: GPUDriverMap.DENGLIN,
+    runtime: 'dlrt',
+    driver: 'dlsmi',
+    gpuVendor: 'denglin',
+    locales: {
+      label: 'vendor.denglin',
+      locale: true
+    }
   }
 };
 
-// Generate the Docker environment command: available for NVIDIA, AMD, Ascend, Moore Threads
+// Generate a Docker environment check for a host driver and OCI runtime.
 const generateNvidiaDockerEnvCommand = (config: {
   label: string;
   value: string;
@@ -198,9 +231,26 @@ const generateHygonDockerEnvCommand = (config: {
   return `${config.driver} >/dev/null 2>&1 && echo "${config.label} driver OK" || (echo "${config.label} driver issue"; exit 1)`;
 };
 
+const generateIntelDockerEnvCommand = (config: {
+  label: string;
+  driver: string;
+}) => {
+  return `${config.driver} >/dev/null 2>&1 && echo "${config.label} driver OK (discrete GPUs only; integrated-only GPUs are not reported)" || (echo "${config.label} driver issue"; exit 1)`;
+};
+
 // available for Kubernetes
 export const generateKubernetesEnvCommand = (gpu: string) => {
   const config = GPUsConfigs[gpu] || {};
+  if (gpu === GPUDriverMap.INTEL) {
+    // Intel has no container runtime hook, hence no RuntimeClass to look for.
+    // Check instead that NFD labelled a node as an Intel GPU node: the
+    // operator's label (`feature.gpustack.ai/pci-intel.present=true`), the
+    // chart's class-scoped NodeFeatureRule label, or Intel's own label. A
+    // cluster that selects its Intel nodes with other labels
+    // (`worker.intel.nodeSelector`) does not match any of these, hence the
+    // hint. A kubectl failure is reported as such, not as missing labels.
+    return `(nodes="$(kubectl get nodes -l feature.gpustack.ai/pci-intel.present=true -o name && kubectl get nodes -l feature.node.kubernetes.io/pci-03_8086.present=true -o name && kubectl get nodes -l intel.feature.node.kubernetes.io/gpu=true -o name)" || { echo "${config.label} kubectl cannot list the nodes, please check the cluster access"; exit 1; }; [ -n "$nodes" ] || { echo "${config.label} no node is labelled as an Intel GPU node, is Node Feature Discovery installed? A cluster that uses its own node labels sets worker.intel.nodeSelector instead"; exit 1; }; echo "${config.label} GPU nodes found (no RuntimeClass required)")`;
+  }
   return `kubectl get runtimeclass ${config.runtime} > /dev/null 2>&1  && echo "${config.label} runtimeclass registered" || (echo "${config.label} runtimeclass issue"; exit 1)`;
 };
 
@@ -231,6 +281,12 @@ export const dockerEnvCommandMap = {
   ),
   [GPUDriverMap.THEAD]: generateHygonDockerEnvCommand(
     GPUsConfigs[GPUDriverMap.THEAD]
+  ),
+  [GPUDriverMap.INTEL]: generateIntelDockerEnvCommand(
+    GPUsConfigs[GPUDriverMap.INTEL]
+  ),
+  [GPUDriverMap.DENGLIN]: generateNvidiaDockerEnvCommand(
+    GPUsConfigs[GPUDriverMap.DENGLIN]
   )
 };
 
@@ -451,6 +507,20 @@ const registerCambriconWorker = (params: AddWorkerCommandParams) => {
       ${setWorkerIPArg(params)}`;
 };
 
+const registerIntelWorker = (params: AddWorkerCommandParams) => {
+  const commonArgs = setNormalArgs({
+    ...params,
+    extraEnv: {
+      GPUSTACK_RUNTIME_DOCKER_RESOURCE_INJECTION_POLICY: 'CDI'
+    }
+  });
+  const imageArgs = setImageArgs(params);
+  return `${commonArgs}
+      --volume /var/run/cdi:/var/run/cdi \\
+      ${imageArgs}
+      ${setWorkerIPArg(params)}`;
+};
+
 export const registerAddWokerCommandMap = {
   [GPUDriverMap.NVIDIA]: registerWorker,
   [GPUDriverMap.AMD]: registerAMDWorker,
@@ -460,7 +530,9 @@ export const registerAddWokerCommandMap = {
   [GPUDriverMap.CAMBRICON]: registerCambriconWorker,
   [GPUDriverMap.METAX]: registerMetaXWorker,
   [GPUDriverMap.MOORE_THREADS]: registerWorker,
-  [GPUDriverMap.THEAD]: registerTHeadWorker
+  [GPUDriverMap.THEAD]: registerTHeadWorker,
+  [GPUDriverMap.INTEL]: registerIntelWorker,
+  [GPUDriverMap.DENGLIN]: registerWorker
 };
 
 export const AddWorkerDockerNotes: Record<string, string[]> = {
@@ -478,5 +550,7 @@ export const AddWorkerDockerNotes: Record<string, string[]> = {
   [GPUDriverMap.ILUVATAR]: ['clusters.addworker.corexNotes'],
   [GPUDriverMap.CAMBRICON]: ['clusters.addworker.cambriconNotes'],
   [GPUDriverMap.METAX]: ['clusters.addworker.metaxNotes'],
-  [GPUDriverMap.THEAD]: ['clusters.addworker.theadNotes-02']
+  [GPUDriverMap.THEAD]: ['clusters.addworker.theadNotes-02'],
+  [GPUDriverMap.INTEL]: ['clusters.addworker.intelNotes'],
+  [GPUDriverMap.DENGLIN]: ['clusters.addworker.denglinNotes']
 };

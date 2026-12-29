@@ -9,8 +9,11 @@ import _ from 'lodash';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFormContext } from '../config/form-context';
 import { FormData, PDMode } from '../config/types';
-import { backendOptionsMap } from '../constants/backend-parameters';
 import useQueryCacheServices from '../services/use-query-cache-services';
+import {
+  resolveBackendEngine,
+  supportsEnginePerformance
+} from '../utils/backend-engine';
 import {
   pdBackendVersionWarning,
   supportsPDCacheService
@@ -106,12 +109,12 @@ const KVCacheForm: React.FC<KVCacheFormProps> = ({
   const clusterId = Form.useWatch('cluster_id', form);
   // A role that does not override its engine runs the model's, and which
   // engines can share a cache is a property of the engine.
-  const roleBackend = Form.useWatch(path('backend'), form);
-  const modelBackend = Form.useWatch('backend', form);
-  const backend = namePrefix ? (roleBackend ?? modelBackend) : modelBackend;
+  const roleBackend = Form.useWatch(path('backend'), { form, preserve: true });
+  const modelBackend = Form.useWatch('backend', { form, preserve: true });
+  const backend = roleBackend?.trim() || modelBackend;
   const modelVersion = Form.useWatch('backend_version', form);
   const roleVersion = Form.useWatch(path('backend_version'), form);
-  const independentBackend = namePrefix && roleBackend != null;
+  const independentBackend = namePrefix && !!roleBackend?.trim();
   const backendVersion = namePrefix
     ? independentBackend
       ? roleVersion
@@ -138,21 +141,12 @@ const KVCacheForm: React.FC<KVCacheFormProps> = ({
   const { cacheServiceOptions, loading, fetchCacheServices } =
     useQueryCacheServices();
 
-  // shared cache services attach to the built-in vLLM and SGLang backends
+  // Shared cache services attach to vLLM and SGLang engines
   // (per the providers' declared integrations); the same predicate gates
   // the extended-KV-cache checkbox
-  const sharedSupported = useMemo(() => {
-    const currentBackend = flatBackendOptions.find(
-      (item) => item.value === backend
-    );
-
-    return Boolean(
-      currentBackend?.isBuiltIn &&
-      [backendOptionsMap.vllm, backendOptionsMap.SGLang].includes(
-        backend as string
-      )
-    );
-  }, [backend, flatBackendOptions]);
+  const selected = flatBackendOptions.find((item) => item.value === backend);
+  const engine = resolveBackendEngine(backend, selected);
+  const sharedSupported = supportsEnginePerformance(backend, selected);
 
   const onValuesChangeRef = useRef(onValuesChange);
   onValuesChangeRef.current = onValuesChange;
@@ -269,7 +263,7 @@ const KVCacheForm: React.FC<KVCacheFormProps> = ({
       return;
     }
     let active = true;
-    fetchCacheServices({ clusterId, backend })
+    fetchCacheServices({ clusterId, backend: engine ?? undefined })
       .then((services) => {
         // null = failure or cancellation: prove nothing, and keep the
         // auto-select flag — a canceled request must not eat the marker
@@ -329,7 +323,7 @@ const KVCacheForm: React.FC<KVCacheFormProps> = ({
     return () => {
       active = false;
     };
-  }, [kvCacheEnabled, sharedSupported, clusterId, backend]);
+  }, [kvCacheEnabled, sharedSupported, clusterId, engine]);
 
   // a backend that cannot share forces the in-process cache. Until the
   // backend options load, sharedSupported is indeterminate (false) — a
@@ -360,7 +354,7 @@ const KVCacheForm: React.FC<KVCacheFormProps> = ({
         (item) => item.provider === service?.provider_name
       )?.backend_versions;
   const showVersionWarning = pdBackendVersionWarning(
-    flatBackendOptions.find((item) => item.value === backend),
+    selected,
     backendVersion,
     versionRange,
     imageName
@@ -484,7 +478,7 @@ const KVCacheForm: React.FC<KVCacheFormProps> = ({
               description={intl.formatMessage({
                 id: sharedSupported
                   ? 'models.form.kvCache.service.tips'
-                  : 'models.form.kvCache.shared.builtinBackends'
+                  : 'models.form.kvCache.shared.compatibleBackends'
               })}
             ></SealSelect>
           </Form.Item>

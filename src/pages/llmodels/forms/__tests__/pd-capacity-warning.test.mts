@@ -20,6 +20,7 @@ const mode = {
   roles: { prefill: {}, decode: {} }
 };
 const context = {
+  vendorsByCluster: { 1: ['nvidia'] },
   isGGUF: false,
   clusterList: [{ value: 1, ready_workers: 1, gpus: 1 }],
   flatBackendOptions: [
@@ -74,17 +75,6 @@ mock.module('@umijs/max', {
           ? `${capacityMessage}（需要 ${values.required}，可用 ${values.available}）`
           : id
     })
-  }
-});
-mock.module('@/atoms/models', { namedExports: { workerListAtom: {} } });
-mock.module('jotai', {
-  namedExports: {
-    useAtomValue: () => [
-      {
-        cluster_id: 1,
-        status: { gpu_devices: [{ vendor: 'nvidia', type: 'cuda' }] }
-      }
-    ]
   }
 });
 mock.module(new URL('../../config/form-context.ts', import.meta.url).href, {

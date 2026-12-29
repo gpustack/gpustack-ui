@@ -251,7 +251,7 @@ export default {
     '选择仅保存在当前浏览器，并按账号和组织区分。',
   'assistant.settings.source': '模型来源',
   'assistant.settings.deployment': '已部署模型',
-  'assistant.settings.provider': 'Provider 模型',
+  'assistant.settings.provider': '模型提供商',
   'assistant.settings.choose': '选择模型',
   'assistant.settings.loadFailed': '无法加载助手模型。',
   'assistant.settings.unavailable': '已保存的模型不可用，请重新选择。',

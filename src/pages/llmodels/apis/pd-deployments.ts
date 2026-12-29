@@ -80,10 +80,10 @@ export interface PDDeploymentResolution {
   candidates: {
     router: string;
     status: PDResolutionStatus;
-    reasons: PDResolutionReason[];
+    reasons?: PDResolutionReason[] | null;
     role_versions: Record<string, string | null>;
   }[];
-  reasons: PDResolutionReason[];
+  reasons?: PDResolutionReason[] | null;
   available_features?: string[];
   can_commit?: boolean;
   preview_token?: string | null;

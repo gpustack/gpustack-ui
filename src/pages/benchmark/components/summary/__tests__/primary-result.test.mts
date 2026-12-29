@@ -1375,7 +1375,7 @@ test('non-SLO primary and coincident peak render one green Peak Throughput marke
     detailChart.series[0].data[0].label.formatter,
     'Peak Throughput'
   );
-  assert.equal(detailChart.series[0].data[0].itemStyle.color, '#16a34a');
+  assert.equal(detailChart.series[0].data[0].itemStyle.color, '#22c55e');
   assert.equal(detailChart.series[0].data[0].symbol, 'triangle');
 });
 

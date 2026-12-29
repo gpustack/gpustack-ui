@@ -10,8 +10,17 @@
   margin: 0;
 }
 
+.filterToolbar {
+  --ant-control-height-lg: 36px;
+}
+
+.kpiLabel {
+  font-size: 13px;
+  font-weight: var(--font-weight-medium, 500);
+}
+
 .value {
-  font-size: 26px;
+  font-size: var(--font-size-display, 24px);
   line-height: 1.25;
   letter-spacing: -0.02em;
   font-weight: var(--ant-font-weight-strong);
@@ -19,27 +28,51 @@
 }
 
 .comparisonValue {
-  font-size: var(--ant-font-size);
-  font-weight: var(--font-weight-semibold);
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
+  background-color: var(--ant-color-fill-tertiary);
 
   &[data-direction='up'] {
-    color: var(--ant-color-success);
+    color: var(--color-status-success-text);
+    background-color: var(--color-status-success-bg);
   }
 
   &[data-direction='down'] {
-    color: var(--ant-color-error);
+    color: var(--color-status-error-text);
+    background-color: var(--color-status-error-bg);
   }
 
   &[data-direction='unchanged'] {
     color: var(--ant-color-text-tertiary);
+    background-color: var(--ant-color-fill-tertiary);
   }
 }
 
+.metricSummary {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+
 .statValue {
-  font-size: var(--ant-font-size-heading-4);
+  font-size: 18px;
   line-height: 1.3;
+  letter-spacing: -0.015em;
   font-weight: var(--ant-font-weight-strong);
+}
+
+.emptyBox {
+  flex: 1;
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .secondary {
@@ -49,7 +82,7 @@
 
 .kpiFooter {
   margin-top: 12px;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid var(--ant-color-border-secondary);
 }
 
@@ -60,6 +93,7 @@
 
 .kpiFooterValue {
   color: var(--ant-color-text);
+  font-weight: var(--font-weight-medium, 500);
 }
 
 .marker {
@@ -82,6 +116,7 @@
 }
 
 .distribution {
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(140px, 40%) minmax(0, 1fr);
   gap: var(--ant-margin);
@@ -150,16 +185,22 @@
 }
 
 .distributionTrend {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .distributionTrendLegend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   gap: 6px 14px;
+  min-height: 56px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
 }
 
 .distributionTrendLegendItem {
@@ -257,18 +298,13 @@
 .resourceCardShell {
   min-width: 0;
 
-  &:hover .resourceChevron {
+  &:hover .resourceChevron,
+  &:focus-within .resourceChevron {
+    width: 11px;
+    margin-inline-start: 0;
     opacity: 0.75;
-    transform: translateX(2px);
+    transform: translateX(1px);
   }
-
-  &:hover .resourceCard {
-    border-color: var(--ant-color-primary-border-hover);
-  }
-}
-
-.resourceCard {
-  transition: border-color 0.15s ease;
 }
 
 .resourceCardBody {
@@ -287,13 +323,15 @@
 .resourceTitleButton {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--ant-color-text-secondary);
   cursor: pointer;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   transition: color 0.15s ease;
 
   &:hover {
@@ -308,17 +346,27 @@
 }
 
 .resourceChevron {
-  font-size: 11px;
+  flex-shrink: 0;
+  width: 0;
+  margin-inline-start: -3px;
+  overflow: hidden;
+  font-size: 10px;
   opacity: 0;
   transition:
+    width 0.15s ease,
+    margin-inline-start 0.15s ease,
     opacity 0.15s ease,
     transform 0.15s ease;
 }
 
 .resourceLabel {
   color: inherit;
-  font-size: var(--ant-font-size);
+  font-size: 13px;
+  font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .resourceValueRow {
@@ -327,8 +375,8 @@
 }
 
 .resourceValue {
-  font-size: var(--ant-font-size-heading-3);
-  line-height: 1.2;
+  font-size: var(--font-size-display, 24px);
+  line-height: 1.25;
   letter-spacing: -0.02em;
   font-weight: var(--ant-font-weight-strong);
   white-space: nowrap;
@@ -388,11 +436,11 @@
 .statusBadge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 1px 8px;
+  gap: 4px;
+  padding: 1px 7px;
   border-radius: 999px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 17px;
   font-weight: var(--font-weight-medium, 500);
   cursor: pointer;
   white-space: nowrap;
@@ -400,8 +448,8 @@
   transition: filter 0.15s ease;
 
   &[data-tone='error'] {
-    color: var(--ant-color-error);
-    background-color: var(--ant-color-error-bg);
+    color: var(--color-status-error-text);
+    background-color: var(--color-status-error-bg);
     border: 1px solid var(--ant-color-error-border);
   }
 
@@ -493,11 +541,11 @@
 .rankingRow {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  width: calc(100% + 12px);
-  margin-inline: -6px;
-  padding: 3px 6px;
-  border-radius: var(--ant-border-radius-sm);
+  gap: 10px;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 5px 8px;
+  border-radius: var(--ant-border-radius);
   cursor: default;
   transition: background-color 0.15s ease;
 
@@ -507,17 +555,21 @@
 }
 
 .rankingIndex {
-  width: 16px;
-  line-height: 16px;
-  text-align: left;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--ant-border-radius-sm);
+  font-size: 11px;
   font-weight: 400;
   color: var(--ant-color-text-tertiary);
   flex-shrink: 0;
 
   &[data-top='true'] {
+    background-color: var(--ant-color-fill-secondary);
     color: var(--ant-color-text);
-    font-weight: 500;
+    font-weight: 600;
   }
 }
 
@@ -580,9 +632,9 @@
 
 .rankingTrack {
   width: 100%;
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
-  background-color: var(--ant-color-fill-tertiary);
+  background-color: var(--ant-color-fill-quaternary);
   overflow: hidden;
 }
 

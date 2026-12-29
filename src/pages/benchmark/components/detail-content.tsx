@@ -1,4 +1,3 @@
-import { IconFont } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Tabs, TabsProps } from 'antd';
 import React from 'react';
@@ -19,26 +18,23 @@ const Details: React.FC<{
     {
       key: 'summary',
       label: intl.formatMessage({ id: 'benchmark.detail.summary.title' }),
-      children: <Summary />,
-      icon: <IconFont type="icon-basic" />
+      children: <Summary />
     },
     {
       key: 'configuration',
       label: intl.formatMessage({ id: 'benchmark.detail.configure' }),
-      children: <Configuration />,
-      icon: <IconFont type="icon-settings" />
+      children: <Configuration />
     },
     {
       key: 'environment',
       label: intl.formatMessage({ id: 'benchmark.detail.environment.title' }),
-      children: <Environment />,
-      icon: <IconFont type="icon-server02" />
+      children: <Environment />
     }
   ];
 
   return (
     <Tabs
-      size="small"
+      size="middle"
       activeKey={activeKey}
       defaultActiveKey="summary"
       onChange={onChange}

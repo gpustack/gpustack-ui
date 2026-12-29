@@ -28,7 +28,7 @@ const useStyles = createStyles(({ css }) => ({
   `,
   item: css`
     width: 100%;
-    min-height: 40px;
+    min-height: 36px;
     padding: var(--ant-padding-xs);
     border: 0;
     border-radius: var(--ant-border-radius);

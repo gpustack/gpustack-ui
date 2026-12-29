@@ -18,11 +18,11 @@ type AddModalProps = {
   title: string;
   action: PageActionType;
   open: boolean;
-  currentData?: ListItem; // Used when action is EDIT
+  currentData?: ListItem;
   clusterList?: Global.BaseOption<number>[];
   profilesOptions?: Global.BaseOption<string>[];
   datasetList?: Global.BaseOption<number | string>[];
-  onOk: (values: FormData) => void;
+  onOk: (values: FormData) => Promise<boolean>;
   onCancel: () => void;
 };
 const AddBenchmark: React.FC<AddModalProps> = ({
@@ -46,8 +46,7 @@ const AddBenchmark: React.FC<AddModalProps> = ({
 
   const handleOk = async (data: FormData) => {
     await run(async () => {
-      await onOk(data);
-      form.current?.resetFields();
+      if (await onOk(data)) form.current?.resetFields();
     });
   };
 

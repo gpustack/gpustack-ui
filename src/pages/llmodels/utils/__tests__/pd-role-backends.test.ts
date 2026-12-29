@@ -1,7 +1,37 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { PDModeResolution } from '../../config/types';
-import { intersectPDResolutions } from '../pd-role-backends';
+import {
+  intersectPDResolutions,
+  pdResolverBackends
+} from '../pd-role-backends';
+
+test('PD resolves inherited and independent engine families and ignores the router', () => {
+  const deployment = { backend: 'vendor-vllm' };
+  const options = [
+    { value: 'vendor-vllm', backend_family: 'vLLM' },
+    { value: 'vendor-sglang', backend_family: 'SGLang' }
+  ] as const;
+  const roles = [
+    { name: 'prefill', replicas: 1 },
+    { name: 'decode', replicas: 1, backend: 'vendor-sglang' },
+    { name: 'router', replicas: 1, backend: 'my-router' }
+  ];
+  assert.deepEqual(pdResolverBackends(roles, deployment, options), [
+    'SGLang',
+    'vLLM'
+  ]);
+  assert.deepEqual(
+    pdResolverBackends(
+      roles.map((role) =>
+        role.name === 'decode' ? { ...role, backend: 'generic' } : role
+      ),
+      deployment,
+      options
+    ),
+    ['generic', 'vLLM']
+  );
+});
 
 const resolution = (engine: string): PDModeResolution => ({
   mode: engine === 'vLLM' ? 'vllm-nixl' : 'sglang-mooncake',

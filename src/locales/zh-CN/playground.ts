@@ -259,6 +259,10 @@ export default {
   'playground.decision.assets.empty': '暂无资产。上传图片后可用 img-N 引用。',
   'playground.decision.assets.deletedStillReferenced':
     '已从 Assets 移除，但 Questions 中仍引用 {placeholders}。请按需调整问题。',
+  'playground.decision.error.incompatibleImageParam':
+    '当前推理引擎不支持 "{field}" 图片参数。请移除已上传的图片后重试，或确认该引擎支持的图片输入格式。',
+  'playground.decision.error.incompatibleImageInput':
+    '当前推理引擎不支持本次请求的图片输入格式。请移除已上传的图片后重试，或确认该引擎支持的图片输入格式。',
   'playground.tool': '工具',
   'playground.tools.title': '工具',
   'playground.tools.tips':
@@ -282,6 +286,31 @@ export default {
   'playground.tools.error.duplicateName': '已存在同名工具 "{name}"。',
   'playground.tools.error.invalidParameters':
     '函数 "parameters" 必须是一个 JSON Schema 对象。',
+  'playground.tools.error.invalidDescription':
+    '函数 "description" 必须是字符串。',
+  'playground.tools.error.invalidStrict': '函数 "strict" 必须是布尔值。',
+  'playground.tools.error.schemaMustBeObject': '{field} 必须是一个对象。',
+  'playground.tools.error.schemaMustBeObjectType': '{field} 必须为 "object"。',
+  'playground.tools.error.schemaInvalidType':
+    '{field} 必须是有效的 JSON Schema 类型（string、number、integer、boolean、object、array、null）或这些类型的数组。',
+  'playground.tools.error.schemaMustBeString': '{field} 必须是字符串。',
+  'playground.tools.error.schemaMustBeBoolean': '{field} 必须是布尔值。',
+  'playground.tools.error.schemaMustBeNumber': '{field} 必须是数字。',
+  'playground.tools.error.schemaMustBePositiveNumber': '{field} 必须是正数。',
+  'playground.tools.error.schemaMustBeNonNegativeInteger':
+    '{field} 必须是非负整数。',
+  'playground.tools.error.schemaMustBeStringArray':
+    '{field} 必须是字符串数组。',
+  'playground.tools.error.schemaMustBeNonEmptyArray':
+    '{field} 必须是非空数组。',
+  'playground.tools.error.schemaMustBeSchemaArray':
+    '{field} 必须是非空的 Schema 对象数组。',
+  'playground.tools.error.schemaInvalidItems':
+    '{field} 必须是 Schema 对象或 Schema 对象数组。',
+  'playground.tools.error.schemaInvalidAdditionalProperties':
+    '{field} 必须是布尔值或 Schema 对象。',
+  'playground.tools.error.schemaTooDeep': '{field} 超出最大嵌套层级。',
+  'playground.tools.error.emptyMockOutput': '模拟工具返回不能为空。',
   'playground.tools.status.calling': '调用中...',
   'playground.tools.status.completed': '已完成',
   'playground.tools.status.error': '出错',

@@ -8,14 +8,20 @@ import {
 } from '../components/hardware-content';
 import MetricChart from '../components/metric-chart';
 import { AvailabilityNotice, RequestNotice } from '../components/metric-state';
-import MonitoringViewControl from '../components/monitoring-view-control';
 import ObservationNotes from '../components/observation-notes';
 import PerformanceStats from '../components/performance-stats';
 import ResourceTable from '../components/resource-table';
 import ScopeToolbar from '../components/scope-toolbar';
 import { useDetail } from '../config/context';
-import { LatencyStatisticsProvider } from '../config/latency-statistics-context';
+import {
+  LatencyStatisticsProvider,
+  useLatencyStatistics
+} from '../config/latency-statistics-context';
 import { useMonitoringExpansion } from '../hooks/use-monitoring-expansion';
+import {
+  useStableAvailability,
+  useStableVisibilityMetrics
+} from '../hooks/use-stable-visibility-metrics';
 import {
   canOmitMetric,
   canOmitMetricGroup,
@@ -36,7 +42,7 @@ export interface MonitoringTabHandle {
 }
 const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
   const intl = useIntl();
-  const { id, instances, runtime, resources, scope } = useDetail();
+  const { id, model, instances, runtime, resources, scope } = useDetail();
   const { expanded, setExpanded } = useMonitoringExpansion({
     identity: id,
     mode: 'deployment',
@@ -62,17 +68,34 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
   const t = (key: string) =>
     intl.formatMessage({ id: `modelMonitoring.${key}` });
   const metrics = runtime.data?.metrics || {};
+  const visibilityIdentity = `${model.key ?? ''}:${id}:${model.data?.cluster_id ?? ''}:${model.data?.owner_principal_id ?? ''}`;
+  const visibilityRuntimeMetrics = useStableVisibilityMetrics(
+    visibilityIdentity,
+    runtime
+  );
+  const visibilityResourceMetrics = useStableVisibilityMetrics(
+    visibilityIdentity,
+    resources
+  );
+  const runtimeAvailability = useStableAvailability(
+    visibilityIdentity,
+    runtime
+  );
   const colorDomain = (instances.data || []).map(
     (instance) => `instance:${instance.id}`
   );
-  const groups = monitoringObservationGroups(metrics, false);
-  const allMetrics = { ...metrics, ...resources.data?.metrics };
+  const groups = monitoringObservationGroups(visibilityRuntimeMetrics, false);
+  const allMetrics = {
+    ...visibilityRuntimeMetrics,
+    ...visibilityResourceMetrics
+  };
   const visible = (key: string) =>
     (key !== 'service' || !!groups.service) &&
     !canOmitMetricGroup(groups[key] || [], allMetrics);
   const local = (key: string) => metrics[key];
+  const visibilityLocal = (key: string) => visibilityRuntimeMetrics[key];
   const latencyMetrics = ['ttft', 'tpot', 'itl'].filter(
-    (key) => !canOmitMetric(metrics[key])
+    (key) => !canOmitMetric(visibilityRuntimeMetrics[key])
   );
   const latencySpan =
     latencyMetrics.length === 3 ? 8 : latencyMetrics.length === 2 ? 12 : 24;
@@ -82,7 +105,7 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
     note?: string,
     span: 8 | 12 | 24 = 12
   ) =>
-    canOmitMetric(metrics[key]) ? null : (
+    canOmitMetric(visibilityRuntimeMetrics[key]) ? null : (
       <Col xs={24} xl={span} key={key}>
         <MetricChart
           colorDomain={colorDomain}
@@ -90,28 +113,38 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
           showSummary={false}
           metricKey={key}
           title={title || t(`metric.${key}`)}
-          compactEmpty={compactMetricEmpty(metrics[key])}
+          compactEmpty={compactMetricEmpty(
+            metrics[key] ?? visibilityRuntimeMetrics[key]
+          )}
           metric={metrics[key]}
           note={note}
         />
       </Col>
     );
-  const tokenMetric =
+  const buildTokenMetric = (
+    source: Record<string, (typeof metrics)[string]>
+  ) =>
     scope.view === 'instances'
-      ? metrics.output_tokens
+      ? source.output_tokens
       : withTokenTotal({
           metric: combineMetrics([
-            [t('metric.input_tokens'), metrics.input_tokens],
-            [t('metric.output_tokens'), metrics.output_tokens]
+            [t('metric.input_tokens'), source.input_tokens],
+            [t('metric.output_tokens'), source.output_tokens]
           ]),
-          input: metrics.input_tokens,
-          output: metrics.output_tokens,
+          input: source.input_tokens,
+          output: source.output_tokens,
           totalLabel: t('metric.total_tokens'),
           pd: false
         });
+  const tokenMetric = buildTokenMetric(metrics);
+  const visibilityTokenMetric = buildTokenMetric(visibilityRuntimeMetrics);
   const requestMetric = combineMetrics([
     [t('metric.running_requests'), local('running_requests')],
     [t('metric.waiting_requests'), local('waiting_requests')]
+  ]);
+  const visibilityRequestMetric = combineMetrics([
+    [t('metric.running_requests'), visibilityLocal('running_requests')],
+    [t('metric.waiting_requests'), visibilityLocal('waiting_requests')]
   ]);
   const llm = (
     <Flex vertical gap={16}>
@@ -119,7 +152,7 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
         {latencyMetrics.map((key) =>
           chart(key, undefined, t(`help.${key}`), latencySpan)
         )}
-        {!canOmitMetric(tokenMetric) && (
+        {!canOmitMetric(visibilityTokenMetric) && (
           <Col xs={24} xl={12}>
             <MetricChart
               colorDomain={colorDomain}
@@ -140,7 +173,9 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
                   : 'tokenThroughput'
               )}
               metric={tokenMetric}
-              compactEmpty={compactMetricEmpty(tokenMetric)}
+              compactEmpty={compactMetricEmpty(
+                tokenMetric ?? visibilityTokenMetric
+              )}
               note={
                 [
                   scope.view === 'aggregate'
@@ -153,7 +188,7 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
             />
           </Col>
         )}
-        {!canOmitMetric(requestMetric) && (
+        {!canOmitMetric(visibilityRequestMetric) && (
           <Col xs={24} xl={12}>
             <MetricChart
               colorDomain={colorDomain}
@@ -165,7 +200,9 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
               ]}
               title={t('requestQueues')}
               metric={requestMetric}
-              compactEmpty={compactMetricEmpty(requestMetric)}
+              compactEmpty={compactMetricEmpty(
+                requestMetric ?? visibilityRequestMetric
+              )}
               note={t('current')}
             />
           </Col>
@@ -225,11 +262,22 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
       }
     ].filter((section) => visible(section.key))
   );
+  const latencyStatistics = useLatencyStatistics()?.statistics ?? ['p99'];
+  const latencyMetaLabel = latencyStatistics
+    .map((stat) =>
+      stat === 'avg'
+        ? intl.formatMessage({ id: 'modelMonitoring.badge.avg' })
+        : stat.toUpperCase()
+    )
+    .join(' / ');
+  const viewLabel = t(scope.view === 'instances' ? 'byInstance' : 'aggregate');
   const sectionMeta = (section: string) => {
+    const timeLabel = scopeTimeLabel(scope);
     if (section === 'llm')
-      return `${scopeTimeLabel(scope)} · ${t('allInstances')} · ${t(scope.view === 'instances' ? 'byInstance' : 'aggregate')}`;
-    if (section === 'stages' || section === 'cache') return '';
-    return scopeTimeLabel(scope);
+      return `${timeLabel} · ${t('allInstances')} · ${viewLabel}`;
+    if (section === 'stages') return `${timeLabel} · ${latencyMetaLabel}`;
+    if (section === 'cache') return `${timeLabel} · ${viewLabel}`;
+    return timeLabel;
   };
   const contextNote = `${t(runtime.data?.history_scope === 'current_instances_with_observed_source_history' ? 'runtimeHistory' : 'historyScope')}${resources.data ? ` ${t('hardwareHistory')}` : ''}`;
   const sectionHelp = (section: string) =>
@@ -245,33 +293,33 @@ const OrdinaryMonitoringTab = forwardRef<MonitoringTabHandle>((_props, ref) => {
       data-model-monitor-layout
       aria-busy={runtime.loading}
     >
-      <div className={navStyles.panel} data-model-monitor-panel>
+      <div className={navStyles.toolbarBar}>
         <ScopeToolbar
           embedded
+          showViewControl
           extra={
             <ObservationNotes
               metrics={allMetrics}
               groups={groups}
               size="middle"
+              iconOnly
             />
           }
-        />
-        <SectionNavigation
-          embedded
-          sections={sections}
-          expanded={expanded}
-          onOpen={openSection}
-          onChange={changeExpanded}
-          contextNote={contextNote}
-          extra={<MonitoringViewControl compact />}
         />
       </div>
       <RequestNotice state={runtime} showLoading={false} />
       <AvailabilityNotice
-        available={runtime.data?.available}
-        reason={runtime.data?.reason}
+        available={runtimeAvailability.available}
+        reason={runtimeAvailability.reason}
       />
       <PerformanceStats />
+      <SectionNavigation
+        sections={sections}
+        expanded={expanded}
+        onOpen={openSection}
+        onChange={changeExpanded}
+        contextNote={contextNote}
+      />
       {sections.map((section) => (
         <MonitoringSectionCard
           key={section.key}

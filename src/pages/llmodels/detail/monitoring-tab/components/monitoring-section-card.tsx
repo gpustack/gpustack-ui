@@ -58,7 +58,7 @@ export default function MonitoringSectionCard({
         styles={{
           root: { border: 0 },
           header: { borderBottom: 0 },
-          content: { padding: 'var(--ant-padding) 0 var(--ant-padding-lg)' }
+          content: { padding: 'var(--ant-padding) 0 0' }
         }}
         title={
           <Flex align="center" gap={4} wrap>

@@ -47,6 +47,13 @@ const Exception: React.FC<{
           status="404"
           title="404"
           subTitle={intl.formatMessage({ id: 'common.permission.404' })}
+          style={{
+            minHeight: 'calc(100vh - 300px)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            alignItems: 'center'
+          }}
           extra={
             <Button type="primary" onClick={() => history.push('/')}>
               {intl.formatMessage({ id: 'common.button.back' })}

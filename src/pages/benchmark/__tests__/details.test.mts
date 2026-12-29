@@ -41,7 +41,7 @@ mock.module('ahooks', {
     useThrottleFn: (f: any) => ({ run: f })
   }
 });
-mock.module('antd', { namedExports: { Flex: pass } });
+mock.module('antd', { namedExports: { ConfigProvider: pass, Flex: pass } });
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: ({ children, tooltipProps }: any) =>
@@ -95,7 +95,7 @@ for (const file of [
     defaultExport:
       file === 'components/detail-content.tsx'
         ? renderDetailContent
-        : file.includes('fade-in')
+        : file === 'components/fade-in.tsx'
           ? pass
           : () => null
   });

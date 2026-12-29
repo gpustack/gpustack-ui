@@ -1,21 +1,16 @@
 import { collapsedMenuGroupsAtom } from '@/atoms/settings';
-import { CaretDownOutlined } from '@ant-design/icons';
+import { RightOutlined } from '@ant-design/icons';
 import { IconFont, OverlayScroller } from '@gpustack/core-ui';
 import { Link, useAppData, useLocation } from '@umijs/max';
 import { useDebounceFn } from 'ahooks';
-import { Tooltip } from 'antd';
+import { Popover, Tooltip } from 'antd';
 import { createStyles, type FullToken } from 'antd-style';
 import { useAtom } from 'jotai';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { type SiderMenuItem } from './sider-menu-filter';
+import SiderMenuSearch from './sider-menu-search';
 
-interface MenuItem {
-  icon?: string;
-  selectedIcon?: string;
-  defaultIcon?: string;
-  children?: MenuItem[];
-
-  [key: string]: any;
-}
+type MenuItem = SiderMenuItem;
 
 interface SiderMenuProps {
   menuData: MenuItem[];
@@ -23,34 +18,64 @@ interface SiderMenuProps {
   initialState: Global.InitialStateType;
 }
 
+const isRouteSelected = (menuItem: MenuItem, pathname: string): boolean =>
+  pathname === menuItem.path || Boolean(menuItem.subMenu?.includes(pathname));
+
+const hasSelectedChild = (menuGroup: MenuItem, pathname: string): boolean =>
+  Boolean(
+    menuGroup.children?.some((child) => isRouteSelected(child, pathname))
+  );
+
 const useStyles = createStyles(
   ({ css, token }: { css: any; token: FullToken }) => {
-    // @ts-ignore
-    const { Menu } = token;
-
     // Hover feedback only. Nothing about collapsing or expanding the sider is
     // animated from here — the rail's own width transition is the whole effect.
     const motion = `${token.motionDurationMid} ${token.motionEaseInOut}`;
 
     return {
       siderMenu: css`
+        display: flex;
+        flex-direction: column;
         width: 100%;
+        height: 100%;
+        min-height: 0;
+        &:not(.sider-menu-collapsed) {
+          .sider-menu-list {
+            min-width: calc(
+              var(--sider-expanded-width, 220px) - var(
+                  --sider-gutter-inline,
+                  12px
+                ) *
+                2
+            );
+          }
+        }
         &.sider-menu-collapsed {
-          .menu-item-title {
-            /* Fades out, but has to finish well inside the rail's own 200ms.
-               The row clips at overflow:hidden and the clip edge sweeps from
-               204px back to 48px, so any label still visible when that edge
-               reaches it gets progressively shortened — the "tail". Half the
-               rail duration, front-loaded by ease-out (~85% of the drop is
-               spent in the first two thirds), leaves the label all but gone
-               before the edge arrives.
-               opacity rather than display/visibility because the row still has
-               to keep its box: the collapsed row clips at x=48 while the label
-               starts at x=44, so ~4px of the first glyph would otherwise show
-               in the resting collapsed state. */
+          .menu-item-title,
+          .group-chevron {
             opacity: 0;
-            transition: opacity ${token.motionDurationFast}
-              ${token.motionEaseOut};
+            pointer-events: none;
+            text-overflow: clip;
+            transition: none;
+          }
+
+          .group-header-icon {
+            left: 8px;
+            opacity: 1;
+            transition: opacity 0.1s ${token.motionEaseOut};
+          }
+
+          .menu-group-section {
+            margin-top: 4px;
+          }
+
+          .menu-group-header,
+          .menu-item {
+            width: 32px;
+            margin-left: calc(var(--sider-menu-item-padding-inline) - 8px);
+            padding-inline: 8px;
+            border-radius: var(--border-radius-lg);
+            color: var(--ant-color-text);
           }
         }
         .os-scrollbar-vertical .os-scrollbar-handle {
@@ -58,58 +83,91 @@ const useStyles = createStyles(
           max-width: 4px;
         }
       `,
-      groupTitle: css`
+      groupSection: css`
+        margin-top: 8px;
+      `,
+      groupHeader: css`
+        position: relative;
+        width: 100%;
         display: flex;
         align-items: center;
-        gap: 8px;
+        justify-content: flex-start;
+        height: 32px;
+        line-height: 32px;
+        padding-block: 0;
+        padding-inline: var(--sider-menu-item-padding-inline) 28px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
         cursor: pointer;
         white-space: nowrap;
-        padding: var(--ant-padding-xs) var(--ant-padding);
-        font-size: 12px;
-        padding-bottom: 4px;
         overflow: hidden;
-        height: 30px;
-        /* Deliberately NOT transitioned. Each group title grows ~41px on
-           expand, which pushes every row below it down — rows near the bottom
-           travel much further than rows near the top, so animating it shears
-           the whole list into a parallelogram and fights the horizontal
-           reveal. Snapping the vertical layout in one frame leaves the rail's
-           width as the only thing in motion. */
+        color: var(--ant-color-text);
+        font-size: var(--font-size-small);
+        font-weight: var(--font-weight-medium);
+        transition:
+          color ${motion},
+          background-color ${motion};
+
         &:hover {
-          .group-title-text {
-            color: var(--ant-color-text);
-          }
+          background-color: var(--ant-color-fill-tertiary);
+          color: var(--ant-color-text);
         }
-        .anticon {
-          transform: scale(0.8);
+
+        &:focus-visible {
+          outline: 2px solid var(--ant-color-primary);
+          outline-offset: -2px;
         }
-        /* 500, per the title tier the rest of the product uses (page / drawer /
-           section titles are all 500). It also gives the group / item split a
-           second channel, so the colour gap no longer has to carry it alone —
-           which is what let the items be lightened back to a legible .55
-           instead of the 3.30:1 tertiary they needed to stay scannable. */
-        .group-title-text {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          font-size: 12px;
+
+        &.group-header-selected {
+          background-color: var(--ant-color-fill-secondary);
           color: var(--ant-color-text);
           font-weight: var(--font-weight-medium);
         }
 
-        &.menu-item-group-title-collapsed {
-          position: relative;
-          height: 1px;
-          padding-block: 0;
-          padding-inline: 0;
-          justify-content: center;
+        .group-header-left {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          width: 100%;
+          min-width: 0;
+          overflow: hidden;
+        }
 
-          .group-title-text {
-            /* overflow:hidden clips to the padding box, so this 1px row still
-               paints a 1px band through the middle of the label. Hide it
-               outright. No transition, same as the item labels. */
-            opacity: 0;
-          }
+        .anticon {
+          font-size: var(--sider-menu-icon-size);
+          flex-shrink: 0;
+        }
+
+        .group-header-icon {
+          position: absolute;
+          left: var(--sider-menu-item-padding-inline);
+          top: 50%;
+          transform: translateY(-50%);
+          opacity: 0;
+          pointer-events: none;
+          transition: none;
+        }
+
+        .menu-item-title {
+          opacity: 1;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          transition: none;
+        }
+
+        .group-chevron {
+          position: absolute;
+          right: 12px;
+          top: 50%;
+          transform: translateY(calc(-50% + 0.5px));
+          font-size: 10px;
+          color: var(--ant-color-text-secondary);
+          transition: color ${motion};
+        }
+
+        &:hover .group-chevron {
+          color: var(--ant-color-text);
         }
       `,
       menuItemContent: css`
@@ -124,99 +182,191 @@ const useStyles = createStyles(
         gap: 12px;
         cursor: pointer;
         position: relative;
-        /* Collapsed, the usable rail is 48px wide and this row's content box
-           is exactly the icon's 16px — so the icon is already centered at
-           this padding. Never re-center it for the collapsed state: the class
-           lands before the sider has finished animating its width, so
-           centering would fling the icon right and slide it back. */
-        padding-inline: var(--sider-menu-item-padding-inline) var(--ant-padding);
+        padding-inline: var(--sider-menu-item-padding-inline) 12px;
         border-radius: inherit;
         overflow: hidden;
         white-space: nowrap;
-        height: ${Menu.itemHeight}px;
-        line-height: ${Menu.itemHeight}px;
-        /* Colours BOTH the icon and the label — neither .anticon nor
-           .menu-item-title overrides it. See the token for why it is .55 and
-           not one of antd's steps: tertiary (.45) was the original choice and
-           gave the rail its hierarchy against the group titles, but 3.30:1
-           fails AA for a label; secondary (.65) passes but flattens the list.
-           4.67:1 light / 6.15:1 dark. */
+        height: 32px;
+        line-height: 32px;
+        font-size: var(--font-size-base);
+        font-weight: var(--font-weight-normal);
         color: var(--color-sider-item-text);
         transition:
           color ${motion},
           background-color ${motion};
-        /* Fills come from the antd tokens rather than the hardcoded Menu ones,
-           so one declaration serves both themes. The dark values were wrong in
-           both directions: itemHoverBg rgb(24 25 27) is DARKER than the dark
-           sider, so hovering punched a hole instead of lifting the row, and
-           itemHoverColor rgba(0,0,0,1) is literally black text on a dark
-           surface — 1.19:1, invisible. Both were copied from the light theme.
 
-           The sider is NOT white: it shows through to the page background,
-           measured live at #f4f5f6 (dark: #141414). That sits close enough to
-           white that the neutral fills all compress — tertiary 1.094,
-           secondary 1.145, fill 1.415 — so there is no room to separate hover
-           and selected by fill STRENGTH alone without the selected row turning
-           into a slab. The strongest step was tried and read as exactly that.
-           So the fill only ever says "the mouse is here", and selected is told
-           apart by its ink and its filled glyph instead. */
         &:hover {
           background-color: var(--ant-color-fill-tertiary);
           color: var(--ant-color-text);
         }
+
         &:focus-visible {
-          /* Keep the ring inside the row so its overflow-hidden wrapper cannot clip it. */
           outline: 2px solid var(--ant-color-primary);
           outline-offset: -2px;
         }
-        /* Selected is NEUTRAL. It used to paint the row in COLOR_PRIMARY,
-           which failed twice over: 3.30:1 against the selected fill, and the
-           single most prominent use of brand colour in the app's skeleton
-           marking a navigation state rather than a semantic one.
-           "You are here" is already carried by the icon swapping to its filled
-           variant — every route ships a selectedIcon, so that channel is
-           fully populated and costs nothing. Background says where the MOUSE
-           is; the filled glyph says where YOU are. Two meanings, two channels.
-           The .anticon override that used to sit here is gone with it: the
-           icon inherits the row colour, so stating it twice was one channel
-           doing one job in two places. */
+
         &.menu-item-selected {
           background-color: var(--ant-color-fill-secondary);
           color: var(--ant-color-text);
+          font-weight: var(--font-weight-medium);
         }
+
         &:active {
           background-color: var(--ant-color-fill-secondary);
           color: var(--ant-color-text);
         }
+
         .anticon {
           font-size: var(--sider-menu-icon-size);
-          /* The collapsed rail clips this row down to the icon's own width;
-             without this flexbox squeezes the icon and it drifts as the
-             width animates. */
           flex-shrink: 0;
         }
+
         .menu-item-title {
-          /* Deliberately no transition declared here, so expanding restores the
-             label in one frame and the widening rail wipes it into view. Fading
-             it in as well would be a second reveal mechanism racing the first.
-             This also leaves nothing for the collapsed rule to inherit — that
-             rule states its own fade in full, so the two directions can be
-             retimed independently. */
           opacity: 1;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          transition: none;
         }
       `,
-      menuItemGroup: css`
+      treeGroup: css`
+        display: grid;
+        grid-template-rows: 1fr;
+        opacity: 1;
+        visibility: visible;
+        margin: 1px 0 4px;
+        transition:
+          grid-template-rows 0.24s cubic-bezier(0.4, 0, 0.2, 1) 0.04s,
+          opacity 0.18s ease-out 0.06s,
+          margin 0.24s cubic-bezier(0.4, 0, 0.2, 1) 0.04s,
+          visibility 0s linear 0s;
+
         &.menu-item-group-hidden {
+          grid-template-rows: 0fr;
+          opacity: 0;
+          visibility: hidden;
+          margin-top: 0;
+          margin-bottom: 0;
+          pointer-events: none;
+          transition:
+            grid-template-rows 0.22s cubic-bezier(0.4, 0, 0.2, 1) 0.04s,
+            opacity 0.1s ease-out 0s,
+            margin 0.22s cubic-bezier(0.4, 0, 0.2, 1) 0.04s,
+            visibility 0s linear 0.26s;
+        }
+
+        &.menu-item-group-sider-collapsed {
           display: none;
         }
       `,
-      line: css`
-        height: 1px;
-        margin-block: 6px;
-        background-color: ${token.colorSplit};
-        position: absolute;
-        left: -2px;
-        right: -2px;
+      treeGroupInner: css`
+        position: relative;
+        min-height: 0;
+        overflow: hidden;
+      `,
+      childItemContent: css`
+        margin: 2px 0;
+        border-radius: 4px;
+        overflow: hidden;
+      `,
+      childItemWrapper: css`
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 12px;
+        cursor: pointer;
+        position: relative;
+        padding-inline: var(--sider-menu-item-padding-inline) 12px;
+        border-radius: inherit;
+        overflow: hidden;
+        white-space: nowrap;
+        height: 32px;
+        line-height: 32px;
+        font-size: var(--font-size-base);
+        color: var(--color-sider-item-text);
+        transition:
+          color ${motion},
+          background-color ${motion};
+
+        &:hover {
+          background-color: var(--ant-color-fill-tertiary);
+          color: var(--ant-color-text);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--ant-color-primary);
+          outline-offset: -2px;
+        }
+
+        &.menu-item-selected {
+          background-color: var(--ant-color-fill-secondary);
+          color: var(--ant-color-text);
+          font-weight: var(--font-weight-medium);
+        }
+
+        &:active {
+          background-color: var(--ant-color-fill-secondary);
+          color: var(--ant-color-text);
+        }
+
+        .anticon {
+          font-size: var(--sider-menu-icon-size);
+          flex-shrink: 0;
+        }
+
+        .menu-item-title {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      `,
+      flyoutContent: css`
+        min-width: 184px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      `,
+      flyoutTitle: css`
+        padding: 4px 8px 6px;
+        margin-bottom: 2px;
+        border-bottom: 1px solid ${token.colorSplit};
+        font-size: 12px;
+        font-weight: var(--font-weight-medium);
+        color: ${token.colorTextTertiary};
+      `,
+      flyoutItem: css`
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 8px;
+        border-radius: 4px;
+        font-size: var(--font-size-base);
+        color: ${token.colorTextSecondary};
+        text-decoration: none;
+        transition:
+          background-color 0.12s ease,
+          color 0.12s ease;
+
+        .anticon {
+          font-size: 16px;
+          flex-shrink: 0;
+        }
+
+        &:hover {
+          background-color: ${token.colorFillTertiary};
+          color: ${token.colorText};
+        }
+
+        &.flyout-item-selected {
+          background-color: ${token.colorFillSecondary};
+          color: ${token.colorText};
+          font-weight: var(--font-weight-medium);
+        }
+      `,
+      scrollArea: css`
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        margin-right: var(--sider-gutter-inline, 12px);
       `
     };
   }
@@ -226,6 +376,7 @@ const SiderMenu: React.FC<SiderMenuProps> = (props) => {
   const { menuData, collapsed } = props;
   const { styles, cx } = useStyles();
   const location = useLocation();
+  const [openFlyoutKey, setOpenFlyoutKey] = useState<string | null>(null);
   const [storedCollapsedGroups, setCollapsedGroups] = useAtom(
     collapsedMenuGroupsAtom
   );
@@ -242,63 +393,32 @@ const SiderMenu: React.FC<SiderMenuProps> = (props) => {
 
   const { preloadRoute } = useAppData();
 
-  // Half a second is long for a hover intent, and deliberately so: this is a
-  // bet that cannot be called off. Once `preloadRoute` fires the chunks go out
-  // through webpack's script injection, which has no abort path, and a request
-  // already in flight is never preempted by a later one of the same priority —
-  // route chunks are all Low. Over HTTP/1.1, which is how GPUStack is usually
-  // reached, a route's several chunks then hold most of the six-connection
-  // budget until they land, so guessing wrong delays whichever page the user
-  // did pick by however long the wrong one takes. The upside is capped at the
-  // pause-to-click interval; the downside is not. Waiting for a real decision
-  // is the only hedge available, and it disposes of a pointer sweeping the rail
-  // for free.
-  //
-  // The one published figure nearby is Windows' SPI_GETMOUSEHOVERTIME, 400ms —
-  // the OS-level idea of a hover that means something, and what tooltips appear
-  // on, so users carry an internalised sense of the interval. We sit above it
-  // rather than on it: a tooltip surfacing on a wrong guess costs nothing,
-  // where this does. The prefetch libraries all sit far below (instant.page at
-  // 65ms, umi's own default at 50ms) and none of their numbers transfer — every
-  // one assumes a cheap prefetch, meaning rel=prefetch at Lowest priority or h2
-  // with no connection to contend for.
-  //
-  // One instance for the whole menu, so the trailing call carries whichever row
-  // the pointer came to rest on and arriving somewhere new supersedes the last
-  // without needing an explicit cancel.
   const { run: schedulePreload, cancel: cancelPreload } = useDebounceFn(
     (path: string) => preloadRoute?.(path),
     { wait: 500 }
   );
 
-  const handleToggleGroup = (e: any, menuGroup: any) => {
+  const handleToggleGroup = (e: React.MouseEvent, menuGroup: MenuItem) => {
     e.stopPropagation();
-
+    const key = menuGroup.key || menuGroup.path || '';
+    if (!key) {
+      return;
+    }
+    if (collapsed) {
+      setOpenFlyoutKey((prev) => (prev === key ? null : key));
+      return;
+    }
     setCollapsedGroups(
-      collapsedGroups.includes(menuGroup.key)
-        ? collapsedGroups.filter((key) => key !== menuGroup.key)
-        : [...collapsedGroups, menuGroup.key]
+      collapsedGroups.includes(key)
+        ? collapsedGroups.filter((k) => k !== key)
+        : [...collapsedGroups, key]
     );
   };
 
-  const menuItemRender = (menuItem: MenuItem, key: string) => {
-    const selected =
-      location.pathname === menuItem.path ||
-      menuItem.subMenu?.includes(location.pathname);
-    const to = menuItem.path.replace('/*', '');
+  const renderTopLevelItem = (menuItem: MenuItem, key: string) => {
+    const selected = isRouteSelected(menuItem, location.pathname);
+    const to = (menuItem.path || '').replace('/*', '');
 
-    // Keep this subtree identical in both states — the icon and the label
-    // always render, and only their styles change. Branching the DOM on
-    // `collapsed` would remount every row on each toggle, and would remount
-    // the Link on a different parent depending on whether Tooltip wraps it.
-    //
-    // Preloading is wired by hand instead of through Link's `prefetch` prop.
-    // Tooltip clones the Link and assigns its own onMouseEnter, which lands
-    // after the one LinkWithPrefetch installs and wins — so the built-in never
-    // fires as long as Tooltip is the parent. A handler declared on the
-    // element does still run: rc-trigger calls back into the original
-    // element's props from fireEvents. `preloadRoute` is the very function the
-    // prop would have reached, so the work performed is unchanged.
     return (
       <div
         className={cx(styles.menuItemContent, 'menu-item-content')}
@@ -317,13 +437,157 @@ const SiderMenu: React.FC<SiderMenuProps> = (props) => {
             <IconFont
               type={
                 selected
-                  ? menuItem.selectedIcon || ''
+                  ? menuItem.selectedIcon || menuItem.defaultIcon || ''
                   : menuItem.defaultIcon || ''
               }
-            ></IconFont>
+            />
             <span className="menu-item-title">{menuItem.name}</span>
           </Link>
         </Tooltip>
+      </div>
+    );
+  };
+
+  const renderTreeChildItem = (menuItem: MenuItem, key: string) => {
+    const selected = isRouteSelected(menuItem, location.pathname);
+    const to = (menuItem.path || '').replace('/*', '');
+
+    return (
+      <div
+        className={cx(styles.childItemContent, 'menu-item-content')}
+        key={key}
+      >
+        <Link
+          to={to}
+          target={menuItem.target}
+          className={cx(styles.childItemWrapper, 'menu-item', {
+            'menu-item-selected': selected
+          })}
+          onMouseEnter={() => schedulePreload(to)}
+          onMouseLeave={cancelPreload}
+        >
+          <IconFont
+            type={
+              selected
+                ? menuItem.selectedIcon || menuItem.defaultIcon || ''
+                : menuItem.defaultIcon || ''
+            }
+          />
+          <span className="menu-item-title">{menuItem.name}</span>
+        </Link>
+      </div>
+    );
+  };
+
+  const renderFlyoutContent = (group: MenuItem) => (
+    <div className={styles.flyoutContent}>
+      <div className={styles.flyoutTitle}>{group.name}</div>
+      {group.children?.map((child) => {
+        const selected = isRouteSelected(child, location.pathname);
+        const to = (child.path || '').replace('/*', '');
+        return (
+          <Link
+            key={child.key || to}
+            to={to}
+            target={child.target}
+            className={cx(styles.flyoutItem, {
+              'flyout-item-selected': selected
+            })}
+            onMouseEnter={() => schedulePreload(to)}
+            onMouseLeave={cancelPreload}
+            onClick={() => setOpenFlyoutKey(null)}
+          >
+            <IconFont
+              type={
+                selected
+                  ? child.selectedIcon || child.defaultIcon || ''
+                  : child.defaultIcon || ''
+              }
+            />
+            <span>{child.name}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+
+  const renderGroup = (item: MenuItem) => {
+    const groupKey = item.key || item.path || '';
+    const isGroupCollapsed = collapseKeys.has(groupKey);
+    const groupActive = hasSelectedChild(item, location.pathname);
+    const showGroupSelected =
+      groupActive && (Boolean(collapsed) || isGroupCollapsed);
+    const fallbackIcon =
+      item.children?.[0]?.defaultIcon || item.children?.[0]?.icon || '';
+    const groupIconType = showGroupSelected
+      ? item.selectedIcon || item.defaultIcon || item.icon || fallbackIcon
+      : item.defaultIcon || item.icon || fallbackIcon;
+
+    const headerButton = (
+      <button
+        type="button"
+        className={cx(styles.groupHeader, 'menu-group-header', {
+          'group-header-selected': showGroupSelected
+        })}
+        aria-haspopup={collapsed ? 'menu' : undefined}
+        aria-expanded={collapsed ? openFlyoutKey === groupKey : !isGroupCollapsed}
+        onClick={(e) => handleToggleGroup(e, item)}
+        onKeyDown={(e) => {
+          if (collapsed && e.key === 'Escape' && openFlyoutKey === groupKey) {
+            e.preventDefault();
+            setOpenFlyoutKey(null);
+          }
+        }}
+      >
+        <span className="group-header-left">
+          <IconFont className="group-header-icon" type={groupIconType} />
+          <span className="menu-item-title">{item.name}</span>
+        </span>
+        <RightOutlined
+          className="group-chevron"
+          rotate={isGroupCollapsed ? 0 : 90}
+        />
+      </button>
+    );
+
+    return (
+      <div
+        key={groupKey}
+        className={cx(styles.groupSection, 'menu-group-section')}
+      >
+        <div className={styles.menuItemContent}>
+          <Popover
+            placement="rightTop"
+            arrow={false}
+            trigger={['hover', 'focus', 'click']}
+            mouseEnterDelay={0.06}
+            mouseLeaveDelay={0.12}
+            styles={{ container: { padding: 6 } }}
+            open={Boolean(collapsed) && openFlyoutKey === groupKey}
+            onOpenChange={(nextOpen) => {
+              if (!collapsed) {
+                return;
+              }
+              setOpenFlyoutKey(nextOpen ? groupKey : null);
+            }}
+            content={collapsed ? renderFlyoutContent(item) : null}
+          >
+            {headerButton}
+          </Popover>
+        </div>
+        <div
+          className={cx(styles.treeGroup, {
+            'menu-item-group-hidden': isGroupCollapsed,
+            'menu-item-group-sider-collapsed': Boolean(collapsed)
+          })}
+          aria-hidden={Boolean(collapsed) || isGroupCollapsed}
+        >
+          <div className={styles.treeGroupInner}>
+            {item.children?.map((child: MenuItem) =>
+              renderTreeChildItem(child, child.key || child.path || '')
+            )}
+          </div>
+        </div>
       </div>
     );
   };
@@ -334,56 +598,30 @@ const SiderMenu: React.FC<SiderMenuProps> = (props) => {
         'sider-menu-collapsed': collapsed
       })}
     >
-      <OverlayScroller
-        styles={{
-          wrapper: {
-            paddingInline: 0,
-            maxHeight: '100%'
-          }
-        }}
-      >
-        <div style={{ paddingRight: 8 }}>
-          {menuData.map((item: MenuItem, index: number) => (
-            <div key={item.key}>
-              {item.children && item.children.length > 0 ? (
-                <>
-                  <div
-                    className={cx(styles.groupTitle, {
-                      'menu-item-group-title-collapsed': collapsed
-                    })}
-                    onClick={(e) => handleToggleGroup(e, item)}
-                  >
-                    {/* Mounted in both states and hidden by style, so toggling
-                        the sider doesn't remount every group header. The
-                        collapsed row is 1px tall, which is why the styles hide
-                        this outright rather than relying on the clip. */}
-                    <span className="group-title-text">
-                      <span>{item.name}</span>
-                      <CaretDownOutlined
-                        rotate={collapseKeys.has(item.key) ? -90 : 0}
-                      ></CaretDownOutlined>
-                    </span>
-                    {collapsed && <span className={styles.line}></span>}
-                  </div>
-                  <div
-                    className={cx(styles.menuItemGroup, {
-                      'menu-item-group-collapsed': collapsed,
-                      'menu-item-group-hidden':
-                        !collapsed && collapseKeys.has(item.key)
-                    })}
-                  >
-                    {item.children?.map((child: MenuItem) =>
-                      menuItemRender(child, child.key)
-                    )}
-                  </div>
-                </>
-              ) : (
-                menuItemRender(item, item.key)
-              )}
-            </div>
-          ))}
-        </div>
-      </OverlayScroller>
+      <SiderMenuSearch
+        menuData={menuData || []}
+        collapsed={Boolean(collapsed)}
+        onPreloadRoute={schedulePreload}
+      />
+      <div className={styles.scrollArea}>
+        <OverlayScroller
+          styles={{
+            wrapper: {
+              paddingInline: 0,
+              maxHeight: '100%',
+              height: '100%'
+            }
+          }}
+        >
+          <div className="sider-menu-list" style={{ paddingBottom: 8 }}>
+            {(menuData || []).map((item: MenuItem) =>
+              item.children && item.children.length > 0
+                ? renderGroup(item)
+                : renderTopLevelItem(item, item.key || item.path || '')
+            )}
+          </div>
+        </OverlayScroller>
+      </div>
     </div>
   );
 };

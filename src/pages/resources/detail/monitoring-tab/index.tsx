@@ -12,14 +12,35 @@ import MetricGrid, { useHardwareCharts } from '../components/metric-grid';
 import ScopeToolbar from '../components/scope-toolbar';
 import { useResource } from '../config/context';
 import { useResourceIntl } from '../hooks/use-resource-intl';
+import NetworkLinkHealth from './components/network-link-health';
 
 export default function MonitoringTab() {
-  const { detail, target, scope } = useResource();
+  const { detail, target, scope, monitoringFocus, clearMonitoringFocus } =
+    useResource();
   const t = useResourceIntl(),
     charts = useHardwareCharts();
-  const [expanded, setExpanded] = useState(['host', 'gpu', 'storage']);
+  const [expanded, setExpanded] = useState([
+    'host',
+    'gpu',
+    'storage',
+    'network'
+  ]);
   const cancelNavigation = useRef<(() => void) | null>(null);
   useEffect(() => () => cancelNavigation.current?.(), []);
+  useEffect(() => {
+    if (target.kind !== 'worker' || monitoringFocus?.section !== 'network')
+      return;
+    setExpanded((values) =>
+      values.includes('network') ? values : [...values, 'network']
+    );
+    if (!monitoringFocus.portKey) {
+      cancelNavigation.current?.();
+      cancelNavigation.current = scrollWhenSectionSettles(
+        'model-monitor-network'
+      );
+      clearMonitoringFocus?.();
+    }
+  }, [target.kind, monitoringFocus, clearMonitoringFocus]);
   const groups =
     target.kind === 'gpu'
       ? [
@@ -52,6 +73,12 @@ export default function MonitoringTab() {
             label: t('storageMonitoring'),
             charts: charts.storage,
             help: t('filesystemHelp')
+          },
+          {
+            key: 'network',
+            label: t('networkLinkHealth'),
+            charts: null,
+            help: t('networkHelp')
           }
         ];
   const open = (key: string) => {
@@ -67,7 +94,10 @@ export default function MonitoringTab() {
   const hasMultipleGroups = groups.length > 1;
   return (
     <Flex vertical gap={16} data-model-monitor-layout>
-      <div className={navStyles.panel} data-model-monitor-panel>
+      <div
+        className={hasMultipleGroups ? navStyles.panel : navStyles.toolbarBar}
+        data-model-monitor-panel={hasMultipleGroups ? '' : undefined}
+      >
         <ScopeToolbar
           embedded
           extra={
@@ -110,7 +140,19 @@ export default function MonitoringTab() {
             </Typography.Text>
           }
         >
-          <MetricGrid charts={group.charts} />
+          {group.key === 'network' ? (
+            <NetworkLinkHealth
+              focusedPortKey={
+                monitoringFocus?.section === 'network' &&
+                expanded.includes('network')
+                  ? monitoringFocus.portKey
+                  : undefined
+              }
+              onFocusHandled={clearMonitoringFocus}
+            />
+          ) : group.charts ? (
+            <MetricGrid charts={group.charts} compactEmpty />
+          ) : null}
         </MonitoringSectionCard>
       ))}
     </Flex>

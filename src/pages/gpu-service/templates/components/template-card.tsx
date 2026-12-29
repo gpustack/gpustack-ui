@@ -1,7 +1,9 @@
 import ascendLogo from '@/assets/logo/ascend.png';
 import CambriconPNG from '@/assets/logo/cambricon.png';
+import denglinLogo from '@/assets/logo/denglin.png';
 import hyponPNG from '@/assets/logo/hygon.png';
 import iluvatarWEBP from '@/assets/logo/Iluvatar.png';
+import intelLogo from '@/assets/logo/intel.png';
 import jupyterLogo from '@/assets/logo/jupyter_logo.png';
 import metaxLogo from '@/assets/logo/metax.png';
 import mooreLogo from '@/assets/logo/moore-logo.png';
@@ -79,7 +81,7 @@ const StyledCard = styled(TemplateCard)`
   &:hover {
     .operations {
       background-color: var(--ant-color-fill-tertiary);
-      border-radius: var(--ant-border-radius-lg);
+      border-radius: var(--ant-border-radius);
     }
   }
 `;
@@ -191,7 +193,7 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
       return (
         <LogoImg
           src={imageLogo.logo}
-          height={imageLogo.type === 'ubuntu' ? 26 : 22}
+          height={imageLogo.type === 'ubuntu' ? 24 : 22}
         />
       );
     }
@@ -202,7 +204,7 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
         return (
           <IconFont
             type="icon-amd-logo"
-            style={{ fontSize: 36, color: 'var(--ant-color-text)' }}
+            style={{ fontSize: 24, color: 'var(--ant-color-text)' }}
           />
         );
       case manfacturerValueMap.ASCEND:
@@ -217,6 +219,10 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
         return <LogoImg src={iluvatarWEBP} height={22} />;
       case manfacturerValueMap.CAMBRICON:
         return <LogoImg src={CambriconPNG} height={22} />;
+      case manfacturerValueMap.INTEL:
+        return <LogoImg src={intelLogo} height={22} />;
+      case manfacturerValueMap.DENGLIN:
+        return <LogoImg src={denglinLogo} height={18} />;
       case manfacturerValueMap.THEAD:
         return (
           <LogoImg
@@ -273,7 +279,7 @@ const TemplateCardItem: React.FC<TemplateCardProps> = ({ data, onSelect }) => {
   return (
     <StyledCard
       clickable={false}
-      hoverable={true}
+      hoverable={false}
       disabled={false}
       height={126}
       ghost

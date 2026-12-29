@@ -24,5 +24,14 @@ export default {
   'apikeys.type.auto': '自动生成',
   'apikeys.type.custom': '自定义',
   'apikeys.button.ipConfig': 'IP 访问控制',
-  'quotaLimits.button.title': '配额限制'
+  'quotaLimits.button.title': '配额限制',
+  'apikeys.table.requestPriority': '优先级档位',
+  'apikeys.table.requestPriority.tips':
+    '该密钥的请求以哪个档位调度，在密钥的表单中设置；无论是谁编辑，可选范围都由密钥归属者的策略决定。',
+  'apikeys.form.requestPriorityClass': '优先级档位',
+  'apikeys.form.requestPriorityClass.description':
+    '留空则使用你自己的档位；「上限内自选」策略下为 baseline。',
+  'apikeys.requestPriority.current':
+    '你当前的优先级档位：{name}（{value}），策略：{policy}。',
+  'apikeys.requestPriority.fixedHint': '你的密钥始终以该档位运行。'
 };

@@ -1182,12 +1182,16 @@ const ImportYamlModal: React.FC<ImportYamlModalProps> = ({
         }}
         onCancel={() => setConfirming(false)}
         footer={
-          <Space size={20}>
-            <Button onClick={() => setConfirming(false)}>
+          <Space size={16}>
+            <Button
+              style={{ minWidth: 88 }}
+              onClick={() => setConfirming(false)}
+            >
               {intl.formatMessage({ id: 'common.button.cancel' })}
             </Button>
             <Button
               type="primary"
+              style={{ minWidth: 88 }}
               loading={loading}
               disabled={!ready}
               onClick={submit}

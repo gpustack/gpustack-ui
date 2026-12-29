@@ -100,10 +100,10 @@ export default function OverviewStats({ data }: { data: DashboardOverview }) {
             <OverviewCard>
               <Flex vertical style={{ height: '100%' }}>
                 <Flex vertical gap={8}>
-                  <Typography.Text type="secondary">
+                  <Typography.Text type="secondary" className={css.kpiLabel}>
                     <OverviewLabel help={item.help}>{item.title}</OverviewLabel>
                   </Typography.Text>
-                  <Flex align="baseline" gap="small" wrap>
+                  <Flex align="center" gap={8} wrap>
                     <strong className={css.value}>{item.value}</strong>
                     <Tooltip
                       title={
@@ -129,7 +129,7 @@ export default function OverviewStats({ data }: { data: DashboardOverview }) {
                 </Flex>
                 <div className={css.kpiFooter}>
                   {isTotal ? (
-                    <Flex vertical gap={2} style={{ width: '100%' }}>
+                    <Flex vertical gap={4} style={{ width: '100%' }}>
                       <Flex
                         justify="space-between"
                         gap="small"
@@ -169,7 +169,7 @@ export default function OverviewStats({ data }: { data: DashboardOverview }) {
                       </Flex>
                     </Flex>
                   ) : item.key === 'active_users' ? (
-                    <Flex vertical gap={2} style={{ width: '100%' }}>
+                    <Flex vertical gap={4} style={{ width: '100%' }}>
                       <Flex
                         justify="space-between"
                         gap="small"
@@ -200,7 +200,7 @@ export default function OverviewStats({ data }: { data: DashboardOverview }) {
                       </Flex>
                     </Flex>
                   ) : (
-                    <Flex vertical gap={2} style={{ width: '100%' }}>
+                    <Flex vertical gap={4} style={{ width: '100%' }}>
                       <Flex
                         justify="space-between"
                         gap="small"

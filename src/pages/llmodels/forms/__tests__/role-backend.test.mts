@@ -22,13 +22,24 @@ const field = ({ value, onChange, label, placeholder, description }: any) =>
     description &&
       createElement('span', { 'data-command-help': true }, description)
   );
-const backends = ['vLLM', 'SGLang', 'Custom', 'my-router'].map((value) => ({
-  label: value === 'my-router' ? 'Friendly router' : value,
-  title: value === 'my-router' ? 'Friendly router' : value,
-  value,
-  isBuiltIn: value !== 'my-router',
-  versions: [{ value: '1.0', label: '1.0' }]
-}));
+const backends = [
+  ...['vLLM', 'SGLang', 'Custom', 'my-router'].map((value) => ({
+    label: value === 'my-router' ? 'Friendly router' : value,
+    title: value === 'my-router' ? 'Friendly router' : value,
+    value,
+    isBuiltIn: value !== 'my-router',
+    versions: [{ value: '1.0', label: '1.0' }]
+  })),
+  {
+    label: 'Vendor SGLang',
+    title: 'Vendor SGLang',
+    value: 'vendor-sglang',
+    isBuiltIn: false,
+    backend_family: 'SGLang',
+    default_backend_param: ['--context-length=8192'],
+    versions: [{ value: 'nightly', label: 'nightly' }]
+  }
+];
 const flatten = (options: any[]): any[] =>
   options.flatMap((option) =>
     option.options ? flatten(option.options) : [option]
@@ -305,6 +316,45 @@ for (const name of ['prefill', 'decode']) {
           form.getFieldValue(['roles', 0, 'backend_version']),
           '2.0'
         );
+
+        if (name !== 'router') {
+          await choose('vendor-sglang');
+          assert.equal(
+            form.getFieldValue(['roles', 0, 'backend_version']),
+            null
+          );
+          const independent = rolesFormToPayload(
+            form.getFieldValue('roles'),
+            form.getFieldsValue(true)
+          )![0];
+          assert.equal(independent.backend, 'vendor-sglang');
+          assert.deepEqual(independent.backend_parameters, [
+            '--context-length=8192'
+          ]);
+          assert.equal('backend_family' in independent, false);
+          await act(async () => {
+            form.setFieldValue(['roles', 0, 'extended_kv_cache'], {
+              enabled: true,
+              mode: 'shared',
+              cache_service_id: 7
+            });
+          });
+          await choose('my-router');
+          assert.deepEqual(
+            form.getFieldValue(['roles', 0, 'extended_kv_cache']),
+            { enabled: false }
+          );
+          await choose('vendor-sglang');
+          await choose(inheritOption().value);
+          assert.equal(form.getFieldValue(['roles', 0, 'backend']), null);
+          assert.equal(
+            rolesFormToPayload(
+              form.getFieldValue('roles'),
+              form.getFieldsValue(true)
+            )![0].backend_parameters,
+            null
+          );
+        }
 
         await choose('Custom');
         assert.equal(container.querySelectorAll('select').length, 1);
@@ -880,6 +930,7 @@ test('switching a role to an unsupported backend or inheriting one disables role
       )
     );
     await selectBackend('SGLang');
+    await selectBackend('vendor-sglang');
     assert.deepEqual(
       ref.current!.getFieldValue(['roles', 0, 'speculative_config']),
       speculation

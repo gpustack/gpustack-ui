@@ -6,5 +6,7 @@ export default {
   'vendor.iluvatar': 'Iluvatar',
   'vendor.metax': 'MetaX',
   'vendor.cambricon': 'Cambricon',
-  'vendor.thead': 'T-Head PPU'
+  'vendor.thead': 'T-Head PPU',
+  'vendor.intel': 'Intel',
+  'vendor.denglin': 'Denglin'
 };

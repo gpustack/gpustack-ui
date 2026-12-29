@@ -30,12 +30,13 @@ export function workloadInfoEntries(
   return workloads.flatMap<WorkloadInfoEntry>((workload) => {
     const worker = workers.find(({ id }) => id === workload.worker_id);
     const local = workload.worker_id === record.worker_id;
-    const name =
-      worker?.name ||
-      (local ? record.worker_name : `Worker ${workload.worker_id}`);
     const peer = record.distributed_servers?.subordinate_workers?.find(
       ({ worker_id }) => worker_id === workload.worker_id
     );
+    const name =
+      worker?.name ||
+      (local ? record.worker_name : peer?.worker_name) ||
+      `Worker ${workload.worker_id}`;
     const ip = worker?.ip || (local ? record.worker_ip : peer?.worker_ip);
     const common = {
       workerName: name,

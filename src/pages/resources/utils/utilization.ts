@@ -4,6 +4,7 @@ export interface MemoryMetrics {
   total?: number | null;
   used?: number | null;
   allocated?: number | null;
+  allocatable?: number | null;
   utilization_rate?: number | null;
 }
 
@@ -35,19 +36,31 @@ export const formatRatioPercent = (
   return _.round((numerator / denominator) * 100, precision);
 };
 
+/** Measured usage only; what the scheduler allocated is a separate figure. */
 export const calcMemoryUtilization = (
   memory: MemoryMetrics | null | undefined
 ): number | null => {
   if (!memory) {
     return null;
   }
-
-  if (isFiniteNumber(memory.used) && memory.used > 0) {
-    if (isFiniteNumber(memory.utilization_rate)) {
-      return _.round(memory.utilization_rate, 0);
-    }
-    return formatRatioPercent(memory.used, memory.total, 0);
+  if (isFiniteNumber(memory.utilization_rate)) {
+    return _.round(memory.utilization_rate, 0);
   }
+  return isFiniteNumber(memory.used)
+    ? formatRatioPercent(memory.used, memory.total, 0)
+    : null;
+};
 
+/** Null when the share is unknown, so that it is not mistaken for 0%. */
+export const calcMemoryAllocation = (
+  memory: MemoryMetrics | null | undefined
+): number | null => {
+  if (
+    !isFiniteNumber(memory?.allocated) ||
+    !isFiniteNumber(memory.total) ||
+    memory.total <= 0
+  ) {
+    return null;
+  }
   return formatRatioPercent(memory.allocated, memory.total, 0);
 };

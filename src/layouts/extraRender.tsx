@@ -97,6 +97,15 @@ const DropdownWrapper = styled.div`
   background-color: var(--ant-color-bg-elevated);
   border-radius: var(--ant-border-radius-lg);
   padding: var(--ant-padding-xs);
+
+  html[data-theme='realDark'] & {
+    border: 1px solid var(--color-border-overlay);
+
+    .ant-dropdown-menu {
+      border: none;
+    }
+  }
+
   .ant-dropdown-menu {
     padding: 0;
     box-shadow: none;
@@ -378,7 +387,8 @@ export const ExtraContent = ({
           size="small"
           onClick={showVersion}
           style={{
-            color: 'var(--ant-color-text-tertiary)'
+            color: 'var(--ant-color-text-tertiary)',
+            borderRadius: 'var(--border-radius-lg)'
           }}
         >
           {version.version}
@@ -423,6 +433,22 @@ export const ExtraContent = ({
           intl.locale
         )}
       />
+      {/* The host's Settings page, which a plugin extends through
+          `AppPlugin.settings` rather than by owning the page. A plugin that
+          still ships a `GlobalSettings` component -- the enterprise plugin
+          before it moved its sections onto this page -- draws its own gear
+          here, so the host draws one only when none does, never two. For
+          platform administrators only, as the page is. */}
+      {!plugin?.components?.GlobalSettings &&
+        initialState?.currentUser?.is_admin && (
+          <IconWrapper
+            type="button"
+            aria-label={intl.formatMessage({ id: 'common.button.settings' })}
+            onClick={() => history.push('/settings')}
+          >
+            <IconFont type="icon-settings-02" className="font-size-16" />
+          </IconWrapper>
+        )}
       <PluginExtraField name="GlobalSettings" />
       <DropdownActions
         menu={{ ...userMenu }}

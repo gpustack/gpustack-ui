@@ -6,6 +6,7 @@ import {
   getTraceCapabilities,
   getTraceDetail,
   getTraceRecords,
+  tracePageSize,
   type TraceCapabilities,
   type TraceDetail,
   type TraceFilters,
@@ -20,7 +21,7 @@ export const defaultFilters: TraceFilters = {
   range: { window: defaultTraceWindow }
 };
 
-type RowsQuery = { filters: TraceFilters; cursor?: string };
+type RowsQuery = { filters: TraceFilters; pageSize: number; cursor?: string };
 
 function useSnapshot<T>(store: ScopedResource<T>) {
   return useSyncExternalStore(store.subscribe, () => store.snapshot);
@@ -41,23 +42,28 @@ export function useTraceData(modelId: number, tenant: string) {
   const isCurrent = () =>
     activeScope.current === scope && tenantKey() === tenant;
 
-  const loadRows = (filters: TraceFilters, cursor?: string) => {
+  const loadRows = (
+    filters: TraceFilters,
+    pageSize = tracePageSize,
+    cursor?: string
+  ) => {
     if (!isCurrent()) return;
     if (pendingRefresh.current) {
       // Run the latest search against the capabilities returned by this refresh.
       pendingRefresh.current.filters = filters;
+      pendingRefresh.current.pageSize = pageSize;
       pendingRefresh.current.cursor = cursor;
       return;
     }
     return stores.rows.load(
-      JSON.stringify([tenant, modelId, filters, cursor]),
-      (signal) => getTraceRecords(modelId, filters, signal, cursor),
+      JSON.stringify([tenant, modelId, filters, pageSize, cursor]),
+      (signal) => getTraceRecords(modelId, filters, signal, cursor, pageSize),
       isCurrent
     );
   };
-  const refresh = async (filters: TraceFilters) => {
+  const refresh = async (filters: TraceFilters, pageSize = tracePageSize) => {
     if (!isCurrent()) return;
-    const pending: RowsQuery = { filters };
+    const pending: RowsQuery = { filters, pageSize };
     pendingRefresh.current = pending;
     await stores.capabilities.load(
       scope,
@@ -68,7 +74,7 @@ export function useTraceData(modelId: number, tenant: string) {
     pendingRefresh.current = null;
     const { data, error } = stores.capabilities.snapshot;
     if (!error && data?.tracing_enabled && data.trace_query_configured) {
-      await loadRows(pending.filters, pending.cursor);
+      await loadRows(pending.filters, pending.pageSize, pending.cursor);
     } else {
       stores.rows.reset();
       stores.detail.reset();
@@ -76,7 +82,7 @@ export function useTraceData(modelId: number, tenant: string) {
   };
   useEffect(() => {
     activeScope.current = scope;
-    void refresh(defaultFilters);
+    void refresh(defaultFilters, tracePageSize);
     return () => {
       activeScope.current = null;
       pendingRefresh.current = null;

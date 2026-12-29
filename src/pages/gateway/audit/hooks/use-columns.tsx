@@ -136,6 +136,28 @@ const formatNumber = (value: number | null | undefined): string => {
 // the line, the precise number is what someone hovers for.
 const formatNumberExact = (value: number): string => value.toLocaleString();
 
+// Byte sizes for an MCP call, abbreviated from a kibibyte up so the request
+// and response fit on one line: ``512 B``, ``1.2 KB``, ``3.4 MB``. Binary
+// units (1024), the way body sizes are usually read.
+const BYTE_UNITS: [number, string][] = [
+  [1024 ** 3, 'GB'],
+  [1024 ** 2, 'MB'],
+  [1024, 'KB']
+];
+const formatBytes = (value: number | null | undefined): string => {
+  if (value == null) return '-';
+  if (value < 1024) return `${value} B`;
+  // A value of 1024 or more always matches at least the smallest unit.
+  const [size, suffix] =
+    BYTE_UNITS.find(([unit]) => value >= unit) ??
+    BYTE_UNITS[BYTE_UNITS.length - 1];
+  const scaled = value / size;
+  const digits = scaled < 100 ? 1 : 0;
+  return `${scaled.toFixed(digits).replace(/\.0$/, '')} ${suffix}`;
+};
+const formatBytesExact = (value: number | null | undefined): string =>
+  value == null ? '-' : `${value.toLocaleString()} B`;
+
 // Decode speed, derived the way the gateway derives the value it hands the
 // client: the tokens after the first, over the time after the first token.
 // Streaming rows only — a non-streaming row has no first-token stamp — and
@@ -210,7 +232,33 @@ type TokenUsage = Pick<
   | 'output_tokens'
   | 'image_count'
   | 'image_pixels'
+  | 'call_type'
+  | 'input_bytes'
+  | 'output_bytes'
 >;
+
+// An MCP tool name is namespaced ``provider___tool``. Split it so the list can
+// show the function as the primary name and the server it belongs to beneath,
+// the way a model row shows the model under its provider. A name without the
+// separator (a direct provider call recorded before namespacing) falls back to
+// the server name the row already carries.
+export const splitMcpToolName = (
+  toolName?: string | null,
+  fallbackServer?: string | null
+): { server: string; tool: string } => {
+  if (!toolName) return { server: fallbackServer ?? '', tool: '' };
+  const idx = toolName.indexOf('___');
+  if (idx < 0) return { server: fallbackServer ?? '', tool: toolName };
+  return { server: toolName.slice(0, idx), tool: toolName.slice(idx + 3) };
+};
+
+// The one discriminator pair for an MCP row; every cell that switches on it
+// goes through here so the two strings cannot drift apart.
+export const isMcpToolRow = (record: {
+  call_type?: string | null;
+  operation?: string | null;
+}): boolean =>
+  record.call_type === 'mcp_tool' || record.operation === 'mcp_tool_call';
 
 // Token counts with a stacked share bar, both read the same way:
 // ``input (cached) / output``, where cached is the part of input that hit
@@ -250,6 +298,43 @@ export const TokenCell: React.FC<{ record: TokenUsage }> = ({ record }) => {
             <span className={CellsCss.out}>
               {formatNumber(record.image_pixels)}
             </span>
+          </div>
+        </div>
+      </Tooltip>
+    );
+  }
+  // An MCP tool call is metered in the bytes it moved, not in tokens: the
+  // request and response body sizes stand in for input / output, laid out the
+  // same way (a count, a slash, a second quantity) and without the bar — two
+  // sizes have no shares to split. A row recorded before the sizes were
+  // captured falls back to a dash, which reads as "not applicable" rather than
+  // a model request that happened to use nothing.
+  if (isMcpToolRow(record)) {
+    const inBytes = record.input_bytes;
+    const outBytes = record.output_bytes;
+    if (inBytes == null && outBytes == null) {
+      return (
+        <Tooltip
+          title={intl.formatMessage({ id: 'gateway.audit.col.tokens.mcpTip' })}
+        >
+          <span style={{ color: SECONDARY_COLOR, cursor: 'help' }}>-</span>
+        </Tooltip>
+      );
+    }
+    const title = intl.formatMessage(
+      { id: 'gateway.audit.col.tokens.mcpBytesTip' },
+      {
+        input: formatBytesExact(inBytes),
+        output: formatBytesExact(outBytes)
+      }
+    );
+    return (
+      <Tooltip title={title} styles={{ root: { maxWidth: 'none' } }}>
+        <div className={CellsCss.tokenCell}>
+          <div className={CellsCss.numbers}>
+            <span className={CellsCss.in}>{formatBytes(inBytes)}</span>
+            <span className={CellsCss.separator}>/</span>
+            <span className={CellsCss.out}>{formatBytes(outBytes)}</span>
           </div>
         </div>
       </Tooltip>
@@ -448,11 +533,48 @@ const SourceCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
   // lines rather than with the first one. The arrow is always shown, so a
   // row reads the same whether or not the route is named after its target.
   const isProvider = !!record.provider_name;
+  // An MCP row names a function, not a model: the tool is the primary name and
+  // the server it belongs to is the subtitle, with no provider logo.
+  const isMcp = isMcpToolRow(record);
+  const mcp = isMcp
+    ? splitMcpToolName(record.tool_name, record.model_name)
+    : null;
+  const targetName = mcp ? mcp.tool || record.model_name : record.model_name;
+  // What the subtitle names, spelled out as branches for the same reason as
+  // the title below.
+  let subtitleName: string | null;
+  if (mcp) {
+    subtitleName = mcp.server;
+  } else if (isProvider) {
+    subtitleName = record.provider_name;
+  } else {
+    subtitleName = record.cluster_name;
+  }
   // The logo of what served the request. A provider type with no logo on
   // file (none recorded, or one this build does not ship) renders nothing:
   // an ``img`` with an empty source would show as a broken image.
   const logoType = isProvider ? record.provider_type || '' : 'deployments';
-  const hasLogo = hasProviderLogo(logoType);
+  const hasLogo = !isMcp && hasProviderLogo(logoType);
+  // What the subtitle names: the MCP server, the provider or the cluster.
+  // The three cases are mutually exclusive, spelled out as branches rather
+  // than a nested conditional so each reads on its own line.
+  let subtitleTitle: string;
+  if (isMcp) {
+    subtitleTitle = intl.formatMessage(
+      { id: 'gateway.audit.mcpServer' },
+      { name: subtitleName }
+    );
+  } else if (isProvider) {
+    subtitleTitle = intl.formatMessage(
+      { id: 'gateway.audit.provider' },
+      { name: record.provider_name }
+    );
+  } else {
+    subtitleTitle = intl.formatMessage(
+      { id: 'gateway.audit.cluster' },
+      { name: record.cluster_name }
+    );
+  }
   return (
     // The cell is split into two equal halves with the arrow fixed between
     // them: the arrow is in the middle of the cell whatever the two names
@@ -489,28 +611,19 @@ const SourceCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
             </span>
           )}
           {/* Both kinds of target name their line the same way: the model
-              that answered, under the logo of what served it. */}
-          <Text value={record.model_name} maxWidth="100%" />
+              that answered, under the logo of what served it. An MCP row
+              names the tool function here instead. */}
+          <Text value={targetName} maxWidth="100%" />
         </Flex>
         {/* The subtitle says where it ran: the provider's own name for an
             external provider, the cluster for a deployment. Both are
             identified by hover rather than by a prefix on every row; the
             tooltip names which of the two it is. */}
-        {(isProvider ? record.provider_name : record.cluster_name) && (
+        {subtitleName && (
           <Tooltip
             trigger={['hover', 'focus']}
             styles={{ root: { maxWidth: 'none' } }}
-            title={
-              isProvider
-                ? intl.formatMessage(
-                    { id: 'gateway.audit.provider' },
-                    { name: record.provider_name }
-                  )
-                : intl.formatMessage(
-                    { id: 'gateway.audit.cluster' },
-                    { name: record.cluster_name }
-                  )
-            }
+            title={subtitleTitle}
           >
             <span
               tabIndex={0}
@@ -525,7 +638,7 @@ const SourceCell: React.FC<{ record: UsageDetailsItem }> = ({ record }) => {
                 textUnderlineOffset: 3
               }}
             >
-              {isProvider ? record.provider_name : record.cluster_name}
+              {subtitleName}
             </span>
           </Tooltip>
         )}

@@ -30,6 +30,9 @@ export default {
     'Input (uncached) {input} · Cache hit {cached} · Output {output}',
   'gateway.audit.col.tokens.tip':
     'Input (cache hits in parentheses) / output tokens; the bar shows their shares. An image request shows the images it produced and the pixels they cover instead.',
+  'gateway.audit.col.tokens.mcpTip':
+    'MCP tool calls are metered per call, not in tokens.',
+  'gateway.audit.col.tokens.mcpBytesTip': 'Request {input} / response {output}',
   'gateway.audit.col.images.tip': '{images} image(s) / {pixels} pixels',
   'gateway.audit.col.duration': 'Duration',
   'gateway.audit.col.duration.tip':
@@ -41,6 +44,7 @@ export default {
   'gateway.audit.upstreamResponseId': 'Response ID: {id}',
   'gateway.audit.provider': 'Provider: {name}',
   'gateway.audit.cluster': 'Cluster: {name}',
+  'gateway.audit.mcpServer': 'MCP server: {name}',
   'gateway.audit.status.allOf': 'All {status}',
   'gateway.audit.status.ok': 'Succeeded',
   'gateway.audit.status.failed': 'Failed',

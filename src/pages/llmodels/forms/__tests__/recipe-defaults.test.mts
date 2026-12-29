@@ -274,19 +274,21 @@ for (const scenario of ['create', 'copy', 'manual', 'pd', 'fingerprint']) {
 
 for (const [source, repoKey] of [
   ['huggingface', 'huggingface_repo_id'],
-  ['model_scope', 'model_scope_model_id']
+  ['model_scope', 'model_scope_model_id'],
+  ['local_path', 'local_path']
 ]) {
-  test(`a second ${source} repository gets its own default in the same drawer`, async () => {
+  test(`a second ${source} selection gets its own default in the same drawer`, async () => {
     const root = createRoot(dom.window.document.getElementById('root')!);
     let form!: FormInstance;
     const recipeEdited = { current: false };
+    const base = source === 'local_path' ? '/models' : 'org';
     const Harness = () => {
       [form] = Form.useForm();
       return createElement(
         Form,
         {
           form,
-          initialValues: { source, cluster_id: 1, [repoKey]: 'org/first' }
+          initialValues: { source, cluster_id: 1, [repoKey]: `${base}/first` }
         },
         createElement(
           FormContext.Provider,
@@ -327,12 +329,12 @@ for (const [source, repoKey] of [
       await act(async () => root.render(createElement(Harness)));
       await settle();
       assert.deepEqual(form.getFieldValue('backend_parameters'), ['--recipe']);
-      await select('org/second');
+      await select(`${base}/second`);
       await settle();
       assert.deepEqual(form.getFieldValue('backend_parameters'), ['--recipe']);
-      assert.equal(form.getFieldValue(repoKey), 'org/second');
+      assert.equal(form.getFieldValue(repoKey), `${base}/second`);
       recipeEdited.current = true;
-      await select('org/third');
+      await select(`${base}/third`);
       await settle();
       assert.deepEqual(form.getFieldValue('backend_parameters'), [
         '--search-default'

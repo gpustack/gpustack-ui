@@ -107,12 +107,12 @@ const RecipeEntry: React.FC<{
   const appliedFields = useRef<string[]>([]);
   const fromCatalog = formKey === DeployFormKeyMap.CATALOG;
 
-  // Online searches select the first result automatically. It must not
-  // consume the default of a different repository selected in this drawer.
+  // A default belongs to the selected model, including an exact local
+  // path in a custom recipe. Changing only the cluster keeps the guard.
   const applied = useRef(false);
   useEffect(() => {
     applied.current = false;
-  }, [huggingfaceRepoId, modelScopeModelId]);
+  }, [source, huggingfaceRepoId, modelScopeModelId, localPath]);
 
   const canApplyDefault = () =>
     !applied.current && allowAutoApply() && !recipeEdited?.current;

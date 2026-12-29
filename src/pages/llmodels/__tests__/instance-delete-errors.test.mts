@@ -14,6 +14,13 @@ import {
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+const { default: mergeInstanceEvents } = await import(
+  new URL(
+    './lib/hooks/use-update-chunk-list.es.js',
+    import.meta.resolve('@gpustack/core-ui')
+  ).href
+);
+
 const empty = () => null;
 const passChildren = ({ children }: any) =>
   createElement(Fragment, null, children);
@@ -40,6 +47,7 @@ let deleteRequest: (id: number) => Promise<void>;
 let instanceAction: (action: string, row: any) => Promise<void>;
 let childAction: (action: string, row: any) => void;
 let modelWatchOptions: any;
+let instanceWatchOptions: any;
 let displayedModels: any[];
 let updateModels: (models: any[]) => void;
 const resumeModels = mock.fn();
@@ -164,6 +172,7 @@ moduleMock('../../../hooks/use-table-fetch.ts', {
         cancelRequestsOnPageInactive: cancelModels
       };
     }
+    instanceWatchOptions = options;
     deleteRequest = options.deleteAPI;
     return {
       dataSource: { dataList: selectedRows },
@@ -461,6 +470,21 @@ test('standalone instances refresh action models and pause both subscriptions wi
     await act(async () => root.unmount());
     dom.window.close();
   }
+});
+
+test('instance watch keeps deleted rows out when a new instance arrives', () => {
+  renderToStaticMarkup(createElement(InstanceView));
+  function Watch() {
+    const { updateChunkedList, cacheDataListRef } = mergeInstanceEvents({
+      dataList: [],
+      events: instanceWatchOptions.events
+    });
+    updateChunkedList({ type: 1, collection: [{ id: 2 }] });
+    updateChunkedList({ type: 2, collection: [{ id: 1 }] });
+    assert.deepEqual(cacheDataListRef.current, [{ id: 2 }]);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Watch));
 });
 
 for (const view of ['instances', 'deployment children']) {

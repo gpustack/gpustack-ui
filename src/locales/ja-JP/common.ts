@@ -287,6 +287,8 @@ export default {
   'common.login.newpassword.holder': '新しいパスワードを入力してください',
   'common.login.confirm.holder': 'パスワードをもう一度入力してください',
   'common.external.login': '{type} でログイン',
+  'common.sso.requiresHttps':
+    'シングルサインオンを利用するには、HTTPS でコンソールを開いてください。',
   'common.sso.noConfig':
     'このシステムではシングルサインオンが有効になっていません。管理者にお問い合わせください。',
   'common.button.edit.item': '{name} を編集',

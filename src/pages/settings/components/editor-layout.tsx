@@ -15,6 +15,21 @@ export const useEditorStyles = createStyles(({ css }) => ({
     min-width: 0;
     overflow-wrap: anywhere;
   `,
+  header: css`
+    & > button.ant-btn {
+      height: 36px;
+    }
+  `,
+  priorityDivider: css`
+    &.ant-divider {
+      margin: var(--ant-margin) 0 var(--ant-margin-lg);
+    }
+  `,
+  logDivider: css`
+    &.ant-divider {
+      margin: 0;
+    }
+  `,
   heading: css`
     margin: 0;
     font-size: 18px;
@@ -60,6 +75,9 @@ export const useEditorStyles = createStyles(({ css }) => ({
       min-width: 120px;
     }
   `,
+  footerActions: css`
+    margin-inline-start: auto;
+  `,
   // The global confirm style hides titles, including the action and group.
   confirm: css`
     & .ant-modal-confirm-title {
@@ -82,7 +100,13 @@ export function EditorHeader({
   const { styles } = useEditorStyles();
   const t = useSettingText();
   return (
-    <Flex align="flex-start" justify="space-between" gap="middle" wrap>
+    <Flex
+      className={styles.header}
+      align="flex-start"
+      justify="space-between"
+      gap="middle"
+      wrap
+    >
       <Flex vertical gap="small">
         <Flex align="center" gap="middle" wrap>
           <h3 className={styles.heading}>{title}</h3>
@@ -221,7 +245,7 @@ export function EditorFooter({
         )}
       </div>
       {!readOnly && (
-        <Flex gap="middle" wrap style={{ marginInlineStart: 'auto' }}>
+        <Flex gap="middle" wrap className={styles.footerActions}>
           <Button disabled={cancelDisabled} onClick={onCancel}>
             {t('common.button.discardChange')}
           </Button>

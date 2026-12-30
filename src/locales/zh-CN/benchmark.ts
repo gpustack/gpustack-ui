@@ -52,7 +52,7 @@ export default {
   'benchmark.storage.belowUsage':
     '上限低于当前用量。已有归档仍可查看，新增写入将暂停，直到有可用空间。',
   'benchmark.storage.policy':
-    '所有组织共用归档空间。写满后保留历史记录，腾出空间或提高上限后自动重试。',
+    '所有组织共用归档容量上限。已有归档不会自动删除。释放空间或提高上限后，系统会自动重试待处理的归档。',
   'benchmark.storage.scope':
     '按 Benchmark 监控压缩包大小计量。数据库索引、日志和备份另计。',
   'benchmark.storage.invalid':

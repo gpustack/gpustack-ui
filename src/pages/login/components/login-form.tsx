@@ -216,9 +216,9 @@ const LoginForm = () => {
   };
 
   const handleLoginWithThirdParty = () => {
-    SSOAuth.loginWithExternalAuth();
     setLoading(true);
     setAuthError(null);
+    SSOAuth.loginWithExternalAuth();
   };
 
   const hasThirdPartyLogin = !!SSOAuth.options.external_auth;

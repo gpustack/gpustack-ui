@@ -36,9 +36,17 @@ export function useSSOAuth({
   const sso = params.get('sso');
 
   const loginWithExternalAuth = (auth: ExternalAuth | null) => {
-    if (auth) {
-      window.location.href = auth.login_url;
+    if (!auth) return;
+    // The browser must be able to store the Secure state cookie before
+    // navigating to the identity provider, including on an SSO deep link.
+    if (auth.requires_https && window.location.protocol !== 'https:') {
+      onLoading?.(false);
+      onError?.(
+        new Error(intl.formatMessage({ id: 'common.sso.requiresHttps' }))
+      );
+      return;
     }
+    window.location.href = auth.login_url;
   };
 
   const init = async () => {

@@ -12,12 +12,10 @@ export default function Observability(props: FormProps) {
   const query = base.key === 'log_query';
   const trace = base.key === 'trace_export';
   const deployed = base.source === 'deployment';
-  const description =
-    trace && deployed
-      ? base.value.enabled
-        ? 'trace_export.direct'
-        : undefined
-      : base.key + '.description';
+  let description: string | undefined = base.key + '.description';
+  if (trace && deployed) {
+    description = base.value.enabled ? 'trace_export.direct' : undefined;
+  }
   const needsSetup =
     !query &&
     !deployed &&
@@ -58,12 +56,10 @@ export default function Observability(props: FormProps) {
               aria-label={t('useAuth')}
               disabled={props.disabled || !draft.enabled}
               checked={useAuth}
-              onChange={(checked) =>
-                props.change(
-                  'authorization',
-                  checked ? '' : stored ? null : undefined
-                )
-              }
+              onChange={(checked) => {
+                if (checked) props.change('authorization', '');
+                else props.change('authorization', stored ? null : undefined);
+              }}
             />
           </Flex>
           {(useAuth || draft.authorization === null) &&

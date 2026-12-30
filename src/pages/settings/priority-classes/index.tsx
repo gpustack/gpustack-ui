@@ -17,7 +17,7 @@ import { Button, Divider, message } from 'antd';
 import _ from 'lodash';
 import { useMemo } from 'react';
 import PageBox from '../../_components/page-box';
-import { EditorHeader } from '../components/editor-layout';
+import { EditorHeader, useEditorStyles } from '../components/editor-layout';
 import {
   deletePriorityClass,
   PRIORITY_CLASS_API,
@@ -35,6 +35,7 @@ import useUpdatePriorityClass from './services/use-update-priority-class';
 // platform administrator's; adding, editing and deleting stays a platform
 // admin's on the server too.
 const PriorityClasses: React.FC = () => {
+  const { styles } = useEditorStyles();
   const intl = useIntl();
   const access = useAccess() || {};
   const canManage = !!access.canSeeAdmin;
@@ -190,19 +191,12 @@ const PriorityClasses: React.FC = () => {
           })}
         >
           {canManage && (
-            <Button
-              type="primary"
-              style={{ height: 36 }}
-              icon={<PlusOutlined />}
-              onClick={handleAdd}
-            >
+            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
               {intl.formatMessage({ id: 'gateway.priorityClasses.add' })}
             </Button>
           )}
         </EditorHeader>
-        <Divider
-          style={{ margin: 'var(--ant-margin) 0 var(--ant-margin-lg)' }}
-        />
+        <Divider className={styles.priorityDivider} />
         <FilterBar
           showSelect={false}
           inputHolder={intl.formatMessage({

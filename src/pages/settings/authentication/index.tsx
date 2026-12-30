@@ -230,11 +230,7 @@ export function LoginPreview({ draft }: { draft: Values }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        icon={<EyeOutlined />}
-        style={{ height: 36 }}
-        onClick={() => setOpen(true)}
-      >
+      <Button icon={<EyeOutlined />} onClick={() => setOpen(true)}>
         {t('preview')}
       </Button>
       <Modal

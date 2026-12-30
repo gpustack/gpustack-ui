@@ -47,8 +47,14 @@ import {
 import Updates from './updates';
 
 const logLevels = ['TRACE', 'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'];
+const noticeTypes = {
+  saved: 'success',
+  partialSave: 'warning',
+  checkFields: 'error'
+} as const;
 
 function Control(props: FormProps) {
+  const { styles } = useEditorStyles();
   const t = useSettingText();
   const { input, select } = useFields(props);
   const { fields, draft, disabled, change } = props;
@@ -71,7 +77,7 @@ function Control(props: FormProps) {
             }
           />
         </Flex>
-        <Divider style={{ margin: 0 }} />
+        <Divider className={styles.logDivider} />
         {select('log_level', logLevels, true)}
       </Flex>
     );
@@ -107,9 +113,7 @@ export default function General({ groups }: { groups: Capability[] }) {
   const [open, setOpen] = useState(['basic', 'logging', 'archive', 'updates']);
   const navigation = useRef<PanelNavigation>(null);
   const [items, setItems] = useState<Partial<Record<GroupKey, ItemState>>>({});
-  const [notice, setNotice] = useState<
-    'saved' | 'partialSave' | 'checkFields'
-  >();
+  const [notice, setNotice] = useState<keyof typeof noticeTypes>();
   const lock = useSubmitLock();
   const archive = useArchiveStorage({
     inline: true,
@@ -139,10 +143,9 @@ export default function General({ groups }: { groups: Capability[] }) {
       const base = await readSetting(key);
       if (active()) replace(key, { base });
     } catch (error) {
-      if (active())
-        replace(key, {
-          error: t(responseStatus(error) === 409 ? 'conflict' : 'loadFailed')
-        });
+      if (!active()) return;
+      const message = responseStatus(error) === 409 ? 'conflict' : 'loadFailed';
+      replace(key, { error: t(message) });
     }
   }
   useEffect(() => {
@@ -154,12 +157,9 @@ export default function General({ groups }: { groups: Capability[] }) {
   }, [groups]);
 
   function reveal(key: GroupKey | 'archive') {
-    const panel =
-      key === 'archive'
-        ? 'archive'
-        : key === 'server_logging'
-          ? 'logging'
-          : 'basic';
+    let panel = 'basic';
+    if (key === 'archive') panel = 'archive';
+    if (key === 'server_logging') panel = 'logging';
     setOpen((current) =>
       current.includes(panel) ? current : [...current, panel]
     );
@@ -397,17 +397,7 @@ export default function General({ groups }: { groups: Capability[] }) {
         />
       </div>
       {notice && (
-        <Alert
-          showIcon
-          type={
-            notice === 'saved'
-              ? 'success'
-              : notice === 'partialSave'
-                ? 'warning'
-                : 'error'
-          }
-          title={t(notice)}
-        />
+        <Alert showIcon type={noticeTypes[notice]} title={t(notice)} />
       )}
       {(loaded.length > 0 || archive.loaded) && (
         <EditorFooter

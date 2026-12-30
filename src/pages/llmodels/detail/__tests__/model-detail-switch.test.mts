@@ -234,7 +234,7 @@ mock.module(new URL('../monitoring-tab/index.tsx', import.meta.url).href, {
 });
 const { useDetail } = await import('../config/context');
 mock.module(new URL('../overview-tab/index.tsx', import.meta.url).href, {
-  defaultExport: () => {
+  defaultExport: function OverviewTab() {
     const { changeScope } = useDetail();
     return createElement(
       'button',
@@ -644,6 +644,44 @@ test('the tab of a plugin follows the monitoring, and a link opens it', async ()
     await act(async () => root.render(createElement(ModelDetail)));
     await act(async () => open().click());
     assert.equal(activeTab(), 'requestTracing.title');
+  } finally {
+    GPUStackPluginManager.register('enterprise', {} as any);
+    await act(async () => root.unmount());
+  }
+});
+
+test('a plugin cannot reuse an administrator trace callback after access is lost', async () => {
+  let traceLink: ((query?: string) => void) | undefined;
+  let staleTraceLink: ((query?: string) => void) | undefined;
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: { detailTabLabels: { scaling: 'plugin.scaling' } },
+    components: {
+      DeploymentScalingTab: ({ context }: any) => {
+        traceLink = context.openTraces;
+        return null;
+      }
+    }
+  } as any);
+  canSeeAdmin = true;
+  detailTab = 'scaling';
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => root.render(createElement(ModelDetail)));
+    await act(async () =>
+      requests.get(7)!.resolve({ id: 7, name: 'API model A' })
+    );
+    assert.equal(activeTab(), 'plugin.scaling');
+    staleTraceLink = traceLink;
+    assert.equal(typeof staleTraceLink, 'function');
+
+    canSeeAdmin = false;
+    await act(async () => root.render(createElement(ModelDetail)));
+    assert.equal(traceLink, undefined);
+    await act(async () => staleTraceLink?.('request-a'));
+
+    assert.equal(detailTab, 'scaling');
+    assert.equal(activeTab(), 'plugin.scaling');
+    assert.equal(tabButton('requestTracing.title'), undefined);
   } finally {
     GPUStackPluginManager.register('enterprise', {} as any);
     await act(async () => root.unmount());

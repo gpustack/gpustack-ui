@@ -9,6 +9,7 @@ import {
   act,
   createElement,
   forwardRef,
+  useEffect,
   useImperativeHandle
 } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -16,6 +17,9 @@ import { createRoot } from 'react-dom/client';
 const empty = () => null;
 const showError = mock.fn((_message: string) => undefined);
 const setWarningStatus = mock.fn((_status: any) => undefined);
+const cancelCheck = mock.fn();
+let reloadFromPlugin: (() => Promise<void>) | undefined;
+let formMounts = 0;
 const handleBackendChangeBefore = mock.fn((_data: any) => ({ show: false }));
 let formOnValuesChange: ((changed: any, all: any) => void) | undefined;
 let formOnBackendChange: ((backend: string) => void) | undefined;
@@ -40,8 +44,8 @@ mock.module('@umijs/max', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    ColumnWrapper: ({ children }: any) =>
-      createElement(Fragment, null, children),
+    ColumnWrapper: ({ children, footer }: any) =>
+      createElement(Fragment, null, children, footer?.props.children[0]),
     GSDrawer: ({ open, children }: any) =>
       open ? createElement(Fragment, null, children) : null,
     ModalFooter: empty,
@@ -57,7 +61,7 @@ mock.module(new URL('../../../../../config/index.ts', import.meta.url).href, {
 mock.module(new URL('../../../hooks/index.ts', import.meta.url).href, {
   namedExports: {
     useCheckCompatibility: () => ({
-      checkTokenRef: { current: null },
+      checkTokenRef: { current: { cancel: cancelCheck } },
       handleBackendChangeBefore,
       setWarningStatus,
       warningStatus: { show: false, message: '' }
@@ -76,6 +80,20 @@ mock.module(
   new URL('../../../../../utils/download-stream.ts', import.meta.url).href,
   { namedExports: { downloadFile: empty } }
 );
+
+mock.module(
+  new URL('../../../../../components/plugin-extra-fields.tsx', import.meta.url)
+    .href,
+  {
+    defaultExport: ({ context, fallback }: any) => {
+      reloadFromPlugin = context.onReload;
+      return fallback;
+    }
+  }
+);
+mock.module(new URL('../edit-conflict-notice.tsx', import.meta.url).href, {
+  defaultExport: () => createElement('div', { 'data-testid': 'edit-conflict' })
+});
 
 const { useGenerateGPUOptions } =
   await import('../../../hooks/use-form-initial-values.ts');
@@ -122,6 +140,9 @@ let writes: any[] = [];
 // Use the real inventory hook. Mirror how rc-field-form exposes unregistered
 // values: only getFieldsValue(true) includes the __injected record.
 const DataForm = forwardRef((props: any, ref: any) => {
+  useEffect(() => {
+    formMounts += 1;
+  }, []);
   formOnValuesChange = props.onValuesChange;
   formOnBackendChange = props.onBackendChange;
   const { getGPUOptionList } = useGenerateGPUOptions();
@@ -216,11 +237,17 @@ const seededRole = () =>
     __injected: injected
   });
 
-const mountModal = (t: TestContext) => {
+const mountModal = (
+  t: TestContext,
+  props: { editConflict?: boolean; onReload?: () => Promise<void> } = {}
+) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   requests.length = 0;
   showError.mock.resetCalls();
   setWarningStatus.mock.resetCalls();
+  cancelCheck.mock.resetCalls();
+  reloadFromPlugin = undefined;
+  formMounts = 0;
   handleBackendChangeBefore.mock.resetCalls();
   formOnValuesChange = undefined;
   formOnBackendChange = undefined;
@@ -241,7 +268,8 @@ const mountModal = (t: TestContext) => {
           onCancel: () => {},
           onOk: () => {},
           open,
-          title: 'edit'
+          title: 'edit',
+          ...props
         })
       )
     );
@@ -567,6 +595,45 @@ test('closing or unmounting cancels pending async backend change timer and guard
     assert.equal(handleBackendChangeBefore.mock.callCount(), 0);
   } finally {
     fieldsValueOverride = { active: false, value: undefined };
+    await modal.unmount();
+  }
+});
+
+test('reloading after a conflict cancels stale checks on failure and remounts only after success', async (t) => {
+  let shouldFail = true;
+  const onReload = mock.fn(async () => {
+    if (shouldFail) throw new Error('Network error');
+  });
+  const modal = mountModal(t, { editConflict: true, onReload });
+  try {
+    await modal.open([role()], 1, { description: 'unsaved draft' });
+    assert.ok(reloadFromPlugin);
+    assert.equal(formMounts, 1);
+    await act(async () => {
+      formOnBackendChange?.('vLLM');
+      formOnValuesChange?.({ description: 'unsaved draft' }, store);
+      await reloadFromPlugin?.();
+      t.mock.timers.tick(200);
+    });
+    assert.equal(cancelCheck.mock.callCount(), 1);
+    assert.equal(handleBackendChangeBefore.mock.callCount(), 0);
+    assert.equal(setWarningStatus.mock.callCount(), 0);
+    assert.equal(formMounts, 1);
+    assert.equal(store.description, 'unsaved draft');
+    assert.ok(document.querySelector('[data-testid="edit-conflict"]'));
+    assert.deepEqual(showError.mock.calls.map(({ arguments: args }) => args), [
+      ['models.table.loadFailed']
+    ]);
+
+    shouldFail = false;
+    await act(async () => reloadFromPlugin?.());
+    assert.equal(onReload.mock.callCount(), 2);
+    assert.equal(cancelCheck.mock.callCount(), 2);
+    assert.equal(formMounts, 2);
+    assert.deepEqual(setWarningStatus.mock.calls.at(-1)?.arguments, [
+      { show: false, message: '' }
+    ]);
+  } finally {
     await modal.unmount();
   }
 });

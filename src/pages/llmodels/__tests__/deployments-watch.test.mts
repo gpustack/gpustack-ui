@@ -159,6 +159,42 @@ test('UPDATE and DELETE events survive an older pending response', async (t) => 
   ]);
   await h.advance(300);
   assert.deepEqual(h.ids, [2]);
+  // The response counted the deleted row, so the page is read again.
+  assert.equal(h.total, 4);
+  h.setRecords([2, 3, 4, 5].map((id) => pd(id)));
+  h.respond(null);
+  await h.advance(700);
+  assert.equal(h.requests, 3);
+  assert.deepEqual(h.ids, [3, 2]);
+  assert.equal(h.total, 4);
+});
+
+test('a row deleted while its page is loading is replaced and leaves the total', async (t) => {
+  const h = await mount(t, ids(1, 2, 3, 4, 5));
+  const slow = deferred();
+  h.respond(() => slow.promise);
+  await act(async () => latestTable().handlePageChange(2, 2));
+  const older = h.page({ page: 2 });
+  h.setRecords(ids(1, 2, 4, 5));
+  await h.emit(watchEvent(EventType.DELETE, record(3)));
+  slow.resolve(older);
+  await h.advance(0);
+  assert.deepEqual(h.ids, [2]);
+  h.respond(null);
+  await h.advance(1000);
+  assert.deepEqual(h.ids, [2, 1]);
+  assert.equal(h.total, 4);
+  assert.equal(h.requests, 3);
+});
+
+test('deleting a deployment of another page updates the total', async (t) => {
+  const h = await mount(t);
+  h.setRecords(ids(2, 3));
+  await h.emit(watchEvent(EventType.DELETE, record(1)));
+  await h.advance(1000);
+  assert.deepEqual(h.ids, [3, 2]);
+  assert.equal(h.total, 2);
+  assert.equal(h.requests, 2);
 });
 
 for (const status of [undefined, 500]) {
@@ -216,6 +252,72 @@ test('a failed resume keeps the rows and retries once to drop deleted ones', asy
   assert.deepEqual(h.ids, [2, 1]);
   assert.equal(h.total, 2);
   assert.equal(h.requests, 3);
+});
+
+test('a watch reconnect drops deleted rows after the resume and its retry failed', async (t) => {
+  const h = await mount(t);
+  await h.hidePage();
+  h.setRecords(ids(2));
+  h.respond(() => {
+    throw httpError(500);
+  });
+  await h.showPage();
+  await h.advance(5000);
+  assert.equal(h.requests, 3);
+  assert.deepEqual(h.ids, [3, 2]);
+
+  h.respond(null);
+  await h.reconnect(created(2));
+  assert.deepEqual(h.ids, [2]);
+  assert.equal(h.total, 1);
+  await h.advance(5000);
+  assert.equal(h.requests, 4);
+});
+
+test('a cancelled or replaced stream cannot change the list', async (t) => {
+  const h = await mount(t);
+  const late = (stream: (typeof subscriptions)[number]) =>
+    act(async () => {
+      stream.beforeReconnect?.();
+      const events = [
+        created(9),
+        watchEvent(EventType.UPDATE, record(3, { state: 'late' }))
+      ];
+      stream.handler(
+        stream.contentType === 'text'
+          ? events.map((event) => JSON.stringify(event) + '\n\n').join('')
+          : events
+      );
+    });
+  const modelStreams = () =>
+    subscriptions.filter((item) => item.url.startsWith('/models?'));
+
+  await act(async () => latestTable().handleClusterChange(7));
+  await late(modelStreams()[0]);
+  await h.advance(5000);
+  assert.equal(h.requests, 2);
+  assert.equal(h.rows[0].state, undefined);
+
+  await h.hidePage();
+  await late(modelStreams()[1]);
+  await h.advance(5000);
+  assert.equal(h.requests, 2);
+  assert.equal(h.rows[0].state, undefined);
+});
+
+test('hiding the page while it resumes opens no watch', async (t) => {
+  const h = await mount(t);
+  await h.hidePage();
+  const before = subscriptions.length;
+  await act(async () => {
+    void h.showPage();
+    void h.hidePage();
+  });
+  await h.advance(5000);
+  assert.equal(
+    subscriptions.slice(before).some((item) => item.url.includes('?')),
+    false
+  );
 });
 
 test('the watch follows the cluster filter and drops cleared filters', async (t) => {

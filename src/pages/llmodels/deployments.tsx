@@ -4,6 +4,7 @@ import { usePaginationStatus } from '@/hooks/use-pagination-status';
 import { MODEL_ROUTE_TARGETS } from '@/pages/model-routes/apis';
 import {
   applyWatchChanges,
+  createPaginatedWatchStream,
   recordWatchChanges,
   type WatchChanges
 } from '@/utils/paginated-watch';
@@ -83,6 +84,7 @@ const Models = forwardRef((props, ref) => {
     total: 0
   });
   const chunkRequedtRef = useRef<any>();
+  const modelsWatchId = useRef(0);
   const chunkInstanceRequedtRef = useRef<any>();
   const isPageHidden = useRef(false);
   const pdStatusRefreshTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -299,14 +301,19 @@ const Models = forwardRef((props, ref) => {
       const onPage = cacheDataListRef.current.some(
         (row: ListItem) => row.id === data.data?.id
       );
-      if (data.type === WatchEventType.CREATE && !onPage) {
-        scheduleListRefresh();
+      if (onPage) {
+        if (
+          data.data.disaggregation &&
+          shouldRefreshPDListStatus(data.changed_fields)
+        ) {
+          scheduleListRefresh(true);
+        }
       } else if (
-        onPage &&
-        data.data.disaggregation &&
-        shouldRefreshPDListStatus(data.changed_fields)
+        data.type === WatchEventType.CREATE ||
+        data.type === WatchEventType.DELETE
       ) {
-        scheduleListRefresh(true);
+        // Rows of other pages change the total and this page's membership.
+        scheduleListRefresh();
       }
       updateChunkedList(data);
     });
@@ -319,6 +326,11 @@ const Models = forwardRef((props, ref) => {
     });
   };
 
+  const cancelModelsWatch = () => {
+    modelsWatchId.current += 1;
+    chunkRequedtRef.current?.current?.cancel?.();
+  };
+
   const createModelsChunkRequest = useMemoizedFn(
     async (params?: {
       search: string;
@@ -326,7 +338,11 @@ const Models = forwardRef((props, ref) => {
       cluster_id: number;
       state?: string;
     }) => {
-      chunkRequedtRef.current?.current?.cancel?.();
+      cancelModelsWatch();
+      // The page can be hidden again while a resume is still in progress.
+      if (isPageHidden.current) return;
+      const watchId = modelsWatchId.current;
+      const isCurrentWatch = () => watchId === modelsWatchId.current;
       try {
         // An explicitly passed empty value clears that filter. `state` stays
         // out: the server stops sending updates for rows that leave the
@@ -338,7 +354,16 @@ const Models = forwardRef((props, ref) => {
         ]);
         chunkRequedtRef.current = setChunkRequest({
           url: `${MODELS_API}?${qs.stringify(_.pickBy(query, (val: any) => !!val))}`,
-          handler: updateHandler
+          // A reconnect replays existing models but not the deletions missed
+          // in between, so it reloads the list.
+          ...createPaginatedWatchStream(
+            (list) => {
+              if (isCurrentWatch()) updateHandler(list);
+            },
+            () => {
+              if (isCurrentWatch()) refreshList();
+            }
+          )
         });
       } catch (error) {
         // ignore
@@ -374,7 +399,7 @@ const Models = forwardRef((props, ref) => {
     cancelListRefresh();
     clearTimeout(silentSearchTimer.current);
     silentSearchTimer.current = undefined;
-    chunkRequedtRef.current?.current?.cancel?.();
+    cancelModelsWatch();
     cacheInsDataListRef.current = [];
     chunkInstanceRequedtRef.current?.current?.cancel?.();
     instancesToken.current?.cancel?.();

@@ -69,6 +69,22 @@ export function initialDraft(base: Setting, fields: string[]): Values {
   );
 }
 
+function bindingChanged(
+  name: string,
+  previous: Values[string],
+  next: Values[string]
+) {
+  // OIDC discovery accepts either spelling. The Server stores the published issuer.
+  if (
+    name === 'oidc_issuer' &&
+    typeof previous === 'string' &&
+    typeof next === 'string'
+  ) {
+    return previous.replace(/\/$/, '') !== next.replace(/\/$/, '');
+  }
+  return previous !== next;
+}
+
 export function targetChanged(base: Setting, draft: Values) {
   if (isGeneralKey(base.key)) return false;
   if (base.key === 'authentication' && draft.provider !== base.value.provider)
@@ -77,7 +93,8 @@ export function targetChanged(base: Setting, draft: Values) {
   return (
     !!target &&
     bindings[target].some(
-      (name) => name in draft && draft[name] !== base.value[name]
+      (name) =>
+        name in draft && bindingChanged(name, base.value[name], draft[name])
     )
   );
 }
@@ -182,7 +199,11 @@ export function editDraft(
     }
   }
   const target = base.key === 'authentication' ? draft.provider : base.key;
-  if (target && bindings[target].includes(name) && draft[name] !== value) {
+  if (
+    target &&
+    bindings[target].includes(name) &&
+    bindingChanged(name, draft[name], value)
+  ) {
     // Never forward even an unsaved replacement to a different target.
     for (const key of secrets) if (next[key] != null) next[key] = '';
   }

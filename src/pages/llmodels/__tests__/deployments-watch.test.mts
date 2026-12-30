@@ -50,6 +50,8 @@ const subscriptions: Subscription[] = [];
 let latestTableListProps: any = null;
 const queryModelsList = mock.fn<(...args: any[]) => Promise<any>>();
 const queryModelsInstances = mock.fn<(...args: any[]) => Promise<any>>();
+const resumeTargetsWatch = mock.fn(async () => {});
+const cancelTargetsWatch = mock.fn();
 
 function useLatestCallback(fn: (...args: any[]) => any) {
   const latest = useRef(fn);
@@ -119,8 +121,8 @@ mock.module('@gpustack/core-ui', {
     useUpdateChunkedList,
     useWatchList: () => ({
       watchDataList: [],
-      resumeRequestsOnPageActive: async () => {},
-      cancelRequestsOnPageInactive: empty
+      resumeRequestsOnPageActive: resumeTargetsWatch,
+      cancelRequestsOnPageInactive: cancelTargetsWatch
     })
   }
 });
@@ -295,4 +297,124 @@ test('Deployments shows newly created rows on CREATE, preserves pagination & pd_
     [4, 3]
   );
   assert.equal(latestTableListProps.total, 5);
+});
+
+test('Deployments restores watch streams on Retry after a transient filter or resume fetch failure', async (t: TestContext) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  subscriptions.length = 0;
+  latestTableListProps = null;
+  queryModelsList.mock.resetCalls();
+  queryModelsInstances.mock.resetCalls();
+  resumeTargetsWatch.mock.resetCalls();
+  cancelTargetsWatch.mock.resetCalls();
+
+  const m1 = makeModel(1);
+  const m2 = makeModel(2);
+  const m3 = makeModel(3);
+  let shouldFail = false;
+  let currentPage = makePage([m1], 1, 1, 2);
+
+  queryModelsList.mock.mockImplementation(async () => {
+    if (shouldFail) throw new Error('Network Error');
+    return currentPage;
+  });
+  queryModelsInstances.mock.mockImplementation(async () => ({ items: [] }));
+
+  const pageRef = createRef<any>();
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+  const advance = async (ms: number) => {
+    await act(async () => t.mock.timers.tick(ms));
+  };
+  const emit = async (subscription: Subscription, events: any[]) => {
+    await act(async () => {
+      subscription.response =
+        (subscription.response || '') +
+        events.map((event) => JSON.stringify(event) + '\n\n').join('');
+      subscription.handler(subscription.response);
+    });
+  };
+
+  await act(async () =>
+    root.render(createElement(Deployments, { ref: pageRef }))
+  );
+  await advance(1000);
+  assert.equal(
+    subscriptions.filter((sub) => sub.url.startsWith('/models')).length,
+    1
+  );
+
+  // 1. Transient failure on filter change keeps models watch closed until Retry succeeds.
+  shouldFail = true;
+  await act(async () => {
+    await latestTableListProps.handleCategoryChange(['llm']);
+  });
+  assert.equal(latestTableListProps.loadError, 'failed');
+  assert.equal(
+    subscriptions.filter((sub) => sub.url.startsWith('/models')).length,
+    1
+  );
+
+  shouldFail = false;
+  await act(async () => {
+    await latestTableListProps.handleSearch();
+  });
+  assert.equal(latestTableListProps.loadError, undefined);
+  assert.equal(
+    subscriptions.filter((sub) => sub.url.startsWith('/models')).length,
+    2
+  );
+
+  // Recreated models watch handles live CREATE events.
+  currentPage = makePage([m2, m1], 2, 1, 2);
+  await emit(findModelWatch(), [{ type: EventType.CREATE, data: m2 }]);
+  await advance(1000);
+  assert.deepEqual(
+    latestTableListProps.dataSource.map((r: any) => r.id),
+    [2, 1]
+  );
+
+  // 2. Transient failure on resume skips streams until Retry recovers all streams.
+  await act(async () => pageRef.current.cancelRequestsOnPageInactive());
+  shouldFail = true;
+  const instancesBeforeResume = queryModelsInstances.mock.callCount();
+  const modelWatchesBeforeResume = subscriptions.filter((sub) =>
+    sub.url.startsWith('/models')
+  ).length;
+  const targetsResumeBefore = resumeTargetsWatch.mock.callCount();
+  await act(async () => {
+    await pageRef.current.resumeRequestsOnPageActive();
+  });
+  assert.equal(latestTableListProps.loadError, 'failed');
+  assert.equal(queryModelsInstances.mock.callCount(), instancesBeforeResume);
+  assert.equal(
+    subscriptions.filter((sub) => sub.url.startsWith('/models')).length,
+    modelWatchesBeforeResume
+  );
+  assert.equal(resumeTargetsWatch.mock.callCount(), targetsResumeBefore);
+
+  shouldFail = false;
+  await act(async () => {
+    await latestTableListProps.handleSearch();
+  });
+  assert.equal(
+    queryModelsInstances.mock.callCount(),
+    instancesBeforeResume + 1
+  );
+  assert.equal(
+    subscriptions.filter((sub) => sub.url.startsWith('/models')).length,
+    modelWatchesBeforeResume + 1
+  );
+  assert.equal(resumeTargetsWatch.mock.callCount(), targetsResumeBefore + 1);
+
+  currentPage = makePage([m3, m2], 3, 1, 2);
+  await emit(findModelWatch(), [{ type: EventType.CREATE, data: m3 }]);
+  await advance(1000);
+  assert.deepEqual(
+    latestTableListProps.dataSource.map((r: any) => r.id),
+    [3, 2]
+  );
+  assert.equal(latestTableListProps.total, 3);
 });

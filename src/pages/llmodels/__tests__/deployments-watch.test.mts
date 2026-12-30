@@ -43,9 +43,18 @@ testWatchCreate('Deployments', Deployments, { watchDelay });
 const ids = (...values: number[]) => values.map((id) => record(id));
 const created = (id: number) => watchEvent(EventType.CREATE, record(id));
 
-async function mount(t: TestContext, records = ids(1, 2, 3)) {
+async function mount(
+  t: TestContext,
+  records = ids(1, 2, 3),
+  respond?: (params: any) => any
+) {
   const ref = createRef<any>();
-  const h = await mountPage(t, Deployments, { records, watchDelay, ref });
+  const h = await mountPage(t, Deployments, {
+    records,
+    respond,
+    watchDelay,
+    ref
+  });
   assert.equal(h.requests, 1);
   return Object.assign(h, {
     hidePage: () => act(async () => ref.current.cancelRequestsOnPageInactive()),
@@ -333,4 +342,74 @@ test('the watch follows the cluster filter and drops cleared filters', async (t)
   assert.equal(watchUrl(), '/models?categories=llm');
   await act(async () => latestTable().handleCategoryChange(undefined));
   assert.equal(watchUrl(), '/models?');
+});
+
+const failWith = (status: number) => () => {
+  throw httpError(status);
+};
+const modelWatches = () =>
+  subscriptions.filter((item) => item.url.startsWith('/models?')).length;
+
+for (const [status, opened] of [
+  [403, 0],
+  [500, 1]
+]) {
+  test(`HTTP ${status} on the initial load opens ${opened} list watches`, async (t) => {
+    const h = await mount(t, undefined, failWith(status));
+    await h.advance(20000);
+    assert.equal(modelWatches(), opened);
+    assert.equal(h.requests, 1);
+  });
+
+  test(`HTTP ${status} on resume opens ${opened} list watches`, async (t) => {
+    const h = await mount(t);
+    const before = modelWatches();
+    await h.hidePage();
+    h.respond(failWith(status));
+    await h.showPage();
+    await h.advance(20000);
+    assert.equal(modelWatches(), before + opened);
+    // Only the 500 keeps rows, which need the retry.
+    assert.equal(h.requests, 2 + opened);
+
+    h.respond(null);
+    await act(async () => latestTable().handleClusterChange(7));
+    assert.equal(modelWatches(), before + opened + 1);
+  });
+}
+
+for (const start of ['initial load', 'resume'] as const) {
+  test(`a replaced forbidden request of the ${start} does not block the watch`, async (t) => {
+    const slow = deferred();
+    const pending = () => slow.promise;
+    const h = await mount(
+      t,
+      undefined,
+      start === 'initial load' ? pending : undefined
+    );
+    const before = modelWatches();
+    if (start === 'resume') {
+      await h.hidePage();
+      h.respond(pending);
+      await h.showPage();
+    }
+    h.respond(null);
+    await act(async () => latestTable().handleSearch());
+    await act(async () => slow.reject(httpError(403)));
+    await h.advance(1000);
+    assert.deepEqual(h.ids, [3, 2]);
+    assert.equal(modelWatches(), before + 1);
+  });
+}
+
+test('a forbidden refetch leaves the running watch alone', async (t) => {
+  const h = await mount(t);
+  h.respond(failWith(403));
+  await act(async () => latestTable().handleSearch());
+  h.respond(null);
+  h.setRecords(ids(1, 2, 3, 4));
+  await h.emit(created(4));
+  await h.advance(1000);
+  assert.equal(modelWatches(), 1);
+  assert.deepEqual(h.ids, [4, 3]);
 });

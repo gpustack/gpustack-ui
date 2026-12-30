@@ -92,6 +92,8 @@ const Models = forwardRef((props, ref) => {
   const instancesToken = useRef<any>();
   const modelRequest = useRef<ReturnType<typeof createAxiosToken>>();
   const userRequestPending = useRef(false);
+  // The latest list request failed with 403: the list watch must not start.
+  const listForbidden = useRef(false);
   const pendingWatchChanges = useRef<WatchChanges<ListItem> | null>(null);
   const [queryParams, setQueryParams] = useState({
     page: 1,
@@ -201,6 +203,7 @@ const Models = forwardRef((props, ref) => {
       modelRequest.current?.cancel?.();
       const request = createAxiosToken();
       modelRequest.current = request;
+      listForbidden.current = false;
       const isCurrent = () =>
         modelRequest.current === request && !isPageHidden.current;
       const watchChanges: WatchChanges<ListItem> = new Map();
@@ -248,6 +251,7 @@ const Models = forwardRef((props, ref) => {
         if (isCurrent()) {
           const status = (error as { response?: { status?: number } })?.response
             ?.status;
+          listForbidden.current = status === 403;
           // A failed silent refresh says nothing about the rows on screen,
           // unless access was revoked. If it replaced an unfinished user
           // request, those rows belong to the previous query: clear them.
@@ -338,6 +342,7 @@ const Models = forwardRef((props, ref) => {
       cluster_id: number;
       state?: string;
     }) => {
+      if (listForbidden.current) return;
       cancelModelsWatch();
       // The page can be hidden again while a resume is still in progress.
       if (isPageHidden.current) return;
@@ -412,10 +417,10 @@ const Models = forwardRef((props, ref) => {
       // DELETE events missed while hidden are never re-sent, so kept rows need
       // one more list request to drop deleted ones.
       if (keptStaleRows) scheduleListRefresh();
+      void createModelsChunkRequest();
     });
     await getAllModelInstances();
     await createModelsInstanceChunkRequest();
-    await createModelsChunkRequest();
     await resumeTargetsWatch();
   });
 

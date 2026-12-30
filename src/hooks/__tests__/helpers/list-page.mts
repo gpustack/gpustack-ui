@@ -230,13 +230,18 @@ export const queryList = mock.fn(async (params: any) => respond(params));
 export async function mountPage(
   t: TestContext,
   Page: any,
-  options: { records: any[]; watchDelay?: number; ref?: any }
+  options: {
+    records: any[];
+    respond?: (params: any) => any;
+    watchDelay?: number;
+    ref?: any;
+  }
 ) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
   subscriptions.length = 0;
   queryList.mock.resetCalls();
   records = options.records;
-  respond = page;
+  respond = options.respond ?? page;
 
   const root = createRoot(document.getElementById('root')!);
   let disposed = false;

@@ -942,12 +942,8 @@ const unanswered = () => {
       new Promise((_resolve, reject) => {
         rejections.push(reject);
       }),
-    cancel: () =>
-      act(async () =>
-        rejections.forEach((reject) =>
-          reject(new Error('CANCEL_PREVIOUS_REQUEST'))
-        )
-      )
+    cancel: (error: Error = new Error('CANCEL_PREVIOUS_REQUEST')) =>
+      act(async () => rejections.forEach((reject) => reject(error)))
   };
 };
 type Harness = Awaited<ReturnType<typeof mount>>;
@@ -1122,4 +1118,94 @@ test('an off-page GPU count change refreshes lists with either GPU field', async
     1
   );
   assert.equal(await refetches({ name: [['a'], ['b']] }), 0);
+});
+
+const forbidden = () =>
+  Object.assign(new Error('forbidden'), { response: { status: 403 } });
+const filter = (h: Harness) =>
+  act(async () => {
+    void h.table.handleQueryChange({ cluster_id: 2 });
+  });
+const starts: [string, (t: TestContext, respond: any) => Promise<Harness>][] = [
+  ['initial', (t, respond) => mount(t, { respond })],
+  [
+    'resume',
+    async (t, respond) => {
+      const h = await mount(t);
+      await hide();
+      h.respond(respond);
+      await show();
+      return h;
+    }
+  ],
+  [
+    'filter',
+    async (t, respond) => {
+      const h = await mount(t);
+      h.respond(respond);
+      await filter(h);
+      return h;
+    }
+  ]
+];
+
+for (const [name, start] of starts) {
+  const watches = name === 'initial' ? 0 : 1;
+
+  test(`a forbidden ${name} request opens no watch and is not repeated`, async (t) => {
+    const h = await start(t, failWith(403));
+    const before = h.fetchPage.mock.callCount();
+    await h.advance(20000);
+    assert.deepEqual(h.ids, []);
+    assert.equal(subscriptions.length, watches);
+    assert.equal(h.fetchPage.mock.callCount(), before);
+
+    // A later filter change starts the watch again.
+    h.respond(() => response([200, 197, 198]));
+    await filter(h);
+    await assertWatching(h, watches + 1);
+  });
+
+  test(`a failed ${name} request still opens the watch`, async (t) => {
+    const h = await start(t, failWith(500));
+    await h.advance(5000);
+    h.respond(() => response([200, 197, 198]));
+    await assertWatching(h, watches + 1);
+  });
+
+  test(`a forbidden ${name} request that was replaced does not block the watch`, async (t) => {
+    const slow = unanswered();
+    const h = await start(t, slow.respond);
+    h.respond(() => response([200, 197, 198]));
+    await act(async () => h.table.handleSearch());
+    await slow.cancel(forbidden());
+    await h.advance(400);
+    assert.deepEqual(h.ids, [200, 197, 198]);
+    await assertWatching(h, watches + 1);
+  });
+}
+
+test('a forbidden refetch leaves a running watch alone', async (t) => {
+  const h = await mount(t);
+  h.respond(failWith(403));
+  await act(async () => h.table.handleSearch());
+  assert.equal(subscriptions[0].cancel.mock.callCount(), 0);
+  h.respond(() => response([200, 197, 198]));
+  await assertWatching(h, 1);
+});
+
+test('a forbidden resume request does not restart polling', async (t) => {
+  const h = await mount(t, { polling: true });
+  await hide();
+  h.respond(failWith(403));
+  await show();
+  const before = h.fetchPage.mock.callCount();
+  await h.advance(20000);
+  assert.equal(h.fetchPage.mock.callCount(), before);
+
+  await hide();
+  h.respond(() => response([200, 197, 198]));
+  await show();
+  await h.advance(5000);
+  assert.equal(h.fetchPage.mock.callCount(), before + 2);
 });

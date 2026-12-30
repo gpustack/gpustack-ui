@@ -110,6 +110,8 @@ export default function useTableFetch<T>(
   // another request may have replaced it while the updates are still wanted.
   const watchGenerationRef = useRef(0);
   const pausedRef = useRef(false);
+  // The latest list request failed with 403: live updates must not start.
+  const forbiddenRef = useRef(false);
   const { pagination, setPagination } = usePaginationStatus(options.key || '');
 
   // for skeleton loading
@@ -156,6 +158,7 @@ export default function useTableFetch<T>(
       polling = false
     ) => {
       const requestId = ++requestIdRef.current;
+      forbiddenRef.current = false;
       const watchChanges: WatchChanges<T> = new Map();
       pendingWatchChangesRef.current = updateManually ? watchChanges : null;
       const isCurrentRequest = () =>
@@ -245,13 +248,14 @@ export default function useTableFetch<T>(
         return true;
       } catch (error: any) {
         if (isCurrentRequest() && error.message !== 'CANCEL_PREVIOUS_REQUEST') {
+          forbiddenRef.current = error.response?.status === 403;
           // A failed background refresh says nothing about the rows on screen,
           // unless access was revoked. If it replaced an unfinished user
           // request, those rows belong to the previous query: clear them.
           if (
             polling &&
             !userRequestPendingRef.current &&
-            error.response?.status !== 403
+            !forbiddenRef.current
           ) {
             setDataSource((previous) => ({
               ...previous,
@@ -346,7 +350,7 @@ export default function useTableFetch<T>(
   };
 
   const createTableListChunkRequest = async (params?: any) => {
-    if (!API || !watch || pausedRef.current) return;
+    if (!API || !watch || pausedRef.current || forbiddenRef.current) return;
     cancelChunkRequest();
     const generation = watchGenerationRef.current;
     try {
@@ -401,6 +405,7 @@ export default function useTableFetch<T>(
     const request = fetchData({ query: { ...queryParamsRef.current } }, true);
     const requestId = requestIdRef.current;
     const loaded = await request;
+    if (forbiddenRef.current) return;
     if (mountedRef.current && generation === watchGenerationRef.current) {
       createTableListChunkRequest(queryParamsRef.current);
       fetchAPIWithPolling(queryParamsRef.current);

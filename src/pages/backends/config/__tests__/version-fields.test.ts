@@ -363,15 +363,30 @@ test('buildBackendUpdateYamlContent protects immutable fields for built-in and c
   assert.equal(parsedFlow.description, 'see } here');
 
   const multilineCommentFlow = buildBackendUpdateYamlContent(
-    '{\n  description: 2024-02-30 # inline note\n}',
+    '# leading { comment }\n{\n  description: "line1\n  # not a comment",\n  date: 2024-02-30 # inline note\n}',
     flowMeta
   );
-  assert.ok(multilineCommentFlow.includes('description: 2024-02-30'));
+  assert.ok(multilineCommentFlow.includes('# leading { comment }'));
+  assert.ok(multilineCommentFlow.includes('date: 2024-02-30'));
   const parsedMultilineFlow = jsYaml.load(multilineCommentFlow) as Record<
     string,
     any
   >;
   assert.equal(parsedMultilineFlow.backend_name, 'flow-custom');
+  assert.equal(parsedMultilineFlow.description, 'line1 # not a comment');
+
+  const multilineQuotedEndingFlow = buildBackendUpdateYamlContent(
+    '{\n  description: "line1\n  # hash inside multiline string"\n}',
+    flowMeta
+  );
+  const parsedMultilineQuoted = jsYaml.load(
+    multilineQuotedEndingFlow
+  ) as Record<string, any>;
+  assert.equal(parsedMultilineQuoted.backend_name, 'flow-custom');
+  assert.equal(
+    parsedMultilineQuoted.description,
+    'line1 # hash inside multiline string'
+  );
 
   assert.throws(
     () => buildBackendUpdateYamlContent('{ description: unclosed', flowMeta),

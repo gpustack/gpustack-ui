@@ -320,13 +320,14 @@ const stripTopLevelBlockKeys = (
   return result;
 };
 
-const findMatchingFlowClosingBrace = (
+const scanFlowMappingRoot = (
   text: string,
   openBraceIdx: number
-): number => {
+): { closeBraceIdx: number; lastToken: string } | null => {
   let depth = 0;
   let inSingleQuote = false;
   let inDoubleQuote = false;
+  let lastToken = '';
 
   for (let i = openBraceIdx; i < text.length; i++) {
     const ch = text[i];
@@ -337,6 +338,7 @@ const findMatchingFlowClosingBrace = (
           i += 1;
         } else {
           inSingleQuote = false;
+          lastToken = "'";
         }
       }
       continue;
@@ -347,6 +349,7 @@ const findMatchingFlowClosingBrace = (
         i += 1;
       } else if (ch === '"') {
         inDoubleQuote = false;
+        lastToken = '"';
       }
       continue;
     }
@@ -363,61 +366,25 @@ const findMatchingFlowClosingBrace = (
 
     if (ch === "'") {
       inSingleQuote = true;
+      lastToken = "'";
     } else if (ch === '"') {
       inDoubleQuote = true;
+      lastToken = '"';
     } else if (ch === '{') {
       depth += 1;
+      lastToken = '{';
     } else if (ch === '}') {
       depth -= 1;
       if (depth === 0) {
-        return i;
+        return { closeBraceIdx: i, lastToken };
       }
+      lastToken = '}';
+    } else if (!/\s/.test(ch)) {
+      lastToken = ch;
     }
   }
 
-  return -1;
-};
-
-const lastNonCommentTokenBefore = (text: string): string => {
-  const lines = text.split('\n');
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i];
-    let inSingleQuote = false;
-    let inDoubleQuote = false;
-    let effectiveEnd = line.length;
-
-    for (let j = 0; j < line.length; j++) {
-      const ch = line[j];
-      if (inSingleQuote) {
-        if (ch === "'") {
-          if (line[j + 1] === "'") {
-            j += 1;
-          } else {
-            inSingleQuote = false;
-          }
-        }
-      } else if (inDoubleQuote) {
-        if (ch === '\\') {
-          j += 1;
-        } else if (ch === '"') {
-          inDoubleQuote = false;
-        }
-      } else if (ch === "'") {
-        inSingleQuote = true;
-      } else if (ch === '"') {
-        inDoubleQuote = true;
-      } else if (ch === '#' && (j === 0 || /\s/.test(line[j - 1]))) {
-        effectiveEnd = j;
-        break;
-      }
-    }
-
-    const trimmed = line.slice(0, effectiveEnd).trimEnd();
-    if (trimmed) {
-      return trimmed[trimmed.length - 1];
-    }
-  }
-  return '';
+  return null;
 };
 
 /**
@@ -498,14 +465,18 @@ export const buildBackendUpdateYamlContent = (
     bodyLines[firstContentIdx].trimStart().startsWith('{')
   ) {
     const bodyText = bodyLines.join('\n');
-    const openBraceIdx = bodyText.indexOf('{');
-    const closeBraceIdx = findMatchingFlowClosingBrace(bodyText, openBraceIdx);
-    if (closeBraceIdx < 0) {
+    const contentStartOffset =
+      firstContentIdx === 0
+        ? 0
+        : bodyLines.slice(0, firstContentIdx).join('\n').length + 1;
+    const openBraceIdx = bodyText.indexOf('{', contentStartOffset);
+    const scanned = scanFlowMappingRoot(bodyText, openBraceIdx);
+    if (!scanned) {
       throw new YamlParseError('syntax', 'Invalid YAML: unclosed flow mapping');
     }
+    const { closeBraceIdx, lastToken } = scanned;
     const flowEntries = JSON.stringify(injectedFields).slice(1, -1);
     const beforeBrace = bodyText.slice(0, closeBraceIdx);
-    const lastToken = lastNonCommentTokenBefore(beforeBrace);
     const separator = lastToken === '{' || lastToken === ',' ? '' : ', ';
     const updatedBody = `${beforeBrace}${separator}${flowEntries}${bodyText.slice(closeBraceIdx)}`;
     return trailerLines.length

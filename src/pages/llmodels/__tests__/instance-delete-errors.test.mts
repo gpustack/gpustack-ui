@@ -56,7 +56,13 @@ mock.module('@umijs/max', {
   }
 });
 mock.module('ahooks', {
-  namedExports: { useMemoizedFn: (fn: unknown) => fn }
+  namedExports: {
+    useMemoizedFn: (fn: unknown) => fn,
+    useDebounceFn: (fn: (...args: any[]) => any) => ({
+      run: fn,
+      cancel: empty
+    })
+  }
 });
 mock.module('jotai', {
   namedExports: { useAtom: () => [{}, empty] }

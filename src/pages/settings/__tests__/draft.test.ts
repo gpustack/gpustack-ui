@@ -197,6 +197,53 @@ test('switching OIDC to SAML sends the full new branch including mappings but no
   );
 });
 
+test('changing the SAML target drops an unsaved key without requiring optional signing', () => {
+  const base: Setting = {
+    ...auth,
+    secrets_set: [],
+    value: {
+      enabled: true,
+      provider: 'saml',
+      saml_idp_server_url: 'https://saml.example/login',
+      saml_idp_entity_id: 'urn:idp',
+      saml_sp_entity_id: 'urn:sp',
+      saml_sp_acs_url: origin + '/auth/saml/callback',
+      saml_idp_x509_cert: '-----BEGIN CERTIFICATE-----'
+    }
+  };
+  const signed = {
+    ...initialDraft(base, fields),
+    saml_sp_x509_cert: '-----BEGIN CERTIFICATE-----',
+    saml_sp_private_key: 'draft key'
+  };
+  const target = 'https://other.example/login';
+  const next = editDraft(
+    base,
+    fields,
+    signed,
+    'saml_idp_server_url',
+    target,
+    origin
+  );
+  assert.equal(next.saml_sp_private_key, undefined);
+  assert.equal(
+    validateDraft(base, fields, next).saml_sp_private_key,
+    'required'
+  );
+  const unsigned = editDraft(
+    base,
+    fields,
+    next,
+    'saml_sp_x509_cert',
+    null,
+    origin
+  );
+  assert.deepEqual(validateDraft(base, fields, unsigned), {});
+  assert.deepEqual(buildUpdate(base, fields, unsigned).changes, {
+    saml_idp_server_url: target
+  });
+});
+
 test('CAS can only derive a blank callback from the configured external URL', () => {
   const cas: Values = {
     enabled: true,
@@ -394,6 +441,14 @@ test('SSO callbacks prefer saved values, then the proxy path, then usable HTTPS 
     assert.equal(
       callbackUrl('saml', {}, origin, local),
       origin + '/auth/saml/callback'
+    );
+    const cas = editDraft(blank, fields, {}, 'provider', 'cas', origin, local);
+    assert.equal(cas.cas_callback_url, origin + '/auth/cas/callback', local);
+    assert.equal(
+      editDraft(blank, fields, {}, 'provider', 'cas', local, local)
+        .cas_callback_url,
+      undefined,
+      local
     );
     const saml = editDraft(
       blank,

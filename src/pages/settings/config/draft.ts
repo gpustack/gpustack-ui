@@ -106,6 +106,11 @@ export function secretSet(base: Setting, draft: Values, name: string) {
   );
 }
 
+export function emptySecret(name: string, stored: boolean) {
+  // An empty string keeps a replacement or the authorization toggle active.
+  return stored || name === 'authorization' ? '' : undefined;
+}
+
 function usableCallback(value: string) {
   if (!isHttpUrl(value)) return false;
   const url = new URL(value);
@@ -189,7 +194,7 @@ export function editDraft(
       next.provider &&
       !next[callbacks[next.provider]] &&
       fields.includes(callbacks[next.provider]) &&
-      (next.provider !== 'cas' || !externalUrl)
+      (next.provider !== 'cas' || !callbackFor('cas', externalUrl))
     ) {
       const suggestion =
         next.provider === 'cas'
@@ -205,7 +210,10 @@ export function editDraft(
     bindingChanged(name, draft[name], value)
   ) {
     // Never forward even an unsaved replacement to a different target.
-    for (const key of secrets) if (next[key] != null) next[key] = '';
+    for (const key of secrets) {
+      if (next[key] != null)
+        next[key] = emptySecret(key, secretSet(base, next, key));
+    }
   }
   return next;
 }

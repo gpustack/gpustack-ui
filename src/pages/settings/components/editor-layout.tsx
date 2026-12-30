@@ -9,6 +9,21 @@ import { createStyles } from 'antd-style';
 import type { ReactNode, Ref } from 'react';
 import { useSettingText } from './fields';
 
+export const settingsScrollbar = `
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-scrollbar-thumb) transparent;
+  &::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--color-scrollbar-thumb);
+    border-radius: 4px;
+  }
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+`;
+
 export const useEditorStyles = createStyles(({ css }) => ({
   editor: css`
     height: 100%;
@@ -42,6 +57,7 @@ export const useEditorStyles = createStyles(({ css }) => ({
     overflow-y: auto;
     scrollbar-gutter: stable;
     padding-inline-end: var(--ant-padding-xs);
+    ${settingsScrollbar}
   `,
   panels: css`
     & > .ant-collapse-item + .ant-collapse-item {

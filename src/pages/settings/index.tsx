@@ -7,6 +7,7 @@ import { createStyles } from 'antd-style';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Editor from './components/editor';
+import { settingsScrollbar } from './components/editor-layout';
 import { isGeneralKey, observabilityFields } from './config';
 import { resolveSettingsSections } from './config/sections';
 import type { Capability } from './config/types';
@@ -104,6 +105,7 @@ const useStyles = createStyles(({ css, token }) => {
       }
       > .ant-tabs > nav {
         overflow-y: auto;
+        ${settingsScrollbar}
       }
     `,
     nav: css`
@@ -114,6 +116,7 @@ const useStyles = createStyles(({ css, token }) => {
     `,
     item: css`
       display: flex;
+      flex-shrink: 0;
       align-items: center;
       gap: 12px;
       width: 100%;

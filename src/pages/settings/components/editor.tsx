@@ -95,7 +95,7 @@ export function useDiscard(dirty: boolean, busy: boolean, reset: () => void) {
   return guard;
 }
 
-function readOnlyTitle(setting: Setting) {
+export function readOnlyTitle(setting: Setting) {
   if (setting.source === 'deployment') return 'managed';
   return setting.locked_by ? 'upgradeReadOnly' : 'readOnly';
 }
@@ -123,7 +123,7 @@ function getForm(group: Capability, state: GroupState) {
   const update = buildUpdate(base, fields, draft);
   const dirty =
     Object.keys(update.changes).length > 0 ||
-    secrets.some((name) => draft[name] === '');
+    secrets.some((name) => typeof draft[name] === 'string');
   const keyMissing =
     editable(base) &&
     base.key_ready === false &&
@@ -132,7 +132,9 @@ function getForm(group: Capability, state: GroupState) {
   const needsKey =
     keyMissing &&
     secrets.some((name) =>
-      draft[name] === undefined ? secretSet(base, draft, name) : !!draft[name]
+      draft[name] === undefined
+        ? secretSet(base, draft, name)
+        : typeof update.changes[name] === 'string'
     );
   return { ...group, ...state, draft, update, dirty, keyMissing, needsKey };
 }

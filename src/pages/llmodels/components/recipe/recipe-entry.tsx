@@ -50,6 +50,49 @@ const IDENTIFIED_SOURCES = [
   modelSourceMap.local_path_value
 ];
 
+const RECIPE_MODEL_FIELDS = [
+  'backend',
+  'backend_version',
+  'image_name',
+  'run_command',
+  'backend_parameters',
+  'distributed_inference_across_workers',
+  'categories',
+  'env',
+  'speculative_config'
+] as const;
+
+// Fields stashed by DataForm when PD turns on and restored when PD turns off.
+const PD_STASHED_FIELDS = [
+  'scheduleType',
+  'manualGpuMode',
+  'gpu_selector',
+  'gpu_type_selector',
+  'worker_selector',
+  'placement_strategy',
+  'extended_kv_cache',
+  'speculative_config',
+  'backend_parameters',
+  'lora_list',
+  'replicas',
+  'env'
+] as const;
+
+// Fields already re-seeded by online repository selection (deploy-modal).
+const ONLINE_SEEDED_FIELDS = new Set<string>([
+  'backend',
+  'backend_parameters',
+  'env',
+  'categories'
+]);
+
+type AppliedRecipeSnapshot = {
+  written: Record<string, any>;
+  previous: Record<string, any>;
+  imageMode: boolean;
+  pd: boolean;
+};
+
 /**
  * A unique exact checkpoint match applies the first compatible variant
  * automatically. Fingerprint matches are suggestions for manual selection.
@@ -61,7 +104,8 @@ const IDENTIFIED_SOURCES = [
  */
 const RecipeEntry: React.FC<{
   allowAutoApply: () => boolean;
-}> = ({ allowAutoApply }) => {
+  recipePD?: React.MutableRefObject<boolean>;
+}> = ({ allowAutoApply, recipePD }) => {
   const intl = useIntl();
   const form = Form.useFormInstance();
   const {
@@ -105,14 +149,133 @@ const RecipeEntry: React.FC<{
   // user has already replaced.
   const applyRef = useRef(0);
   const appliedFields = useRef<string[]>([]);
+  const appliedSnapshot = useRef<AppliedRecipeSnapshot | null>(null);
+  const localRecipePD = useRef(false);
+  const ownsPD = recipePD ?? localRecipePD;
   const fromCatalog = formKey === DeployFormKeyMap.CATALOG;
+
+  const modelKey =
+    source === modelSourceMap.huggingface_value
+      ? `${source}:${huggingfaceRepoId || ''}`
+      : source === modelSourceMap.modelscope_value
+        ? `${source}:${modelScopeModelId || ''}`
+        : source === modelSourceMap.local_path_value
+          ? `${source}:${localPath?.trim() || ''}`
+          : `${source || ''}`;
 
   // A default belongs to the selected model, including an exact local
   // path in a custom recipe. Changing only the cluster keeps the guard.
   const applied = useRef(false);
+  const prevModelKey = useRef(modelKey);
+  const cleanupGen = useRef(0);
+  const cleanupPromise = useRef<Promise<void>>(Promise.resolve());
+
+  const clearAppliedRecipe = async (
+    nextSource: string | undefined,
+    isCurrent: () => boolean
+  ) => {
+    const snapshot = appliedSnapshot.current;
+    const leavingPD = ownsPD.current && !recipeEdited?.current;
+    if (!snapshot && !leavingPD) {
+      return;
+    }
+    appliedSnapshot.current = null;
+    appliedFields.current = [];
+
+    const isOnlineNext =
+      nextSource === modelSourceMap.huggingface_value ||
+      nextSource === modelSourceMap.modelscope_value;
+
+    // On online sources, deploy-modal has already seeded the next repository's
+    // fields before this effect runs. Leaving the previous recipe's PD group
+    // restores DataForm's pre-PD stash (which holds the previous recipe's
+    // model-level fields), so preserve the new repository's seeded values
+    // across the PD exit.
+    const preserveAcrossPDLeave =
+      leavingPD && isOnlineNext
+        ? Object.fromEntries(
+            PD_STASHED_FIELDS.map((key) => [
+              key,
+              _.cloneDeep(form.getFieldValue(key))
+            ])
+          )
+        : null;
+
+    if (leavingPD) {
+      // Yield out of the useEffect commit before setPDEnabled calls flushSync.
+      await Promise.resolve();
+      if (!isCurrent()) return;
+      const group = {
+        getFieldValue: form.getFieldValue,
+        setFieldValue: form.setFieldValue,
+        setPDEnabled
+      };
+      await leaveRecipeGroup(group, isCurrent);
+      if (!isCurrent()) return;
+      ownsPD.current = false;
+      if (preserveAcrossPDLeave) {
+        for (const [key, value] of Object.entries(preserveAcrossPDLeave)) {
+          if (value === undefined) {
+            form.resetFields([key]);
+          } else {
+            form.setFieldValue(key, value);
+          }
+        }
+      }
+    }
+
+    if (snapshot) {
+      const resetKeys: string[] = [];
+      for (const [key, appliedValue] of Object.entries(snapshot.written)) {
+        if (isOnlineNext && ONLINE_SEEDED_FIELDS.has(key)) {
+          continue;
+        }
+        const currentValue = form.getFieldValue(key);
+        const matchesWritten =
+          _.isEqual(currentValue, appliedValue) ||
+          (snapshot.pd &&
+            key === 'backend_parameters' &&
+            Array.isArray(currentValue) &&
+            currentValue.length === 0);
+        if (!matchesWritten) {
+          continue;
+        }
+        const prevValue = snapshot.previous[key];
+        if (prevValue === undefined) {
+          resetKeys.push(key);
+        } else {
+          form.setFieldValue(key, _.cloneDeep(prevValue));
+        }
+      }
+      if (resetKeys.length) {
+        form.resetFields(resetKeys);
+      }
+      if (snapshot.imageMode && !form.getFieldValue('image_name')) {
+        setImageModePicked?.(false);
+      }
+    }
+
+    onValuesChange?.({}, form.getFieldsValue());
+  };
+
   useEffect(() => {
+    if (prevModelKey.current === modelKey) {
+      return;
+    }
+    prevModelKey.current = modelKey;
     applied.current = false;
-  }, [source, huggingfaceRepoId, modelScopeModelId, localPath]);
+    const gen = ++cleanupGen.current;
+    cleanupPromise.current = clearAppliedRecipe(
+      source,
+      () => gen === cleanupGen.current
+    );
+  }, [modelKey]);
+
+  useEffect(() => {
+    return () => {
+      cleanupGen.current += 1;
+    };
+  }, []);
 
   const canApplyDefault = () =>
     !applied.current && allowAutoApply() && !recipeEdited?.current;
@@ -121,46 +284,77 @@ const RecipeEntry: React.FC<{
     const generation = applyRef.current;
     const current = () =>
       generation === applyRef.current && !(auto && recipeEdited?.current);
-    // PD can be enabled while the backend switch is suspended. Stop both
-    // writers before they restore model-level defaults cleared by the toggle.
-    // Once the recipe installs its own roles it may itself turn PD on.
+    // PD can be enabled while the backend switch is suspended. Stop writers
+    // before they restore model-level defaults cleared by the toggle. Recipe
+    // PD installation marks ownsPD before flushing so it does not trigger
+    // user-PD suppression.
     const canWriteModel = () => current() && (!auto || allowAutoApply());
     const group = {
       getFieldValue: form.getFieldValue,
       setFieldValue: form.setFieldValue,
       setPDEnabled
     };
+
+    // Preserve the pre-recipe baseline across recipe replacements on the same
+    // model so a subsequent model switch without a default recipe can roll
+    // back cleanly.
+    const { image_name, run_command, ...fields } = _.omit(
+      rendered.fields || {},
+      ['roles', 'disaggregation']
+    );
+    const existing = appliedSnapshot.current;
+    const previous: Record<string, any> = existing
+      ? { ...existing.previous }
+      : {};
+    const recordPrevious = (key: string) => {
+      if (!(key in previous)) {
+        previous[key] = _.cloneDeep(form.getFieldValue(key));
+      }
+    };
+    for (const key of [...RECIPE_MODEL_FIELDS, ...Object.keys(fields)]) {
+      recordPrevious(key);
+    }
+
     await leaveRecipeGroup(group, canWriteModel);
     if (!canWriteModel()) return false;
+    ownsPD.current = false;
     const option = flatBackendOptions?.find(
       (item) => item.value === rendered.backend
     );
     if (appliedFields.current.length) form.resetFields(appliedFields.current);
     onRecipeApply?.();
     form.setFieldValue('backend', rendered.backend);
+    appliedSnapshot.current = {
+      written: { backend: rendered.backend },
+      previous,
+      imageMode: existing?.imageMode || false,
+      pd: false
+    };
     // The form's own backend switch first: it resets what belongs to the
     // previous engine, which the recipe's values then replace.
     await onBackendChange?.(rendered.backend, option, canWriteModel);
     if (!canWriteModel()) return false;
     // The roles are the group's, set up apart from the model-level fields.
-    const { image_name, run_command, ...fields } = _.omit(
-      rendered.fields || {},
-      ['roles', 'disaggregation']
-    );
     // Only reset fields supplied by this configuration when it is replaced.
     appliedFields.current = Object.keys(fields);
     for (const [key, value] of Object.entries(fields))
       form.setFieldValue(key, value);
+    const backendVersion = image_name ? null : rendered.backend_version || null;
+    const nextImageName = image_name || null;
+    const nextRunCommand = run_command || null;
+    const nextBackendParameters = mergeBackendParameters(
+      option?.default_backend_param,
+      rendered.backend_parameters
+    );
+    const nextDistributed =
+      rendered.distributed_inference_across_workers ?? true;
+    const nextSpeculative = fields.speculative_config || { enabled: false };
     form.setFieldsValue({
-      backend_version: image_name ? null : rendered.backend_version || null,
-      image_name: image_name || null,
-      run_command: run_command || null,
-      backend_parameters: mergeBackendParameters(
-        option?.default_backend_param,
-        rendered.backend_parameters
-      ),
-      distributed_inference_across_workers:
-        rendered.distributed_inference_across_workers ?? true,
+      backend_version: backendVersion,
+      image_name: nextImageName,
+      run_command: nextRunCommand,
+      backend_parameters: nextBackendParameters,
+      distributed_inference_across_workers: nextDistributed,
       ...(rendered.categories?.[0]
         ? { categories: rendered.categories[0] }
         : {})
@@ -169,15 +363,34 @@ const RecipeEntry: React.FC<{
     form.setFieldValue('env', rendered.env);
     // A configuration without speculative decoding turns off the previous
     // one's rather than keeping it.
-    form.setFieldValue(
-      'speculative_config',
-      fields.speculative_config || { enabled: false }
-    );
+    form.setFieldValue('speculative_config', nextSpeculative);
     setImageModePicked?.(!!image_name);
-    await enterRecipeGroup(group, rendered.fields || {}, current);
-    if (!current()) return false;
+    const written: Record<string, any> = {
+      ..._.cloneDeep(fields),
+      backend: rendered.backend,
+      backend_version: backendVersion,
+      image_name: nextImageName,
+      run_command: nextRunCommand,
+      backend_parameters: _.cloneDeep(nextBackendParameters),
+      distributed_inference_across_workers: nextDistributed,
+      env: _.cloneDeep(rendered.env),
+      speculative_config: _.cloneDeep(nextSpeculative)
+    };
+    if (rendered.categories?.[0]) {
+      written.categories = rendered.categories[0];
+    }
+    appliedSnapshot.current = {
+      written,
+      previous,
+      imageMode: !!image_name,
+      pd: !!rendered.fields?.roles?.length
+    };
+    await enterRecipeGroup(group, rendered.fields || {}, canWriteModel, () => {
+      ownsPD.current = true;
+    });
+    if (!canWriteModel()) return false;
     onValuesChange?.({}, form.getFieldsValue());
-    return current();
+    return canWriteModel();
   };
 
   const noticesOf = (rendered: RecipeRenderResult) =>
@@ -201,6 +414,10 @@ const RecipeEntry: React.FC<{
     // Typed paths change on every keystroke; identify once typing settles.
     const timer = setTimeout(async () => {
       try {
+        await cleanupPromise.current;
+        if (!current()) {
+          return;
+        }
         const found =
           (
             await identifyRecipes({ ...modelSource, cluster_id: clusterId })
@@ -275,6 +492,8 @@ const RecipeEntry: React.FC<{
     const applyId = ++applyRef.current;
     setState((current) => ({ ...current, loading: true }));
     try {
+      await cleanupPromise.current;
+      if (applyId !== applyRef.current) return;
       const detail =
         detailsRef.current[item.recipeId] ||
         (await queryRecipe(item.recipeId, { clusterId }));
@@ -317,7 +536,9 @@ const RecipeEntry: React.FC<{
     adjusted
   }: RecipeApplied) => {
     applied.current = true;
-    applyRef.current += 1;
+    const applyId = ++applyRef.current;
+    await cleanupPromise.current;
+    if (applyId !== applyRef.current) return;
     if (!(await applyRendered(rendered))) return;
     setOpen(false);
     const value = optionKey(recipeId, variant.name);

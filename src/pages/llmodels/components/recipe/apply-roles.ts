@@ -45,7 +45,8 @@ export const leaveRecipeGroup = async (
 export const enterRecipeGroup = async (
   form: RecipeGroupForm,
   fields: Record<string, any>,
-  isCurrent: () => boolean = () => true
+  isCurrent: () => boolean = () => true,
+  onEnter?: () => void
 ) => {
   if (!isGroup(fields)) {
     return;
@@ -55,6 +56,7 @@ export const enterRecipeGroup = async (
   await new Promise((resolve) => setTimeout(resolve, 0));
   if (!isCurrent()) return;
   const install = () => {
+    onEnter?.();
     form.setFieldValue('disaggregation', fields.disaggregation);
     form.setFieldValue('roles', rolesSpecToForm(fields.roles));
   };

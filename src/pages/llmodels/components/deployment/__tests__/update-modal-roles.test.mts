@@ -612,7 +612,7 @@ test('reloading after a conflict cancels stale checks on failure and remounts on
     await act(async () => {
       formOnBackendChange?.('vLLM');
       formOnValuesChange?.({ description: 'unsaved draft' }, store);
-      await reloadFromPlugin?.();
+      await assert.rejects(() => reloadFromPlugin!(), /Network error/);
       t.mock.timers.tick(200);
     });
     assert.equal(cancelCheck.mock.callCount(), 1);

@@ -273,12 +273,12 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
     try {
       await onReload();
     } catch (error) {
-      // The request handler reports HTTP errors. Keep the draft and conflict
-      // notice so the user can retry the reload.
+      // The request handler reports HTTP errors. Keep the draft and rethrow so
+      // callers such as EditConflictNotice keep the conflict notice for retry.
       if (!isAxiosError(error) || !error.response?.status) {
         message.error(intl.formatMessage({ id: 'models.table.loadFailed' }));
       }
-      return;
+      throw error;
     } finally {
       if (backendChangeTimerRef.current !== null) {
         clearTimeout(backendChangeTimerRef.current);

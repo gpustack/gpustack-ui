@@ -290,6 +290,8 @@ export default {
   'common.login.newpassword.holder': 'Lütfen yeni şifreyi girin',
   'common.login.confirm.holder': 'Lütfen şifreyi tekrar girin',
   'common.external.login': '{type} ile giriş yap',
+  'common.sso.requiresHttps':
+    'Tek oturum açmayı kullanmak için konsolu HTTPS üzerinden açın.',
   'common.sso.noConfig':
     'Bu sistemde çoklu oturum açma etkinleştirilmemiş. Lütfen yöneticinize başvurun.',
   'common.button.edit.item': '{name} Düzenle',

@@ -17,7 +17,7 @@ export default {
   'settings.system_default_container_registry.description':
     'スキームを省略します。空欄の場合は既定のレジストリを使用します。クラスター設定が優先されます。今後のデプロイに反映するには、既存の Worker を再起動してください。',
   'settings.general.basic': '一般設定',
-  'settings.troubleshooting': 'ログ診断',
+  'settings.troubleshooting': 'トラブルシューティング',
   'settings.debug': 'デバッグモード',
   'settings.log_level': 'Server のログレベル',
   'settings.server_logging.description':

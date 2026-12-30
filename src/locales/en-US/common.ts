@@ -288,6 +288,8 @@ export default {
   'common.login.newpassword.holder': 'Please enter new password',
   'common.login.confirm.holder': 'Please enter password again',
   'common.external.login': 'Log in with {type}',
+  'common.sso.requiresHttps':
+    'Open the console over HTTPS to use single sign-on.',
   'common.sso.noConfig':
     'Single sign-on is not enabled on this system. Please contact your administrator.',
   'common.button.edit.item': 'Edit {name}',

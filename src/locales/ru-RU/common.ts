@@ -286,6 +286,7 @@ export default {
   'common.login.newpassword.holder': 'Введите новый пароль',
   'common.login.confirm.holder': 'Введите пароль ещё раз',
   'common.external.login': 'Войти через {type}',
+  'common.sso.requiresHttps': 'Для единого входа откройте консоль по HTTPS.',
   'common.sso.noConfig':
     'Единый вход не настроен в этой системе. Пожалуйста, обратитесь к администратору.',
   'common.button.edit.item': 'Редактировать {name}',

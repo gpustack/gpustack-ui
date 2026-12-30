@@ -83,6 +83,7 @@ export type ExternalAuth = {
   // Browser-facing login URL the SSO button should navigate to.
   login_url: string;
   display_name: string;
+  requires_https?: boolean;
 };
 
 export const fetchAuthConfig = async (

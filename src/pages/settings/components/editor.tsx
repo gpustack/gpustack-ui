@@ -95,6 +95,16 @@ export function useDiscard(dirty: boolean, busy: boolean, reset: () => void) {
   return guard;
 }
 
+function readOnlyTitle(setting: Setting) {
+  if (setting.source === 'deployment') return 'managed';
+  return setting.locked_by ? 'upgradeReadOnly' : 'readOnly';
+}
+
+function panelIcon(key: GroupKey) {
+  if (key === 'trace_export') return 'icon-track';
+  return key === 'log_export' ? 'icon-logs' : 'icon-database-outlined';
+}
+
 function hintKey(setting: Setting) {
   if (setting.hint === 'review_required') return setting.hint;
   if (
@@ -168,11 +178,8 @@ export default function Editor({ groups }: { groups: Capability[] }) {
     try {
       result = { base: await readSetting(key) };
     } catch (error) {
-      result = isSettingKeyUnavailable(error)
-        ? 'keyUnavailable'
-        : responseStatus(error) === 409
-          ? 'conflict'
-          : 'loadFailed';
+      if (isSettingKeyUnavailable(error)) result = 'keyUnavailable';
+      else result = responseStatus(error) === 409 ? 'conflict' : 'loadFailed';
     }
     if (sequence.current[key] === version) replace(key, result);
   }
@@ -476,13 +483,7 @@ export default function Editor({ groups }: { groups: Capability[] }) {
           <Alert
             type="info"
             showIcon
-            title={t(
-              base.source === 'deployment'
-                ? 'managed'
-                : base.locked_by
-                  ? 'upgradeReadOnly'
-                  : 'readOnly'
-            )}
+            title={t(readOnlyTitle(base))}
             description={base.locked_by?.join(', ')}
           />
         )}
@@ -536,12 +537,7 @@ export default function Editor({ groups }: { groups: Capability[] }) {
               const draft = form?.draft;
               return {
                 key,
-                icon:
-                  key === 'trace_export'
-                    ? 'icon-track'
-                    : key === 'log_export'
-                      ? 'icon-logs'
-                      : 'icon-database-outlined',
+                icon: panelIcon(key),
                 label: t(key),
                 badge: key !== 'log_query' && (
                   <ThemeTag color="blue" style={{ fontSize: 11, height: 20 }}>

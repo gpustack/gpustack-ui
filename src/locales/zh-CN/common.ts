@@ -278,6 +278,7 @@ export default {
   'common.login.newpassword.holder': '请输入新密码',
   'common.login.confirm.holder': '请再次输入密码',
   'common.external.login': '使用 {type} 登录',
+  'common.sso.requiresHttps': '请通过 HTTPS 打开控制台后再使用单点登录。',
   'common.sso.noConfig': '该系统未启用单点登录，请联系管理员。',
   'common.button.edit.item': '编辑 {name}',
   'common.button.copy.item': '复制 {name}',

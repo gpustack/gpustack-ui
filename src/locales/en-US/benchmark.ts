@@ -57,7 +57,7 @@ export default {
   'benchmark.storage.belowUsage':
     'This limit is below current usage. Existing archives remain available; new writes pause until capacity is available.',
   'benchmark.storage.policy':
-    'All Servers share this limit. Existing history is never deleted automatically. Pending archives retry after capacity is increased or space is freed.',
+    'All organizations share this archive storage limit. Existing archives are never deleted automatically. Pending archives retry when you free space or raise the limit.',
   'benchmark.storage.scope':
     'Counts compressed Benchmark monitoring archives. Database indexes, logs and backups are excluded.',
   'benchmark.storage.invalid':

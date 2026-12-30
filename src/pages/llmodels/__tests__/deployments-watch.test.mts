@@ -1,0 +1,298 @@
+import { JSDOM } from 'jsdom';
+import _ from 'lodash';
+import assert from 'node:assert/strict';
+import { after, mock, test, type TestContext } from 'node:test';
+import {
+  act,
+  createElement,
+  createRef,
+  useEffect,
+  useRef,
+  useState
+} from 'react';
+import { createRoot } from 'react-dom/client';
+
+const { default: useUpdateChunkedList } = await import(
+  new URL(
+    './lib/hooks/use-update-chunk-list.es.js',
+    import.meta.resolve('@gpustack/core-ui')
+  ).href
+);
+
+const dom = new JSDOM('<div id="root"></div>');
+Object.defineProperties(globalThis, {
+  window: { configurable: true, value: dom.window },
+  document: { configurable: true, value: dom.window.document },
+  navigator: { configurable: true, value: dom.window.navigator },
+  HTMLElement: { configurable: true, value: dom.window.HTMLElement },
+  Element: { configurable: true, value: dom.window.Element },
+  SVGElement: { configurable: true, value: dom.window.SVGElement },
+  Node: { configurable: true, value: dom.window.Node },
+  IS_REACT_ACT_ENVIRONMENT: { configurable: true, value: true }
+});
+after(() => dom.window.close());
+
+const EventType = { CREATE: 1, UPDATE: 2, DELETE: 3 };
+const empty = () => null;
+const mockModule = (path: string, exportsObj: object) =>
+  mock.module(new URL(path, import.meta.url).href, exportsObj);
+
+type Subscription = {
+  url: string;
+  handler: (events: any) => void;
+  contentType?: string;
+  beforeReconnect?: () => void;
+  response?: string;
+  cancel: ReturnType<typeof mock.fn>;
+};
+
+const subscriptions: Subscription[] = [];
+let latestTableListProps: any = null;
+const queryModelsList = mock.fn<(...args: any[]) => Promise<any>>();
+const queryModelsInstances = mock.fn<(...args: any[]) => Promise<any>>();
+
+function useLatestCallback(fn: (...args: any[]) => any) {
+  const latest = useRef(fn);
+  latest.current = fn;
+  const [callback] = useState(
+    () =>
+      (...args: any[]) =>
+        latest.current(...args)
+  );
+  return callback;
+}
+
+mock.module('@/config', {
+  namedExports: { WatchEventType: EventType }
+});
+mock.module('@/config/settings', {
+  namedExports: { PaginationKey: { Deployments: 'deployments' } }
+});
+mock.module('@/hooks/use-pagination-status', {
+  namedExports: {
+    usePaginationStatus: () => ({
+      pagination: { perPage: 2 },
+      setPagination() {}
+    })
+  }
+});
+mock.module('@/pages/model-routes/apis', {
+  namedExports: { MODEL_ROUTE_TARGETS: '/model-route-targets' }
+});
+mock.module('ahooks', {
+  namedExports: {
+    useMemoizedFn: useLatestCallback,
+    useDebounceFn: (fn: (...args: any[]) => any, options: any) => {
+      const callback = useLatestCallback(fn);
+      const [run] = useState(() => _.debounce(callback, options.wait, options));
+      useEffect(() => () => run.cancel(), [run]);
+      return { run, cancel: run.cancel };
+    }
+  }
+});
+mock.module('@gpustack/core-ui', {
+  namedExports: {
+    TableProvider: ({ children }: any) => createElement('div', null, children),
+    useChunkRequest: () => {
+      const current = useRef<any>(null);
+      return {
+        createAxiosToken: () => ({ token: {}, cancel: mock.fn() }),
+        setChunkRequest: (config: any) => {
+          const subscription = { ...config, cancel: mock.fn() };
+          current.current = subscription;
+          subscriptions.push(subscription);
+          return current;
+        }
+      };
+    },
+    useTableMultiSort: () => ({
+      sortOrder: [],
+      handleMultiSortChange: (order: any) => {
+        const list = Array.isArray(order) ? order : [order];
+        return list
+          .filter((item) => item?.order)
+          .map(
+            (item) => `${item.order === 'descend' ? '-' : ''}${item.columnKey}`
+          );
+      }
+    }),
+    useUpdateChunkedList,
+    useWatchList: () => ({
+      watchDataList: [],
+      resumeRequestsOnPageActive: async () => {},
+      cancelRequestsOnPageInactive: empty
+    })
+  }
+});
+mock.module('@umijs/max', {
+  namedExports: {
+    useAccess: () => ({ canSeeOrgAdmin: true })
+  }
+});
+mockModule('../apis/index.ts', {
+  namedExports: {
+    MODELS_API: '/models',
+    MODEL_INSTANCE_API: '/model-instances',
+    queryModelsInstances,
+    queryModelsList
+  }
+});
+mockModule('../components/table-list.tsx', {
+  defaultExport: (props: any) => {
+    latestTableListProps = props;
+    return null;
+  }
+});
+mockModule('../config/deploments-context.ts', {
+  namedExports: {
+    useDeploymentsContext: () => ({
+      deploymentResourcesStatus: 'ready',
+      refreshDeploymentResources: empty
+    })
+  }
+});
+mockModule('../utils/deployment-lifecycle.ts', {
+  namedExports: {
+    shouldRefreshPDListStatus: () => false
+  }
+});
+
+const { default: Deployments } = await import('../deployments.tsx');
+
+const makeModel = (id: number, overrides: Record<string, any> = {}) => ({
+  id,
+  name: `model-${id}`,
+  replicas: 1,
+  ready_replicas: 1,
+  created_at: `2026-12-30T00:00:${String(id).padStart(2, '0')}Z`,
+  ...overrides
+});
+
+const makePage = (
+  items: any[],
+  total = items.length,
+  page = 1,
+  perPage = 2
+) => ({
+  items,
+  pagination: {
+    total,
+    totalPage: Math.max(1, Math.ceil(total / perPage)),
+    page,
+    perPage
+  }
+});
+
+const findModelWatch = () =>
+  subscriptions.filter((sub) => sub.url.startsWith('/models')).at(-1)!;
+
+test('Deployments shows newly created rows on CREATE, preserves pagination & pd_revision_status on replay, and cancels pending refetch when hidden', async (t: TestContext) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  subscriptions.length = 0;
+  latestTableListProps = null;
+  queryModelsList.mock.resetCalls();
+  queryModelsInstances.mock.resetCalls();
+
+  const pdSummary = { revision: 2, ready: 1, total: 1 };
+  const m1 = makeModel(1, {
+    disaggregation: { mode: 'prefill_decode' },
+    pd_revision_status: pdSummary
+  });
+  const m2 = makeModel(2);
+  const m3 = makeModel(3);
+  const offPage = makeModel(0);
+  let currentPage = makePage([m2, m1], 3, 1, 2);
+
+  queryModelsList.mock.mockImplementation(async () => currentPage);
+  queryModelsInstances.mock.mockImplementation(async () => ({ items: [] }));
+
+  const pageRef = createRef<any>();
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+  const advance = async (ms: number) => {
+    await act(async () => t.mock.timers.tick(ms));
+  };
+  const emit = async (subscription: Subscription, events: any[]) => {
+    await act(async () => {
+      subscription.response =
+        (subscription.response || '') +
+        events.map((event) => JSON.stringify(event) + '\n\n').join('');
+      subscription.handler(subscription.response);
+    });
+  };
+
+  await act(async () =>
+    root.render(createElement(Deployments, { ref: pageRef }))
+  );
+  await advance(1000);
+
+  const watch = findModelWatch();
+  assert.ok(watch);
+  assert.equal(watch.contentType, 'text');
+  assert.deepEqual(
+    latestTableListProps.dataSource.map((r: any) => r.id),
+    [2, 1]
+  );
+  assert.equal(latestTableListProps.total, 3);
+
+  // Replay of existing + off-page rows must not duplicate or leak off-page rows,
+  // and must preserve calculated pd_revision_status when watch omits it.
+  await emit(watch, [
+    { type: EventType.CREATE, data: m2 },
+    {
+      type: EventType.CREATE,
+      data: makeModel(1, {
+        disaggregation: { mode: 'prefill_decode' },
+        ready_replicas: 2
+      })
+    },
+    { type: EventType.CREATE, data: offPage }
+  ]);
+  assert.deepEqual(
+    latestTableListProps.dataSource.map((r: any) => r.id),
+    [2, 1]
+  );
+  assert.equal(latestTableListProps.dataSource[1].ready_replicas, 2);
+  assert.deepEqual(
+    latestTableListProps.dataSource[1].pd_revision_status,
+    pdSummary
+  );
+  await advance(1000);
+  assert.deepEqual(
+    latestTableListProps.dataSource.map((r: any) => r.id),
+    [2, 1]
+  );
+  assert.equal(latestTableListProps.total, 3);
+
+  // Newly created deployment via API appears with updated total.
+  currentPage = makePage([m3, m2], 4, 1, 2);
+  const callsBeforeCreate = queryModelsList.mock.callCount();
+  await emit(watch, [{ type: EventType.CREATE, data: m3 }]);
+  await advance(1000);
+  assert.equal(queryModelsList.mock.callCount(), callsBeforeCreate + 1);
+  assert.deepEqual(
+    latestTableListProps.dataSource.map((r: any) => r.id),
+    [3, 2]
+  );
+  assert.equal(latestTableListProps.total, 4);
+
+  // Hiding the page cancels pending CREATE refetch; resuming fetches before reconnecting watch.
+  const callsBeforeHide = queryModelsList.mock.callCount();
+  await emit(watch, [{ type: EventType.CREATE, data: makeModel(4) }]);
+  await act(async () => pageRef.current.cancelRequestsOnPageInactive());
+  await advance(1500);
+  assert.equal(queryModelsList.mock.callCount(), callsBeforeHide);
+
+  currentPage = makePage([makeModel(4), m3], 5, 1, 2);
+  await act(async () => {
+    await pageRef.current.resumeRequestsOnPageActive();
+  });
+  assert.equal(queryModelsList.mock.callCount(), callsBeforeHide + 1);
+  assert.deepEqual(
+    latestTableListProps.dataSource.map((r: any) => r.id),
+    [4, 3]
+  );
+  assert.equal(latestTableListProps.total, 5);
+});

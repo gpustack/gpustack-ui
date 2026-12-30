@@ -147,7 +147,12 @@ function deferred<T>() {
 
 async function mount(
   t: TestContext,
-  options: { manual?: boolean; drawer?: boolean; seed?: number[] } = {}
+  options: {
+    manual?: boolean;
+    drawer?: boolean;
+    seed?: number[];
+    mergeWatchItem?: (incoming: Worker, previous: Worker) => Worker;
+  } = {}
 ) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
   subscriptions.length = 0;
@@ -174,6 +179,7 @@ async function mount(
       watch: true,
       events: ['CREATE', 'UPDATE', 'DELETE'],
       updateManually: options.manual !== false,
+      mergeWatchItem: options.mergeWatchItem,
       fetchAPI: fetchPage,
       defaultQueryParams: { cluster_id: 1 }
     });
@@ -764,4 +770,57 @@ test('a canceled REST request cannot discard the current request watch buffer', 
     await currentRequest;
   });
   assert.equal(h.table.dataSource.dataList[1].state, 'ready');
+});
+
+test('mergeWatchItem preserves computed REST fields across watch updates and pending REST responses', async (t) => {
+  const h = await mount(t, {
+    mergeWatchItem: (incoming, previous) =>
+      incoming.status == null && previous.status != null
+        ? { ...incoming, status: previous.status }
+        : incoming
+  });
+  h.respond(() => ({
+    items: [
+      { ...worker(200), status: { load: 42 } },
+      { ...worker(197), status: { load: 18 } },
+      { ...worker(198), status: { load: 77 } }
+    ],
+    pagination: { total: 3, totalPage: 1, page: 1, perPage: 3 }
+  }));
+  await act(async () => {
+    await h.table.fetchData();
+  });
+
+  // Watch replay / update without status must keep the computed status from REST.
+  await h.emit(subscriptions[0], [
+    event(EventType.CREATE, { ...worker(197), state: 'ready', status: null }),
+    event(EventType.UPDATE, { ...worker(198), state: 'ready' })
+  ]);
+  assert.deepEqual(h.table.dataSource.dataList[1].status, { load: 18 });
+  assert.equal(h.table.dataSource.dataList[1].state, 'ready');
+  assert.deepEqual(h.table.dataSource.dataList[2].status, { load: 77 });
+
+  // Watch update arriving while REST fetch is pending also preserves REST status.
+  const slow = deferred<any>();
+  h.respond(() => slow.promise);
+  let pending!: Promise<boolean>;
+  await act(async () => {
+    pending = h.table.fetchData();
+  });
+  await h.emit(subscriptions[0], [
+    event(EventType.UPDATE, { ...worker(200), state: 'ready', status: null })
+  ]);
+  await act(async () => {
+    slow.resolve({
+      items: [
+        { ...worker(200), status: { load: 55 } },
+        { ...worker(197), status: { load: 18 } },
+        { ...worker(198), status: { load: 77 } }
+      ],
+      pagination: { total: 3, totalPage: 1, page: 1, perPage: 3 }
+    });
+    await pending;
+  });
+  assert.equal(h.table.dataSource.dataList[0].state, 'ready');
+  assert.deepEqual(h.table.dataSource.dataList[0].status, { load: 55 });
 });

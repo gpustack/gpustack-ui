@@ -60,10 +60,12 @@ const Benchmark: React.FC = () => {
     handleNameChange
   } = useTableFetch<ListItem>({
     key: PaginationKey.Benchmarks,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
     fetchAPI: queryBenchmarkList,
     deleteAPI: deleteBenchmark,
     API: BENCHMARKS_API,
     watch: true,
+    updateManually: true,
     contentForDelete: 'menu.models.benchmark'
   });
   const intl = useIntl();

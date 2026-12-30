@@ -92,9 +92,11 @@ const ModelRoutes: React.FC = () => {
     handleNameChange
   } = useTableFetch<ListItem>({
     key: PaginationKey.Routes,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
     fetchAPI,
     deleteAPI: deleteModelRoute,
     watch: true,
+    updateManually: true,
     API: MODEL_ROUTES,
     contentForDelete: 'menu.models.routes'
   });

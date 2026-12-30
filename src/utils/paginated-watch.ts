@@ -3,6 +3,7 @@ import _ from 'lodash';
 
 type Events = readonly string[];
 export type WatchChanges<T> = Map<number, T | null>;
+export type MergeWatchItem<T> = (incoming: T, previous: T) => T;
 
 const eventItems = (event: any) =>
   (event.collection || []).filter((item: any) => item?.id != null);
@@ -27,10 +28,16 @@ export function recordWatchChanges<T>(
 
 // Preserve REST membership/order, but never resurrect a deletion or replace a
 // watch update received while the request was pending with its older snapshot.
-export function applyWatchChanges<T>(items: T[], changes: WatchChanges<T>) {
+export function applyWatchChanges<T>(
+  items: T[],
+  changes: WatchChanges<T>,
+  mergeItem?: MergeWatchItem<T>
+) {
   return items.flatMap((item: any) => {
-    const updated = changes.has(item.id) ? changes.get(item.id) : item;
-    return updated == null ? [] : [updated];
+    if (!changes.has(item.id)) return [item];
+    const updated = changes.get(item.id);
+    if (updated == null) return [];
+    return [mergeItem ? mergeItem(updated, item) : updated];
   }) as T[];
 }
 
@@ -53,7 +60,7 @@ const changedSortField = (changes: Record<string, any>, field: string) => {
 export function reconcileWatchPage<T>(
   dataList: T[],
   list: any[],
-  options: { events: Events; sortBy: string }
+  options: { events: Events; sortBy: string; mergeItem?: MergeWatchItem<T> }
 ) {
   let needsRefresh = false;
   const deletedIds: number[] = [];
@@ -79,12 +86,16 @@ export function reconcileWatchPage<T>(
       const current = new Map(dataList.map((item: any) => [item.id, item]));
       const items = new Map<any, any>();
       for (const item of eventItems(event)) {
-        const previous = current.get(item.id);
-        items.set(item.id, item);
+        const previous = items.get(item.id) ?? current.get(item.id);
+        const nextItem =
+          previous && options.mergeItem
+            ? options.mergeItem(item, previous)
+            : item;
+        items.set(item.id, nextItem);
         if (previous) {
           needsRefresh ||= sortFields.some(
             (field) =>
-              !_.isEqual(sortValue(previous, field), sortValue(item, field))
+              !_.isEqual(sortValue(previous, field), sortValue(nextItem, field))
           );
         } else {
           // Without the old row, changed_fields can rule out unrelated updates.

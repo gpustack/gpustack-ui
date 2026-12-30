@@ -5,6 +5,7 @@ import {
   createPaginatedWatchStream,
   reconcileWatchPage,
   recordWatchChanges,
+  type MergeWatchItem,
   type WatchChanges
 } from '@/utils/paginated-watch';
 import {
@@ -69,6 +70,7 @@ export default function useTableFetch<T>(
     defaultQueryParams?: Record<string, any>;
     isInfiniteScroll?: boolean;
     updateManually?: boolean;
+    mergeWatchItem?: MergeWatchItem<T>;
     // set false when the caller already routes pause/resume by its own in-app
     // tab state, otherwise the listener here would revive an inactive tab
     pauseOnHidden?: boolean;
@@ -87,6 +89,7 @@ export default function useTableFetch<T>(
     defaultQueryParams = {},
     isInfiniteScroll = false,
     updateManually,
+    mergeWatchItem,
     pauseOnHidden = true
   } = options;
   const pollingRef = useRef<any>(null);
@@ -194,7 +197,8 @@ export default function useTableFetch<T>(
             loadmore
               ? [...cacheDataListRef.current, ...(newRes.items || [])]
               : newRes.items || [],
-            watchChanges
+            watchChanges,
+            mergeWatchItem
           );
           cacheDataListRef.current = dataList;
           setDataSource({
@@ -214,7 +218,8 @@ export default function useTableFetch<T>(
           loadmore
             ? [...cacheDataListRef.current, ...(res.items || [])]
             : res.items || [],
-          watchChanges
+          watchChanges,
+          mergeWatchItem
         );
         cacheDataListRef.current = dataList;
         setDataSource({
@@ -295,7 +300,11 @@ export default function useTableFetch<T>(
     const { dataList, needsRefresh, deletedIds } = reconcileWatchPage(
       cacheDataListRef.current,
       list,
-      { events, sortBy: queryParamsRef.current.sort_by }
+      {
+        events,
+        sortBy: queryParamsRef.current.sort_by,
+        mergeItem: mergeWatchItem
+      }
     );
     if (dataList !== cacheDataListRef.current) {
       cacheDataListRef.current = dataList;

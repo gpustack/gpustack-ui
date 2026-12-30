@@ -60,6 +60,14 @@ import useClusterColumns from './hooks/use-cluster-columns';
 import useCreateCluster from './hooks/use-create-cluster';
 import { toCredentialOption } from './utils/credentials';
 
+const mergeClusterWatchItem = (
+  incoming: ListItem,
+  previous: ListItem
+): ListItem =>
+  incoming.load == null && previous.load != null
+    ? { ...incoming, load: previous.load }
+    : incoming;
+
 const Clusters: React.FC = () => {
   const {
     dataSource,
@@ -75,12 +83,15 @@ const Clusters: React.FC = () => {
     handleNameChange
   } = useTableFetch<ListItem>({
     key: PaginationKey.Clusters,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
     fetchAPI: queryClusterList,
     deleteAPI: deleteCluster,
     afterDelete: () => {
       refreshGpuServiceClusterAccess();
     },
     watch: true,
+    updateManually: true,
+    mergeWatchItem: mergeClusterWatchItem,
     API: CLUSTERS_API,
     contentForDelete: 'menu.resources.clusters',
     defaultQueryParams: {

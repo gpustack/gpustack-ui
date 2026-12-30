@@ -1102,3 +1102,24 @@ for (const polling of [false, true]) {
     assert.equal(subscriptions.length, streams);
   });
 }
+
+test('an off-page GPU count change refreshes lists with either GPU field', async (t) => {
+  const h = await mount(t);
+  await act(async () =>
+    h.table.handleQueryChange({ sort_by: '-gpus' }, { paginate: true })
+  );
+  const refetches = async (changed_fields: any) => {
+    const before = h.fetchPage.mock.callCount();
+    await h.emit(subscriptions[0], [
+      { ...event(EventType.UPDATE, worker(1)), changed_fields }
+    ]);
+    await h.advance(1000);
+    return h.fetchPage.mock.callCount() - before;
+  };
+  assert.equal(await refetches({ gpus: [[1], [2]] }), 1);
+  assert.equal(
+    await refetches({ status: [{ gpu_devices: [] }, { gpu_devices: [{}] }] }),
+    1
+  );
+  assert.equal(await refetches({ name: [['a'], ['b']] }), 0);
+});

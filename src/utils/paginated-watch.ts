@@ -42,11 +42,17 @@ export function applyWatchChanges<T>(
   }) as T[];
 }
 
+// The `gpus` sort key is a field of clusters, but a device count for workers.
 const sortValue = (item: any, field: string) =>
-  field === 'gpus' ? item.status?.gpu_devices?.length : _.get(item, field);
+  field === 'gpus'
+    ? (item.gpus ?? item.status?.gpu_devices?.length)
+    : _.get(item, field);
 
 const changedSortField = (changes: Record<string, any>, field: string) => {
-  const root = field === 'gpus' ? 'status' : field.split('.')[0];
+  const root =
+    field === 'gpus' && !Object.hasOwn(changes, 'gpus')
+      ? 'status'
+      : field.split('.')[0];
   if (!Object.hasOwn(changes, root)) return false;
   const values = changes[root];
   if (root === field || !Array.isArray(values) || values.length !== 2) {

@@ -130,6 +130,20 @@ test('Clusters: sorting by load does not refetch on every watch event', async (t
   assert.equal(h.requests, before);
 });
 
+test('Clusters: a changed GPU count refetches a page sorted by it', async (t) => {
+  const h = await mountPage(t, Clusters, { records: [listRow(1), listRow(2)] });
+  await act(async () =>
+    latestTable().onTableSort({ columnKey: 'gpus', order: 'descend' })
+  );
+  const before = h.requests;
+  await h.emit(watchEvent(EventType.UPDATE, watchRow(1)));
+  await h.advance(3000);
+  assert.equal(h.requests, before);
+  await h.emit(watchEvent(EventType.UPDATE, watchRow(1, { gpus: 16 })));
+  await h.advance(1000);
+  assert.equal(h.requests, before + 1);
+});
+
 test('Clusters: an event received during a request keeps the load of the response', async (t) => {
   const h = await mountPage(t, Clusters, { records: [listRow(1), listRow(2)] });
   const slow = deferred();

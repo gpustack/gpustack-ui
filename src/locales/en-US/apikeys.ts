@@ -17,6 +17,10 @@ export default {
   'apikeys.table.bindModels': 'Model Access',
   'apikeys.models.all': 'All models',
   'apikeys.models.selected': 'Allowed models',
+  'apikeys.models.managementAllModelsTip':
+    'Model restrictions are unavailable when Platform Management is enabled.',
+  'apikeys.models.modelRestrictionsDropWarning':
+    'Saving with the current permissions will remove the existing model restrictions ({models}). To keep them, enable Model Access and uncheck Platform Management.',
   'apikeys.models.noModelsFound': 'No models found',
   'apikeys.accessScope.all': 'All',
   'apikeys.accessScope.management': 'Platform Management',

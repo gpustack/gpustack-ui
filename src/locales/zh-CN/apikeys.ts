@@ -16,6 +16,10 @@ export default {
   'apikeys.table.bindModels': '模型访问',
   'apikeys.models.all': '所有模型',
   'apikeys.models.selected': '指定模型',
+  'apikeys.models.managementAllModelsTip':
+    '勾选平台管理权限时不可限制指定模型。',
+  'apikeys.models.modelRestrictionsDropWarning':
+    '按当前权限保存将移除已配置的模型限制（{models}）。如需保留，请勾选模型访问并取消勾选平台管理。',
   'apikeys.models.noModelsFound': '未找到模型',
   'apikeys.accessScope.all': '全部',
   'apikeys.accessScope.management': '平台管理',

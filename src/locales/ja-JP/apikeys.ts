@@ -17,6 +17,10 @@ export default {
   'apikeys.table.bindModels': 'モデルへのアクセス',
   'apikeys.models.all': 'すべてのモデル',
   'apikeys.models.selected': 'アクセスを許可したモデル',
+  'apikeys.models.managementAllModelsTip':
+    'プラットフォーム管理が有効な場合、モデルを限定することはできません。',
+  'apikeys.models.modelRestrictionsDropWarning':
+    '現在の権限で保存すると、既存のモデル制限（{models}）が削除されます。制限を維持するには、モデルへのアクセスを有効にし、プラットフォーム管理のチェックを外してください。',
   'apikeys.models.noModelsFound': 'モデルが見つかりません',
   'apikeys.accessScope.all': 'すべて',
   'apikeys.accessScope.management': 'プラットフォーム管理',

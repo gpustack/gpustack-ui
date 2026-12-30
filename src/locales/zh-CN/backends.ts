@@ -70,5 +70,9 @@ export default {
     '填入自定义 URL 会完整替换官方 Router 版本目录。仅需从私有镜像仓库拉取时，使用镜像仓库或命名空间覆盖即可。',
   'backend.source.router.siblingHint':
     '内置后端已配置自定义 runner.py.json 地址，可填入同目录下的 Router 目录地址：{url}',
-  'backend.source.router.siblingHint.fill': '填入'
+  'backend.source.router.siblingHint.fill': '填入',
+  'backend.yaml.error.unquotedDate':
+    '切换到表单模式时不支持未加引号的日期值。如果希望按文本保存，请使用引号包裹。',
+  'backend.yaml.error.numericVersionName':
+    '纯数字版本名称必须使用引号包裹（例如 "24.10"）。'
 };

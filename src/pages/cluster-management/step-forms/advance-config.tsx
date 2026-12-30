@@ -1,6 +1,7 @@
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import useUserSettings from '@/hooks/use-user-settings';
+import useYamlMappingEditor from '@/hooks/use-yaml-mapping-editor';
 import { json2Yaml } from '@/pages/backends/config';
 import { getDocumentationUrl } from '@/utils/documentation';
 import { QuestionCircleOutlined } from '@ant-design/icons';
@@ -71,10 +72,25 @@ const ClusterAdvanceConfig: React.FC<{
     const intl = useIntl();
     // Present only inside the create wizard; see StepsContext.
     const { chartValuesDraft } = useStepsContext();
-    const editorRef = React.useRef<any>(null);
     const chartValuesRef = React.useRef<any>(null);
     const { isDarkTheme } = useUserSettings();
-    const [fileContent, setFileContent] = React.useState<string>('');
+    const isKubernetes = provider === ProviderValueMap.Kubernetes;
+    const workerConfigTemplate = isKubernetes ? kubernetesConfig : dockerConfig;
+    // Seeded from `currentData` whatever the action. The wizard is a CREATE
+    // that still has a previous value to come back to: it unmounts this form
+    // between steps and hands it back its own `validateFields` payload, so
+    // branching on the action would send a revisit to the template and lose
+    // what the user wrote.
+    const workerConfigSeed = React.useMemo(() => {
+      const workerConfig = currentData?.worker_config;
+      return workerConfig && Object.keys(workerConfig).length > 0
+        ? json2Yaml(workerConfig)
+        : workerConfigTemplate;
+    }, [workerConfigTemplate, currentData?.worker_config]);
+    const workerConfigEditor = useYamlMappingEditor({
+      seedValue: workerConfigSeed,
+      emptyFallback: workerConfigTemplate
+    });
     const [chartValuesContent, setChartValuesContent] =
       React.useState<string>('');
     // Covers both the local parse failure and the backend's 422 about a rejected
@@ -83,24 +99,12 @@ const ClusterAdvanceConfig: React.FC<{
     const [chartValuesError, setChartValuesError] = React.useState<string>('');
     const chartValuesSeeded = React.useRef(false);
     const chartValuesDirty = React.useRef(false);
-    const schema =
-      provider === ProviderValueMap.Kubernetes
-        ? kubernetesSchema
-        : dockerSchema;
-    const isKubernetes = provider === ProviderValueMap.Kubernetes;
+    const schema = isKubernetes ? kubernetesSchema : dockerSchema;
 
     useImperativeHandle(ref, () => ({
-      getYamlValue: () => {
-        return editorRef.current?.getValue();
-      },
-      setYamlValue: (values: any) => {
-        editorRef.current?.setValue(
-          values ||
-            (provider === ProviderValueMap.Kubernetes
-              ? kubernetesConfig
-              : dockerConfig)
-        );
-      },
+      getYamlValue: workerConfigEditor.getValue,
+      setYamlValue: workerConfigEditor.setValue,
+      getWorkerConfig: workerConfigEditor.parse,
       // Reports the backend's own message for this field; the rejected paths
       // track the chart, so the server's list is the only correct one.
       setChartValuesError,
@@ -145,32 +149,6 @@ const ClusterAdvanceConfig: React.FC<{
         }
       }
     }));
-
-    useEffect(() => {
-      // Seeded from `currentData` whatever the action. The wizard is a CREATE
-      // that still has a previous value to come back to: it unmounts this form
-      // between steps and hands it back its own `validateFields` payload, so
-      // branching on the action would send a revisit to the template and lose
-      // what the user wrote.
-      //
-      // `worker_config` is an object on the wire — monaco's `createModel` only
-      // accepts a string, so serialize it before it reaches the editor.
-      //
-      // Declarative on purpose: this writes through `value={fileContent}` and
-      // the dependency only changes when the data does. ClusterForm used to
-      // push the same text imperatively on every render, which overwrote
-      // whatever was being typed.
-      const template =
-        provider === ProviderValueMap.Kubernetes
-          ? kubernetesConfig
-          : dockerConfig;
-      const workerConfig = currentData?.worker_config;
-      setFileContent(
-        workerConfig && Object.keys(workerConfig).length > 0
-          ? json2Yaml(workerConfig)
-          : template
-      );
-    }, [provider, currentData?.worker_config]);
 
     useEffect(() => {
       if (!isKubernetes || chartValuesSeeded.current) return;
@@ -231,7 +209,7 @@ const ClusterAdvanceConfig: React.FC<{
           {intl.formatMessage({ id: 'clusters.create.workerConfig' })}
         </Title>
         <YamlEditor
-          ref={editorRef}
+          {...workerConfigEditor.editorProps}
           isDarkTheme={isDarkTheme}
           title={
             <span className="flex-center">
@@ -253,11 +231,7 @@ const ClusterAdvanceConfig: React.FC<{
               </Button>
             </span>
           }
-          value={fileContent}
           height={300}
-          onUpload={(content) => {
-            setFileContent(content);
-          }}
           schema={schema}
         ></YamlEditor>
         {isKubernetes && (

@@ -17,7 +17,8 @@ let yamlEditorValidateMessage = '';
 mock.module('@umijs/max', {
   namedExports: {
     useIntl: () => ({
-      formatMessage: ({ id }: { id: string }) => id
+      formatMessage: ({ id }: { id: string }, values?: Record<string, any>) =>
+        values ? `${id}:${JSON.stringify(values)}` : id
     })
   }
 });
@@ -664,4 +665,217 @@ test('YAML edits preserve an omitted family and submit an explicit null after sw
   formDraft = { backend_name: 'vendor', version_configs: [] };
   await act(async () => clickButton('[data-ok-btn="true"]'));
   assert.equal(submitted[0].backend_family, null);
+});
+
+test('YAML mode shows errors and preserves text for invalid YAML on create, edit, and switch to Form (#7826)', async (t) => {
+  const invalidCases = [
+    {
+      name: 'unclosed quote',
+      yaml: 'backend_name: qa-custom\nversion_configs:\n  v1:\n    image_name: engine:1\n    env:\n      SAMPLE: "QAYPOST0ZZ',
+      expectPattern: /common\.yaml\.error\.invalidSyntax.*line \d+, column \d+/
+    },
+    {
+      name: 'unclosed [',
+      yaml: 'backend_name: qa-custom\ndefault_backend_param: [\nversion_configs:\n  v1:\n    image_name: engine:1',
+      expectPattern: /common\.yaml\.error\.invalidSyntax.*line \d+, column \d+/
+    },
+    {
+      name: 'wrong indentation',
+      yaml: 'backend_name: qa-custom\n version_configs:\n  v1:\n    image_name: engine:1',
+      expectPattern: /common\.yaml\.error\.invalidSyntax.*line \d+, column \d+/
+    },
+    {
+      name: 'tab indentation',
+      yaml: 'backend_name: qa-custom\n\tversion_configs:\n  v1:\n    image_name: engine:1',
+      expectPattern: /common\.yaml\.error\.invalidSyntax.*line \d+, column \d+/
+    },
+    {
+      name: 'plain string',
+      yaml: 'just a plain string',
+      expectPattern: /common\.yaml\.error\.notMapping/
+    },
+    {
+      name: 'top-level list',
+      yaml: '- backend_name: qa-custom',
+      expectPattern: /common\.yaml\.error\.notMapping/
+    },
+    {
+      name: 'empty document',
+      yaml: '   \n  ',
+      expectPattern: /common\.yaml\.error\.empty/
+    },
+    {
+      name: 'comment-only document',
+      yaml: '# only comments\n',
+      expectPattern: /common\.yaml\.error\.empty/
+    }
+  ];
+
+  const editCurrentData: any = {
+    id: 10,
+    backend_name: 'qa-custom',
+    backend_source: 'custom',
+    is_built_in: false,
+    version_configs: {
+      v1: { image_name: 'engine:1', custom_framework: 'cuda', env: {} }
+    }
+  };
+
+  for (const mode of ['create', 'edit'] as const) {
+    for (const { name, yaml, expectPattern } of invalidCases) {
+      resetState();
+      const submittedYaml: any[] = [];
+      const root = createRoot(document.getElementById('root')!);
+
+      await act(async () => {
+        root.render(
+          createElement(AddModal, {
+            action: mode,
+            open: true,
+            currentData: mode === 'edit' ? editCurrentData : undefined,
+            onClose: () => {},
+            onSubmit: () => {},
+            onSubmitYaml: (v: any) => submittedYaml.push(v)
+          })
+        );
+      });
+
+      await act(async () => clickButton('[data-tab-btn="yaml"]'));
+
+      yamlEditorValue = yaml;
+      yamlEditorMarkers = [];
+
+      // Attempt Save -> must show error, not submit, preserve text
+      await act(async () => clickButton('[data-ok-btn="true"]'));
+      assert.equal(submittedYaml.length, 0, `${mode} save (${name})`);
+      const saveMsg =
+        document
+          .querySelector('[data-yaml-editor]')
+          ?.getAttribute('data-validate-message') || '';
+      assert.match(
+        saveMsg,
+        expectPattern,
+        `${mode} save error (${name}): ${saveMsg}`
+      );
+      assert.equal(yamlEditorValue, yaml, `${mode} save text (${name})`);
+
+      // Attempt Switch YAML -> Form -> must show error, stay in YAML mode, preserve text
+      await act(async () => clickButton('[data-tab-btn="form"]'));
+      const activeTabs = document
+        .querySelector('[data-tabs]')
+        ?.getAttribute('data-tabs');
+      assert.equal(activeTabs, 'yaml', `${mode} switch (${name})`);
+      const switchMsg =
+        document
+          .querySelector('[data-yaml-editor]')
+          ?.getAttribute('data-validate-message') || '';
+      assert.match(
+        switchMsg,
+        expectPattern,
+        `${mode} switch error (${name}): ${switchMsg}`
+      );
+      assert.equal(yamlEditorValue, yaml, `${mode} switch text (${name})`);
+      assert.equal(formSetFieldsCalls.length, 0, `${mode} form sync (${name})`);
+
+      await act(async () => root.unmount());
+    }
+  }
+});
+
+test('YAML -> Form rejects unquoted dates and numeric version names while preserving quoted values and raw save text (#7821)', async (t) => {
+  resetState();
+  const submittedYaml: any[] = [];
+  const currentData: any = {
+    id: 11,
+    backend_name: 'qa-valid-date-custom',
+    backend_source: 'custom',
+    is_built_in: false,
+    description: 'original',
+    version_configs: {
+      'v1-custom': { image_name: 'engine:1', custom_framework: 'cuda', env: {} }
+    }
+  };
+
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+
+  await act(async () => {
+    root.render(
+      createElement(AddModal, {
+        action: 'edit',
+        open: true,
+        currentData,
+        onClose: () => {},
+        onSubmit: () => {},
+        onSubmitYaml: (v: any) => submittedYaml.push(v)
+      })
+    );
+  });
+
+  await act(async () => clickButton('[data-tab-btn="yaml"]'));
+
+  // 1. Unquoted invalid and valid dates rejected when switching YAML -> Form
+  for (const dateVal of ['2024-02-30', '2024-13-45', '2024-02-28']) {
+    const raw = `description: ${dateVal}\nversion_configs:\n  v1-custom:\n    image_name: engine:1`;
+    yamlEditorValue = raw;
+    yamlEditorMarkers = [];
+
+    await act(async () => clickButton('[data-tab-btn="form"]'));
+    assert.equal(
+      document.querySelector('[data-tabs]')?.getAttribute('data-tabs'),
+      'yaml'
+    );
+    assert.equal(
+      document
+        .querySelector('[data-yaml-editor]')
+        ?.getAttribute('data-validate-message'),
+      'backend.yaml.error.unquotedDate'
+    );
+    assert.equal(yamlEditorValue, raw);
+    assert.equal(formSetFieldsCalls.length, 0);
+
+    // Direct save in YAML mode sends raw edited text unchanged to caller
+    await act(async () => clickButton('[data-ok-btn="true"]'));
+    assert.equal(submittedYaml.at(-1).content, raw);
+  }
+
+  // 2. Unquoted numeric version names rejected when switching YAML -> Form
+  for (const numericVer of ['24.10', '1e3']) {
+    const raw = `description: original\nversion_configs:\n  ${numericVer}:\n    image_name: engine:1`;
+    yamlEditorValue = raw;
+    yamlEditorMarkers = [];
+
+    await act(async () => clickButton('[data-tab-btn="form"]'));
+    assert.equal(
+      document.querySelector('[data-tabs]')?.getAttribute('data-tabs'),
+      'yaml'
+    );
+    assert.equal(
+      document
+        .querySelector('[data-yaml-editor]')
+        ?.getAttribute('data-validate-message'),
+      'backend.yaml.error.numericVersionName'
+    );
+    assert.equal(yamlEditorValue, raw);
+    assert.equal(formSetFieldsCalls.length, 0);
+  }
+
+  // 3. Quoted dates and quoted numeric version names succeed and stay unchanged
+  yamlEditorValue = [
+    'description: "2024-02-30"',
+    'version_configs:',
+    '  "24.10":',
+    '    image_name: engine:1'
+  ].join('\n');
+  yamlEditorMarkers = [];
+  await act(async () => clickButton('[data-tab-btn="form"]'));
+  assert.equal(
+    document.querySelector('[data-tabs]')?.getAttribute('data-tabs'),
+    'form'
+  );
+  assert.equal(formSetFieldsCalls.length, 1);
+  assert.equal(formSetFieldsCalls[0].description, '2024-02-30');
+  assert.equal(formSetFieldsCalls[0].version_configs[0].version_no, '24.10');
 });

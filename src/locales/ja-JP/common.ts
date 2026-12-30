@@ -367,5 +367,9 @@ export default {
     '先に保存してください。保存すると新しい URL が記録され、内容を取得します。「今すぐ更新」は保存済みの URL からのみ再取得します。',
   'common.source.load.failed':
     '保存済み設定を読み込めないため、保存できる内容がありません。閉じてから開き直してください。',
-  'common.menu.search.placeholder': 'メニューを検索'
+  'common.menu.search.placeholder': 'メニューを検索',
+  'common.yaml.error.invalidSyntax': 'YAML の形式が不正です: {reason}',
+  'common.yaml.error.notMapping':
+    'YAML の内容は単一の値やリストではなく、キーと値のマッピングである必要があります。',
+  'common.yaml.error.empty': 'YAML の内容は空にできません。'
 };

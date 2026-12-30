@@ -73,5 +73,9 @@ export default {
     'Kendi URL adresiniz resmi router sürüm kataloğunu tamamen değiştirir. Yalnızca özel bir kayıt defteri yansısından imaj çekmek için bunun yerine kayıt defteri veya ad alanı geçersiz kılmalarını kullanın.',
   'backend.source.router.siblingHint':
     'Yerleşik Altyapı özel bir runner.py.json URL adresi kullanıyor. Aynı dizindeki kardeş router kataloğu URL adresini doldurabilirsiniz: {url}',
-  'backend.source.router.siblingHint.fill': 'Doldur'
+  'backend.source.router.siblingHint.fill': 'Doldur',
+  'backend.yaml.error.unquotedDate':
+    'Tırnak içine alınmamış tarih değerleri Form moduna dönüştürülemez. Metin olarak saklanmaları gerekiyorsa tırnak içine alın.',
+  'backend.yaml.error.numericVersionName':
+    'Sayısal sürüm adları tırnak içine alınmalıdır (örneğin, "24.10").'
 };

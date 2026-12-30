@@ -20,7 +20,6 @@ import {
   builtInBackendFields,
   customBackendFields,
   json2Yaml,
-  yaml2Json,
   yamlTemplate
 } from '../config';
 import { FormData, ListItem, VersionConfigs } from '../config/types';
@@ -308,9 +307,8 @@ const AddModal: React.FC<AddModalProps> = (props) => {
         setActiveKey(value);
         return;
       }
-      const content = editorRef.current?.getContent();
-      if (!content || !editorRef.current?.validate()) return;
-      const yaml = yaml2Json(content);
+      const yaml = editorRef.current?.getFormData();
+      if (!yaml) return;
       const previous = formRef.current?.getDraft();
       const clearedOptionalFields = Object.fromEntries(
         [...customBackendFields, 'default_version'].map((field) => [

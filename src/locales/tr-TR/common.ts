@@ -370,5 +370,9 @@ export default {
     "Önce kaydedin — Kaydet, yeni URL'yi yazar ve onu çeker. Şimdi Güncelle yalnızca zaten kayıtlı olan URL'yi yeniden çeker.",
   'common.source.load.failed':
     'Kayıtlı yapılandırma okunamadı, bu nedenle burada kaydedilecek bir şey yok. Yeniden denemek için kapatıp tekrar açın.',
-  'common.menu.search.placeholder': 'Menüde ara'
+  'common.menu.search.placeholder': 'Menüde ara',
+  'common.yaml.error.invalidSyntax': 'Geçersiz YAML: {reason}',
+  'common.yaml.error.notMapping':
+    'YAML içeriği tek bir değer veya liste değil, anahtar-değer eşlemesi olmalıdır.',
+  'common.yaml.error.empty': 'YAML içeriği boş olamaz.'
 };

@@ -2,7 +2,8 @@ import { systemConfigAtom } from '@/atoms/system';
 import PluginExtraFields from '@/components/plugin-extra-fields';
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
-import { json2Yaml, yaml2Json } from '@/pages/backends/config';
+import { json2Yaml } from '@/pages/backends/config';
+import { parseStrictYamlMapping } from '@/utils/yaml';
 import {
   Input as CInput,
   CollapsePanel,
@@ -107,6 +108,13 @@ const ClusterForm: React.FC<AddModalProps> = forwardRef(
         prev.includes('advanceConfig') ? prev : [...prev, 'advanceConfig']
       );
 
+    const readWorkerConfig = () => {
+      if (advanceConfigRef.current?.getWorkerConfig) {
+        return advanceConfigRef.current.getWorkerConfig();
+      }
+      return currentData?.worker_config ? { ...currentData.worker_config } : {};
+    };
+
     // Chart Values live in a monaco editor, not the form store, so they are
     // read at submit like `worker_config`. Throws (after showing the reason
     // under the editor) when the YAML does not parse to a mapping, which is
@@ -163,16 +171,25 @@ const ClusterForm: React.FC<AddModalProps> = forwardRef(
     };
 
     const handleOnFinish = (values: FormData) => {
-      const workerConfig = yaml2Json(advanceConfigRef.current?.getYamlValue());
+      let workerConfig: Record<string, any> = {};
       let helmValues: any;
+      let yamlError: unknown = null;
+      try {
+        workerConfig = readWorkerConfig();
+      } catch (e) {
+        yamlError = e;
+      }
       try {
         helmValues = readHelmValues();
       } catch (e) {
+        if (!yamlError) yamlError = e;
+      }
+      if (yamlError) {
         // The editor is already showing why. Bail out the same way a failed
         // field validation does, so nothing is requested.
         setSubmitAttempted(true);
         revealAdvanced();
-        onFinishFailed?.(e);
+        onFinishFailed?.(yamlError);
         return;
       }
       onFinish(
@@ -250,9 +267,18 @@ const ClusterForm: React.FC<AddModalProps> = forwardRef(
         advanceConfigRef.current?.setYamlValue(workerConfigYaml);
       },
       getFieldsValue: () => {
-        const workerConfig = yaml2Json(
-          advanceConfigRef.current?.getYamlValue()
-        );
+        let workerConfig: Record<string, any> = currentData?.worker_config
+          ? { ...currentData.worker_config }
+          : {};
+        try {
+          workerConfig = parseStrictYamlMapping(
+            advanceConfigRef.current?.getYamlValue(),
+            { allowEmpty: true }
+          );
+        } catch {
+          // Keep the last valid worker_config when stepping back with
+          // unfinished YAML in the editor.
+        }
         return {
           ...form.getFieldsValue(),
           worker_config: {
@@ -276,16 +302,22 @@ const ClusterForm: React.FC<AddModalProps> = forwardRef(
         }
         const values = form.getFieldsValue(true);
 
-        const workerConfig = yaml2Json(
-          advanceConfigRef.current?.getYamlValue()
-        );
-
-        // Throws on unparseable Chart Values, so the wizard's step gate treats
-        // it exactly like a failed field validation.
+        // Throws on unparseable Worker Configuration or Chart Values, so the
+        // wizard's step gate treats it exactly like a failed field validation.
+        let workerConfig: Record<string, any> = {};
         let helmValues: any;
+        let yamlError: unknown = null;
+        try {
+          workerConfig = readWorkerConfig();
+        } catch (e) {
+          yamlError = e;
+        }
         try {
           helmValues = readHelmValues();
         } catch (e) {
+          if (!yamlError) yamlError = e;
+        }
+        if (yamlError) {
           setSubmitAttempted(true);
           revealAdvanced();
           // Carry the store on the rejection, the way antd's own
@@ -293,7 +325,7 @@ const ClusterForm: React.FC<AddModalProps> = forwardRef(
           // `reason.values` and falls back to `{}` without it — and a `{}`
           // snapshot is fed back in as `currentData`, which resets this form's
           // fields, wiping the volume mounts over a missing bracket in YAML.
-          throw Object.assign(e as Error, { values });
+          throw Object.assign(yamlError as Error, { values });
         }
 
         return normalizeOutgoing(

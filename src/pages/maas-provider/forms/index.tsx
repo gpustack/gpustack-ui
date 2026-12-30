@@ -1,6 +1,7 @@
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
-import { json2Yaml, yaml2Json } from '@/pages/backends/config';
+import { json2Yaml } from '@/pages/backends/config';
+import { getYamlParseMessages, parseStrictYamlMapping } from '@/utils/yaml';
 import {
   AlertBlockInfo,
   CollapsePanel,
@@ -120,10 +121,48 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
     !qwenDomain &&
     (modelList || []).some((item: ProviderModel) => item?.category === 'image');
 
+  const initialCustomConfigYaml = useMemo(() => {
+    if (
+      (action === PageAction.EDIT || action === PageAction.COPY) &&
+      currentData
+    ) {
+      const currentProvider = _.get(
+        providerRequiredFieldsMap,
+        [currentData.config?.type],
+        []
+      );
+      const currentRequiredFields = currentProvider.map(
+        (item: { name: string }) => item.name
+      );
+      return json2Yaml(
+        _.omit(currentData.config || {}, ['type', ...currentRequiredFields]) ||
+          {}
+      );
+    }
+    return '';
+  }, [action, currentData, providerRequiredFieldsMap]);
+
+  const revealAdvanced = () => {
+    if (!collapseKeys.includes(TABKeysMap.ADVANCED)) {
+      handleOnCollapseChange([...collapseKeys, TABKeysMap.ADVANCED]);
+    }
+    scrollTabsRef.current?.handleTargetChange?.(TABKeysMap.ADVANCED);
+  };
+
+  const readCustomConfig = () => {
+    if (advanceRef.current?.getCustomConfig) {
+      return advanceRef.current.getCustomConfig();
+    }
+    return parseStrictYamlMapping(initialCustomConfigYaml, {
+      allowEmpty: true,
+      messages: getYamlParseMessages(intl)
+    });
+  };
+
   // the whole config, provider-specific fields included, so that get-models /
   // test-model hit the upstream the user actually typed in the form
   const getCustomConfig = () => {
-    const customConfig = yaml2Json(advanceRef.current?.getYamlValue() || '');
+    const customConfig = readCustomConfig();
     const config = form.getFieldValue('config') || {};
     return {
       ...normalizeConfig(config),
@@ -141,6 +180,14 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   };
 
   const handleOnFinish = (values: FormData) => {
+    let customConfig: Record<string, any>;
+    try {
+      customConfig = readCustomConfig();
+    } catch (error) {
+      revealAdvanced();
+      onFinishFailed?.(error);
+      return;
+    }
     // Note: no config.model fallback here — custom_config YAML already
     // round-trips it, and resurrecting the stored value would override an
     // explicit YAML removal.
@@ -148,7 +195,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       values,
       currentData,
       action,
-      yaml2Json(advanceRef.current?.getYamlValue() || '')
+      customConfig
     );
     onFinish(data);
   };
@@ -187,20 +234,6 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       const apiTokensList = (currentData?.api_tokens || []).map(
         (item: { hash?: string } | null) => item?.hash || ''
       );
-      const currentProvider = _.get(
-        providerRequiredFieldsMap,
-        [currentData.config?.type],
-        []
-      );
-
-      const currentRequiredFields = currentProvider.map(
-        (item: { name: string }) => item.name
-      );
-
-      const customConfigYaml = json2Yaml(
-        _.omit(currentData.config || {}, ['type', ...currentRequiredFields]) ||
-          {}
-      );
 
       form.setFieldsValue({
         ...currentData,
@@ -216,11 +249,11 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         api_key: apiTokensList?.[0] || '',
         api_tokens: apiTokensList?.slice(1) || [],
         proxy_enabled: !!currentData.proxy_url,
-        custom_config: customConfigYaml
+        custom_config: initialCustomConfigYaml
       });
-      advanceRef.current?.setYamlValue?.(customConfigYaml);
+      advanceRef.current?.setYamlValue?.(initialCustomConfigYaml);
     }
-  }, [form, currentData, action]);
+  }, [form, currentData, action, initialCustomConfigYaml]);
 
   return (
     <ScrollSpyTabs
@@ -277,6 +310,7 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
                 children: (
                   <AdvanceConfig
                     action={action}
+                    initialContent={initialCustomConfigYaml}
                     ref={advanceRef}
                   ></AdvanceConfig>
                 )

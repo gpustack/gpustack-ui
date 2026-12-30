@@ -94,6 +94,8 @@ const Models = forwardRef((props, ref) => {
   const cacheDataListRef = useRef<ListItem[]>([]);
   const pendingWatchChangesRef = useRef<WatchChanges<ListItem> | null>(null);
   const watchGenerationRef = useRef(0);
+  const modelsWatchActiveRef = useRef(false);
+  const streamsSuspendedRef = useRef(false);
   const isPageHidden = useRef(false);
   const pdStatusRefreshTimer = useRef<ReturnType<typeof setTimeout>>();
   const silentSearchTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -319,6 +321,7 @@ const Models = forwardRef((props, ref) => {
   };
 
   const cancelModelsChunkRequest = () => {
+    modelsWatchActiveRef.current = false;
     watchGenerationRef.current += 1;
     cancelDebouncedFetch();
     chunkRequedtRef.current?.current?.cancel?.();
@@ -356,6 +359,7 @@ const Models = forwardRef((props, ref) => {
           url: `${MODELS_API}?${qs.stringify(_.pickBy(query, (val: any) => !!val))}`,
           ...stream
         });
+        modelsWatchActiveRef.current = true;
       } catch (error) {
         // ignore
       }
@@ -382,16 +386,35 @@ const Models = forwardRef((props, ref) => {
     }
   });
 
+  const restoreSuspendedStreams = useMemoizedFn(async () => {
+    if (isPageHidden.current) return;
+    await getAllModelInstances();
+    if (isPageHidden.current) return;
+    await createModelsInstanceChunkRequest();
+    await createModelsChunkRequest();
+    await resumeTargetsWatch();
+    if (!isPageHidden.current) {
+      streamsSuspendedRef.current = false;
+    }
+  });
+
+  const ensureActiveWatchStreams = useMemoizedFn(async (generation: number) => {
+    if (isPageHidden.current || generation !== watchGenerationRef.current) {
+      return;
+    }
+    if (streamsSuspendedRef.current) {
+      await restoreSuspendedStreams();
+    } else if (!modelsWatchActiveRef.current) {
+      await createModelsChunkRequest(queryParamsRef.current);
+    }
+  });
+
   const handleFilterQueryChange = useMemoizedFn(async (params: any) => {
     cancelModelsChunkRequest();
     const generation = watchGenerationRef.current;
     const loaded = await handleQueryChange(params);
-    if (
-      loaded &&
-      !isPageHidden.current &&
-      generation === watchGenerationRef.current
-    ) {
-      await createModelsChunkRequest(queryParamsRef.current);
+    if (loaded) {
+      await ensureActiveWatchStreams(generation);
     }
   });
 
@@ -408,6 +431,7 @@ const Models = forwardRef((props, ref) => {
 
   const cancelRequestsOnPageInactive = useMemoizedFn(() => {
     isPageHidden.current = true;
+    streamsSuspendedRef.current = true;
     cancelSearchFilterDebounce();
     modelRequest.current?.cancel?.();
     modelRequest.current = undefined;
@@ -426,15 +450,12 @@ const Models = forwardRef((props, ref) => {
 
   const resumeRequestsOnPageActive = useMemoizedFn(async () => {
     isPageHidden.current = false;
+    streamsSuspendedRef.current = true;
     const loaded = await fetchData({
       loadingVal: false
     });
     if (!loaded || isPageHidden.current) return;
-    await getAllModelInstances();
-    if (isPageHidden.current) return;
-    await createModelsInstanceChunkRequest();
-    await createModelsChunkRequest();
-    await resumeTargetsWatch();
+    await restoreSuspendedStreams();
   });
 
   const handleOnCancelViewLogs = useMemoizedFn(async () => {
@@ -468,13 +489,17 @@ const Models = forwardRef((props, ref) => {
   });
 
   const handleSearch = useMemoizedFn(async () => {
-    await Promise.all([
+    const generation = watchGenerationRef.current;
+    const [loaded] = await Promise.all([
       fetchData(),
       deploymentResourcesStatus === 'failed' ||
       deploymentResourcesStatus === 'forbidden'
         ? refreshDeploymentResources?.()
         : undefined
     ]);
+    if (loaded) {
+      await ensureActiveWatchStreams(generation);
+    }
   });
 
   const handleCategoryChange = async (value: any) => {
@@ -537,14 +562,22 @@ const Models = forwardRef((props, ref) => {
 
   useEffect(() => {
     isPageHidden.current = false;
+    streamsSuspendedRef.current = false;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
     const init = async () => {
-      await fetchData();
+      const loaded = await fetchData();
       if (disposed || isPageHidden.current) return;
+      if (!loaded) {
+        streamsSuspendedRef.current = true;
+        return;
+      }
       timer = setTimeout(() => {
+        if (disposed || isPageHidden.current) return;
         createModelsInstanceChunkRequest();
-        createModelsChunkRequest();
+        if (!modelsWatchActiveRef.current) {
+          createModelsChunkRequest();
+        }
       }, 1000);
     };
     void init();

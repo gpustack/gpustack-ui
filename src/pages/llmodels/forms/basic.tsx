@@ -13,7 +13,7 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import RecipeEntry from '../components/recipe/recipe-entry';
 import { DeployFormKeyMap, sourceOptions } from '../config';
 import { useFormContext } from '../config/form-context';
@@ -69,13 +69,21 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
   const enableModelRoute = Form.useWatch('enable_model_route', form);
   const isCreate =
     action === PageAction.CREATE || realAction === PageAction.COPY;
-  const autoApplied = useRef(false);
+  // Track user-enabled PD separately from PD enabled by an applied recipe.
+  // useLayoutEffect flushes synchronously inside PDDisaggregation's flushSync,
+  // avoiding a macrotask race while onBackendChange is suspended.
+  const pdConfigured = useRef(false);
+  const recipePD = useRef(false);
   const allowAutoApply = () =>
     action === PageAction.CREATE &&
     realAction !== PageAction.COPY &&
-    !autoApplied.current;
-  useEffect(() => {
-    if (props.pdActive) autoApplied.current = true;
+    !pdConfigured.current;
+  useLayoutEffect(() => {
+    if (props.pdActive) {
+      if (!recipePD.current) pdConfigured.current = true;
+    } else {
+      recipePD.current = false;
+    }
   }, [props.pdActive]);
   const clusterDisabled =
     action === PageAction.EDIT &&
@@ -308,12 +316,7 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
       <RecipeConfigField></RecipeConfigField>
       {/* Keep the active selection mounted while its PD roles are applied. */}
       {isCreate && (
-        <RecipeEntry
-          allowAutoApply={allowAutoApply}
-          markApplied={() => {
-            autoApplied.current = true;
-          }}
-        />
+        <RecipeEntry allowAutoApply={allowAutoApply} recipePD={recipePD} />
       )}
       <BackendForm></BackendForm>
       <CustomBackend></CustomBackend>

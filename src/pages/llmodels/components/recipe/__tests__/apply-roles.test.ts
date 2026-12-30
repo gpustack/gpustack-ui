@@ -140,3 +140,46 @@ test('applying E/P/D installs the full intent and switching to P/D removes the e
     ['prefill', 'decode', 'router']
   );
 });
+
+test('onEnter runs inside install before PD enables and is skipped when cancelled', async () => {
+  const order: string[] = [];
+  const values: Record<string, any> = {};
+  const form = {
+    getFieldValue: (name: string) => values[name],
+    setFieldValue: (name: string, value: any) => {
+      values[name] = value;
+    },
+    setPDEnabled: async (
+      next: boolean,
+      _current?: () => boolean,
+      install?: () => void
+    ) => {
+      install?.();
+      order.push(`switch:${next}`);
+      return true;
+    }
+  };
+  await enterRecipeGroup(
+    form,
+    group,
+    () => true,
+    () => {
+      order.push('onEnter');
+    }
+  );
+  assert.deepEqual(order, ['onEnter', 'switch:true']);
+
+  let active = true;
+  let cancelledCalled = false;
+  const cancelled = enterRecipeGroup(
+    form,
+    group,
+    () => active,
+    () => {
+      cancelledCalled = true;
+    }
+  );
+  active = false;
+  await cancelled;
+  assert.equal(cancelledCalled, false);
+});

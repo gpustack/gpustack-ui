@@ -269,14 +269,24 @@ const UpdateModal: React.FC<AddModalProps> = (props) => {
   };
 
   const handleReload = async () => {
-    await onReload?.();
-    // What is still being checked is about the values that are gone.
-    if (backendChangeTimerRef.current !== null) {
-      clearTimeout(backendChangeTimerRef.current);
-      backendChangeTimerRef.current = null;
+    if (!onReload) return;
+    try {
+      await onReload();
+    } catch (error) {
+      // The request handler reports HTTP errors. Keep the draft and conflict
+      // notice so the user can retry the reload.
+      if (!isAxiosError(error) || !error.response?.status) {
+        message.error(intl.formatMessage({ id: 'models.table.loadFailed' }));
+      }
+      return;
+    } finally {
+      if (backendChangeTimerRef.current !== null) {
+        clearTimeout(backendChangeTimerRef.current);
+        backendChangeTimerRef.current = null;
+      }
+      handleOnValuesChange.cancel();
+      checkTokenRef.current?.cancel?.();
     }
-    handleOnValuesChange.cancel();
-    checkTokenRef.current?.cancel?.();
     setPDEvaluation(null);
     originFormData.current = null;
     setWarningStatus({

@@ -6,6 +6,7 @@ import {
 } from '@/plugins/deployments';
 import { HeaderLeft, PageBreadcrumb } from '@gpustack/core-ui';
 import { useAccess, useIntl, useSearchParams } from '@umijs/max';
+import useMemoizedFn from 'ahooks/lib/useMemoizedFn';
 import { App, Button, Flex, Result, Tabs } from 'antd';
 import {
   useCallback,
@@ -66,7 +67,7 @@ const pluginTabLabels = () => {
 interface LinkedDetail {
   section?: string;
   requestQuery?: string;
-  onOpenTraces: (query?: string) => void;
+  onOpenTraces?: (query?: string) => void;
 }
 
 const DetailPage = ({
@@ -477,6 +478,16 @@ const ModelDetail = () => {
     benchmark: !!pluginLabels.benchmark,
     traces: !!canSeeAdmin
   });
+  // A plugin can keep this handler while the user's access changes.
+  const openTraces = useMemoizedFn((query?: string) => {
+    if (!canSeeAdmin) return;
+    const next = new URLSearchParams(params);
+    next.delete('section');
+    next.set('tab', 'request-traces');
+    if (query) next.set('q', query);
+    else next.delete('q');
+    setSearchParams(next, { replace: true });
+  });
   return Number.isSafeInteger(id) && id > 0 ? (
     <DetailShell
       key={tenant}
@@ -486,14 +497,7 @@ const ModelDetail = () => {
       linkable={linkable}
       section={params.get('section') ?? undefined}
       requestQuery={requestOfLink(params)}
-      onOpenTraces={(query) => {
-        const next = new URLSearchParams(params);
-        next.delete('section');
-        next.set('tab', 'request-traces');
-        if (query) next.set('q', query);
-        else next.delete('q');
-        setSearchParams(next, { replace: true });
-      }}
+      onOpenTraces={canSeeAdmin ? openTraces : undefined}
       onSyncTabParam={(nextTab) => {
         const next = paramsOfTab(params, nextTab, linkable);
         if (next) setSearchParams(next, { replace: true });

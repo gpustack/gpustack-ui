@@ -17,6 +17,10 @@ export default {
   'apikeys.table.bindModels': 'Доступ к моделям',
   'apikeys.models.all': 'Все модели',
   'apikeys.models.selected': 'Разрешенные модели',
+  'apikeys.models.managementAllModelsTip':
+    'Ограничение по моделям недоступно, если включено управление платформой.',
+  'apikeys.models.modelRestrictionsDropWarning':
+    'Сохранение с текущими правами доступа удалит текущие ограничения по моделям ({models}). Чтобы сохранить их, включите «Доступ к моделям» и снимите флажок «Управление платформой».',
   'apikeys.models.noModelsFound': 'Модели не найдены',
   'apikeys.accessScope.all': 'Все',
   'apikeys.accessScope.management': 'Управление платформой',

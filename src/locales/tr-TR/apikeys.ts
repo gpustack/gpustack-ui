@@ -17,6 +17,10 @@ export default {
   'apikeys.table.bindModels': 'Model Erişimi',
   'apikeys.models.all': 'Tüm modeller',
   'apikeys.models.selected': 'İzin verilen modeller',
+  'apikeys.models.managementAllModelsTip':
+    'Platform Yönetimi etkinken model kısıtlaması kullanılamaz.',
+  'apikeys.models.modelRestrictionsDropWarning':
+    'Mevcut izinlerle kaydetmek mevcut model kısıtlamalarını ({models}) kaldıracaktır. Bunları korumak için Model Erişimi seçeneğini etkinleştirin ve Platform Yönetimi işaretini kaldırın.',
   'apikeys.models.noModelsFound': 'Model bulunamadı',
   'apikeys.accessScope.all': 'Tümü',
   'apikeys.accessScope.management': 'Platform Yönetimi',

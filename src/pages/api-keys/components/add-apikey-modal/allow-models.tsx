@@ -1,13 +1,24 @@
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import { queryMyModels } from '@/pages/llmodels/apis';
-import { SelectPanel, useAppUtils } from '@gpustack/core-ui';
+import {
+  AlertBlockInfo,
+  SelectPanel,
+  ThemeTag,
+  useAppUtils
+} from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Checkbox, Divider, Form, Radio } from 'antd';
-import { useEffect, useState } from 'react';
+import { Checkbox, Divider, Flex, Form, Radio, Typography } from 'antd';
+import { createStyles } from 'antd-style';
+import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { accessScopeOptions } from '../../config';
 import { FormData, ListItem } from '../../config/types';
+import {
+  applyScopeChange,
+  hasManagementScope,
+  willDropStoredModelRestrictions
+} from './scope-utils';
 
 const Label = styled.div`
   font-weight: 500;
@@ -16,6 +27,18 @@ const Label = styled.div`
   margin-left: 4px;
 `;
 
+const useStyles = createStyles(({ token }) => ({
+  tip: {
+    marginTop: token.marginXS
+  },
+  tipText: {
+    fontSize: token.fontSizeSM
+  },
+  readonlyModels: {
+    marginTop: token.marginXS
+  }
+}));
+
 const AllowModelsForm: React.FC<{
   currentData?: Partial<ListItem> | null;
   action: PageActionType;
@@ -23,13 +46,32 @@ const AllowModelsForm: React.FC<{
 }> = ({ currentData, action, onValuesChange }) => {
   const intl = useIntl();
   const { getRuleMessage } = useAppUtils();
+  const { styles } = useStyles();
   const form = Form.useFormInstance();
-  const allowedModelNames = Form.useWatch(
-    'allowed_model_names',
-    form
-  ) as string[];
-  const allowedType = Form.useWatch('allowed_type', form);
+  const allowedModelNames = Form.useWatch('allowed_model_names', {
+    form,
+    preserve: true
+  }) as string[];
+  const allowedType = Form.useWatch('allowed_type', {
+    form,
+    preserve: true
+  });
   const scope = Form.useWatch('scope', form) as string[];
+  const managementSelected = hasManagementScope(scope);
+  const storedAllowedModelNames =
+    action === PageAction.EDIT ? currentData?.allowed_model_names || [] : [];
+  const showDropStoredModelsWarning =
+    action === PageAction.EDIT &&
+    willDropStoredModelRestrictions(
+      currentData?.scope,
+      storedAllowedModelNames,
+      {
+        scope,
+        allowed_type: allowedType,
+        allowed_model_names: allowedModelNames
+      }
+    );
+  const preservedModelNamesRef = useRef<string[]>([]);
   const [modelList, setModelList] = useState<{ key: string; title: string }[]>(
     []
   );
@@ -56,14 +98,45 @@ const AllowModelsForm: React.FC<{
 
   const handleAllowTypeChange = (e: any) => {
     const value = e.target.value;
-    onValuesChange?.({ allowed_type: value }, form.getFieldsValue());
+    const nextModels = value === 'all' ? { allowed_model_names: [] } : {};
+    if (value === 'all') {
+      preservedModelNamesRef.current = [];
+      form.setFieldsValue(nextModels);
+    }
+    onValuesChange?.(
+      { allowed_type: value, ...nextModels },
+      { ...form.getFieldsValue(true), allowed_type: value, ...nextModels }
+    );
   };
 
-  const handleOnScopeChange = (checkedValues: any) => {
-    console.log('checkedValues', form.getFieldValue('allowed_type'));
+  const handleOnScopeChange = (checkedValues: string[]) => {
+    const currentFields = form.getFieldsValue(true);
+    const { nextState, nextPreserved } = applyScopeChange(
+      checkedValues,
+      {
+        allowed_type: currentFields.allowed_type || 'all',
+        allowed_model_names: currentFields.allowed_model_names || []
+      },
+      preservedModelNamesRef.current
+    );
+    preservedModelNamesRef.current = nextPreserved;
+
+    form.setFieldsValue(nextState);
+    onValuesChange?.(
+      {
+        scope: checkedValues,
+        ...nextState
+      },
+      {
+        ...currentFields,
+        scope: checkedValues,
+        ...nextState
+      }
+    );
   };
 
   useEffect(() => {
+    preservedModelNamesRef.current = [];
     getModelList();
   }, [action, currentData]);
 
@@ -80,6 +153,18 @@ const AllowModelsForm: React.FC<{
           onChange={handleOnScopeChange}
         ></Checkbox.Group>
       </Form.Item>
+      {showDropStoredModelsWarning && (
+        <div style={{ marginBottom: 8 }}>
+          <AlertBlockInfo
+            type="warning"
+            contentStyle={{ paddingInline: 0 }}
+            message={intl.formatMessage(
+              { id: 'apikeys.models.modelRestrictionsDropWarning' },
+              { models: storedAllowedModelNames.join(', ') }
+            )}
+          ></AlertBlockInfo>
+        </div>
+      )}
       {scope?.includes('inference') && (
         <div
           style={{
@@ -98,18 +183,37 @@ const AllowModelsForm: React.FC<{
                 },
                 {
                   label: intl.formatMessage({ id: 'apikeys.models.selected' }),
-                  value: 'custom'
+                  value: 'custom',
+                  disabled: managementSelected
                 }
               ]}
             ></Radio.Group>
           </Form.Item>
-          {allowedType === 'custom' && (
+          {managementSelected && (
+            <div className={styles.tip}>
+              <Typography.Text type="secondary" className={styles.tipText}>
+                {intl.formatMessage({
+                  id: 'apikeys.models.managementAllModelsTip'
+                })}
+              </Typography.Text>
+            </div>
+          )}
+          {allowedType === 'custom' &&
+            managementSelected &&
+            (allowedModelNames?.length ?? 0) > 0 && (
+              <Flex wrap gap={4} className={styles.readonlyModels}>
+                {allowedModelNames.map((modelName) => (
+                  <ThemeTag key={modelName}>{modelName}</ThemeTag>
+                ))}
+              </Flex>
+            )}
+          {allowedType === 'custom' && !managementSelected && (
             <Form.Item
               name="allowed_model_names"
               style={{ marginBottom: 0, marginTop: 12 }}
               rules={[
                 {
-                  required: allowedType === 'custom',
+                  required: true,
                   message: getRuleMessage(
                     'select',
                     intl.formatMessage({ id: 'models.table.models' })
@@ -141,7 +245,10 @@ const AllowModelsForm: React.FC<{
                   });
                   onValuesChange?.(
                     { allowed_model_names: selectedKeys || [] },
-                    form.getFieldsValue()
+                    {
+                      ...form.getFieldsValue(true),
+                      allowed_model_names: selectedKeys || []
+                    }
                   );
                 }}
               />

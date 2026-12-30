@@ -19,6 +19,10 @@ import { createApisKey, updateApisKey } from '../../apis';
 import { expirationOptions } from '../../config';
 import { FormData, ListItem } from '../../config/types';
 import APIKeyForm from './form';
+import {
+  buildPermissionSubmitFields,
+  normalizeEditScopeState
+} from './scope-utils';
 
 const ModalFooterStyle = {
   padding: '16px 24px 8px',
@@ -120,7 +124,7 @@ const AddModal: React.FC<AddModalProps> = ({
     setShowKey(true);
   };
 
-  const updateAPIKey = async (data: FormData) => {
+  const updateAPIKey = async (data: Partial<FormData>) => {
     await updateApisKey(currentData?.id as number, { data });
     onOk();
     onCancel();
@@ -140,21 +144,32 @@ const AddModal: React.FC<AddModalProps> = ({
           (!('request_priority_class_id' in formdata) ||
             (formdata.request_priority_class_id ?? null) ===
               (currentData?.request_priority_class_id ?? null));
+        const allFormValues = form.getFieldsValue(true);
+        const permissionFields = buildPermissionSubmitFields({
+          isEdit: action === PageAction.EDIT,
+          storedScope: currentData?.scope,
+          storedAllowedModelNames: currentData?.allowed_model_names,
+          currentScope: formdata.scope ?? allFormValues.scope,
+          currentAllowedType:
+            formdata.allowed_type ?? allFormValues.allowed_type,
+          currentAllowedModelNames:
+            formdata.allowed_model_names ?? allFormValues.allowed_model_names
+        });
         const data = _.omit(
           {
-            ..._.omit(formdata, ['allowed_type']),
+            ..._.omit(formdata, [
+              'allowed_type',
+              'scope',
+              'allowed_model_names'
+            ]),
             request_priority_class_id:
               formdata.request_priority_class_id ?? null,
-            allowed_model_names:
-              formdata.allowed_type === 'all' ||
-              !formdata.scope?.includes('inference')
-                ? []
-                : formdata.allowed_model_names || []
+            ...permissionFields
           },
           classUnchanged ? ['request_priority_class_id'] : []
         );
         if (action === PageAction.CREATE) {
-          await createAPIKey(data);
+          await createAPIKey(data as FormData);
         } else if (action === PageAction.EDIT && currentData?.id) {
           await updateAPIKey({
             ..._.omit(data, ['expires_in'])
@@ -211,22 +226,25 @@ const AddModal: React.FC<AddModalProps> = ({
     }
     if (action === PageAction.EDIT && currentData && open) {
       parseExpireValue(currentData as ListItem);
-      const isLegacyAllScope = currentData.scope?.includes('*');
-      const normalizedScope = isLegacyAllScope
-        ? ['management', 'inference']
-        : currentData.scope;
-      const normalizedAllowedModelNames = isLegacyAllScope
-        ? []
-        : currentData.allowed_model_names || [];
+      const normalizedScopeState = normalizeEditScopeState(
+        currentData.scope,
+        currentData.allowed_model_names
+      );
       form.setFieldsValue({
         name: currentData.name,
         description: currentData.description,
-        scope: normalizedScope,
-        allowed_type: normalizedAllowedModelNames.length ? 'custom' : 'all',
+        scope: normalizedScopeState.scope,
+        allowed_type: normalizedScopeState.allowed_type,
         expires_in: parseExpireValue(currentData as ListItem),
-        allowed_model_names: normalizedAllowedModelNames,
+        allowed_model_names: normalizedScopeState.allowed_model_names,
         request_priority_class_id: currentData.request_priority_class_id ?? null
       });
+      cacheFormRef.current = {
+        allowed_type: normalizedScopeState.allowed_type,
+        allowed_model_names: normalizedScopeState.allowed_model_names
+      };
+      setIsChanged(false);
+      return;
     }
 
     cacheFormRef.current = {

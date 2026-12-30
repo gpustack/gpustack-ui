@@ -2,6 +2,11 @@ import { getYamlParseMessages, parseStrictYamlMapping } from '@/utils/yaml';
 import { useIntl } from '@umijs/max';
 import { useEffect, useRef, useState } from 'react';
 
+export interface YamlEditorHandle {
+  getValue?: () => string | undefined;
+  setValue?: (value: string) => void;
+}
+
 export interface UseYamlMappingEditorOptions {
   /** Seeded YAML text (for example, serialized stored config or a comment template). */
   seedValue?: string;
@@ -25,7 +30,7 @@ export default function useYamlMappingEditor({
   emptyFallback = ''
 }: UseYamlMappingEditorOptions = {}) {
   const intl = useIntl();
-  const editorRef = useRef<any>(null);
+  const editorRef = useRef<YamlEditorHandle | null>(null);
   const [value, setValueState] = useState<string>(seedValue);
   const storedValueRef = useRef<string>(seedValue);
   const [error, setError] = useState<string>('');

@@ -146,7 +146,6 @@ export const parseStrictYamlMapping = (
   }
 
   if (parsed === null) {
-    if (allowEmpty) return {};
     const isCommentOrMarkerOnly = source.split(/\r?\n/).every((line) => {
       const trimmed = line.trim();
       return (
@@ -157,6 +156,7 @@ export const parseStrictYamlMapping = (
       );
     });
     if (isCommentOrMarkerOnly) {
+      if (allowEmpty) return {};
       throw new YamlParseError(
         'empty',
         messages?.empty ?? DEFAULT_EMPTY_MESSAGE

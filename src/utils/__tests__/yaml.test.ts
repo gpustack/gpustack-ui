@@ -132,7 +132,13 @@ test('formatYamlSyntaxError falls back safely for non-YAMLException errors', () 
 
 test('parseStrictYamlMapping rejects non-mapping documents regardless of allowEmpty', () => {
   for (const allowEmpty of [false, true]) {
-    for (const input of ['just a plain string', '- item1\n- item2', '42']) {
+    for (const input of [
+      'just a plain string',
+      '- item1\n- item2',
+      '42',
+      'null',
+      '~'
+    ]) {
       assert.throws(
         () => parseStrictYamlMapping(input, { allowEmpty }),
         (error: unknown) => {

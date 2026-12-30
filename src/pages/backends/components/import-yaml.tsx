@@ -111,35 +111,42 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
       return true;
     };
 
-    const getContent = () => {
+    const validateAndParse = (
+      parseFn: (rawContent: string) => Record<string, any>
+    ): { rawContent: string; jsonData: Record<string, any> } | null => {
       try {
         const rawContent = editorRef.current?.getValue() ?? fileContent;
-        const jsonData = parseStrictYamlMapping(rawContent, {
-          allowEmpty: false,
-          messages: getYamlParseMessages(intl)
-        });
+        const jsonData = parseFn(rawContent);
 
         if (!validate()) {
-          return false;
+          return null;
         }
 
         if (!validateBackendRules(jsonData)) {
-          return false;
+          return null;
         }
 
         setError('');
-
-        return rawContent;
+        return { rawContent, jsonData };
       } catch (err) {
         setError((err as Error).message);
-        return false;
+        return null;
       }
     };
 
+    const getContent = () => {
+      const result = validateAndParse((rawContent) =>
+        parseStrictYamlMapping(rawContent, {
+          allowEmpty: false,
+          messages: getYamlParseMessages(intl)
+        })
+      );
+      return result ? result.rawContent : false;
+    };
+
     const getFormData = () => {
-      try {
-        const rawContent = editorRef.current?.getValue() ?? fileContent;
-        const jsonData = parseBackendYamlForForm(rawContent, {
+      const result = validateAndParse((rawContent) =>
+        parseBackendYamlForForm(rawContent, {
           ...getYamlParseMessages(intl),
           unquotedDate: intl.formatMessage({
             id: 'backend.yaml.error.unquotedDate'
@@ -147,23 +154,9 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
           numericVersionName: intl.formatMessage({
             id: 'backend.yaml.error.numericVersionName'
           })
-        });
-
-        if (!validate()) {
-          return null;
-        }
-
-        if (!validateBackendRules(jsonData)) {
-          return null;
-        }
-
-        setError('');
-
-        return jsonData;
-      } catch (err) {
-        setError((err as Error).message);
-        return null;
-      }
+        })
+      );
+      return result ? result.jsonData : null;
     };
 
     useImperativeHandle(ref, () => ({

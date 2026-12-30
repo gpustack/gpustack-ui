@@ -101,7 +101,8 @@ const ModelItem: React.FC<ModelItemProps> = ({
     let customConfig: Record<string, any> | undefined;
     try {
       customConfig = getCustomConfig?.();
-    } catch {
+    } catch (error) {
+      message.error((error as Error).message);
       return;
     }
     const res = await runTestModel({

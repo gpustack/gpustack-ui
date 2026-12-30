@@ -1,7 +1,7 @@
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import { json2Yaml } from '@/pages/backends/config';
-import { parseStrictYamlMapping } from '@/utils/yaml';
+import { getYamlParseMessages, parseStrictYamlMapping } from '@/utils/yaml';
 import {
   AlertBlockInfo,
   CollapsePanel,
@@ -154,7 +154,8 @@ const ProviderForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       return advanceRef.current.getCustomConfig();
     }
     return parseStrictYamlMapping(initialCustomConfigYaml, {
-      allowEmpty: true
+      allowEmpty: true,
+      messages: getYamlParseMessages(intl)
     });
   };
 

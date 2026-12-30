@@ -205,7 +205,8 @@ export const parseBackendYamlForForm = (
         const isVersionConfigs =
           stack.length === 1 &&
           parent.childCount % 2 === 1 &&
-          parent.currentKey === 'version_configs';
+          (parent.currentKey === 'version_configs' ||
+            parent.currentKey === 'built_in_version_configs');
         stack.push({ childCount: 0, isVersionConfigs });
         return;
       }
@@ -319,6 +320,106 @@ const stripTopLevelBlockKeys = (
   return result;
 };
 
+const findMatchingFlowClosingBrace = (
+  text: string,
+  openBraceIdx: number
+): number => {
+  let depth = 0;
+  let inSingleQuote = false;
+  let inDoubleQuote = false;
+
+  for (let i = openBraceIdx; i < text.length; i++) {
+    const ch = text[i];
+
+    if (inSingleQuote) {
+      if (ch === "'") {
+        if (text[i + 1] === "'") {
+          i += 1;
+        } else {
+          inSingleQuote = false;
+        }
+      }
+      continue;
+    }
+
+    if (inDoubleQuote) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === '"') {
+        inDoubleQuote = false;
+      }
+      continue;
+    }
+
+    if (ch === '#') {
+      const prev = i > 0 ? text[i - 1] : '\n';
+      if (i === 0 || /\s/.test(prev)) {
+        while (i < text.length && text[i] !== '\n') {
+          i += 1;
+        }
+        continue;
+      }
+    }
+
+    if (ch === "'") {
+      inSingleQuote = true;
+    } else if (ch === '"') {
+      inDoubleQuote = true;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return i;
+      }
+    }
+  }
+
+  return -1;
+};
+
+const lastNonCommentTokenBefore = (text: string): string => {
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    let inSingleQuote = false;
+    let inDoubleQuote = false;
+    let effectiveEnd = line.length;
+
+    for (let j = 0; j < line.length; j++) {
+      const ch = line[j];
+      if (inSingleQuote) {
+        if (ch === "'") {
+          if (line[j + 1] === "'") {
+            j += 1;
+          } else {
+            inSingleQuote = false;
+          }
+        }
+      } else if (inDoubleQuote) {
+        if (ch === '\\') {
+          j += 1;
+        } else if (ch === '"') {
+          inDoubleQuote = false;
+        }
+      } else if (ch === "'") {
+        inSingleQuote = true;
+      } else if (ch === '"') {
+        inDoubleQuote = true;
+      } else if (ch === '#' && (j === 0 || /\s/.test(line[j - 1]))) {
+        effectiveEnd = j;
+        break;
+      }
+    }
+
+    const trimmed = line.slice(0, effectiveEnd).trimEnd();
+    if (trimmed) {
+      return trimmed[trimmed.length - 1];
+    }
+  }
+  return '';
+};
+
 /**
  * Inject server-required immutable fields (`backend_name`,
  * `built_in_version_configs`, and `default_version` for built-in backends)
@@ -333,7 +434,12 @@ export const buildBackendUpdateYamlContent = (
   currentData?: ListItem
 ): string => {
   const isBuiltIn = currentData?.backend_source === 'built_in';
-  const injectedFields: Record<string, any> = {};
+  const injectedFields: Partial<
+    Pick<
+      ListItem,
+      'backend_name' | 'default_version' | 'built_in_version_configs'
+    >
+  > = {};
 
   if (currentData?.backend_name !== undefined) {
     injectedFields.backend_name = currentData.backend_name;
@@ -392,18 +498,19 @@ export const buildBackendUpdateYamlContent = (
     bodyLines[firstContentIdx].trimStart().startsWith('{')
   ) {
     const bodyText = bodyLines.join('\n');
-    const closeBraceIdx = bodyText.lastIndexOf('}');
-    if (closeBraceIdx >= 0) {
-      const flowEntries = JSON.stringify(injectedFields).slice(1, -1);
-      const beforeBrace = bodyText.slice(0, closeBraceIdx);
-      const trimmedBefore = beforeBrace.trimEnd();
-      const separator =
-        trimmedBefore.endsWith('{') || trimmedBefore.endsWith(',') ? '' : ', ';
-      const updatedBody = `${beforeBrace}${separator}${flowEntries}${bodyText.slice(closeBraceIdx)}`;
-      return trailerLines.length
-        ? `${updatedBody}\n${trailerLines.join('\n')}`
-        : updatedBody;
+    const openBraceIdx = bodyText.indexOf('{');
+    const closeBraceIdx = findMatchingFlowClosingBrace(bodyText, openBraceIdx);
+    if (closeBraceIdx < 0) {
+      throw new YamlParseError('syntax', 'Invalid YAML: unclosed flow mapping');
     }
+    const flowEntries = JSON.stringify(injectedFields).slice(1, -1);
+    const beforeBrace = bodyText.slice(0, closeBraceIdx);
+    const lastToken = lastNonCommentTokenBefore(beforeBrace);
+    const separator = lastToken === '{' || lastToken === ',' ? '' : ', ';
+    const updatedBody = `${beforeBrace}${separator}${flowEntries}${bodyText.slice(closeBraceIdx)}`;
+    return trailerLines.length
+      ? `${updatedBody}\n${trailerLines.join('\n')}`
+      : updatedBody;
   }
 
   const baseIndent =

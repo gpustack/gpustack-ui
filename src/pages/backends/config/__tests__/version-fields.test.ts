@@ -346,18 +346,41 @@ test('buildBackendUpdateYamlContent protects immutable fields for built-in and c
     builtInData.built_in_version_configs
   );
 
-  // Flow mapping support
+  // Flow mapping support (including braces in strings/comments and trailing comments)
+  const flowMeta: any = {
+    backend_name: 'flow-custom',
+    backend_source: 'custom',
+    built_in_version_configs: {}
+  };
   const flowYaml = buildBackendUpdateYamlContent(
-    '{ description: 2024-02-30, version_configs: { v1: { image_name: "engine:1" } } }',
-    {
-      backend_name: 'flow-custom',
-      backend_source: 'custom',
-      built_in_version_configs: {}
-    } as any
+    '{ description: "see } here", date: 2024-02-30, version_configs: { v1: { image_name: "{{model_path}}" } } } # trailing } note',
+    flowMeta
   );
-  assert.ok(flowYaml.includes('description: 2024-02-30'));
+  assert.ok(flowYaml.includes('date: 2024-02-30'));
+  assert.ok(flowYaml.includes('# trailing } note'));
   const parsedFlow = jsYaml.load(flowYaml) as Record<string, any>;
   assert.equal(parsedFlow.backend_name, 'flow-custom');
+  assert.equal(parsedFlow.description, 'see } here');
+
+  const multilineCommentFlow = buildBackendUpdateYamlContent(
+    '{\n  description: 2024-02-30 # inline note\n}',
+    flowMeta
+  );
+  assert.ok(multilineCommentFlow.includes('description: 2024-02-30'));
+  const parsedMultilineFlow = jsYaml.load(multilineCommentFlow) as Record<
+    string,
+    any
+  >;
+  assert.equal(parsedMultilineFlow.backend_name, 'flow-custom');
+
+  assert.throws(
+    () => buildBackendUpdateYamlContent('{ description: unclosed', flowMeta),
+    (err: unknown) => {
+      assert.ok(err instanceof YamlParseError);
+      assert.equal(err.code, 'syntax');
+      return true;
+    }
+  );
 });
 
 test('parseBackendYamlForForm rejects unquoted dates and numeric version names while preserving quoted values', () => {
@@ -380,6 +403,17 @@ test('parseBackendYamlForForm rejects unquoted dates and numeric version names w
       () =>
         parseBackendYamlForForm(
           `version_configs:\n  ${badVersion}:\n    image_name: engine:1`
+        ),
+      (err: unknown) => {
+        assert.ok(err instanceof YamlParseError);
+        assert.equal(err.code, 'numericVersionName');
+        return true;
+      }
+    );
+    assert.throws(
+      () =>
+        parseBackendYamlForForm(
+          `built_in_version_configs:\n  ${badVersion}:\n    image_name: engine:1`
         ),
       (err: unknown) => {
         assert.ok(err instanceof YamlParseError);

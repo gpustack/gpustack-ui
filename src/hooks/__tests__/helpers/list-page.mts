@@ -31,6 +31,7 @@ type Subscription = {
   url: string;
   handler: (events: any) => void;
   contentType?: string;
+  beforeReconnect?: () => void;
   response?: string;
   cancel: ReturnType<typeof mock.fn>;
 };
@@ -276,6 +277,15 @@ export async function mountPage(
     },
     async confirmDelete() {
       await act(async () => deleteDialog.onOk());
+    },
+    /** Drops the list watch, then resumes it with these replayed events. */
+    async reconnect(...events: any[]) {
+      const subscription = subscriptions.findLast((item) =>
+        item.url.includes('?')
+      )!;
+      subscription.beforeReconnect?.();
+      subscription.response = '';
+      await this.emit(...events);
     },
     async emit(...events: any[]) {
       // Only the list watch has a query string.

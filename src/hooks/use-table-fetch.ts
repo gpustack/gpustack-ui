@@ -104,9 +104,12 @@ export default function useTableFetch<T>(
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
   const userRequestPendingRef = useRef(false);
-  const keptStaleRowsRef = useRef(false);
   const pendingWatchChangesRef = useRef<WatchChanges<T> | null>(null);
+  // Changes whenever live updates are stopped or replaced. Code that starts them
+  // after awaiting a request compares this rather than the request's outcome:
+  // another request may have replaced it while the updates are still wanted.
   const watchGenerationRef = useRef(0);
+  const pausedRef = useRef(false);
   const { pagination, setPagination } = usePaginationStatus(options.key || '');
 
   // for skeleton loading
@@ -153,7 +156,6 @@ export default function useTableFetch<T>(
       polling = false
     ) => {
       const requestId = ++requestIdRef.current;
-      keptStaleRowsRef.current = false;
       const watchChanges: WatchChanges<T> = new Map();
       pendingWatchChangesRef.current = updateManually ? watchChanges : null;
       const isCurrentRequest = () =>
@@ -251,7 +253,6 @@ export default function useTableFetch<T>(
             !userRequestPendingRef.current &&
             error.response?.status !== 403
           ) {
-            keptStaleRowsRef.current = true;
             setDataSource((previous) => ({
               ...previous,
               loading: false,
@@ -345,7 +346,7 @@ export default function useTableFetch<T>(
   };
 
   const createTableListChunkRequest = async (params?: any) => {
-    if (!API || !watch) return;
+    if (!API || !watch || pausedRef.current) return;
     cancelChunkRequest();
     const generation = watchGenerationRef.current;
     try {
@@ -381,12 +382,12 @@ export default function useTableFetch<T>(
   // a hidden tab's 5s polling burns the request budget we reserve for the
   // visible one.
   const cancelRequestsOnPageInactive = useMemoizedFn(() => {
+    pausedRef.current = true;
     requestIdRef.current += 1;
     pendingWatchChangesRef.current = null;
     axiosTokenRef.current?.cancel?.();
-    // The cache keeps matching the rows on screen; the watch only restarts once
-    // the resume request has settled and refreshed or confirmed both.
-    if (watch) cancelChunkRequest();
+    // The row cache keeps matching the rows on screen.
+    cancelChunkRequest();
     if (pollingRef.current) {
       clearInterval(pollingRef.current);
       pollingRef.current = null;
@@ -394,24 +395,26 @@ export default function useTableFetch<T>(
   });
 
   const resumeRequestsOnPageActive = useMemoizedFn(async () => {
+    pausedRef.current = false;
+    const generation = watchGenerationRef.current;
     // queryParamsRef, not queryParams: the current page/filters must survive
-    const loaded = await fetchData(
-      { query: { ...queryParamsRef.current } },
-      true
-    );
-    if (!loaded && !keptStaleRowsRef.current) return;
-    if (watch) {
+    const request = fetchData({ query: { ...queryParamsRef.current } }, true);
+    const requestId = requestIdRef.current;
+    const loaded = await request;
+    if (mountedRef.current && generation === watchGenerationRef.current) {
       createTableListChunkRequest(queryParamsRef.current);
-      // DELETE events missed while hidden are never re-sent, so rows kept by a
-      // failed refresh need one more list request to drop deleted ones.
-      if (!loaded) debounceFetchData();
-    } else {
       fetchAPIWithPolling(queryParamsRef.current);
+    }
+    // DELETE events missed while hidden are never re-sent, so rows kept by a
+    // failed refresh need one more list request to drop deleted ones. Hiding,
+    // leaving or a newer request makes that unnecessary.
+    if (watch && !loaded && requestId === requestIdRef.current) {
+      debounceFetchData();
     }
   });
 
   const fetchAPIWithPolling = async (params: any) => {
-    if (!polling || watch || !fetchAPI) return;
+    if (!polling || watch || !fetchAPI || pausedRef.current) return;
 
     if (pollingRef.current) {
       clearInterval(pollingRef.current);
@@ -441,11 +444,10 @@ export default function useTableFetch<T>(
     const newQueryParams = { ...queryParamsRef.current, ...params };
     queryParamsRef.current = newQueryParams;
     setQueryParams(newQueryParams);
-    const res = await fetchData({ query: newQueryParams });
+    await fetchData({ query: newQueryParams });
     if (
       watch &&
       !options?.paginate &&
-      res &&
       generation === watchGenerationRef.current
     ) {
       createTableListChunkRequest(newQueryParams);
@@ -581,10 +583,13 @@ export default function useTableFetch<T>(
     const init = async () => {
       if (hasInitRef.current) return;
       hasInitRef.current = true;
-      const loaded = await fetchData({
+      const generation = watchGenerationRef.current;
+      await fetchData({
         query: { ...queryParamsRef.current, ...pagination }
       });
-      if (!loaded) return;
+      if (!mountedRef.current || generation !== watchGenerationRef.current) {
+        return;
+      }
 
       timerIDRef.current = setTimeout(() => {
         if (mountedRef.current) {

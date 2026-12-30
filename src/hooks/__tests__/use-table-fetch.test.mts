@@ -151,6 +151,7 @@ async function mount(
     manual?: boolean;
     drawer?: boolean;
     polling?: boolean;
+    respond?: (params: any) => any;
     seed?: number[];
   } = {}
 ) {
@@ -167,7 +168,8 @@ async function mount(
     document: { configurable: true, value: dom.window.document },
     IS_REACT_ACT_ENVIRONMENT: { configurable: true, value: true }
   });
-  let respond: (params: any) => any = () => response([200, 197, 198]);
+  let respond: (params: any) => any =
+    options.respond ?? (() => response([200, 197, 198]));
   const fetchPage = mock.fn(async (params: any) => respond(params));
   let table!: ReturnType<typeof useTableFetch<Worker>>;
   let drawer!: ReturnType<typeof useAddWorkerMessage>;
@@ -930,3 +932,173 @@ test('a polled list keeps its rows through a failed cycle and a failed resume', 
   await h.advance(5000);
   assert.deepEqual(h.ids, [200, 198]);
 });
+
+// Leaves requests unanswered until `cancel` rejects them, as axios does when a
+// newer request replaces them.
+const unanswered = () => {
+  const rejections: ((error: Error) => void)[] = [];
+  return {
+    respond: () =>
+      new Promise((_resolve, reject) => {
+        rejections.push(reject);
+      }),
+    cancel: () =>
+      act(async () =>
+        rejections.forEach((reject) =>
+          reject(new Error('CANCEL_PREVIOUS_REQUEST'))
+        )
+      )
+  };
+};
+type Harness = Awaited<ReturnType<typeof mount>>;
+const hide = () => act(async () => visibility[0].current.onHidden());
+const show = () =>
+  act(async () => {
+    void visibility[0].current.onVisible();
+  });
+const replacements: [string, (h: Harness) => unknown][] = [
+  ['a refresh', (h) => h.table.handleSearch()],
+  ['a page change', (h) => h.table.handlePageChange(2, 3)],
+  [
+    'a sort change',
+    (h) =>
+      h.table.handleTableChange(
+        {},
+        {},
+        { field: 'name', order: 'ascend' },
+        { action: 'sort' }
+      )
+  ]
+];
+const assertWatching = async (h: Harness, count: number) => {
+  assert.equal(subscriptions.length, count);
+  const before = h.fetchPage.mock.callCount();
+  await h.emit(subscriptions[count - 1], [
+    event(EventType.CREATE, worker(201))
+  ]);
+  await h.advance(1000);
+  assert.equal(h.fetchPage.mock.callCount(), before + 1);
+};
+
+for (const [name, replace] of replacements) {
+  test(`${name} during the resume request does not stop the watch`, async (t) => {
+    const h = await mount(t);
+    await hide();
+    const slow = unanswered();
+    h.respond(slow.respond);
+    await show();
+    h.respond(() => response([200, 197, 198]));
+    await act(async () => {
+      void replace(h);
+    });
+    await slow.cancel();
+    const before = h.fetchPage.mock.callCount();
+    await h.advance(5000);
+    // The replacement already refreshed the rows: no retry.
+    assert.equal(h.fetchPage.mock.callCount(), before);
+    await assertWatching(h, 2);
+  });
+
+  test(`${name} during the initial request does not stop the watch`, async (t) => {
+    const slow = unanswered();
+    const h = await mount(t, { respond: slow.respond });
+    h.respond(() => response([200, 197, 198]));
+    await act(async () => {
+      void replace(h);
+    });
+    await slow.cancel();
+    await h.advance(400);
+    await assertWatching(h, 1);
+  });
+
+  test(`${name} during the resume request does not stop or double polling`, async (t) => {
+    const h = await mount(t, { polling: true });
+    await hide();
+    const slow = unanswered();
+    h.respond(slow.respond);
+    await show();
+    h.respond(() => response([200, 197, 198]));
+    await act(async () => {
+      void replace(h);
+    });
+    await slow.cancel();
+    for (let i = 0; i < 3; i += 1) {
+      const before = h.fetchPage.mock.callCount();
+      await h.advance(5000);
+      assert.equal(h.fetchPage.mock.callCount(), before + 1);
+    }
+  });
+}
+
+test('the watch restarts when an interrupted user request is followed by a failed resume', async (t) => {
+  const h = await mount(t);
+  const slow = unanswered();
+  h.respond(slow.respond);
+  await act(async () => {
+    void h.table.handlePageChange(2, 3);
+  });
+  await hide();
+  await slow.cancel();
+  h.respond(failWith(500));
+  await show();
+  h.respond(() => response([200, 197, 198]));
+  await act(async () => h.table.handleSearch());
+  await h.advance(1000);
+  assert.deepEqual(h.ids, [200, 197, 198]);
+  await assertWatching(h, 2);
+});
+
+test('a background refresh replacing a filter request does not stop the watch', async (t) => {
+  const h = await mount(t);
+  const slow = unanswered();
+  h.respond(slow.respond);
+  await act(async () => {
+    void h.table.handleQueryChange({ cluster_id: 2 });
+  });
+  h.respond(() => response([200, 197, 198]));
+  await act(async () => {
+    void h.table.fetchData(undefined, true);
+  });
+  await slow.cancel();
+  assert.equal(subscriptions.at(-1)!.url, '/workers?cluster_id=2');
+  await assertWatching(h, 2);
+});
+
+test('the watch starts after a failed initial request', async (t) => {
+  const h = await mount(t, { respond: failWith(500) });
+  h.respond(() => response([200, 197, 198]));
+  await assertWatching(h, 1);
+  assert.deepEqual(h.ids, [200, 197, 198]);
+});
+
+for (const polling of [false, true]) {
+  const updates = polling ? 'polling' : 'the watch';
+
+  test(`${updates} does not restart after hiding or leaving during the resume request`, async (t) => {
+    const h = await mount(t, { polling });
+    const streams = subscriptions.length;
+    for (const leave of [hide, h.dispose]) {
+      await hide();
+      const slow = unanswered();
+      h.respond(slow.respond);
+      await show();
+      await leave();
+      await slow.cancel();
+      const before = h.fetchPage.mock.callCount();
+      await h.advance(20000);
+      assert.equal(h.fetchPage.mock.callCount(), before);
+      assert.equal(subscriptions.length, streams);
+    }
+  });
+
+  test(`${updates} stays off when a filter changes while hidden`, async (t) => {
+    const h = await mount(t, { polling });
+    const streams = subscriptions.length;
+    await hide();
+    await act(async () => h.table.handleQueryChange({ cluster_id: 2 }));
+    const before = h.fetchPage.mock.callCount();
+    await h.advance(20000);
+    assert.equal(h.fetchPage.mock.callCount(), before);
+    assert.equal(subscriptions.length, streams);
+  });
+}

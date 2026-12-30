@@ -14,7 +14,7 @@ import {
 } from 'antd';
 import { useSetAtom } from 'jotai';
 import { useEffect, useRef, useState } from 'react';
-import { useDiscard } from '../components/editor';
+import { readOnlyTitle, useDiscard } from '../components/editor';
 import {
   EditorFooter,
   EditorHeader,
@@ -112,6 +112,7 @@ export default function General({ groups }: { groups: Capability[] }) {
   const logging = groups.find(({ key }) => key === 'server_logging');
   const [open, setOpen] = useState(['basic', 'logging', 'archive', 'updates']);
   const navigation = useRef<PanelNavigation>(null);
+  const sequence = useRef<Partial<Record<GroupKey, symbol>>>({});
   const [items, setItems] = useState<Partial<Record<GroupKey, ItemState>>>({});
   const [notice, setNotice] = useState<keyof typeof noticeTypes>();
   const lock = useSubmitLock();
@@ -137,22 +138,23 @@ export default function General({ groups }: { groups: Capability[] }) {
   }
   const guard = useDiscard(dirty || lock.loading, lock.loading, reset);
 
-  async function load(key: GroupKey, active = () => true) {
+  async function load(key: GroupKey) {
+    const version = Symbol(key);
+    sequence.current[key] = version;
     replace(key, {});
+    let result: ItemState;
     try {
-      const base = await readSetting(key);
-      if (active()) replace(key, { base });
+      result = { base: await readSetting(key) };
     } catch (error) {
-      if (!active()) return;
       const message = responseStatus(error) === 409 ? 'conflict' : 'loadFailed';
-      replace(key, { error: t(message) });
+      result = { error: t(message) };
     }
+    if (sequence.current[key] === version) replace(key, result);
   }
   useEffect(() => {
-    let active = true;
-    groups.forEach(({ key }) => void load(key, () => active));
+    groups.forEach(({ key }) => void load(key));
     return () => {
-      active = false;
+      sequence.current = {};
     };
   }, [groups]);
 
@@ -167,8 +169,8 @@ export default function General({ groups }: { groups: Capability[] }) {
   }
 
   async function persist(key: GroupKey, update: SettingUpdate) {
-    const item = items[key]!;
-    replace(key, { base: item.base, edits: item.edits });
+    const { base, edits } = items[key]!;
+    replace(key, { base, edits });
     try {
       const result = await saveSetting(key, update);
       // The cluster form can use a new registry now. The Server address
@@ -186,8 +188,8 @@ export default function General({ groups }: { groups: Capability[] }) {
       replace(
         key,
         responseStatus(err) === 409
-          ? { ...item, conflict: true }
-          : { ...item, error: settingErrorMessage(err) || t('saveFailed') }
+          ? { base, edits, conflict: true }
+          : { base, edits, error: settingErrorMessage(err) || t('saveFailed') }
       );
       return false;
     }
@@ -282,9 +284,7 @@ export default function General({ groups }: { groups: Capability[] }) {
           <Alert
             type="info"
             showIcon
-            title={t(
-              base.source === 'deployment' ? 'managed' : 'upgradeReadOnly'
-            )}
+            title={t(readOnlyTitle(base))}
             description={base.locked_by?.join(', ')}
           />
         )}

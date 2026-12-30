@@ -36,7 +36,7 @@ let archiveFailure: number | undefined;
 let archiveReads = 0;
 let readResult: Setting | undefined;
 let search = '';
-const overrides = new Map<GroupKey, Setting>();
+const overrides = new Map<GroupKey, Setting | Promise<Setting>>();
 let readFailure: unknown;
 let externalUrl: string | undefined;
 let systemConfig: Record<string, unknown> = {};
@@ -105,9 +105,9 @@ mock.module('@umijs/max', {
         if (catalog) return { items: catalog };
         throw { response: { status: 404 } };
       }
+      if (method === 'GET' && readFailure) throw readFailure;
       const override = overrides.get(path.split('/').at(-1) as GroupKey);
       if (method === 'GET' && override) return override;
-      if (method === 'GET' && readFailure) throw readFailure;
       if (method === 'GET' && readResult) return readResult;
       if (method !== 'GET' && failure) throw failure;
       if (method === 'POST')
@@ -1020,6 +1020,24 @@ test('the callback field and copy action agree behind a proxy and on an SSH tunn
   assert.equal(field('saml_sp_acs_url').value, manual);
 });
 
+test('a whitespace-only replacement stays dirty and fails validation without a write', async (t) => {
+  const close = await mount('authentication');
+  t.after(close);
+  await click('settings.replace');
+  await typeField('oidc_client_secret', '   ');
+  assert.ok(blocked);
+  assert.equal(findButton('common.button.discardChange')?.disabled, false);
+  assert.equal(findButton('common.button.save')?.disabled, false);
+  await click('common.button.save');
+  assert.match(container.textContent!, /required/);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ['GET']
+  );
+  await click('settings.keep');
+  assert.equal(blocked, undefined);
+});
+
 test('editing the OIDC issuer trailing slash keeps stored and draft credentials', async (t) => {
   const close = await mount('authentication');
   t.after(close);
@@ -1123,6 +1141,11 @@ test('a missing key only blocks saves that would store credentials, never a Loki
   await typeField('url', 'https://new.example');
   assert.equal(findButton('common.button.save')?.disabled, false);
   await click('settings.useAuth');
+  await typeField('authorization', '   ');
+  assert.equal(findButton('common.button.save')?.disabled, false);
+  await click('common.button.save');
+  assert.match(container.textContent!, /required/);
+  assert.equal(calls.length, 1);
   await typeField('authorization', 'Bearer temporary');
   assert.equal(findButton('common.button.save')?.disabled, true);
   await click('settings.log_query.test');
@@ -1273,6 +1296,7 @@ async function mountSettings(
   t.after(async () => {
     catalog = undefined;
     overrides.clear();
+    readFailure = failure = undefined;
     search = '';
     savedHint = undefined;
     conflict = false;
@@ -1413,6 +1437,38 @@ test('the shared save validates all edits first and submits only the changed set
   assert.equal(blocked, undefined);
 });
 
+test('a retry conflict replaces the previous save error and preserves the draft', async (t) => {
+  await mountSettings(t, [registry]);
+  await typeField(registryKey, 'new.example');
+  failure = { response: { status: 503 } };
+  await click('common.button.save');
+  assert.match(container.textContent!, /settings.saveFailed/);
+  failure = { response: { status: 409 } };
+  await click('common.button.save');
+  assert.match(container.textContent!, /settings.conflict/);
+  assert.doesNotMatch(container.textContent!, /settings.saveFailed/);
+  assert.equal(field(registryKey).value, 'new.example');
+});
+
+test('a slow general settings retry cannot overwrite a newer response', async (t) => {
+  readFailure = { response: { status: 503 } };
+  await mountSettings(t, [registry]);
+  readFailure = undefined;
+  const retry = findButton('common.button.retry')!;
+  const first = Promise.withResolvers<Setting>();
+  await act(async () => {
+    overrides.set(registryKey, first.promise);
+    retry.click();
+    overrides.set(registryKey, registry);
+    retry.click();
+  });
+  assert.equal(field(registryKey).value, registry.value[registryKey]);
+  await act(async () => {
+    first.resolve({ ...registry, value: { [registryKey]: 'stale.example' } });
+  });
+  assert.equal(field(registryKey).value, registry.value[registryKey]);
+});
+
 test('partial conflicts keep the failing draft, and refreshing it preserves other edits', async (t) => {
   await mountSettings(t, [address, registry, logging]);
   await typeField(addressKey, 'https://console.example.com');
@@ -1484,6 +1540,12 @@ test('the debug switch and log level share a single field and revision', async (
     expected_revision: 9,
     changes: { log_level: 'INFO' }
   });
+});
+
+test('a read-only general setting without lock metadata does not imply an upgrade', async (t) => {
+  await mountSettings(t, [{ ...registry, editable: false }]);
+  assert.match(container.textContent!, /settings.readOnly/);
+  assert.doesNotMatch(container.textContent!, /settings.upgradeReadOnly/);
 });
 
 test('deployment and upgrade locks are independent, and a reviewed value is explicitly resubmitted', async (t) => {

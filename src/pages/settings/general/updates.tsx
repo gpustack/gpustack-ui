@@ -96,6 +96,7 @@ export default function Updates() {
         </Flex>
         {canManage && (
           <Button
+            size="middle"
             onClick={check}
             loading={checking}
             icon={<IconFont type="icon-refresh" />}

@@ -1,7 +1,7 @@
 import { BaseSelect, useAppUtils, useIntl } from '@gpustack/core-ui';
 import { Button, Flex, Input, Switch, Typography } from 'antd';
 import { useId, type ChangeEvent } from 'react';
-import { secretSet, targetChanged } from '../config/draft';
+import { emptySecret, secretSet, targetChanged } from '../config/draft';
 import type { FormProps } from '../config/types';
 
 export function useSettingText() {
@@ -178,11 +178,7 @@ export function useFields({
       status: errors[name] ? ('error' as const) : undefined,
       placeholder: key ? 'PEM' : t('enterValue', { name: label }),
       onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-        change(
-          name,
-          event.target.value ||
-            (!stored && name !== 'authorization' ? undefined : '')
-        )
+        change(name, event.target.value || emptySecret(name, stored))
     };
     return (
       <Flex vertical gap="small" data-setting={name}>

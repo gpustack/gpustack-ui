@@ -1,5 +1,6 @@
 import { PageActionType } from '@/config/types';
 import useUserSettings from '@/hooks/use-user-settings';
+import useYamlMappingEditor from '@/hooks/use-yaml-mapping-editor';
 import { Input as CInput, IconFont } from '@gpustack/core-ui';
 import { YamlEditor } from '@gpustack/core-ui/yaml-editor';
 import { useIntl } from '@umijs/max';
@@ -11,25 +12,20 @@ import ProxyConfig from './proxy-config';
 
 const AdvanceConfig: React.FC<{
   action: PageActionType;
+  initialContent?: string;
   ref?: any;
-}> = forwardRef(({ action }, ref) => {
+}> = forwardRef(({ action, initialContent = '' }, ref) => {
   const { isDarkTheme } = useUserSettings();
   const form = Form.useFormInstance();
   const intl = useIntl();
-  const editorRef = React.useRef<any>(null);
-  const [fileContent, setFileContent] = React.useState<string>('');
+  const yamlEditor = useYamlMappingEditor({ seedValue: initialContent });
 
   const referLink = intl.locale === 'zh-CN' ? referLinkZh : referLinkEn;
 
   useImperativeHandle(ref, () => ({
-    getYamlValue: () => {
-      return editorRef.current?.getValue();
-    },
-    setYamlValue: (values: any) => {
-      console.log('setYamlValue:', values);
-      editorRef.current?.setValue(values || '');
-      setFileContent(values || '');
-    }
+    getYamlValue: yamlEditor.getValue,
+    setYamlValue: yamlEditor.setValue,
+    getCustomConfig: yamlEditor.parse
   }));
 
   return (
@@ -50,7 +46,7 @@ const AdvanceConfig: React.FC<{
         <CInput.TextArea required={false} trim={false}></CInput.TextArea>
       </Form.Item>
       <YamlEditor
-        ref={editorRef}
+        {...yamlEditor.editorProps}
         isDarkTheme={isDarkTheme}
         title={
           <span className="flex-center">
@@ -64,11 +60,7 @@ const AdvanceConfig: React.FC<{
             </Button>
           </span>
         }
-        value={fileContent}
         height={300}
-        onUpload={(content) => {
-          setFileContent(content);
-        }}
       ></YamlEditor>
     </>
   );

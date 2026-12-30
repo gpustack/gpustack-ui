@@ -26,17 +26,12 @@ import AddModal from './components/add-modal';
 import BackendCardList from './components/backend-list';
 import RightActions from './components/right-actions';
 import VersionInfoModal from './components/version-info-modal';
-import {
-  backendSourceOptions,
-  BackendSourceValueMap,
-  json2Yaml,
-  yaml2Json
-} from './config';
+import { backendSourceOptions, BackendSourceValueMap } from './config';
 import { FormData, ListItem } from './config/types';
 import {
   buildBackendExportData,
   buildBackendUpdatePayload,
-  buildBackendUpdateYamlObject,
+  buildBackendUpdateYamlContent,
   normalizeHealthCheckPath
 } from './config/version-fields';
 import useCreateBackend from './hooks/use-create-backend';
@@ -111,12 +106,9 @@ const BackendList = () => {
       if (openBackendModalStatus.action === 'create') {
         await createBackendFromYAML({ data: values });
       } else {
-        const jsonData = yaml2Json(values.content);
-        const yamlContent = json2Yaml(
-          buildBackendUpdateYamlObject(
-            jsonData,
-            openBackendModalStatus.currentData
-          )
+        const yamlContent = buildBackendUpdateYamlContent(
+          values.content,
+          openBackendModalStatus.currentData
         );
         await updateBackendFromYAML(openBackendModalStatus.currentData!.id!, {
           data: {

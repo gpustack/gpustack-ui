@@ -98,7 +98,12 @@ const ModelItem: React.FC<ModelItemProps> = ({
       return;
     }
     const proxyConfigEnabled = form.getFieldValue('proxy_enabled');
-    const customConfig = getCustomConfig?.();
+    let customConfig: Record<string, any> | undefined;
+    try {
+      customConfig = getCustomConfig?.();
+    } catch {
+      return;
+    }
     const res = await runTestModel({
       id: generateID(),
       data: {

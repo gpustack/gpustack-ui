@@ -1,15 +1,17 @@
 import { PageAction } from '@/config';
 import { PageActionType } from '@/config/types';
 import useUserSettings from '@/hooks/use-user-settings';
+import { getYamlParseMessages, parseStrictYamlMapping } from '@/utils/yaml';
 import { YamlEditor } from '@gpustack/core-ui/yaml-editor';
 import { useIntl } from '@umijs/max';
+import _ from 'lodash';
 import React, {
   forwardRef,
   useImperativeHandle,
   useRef,
   useState
 } from 'react';
-import { BackendSourceValueMap, yaml2Json, yamlTemplate } from '../config';
+import { BackendSourceValueMap, yamlTemplate } from '../config';
 import {
   backendYamlSchema,
   communityYamlSchema
@@ -17,6 +19,7 @@ import {
 import createSchema from '../config/schema/create.json';
 import updateBuiltinSchema from '../config/schema/update-builtin.json';
 import udpateCustomSchema from '../config/schema/update-custom.json';
+import { parseBackendYamlForForm } from '../config/version-fields';
 
 const builtinSchema = backendYamlSchema(updateBuiltinSchema);
 const customSchema = backendYamlSchema(udpateCustomSchema);
@@ -63,60 +66,103 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
       return !!markers && markers.length === 0;
     };
 
+    const validateBackendRules = (jsonData: Record<string, any>) => {
+      const existingVersions = _.isPlainObject(jsonData.version_configs)
+        ? Object.keys(jsonData.version_configs)
+        : [];
+      // Check backend version rules
+      if (
+        (actionStatus.backendSource === BackendSourceValueMap.BUILTIN ||
+          actionStatus.backendSource === BackendSourceValueMap.COMMUNITY) &&
+        existingVersions.some((version) => !version.endsWith('-custom'))
+      ) {
+        setError(intl.formatMessage({ id: 'backend.version.no.tips' }));
+        return false;
+      }
+
+      // Check custom backend name rule
+      if (
+        actionStatus.backendSource === BackendSourceValueMap.CUSTOM &&
+        actionStatus.action === PageAction.CREATE &&
+        (typeof jsonData.backend_name !== 'string' ||
+          !jsonData.backend_name.endsWith('-custom'))
+      ) {
+        setError(intl.formatMessage({ id: 'backend.backend.rules.custom' }));
+        return false;
+      }
+
+      // Check default version exists
+      if (
+        typeof jsonData.default_version === 'string' &&
+        jsonData.default_version &&
+        !existingVersions.includes(jsonData.default_version) &&
+        actionStatus.backendSource === BackendSourceValueMap.CUSTOM
+      ) {
+        // the default_version must be in [existingVersions]
+        setError(
+          intl.formatMessage(
+            { id: 'backend.version.default.not.exists' },
+            { versions: existingVersions.join(', ') }
+          )
+        );
+        return false;
+      }
+
+      return true;
+    };
+
     const getContent = () => {
       try {
-        const content = editorRef.current?.getValue();
+        const rawContent = editorRef.current?.getValue() ?? fileContent;
+        const jsonData = parseStrictYamlMapping(rawContent, {
+          allowEmpty: false,
+          messages: getYamlParseMessages(intl)
+        });
+
         if (!validate()) {
           return false;
         }
 
-        const jsonData = yaml2Json(content);
-        if (!Object.keys(jsonData).length) {
-          return false;
-        }
-        const exsistingVersions = Object.keys(jsonData.version_configs || {});
-        // Check backend version rules
-        if (
-          (actionStatus.backendSource === BackendSourceValueMap.BUILTIN ||
-            actionStatus.backendSource === BackendSourceValueMap.COMMUNITY) &&
-          exsistingVersions.some((version) => !version.endsWith('-custom'))
-        ) {
-          setError(intl.formatMessage({ id: 'backend.version.no.tips' }));
-          return false;
-        }
-
-        // Check custom backend name rule
-        if (
-          actionStatus.backendSource === BackendSourceValueMap.CUSTOM &&
-          actionStatus.action === PageAction.CREATE &&
-          !jsonData.backend_name?.endsWith('-custom')
-        ) {
-          setError(intl.formatMessage({ id: 'backend.backend.rules.custom' }));
-          return false;
-        }
-
-        // Check default version exists
-        if (
-          jsonData.default_version &&
-          !exsistingVersions.includes(jsonData.default_version) &&
-          actionStatus.backendSource === BackendSourceValueMap.CUSTOM
-        ) {
-          // the default_version must be in [existingVersions]
-          setError(
-            intl.formatMessage(
-              { id: 'backend.version.default.not.exists' },
-              { versions: exsistingVersions.join(', ') }
-            )
-          );
+        if (!validateBackendRules(jsonData)) {
           return false;
         }
 
         setError('');
 
-        return content;
-      } catch (error) {
-        setError((error as Error).message);
+        return rawContent;
+      } catch (err) {
+        setError((err as Error).message);
         return false;
+      }
+    };
+
+    const getFormData = () => {
+      try {
+        const rawContent = editorRef.current?.getValue() ?? fileContent;
+        const jsonData = parseBackendYamlForForm(rawContent, {
+          ...getYamlParseMessages(intl),
+          unquotedDate: intl.formatMessage({
+            id: 'backend.yaml.error.unquotedDate'
+          }),
+          numericVersionName: intl.formatMessage({
+            id: 'backend.yaml.error.numericVersionName'
+          })
+        });
+
+        if (!validate()) {
+          return null;
+        }
+
+        if (!validateBackendRules(jsonData)) {
+          return null;
+        }
+
+        setError('');
+
+        return jsonData;
+      } catch (err) {
+        setError((err as Error).message);
+        return null;
       }
     };
 
@@ -124,6 +170,9 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
       getValue: () => editorRef.current?.getValue?.(),
       getContent: () => {
         return getContent();
+      },
+      getFormData: () => {
+        return getFormData();
       },
       setContent: setContent,
       validate() {
@@ -137,6 +186,9 @@ const ImportYAML: React.FC<ImportYAMLProps> = forwardRef(
         value={fileContent}
         height={height || 'calc(100vh - 260px)'}
         validateMessage={error}
+        onChange={() => {
+          if (error) setError('');
+        }}
         onUpload={(content) => {
           setError('');
           setContent(content);

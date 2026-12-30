@@ -1,3 +1,9 @@
+import {
+  parseStrictYamlMapping,
+  StrictYamlParseMessages,
+  YamlParseError
+} from '@/utils/yaml';
+import jsYaml from 'js-yaml';
 import { mapValues, omit, pick } from 'lodash';
 import type { FormData, ListItem, VersionConfigs } from './types';
 
@@ -156,6 +162,279 @@ export const buildBackendUpdateYamlObject = (
     ...(isBuiltIn ? { default_version: currentData?.default_version } : {}),
     built_in_version_configs: currentData?.built_in_version_configs
   };
+};
+
+export interface BackendYamlFormMessages extends StrictYamlParseMessages {
+  unquotedDate?: string;
+  numericVersionName?: string;
+}
+
+const DEFAULT_UNQUOTED_DATE_MESSAGE =
+  'Unquoted date values are not supported when switching to Form mode. Put dates in quotes if they are meant to be text.';
+const DEFAULT_NUMERIC_VERSION_NAME_MESSAGE =
+  'Numeric version names must be enclosed in quotes (for example, "24.10").';
+
+/**
+ * Parse backend YAML for switching from YAML mode to Form mode.
+ *
+ * Rejects unquoted YAML dates (valid or invalid, which js-yaml converts into
+ * Date objects and rolls over) and unquoted numeric version names (such as
+ * `24.10` or `1e3`, which js-yaml normalizes to `24.1` or `1000`), while
+ * preserving quoted strings unchanged.
+ */
+export const parseBackendYamlForForm = (
+  input: string | undefined,
+  messages: BackendYamlFormMessages = {}
+): Record<string, any> => {
+  type StackFrame = {
+    childCount: number;
+    currentKey?: unknown;
+    isVersionConfigs: boolean;
+  };
+
+  const stack: StackFrame[] = [];
+  let hasUnquotedDate = false;
+  let hasNumericVersionName = false;
+
+  const parsed = parseStrictYamlMapping(input, {
+    allowEmpty: false,
+    messages,
+    listener: (event, state) => {
+      if (event === 'open') {
+        const parent = stack[stack.length - 1];
+        const isVersionConfigs =
+          stack.length === 1 &&
+          parent.childCount % 2 === 1 &&
+          parent.currentKey === 'version_configs';
+        stack.push({ childCount: 0, isVersionConfigs });
+        return;
+      }
+
+      stack.pop();
+      const parent = stack[stack.length - 1];
+
+      if (state.result instanceof Date) {
+        hasUnquotedDate = true;
+      }
+
+      if (
+        parent?.isVersionConfigs &&
+        parent.childCount % 2 === 0 &&
+        typeof state.result === 'number'
+      ) {
+        hasNumericVersionName = true;
+      }
+
+      if (
+        stack.length === 1 &&
+        parent.childCount % 2 === 1 &&
+        parent.currentKey === 'default_version' &&
+        typeof state.result === 'number'
+      ) {
+        hasNumericVersionName = true;
+      }
+
+      if (parent) {
+        if (parent.childCount % 2 === 0) {
+          parent.currentKey = state.result;
+        }
+        parent.childCount += 1;
+      }
+    }
+  });
+
+  if (hasUnquotedDate) {
+    throw new YamlParseError(
+      'unquotedDate',
+      messages.unquotedDate ?? DEFAULT_UNQUOTED_DATE_MESSAGE
+    );
+  }
+
+  if (hasNumericVersionName) {
+    throw new YamlParseError(
+      'numericVersionName',
+      messages.numericVersionName ?? DEFAULT_NUMERIC_VERSION_NAME_MESSAGE
+    );
+  }
+
+  return parsed;
+};
+
+const matchTopLevelKey = (
+  line: string,
+  baseIndent: number
+): string | undefined => {
+  const indentMatch = line.match(/^ */);
+  const indent = indentMatch ? indentMatch[0].length : 0;
+  if (indent !== baseIndent) return undefined;
+
+  const rest = line.slice(baseIndent);
+  if (!rest || rest.startsWith('#') || rest === '---' || rest === '...') {
+    return undefined;
+  }
+
+  const keyMatch = rest.match(
+    /^(?:'([^']*)'|"([^"]*)"|([^:#\s][^:]*?))\s*:(?:\s|$)/
+  );
+  if (!keyMatch) return undefined;
+  return (keyMatch[1] ?? keyMatch[2] ?? keyMatch[3])?.trim();
+};
+
+const stripTopLevelBlockKeys = (
+  lines: string[],
+  baseIndent: number,
+  keysToStrip: Set<string>
+): string[] => {
+  const result: string[] = [];
+  let skipping = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const indentMatch = line.match(/^ */);
+    const indent = indentMatch ? indentMatch[0].length : 0;
+
+    if (skipping) {
+      if (!trimmed) {
+        continue;
+      }
+      if (indent > baseIndent) {
+        continue;
+      }
+      const rest = line.slice(baseIndent);
+      if (indent === baseIndent && /^-(?:\s|$)/.test(rest)) {
+        continue;
+      }
+      skipping = false;
+    }
+
+    const key = matchTopLevelKey(line, baseIndent);
+    if (key !== undefined && keysToStrip.has(key)) {
+      skipping = true;
+      continue;
+    }
+
+    result.push(line);
+  }
+
+  return result;
+};
+
+/**
+ * Inject server-required immutable fields (`backend_name`,
+ * `built_in_version_configs`, and `default_version` for built-in backends)
+ * into edited YAML text without parsing and re-serializing the user's fields.
+ *
+ * Keeping the user's edited text verbatim ensures the server validates the
+ * exact values entered (for example, rejecting unquoted invalid dates or
+ * numeric version names instead of silently converting them in the browser).
+ */
+export const buildBackendUpdateYamlContent = (
+  content: string,
+  currentData?: ListItem
+): string => {
+  const isBuiltIn = currentData?.backend_source === 'built_in';
+  const injectedFields: Record<string, any> = {};
+
+  if (currentData?.backend_name !== undefined) {
+    injectedFields.backend_name = currentData.backend_name;
+  }
+  if (isBuiltIn && currentData?.default_version !== undefined) {
+    injectedFields.default_version = currentData.default_version;
+  }
+  if (currentData?.built_in_version_configs !== undefined) {
+    injectedFields.built_in_version_configs =
+      currentData.built_in_version_configs;
+  }
+
+  if (Object.keys(injectedFields).length === 0) {
+    return content;
+  }
+
+  const normalized = content.replace(/\r\n/g, '\n');
+  const lines = normalized.split('\n');
+
+  // Preserve any trailing YAML document-end marker (`...`) and comments after it
+  // so injected fields stay inside the same YAML document.
+  let docEndIndex = lines.length;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const trimmed = lines[i].trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
+    if (/^\.\.\.(?:\s+#.*)?$/.test(trimmed)) {
+      docEndIndex = i;
+    }
+    break;
+  }
+
+  const bodyLines = lines.slice(0, docEndIndex);
+  const trailerLines = lines.slice(docEndIndex);
+
+  // Locate the first content line (after blank lines, comments, directives, `---`)
+  let firstContentIdx = -1;
+  for (let i = 0; i < bodyLines.length; i++) {
+    const trimmed = bodyLines[i].trim();
+    if (
+      !trimmed ||
+      trimmed.startsWith('#') ||
+      trimmed.startsWith('%') ||
+      /^---(?:\s+#.*)?$/.test(trimmed)
+    ) {
+      continue;
+    }
+    firstContentIdx = i;
+    break;
+  }
+
+  // Handle top-level flow mapping (`{ ... }`)
+  if (
+    firstContentIdx >= 0 &&
+    bodyLines[firstContentIdx].trimStart().startsWith('{')
+  ) {
+    const bodyText = bodyLines.join('\n');
+    const closeBraceIdx = bodyText.lastIndexOf('}');
+    if (closeBraceIdx >= 0) {
+      const flowEntries = JSON.stringify(injectedFields).slice(1, -1);
+      const beforeBrace = bodyText.slice(0, closeBraceIdx);
+      const trimmedBefore = beforeBrace.trimEnd();
+      const separator =
+        trimmedBefore.endsWith('{') || trimmedBefore.endsWith(',') ? '' : ', ';
+      const updatedBody = `${beforeBrace}${separator}${flowEntries}${bodyText.slice(closeBraceIdx)}`;
+      return trailerLines.length
+        ? `${updatedBody}\n${trailerLines.join('\n')}`
+        : updatedBody;
+    }
+  }
+
+  const baseIndent =
+    firstContentIdx >= 0
+      ? (bodyLines[firstContentIdx].match(/^ */)?.[0].length ?? 0)
+      : 0;
+  const indentPrefix = ' '.repeat(baseIndent);
+
+  const cleanedBodyLines = stripTopLevelBlockKeys(
+    bodyLines,
+    baseIndent,
+    new Set(Object.keys(injectedFields))
+  );
+
+  // Trim trailing empty lines before appending injected fields cleanly
+  while (
+    cleanedBodyLines.length > 0 &&
+    cleanedBodyLines[cleanedBodyLines.length - 1].trim() === ''
+  ) {
+    cleanedBodyLines.pop();
+  }
+
+  const dumpedInjected = (
+    jsYaml.dump(JSON.parse(JSON.stringify(injectedFields))) as string
+  )
+    .trimEnd()
+    .split('\n')
+    .map((line: string) => (line ? `${indentPrefix}${line}` : line));
+
+  const combined = [...cleanedBodyLines, ...dumpedInjected, ...trailerLines];
+  return `${combined.join('\n')}\n`;
 };
 
 export const buildBackendExportData = (item: ListItem) => {

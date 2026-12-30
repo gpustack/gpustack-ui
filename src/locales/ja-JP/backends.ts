@@ -76,5 +76,9 @@ export default {
     '独自の URL を指定すると公式のルーターバージョンカタログが完全に置き換わります。プライベートレジストリミラーから取得するだけの場合は、レジストリまたは名前空間の上書きを使用してください。',
   'backend.source.router.siblingHint':
     '内蔵バックエンドでカスタムの runner.py.json URL が設定されています。同じディレクトリのルーターカタログ URL を入力できます: {url}',
-  'backend.source.router.siblingHint.fill': '入力'
+  'backend.source.router.siblingHint.fill': '入力',
+  'backend.yaml.error.unquotedDate':
+    '引用符で囲まれていない日付の値はフォームモードに変換できません。テキストとして扱う場合は引用符で囲んでください。',
+  'backend.yaml.error.numericVersionName':
+    '数値のバージョン名は引用符で囲む必要があります（例: "24.10"）。'
 };

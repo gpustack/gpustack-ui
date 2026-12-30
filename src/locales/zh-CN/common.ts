@@ -350,5 +350,9 @@ export default {
     '请先保存——保存会写入新 URL 并拉取它。立即更新只会重新拉取已保存的 URL。',
   'common.source.load.failed':
     '无法读取已保存的配置，因此这里没有可保存的内容。请关闭后重新打开重试。',
-  'common.menu.search.placeholder': '搜索菜单'
+  'common.menu.search.placeholder': '搜索菜单',
+  'common.yaml.error.invalidSyntax': 'YAML 格式错误：{reason}',
+  'common.yaml.error.notMapping':
+    'YAML 内容必须是键值对映射，不能是单个值或列表。',
+  'common.yaml.error.empty': 'YAML 内容不能为空。'
 };

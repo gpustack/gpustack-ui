@@ -74,5 +74,9 @@ export default {
     'Your own URL replaces the official router version catalog entirely. To pull images from a private registry mirror only, use registry or namespace overrides instead.',
   'backend.source.router.siblingHint':
     'Built-in Backend uses a custom runner.py.json URL. Fill the sibling router catalog URL from the same directory: {url}',
-  'backend.source.router.siblingHint.fill': 'Fill'
+  'backend.source.router.siblingHint.fill': 'Fill',
+  'backend.yaml.error.unquotedDate':
+    'Unquoted date values cannot be converted to Form mode. Put dates in quotes if they are meant to be text.',
+  'backend.yaml.error.numericVersionName':
+    'Numeric version names must be enclosed in quotes (for example, "24.10").'
 };

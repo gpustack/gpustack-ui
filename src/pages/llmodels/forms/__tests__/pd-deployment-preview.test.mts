@@ -28,7 +28,9 @@ let recipeItems:
     }[]
   | undefined;
 mock.module('antd-style', {
-  namedExports: { createStyles: () => () => ({ styles: {} }) }
+  namedExports: {
+    createStyles: () => () => ({ styles: { errorDot: 'test-role-error' } })
+  }
 });
 const pending: {
   signal: AbortSignal;
@@ -162,6 +164,8 @@ mock.module('../roles/kv-conductor-form.tsx', {
     )
 });
 const { default: Roles } = await import('../roles/index.tsx');
+const { GPUStackPluginManager } =
+  await import('../../../../plugins/manager.ts');
 const { rolesFormToPayload } = await import('../roles/transform.ts');
 
 const { schedulerValidationAtom } = await import('../../../../atoms/system.ts');
@@ -2563,6 +2567,62 @@ test('KV event switch stays visible for custom Router images when available_feat
     await unmount();
     recipeItems = undefined;
     pending.length = 0;
+  }
+});
+
+test('role tabs scan field errors once and track errors from core and plugin fields', async (t) => {
+  const root = createRoot(container);
+  const coreField = ['roles', 1, 'zone'];
+  const pluginField = ['plugin_policy', 'prefill', 'limit'];
+  let form!: ReturnType<typeof Form.useForm>[0];
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: { form: { fields: ['plugin_policy'] } }
+  } as any);
+  function RoleFields() {
+    [form] = Form.useForm();
+    return createElement(
+      Form,
+      {
+        form,
+        initialValues: {
+          roles: [{ name: 'prefill' }, { name: 'decode' }, { name: 'router' }]
+        }
+      },
+      createElement(Form.Item, { name: coreField }, createElement('input')),
+      createElement(Form.Item, { name: pluginField }, createElement('input')),
+      createElement(Form.Item, { name: 'unrelated' }, createElement('input')),
+      createElement(Roles, { enabled: true })
+    );
+  }
+
+  const markedTabs = () =>
+    [...container.querySelectorAll('.test-role-error')].map(
+      (marker) => marker.closest('.ant-segmented-item-label')?.textContent
+    );
+
+  try {
+    await act(async () => root.render(createElement(RoleFields)));
+    const scans = t.mock.method(form, 'getFieldsError');
+    await act(async () => form.setFieldValue('unrelated', 'changed'));
+    assert.equal(scans.mock.callCount(), 1);
+    assert.deepEqual(markedTabs(), []);
+
+    await act(async () =>
+      form.setFields([
+        { name: coreField, errors: ['Invalid zone'] },
+        { name: pluginField, errors: ['Invalid limit'] }
+      ])
+    );
+    assert.match(markedTabs()[0] ?? '', /models\.form\.roles\.prefill/);
+    assert.match(markedTabs()[1] ?? '', /models\.form\.roles\.decode/);
+    assert.equal(markedTabs().length, 2);
+
+    await act(async () => form.setFields([{ name: pluginField, errors: [] }]));
+    assert.match(markedTabs()[0] ?? '', /models\.form\.roles\.decode/);
+    assert.equal(markedTabs().length, 1);
+  } finally {
+    await act(async () => root.unmount());
+    GPUStackPluginManager.getAll().delete('enterprise');
   }
 });
 

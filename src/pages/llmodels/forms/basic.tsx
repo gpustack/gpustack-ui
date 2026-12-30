@@ -254,49 +254,33 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
     );
   };
 
-  const replicaField = (
-    <>
-      {/* Gone entirely under PD, not restated as a read-only summary: the
-          counts are per role now, and they are *edited* one section down. An
-          echo here answered the same question twice in two places, only one
-          of which responds to a click. */}
-      {!props.pdActive && (
-        <Form.Item<FormData>
-          name="replicas"
-          preserve
-          rules={[
-            {
-              required: true,
-              message: getRuleMessage('input', 'models.form.replicas')
-            }
-          ]}
-        >
-          <CInput.Number
-            style={{ width: '100%' }}
-            // The Replicas field keeps its label/description unchanged even
-            // when scheduled scaling is on. While scheduling is on this value
-            // doubles as the baseline (idle) replica count — that's explained
-            // by a note in the Scheduled Scaling section rather than by
-            // relabeling this field.
-            label={intl.formatMessage({ id: 'models.form.replicas' })}
-            required
-            description={intl.formatMessage(
-              { id: 'models.form.replicas.tips' },
-              { api: `${window.location.origin}/${OPENAI_COMPATIBLE}` }
-            )}
-            min={0}
-          ></CInput.Number>
-        </Form.Item>
-      )}
-      {/* Still registered while PD is on, so the payload carries the 0/1
-          switch the backend expects. Hidden rather than absent: the effects
-          pin it to 1 and nothing on screen should invite editing it. */}
-      {props.pdActive && (
-        <Form.Item<FormData> name="replicas" hidden noStyle preserve>
-          <input />
-        </Form.Item>
-      )}
-    </>
+  const replicaField = !props.pdActive && (
+    <Form.Item<FormData>
+      name="replicas"
+      preserve
+      rules={[
+        {
+          required: true,
+          message: getRuleMessage('input', 'models.form.replicas')
+        }
+      ]}
+    >
+      <CInput.Number
+        style={{ width: '100%' }}
+        // The Replicas field keeps its label/description unchanged even
+        // when scheduled scaling is on. While scheduling is on this value
+        // doubles as the baseline (idle) replica count — that's explained
+        // by a note in the Scheduled Scaling section rather than by
+        // relabeling this field.
+        label={intl.formatMessage({ id: 'models.form.replicas' })}
+        required
+        description={intl.formatMessage(
+          { id: 'models.form.replicas.tips' },
+          { api: `${window.location.origin}/${OPENAI_COMPATIBLE}` }
+        )}
+        min={0}
+      ></CInput.Number>
+    </Form.Item>
   );
 
   const descriptionField = (
@@ -417,6 +401,13 @@ const BasicForm: React.FC<BasicFormProps> = (props) => {
           splitting them put the control in one section and its entire
           consequence in another. */}
       {descriptionFirst && descriptionField}
+      {/* PD still submits the deployment's 0/1 replica count even when a
+          plugin owns the replica section and skips the ordinary field. */}
+      {props.pdActive && (
+        <Form.Item<FormData> name="replicas" hidden noStyle preserve>
+          <input />
+        </Form.Item>
+      )}
       <PluginExtraFields
         name="DeploymentReplicaSection"
         context={{

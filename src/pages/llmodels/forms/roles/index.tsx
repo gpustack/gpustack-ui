@@ -159,53 +159,70 @@ const Roles = React.forwardRef<RolesHandle, RolesProps>(
     const cacheDisabledReason = isCustom
       ? intl.formatMessage({ id: 'models.form.roles.cache.custom.conflict' })
       : undefined;
-    // Which roles have a validation error, so the user can see it without
-    // switching tabs. `getFieldsError` on the role subtree rather than a watch:
-    // the errors are not form values and do not move on every keystroke.
-    const hasError = (name: string) =>
-      form
-        .getFieldsError()
-        .some((item) => item.errors.length && roleOfField(item.name) === name);
-
-    const options = roleNames.map((name) => {
-      const role = roles.find((item) => item.name === name);
-      const label = intl.formatMessage({ id: RoleLabelMap[name] });
-      return {
-        value: name,
-        // The count rides the tab as a «×N» tag rather than a bare number:
-        // "which role is how big" is the first thing a reader of a PD form
-        // wants and it should not need a click, but «Prefill 1» read as an
-        // index — «Prefill ×1» reads as a quantity.
-        /* 🔴 The error marker is a dot we draw, not `Badge dot`.
-         Badge positions its dot against its child's box, and the child stopped
-         being a plain string when the count became a tag — so the dot landed
-         above the tab's centre, floating between the label and the count with
-         nothing under it. An inline dot after the count sits where the eye
-         already is. */
-        label: (
-          <Flex align="center" justify="center" gap="2px 6px" wrap>
-            <span>{label}</span>
-            <PluginExtraFields
-              name="PDRoleReplicaCount"
-              context={{ role: name, className: styles.count }}
-              fallback={
-                <span
-                  className={styles.count}
-                >{`×${role?.replicas ?? 1}`}</span>
-              }
-            />
-            {/* A correction in a field of a plugin does not change `roles`, so
-              the mark follows every change of the form. */}
-            <Form.Item noStyle shouldUpdate>
-              {() =>
-                hasError(name) ? <span className={styles.errorDot} /> : null
-              }
-            </Form.Item>
-          </Flex>
-        )
-      };
-    });
     const activeRole = roleNames.includes(active) ? active : firstRole;
+    const renderRolePicker = () => {
+      // Errors can change without a change in values, including plugin fields.
+      // Subscribe once so all tabs share the same form-wide scan.
+      const rolesWithErrors = new Set(
+        form
+          .getFieldsError()
+          .filter(({ errors }) => errors.length)
+          .map(({ name }) => roleOfField(name))
+      );
+      const options = roleNames.map((name) => {
+        const role = roles.find((item) => item.name === name);
+        const label = intl.formatMessage({ id: RoleLabelMap[name] });
+        return {
+          value: name,
+          // The count rides the tab as a «×N» tag rather than a bare number:
+          // "which role is how big" is the first thing a reader of a PD form
+          // wants and it should not need a click, but «Prefill 1» read as an
+          // index — «Prefill ×1» reads as a quantity.
+          /* 🔴 The error marker is a dot we draw, not `Badge dot`.
+           Badge positions its dot against its child's box, and the child stopped
+           being a plain string when the count became a tag — so the dot landed
+           above the tab's centre, floating between the label and the count with
+           nothing under it. An inline dot after the count sits where the eye
+           already is. */
+          label: (
+            <Flex align="center" justify="center" gap="2px 6px" wrap>
+              <span>{label}</span>
+              <PluginExtraFields
+                name="PDRoleReplicaCount"
+                context={{ role: name, className: styles.count }}
+                fallback={
+                  <span
+                    className={styles.count}
+                  >{`×${role?.replicas ?? 1}`}</span>
+                }
+              />
+              {rolesWithErrors.has(name) && (
+                <span className={styles.errorDot} />
+              )}
+            </Flex>
+          )
+        };
+      });
+      return (
+        <Segmented
+          block
+          value={activeRole}
+          onChange={setActive}
+          options={options}
+          styles={{
+            label: {
+              alignContent: 'center',
+              height: '100%',
+              lineHeight: 'var(--ant-line-height)',
+              padding: 'var(--ant-padding-xxs)',
+              whiteSpace: 'normal',
+              overflowWrap: 'anywhere'
+            }
+          }}
+          style={{ marginBottom: 12 }}
+        />
+      );
+    };
 
     return (
       <>
@@ -243,23 +260,9 @@ const Roles = React.forwardRef<RolesHandle, RolesProps>(
           name="PDGroupScalingSection"
           context={{ action, realAction, Section: RoleSection }}
         />
-        <Segmented
-          block
-          value={activeRole}
-          onChange={setActive}
-          options={options}
-          styles={{
-            label: {
-              alignContent: 'center',
-              height: '100%',
-              lineHeight: 'var(--ant-line-height)',
-              padding: 'var(--ant-padding-xxs)',
-              whiteSpace: 'normal',
-              overflowWrap: 'anywhere'
-            }
-          }}
-          style={{ marginBottom: 12 }}
-        />
+        <Form.Item noStyle shouldUpdate>
+          {renderRolePicker}
+        </Form.Item>
         {/* Every role is rendered; the inactive ones are hidden rather than
           unmounted. The form is `preserve={false}`, so unmounting a role's
           fields deletes their values — switching tabs would quietly discard

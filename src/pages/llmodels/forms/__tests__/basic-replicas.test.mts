@@ -60,11 +60,6 @@ mock.module(
   new URL('../../style/cluster-option.module.less', import.meta.url).href,
   { defaultExport: {} }
 );
-mock.module(
-  new URL('../../../../components/plugin-extra-fields.tsx', import.meta.url)
-    .href,
-  { defaultExport: ({ fallback }: any) => fallback ?? null }
-);
 for (const file of [
   'backend',
   'custom-backend',
@@ -110,6 +105,8 @@ after(() => dom.window.close());
 const { Form } = await import('antd');
 const { FormContext } = await import('../../config/form-context.ts');
 const { default: BasicForm } = await import('../basic.tsx');
+const { GPUStackPluginManager } =
+  await import('../../../../plugins/manager.ts');
 
 for (const ordinaryReplicas of [9, 0]) {
   test(`the real BasicForm preserves replicas ${ordinaryReplicas} across its PD field swap`, async () => {
@@ -225,5 +222,39 @@ test('cluster_id is disabled only when editing a running PD deployment', async (
     await check('create', true, 1, false);
   } finally {
     await act(async () => root.unmount());
+  }
+});
+
+test('PD keeps replicas registered when the plugin replaces the replica field', async () => {
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  let form!: FormInstance;
+  GPUStackPluginManager.register('enterprise', {
+    components: { DeploymentReplicaSection: empty }
+  } as any);
+  const Harness = () => {
+    [form] = Form.useForm();
+    return createElement(
+      Form,
+      { form, preserve: false, initialValues: { replicas: 1 } },
+      createElement(
+        FormContext.Provider,
+        { value: { action: 'edit', formKey: 'catalog' } as any },
+        createElement(BasicForm, {
+          pdActive: true,
+          clusterList: [],
+          handleClusterChange: empty,
+          onClusterSeed: empty
+        })
+      )
+    );
+  };
+  try {
+    await act(async () => root.render(createElement(Harness)));
+    assert.equal(form.getFieldsValue().replicas, 1);
+    await act(async () => form.setFieldValue('replicas', 0));
+    assert.equal(form.getFieldsValue().replicas, 0);
+  } finally {
+    await act(async () => root.unmount());
+    GPUStackPluginManager.getAll().delete('enterprise');
   }
 });

@@ -66,8 +66,16 @@ mock.module('@/pages/cluster-management/config', {
     ProviderValueMap: { Docker: 'Docker' }
   }
 });
+let unmountedSchedule:
+  | { setEnabled: (enabled: boolean) => boolean }
+  | undefined;
 mock.module('@/components/plugin-extra-fields', {
-  defaultExport: empty
+  defaultExport: ({ name, context }: any) => {
+    if (name === 'DeploymentReplicaSection') {
+      unmountedSchedule = context.schedule;
+    }
+    return null;
+  }
 });
 
 const mockRel = (path: string, exportsObj: object) =>
@@ -145,6 +153,10 @@ dom.window.matchMedia = (media) => ({
   addEventListener() {},
   removeEventListener() {},
   dispatchEvent: () => false
+});
+Object.defineProperty(globalThis, 'matchMedia', {
+  configurable: true,
+  value: dom.window.matchMedia
 });
 after(() => dom.window.close());
 
@@ -243,6 +255,38 @@ test('does not trigger evaluation on cluster seed when no model is selected yet'
       );
     });
     assert.equal(onValuesChange.mock.callCount(), 0);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('the unmounted schedule setter reports the actual form state', async () => {
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    for (const enabled of [false, true]) {
+      unmountedSchedule = undefined;
+      await act(async () => {
+        root.render(
+          h(DataForm, {
+            key: String(enabled),
+            open: true,
+            action: 'edit',
+            isGGUF: false,
+            formKey: 'deployment',
+            source: 'local_path',
+            initialValues: {
+              source: 'local_path',
+              scaling_schedule: { enabled, baseline_replicas: 1, rules: [] }
+            } as any,
+            clusterList: clusterOptions,
+            onValuesChange: empty,
+            onOk: empty
+          })
+        );
+      });
+      assert.ok(unmountedSchedule);
+      assert.equal(unmountedSchedule.setEnabled(!enabled), enabled);
+    }
   } finally {
     await act(async () => root.unmount());
   }

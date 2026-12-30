@@ -1822,7 +1822,8 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                   <ScheduledScalingForm ref={scheduleRef} embedded {...props} />
                 ),
                 setEnabled: (enabled) =>
-                  scheduleRef.current?.setEnabled(enabled) ?? enabled
+                  scheduleRef.current?.setEnabled(enabled) ??
+                  !!form.getFieldValue(['scaling_schedule', 'enabled'])
               },
               pd: {
                 enabled: pdEffects.enabled,

@@ -224,13 +224,18 @@ test('CAS can only derive a blank callback from the configured external URL', ()
 
 test('a new credential is bound to its target even before saving', () => {
   const draft = initialDraft(auth, fields);
-  for (const name of ['oidc_client_id', 'oidc_issuer']) {
+  for (const [name, value] of [
+    ['oidc_client_id', 'console/'],
+    ['oidc_issuer', 'https://new.example'],
+    ['oidc_issuer', 'https://issuer.example/tenant'],
+    ['oidc_issuer', 'https://issuer.example//']
+  ]) {
     const changed = editDraft(
       auth,
       fields,
       { ...draft, oidc_client_secret: 'previous' },
       name,
-      'https://new.example',
+      value,
       origin
     );
     assert.equal(changed.oidc_client_secret, '');

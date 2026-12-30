@@ -1020,6 +1020,27 @@ test('the callback field and copy action agree behind a proxy and on an SSH tunn
   assert.equal(field('saml_sp_acs_url').value, manual);
 });
 
+test('editing the OIDC issuer trailing slash keeps stored and draft credentials', async (t) => {
+  const close = await mount('authentication');
+  t.after(close);
+  const issuer = field('oidc_issuer').value;
+  await typeField('oidc_issuer', issuer + '/');
+  await click('settings.authentication.test');
+  assert.equal(calls.at(-1)?.method, 'POST');
+  assert.deepEqual(calls.at(-1)?.data?.changes, { oidc_issuer: issuer + '/' });
+  assert.equal(field('oidc_client_secret'), null);
+
+  await click('settings.replace');
+  await typeField('oidc_client_secret', 'replacement');
+  await typeField('oidc_issuer', issuer);
+  assert.equal(field('oidc_client_secret').value, 'replacement');
+  await click('common.button.save');
+  assert.equal(calls.at(-1)?.method, 'PATCH');
+  assert.deepEqual(calls.at(-1)?.data?.changes, {
+    oidc_client_secret: 'replacement'
+  });
+});
+
 test('switching protocols protects secrets and mappings, preserves common edits and ignores untouched defaults', async (t) => {
   const close = await mount('authentication');
   t.after(close);

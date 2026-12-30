@@ -82,6 +82,11 @@ const Clusters: React.FC = () => {
     },
     watch: true,
     API: CLUSTERS_API,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
+    updateManually: true,
+    // Watch events never carry the load summary.
+    mergeWatchItem: (next, previous) =>
+      next.load == null ? { ...next, load: previous.load } : next,
     contentForDelete: 'menu.resources.clusters',
     defaultQueryParams: {
       // Management view: drop cross-Org cluster_access grants. Org

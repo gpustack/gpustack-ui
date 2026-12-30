@@ -147,9 +147,17 @@ function deferred<T>() {
 
 async function mount(
   t: TestContext,
-  options: { manual?: boolean; drawer?: boolean; seed?: number[] } = {}
+  options: {
+    manual?: boolean;
+    drawer?: boolean;
+    polling?: boolean;
+    seed?: number[];
+  } = {}
 ) {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  t.mock.timers.enable({
+    apis: ['setTimeout', 'setInterval', 'Date'],
+    now: Date.now()
+  });
   subscriptions.length = 0;
   visibility.length = 0;
   seedWorkers = (options.seed || []).map(worker);
@@ -171,10 +179,13 @@ async function mount(
     table = useTableFetch<Worker>({
       key: 'Workers',
       API: '/workers',
-      watch: true,
+      ...(options.polling
+        ? { polling: true as const, watch: false as const }
+        : { watch: true as const }),
       events: ['CREATE', 'UPDATE', 'DELETE'],
       updateManually: options.manual !== false,
       fetchAPI: fetchPage,
+      deleteAPI: async () => ({}),
       defaultQueryParams: { cluster_id: 1 }
     });
     return options.drawer ? createElement(Drawer) : null;
@@ -764,4 +775,158 @@ test('a canceled REST request cannot discard the current request watch buffer', 
     await currentRequest;
   });
   assert.equal(h.table.dataSource.dataList[1].state, 'ready');
+});
+
+const confirmDelete = async (h: Awaited<ReturnType<typeof mount>>) => {
+  let onOk!: () => Promise<void>;
+  h.table.modalRef.current = {
+    show: (options: any) => {
+      onOk = options.onOk;
+    }
+  };
+  h.table.handleDelete(worker(197));
+  await act(async () => onOk());
+};
+
+test('deleting a row refetches the page without a DELETE event', async (t) => {
+  const h = await mount(t);
+  h.respond(() => response([200, 198, 196], 199));
+  await confirmDelete(h);
+  assert.equal(h.fetchPage.mock.callCount(), 1);
+  await h.advance(1000);
+  assert.equal(h.fetchPage.mock.callCount(), 2);
+  assert.deepEqual(h.ids, [200, 198, 196]);
+  assert.equal(h.table.dataSource.total, 199);
+});
+
+test('a DELETE event inside the debounce window shares the refetch of the deletion', async (t) => {
+  const h = await mount(t);
+  h.respond(() => response([200, 198, 196], 199));
+  await confirmDelete(h);
+  await h.advance(500);
+  await h.emit(subscriptions[0], [event(EventType.DELETE, worker(197))]);
+  assert.deepEqual(h.ids, [200, 198]);
+  await h.advance(5000);
+  assert.equal(h.fetchPage.mock.callCount(), 2);
+  assert.deepEqual(h.ids, [200, 198, 196]);
+});
+
+test('lists without manual updates still refetch immediately after a deletion', async (t) => {
+  const h = await mount(t, { manual: false });
+  await confirmDelete(h);
+  assert.equal(h.fetchPage.mock.callCount(), 2);
+  await h.advance(5000);
+  assert.equal(h.fetchPage.mock.callCount(), 2);
+});
+
+const failWith = (status?: number) => () => {
+  throw Object.assign(new Error('request failed'), {
+    response: status ? { status } : undefined
+  });
+};
+
+for (const status of [undefined, 500]) {
+  test(`a failed background refresh keeps rows, total and cache (${status ?? 'network error'})`, async (t) => {
+    const h = await mount(t);
+    h.respond(failWith(status));
+    await h.emit(subscriptions[0], [event(EventType.CREATE, worker(201))]);
+    await h.advance(1000);
+    assert.equal(h.fetchPage.mock.callCount(), 2);
+    assert.deepEqual(h.ids, [200, 197, 198]);
+    assert.equal(h.table.dataSource.total, 200);
+    assert.equal(h.table.dataSource.loading, false);
+    // The kept cache still accepts updates and deletions.
+    await h.emit(subscriptions[0], [
+      event(EventType.UPDATE, { ...worker(198), state: 'ready' }),
+      event(EventType.DELETE, worker(197))
+    ]);
+    assert.deepEqual(h.ids, [200, 198]);
+    assert.equal(h.table.dataSource.dataList[1].state, 'ready');
+  });
+}
+
+test('a deletion during a failing background refresh is not resurrected', async (t) => {
+  const h = await mount(t);
+  let fail!: () => void;
+  h.respond(
+    () =>
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('Network Error'));
+      })
+  );
+  await h.emit(subscriptions[0], [event(EventType.CREATE, worker(201))]);
+  await h.advance(1000);
+  await h.emit(subscriptions[0], [event(EventType.DELETE, worker(197))]);
+  await act(async () => fail());
+  await h.emit(subscriptions[0], [
+    event(EventType.UPDATE, { ...worker(198), state: 'ready' })
+  ]);
+  assert.deepEqual(h.ids, [200, 198]);
+});
+
+test('a forbidden background refresh and a failed user request clear the rows', async (t) => {
+  const h = await mount(t);
+  h.respond(failWith(403));
+  await h.emit(subscriptions[0], [event(EventType.CREATE, worker(201))]);
+  await h.advance(1000);
+  assert.deepEqual(h.ids, []);
+  assert.equal(h.table.dataSource.loading, false);
+
+  h.respond(() => response([200, 197, 198]));
+  await act(async () => h.table.handleSearch());
+  assert.deepEqual(h.ids, [200, 197, 198]);
+  h.respond(failWith(500));
+  await act(async () => h.table.handleSearch());
+  assert.deepEqual(h.ids, []);
+  assert.equal(h.table.dataSource.total, 200);
+  assert.equal(h.table.dataSource.loading, false);
+});
+
+test('a failed background refresh does not keep rows of the page the user left', async (t) => {
+  const h = await mount(t);
+  h.respond(() => new Promise(() => {}));
+  await act(async () => {
+    void h.table.handlePageChange(2, 3);
+  });
+  await h.emit(subscriptions[0], [event(EventType.CREATE, worker(201))]);
+  h.respond(failWith(500));
+  await h.advance(1000);
+  assert.equal(h.table.queryParams.page, 2);
+  assert.deepEqual(h.ids, []);
+  assert.equal(h.table.dataSource.loading, false);
+});
+
+test('a failed resume keeps the rows, restarts the watch and drops rows deleted while hidden', async (t) => {
+  const h = await mount(t);
+  await act(async () => visibility[0].current.onHidden());
+  h.respond(failWith());
+  await act(async () => visibility[0].current.onVisible());
+  assert.deepEqual(h.ids, [200, 197, 198]);
+  assert.equal(subscriptions.length, 2);
+
+  h.respond(() => response([200, 198], 2));
+  await h.emit(subscriptions[1], [
+    event(EventType.CREATE, { ...worker(198), state: 'ready' })
+  ]);
+  assert.equal(h.table.dataSource.dataList[2].state, 'ready');
+  await h.advance(1000);
+  assert.deepEqual(h.ids, [200, 198]);
+  assert.equal(h.table.dataSource.total, 2);
+  await h.emit(subscriptions[1], [event(EventType.UPDATE, worker(200))]);
+  assert.deepEqual(h.ids, [200, 198]);
+});
+
+test('a polled list keeps its rows through a failed cycle and a failed resume', async (t) => {
+  const h = await mount(t, { polling: true });
+  h.respond(failWith(500));
+  await h.advance(5000);
+  assert.equal(h.fetchPage.mock.callCount(), 2);
+  assert.deepEqual(h.ids, [200, 197, 198]);
+
+  await act(async () => visibility[0].current.onHidden());
+  await act(async () => visibility[0].current.onVisible());
+  assert.deepEqual(h.ids, [200, 197, 198]);
+  h.respond(() => response([200, 198], 2));
+  await h.advance(5000);
+  assert.deepEqual(h.ids, [200, 198]);
 });

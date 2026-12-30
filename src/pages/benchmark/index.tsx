@@ -64,6 +64,8 @@ const Benchmark: React.FC = () => {
     deleteAPI: deleteBenchmark,
     API: BENCHMARKS_API,
     watch: true,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
+    updateManually: true,
     contentForDelete: 'menu.models.benchmark'
   });
   const intl = useIntl();

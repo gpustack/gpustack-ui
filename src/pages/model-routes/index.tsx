@@ -96,6 +96,8 @@ const ModelRoutes: React.FC = () => {
     deleteAPI: deleteModelRoute,
     watch: true,
     API: MODEL_ROUTES,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
+    updateManually: true,
     contentForDelete: 'menu.models.routes'
   });
   const { watchDataList, setWatchDataList, deleteItemFromCache } =

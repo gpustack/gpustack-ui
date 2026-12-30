@@ -5,6 +5,7 @@ import {
   createPaginatedWatchStream,
   reconcileWatchPage,
   recordWatchChanges,
+  type MergeWatchItem,
   type WatchChanges
 } from '@/utils/paginated-watch';
 import {
@@ -55,6 +56,7 @@ type WatchConfig =
  * @param API use to create chunked request url when watch is true
  * @param watch whether to watch for chunked updates
  * @param polling whether to enable polling for data fetching
+ * @param mergeWatchItem with updateManually, combines a watch row with the row it replaces, to keep fields only the list response carries
  * @returns
  */
 export default function useTableFetch<T>(
@@ -69,6 +71,7 @@ export default function useTableFetch<T>(
     defaultQueryParams?: Record<string, any>;
     isInfiniteScroll?: boolean;
     updateManually?: boolean;
+    mergeWatchItem?: MergeWatchItem<T>;
     // set false when the caller already routes pause/resume by its own in-app
     // tab state, otherwise the listener here would revive an inactive tab
     pauseOnHidden?: boolean;
@@ -87,6 +90,7 @@ export default function useTableFetch<T>(
     defaultQueryParams = {},
     isInfiniteScroll = false,
     updateManually,
+    mergeWatchItem,
     pauseOnHidden = true
   } = options;
   const pollingRef = useRef<any>(null);
@@ -99,6 +103,8 @@ export default function useTableFetch<T>(
   const hasInitRef = useRef(false);
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
+  const userRequestPendingRef = useRef(false);
+  const keptStaleRowsRef = useRef(false);
   const pendingWatchChangesRef = useRef<WatchChanges<T> | null>(null);
   const watchGenerationRef = useRef(0);
   const { pagination, setPagination } = usePaginationStatus(options.key || '');
@@ -147,11 +153,13 @@ export default function useTableFetch<T>(
       polling = false
     ) => {
       const requestId = ++requestIdRef.current;
+      keptStaleRowsRef.current = false;
       const watchChanges: WatchChanges<T> = new Map();
       pendingWatchChangesRef.current = updateManually ? watchChanges : null;
       const isCurrentRequest = () =>
         mountedRef.current && requestId === requestIdRef.current;
       if (!polling) {
+        userRequestPendingRef.current = true;
         setDataSource((pre) => {
           pre.loading = true;
           return { ...pre };
@@ -194,8 +202,10 @@ export default function useTableFetch<T>(
             loadmore
               ? [...cacheDataListRef.current, ...(newRes.items || [])]
               : newRes.items || [],
-            watchChanges
+            watchChanges,
+            mergeWatchItem
           );
+          userRequestPendingRef.current = false;
           cacheDataListRef.current = dataList;
           setDataSource({
             dataList,
@@ -214,8 +224,10 @@ export default function useTableFetch<T>(
           loadmore
             ? [...cacheDataListRef.current, ...(res.items || [])]
             : res.items || [],
-          watchChanges
+          watchChanges,
+          mergeWatchItem
         );
+        userRequestPendingRef.current = false;
         cacheDataListRef.current = dataList;
         setDataSource({
           dataList,
@@ -231,6 +243,23 @@ export default function useTableFetch<T>(
         return true;
       } catch (error: any) {
         if (isCurrentRequest() && error.message !== 'CANCEL_PREVIOUS_REQUEST') {
+          // A failed background refresh says nothing about the rows on screen,
+          // unless access was revoked. If it replaced an unfinished user
+          // request, those rows belong to the previous query: clear them.
+          if (
+            polling &&
+            !userRequestPendingRef.current &&
+            error.response?.status !== 403
+          ) {
+            keptStaleRowsRef.current = true;
+            setDataSource((previous) => ({
+              ...previous,
+              loading: false,
+              loadend: true
+            }));
+            return false;
+          }
+          userRequestPendingRef.current = false;
           cacheDataListRef.current = [];
           setDataSource({
             dataList: [],
@@ -295,7 +324,11 @@ export default function useTableFetch<T>(
     const { dataList, needsRefresh, deletedIds } = reconcileWatchPage(
       cacheDataListRef.current,
       list,
-      { events, sortBy: queryParamsRef.current.sort_by }
+      {
+        events,
+        sortBy: queryParamsRef.current.sort_by,
+        mergeItem: mergeWatchItem
+      }
     );
     if (dataList !== cacheDataListRef.current) {
       cacheDataListRef.current = dataList;
@@ -351,12 +384,9 @@ export default function useTableFetch<T>(
     requestIdRef.current += 1;
     pendingWatchChangesRef.current = null;
     axiosTokenRef.current?.cancel?.();
-    if (watch) {
-      cancelChunkRequest();
-      // DELETE events fired while we were not watching are never re-sent, so a
-      // kept cache would resurrect deleted rows on the next watch event
-      cacheDataListRef.current = [];
-    }
+    // The cache keeps matching the rows on screen; the watch only restarts once
+    // the resume request has settled and refreshed or confirmed both.
+    if (watch) cancelChunkRequest();
     if (pollingRef.current) {
       clearInterval(pollingRef.current);
       pollingRef.current = null;
@@ -369,9 +399,12 @@ export default function useTableFetch<T>(
       { query: { ...queryParamsRef.current } },
       true
     );
-    if (!loaded) return;
+    if (!loaded && !keptStaleRowsRef.current) return;
     if (watch) {
       createTableListChunkRequest(queryParamsRef.current);
+      // DELETE events missed while hidden are never re-sent, so rows kept by a
+      // failed refresh need one more list request to drop deleted ones.
+      if (!loaded) debounceFetchData();
     } else {
       fetchAPIWithPolling(queryParamsRef.current);
     }
@@ -479,8 +512,11 @@ export default function useTableFetch<T>(
         // remove the deleted id from selected ids in row selection
         rowSelection.removeSelectedKeys([row.id]);
         afterDelete?.(row.id);
-        // ======== to avoid fetch data twice, because of debounceFetchData has been run =======
-        if (!updateManually) {
+        // Do not rely on a DELETE event, the watch may be down. The debounce
+        // coalesces this refetch with the one such an event schedules.
+        if (updateManually) {
+          debounceFetchData();
+        } else {
           fetchData();
         }
       }

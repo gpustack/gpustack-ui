@@ -3,6 +3,9 @@ import _ from 'lodash';
 
 type Events = readonly string[];
 export type WatchChanges<T> = Map<number, T | null>;
+// Watch rows can lack fields that only the REST list computes. Combines a watch
+// row with the row it replaces.
+export type MergeWatchItem<T> = (next: T, previous: T) => T;
 
 const eventItems = (event: any) =>
   (event.collection || []).filter((item: any) => item?.id != null);
@@ -27,10 +30,15 @@ export function recordWatchChanges<T>(
 
 // Preserve REST membership/order, but never resurrect a deletion or replace a
 // watch update received while the request was pending with its older snapshot.
-export function applyWatchChanges<T>(items: T[], changes: WatchChanges<T>) {
+export function applyWatchChanges<T>(
+  items: T[],
+  changes: WatchChanges<T>,
+  mergeItem: MergeWatchItem<T> = (next) => next
+) {
   return items.flatMap((item: any) => {
-    const updated = changes.has(item.id) ? changes.get(item.id) : item;
-    return updated == null ? [] : [updated];
+    if (!changes.has(item.id)) return [item];
+    const updated = changes.get(item.id);
+    return updated == null ? [] : [mergeItem(updated, item)];
   }) as T[];
 }
 
@@ -53,7 +61,7 @@ const changedSortField = (changes: Record<string, any>, field: string) => {
 export function reconcileWatchPage<T>(
   dataList: T[],
   list: any[],
-  options: { events: Events; sortBy: string }
+  options: { events: Events; sortBy: string; mergeItem?: MergeWatchItem<T> }
 ) {
   let needsRefresh = false;
   const deletedIds: number[] = [];
@@ -78,8 +86,14 @@ export function reconcileWatchPage<T>(
     ) {
       const current = new Map(dataList.map((item: any) => [item.id, item]));
       const items = new Map<any, any>();
-      for (const item of eventItems(event)) {
-        const previous = current.get(item.id);
+      for (const eventItem of eventItems(event)) {
+        const previous = current.get(eventItem.id);
+        // Merge before comparing: a sort field missing from the event is not a
+        // change, and treating it as one would refetch on every event.
+        const item =
+          previous && options.mergeItem
+            ? (options.mergeItem(eventItem, previous) as any)
+            : eventItem;
         items.set(item.id, item);
         if (previous) {
           needsRefresh ||= sortFields.some(

@@ -85,6 +85,8 @@ const GPUService: React.FC = () => {
     deleteAPI: deleteGPUServiceInstance,
     watch: true,
     API: GPU_SERVICE_INSTANCES_API,
+    events: ['UPDATE', 'DELETE', 'CREATE'],
+    updateManually: true,
     contentForDelete: 'gpuservice.instance',
     // Batch delete runs its requests through handleBatchRequest, which always
     // settles — so this is the reliable "the bulk delete is over" signal, on

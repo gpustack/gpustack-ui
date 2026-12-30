@@ -20,7 +20,11 @@ export default {
   'apikeys.models.noModelsFound': 'Модели не найдены',
   'apikeys.accessScope.all': 'Все',
   'apikeys.accessScope.management': 'Управление платформой',
+  'apikeys.accessScope.management.short': 'Управление',
   'apikeys.accessScope.inference': 'API инференса',
+  'apikeys.accessScope.mcp': 'MCP-серверы',
+  'apikeys.accessScope.mcp.tips':
+    'Даёт доступ к MCP API; доступные серверы и инструменты по-прежнему определяются их политиками доступа',
   'apikeys.access.permissions': 'Права доступа',
   'apikeys.type.auto': 'Создан автоматически',
   'apikeys.type.custom': 'Пользовательский',

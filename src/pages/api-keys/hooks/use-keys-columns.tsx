@@ -200,12 +200,27 @@ const useModelsColumns = ({
         key: 'allowed_model_names',
         minWidth: 160,
         render: (text: string[], record: ListItem) => (
-          <div className="flex-column gap-4" style={{ maxWidth: '100%' }}>
+          // Every granted scope reads as one compact tag on a wrapping row;
+          // the abbreviations carry their full name in a tooltip.
+          <div
+            className="flex-center gap-4"
+            style={{ maxWidth: '100%', flexWrap: 'wrap' }}
+          >
             {(record.scope?.includes('management') ||
               record.scope?.includes('*')) && (
-              <AutoTooltip ghost>
-                {intl.formatMessage({ id: 'apikeys.accessScope.management' })}
-              </AutoTooltip>
+              <Tooltip
+                title={intl.formatMessage({
+                  id: 'apikeys.accessScope.management'
+                })}
+              >
+                {/* A short localized label: the tooltip carries the full
+                    name, so the tag itself stays a compact word. */}
+                <ThemeTag>
+                  {intl.formatMessage({
+                    id: 'apikeys.accessScope.management.short'
+                  })}
+                </ThemeTag>
+              </Tooltip>
             )}
             {(record.scope?.includes('inference') ||
               record.scope?.includes('*')) && (
@@ -216,6 +231,13 @@ const useModelsColumns = ({
                     : intl.formatMessage({ id: 'apikeys.models.all' })}
                 </AutoTooltip>
               </ThemeTag>
+            )}
+            {(record.scope?.includes('mcp') || record.scope?.includes('*')) && (
+              <Tooltip
+                title={intl.formatMessage({ id: 'apikeys.accessScope.mcp' })}
+              >
+                <ThemeTag>MCP</ThemeTag>
+              </Tooltip>
             )}
           </div>
         )

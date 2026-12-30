@@ -4,6 +4,8 @@ export default {
   'menu.models.deploymentDetail': 'モデル詳細',
   'menu.dashboard': 'ダッシュボード',
   'menu.playground': 'プレイグラウンド',
+  'menu.playground.mcp': 'MCP',
+  'menu.playground.mcpDetail': 'MCP 詳細',
   'menu.playground.rerank': 'リランク',
   'menu.playground.embedding': '埋め込み',
   'menu.playground.chat': 'チャット',
@@ -46,6 +48,7 @@ export default {
   'menu.resources.clusters': 'クラスター',
   'menu.resources.credentials': 'クラウド認証情報',
   'menu.models.userModels': 'モデル',
+  'menu.models.userMcpServerDetail': 'MCP サーバーの詳細',
   'menu.resources.clusterDetail': 'クラスターの詳細',
   'menu.resources.clusterCreate': 'クラスターを作成',
   'menu.models.backendsList': 'バックエンド',
@@ -62,7 +65,8 @@ export default {
   'menu.gateway.routes': 'ルート',
   'menu.gateway.providers': 'プロバイダー',
   'menu.gateway.audit': '監査',
-  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcp': 'MCP サーバー',
+  'menu.gateway.mcpDetail': 'MCP サーバー詳細',
   'menu.gateway.plugins': 'プラグイン',
   'menu.settings.priorityClasses': '優先度クラス'
 };

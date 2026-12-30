@@ -22,6 +22,7 @@ import {
   Empty,
   Flex,
   Form,
+  Modal,
   Tooltip
 } from 'antd';
 import {
@@ -45,6 +46,9 @@ type TransferKey = string | number | bigint;
 // it so legacy routes still select the "specific users" radio (they
 // converge to ALLOWED_PRINCIPALS on save).
 export const ALLOWED_PRINCIPALS_POLICY = 'allowed_principals';
+// Sentinel for "no override, follow the parent's policy" (MCP tools). The
+// form never submits it verbatim; the host maps it to a null access_policy.
+export const INHERIT_POLICY = 'inherit';
 const normalizeAccessPolicy = (p?: string) =>
   p === 'allowed_users' ? ALLOWED_PRINCIPALS_POLICY : p;
 
@@ -94,6 +98,27 @@ interface AccessControlFormProps {
   currentData?: RouteItem | null;
   onFinish: (values: AccessControlFormData) => void;
   onValuesChange?: (changedValues: any, allValues: any) => void;
+  // Read the current policy + grants. Defaults to the model-route endpoint;
+  // another resource family (MCP servers) passes its own so the same
+  // principal picker serves both.
+  queryAccess?: (id: number) => Promise<{
+    access_policy?: string;
+    principals?: any[];
+    items?: any[];
+  }>;
+  // Ask before selecting `public`, and revert when the operator declines.
+  // The route's own dialog is the only thing standing between a click and an
+  // anonymous endpoint. An object supplies the copy for a subject other than
+  // the model the default text names (an MCP tool, for instance).
+  confirmPublic?:
+    | boolean
+    | {
+        title: React.ReactNode;
+        content: React.ReactNode;
+      };
+  // Offer a "follow the parent's policy" (inherit / null override) entry.
+  // Only resources with an inheritable parent policy (MCP tools) enable it.
+  allowInherit?: boolean;
 }
 
 // Extension seam: an enterprise plugin can substitute the legacy
@@ -137,7 +162,15 @@ type PrependedPolicy = {
 };
 
 const AccessControlForm = forwardRef((props: AccessControlFormProps, ref) => {
-  const { action, currentData, onFinish, onValuesChange } = props;
+  const {
+    action,
+    currentData,
+    onFinish,
+    onValuesChange,
+    queryAccess,
+    confirmPublic,
+    allowInherit
+  } = props;
   const intl = useIntl();
   const [form] = Form.useForm();
   const accessPolicy = Form.useWatch('access_policy', form);
@@ -248,6 +281,48 @@ const AccessControlForm = forwardRef((props: AccessControlFormProps, ref) => {
   };
 
   const handleOnPolicyChange = async (policy: string) => {
+    if (confirmPublic && policy === 'public') {
+      // The form store already holds `public` by the time this onChange
+      // runs, so the previous policy is the watched value from the last
+      // render, not a fresh read of the field.
+      const previous = accessPolicy;
+      const confirmed = await new Promise<boolean>((resolve) => {
+        Modal.confirm({
+          title:
+            typeof confirmPublic === 'object'
+              ? confirmPublic.title
+              : intl.formatMessage({ id: 'mcp.access.public.confirm.title' }),
+          content:
+            typeof confirmPublic === 'object'
+              ? confirmPublic.content
+              : intl.formatMessage({
+                  id: 'mcp.access.public.confirm.content'
+                }),
+          okText: intl.formatMessage({ id: 'common.button.confirm' }),
+          cancelText: intl.formatMessage({ id: 'common.button.cancel' }),
+          okButtonProps: { danger: true },
+          onOk: () => resolve(true),
+          onCancel: () => resolve(false)
+        });
+      });
+      if (!confirmed) {
+        // `previous` is the watched value from the last render; it can be
+        // undefined before the seed flushes, and an MCP tool row's own policy
+        // can be undefined or null (inherit). Fall back to a value a radio
+        // actually owns and that is never public: inherit where offered,
+        // else the authenticated policy.
+        const restored =
+          previous ??
+          normalizeAccessPolicy(currentData?.access_policy) ??
+          (allowInherit ? INHERIT_POLICY : 'authed');
+        form.setFieldsValue({ access_policy: restored });
+        // setFieldsValue does not fire antd's onValuesChange, so re-run the
+        // dirty comparison here: after a decline the form is back to its
+        // initial state and the footer must not keep showing as changed.
+        onValuesChange?.({ access_policy: restored }, form.getFieldsValue());
+        return;
+      }
+    }
     if (policy === ALLOWED_PRINCIPALS_POLICY) {
       form.setFieldsValue({ users: formDataCacheRef.current?.users || [] });
     } else {
@@ -290,53 +365,62 @@ const AccessControlForm = forwardRef((props: AccessControlFormProps, ref) => {
         form.setFieldsValue({
           access_policy: normalizeAccessPolicy(currentData?.access_policy)
         });
-        queryModelAccessUserList(currentData.id).then((res) => {
-          // Fall back to the legacy `items` (USER-only) field when an
-          // older backend doesn't return `principals` yet.
-          const principals =
-            res.principals ??
-            res.items?.map((item) => ({
-              principal_type: 'user',
-              principal_id: item.id
-            })) ??
-            [];
-          // Derive the user picker's selection from the unified
-          // `principals` set (USER-kind subset), not the deprecated
-          // `items` field. `principals` is also kept whole so a save can
-          // preserve any non-user grants it doesn't manage.
-          const userKeys = principals
-            .filter((p) => p.principal_type === 'user')
-            .map((p) => p.principal_id);
-          setTargetKeys(userKeys);
+        const accessQuery = queryAccess
+          ? queryAccess(currentData.id)
+          : queryModelAccessUserList(currentData.id);
+        accessQuery
+          .then((res) => {
+            // Fall back to the legacy `items` (USER-only) field when an
+            // older backend doesn't return `principals` yet.
+            const principals =
+              res.principals ??
+              res.items?.map((item) => ({
+                principal_type: 'user',
+                principal_id: item.id
+              })) ??
+              [];
+            // Derive the user picker's selection from the unified
+            // `principals` set (USER-kind subset), not the deprecated
+            // `items` field. `principals` is also kept whole so a save can
+            // preserve any non-user grants it doesn't manage.
+            const userKeys = principals
+              .filter((p) => p.principal_type === 'user')
+              .map((p) => p.principal_id);
+            setTargetKeys(userKeys);
 
-          let hasAdmin = false;
-          let hasInactive = false;
+            let hasAdmin = false;
+            let hasInactive = false;
 
-          for (const key of userKeys) {
-            const user = userMap.get(key);
-            if (!user) continue;
-            if (user.is_admin) hasAdmin = true;
-            if (!user.is_active) hasInactive = true;
-            if (hasAdmin && hasInactive) break;
-          }
+            for (const key of userKeys) {
+              const user = userMap.get(key);
+              if (!user) continue;
+              if (user.is_admin) hasAdmin = true;
+              if (!user.is_active) hasInactive = true;
+              if (hasAdmin && hasInactive) break;
+            }
 
-          const filterSet = new Set<string>();
-          if (hasAdmin) filterSet.add('admin');
-          if (hasInactive) filterSet.add('inactive');
+            const filterSet = new Set<string>();
+            if (hasAdmin) filterSet.add('admin');
+            if (hasInactive) filterSet.add('inactive');
 
-          setFilterInUsers(filterSet);
+            setFilterInUsers(filterSet);
 
-          form.setFieldsValue({
-            access_policy: normalizeAccessPolicy(
-              res.access_policy ?? currentData.access_policy
-            ),
-            users: userKeys.map((id) => ({ id })),
-            // Keep the full grant set: read by the principal-based
-            // override Field, and used on save to preserve non-user
-            // grants when the user picker submits `principals`.
-            principals
+            form.setFieldsValue({
+              access_policy: normalizeAccessPolicy(
+                res.access_policy ?? currentData.access_policy
+              ),
+              users: userKeys.map((id) => ({ id })),
+              // Keep the full grant set: read by the principal-based
+              // override Field, and used on save to preserve non-user
+              // grants when the user picker submits `principals`.
+              principals
+            });
+          })
+          .catch(() => {
+            // The request layer already toasted. `principals` stays unset, so
+            // the save guard in the modal bails out instead of overwriting the
+            // existing grants with an empty set read from a failed load.
           });
-        });
       } else {
         setTargetKeys([]);
         form.setFieldsValue({ users: [] });
@@ -425,6 +509,19 @@ const AccessControlForm = forwardRef((props: AccessControlFormProps, ref) => {
           ghost
           onChange={handleOnPolicyChange}
           options={[
+            ...(allowInherit
+              ? [
+                  {
+                    label: intl.formatMessage({
+                      id: 'mcp.tools.policy.follow'
+                    }),
+                    description: intl.formatMessage({
+                      id: 'mcp.tools.policy.follow.tips'
+                    }),
+                    value: INHERIT_POLICY
+                  }
+                ]
+              : []),
             ...prependedPolicies.map((p) => ({
               label: intl.formatMessage({ id: p.labelId }),
               description: intl.formatMessage({ id: p.tipsId ?? p.labelId }),

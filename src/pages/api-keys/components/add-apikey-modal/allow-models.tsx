@@ -80,6 +80,16 @@ const AllowModelsForm: React.FC<{
           onChange={handleOnScopeChange}
         ></Checkbox.Group>
       </Form.Item>
+      {scope?.includes('mcp') && (
+        // Body-description text, not an auxiliary glyph: the secondary text
+        // token keeps AA contrast where the tertiary one does not.
+        <div
+          className="text-secondary"
+          style={{ fontSize: 12, marginBottom: 8, marginLeft: 4 }}
+        >
+          {intl.formatMessage({ id: 'apikeys.accessScope.mcp.tips' })}
+        </div>
+      )}
       {scope?.includes('inference') && (
         <div
           style={{

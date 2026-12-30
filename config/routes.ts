@@ -69,6 +69,16 @@ const baseRoutes = [
         component: './playground/decision/index'
       },
       {
+        name: 'mcp',
+        title: 'MCP',
+        path: '/playground/mcp',
+        key: 'mcp',
+        icon: 'icon-connection',
+        selectedIcon: 'icon-connection',
+        defaultIcon: 'icon-connection',
+        component: './playground/mcp'
+      },
+      {
         name: 'text2images',
         title: 'Text2Images',
         path: keepAliveRoutes.text2images,
@@ -167,6 +177,14 @@ const baseRoutes = [
         component: './gateway/mcp'
       },
       {
+        name: 'mcpDetail',
+        path: '/gateway/mcp/detail',
+        key: 'gatewayMcpDetail',
+        access: 'canSeeOrgAdmin',
+        hideInMenu: true,
+        component: './gateway/mcp/detail'
+      },
+      {
         name: 'plugins',
         path: '/gateway/plugins',
         key: 'gatewayPlugins',
@@ -233,6 +251,9 @@ const baseRoutes = [
         redirect: '/gateway/routes'
       },
       {
+        // The page moved to the Gateway group; the old URL stays reachable.
+        // No `name` here on purpose: a named route renders a menu item, which
+        // would duplicate the Providers entry under Gateway.
         path: '/models/providers',
         redirect: '/gateway/providers'
       },

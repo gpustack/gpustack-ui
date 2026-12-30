@@ -1,0 +1,169 @@
+// MCP playground: same frame as the other playgrounds (ground-llm.less gives
+// the column widths and the viewport-filling height); only the center/foot
+// rules are local, mirroring rerank.less.
+
+// A thin, theme-aware scrollbar for the scrollable regions (the same
+// treatment message-input.less gives its textarea): the gutter stays
+// transparent until the region is hovered, so dark mode shows no bright
+// native track.
+.mcp-thin-scrollbar() {
+  &::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+  }
+
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 6px;
+  }
+
+  &:hover {
+    &::-webkit-scrollbar-thumb {
+      background-color: var(--color-scrollbar-thumb);
+      border-radius: 6px;
+    }
+  }
+}
+
+// Text roles shared by the brief, the result header and the provider option
+// (the option renders in the select's portal, so these live at the top level
+// rather than under the playground wrapper).
+.mcp-tool-name {
+  font-family: var(--ant-font-family-code);
+  font-weight: var(--font-weight-medium);
+  font-size: 14px;
+}
+
+.mcp-tool-desc {
+  margin-top: 6px;
+  color: var(--ant-color-text-secondary);
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow: auto;
+  .mcp-thin-scrollbar();
+}
+
+// Resting explanatory text (counts, durations): the secondary token keeps
+// AA contrast; the tertiary one is for glyphs and placeholders.
+.mcp-sub-text {
+  color: var(--ant-color-text-secondary);
+}
+
+.mcp-code-sub {
+  font-family: var(--ant-font-family-code);
+  font-size: 12px;
+}
+
+.mcp-provider-path {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--ant-font-family-code);
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcp-state-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ground-left-wrapper.mcp {
+  // Split frame like the decision playground: the brief on top, the
+  // result region below, with a draggable divider between them.
+  .mcp-splitter-wrap {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .mcp-splitter > .ant-splitter-bar {
+    height: 2px;
+    background-color: var(--ant-color-border-secondary);
+
+    .ant-splitter-bar-dragger::before,
+    .ant-splitter-bar-dragger:hover::before,
+    .ant-splitter-bar-dragger-active::before {
+      height: 2px;
+      background-color: transparent;
+    }
+  }
+
+  .center {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px var(--layout-content-inlinepadding);
+    .mcp-thin-scrollbar();
+  }
+
+  .mcp-result-region {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .mcp-result-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: var(--ant-margin-xs);
+    flex: none;
+    height: 40px;
+    padding-inline: var(--layout-content-inlinepadding);
+    border-bottom: 1px solid var(--ant-color-border-secondary);
+    background-color: var(--ant-color-fill-quaternary);
+
+    > h3 {
+      justify-self: start;
+    }
+
+    > .ant-btn {
+      justify-self: end;
+    }
+  }
+
+  .mcp-result-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    .mcp-thin-scrollbar();
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .mcp-result-empty {
+    padding: 16px;
+    color: var(--ant-color-text-secondary);
+  }
+
+  // The selected tool's brief sits at the top of the center area like a
+  // system message, above the call result.
+  .mcp-tool-brief {
+    padding: 12px 16px;
+    border-radius: var(--ant-border-radius-lg);
+    background: var(--ant-color-fill-quaternary);
+  }
+
+  .ground-left-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px var(--layout-content-inlinepadding);
+    border-top: 1px solid var(--ant-color-border-secondary);
+
+    // The inner Flex must span the bar or its flex-end alignment has no
+    // room to push the run button to the right edge.
+    > .ant-flex {
+      flex: 1;
+    }
+  }
+}

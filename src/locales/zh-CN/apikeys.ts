@@ -19,7 +19,11 @@ export default {
   'apikeys.models.noModelsFound': '未找到模型',
   'apikeys.accessScope.all': '全部',
   'apikeys.accessScope.management': '平台管理',
+  'apikeys.accessScope.management.short': '管理',
   'apikeys.accessScope.inference': '推理接口',
+  'apikeys.accessScope.mcp': 'MCP 服务',
+  'apikeys.accessScope.mcp.tips':
+    '授予 MCP 接口访问；具体可调用的服务与工具仍由各自的访问策略决定',
   'apikeys.access.permissions': '访问权限',
   'apikeys.type.auto': '自动生成',
   'apikeys.type.custom': '自定义',

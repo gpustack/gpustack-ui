@@ -4,6 +4,8 @@ export default {
   'menu.models.deploymentDetail': 'Model detail',
   'menu.dashboard': 'Dashboard',
   'menu.playground': 'Playground',
+  'menu.playground.mcp': 'MCP',
+  'menu.playground.mcpDetail': 'MCP Details',
   'menu.playground.rerank': 'Rerank',
   'menu.playground.embedding': 'Embedding',
   'menu.playground.chat': 'Chat',
@@ -18,6 +20,7 @@ export default {
   'menu.models.catalog': 'Model Catalog',
   'menu.models.deployment': 'Deployments',
   'menu.models.userModels': 'Models',
+  'menu.models.userMcpServerDetail': 'MCP Server Details',
   'menu.models.benchmark': 'Benchmarks',
   'menu.models.benchmarkDetail': 'Benchmark Details',
   'menu.models.providers': 'Providers',
@@ -62,7 +65,8 @@ export default {
   'menu.gateway.routes': 'Routes',
   'menu.gateway.providers': 'Providers',
   'menu.gateway.audit': 'Audit',
-  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcp': 'MCP Servers',
+  'menu.gateway.mcpDetail': 'MCP Server Details',
   'menu.gateway.plugins': 'Plugins',
   'menu.settings.priorityClasses': 'Priority Classes'
 };

@@ -18,7 +18,9 @@ import {
   EntityText,
   formatMs,
   InfoTitle,
+  isMcpToolRow,
   SECONDARY_COLOR,
+  splitMcpToolName,
   Text,
   TokenCell
 } from '@/pages/gateway/audit/hooks/use-columns';
@@ -338,9 +340,32 @@ const RequestsTab: React.FC = () => {
         dataIndex: 'model',
         key: 'model',
         minWidth: 140,
-        render: (_: unknown, record: UsageRequestItem) => (
-          <Text value={record.model} maxWidth={220} />
-        )
+        render: (_: unknown, record: UsageRequestItem) => {
+          // An MCP row names the tool function, with the server it belongs to
+          // beneath — the model name alone would only say which server
+          // answered. A row recorded before the tool name was captured has
+          // no function to name: show the server once, not twice stacked.
+          if (isMcpToolRow(record)) {
+            const { server, tool } = splitMcpToolName(
+              record.tool_name,
+              record.model
+            );
+            if (!tool) {
+              return <Text value={record.model} maxWidth={220} />;
+            }
+            return (
+              <Cell
+                primary={<Text value={tool} maxWidth={220} />}
+                secondary={
+                  server ? (
+                    <Text value={server} maxWidth={220} secondary />
+                  ) : undefined
+                }
+              />
+            );
+          }
+          return <Text value={record.model} maxWidth={220} />;
+        }
       },
       {
         title: intl.formatMessage({ id: 'gateway.audit.col.uri' }),

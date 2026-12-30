@@ -20,7 +20,11 @@ export default {
   'apikeys.models.noModelsFound': 'No models found',
   'apikeys.accessScope.all': 'All',
   'apikeys.accessScope.management': 'Platform Management',
+  'apikeys.accessScope.management.short': 'MGMT',
   'apikeys.accessScope.inference': 'Inference APIs',
+  'apikeys.accessScope.mcp': 'MCP servers',
+  'apikeys.accessScope.mcp.tips':
+    'Grants MCP API access; which servers and tools are callable is still governed by their access policies',
   'apikeys.access.permissions': 'Access Permissions',
   'apikeys.type.auto': 'Auto-generated',
   'apikeys.type.custom': 'Custom',

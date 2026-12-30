@@ -4,6 +4,8 @@ export default {
   'menu.models.deploymentDetail': 'Model ayrıntıları',
   'menu.dashboard': 'Gösterge Paneli',
   'menu.playground': 'Deneme Alanı',
+  'menu.playground.mcp': 'MCP',
+  'menu.playground.mcpDetail': 'MCP Ayrıntıları',
   'menu.playground.rerank': 'Yeniden Sıralama',
   'menu.playground.embedding': 'Gömme',
   'menu.playground.chat': 'Sohbet',
@@ -18,6 +20,7 @@ export default {
   'menu.models.catalog': 'Model Kataloğu',
   'menu.models.deployment': 'Dağıtımlar',
   'menu.models.userModels': 'Modeller',
+  'menu.models.userMcpServerDetail': 'MCP Sunucusu Ayrıntıları',
   'menu.models.benchmark': 'Kıyaslamalar',
   'menu.models.benchmarkDetail': 'Kıyaslama Detayları',
   'menu.models.providers': 'Sağlayıcılar',
@@ -62,7 +65,8 @@ export default {
   'menu.gateway.routes': 'Yollar',
   'menu.gateway.providers': 'Sağlayıcılar',
   'menu.gateway.audit': 'Denetim',
-  'menu.gateway.mcp': 'MCP',
+  'menu.gateway.mcp': 'MCP Sunucuları',
+  'menu.gateway.mcpDetail': 'MCP Sunucu Ayrıntıları',
   'menu.gateway.plugins': 'Eklentiler',
   'menu.settings.priorityClasses': 'Öncelik Sınıfları'
 };

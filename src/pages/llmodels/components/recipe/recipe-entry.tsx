@@ -154,14 +154,12 @@ const RecipeEntry: React.FC<{
   const ownsPD = recipePD ?? localRecipePD;
   const fromCatalog = formKey === DeployFormKeyMap.CATALOG;
 
-  const modelKey =
-    source === modelSourceMap.huggingface_value
-      ? `${source}:${huggingfaceRepoId || ''}`
-      : source === modelSourceMap.modelscope_value
-        ? `${source}:${modelScopeModelId || ''}`
-        : source === modelSourceMap.local_path_value
-          ? `${source}:${localPath?.trim() || ''}`
-          : `${source || ''}`;
+  const modelIdBySource: Record<string, string | undefined> = {
+    [modelSourceMap.huggingface_value]: huggingfaceRepoId,
+    [modelSourceMap.modelscope_value]: modelScopeModelId,
+    [modelSourceMap.local_path_value]: localPath?.trim()
+  };
+  const modelKey = `${source || ''}:${modelIdBySource[source] || ''}`;
 
   // A default belongs to the selected model, including an exact local
   // path in a custom recipe. Changing only the cluster keeps the guard.
@@ -174,88 +172,101 @@ const RecipeEntry: React.FC<{
     nextSource: string | undefined,
     isCurrent: () => boolean
   ) => {
-    const snapshot = appliedSnapshot.current;
-    const leavingPD = ownsPD.current && !recipeEdited?.current;
-    if (!snapshot && !leavingPD) {
-      return;
-    }
-    appliedSnapshot.current = null;
-    appliedFields.current = [];
+    try {
+      const snapshot = appliedSnapshot.current;
+      const leavingPD = ownsPD.current && !recipeEdited?.current;
+      if (!snapshot && !leavingPD) {
+        return;
+      }
+      appliedSnapshot.current = null;
+      appliedFields.current = [];
 
-    const isOnlineNext =
-      nextSource === modelSourceMap.huggingface_value ||
-      nextSource === modelSourceMap.modelscope_value;
+      const isOnlineNext =
+        nextSource === modelSourceMap.huggingface_value ||
+        nextSource === modelSourceMap.modelscope_value;
 
-    // On online sources, deploy-modal has already seeded the next repository's
-    // fields before this effect runs. Leaving the previous recipe's PD group
-    // restores DataForm's pre-PD stash (which holds the previous recipe's
-    // model-level fields), so preserve the new repository's seeded values
-    // across the PD exit.
-    const preserveAcrossPDLeave =
-      leavingPD && isOnlineNext
-        ? Object.fromEntries(
-            PD_STASHED_FIELDS.map((key) => [
-              key,
-              _.cloneDeep(form.getFieldValue(key))
-            ])
-          )
-        : null;
+      // On online sources, deploy-modal has already seeded the next
+      // repository's fields before this effect runs. Leaving the previous
+      // recipe's PD group restores DataForm's pre-PD stash (which holds the
+      // previous recipe's model-level fields), so preserve the new repository's
+      // seeded values across the PD exit.
+      const preserveAcrossPDLeave =
+        leavingPD && isOnlineNext
+          ? Object.fromEntries(
+              PD_STASHED_FIELDS.map((key) => [
+                key,
+                _.cloneDeep(form.getFieldValue(key))
+              ])
+            )
+          : null;
 
-    if (leavingPD) {
-      // Yield out of the useEffect commit before setPDEnabled calls flushSync.
-      await Promise.resolve();
-      if (!isCurrent()) return;
-      const group = {
-        getFieldValue: form.getFieldValue,
-        setFieldValue: form.setFieldValue,
-        setPDEnabled
-      };
-      await leaveRecipeGroup(group, isCurrent);
-      if (!isCurrent()) return;
-      ownsPD.current = false;
-      if (preserveAcrossPDLeave) {
-        for (const [key, value] of Object.entries(preserveAcrossPDLeave)) {
-          if (value === undefined) {
-            form.resetFields([key]);
-          } else {
-            form.setFieldValue(key, value);
+      if (leavingPD) {
+        // Yield out of the useEffect commit before setPDEnabled calls flushSync.
+        await Promise.resolve();
+        if (!isCurrent()) return;
+        const group = {
+          getFieldValue: form.getFieldValue,
+          setFieldValue: form.setFieldValue,
+          setPDEnabled
+        };
+        try {
+          await leaveRecipeGroup(group, isCurrent);
+        } catch {
+          if (isCurrent()) {
+            form.setFieldValue('roles', null);
+            form.setFieldValue('disaggregation', null);
+          }
+        }
+        if (!isCurrent()) return;
+        ownsPD.current = false;
+        if (preserveAcrossPDLeave) {
+          for (const [key, value] of Object.entries(preserveAcrossPDLeave)) {
+            if (value === undefined) {
+              form.resetFields([key]);
+            } else {
+              form.setFieldValue(key, value);
+            }
           }
         }
       }
-    }
 
-    if (snapshot) {
-      const resetKeys: string[] = [];
-      for (const [key, appliedValue] of Object.entries(snapshot.written)) {
-        if (isOnlineNext && ONLINE_SEEDED_FIELDS.has(key)) {
-          continue;
+      if (snapshot) {
+        const resetKeys: string[] = [];
+        for (const [key, appliedValue] of Object.entries(snapshot.written)) {
+          if (isOnlineNext && ONLINE_SEEDED_FIELDS.has(key)) {
+            continue;
+          }
+          const currentValue = form.getFieldValue(key);
+          const matchesWritten =
+            _.isEqual(currentValue, appliedValue) ||
+            (snapshot.pd &&
+              key === 'backend_parameters' &&
+              Array.isArray(currentValue) &&
+              currentValue.length === 0);
+          if (!matchesWritten) {
+            continue;
+          }
+          const prevValue = snapshot.previous[key];
+          if (prevValue === undefined) {
+            resetKeys.push(key);
+          } else {
+            form.setFieldValue(key, _.cloneDeep(prevValue));
+          }
         }
-        const currentValue = form.getFieldValue(key);
-        const matchesWritten =
-          _.isEqual(currentValue, appliedValue) ||
-          (snapshot.pd &&
-            key === 'backend_parameters' &&
-            Array.isArray(currentValue) &&
-            currentValue.length === 0);
-        if (!matchesWritten) {
-          continue;
+        if (resetKeys.length) {
+          form.resetFields(resetKeys);
         }
-        const prevValue = snapshot.previous[key];
-        if (prevValue === undefined) {
-          resetKeys.push(key);
-        } else {
-          form.setFieldValue(key, _.cloneDeep(prevValue));
+        if (snapshot.imageMode && !form.getFieldValue('image_name')) {
+          setImageModePicked?.(false);
         }
       }
-      if (resetKeys.length) {
-        form.resetFields(resetKeys);
-      }
-      if (snapshot.imageMode && !form.getFieldValue('image_name')) {
-        setImageModePicked?.(false);
+
+      onValuesChange?.({}, form.getFieldsValue());
+    } catch {
+      if (isCurrent()) {
+        ownsPD.current = false;
       }
     }
-
-    onValuesChange?.({}, form.getFieldsValue());
   };
 
   useEffect(() => {
@@ -268,7 +279,11 @@ const RecipeEntry: React.FC<{
     cleanupPromise.current = clearAppliedRecipe(
       source,
       () => gen === cleanupGen.current
-    );
+    ).catch(() => {
+      if (gen === cleanupGen.current) {
+        cleanupPromise.current = Promise.resolve();
+      }
+    });
   }, [modelKey]);
 
   useEffect(() => {
@@ -537,9 +552,13 @@ const RecipeEntry: React.FC<{
   }: RecipeApplied) => {
     applied.current = true;
     const applyId = ++applyRef.current;
-    await cleanupPromise.current;
-    if (applyId !== applyRef.current) return;
-    if (!(await applyRendered(rendered))) return;
+    try {
+      await cleanupPromise.current;
+      if (applyId !== applyRef.current) return;
+      if (!(await applyRendered(rendered))) return;
+    } catch {
+      return;
+    }
     setOpen(false);
     const value = optionKey(recipeId, variant.name);
     setState((current) => ({

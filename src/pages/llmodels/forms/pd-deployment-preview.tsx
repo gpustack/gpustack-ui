@@ -997,8 +997,8 @@ export default function PDDeploymentPreview({
     const targetPlan = currentProposal?.resolution.plan;
     if (!targetPlan || !proposalPlan) return undefined;
     const beforePlan = currentProposal.before;
-    const feature =
-      getPDFeatureMessageKey(currentProposal.feature) ?? 'kvEvents';
+    const feature = getPDFeatureMessageKey(currentProposal.feature);
+    if (!feature) return undefined;
     const beforeRouterName =
       beforePlan?.router || beforePlan?.roles?.router?.backend;
     const afterRouterName =

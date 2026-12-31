@@ -35,6 +35,7 @@ interface TargetFormProps {
   ref?: any;
   source: string;
   clusterList: ClusterOption[];
+  clustersReady?: boolean;
   selectedModel?: Record<string, any>;
   fileName?: string;
   onOk: (values: any) => void;
@@ -75,7 +76,14 @@ const pickDefaultClusterId = (clusters: ClusterOption[]) =>
   clusters.find((c) => c.state === ClusterStatusValueMap.Ready)?.value;
 
 const TargetForm: React.FC<TargetFormProps> = forwardRef((props, ref) => {
-  const { onOk, source, clusterList, selectedModel, fileName } = props;
+  const {
+    onOk,
+    source,
+    clusterList,
+    clustersReady = true,
+    selectedModel,
+    fileName
+  } = props;
   const { getRuleMessage } = useAppUtils();
   const intl = useIntl();
   const [form] = Form.useForm();
@@ -196,7 +204,7 @@ const TargetForm: React.FC<TargetFormProps> = forwardRef((props, ref) => {
       return;
     }
 
-    if (!clusterList?.length) {
+    if (!clustersReady || !clusterList?.length) {
       return;
     }
 
@@ -246,7 +254,7 @@ const TargetForm: React.FC<TargetFormProps> = forwardRef((props, ref) => {
     setIsExistingFile(false);
     form.setFieldsValue({ cluster_id: nextClusterId, worker_id: undefined });
     void seedFirstReadyWorker(nextClusterId);
-  }, [clusterOptions, clusterList, scopeOrgId, form]);
+  }, [clusterOptions, clusterList, clustersReady, scopeOrgId, form]);
 
   // Targeted duplicate-file check for the selected worker only (replaces
   // fleet-wide GET /model-files?page=-1).

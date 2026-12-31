@@ -1,3 +1,7 @@
+import {
+  sglangModelGatewayBackend,
+  sglRouterBackend
+} from '../../backends/config/backend-kind';
 import type { PDResolvedPlan } from '../apis/pd-deployments';
 import type { PDMode, PDTopology } from '../config/types';
 import {
@@ -30,8 +34,8 @@ const normalizeMembershipPolicy = (
     : undefined;
 
 export const SGLANG_ROUTER_ALIAS_TARGETS = [
-  'sgl-router',
-  'SGLang Model Gateway'
+  sglRouterBackend,
+  sglangModelGatewayBackend
 ] as const;
 
 const normalizeTopology = (topology?: PDTopology | null): PDTopology =>

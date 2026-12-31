@@ -1,6 +1,8 @@
 import {
   backendDisplayName,
-  mindieMotorBackend
+  mindieMotorBackend,
+  sglangModelGatewayBackend,
+  sglRouterBackend
 } from '@/pages/backends/config/backend-kind';
 import {
   Input as CoreInput,
@@ -79,7 +81,7 @@ const fallbackRouterTypes = (
       : ['vLLM Router', mindieMotorBackend];
   }
   if (currentMode === 'sglang-mooncake' || currentMode === 'sglang-nixl') {
-    return ['sgl-router', 'SGLang Model Gateway'];
+    return [sglRouterBackend, sglangModelGatewayBackend];
   }
   if (currentMode === 'vllm-nixl' || currentMode === 'vllm-mooncake') {
     return ['vLLM Router'];
@@ -235,7 +237,7 @@ const RouterForm: React.FC<RouterFormProps> = ({
     if (name === backendOptionsMap.custom) {
       return intl.formatMessage({ id: 'backend.custom' });
     }
-    if (name === 'sgl-router' || name === 'SGLang Model Gateway') {
+    if (name === sglRouterBackend || name === sglangModelGatewayBackend) {
       return name;
     }
     return backendDisplayName(name, 'router');

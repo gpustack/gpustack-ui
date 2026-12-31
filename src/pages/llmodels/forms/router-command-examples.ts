@@ -1,8 +1,11 @@
+import { sglangModelGatewayBackend } from '../../backends/config/backend-kind';
+
 /** Complete commands for the Router template field, rather than shell scripts. */
 export const routerCommandExamples = (mode?: string, router?: string) => {
   const managed = !!mode && mode !== 'custom';
   const sglang = mode?.startsWith('sglang-');
-  const nativeSglang = managed && sglang && router !== 'SGLang Model Gateway';
+  const nativeSglang =
+    managed && sglang && router !== sglangModelGatewayBackend;
   const bootstrap = (sglang && !nativeSglang) || mode === 'vllm-mooncake';
   const executable = managed
     ? sglang

@@ -1,5 +1,9 @@
 import yaml from 'js-yaml';
-import { mindieMotorBackend } from '../../backends/config/backend-kind';
+import {
+  mindieMotorBackend,
+  sglangModelGatewayBackend,
+  sglRouterBackend
+} from '../../backends/config/backend-kind';
 import type {
   PDDeploymentDraft,
   PDDeploymentResolution
@@ -13,8 +17,8 @@ import type {
 const builtInRouters = new Set([
   'vLLM Router',
   'SGLang Router',
-  'sgl-router',
-  'SGLang Model Gateway',
+  sglRouterBackend,
+  sglangModelGatewayBackend,
   mindieMotorBackend
 ]);
 

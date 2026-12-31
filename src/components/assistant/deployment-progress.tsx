@@ -159,7 +159,7 @@ export default function DeploymentProgress({
                   )}
                 </Flex>
               )}
-              {kind === 'ready' &&
+              {(kind === 'ready' || kind === 'serving') &&
                 progress.degradations?.map((reason) => (
                   <Typography.Text key={reason} type="warning">
                     {DegradationLabelMap[reason]

@@ -44,6 +44,18 @@ export default {
     'Confirming will add a KV Conductor service to track Prefill cache locations for KV Event Routing.',
   'models.form.pd.preview.kvEventsProposalRouterVersion':
     'Confirming will update the Router to a version compatible with KV Event Routing.',
+  'models.form.pd.preview.hybridFallbackHelp':
+    'When every Prefill or every Decode instance becomes unavailable, MindIE-Motor routes new requests to healthy surviving instances. They run both stages locally without restarting.',
+  'models.form.pd.preview.hybridFallbackRecipeUnavailable':
+    'The selected recipe does not support Hybrid Fallback.',
+  'models.form.pd.preview.hybridFallbackRequiresAnyReady':
+    'Hybrid Fallback is unavailable when all replicas must be ready.',
+  'models.form.pd.preview.hybridFallbackProposalRouterSwitch':
+    'Confirming will switch the Router from {fromRouter} to {toRouter} to enable Hybrid Fallback.',
+  'models.form.pd.preview.hybridFallbackProposalRouterAndConductor':
+    'Confirming will switch the Router from {fromRouter} to {toRouter} to enable Hybrid Fallback and add a KV Conductor for KV Event Routing.',
+  'models.form.pd.preview.hybridFallbackProposalRouterVersion':
+    'Confirming will update the Router to a version compatible with Hybrid Fallback.',
   'models.form.pd.bindingRequired': 'A compatible PD plan is required to save.',
   'models.form.pd.recipeDefault': 'Recipe',
   'models.form.pd.backendDefault': 'Backend default',
@@ -309,6 +321,7 @@ export default {
   'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
   'models.form.pd.preview.topology': 'Separation Roles',
   'models.form.pd.preview.kvEvents': 'KV Event Routing',
+  'models.form.pd.preview.hybridFallback': 'Hybrid Fallback',
   'models.form.pd.preview.epdUnavailable':
     'This transport has no published E/P/D recipe.',
   'models.form.pd.preview.epdImageUnsupported':
@@ -1050,6 +1063,8 @@ export default {
     'Some members are running without the shared KV cache; open an instance for the reason.',
   'models.pd.degraded.ratio':
     'Fewer members ready than requested; the deployment is serving at reduced capacity.',
+  'models.pd.degraded.hybridFallback':
+    'The deployment is serving in Hybrid Fallback mode. The surviving engine role runs both Prefill and Decode locally.',
   'models.form.roles.override.empty':
     'This group has no values, so it will be saved as inheriting the model-level configuration. Fill in at least one field to keep it custom.',
   'models.form.pd.mode.cleared':

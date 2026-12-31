@@ -300,7 +300,7 @@ test('renders vGPU allocation display name and full PD per-role overrides withou
     disaggregation: {
       mode: 'vllm-nixl',
       topology: 'pd',
-      features: ['kv_event_routing']
+      features: ['kv_event_routing', 'hybrid_fallback']
     },
     gather: { strategy: 'MustGather', layer: 'node' },
     env: { SHARED_FLAG: 'yes', API_KEY: 'hidden-secret' },
@@ -377,6 +377,8 @@ test('renders vGPU allocation display name and full PD per-role overrides withou
     // PD-specific group fields rendered; non-PD fields omitted
     assert.ok(text.includes('vllm-nixl · PD'));
     assert.ok(text.includes('models.form.pd.preview.kvEvents'));
+    assert.ok(text.includes('models.form.pd.preview.hybridFallback'));
+    assert.doesNotMatch(text, /hybrid_fallback/);
     assert.ok(text.includes('models.form.gather.target.host'));
     assert.equal(container.querySelector('[data-item="placement"]'), null);
     assert.equal(

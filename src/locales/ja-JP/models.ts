@@ -46,6 +46,18 @@ export default {
     'KV イベントルーティングを有効にすると、Prefill キャッシュの位置を記録するための KV Conductor サービスが追加されます。',
   'models.form.pd.preview.kvEventsProposalRouterVersion':
     'KV イベントルーティングを有効にすると、Router は互換性のあるバージョンに自動更新されます。',
+  'models.form.pd.preview.hybridFallbackHelp':
+    'Prefill または Decode のインスタンスがすべて利用できなくなると、MindIE-Motor は新規リクエストを正常なインスタンスに転送します。転送先のインスタンスは再起動せずに両方の処理をローカルで実行します。',
+  'models.form.pd.preview.hybridFallbackRecipeUnavailable':
+    '選択したレシピはハイブリッドフォールバックに対応していません。',
+  'models.form.pd.preview.hybridFallbackRequiresAnyReady':
+    'すべてのレプリカの準備完了を待つ設定では、ハイブリッドフォールバックを有効にできません。',
+  'models.form.pd.preview.hybridFallbackProposalRouterSwitch':
+    '確定すると、ハイブリッドフォールバックを有効にするために Router が {fromRouter} から {toRouter} に切り替わります。',
+  'models.form.pd.preview.hybridFallbackProposalRouterAndConductor':
+    '確定すると、ハイブリッドフォールバックを有効にするために Router が {fromRouter} から {toRouter} に切り替わり、KV イベントルーティング用に KV Conductor が追加されます。',
+  'models.form.pd.preview.hybridFallbackProposalRouterVersion':
+    '確定すると、Router はハイブリッドフォールバックに対応するバージョンに更新されます。',
   'models.form.pd.bindingRequired':
     '保存するには互換性のある PD プランが必要です。',
   'models.form.pd.recipeDefault': 'レシピ',
@@ -313,6 +325,7 @@ export default {
   'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
   'models.form.pd.preview.topology': '分離ロール',
   'models.form.pd.preview.kvEvents': 'KV イベントルーティング',
+  'models.form.pd.preview.hybridFallback': 'ハイブリッドフォールバック',
   'models.form.pd.preview.epdUnavailable':
     'この転送方式には公開された E/P/D レシピがありません。',
   'models.form.pd.preview.epdImageUnsupported':
@@ -1067,6 +1080,8 @@ export default {
     '一部のメンバーが共有 KV キャッシュなしで稼働しています。理由はインスタンスを開いて確認してください。',
   'models.pd.degraded.ratio':
     '準備完了のメンバー数が要求より少なく、能力を下げて稼働しています。',
+  'models.pd.degraded.hybridFallback':
+    'ハイブリッドフォールバックモードで稼働しています。稼働中のエンジンロールが Prefill と Decode の両方をローカルで実行します。',
   'models.form.roles.override.empty':
     'このグループには値が一つもないため、「モデルレベルの設定を継承」として保存されます。カスタムのままにするには、少なくとも一項目を入力してください。',
   'models.form.pd.mode.cleared':

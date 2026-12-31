@@ -60,7 +60,8 @@ const catalog: PDCatalog = [
     mode: 'vllm-ascend-mooncake',
     hardware: ['ascend'],
     router: 'MindIE-Motor',
-    default: false
+    default: false,
+    features: { kv_event_routing: {}, hybrid_fallback: {} }
   },
   {
     ...base,
@@ -71,6 +72,7 @@ const catalog: PDCatalog = [
   }
 ];
 const withRoles = async (run: (form: any) => Promise<void>) => {
+  controls.clear();
   const dom = new JSDOM('<div id="root"></div>');
   const { window } = dom;
   Object.assign(globalThis, {
@@ -249,4 +251,82 @@ test('changing transport, router, vendor or backend clears only incompatible set
       assert.equal(form.getFieldValue([name, 'backend_version']), undefined);
     }
     assert.equal(form.getFieldValue(['prefill', 'replicas']), 3);
+  }));
+
+const motorDraft = {
+  pd_enabled: true,
+  backend: 'vLLM',
+  pd_mode: 'vllm-ascend-mooncake',
+  router: { backend: 'MindIE-Motor' },
+  pd_options: {
+    topology: 'pd',
+    features: ['kv_event_routing', 'hybrid_fallback']
+  }
+};
+
+test('Hybrid Fallback and all-replica readiness are mutually exclusive in the recipe editor', () =>
+  withRoles(async (form) => {
+    const features = () => controls.get('pd_options_features');
+    const readiness = () => controls.get('pd_options_readiness');
+    const option = (value: string) =>
+      features().options.find(
+        (item: { value: string }) => item.value === value
+      );
+    const conflict = 'models.form.pd.preview.hybridFallbackRequiresAnyReady';
+    await act(async () => form.setFieldsValue(motorDraft));
+    assert.equal(
+      option('hybrid_fallback').label,
+      'models.form.pd.preview.hybridFallback'
+    );
+    assert.equal(readiness().disabled, true);
+    assert.equal(readiness().checked, false);
+
+    await act(async () => features().onChange(['kv_event_routing']));
+    assert.equal(readiness().disabled, false);
+    await act(async () => readiness().onChange({ target: { checked: true } }));
+    assert.equal(option('hybrid_fallback').disabled, true);
+    assert.equal(option('kv_event_routing').disabled, false);
+
+    await act(async () =>
+      form.setFieldValue(
+        ['pd_options', 'features'],
+        motorDraft.pd_options.features
+      )
+    );
+    assert.equal(option('hybrid_fallback').disabled, false);
+    await act(async () =>
+      assert.rejects(form.validateFields(), (error: any) =>
+        error.errorFields.some(({ errors }: { errors: string[] }) =>
+          errors.includes(conflict)
+        )
+      )
+    );
+
+    await act(async () => features().onChange(['kv_event_routing']));
+    await act(async () => {
+      const values = await form.validateFields();
+      assert.deepEqual(values.pd_options.features, ['kv_event_routing']);
+      assert.equal(values.pd_options.readiness, 'all');
+    });
+  }));
+
+test('selecting another router, mode, or topology removes unsupported Hybrid Fallback', () =>
+  withRoles(async (form) => {
+    for (const [label, value] of [
+      ['models.form.roles.router', 'vLLM Router'],
+      ['models.recipe.manage.pdMode', 'vllm-nixl'],
+      ['models.form.pd.preview.topology', 'epd']
+    ]) {
+      await act(async () => form.setFieldsValue(motorDraft));
+      assert.ok(
+        form
+          .getFieldValue(['pd_options', 'features'])
+          .includes('hybrid_fallback')
+      );
+      await act(async () => controls.get(label).onChange(value));
+      assert.deepEqual(
+        form.getFieldValue(['pd_options', 'features']) ?? [],
+        []
+      );
+    }
   }));

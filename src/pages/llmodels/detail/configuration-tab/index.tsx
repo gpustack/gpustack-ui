@@ -11,6 +11,7 @@ import styled from 'styled-components';
 import PDPlanArtifacts from '../../components/pd/plan-artifacts';
 import { hasScalingScheduleConfig } from '../../forms/scaling-schedule';
 import { formatVolumeMountSummary } from '../../forms/volume-mounts-utils';
+import { formatPDFeatureLabel } from '../../utils/pd-resolution-reason';
 import DeploymentCacheSummary from '../components/deployment-cache-summary';
 import { AccessPolicyField } from '../components/route-summary-fields';
 import { useDetail } from '../config/context';
@@ -160,10 +161,7 @@ const ConfigurationTab = ({
       ].filter(Boolean)
     : [];
   const disaggregationFeatures = (data.disaggregation?.features || []).map(
-    (feature) =>
-      feature === 'kv_event_routing'
-        ? intl.formatMessage({ id: 'models.form.pd.preview.kvEvents' })
-        : feature
+    (feature) => formatPDFeatureLabel(feature, intl.formatMessage)
   );
   const routes =
     deploymentMetadata?.routes ??

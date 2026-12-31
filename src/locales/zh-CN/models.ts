@@ -43,6 +43,18 @@ export default {
     '确认开启 KV 事件选路后，将新增 KV Conductor 服务用于记录 Prefill 缓存位置。',
   'models.form.pd.preview.kvEventsProposalRouterVersion':
     '确认开启 KV 事件选路后，Router 将自动调整为兼容版本。',
+  'models.form.pd.preview.hybridFallbackHelp':
+    '当 Prefill 或 Decode 实例全部不可用时，MindIE-Motor 会将新请求路由到仍健康的实例。这些实例无需重启，即可在本地完成两个阶段。',
+  'models.form.pd.preview.hybridFallbackRecipeUnavailable':
+    '所选配方不支持混部回退。',
+  'models.form.pd.preview.hybridFallbackRequiresAnyReady':
+    '要求所有副本就绪时，无法启用混部回退。',
+  'models.form.pd.preview.hybridFallbackProposalRouterSwitch':
+    '确认后，Router 将从 {fromRouter} 切换为 {toRouter}，以启用混部回退。',
+  'models.form.pd.preview.hybridFallbackProposalRouterAndConductor':
+    '确认后，Router 将从 {fromRouter} 切换为 {toRouter}，以启用混部回退，并为 KV 事件选路添加 KV Conductor 服务。',
+  'models.form.pd.preview.hybridFallbackProposalRouterVersion':
+    '确认后，Router 将更新至支持混部回退的版本。',
   'models.form.pd.bindingRequired': '保存需要兼容的 PD 计划。',
   'models.form.pd.recipeDefault': '配方',
   'models.form.pd.backendDefault': '后端默认',
@@ -307,6 +319,7 @@ export default {
   'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
   'models.form.pd.preview.topology': '分离角色',
   'models.form.pd.preview.kvEvents': 'KV 事件选路',
+  'models.form.pd.preview.hybridFallback': '混部回退',
   'models.form.pd.preview.epdUnavailable':
     '此传输方案暂无已发布的 E/P/D 配方。',
   'models.form.pd.preview.epdImageUnsupported':
@@ -1004,6 +1017,8 @@ export default {
   'models.pd.roles.detail': '各角色状态',
   'models.pd.degraded.cache': '部分成员未挂载共享 KV 缓存，展开实例可见原因。',
   'models.pd.degraded.ratio': '就绪成员少于请求数量，当前以降低的容量服务。',
+  'models.pd.degraded.hybridFallback':
+    '部署正在以混部回退模式提供服务，仍可用的引擎角色在本地完成 Prefill 和 Decode 两个阶段。',
   'models.form.roles.override.empty':
     '该组当前没有任何值，将按「继承模型级配置」保存。至少填写一项才能保持为自定义。',
   'models.form.pd.mode.cleared': '关闭 PD 分离时已清空 PD 模式，请重新选择。',

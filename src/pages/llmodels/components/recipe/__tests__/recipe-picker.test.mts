@@ -33,8 +33,7 @@ mock.module('@gpustack/core-ui', {
       const footer =
         typeof props.footer === 'function'
           ? props.footer(null, {
-              CancelBtn: () =>
-                createElement('button', null, props.cancelText),
+              CancelBtn: () => createElement('button', null, props.cancelText),
               OkBtn: () =>
                 createElement(
                   'button',
@@ -221,7 +220,7 @@ for (const generic of [false, true]) {
           ...(!generic && {
             disaggregation: {
               mode: 'vllm-ascend-mooncake',
-              features: ['kv_event_routing'],
+              features: ['kv_event_routing', 'hybrid_fallback'],
               roles: ['kv-conductor', 'router', 'decode', 'prefill'].map(
                 (name) => ({
                   name,
@@ -255,11 +254,17 @@ for (const generic of [false, true]) {
       const preview = document.querySelector('pre')!.textContent!;
       assert.match(preview, /--max-model-len=8192/);
       assert.match(preview, /OMP_NUM_THREADS=8/);
-      if (!generic)
+      if (!generic) {
         assert.match(
           preview,
           /--prefill[\s\S]*--decode[\s\S]*MindIE-Motor[\s\S]*--router[\s\S]*--kv-conductor/
         );
+        assert.match(
+          preview,
+          /models\.form\.pd\.preview\.kvEvents · models\.form\.pd\.preview\.hybridFallback/
+        );
+        assert.doesNotMatch(preview, /hybrid_fallback/);
+      }
       assert.match(document.body.textContent!, /vLLM >=0.18.1/);
       assert.equal(modal.cancelText, 'common.button.close');
       assert.equal(modal.okText, 'common.button.deploy');

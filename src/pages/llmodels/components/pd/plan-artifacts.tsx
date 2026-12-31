@@ -4,6 +4,7 @@ import { Flex, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { RoleLabelMap, RoleOrder } from '../../config';
 import type { PDPlanSummary } from '../../config/types';
+import { formatPDFeatureLabel } from '../../utils/pd-resolution-reason';
 
 type IntlLike = {
   formatMessage: (descriptor: { id: string }) => string;
@@ -56,9 +57,7 @@ export default function PDPlanArtifacts({
 
   const featureItems = Array.isArray(plan?.features)
     ? plan.features.map((feature) =>
-        feature === 'kv_event_routing'
-          ? intl.formatMessage({ id: 'models.form.pd.preview.kvEvents' })
-          : feature
+        formatPDFeatureLabel(feature, intl.formatMessage)
       )
     : null;
 

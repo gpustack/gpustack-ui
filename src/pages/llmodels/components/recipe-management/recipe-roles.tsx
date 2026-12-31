@@ -8,10 +8,12 @@ import { useIntl } from '@umijs/max';
 import { Checkbox, Flex, Form, Typography } from 'antd';
 import { RoleLabelMap } from '../../config';
 import { CONDUCTOR_ROLE, ROUTER_ROLE } from '../../config/recipes';
+import { formatPDFeatureLabel } from '../../utils/pd-resolution-reason';
 import { VariantFormValues, usesConductor } from './custom-recipe';
 import { PDCatalog, pdChoices } from './pd-options';
 
 const GIB = 1024 ** 3;
+const hybridFallback = 'hybrid_fallback';
 
 const RecipeRoleFields = ({
   name,
@@ -153,6 +155,9 @@ const RecipeRoles = ({
   const label = (id: string) => intl.formatMessage({ id });
   const choices = pdChoices(catalog, values);
   const epd = values.pd_options?.topology === 'epd';
+  const readyAll = values.pd_options?.readiness === 'all';
+  const hasHybridFallback =
+    values.pd_options?.features?.includes(hybridFallback);
   const modeLabel = label('models.recipe.manage.pdMode');
   return (
     <Flex vertical gap={12}>
@@ -204,20 +209,43 @@ const RecipeRoles = ({
           <Checkbox.Group
             options={choices.features.map((value) => ({
               value,
-              label:
-                value === 'kv_event_routing'
-                  ? label('models.form.pd.preview.kvEvents')
-                  : value
+              label: formatPDFeatureLabel(value, intl.formatMessage),
+              disabled:
+                value === hybridFallback && readyAll && !hasHybridFallback
             }))}
           />
         </Form.Item>
       )}
       <Form.Item
         name={['pd_options', 'readiness']}
+        dependencies={[['pd_options', 'features']]}
         getValueProps={(value) => ({ checked: value === 'all' })}
         getValueFromEvent={(e) => (e.target.checked ? 'all' : 'any_per_role')}
+        rules={[
+          ({ getFieldValue }) => ({
+            validator: (_, value) => {
+              if (
+                value === 'all' &&
+                getFieldValue(['pd_options', 'features'])?.includes(
+                  hybridFallback
+                )
+              ) {
+                return Promise.reject(
+                  new Error(
+                    label(
+                      'models.form.pd.preview.hybridFallbackRequiresAnyReady'
+                    )
+                  )
+                );
+              }
+              return Promise.resolve();
+            }
+          })
+        ]}
       >
-        <Checkbox>{label('models.recipe.manage.readyAll')}</Checkbox>
+        <Checkbox disabled={hasHybridFallback && !readyAll}>
+          {label('models.recipe.manage.readyAll')}
+        </Checkbox>
       </Form.Item>
       {choices.recompute && (
         <Form.Item

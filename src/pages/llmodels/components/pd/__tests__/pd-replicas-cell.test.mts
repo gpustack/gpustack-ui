@@ -11,6 +11,7 @@ const passChildren = ({ children }: any) =>
 mock.module('@ant-design/icons', {
   namedExports: {
     CheckOutlined: empty,
+    ClockCircleOutlined: empty,
     EditOutlined: empty,
     FormOutlined: empty,
     InfoCircleOutlined: empty,
@@ -91,11 +92,6 @@ mock.module(
     })
   }
 );
-mock.module(new URL('../pd-markers.tsx', import.meta.url).href, {
-  namedExports: {
-    MarkerReasons: passChildren
-  }
-});
 mock.module(new URL('../role-status-detail.tsx', import.meta.url).href, {
   defaultExport: empty
 });
@@ -110,6 +106,7 @@ Object.defineProperties(globalThis, {
 after(() => dom.window.close());
 
 const { default: PDReplicasCell } = await import('../pd-replicas-cell.tsx');
+const { markerTexts } = await import('../pd-markers.tsx');
 
 const pdRecord = {
   id: 1,
@@ -127,15 +124,22 @@ const pdRecord = {
   }
 } as any;
 
-test('marker warning icon is keyboard-focusable with accessible attributes', async (t) => {
+test('hybrid fallback and ratio warnings share a keyboard-focusable marker', async (t) => {
   const root = createRoot(document.getElementById('root')!);
   t.after(async () => act(async () => root.unmount()));
+  const degradations = ['ratio_unmet', 'hybrid_fallback'];
+  const markers = markerTexts(
+    { formatMessage: ({ id }: { id: string }) => id } as any,
+    false,
+    degradations,
+    true
+  );
 
   await act(async () =>
     root.render(
       createElement(PDReplicasCell, {
         record: pdRecord,
-        markers: ['Configuration changed'],
+        markers,
         status: 'success',
         onSave: async () => {}
       })
@@ -147,7 +151,7 @@ test('marker warning icon is keyboard-focusable with accessible attributes', asy
   assert.equal(warningWrapper.tabIndex, 0);
   assert.equal(
     warningWrapper.getAttribute('aria-label'),
-    'Configuration changed'
+    'models.pd.degraded.ratio; models.pd.degraded.hybridFallback'
   );
 });
 

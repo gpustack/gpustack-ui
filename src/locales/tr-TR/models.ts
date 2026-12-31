@@ -45,6 +45,18 @@ export default {
     'Onayladığınızda KV Olayı Yönlendirme için Prefill önbellek konumlarını izleyen bir KV Conductor hizmeti eklenecektir.',
   'models.form.pd.preview.kvEventsProposalRouterVersion':
     'Onayladığınızda Router, KV Olayı Yönlendirme ile uyumlu bir sürüme otomatik olarak güncellenecektir.',
+  'models.form.pd.preview.hybridFallbackHelp':
+    'Tüm Prefill veya tüm Decode örnekleri kullanılamaz hâle gelirse MindIE-Motor yeni istekleri çalışır durumdaki örneklere yönlendirir. Bu örnekler yeniden başlatılmadan her iki aşamayı da yerel olarak çalıştırır.',
+  'models.form.pd.preview.hybridFallbackRecipeUnavailable':
+    'Seçilen tarif Hibrit Geri Dönüşü desteklemiyor.',
+  'models.form.pd.preview.hybridFallbackRequiresAnyReady':
+    'Tüm replikaların hazır olması gerektiğinde Hibrit Geri Dönüş kullanılamaz.',
+  'models.form.pd.preview.hybridFallbackProposalRouterSwitch':
+    'Onayladığınızda Hibrit Geri Dönüşü etkinleştirmek için Router, {fromRouter} yerine {toRouter} olarak değiştirilecektir.',
+  'models.form.pd.preview.hybridFallbackProposalRouterAndConductor':
+    'Onayladığınızda Hibrit Geri Dönüşü etkinleştirmek için Router, {fromRouter} yerine {toRouter} olarak değiştirilecek ve KV Olayı Yönlendirme için bir KV Conductor eklenecektir.',
+  'models.form.pd.preview.hybridFallbackProposalRouterVersion':
+    'Onayladığınızda Router, Hibrit Geri Dönüşü destekleyen bir sürüme güncellenecektir.',
   'models.form.pd.bindingRequired':
     'Kaydetmek için uyumlu bir PD planı gerekir.',
   'models.form.pd.recipeDefault': 'Tarif',
@@ -312,6 +324,7 @@ export default {
   'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
   'models.form.pd.preview.topology': 'Ayrıştırma Rolleri',
   'models.form.pd.preview.kvEvents': 'KV Olayı Yönlendirme',
+  'models.form.pd.preview.hybridFallback': 'Hibrit Geri Dönüş',
   'models.form.pd.preview.epdUnavailable':
     'Bu aktarım için yayımlanmış E/P/D tarifi yok.',
   'models.form.pd.preview.epdImageUnsupported':
@@ -1061,6 +1074,8 @@ export default {
     'Bazı üyeler paylaşılan KV önbelleği olmadan çalışıyor; nedeni için örneği açın.',
   'models.pd.degraded.ratio':
     'Hazır üye sayısı istenenden az; dağıtım düşük kapasiteyle hizmet veriyor.',
+  'models.pd.degraded.hybridFallback':
+    'Dağıtım Hibrit Geri Dönüş modunda hizmet veriyor. Çalışır durumdaki motor rolü, Prefill ve Decode aşamalarını yerel olarak çalıştırıyor.',
   'models.form.roles.override.empty':
     'Bu grupta hiçbir değer yok, bu nedenle model düzeyindeki yapılandırmayı devralacak şekilde kaydedilecek. Özel kalması için en az bir alan doldurun.',
   'models.form.pd.mode.cleared':

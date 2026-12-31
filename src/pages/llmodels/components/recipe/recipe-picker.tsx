@@ -65,6 +65,7 @@ import {
   variantVendor,
   withAdvanced
 } from '../../config/recipes';
+import { formatPDFeatureLabel } from '../../utils/pd-resolution-reason';
 import { RecipeFitBadge, RecipeVerificationTag } from './fit-badge';
 import RecipeSource from './recipe-source';
 
@@ -986,10 +987,8 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
           `# ${[
             pd.topology === 'epd' ? 'E/P/D' : 'P/D',
             pd.mode,
-            ...(pd.features || []).map((f) =>
-              f === 'kv_event_routing'
-                ? intl.formatMessage({ id: 'models.form.pd.preview.kvEvents' })
-                : f
+            ...(pd.features || []).map((feature) =>
+              formatPDFeatureLabel(feature, intl.formatMessage)
             )
           ].join(' · ')}`,
           ...RoleOrder.flatMap((name) => {

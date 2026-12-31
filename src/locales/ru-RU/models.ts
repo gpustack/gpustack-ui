@@ -47,6 +47,18 @@ export default {
     'После подтверждения будет добавлен сервис KV Conductor для отслеживания расположения кэша Prefill при маршрутизации по событиям KV.',
   'models.form.pd.preview.kvEventsProposalRouterVersion':
     'После подтверждения версия Router будет автоматически обновлена до совместимой с маршрутизацией по событиям KV.',
+  'models.form.pd.preview.hybridFallbackHelp':
+    'Если все экземпляры Prefill или все экземпляры Decode станут недоступны, MindIE-Motor направит новые запросы на оставшиеся исправные экземпляры. Они выполнят оба этапа локально без перезапуска.',
+  'models.form.pd.preview.hybridFallbackRecipeUnavailable':
+    'Выбранный рецепт не поддерживает гибридный резервный режим.',
+  'models.form.pd.preview.hybridFallbackRequiresAnyReady':
+    'Гибридный резервный режим недоступен, если требуется готовность всех реплик.',
+  'models.form.pd.preview.hybridFallbackProposalRouterSwitch':
+    'После подтверждения Router переключится с {fromRouter} на {toRouter}, чтобы включить гибридный резервный режим.',
+  'models.form.pd.preview.hybridFallbackProposalRouterAndConductor':
+    'После подтверждения Router переключится с {fromRouter} на {toRouter}, чтобы включить гибридный резервный режим, и будет добавлен KV Conductor для маршрутизации по событиям KV.',
+  'models.form.pd.preview.hybridFallbackProposalRouterVersion':
+    'После подтверждения Router обновится до версии, поддерживающей гибридный резервный режим.',
   'models.form.pd.bindingRequired': 'Для сохранения нужен совместимый план PD.',
   'models.form.pd.recipeDefault': 'Рецепт',
   'models.form.pd.backendDefault': 'Значение бэкенда по умолчанию',
@@ -312,6 +324,7 @@ export default {
   'models.form.pd.imageSource.motorCatalog': 'MindIE-Motor',
   'models.form.pd.preview.topology': 'Роли разделения',
   'models.form.pd.preview.kvEvents': 'Маршрутизация по событиям KV',
+  'models.form.pd.preview.hybridFallback': 'Гибридный резервный режим',
   'models.form.pd.preview.epdUnavailable':
     'Для этого транспорта нет опубликованного рецепта E/P/D.',
   'models.form.pd.preview.epdImageUnsupported':
@@ -1069,6 +1082,8 @@ export default {
     'Часть участников работает без общего кэша KV; причина — в карточке экземпляра.',
   'models.pd.degraded.ratio':
     'Готовых участников меньше, чем запрошено; развёртывание работает с меньшей ёмкостью.',
+  'models.pd.degraded.hybridFallback':
+    'Развёртывание работает в гибридном резервном режиме. Доступная роль движка выполняет этапы Prefill и Decode локально.',
   'models.form.roles.override.empty':
     'В этой группе нет ни одного значения, поэтому она будет сохранена как наследующая конфигурацию уровня модели. Заполните хотя бы одно поле, чтобы оставить её пользовательской.',
   'models.form.pd.mode.cleared':

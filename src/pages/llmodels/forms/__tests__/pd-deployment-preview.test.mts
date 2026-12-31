@@ -168,6 +168,9 @@ const { schedulerValidationAtom } = await import('../../../../atoms/system.ts');
 
 const container = document.getElementById('root')!;
 const mode = 'vllm-nixl';
+const motorMode = 'vllm-ascend-mooncake';
+const hybridFallback = 'hybrid_fallback';
+const kvEvents = 'kv_event_routing';
 const commitContext = {
   expected_saved_revision: null,
   expected_running_revision: null,
@@ -184,6 +187,60 @@ const compatible = (token: string) => ({
   reasons: [],
   preview_token: token,
   commit_context: commitContext
+});
+
+const motorRecipes: NonNullable<typeof recipeItems> = [
+  {
+    mode: motorMode,
+    topology: 'pd',
+    router: 'vLLM Router',
+    revisions: [{ revision: 1, status: 'active', features: { [kvEvents]: {} } }]
+  },
+  {
+    mode: motorMode,
+    topology: 'pd',
+    router: 'MindIE-Motor',
+    revisions: [
+      {
+        revision: 1,
+        status: 'active',
+        features: { [hybridFallback]: {}, [kvEvents]: {} }
+      }
+    ]
+  },
+  {
+    mode: motorMode,
+    topology: 'epd',
+    router: 'vLLM Router',
+    revisions: [{ revision: 1, status: 'active', features: {} }]
+  }
+];
+
+const featureSwitch = (label: 'hybridFallback' | 'kvEvents') =>
+  container.querySelector<HTMLButtonElement>(
+    `[aria-label$=".preview.${label}"]`
+  );
+
+const motorCompatible = (
+  features: string[],
+  router = 'MindIE-Motor',
+  version = '3.3.0'
+) => ({
+  ...compatible('motor-plan'),
+  available_features: [hybridFallback, kvEvents],
+  plan: {
+    mode: motorMode,
+    topology: 'pd',
+    router,
+    features,
+    roles: {
+      router: { backend: router, backend_version: version },
+      ...(router === 'MindIE-Motor' &&
+        features.includes(kvEvents) && {
+          'kv-conductor': { backend: 'KV Conductor' }
+        })
+    }
+  }
 });
 
 test('preview expiry tolerates a partial commit and checks signed-token prefixes', () => {
@@ -1714,6 +1771,37 @@ test('switching topology from pd to epd clears unsupported kv_event_routing', as
   }
 });
 
+test('switching Motor P/D to E/P/D clears Hybrid Fallback', async () => {
+  recipeItems = motorRecipes;
+  const { form, unmount } = await mount();
+  try {
+    await act(async () =>
+      form.setFieldValue('disaggregation', {
+        mode: motorMode,
+        topology: 'pd',
+        features: [hybridFallback, kvEvents]
+      })
+    );
+    const topology = container.querySelector<HTMLSelectElement>(
+      '[aria-label$=".preview.topology"]'
+    )!;
+    await act(async () => {
+      topology.value = 'epd';
+      topology.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+    assert.deepEqual(form.getFieldValue('disaggregation'), {
+      mode: motorMode,
+      topology: 'epd',
+      features: []
+    });
+    assert.equal(featureSwitch('hybridFallback'), null);
+  } finally {
+    await unmount();
+    recipeItems = undefined;
+    pending.length = 0;
+  }
+});
+
 test('a supported E/P/D recipe keeps KV event routing across the topology switch', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   recipeItems = [
@@ -1998,6 +2086,229 @@ test('enabling KV Event Routing skips modal when Router and KV Conductor do not 
     );
   } finally {
     await unmount();
+    pending.length = 0;
+  }
+});
+
+for (const removeFeature of ['hybridFallback', 'kvEvents'] as const) {
+  test(`Hybrid Fallback and KV Event Routing can coexist and disable ${removeFeature} independently`, async (context) => {
+    context.mock.timers.enable({ apis: ['setTimeout'] });
+    recipeItems = motorRecipes;
+    const { form, unmount } = await mount();
+    const dialog = () =>
+      document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const roles = () =>
+      form.getFieldValue('roles').map(({ name }: { name: string }) => name);
+    const requestFeatures = () =>
+      (pending.at(-1)!.data as PDDeploymentDraft).deployment.disaggregation
+        ?.features;
+    const confirm = () =>
+      act(async () =>
+        dialog().querySelector<HTMLButtonElement>('.ant-btn-primary')!.click()
+      );
+    try {
+      await act(async () =>
+        form.setFieldValue('disaggregation', { mode: motorMode })
+      );
+      await waitForPreview(context);
+      await act(async () =>
+        pending.at(-1)!.resolve(motorCompatible([], 'vLLM Router', '0.1.17'))
+      );
+
+      await act(async () => featureSwitch('hybridFallback')!.click());
+      assert.deepEqual(requestFeatures(), [hybridFallback]);
+      await act(async () =>
+        pending.at(-1)!.resolve(motorCompatible([hybridFallback]))
+      );
+      assert.equal(
+        dialog().querySelector('.ant-modal-title')?.textContent,
+        'models.form.pd.preview.hybridFallback'
+      );
+      assert.match(
+        dialog().textContent!,
+        /preview\.hybridFallbackProposalRouterSwitch\(fromRouter=vLLM Router,toRouter=MindIE-Motor Coordinator\)/
+      );
+      await confirm();
+      assert.deepEqual(form.getFieldValue(['disaggregation', 'features']), [
+        hybridFallback
+      ]);
+      assert.deepEqual(roles(), ['prefill', 'decode', 'router']);
+
+      await act(async () => featureSwitch('kvEvents')!.click());
+      assert.deepEqual(requestFeatures(), [hybridFallback, kvEvents]);
+      await act(async () =>
+        pending.at(-1)!.resolve(motorCompatible([hybridFallback, kvEvents]))
+      );
+      assert.equal(
+        dialog().querySelector('.ant-modal-title')?.textContent,
+        'models.form.pd.preview.kvEvents'
+      );
+      await confirm();
+      assert.deepEqual(form.getFieldValue(['disaggregation', 'features']), [
+        hybridFallback,
+        kvEvents
+      ]);
+      assert.deepEqual(roles(), [
+        'prefill',
+        'decode',
+        'router',
+        'kv-conductor'
+      ]);
+
+      await act(async () => featureSwitch(removeFeature)!.click());
+      assert.deepEqual(form.getFieldValue(['disaggregation', 'features']), [
+        removeFeature === 'hybridFallback' ? kvEvents : hybridFallback
+      ]);
+    } finally {
+      await unmount();
+      recipeItems = undefined;
+      pending.length = 0;
+    }
+  });
+}
+
+test('a compatible Motor router version change uses the Hybrid Fallback explanation', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  recipeItems = motorRecipes;
+  const { form, unmount } = await mount();
+  try {
+    await act(async () =>
+      form.setFieldValue('disaggregation', { mode: motorMode })
+    );
+    await waitForPreview(context);
+    await act(async () =>
+      pending.at(-1)!.resolve(motorCompatible([], 'MindIE-Motor', '3.1.0'))
+    );
+    await act(async () => featureSwitch('hybridFallback')!.click());
+    await act(async () =>
+      pending.at(-1)!.resolve(motorCompatible([hybridFallback]))
+    );
+    assert.match(
+      document.querySelector('[role="dialog"]')!.textContent!,
+      /preview\.hybridFallbackProposalRouterVersion/
+    );
+  } finally {
+    await unmount();
+    recipeItems = undefined;
+    pending.length = 0;
+  }
+});
+
+test('a Hybrid Fallback proposal adds the Motor KV Conductor when KV Event Routing is selected', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  recipeItems = motorRecipes;
+  const { form, unmount } = await mount();
+  try {
+    await act(async () =>
+      form.setFieldValue('disaggregation', {
+        mode: motorMode,
+        features: [kvEvents]
+      })
+    );
+    await waitForPreview(context);
+    await act(async () =>
+      pending
+        .at(-1)!
+        .resolve(motorCompatible([kvEvents], 'vLLM Router', '0.1.17'))
+    );
+    await act(async () => featureSwitch('hybridFallback')!.click());
+    await act(async () =>
+      pending.at(-1)!.resolve(motorCompatible([kvEvents, hybridFallback]))
+    );
+    const dialog = document.querySelector('[role="dialog"]')!;
+    assert.match(
+      dialog.textContent!,
+      /preview\.hybridFallbackProposalRouterAndConductor\(fromRouter=vLLM Router,toRouter=MindIE-Motor Coordinator\)/
+    );
+    await act(async () =>
+      dialog.querySelector<HTMLButtonElement>('.ant-btn-primary')!.click()
+    );
+    assert.deepEqual(form.getFieldValue(['disaggregation', 'features']), [
+      kvEvents,
+      hybridFallback
+    ]);
+    assert.equal(form.getFieldValue(['roles', 3, 'name']), 'kv-conductor');
+  } finally {
+    await unmount();
+    recipeItems = undefined;
+    pending.length = 0;
+  }
+});
+
+test('readiness=all blocks Hybrid Fallback until the incompatible selection is removed', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  recipeItems = motorRecipes;
+  const { form, saveReviewRef, unmount } = await mount();
+  try {
+    const intent = { mode: motorMode, readiness: 'all' };
+    await act(async () => form.setFieldValue('disaggregation', intent));
+    await waitForPreview(context);
+    await act(async () =>
+      pending.at(-1)!.resolve({
+        ...motorCompatible([]),
+        available_features: [kvEvents]
+      })
+    );
+    const switchWithoutFallback = featureSwitch('hybridFallback')!;
+    assert.ok(switchWithoutFallback.disabled);
+    assert.match(
+      container.textContent!,
+      /preview\.hybridFallbackRequiresAnyReady/
+    );
+    await act(async () => switchWithoutFallback.click());
+    assert.equal(pending.length, 1);
+
+    await act(async () =>
+      form.setFieldValue('disaggregation', {
+        ...intent,
+        features: [hybridFallback]
+      })
+    );
+    await act(async () => {
+      assert.deepEqual(await saveReviewRef.current!.reviewForSave(), {
+        handled: true
+      });
+    });
+    assert.equal(pending.length, 1);
+    const enabled = featureSwitch('hybridFallback')!;
+    assert.equal(enabled.getAttribute('aria-checked'), 'true');
+    assert.equal(enabled.disabled, false);
+    await act(async () => enabled.click());
+    assert.deepEqual(form.getFieldValue('disaggregation'), {
+      ...intent,
+      features: []
+    });
+  } finally {
+    await unmount();
+    recipeItems = undefined;
+    pending.length = 0;
+  }
+});
+
+test('changing readiness invalidates an in-flight Hybrid Fallback proposal', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  recipeItems = motorRecipes;
+  const { form, unmount } = await mount();
+  try {
+    await act(async () =>
+      form.setFieldValue('disaggregation', { mode: motorMode })
+    );
+    await waitForPreview(context);
+    await act(async () => pending.at(-1)!.resolve(motorCompatible([])));
+    await act(async () => featureSwitch('hybridFallback')!.click());
+    const proposal = pending.at(-1)!;
+    await act(async () =>
+      form.setFieldValue(['disaggregation', 'readiness'], 'all')
+    );
+    assert.ok(proposal.signal.aborted);
+    await act(async () => proposal.resolve(motorCompatible([hybridFallback])));
+    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.equal(form.getFieldValue(['disaggregation', 'readiness']), 'all');
+    assert.equal(form.getFieldValue(['disaggregation', 'features']), undefined);
+    assert.ok(featureSwitch('hybridFallback')!.disabled);
+  } finally {
+    await unmount();
+    recipeItems = undefined;
     pending.length = 0;
   }
 });
@@ -2292,6 +2603,50 @@ test('KV event switch hides when selected router has no kv_event_routing recipe'
       ]);
     });
     assert.ok(toggle());
+  } finally {
+    await unmount();
+    recipeItems = undefined;
+    pending.length = 0;
+  }
+});
+
+test('Hybrid Fallback appears for eligible Motor routes and follows available_features', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  recipeItems = motorRecipes;
+  const { form, unmount } = await mount();
+  try {
+    assert.equal(featureSwitch('hybridFallback'), null);
+    await act(async () => {
+      form.setFieldValue('disaggregation', { mode: motorMode });
+      form.setFieldValue(['roles', 2, 'backend'], 'vLLM Router');
+    });
+    assert.equal(featureSwitch('hybridFallback'), null);
+    await waitForPreview(context);
+    await act(async () =>
+      pending.at(-1)!.resolve({
+        ...motorCompatible([], 'vLLM Router', '0.1.17'),
+        available_features: []
+      })
+    );
+    assert.equal(featureSwitch('hybridFallback'), null);
+
+    await act(async () =>
+      form.setFieldValue(['roles', 2, 'backend'], 'MindIE-Motor')
+    );
+    assert.ok(featureSwitch('hybridFallback'));
+    await waitForPreview(context);
+    await act(async () =>
+      pending
+        .at(-1)!
+        .resolve({ ...motorCompatible([]), available_features: [kvEvents] })
+    );
+    assert.equal(featureSwitch('hybridFallback'), null);
+    await act(async () =>
+      form.setFieldValue(['roles', 2, 'backend_version'], '3.3.0')
+    );
+    await waitForPreview(context);
+    await act(async () => pending.at(-1)!.resolve(motorCompatible([])));
+    assert.ok(featureSwitch('hybridFallback'));
   } finally {
     await unmount();
     recipeItems = undefined;

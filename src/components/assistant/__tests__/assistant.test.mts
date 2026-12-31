@@ -5172,6 +5172,42 @@ test('shows PD role progress and keeps watching until ready before emitting a re
   );
 });
 
+test('shows the hybrid fallback and ratio warnings while an engine role is unreachable', async (t) => {
+  await mount(t);
+  observedModel = {
+    ...runningPDModel,
+    ready_replicas: 2,
+    role_status: {
+      ...runningPDModel.role_status,
+      prefill: { desired: 1, ready: 0 },
+      decode: { desired: 2, ready: 1 }
+    },
+    degradations: ['ratio_unmet', 'hybrid_fallback']
+  };
+  observedInstances = [
+    ...runningPDInstances.map((instance) =>
+      instance.role === 'prefill'
+        ? { ...instance, state: 'unreachable' }
+        : instance
+    ),
+    { ...runningPDInstances[1], id: 9, state: 'error' }
+  ];
+
+  await submitQuestion();
+  await act(async () => findButton('assistant.deploy.confirm').click());
+
+  const progress = document.querySelector('[data-type="info"]')!;
+  assert.match(progress.textContent!, /assistant\.progress\.serving/);
+  assert.match(progress.textContent!, /models\.pd\.degraded\.ratio/);
+  assert.match(progress.textContent!, /models\.pd\.degraded\.hybridFallback/);
+  assert.doesNotMatch(progress.textContent!, /hybrid_fallback/);
+
+  const failedRouter = observedInstances.map((instance) =>
+    instance.role === 'router' ? { ...instance, state: 'error' } : instance
+  );
+  assert.equal(describeDeployment(observedModel, failedRouter).kind, 'blocked');
+});
+
 test('distinguishes a scheduled idle deployment from a requested pause', () => {
   const model = { replicas: 0, ready_replicas: 0 };
   const scaling_schedule = { enabled: true, rules: [] };

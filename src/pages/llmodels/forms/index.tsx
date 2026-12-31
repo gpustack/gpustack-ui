@@ -88,6 +88,7 @@ import BasicForm from './basic';
 import { findBackendOption } from './find-backend-option';
 import { normalizeLoraAdapter } from './lora-form-values';
 import PDDeploymentPreview, {
+  hasHybridFallbackReadinessConflict,
   type PDPlanReview
 } from './pd-deployment-preview';
 import PDDisaggregation, {
@@ -969,8 +970,15 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
           }
         }
         if (!result?.handled) {
+          // Defensive fallback when PDDeploymentPreview is unmounted or cannot
+          // run reviewForSave: surface the readiness conflict instead of the
+          // generic binding-required warning.
           message.warning(
-            intl.formatMessage({ id: 'models.form.pd.bindingRequired' })
+            intl.formatMessage({
+              id: hasHybridFallbackReadinessConflict(payload.disaggregation)
+                ? 'models.form.pd.preview.hybridFallbackRequiresAnyReady'
+                : 'models.form.pd.bindingRequired'
+            })
           );
         }
         onFinishFailed?.({ errorFields: [] });

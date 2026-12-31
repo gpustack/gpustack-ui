@@ -754,6 +754,22 @@ test('KV Conductor follows Motor and KV Event Routing without consuming GPUs', (
     backend_parameters: ['--trace']
   });
   assert.deepEqual(withoutDeploymentEnv(form)['kv-conductor']?.env, {});
+  for (const features of [
+    ['hybrid_fallback'],
+    ['hybrid_fallback', 'kv_event_routing']
+  ]) {
+    const stored = formToVariant({ ...form, pd_options: { features } }, []);
+    const reopened = variantToForm(variant(stored));
+    assert.deepEqual(reopened.pd_options?.features, features);
+    assert.deepEqual(
+      formToVariant(reopened, []).disaggregation,
+      stored.disaggregation
+    );
+    assert.equal(
+      stored.disaggregation?.roles.some((r) => r.name === 'kv-conductor'),
+      features.includes('kv_event_routing')
+    );
+  }
   for (const next of [
     { ...form, pd_options: {} },
     { ...form, router: { ...form.router, backend: 'vLLM Router' } }

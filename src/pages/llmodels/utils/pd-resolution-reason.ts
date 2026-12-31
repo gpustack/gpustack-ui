@@ -54,6 +54,25 @@ const lowNoiseMetadataCodes = new Set([
   'sglang_gateway_cli_unconfirmed'
 ]);
 
+const featureMessageKeys: Record<string, string> = {
+  kv_event_routing: 'kvEvents',
+  hybrid_fallback: 'hybridFallback'
+};
+
+export function getPDFeatureMessageKey(feature: string): string | undefined {
+  return Object.hasOwn(featureMessageKeys, feature)
+    ? featureMessageKeys[feature]
+    : undefined;
+}
+
+export function formatPDFeatureLabel(
+  feature: string,
+  formatMessage: FormatMessage
+): string {
+  const key = getPDFeatureMessageKey(feature);
+  return key ? formatMessage({ id: `${previewPrefix}${key}` }) : feature;
+}
+
 const settingMessageKeys: Record<string, string> = {
   backend: 'setting.backend',
   backend_version: 'setting.backend_version',
@@ -63,7 +82,7 @@ const settingMessageKeys: Record<string, string> = {
   backend_parameters: 'setting.backend_parameters',
   env: 'setting.env',
   features: 'setting.features',
-  kv_event_routing: 'kvEvents'
+  ...featureMessageKeys
 };
 
 const suppressSettingCodes = new Set([
@@ -250,20 +269,37 @@ export function formatPDResolutionReason(
     case 'image_input_unconfirmed':
       return localized(msg('reason.imageInputUnconfirmed'));
     case 'feature_unavailable': {
-      const features = params.features;
-      if (
-        features === 'kv_event_routing' ||
-        (reason.setting === 'features' &&
-          reason.message.includes('kv_event_routing'))
-      ) {
+      const legacyList =
+        reason.setting === 'features'
+          ? reason.message
+              .match(
+                /^Features are unavailable in this recipe: \[(.*)\]\.$/
+              )?.[1]
+              ?.replace(/['"]/g, '')
+          : undefined;
+      const features = (params.features ?? legacyList ?? '')
+        .split(',')
+        .map((feature) => feature.trim())
+        .filter(Boolean);
+      if (features.length === 1 && features[0] === 'kv_event_routing') {
         return localized(msg('kvEventsRecipeUnavailable'), {
           role: null,
           setting: ''
         });
       }
+      if (features.length === 1 && features[0] === 'hybrid_fallback') {
+        return localized(msg('hybridFallbackRecipeUnavailable'), {
+          role: null,
+          setting: ''
+        });
+      }
       return localized(
-        features
-          ? msg('reason.featureUnavailable', { features })
+        features.length
+          ? msg('reason.featureUnavailable', {
+              features: features
+                .map((feature) => formatPDFeatureLabel(feature, formatMessage))
+                .join(', ')
+            })
           : msg('reason.featureUnavailableGeneric')
       );
     }

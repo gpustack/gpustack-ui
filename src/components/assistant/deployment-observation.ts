@@ -12,6 +12,8 @@ import {
   orderedRoleStatus
 } from '@/pages/llmodels/components/pd/role-status';
 import {
+  DegradationValueMap,
+  RoleValueMap,
   isModelServable,
   isRestartInFlight,
   modelReplicaCounts
@@ -157,6 +159,8 @@ export function describeDeployment(
   });
   // A running model may serve requests while the requested scale is converging.
   const serving = isModelServable(model);
+  const hybridFallback =
+    serving && model.degradations?.includes(DegradationValueMap.HybridFallback);
   const atTarget = roleStatus
     ? orderedRoleStatus(roleStatus).every(
         (role) => !isRoleWaiting(role) && !isRoleDraining(role)
@@ -166,12 +170,20 @@ export function describeDeployment(
   let kind: Progress['kind'] = 'waiting';
   if (
     model.state === 'error' ||
-    instances.some(
-      (instance) =>
-        instance.state === 'error' ||
-        instance.state === 'unreachable' ||
-        (instance.state === 'pending' && !!instance.state_message?.trim())
-    )
+    instances.some(({ role, state, state_message }) => {
+      // Motor can serve both stages while P/D instances recover.
+      if (
+        hybridFallback &&
+        (role === RoleValueMap.Prefill || role === RoleValueMap.Decode)
+      ) {
+        return false;
+      }
+      return (
+        state === 'error' ||
+        state === 'unreachable' ||
+        (state === 'pending' && !!state_message?.trim())
+      );
+    })
   )
     kind = 'blocked';
   else if (model.replicas === 0) {

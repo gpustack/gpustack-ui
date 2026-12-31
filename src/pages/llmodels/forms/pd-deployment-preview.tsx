@@ -40,7 +40,11 @@ import type {
 } from '../config/types';
 import { hasIncompleteCustomRuntime } from '../utils/model-evaluation';
 import { routerMatchesRecipe } from '../utils/pd-membership';
-import { getPDResolutionReasons } from '../utils/pd-resolution-reason';
+import {
+  formatPDFeatureLabel,
+  getPDFeatureMessageKey,
+  getPDResolutionReasons
+} from '../utils/pd-resolution-reason';
 import {
   commitFromPDPreview,
   pdDraftFingerprint,
@@ -65,7 +69,12 @@ interface PreviewOutcome {
 }
 
 const kvEvents = 'kv_event_routing';
+const hybridFallback = 'hybrid_fallback';
 const previewDelay = 250;
+
+export const hasHybridFallbackReadinessConflict = (
+  intent?: DisaggregationSpec | null
+) => intent?.readiness === 'all' && !!intent.features?.includes(hybridFallback);
 
 const useStyles = createStyles(({ css }) => ({
   choices: css`
@@ -205,6 +214,7 @@ const normalizeDisaggregation = (value: unknown) => {
     mode: normalizeText(disaggregation.mode),
     topology: disaggregation.topology || 'pd',
     vendor: normalizeText(disaggregation.vendor),
+    readiness: disaggregation.readiness || 'any_per_role',
     features: [...new Set(normalizeStringList(disaggregation.features))].sort()
   };
 };
@@ -414,6 +424,7 @@ export default function PDDeploymentPreview({
   Form.useWatch([], { form, preserve: true });
   const reviewAnchor = useRef<HTMLDivElement>(null);
   const topologyHintId = useId();
+  const readinessHintId = useId();
   const policy = useAtomValue(schedulerValidationAtom);
   const policyStore = useStore();
   const effectivePolicy = effectiveSchedulerValidation(policy);
@@ -422,7 +433,10 @@ export default function PDDeploymentPreview({
     JSON.stringify([mode, pdRecipeEvaluationKey(draft)]);
   const draft = buildDraft();
   const intent = draft.deployment.disaggregation;
-  const canPreview = open && hasPreviewInputs(draft);
+  const canPreview =
+    open &&
+    hasPreviewInputs(draft) &&
+    !hasHybridFallbackReadinessConflict(intent);
   const recipeKey = getRecipeKey(draft);
   const selection = roleSelection(draft);
   const unavailableRef = useRef(false);
@@ -456,6 +470,7 @@ export default function PDDeploymentPreview({
   const [proposal, setProposal] = useState<{
     fingerprint: string;
     recipeKey: string;
+    feature: string;
     intent: DisaggregationSpec;
     before?: PDResolvedPlan | null;
     resolution: PDDeploymentResolution;
@@ -568,12 +583,18 @@ export default function PDDeploymentPreview({
   );
 
   const preview = (
-    next?: DisaggregationSpec,
+    next?: { feature: string; intent: DisaggregationSpec },
     fresh = false
   ): Promise<PreviewOutcome> => {
     const selected = buildDraft();
     const requested = pdDraftFingerprint(selected);
-    if (!open || !hasPreviewInputs(selected)) return Promise.resolve({});
+    if (
+      !open ||
+      !hasPreviewInputs(selected) ||
+      hasHybridFallbackReadinessConflict(selected.deployment.disaggregation)
+    ) {
+      return Promise.resolve({});
+    }
     const requestedRecipeKey = getRecipeKey(selected);
     const active = requestRef.current;
     if (
@@ -597,7 +618,10 @@ export default function PDDeploymentPreview({
         const nextDraft = next
           ? {
               ...selected,
-              deployment: { ...selected.deployment, disaggregation: next }
+              deployment: {
+                ...selected.deployment,
+                disaggregation: next.intent
+              }
             }
           : undefined;
         const [before, after] = await Promise.all([
@@ -639,7 +663,7 @@ export default function PDDeploymentPreview({
           );
           const nextFingerprint = pdDraftFingerprint(nextDraft);
           if (afterCommittable && !hasComponentChange) {
-            setIntent(next);
+            setIntent(next.intent);
             setResult({
               fingerprint: nextFingerprint,
               recipeKey: getRecipeKey(nextDraft),
@@ -655,9 +679,9 @@ export default function PDDeploymentPreview({
             resolution: before
           });
           setProposal({
+            ...next,
             fingerprint: nextFingerprint,
             recipeKey: requestedRecipeKey,
-            intent: next,
             before: beforePlan,
             resolution: after
           });
@@ -778,6 +802,14 @@ export default function PDDeploymentPreview({
         reviewAnchor.current?.focus({ preventScroll: true });
       };
       if (
+        hasHybridFallbackReadinessConflict(
+          buildDraft().deployment.disaggregation
+        )
+      ) {
+        focusReview();
+        return { handled: true };
+      }
+      if (
         !reviewAnchor.current ||
         available === false ||
         unavailableRef.current
@@ -878,7 +910,10 @@ export default function PDDeploymentPreview({
         )
         .flatMap(recipeFeatureSets) ?? [];
     const nextFeatures = (intent.features || []).filter((feature) => {
-      if (topology === 'epd' && feature === kvEvents) {
+      if (
+        topology === 'epd' &&
+        (feature === kvEvents || feature === hybridFallback)
+      ) {
         return targetFeatures.some(
           (supported) => supported != null && feature in supported
         );
@@ -898,18 +933,18 @@ export default function PDDeploymentPreview({
     onTopologyChange?.(topology);
   };
   const features = intent?.features || [];
-  const toggleFeature = (enabled: boolean) => {
+  const toggleFeature = (feature: string, enabled: boolean) => {
     if (!intent) return;
-    if (!enabled)
-      setIntent({
-        ...intent,
-        features: features.filter((feature) => feature !== kvEvents)
-      });
-    else
-      void preview({
-        ...intent,
-        features: [...new Set([...features, kvEvents])]
-      });
+    const next: DisaggregationSpec = {
+      ...intent,
+      features: enabled
+        ? [...new Set([...features, feature])]
+        : features.filter((selected) => selected !== feature)
+    };
+    if (!enabled) setIntent(next);
+    else if (!hasHybridFallbackReadinessConflict(next)) {
+      void preview({ feature, intent: next });
+    }
   };
 
   const normalizedRole = (name: string) =>
@@ -962,6 +997,8 @@ export default function PDDeploymentPreview({
     const targetPlan = currentProposal?.resolution.plan;
     if (!targetPlan || !proposalPlan) return undefined;
     const beforePlan = currentProposal.before;
+    const feature = getPDFeatureMessageKey(currentProposal.feature);
+    if (!feature) return undefined;
     const beforeRouterName =
       beforePlan?.router || beforePlan?.roles?.router?.backend;
     const afterRouterName =
@@ -985,8 +1022,8 @@ export default function PDDeploymentPreview({
       return intl.formatMessage(
         {
           id: conductorAdded
-            ? 'models.form.pd.preview.kvEventsProposalRouterAndConductor'
-            : 'models.form.pd.preview.kvEventsProposalRouterSwitch'
+            ? `models.form.pd.preview.${feature}ProposalRouterAndConductor`
+            : `models.form.pd.preview.${feature}ProposalRouterSwitch`
         },
         {
           fromRouter: backendDisplayName(beforeRouterName, 'router'),
@@ -994,11 +1031,11 @@ export default function PDDeploymentPreview({
         }
       );
     }
-    if (conductorAdded) {
+    if (conductorAdded && feature === 'kvEvents') {
       return label('kvEventsProposalConductorOnly');
     }
     if (routerVersionChanged) {
-      return label('kvEventsProposalRouterVersion');
+      return label(`${feature}ProposalRouterVersion`);
     }
     return undefined;
   })();
@@ -1059,6 +1096,14 @@ export default function PDDeploymentPreview({
       eligibleFeatures.every(
         (supported) => supported != null && !(kvEvents in supported)
       ));
+  const hybridFallbackUnavailable =
+    eligibleFeatures.length > 0 &&
+    eligibleFeatures.every(
+      (supported) => supported != null && !(hybridFallback in supported)
+    );
+  const hybridFallbackDeclared = eligibleFeatures.some(
+    (supported) => supported != null && hybridFallback in supported
+  );
   const featureSource =
     currentPreview ??
     (result?.selection === selection ? result.resolution : undefined);
@@ -1163,6 +1208,36 @@ export default function PDDeploymentPreview({
       (featureSource?.available_features != null
         ? featureSource.available_features.includes(kvEvents)
         : !kvEventsUnavailable));
+  const hybridFallbackEnabled = features.includes(hybridFallback);
+  const requiresAllReady = intent.readiness === 'all';
+  // The resolver omits options blocked by readiness. A catalog match keeps
+  // the disabled switch and its explanation visible.
+  const showHybridFallback =
+    hybridFallbackEnabled ||
+    (intent.mode === 'vllm-ascend-mooncake' &&
+      intent.topology !== 'epd' &&
+      ((requiresAllReady && hybridFallbackDeclared) ||
+        (featureSource?.available_features != null
+          ? featureSource.available_features.includes(hybridFallback)
+          : !hybridFallbackUnavailable)));
+  const featureControls = [
+    {
+      feature: kvEvents,
+      show: showKvEvents,
+      help: label('kvEventsHelp'),
+      disabled: busy || !canPreview
+    },
+    {
+      feature: hybridFallback,
+      show: showHybridFallback,
+      help: label('hybridFallbackHelp'),
+      disabled:
+        busy ||
+        !open ||
+        (!hybridFallbackEnabled && (!canPreview || requiresAllReady)),
+      describedBy: requiresAllReady ? readinessHintId : undefined
+    }
+  ];
 
   return (
     <Flex
@@ -1191,28 +1266,44 @@ export default function PDDeploymentPreview({
               disabled={busy || !open}
               onChange={setTopology}
             />
-            {showKvEvents && (
-              <Flex
-                gap="small"
-                align="center"
-                justify="space-between"
-                className={styles.feature}
-              >
-                <LabelInfo
-                  label={label('kvEvents')}
-                  description={label('kvEventsHelp')}
-                />
-                <Switch
-                  size="small"
-                  style={{ flexShrink: 0 }}
-                  checked={features.includes(kvEvents)}
-                  onChange={toggleFeature}
-                  disabled={busy || !canPreview}
-                  aria-label={label('kvEvents')}
-                />
-              </Flex>
-            )}
+            {featureControls
+              .filter(({ show }) => show)
+              .map(({ feature, help, disabled, describedBy }) => {
+                const featureLabel = formatPDFeatureLabel(
+                  feature,
+                  intl.formatMessage
+                );
+                return (
+                  <Flex
+                    key={feature}
+                    gap="small"
+                    align="center"
+                    justify="space-between"
+                    className={styles.feature}
+                  >
+                    <LabelInfo label={featureLabel} description={help} />
+                    <Switch
+                      size="small"
+                      style={{ flexShrink: 0 }}
+                      checked={features.includes(feature)}
+                      onChange={(enabled) => toggleFeature(feature, enabled)}
+                      disabled={disabled}
+                      aria-label={featureLabel}
+                      aria-describedby={describedBy}
+                    />
+                  </Flex>
+                );
+              })}
           </div>
+          {showHybridFallback && requiresAllReady && (
+            <Typography.Text
+              id={readinessHintId}
+              type={hybridFallbackEnabled ? 'danger' : 'secondary'}
+              className={styles.hint}
+            >
+              {label('hybridFallbackRequiresAnyReady')}
+            </Typography.Text>
+          )}
           {topologyHint && (
             <Typography.Text
               id={topologyHintId}
@@ -1226,11 +1317,18 @@ export default function PDDeploymentPreview({
       )}
       {detailsModalOnly}
       <Modal
-        title={label('kvEvents')}
+        title={
+          currentProposal &&
+          formatPDFeatureLabel(currentProposal.feature, intl.formatMessage)
+        }
         open={open && !!currentProposal}
         onCancel={() => setProposal(undefined)}
         onOk={() => {
           if (!currentProposal || !proposalPlan) return;
+          if (getRecipeKey(buildDraft()) !== currentProposal.recipeKey) {
+            setProposal(undefined);
+            return;
+          }
           setIntent(currentProposal.intent);
           const currentRoles: RoleFormItem[] | undefined =
             form.getFieldValue('roles');

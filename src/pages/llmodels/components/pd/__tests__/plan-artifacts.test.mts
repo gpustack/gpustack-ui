@@ -117,12 +117,13 @@ test('plan artifact summaries distinguish enabled, explicitly empty and unavaila
     );
   const enabled = render({
     ...plan,
-    features: ['kv_event_routing', 'future_feature']
+    features: ['kv_event_routing', 'hybrid_fallback', 'future_feature']
   });
   assert.match(enabled, /models\.revisions\.pd\.features/);
   assert.match(enabled, /models\.form\.pd\.preview\.kvEvents/);
+  assert.match(enabled, /models\.form\.pd\.preview\.hybridFallback/);
   assert.match(enabled, /future_feature/);
-  assert.doesNotMatch(enabled, /common\.options\.none/);
+  assert.doesNotMatch(enabled, /common\.options\.none|hybrid_fallback/);
 
   const empty = render({ ...plan, features: [] });
   assert.match(empty, /models\.revisions\.pd\.features/);

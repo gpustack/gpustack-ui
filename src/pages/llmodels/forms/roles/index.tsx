@@ -1,7 +1,6 @@
 import { mindieMotorBackend } from '@/pages/backends/config/backend-kind';
 import { useIntl } from '@umijs/max';
-import { Flex, Form, Segmented } from 'antd';
-import { createStyles } from 'antd-style';
+import { Form } from 'antd';
 import React from 'react';
 import type { PDResolvedPlan } from '../../apis/pd-deployments';
 import {
@@ -16,26 +15,9 @@ import GatherLocality from '../gather-locality';
 import SchedulerValidationField from '../scheduler-validation-field';
 import KVConductorForm from './kv-conductor-form';
 import RoleForm from './role-form';
+import RoleSegmented from './role-segmented';
 import RouterForm from './router-form';
 import { syncConductorRole } from './transform';
-
-const useStyles = createStyles(({ css }) => ({
-  count: css`
-    padding: 0 5px;
-    border-radius: 4px;
-    background-color: var(--ant-color-fill-tertiary);
-    font-size: 12px;
-    line-height: 18px;
-    white-space: nowrap;
-    color: var(--ant-color-text-tertiary);
-  `,
-  errorDot: css`
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: var(--ant-color-error);
-  `
-}));
 
 interface RolesProps {
   /** Whether PD is on. Off renders nothing at all — see the note below. */
@@ -78,7 +60,6 @@ const Roles: React.FC<RolesProps> = ({
   routerFamilies
 }) => {
   const intl = useIntl();
-  const { styles } = useStyles();
   const form = Form.useFormInstance();
   // `preserve: true` is load-bearing, not defensive. Without it `useWatch`
   // reads `getFieldsValue()`, which returns only REGISTERED fields — and
@@ -143,81 +124,22 @@ const Roles: React.FC<RolesProps> = ({
       .filter(Boolean)
   );
 
-  const options = roleNames.map((name) => {
+  const items = roleNames.map((name) => {
     const role = roles.find((item) => item.name === name);
-    const label = intl.formatMessage({ id: RoleLabelMap[name] });
     return {
       value: name,
-      // The count rides the tab as a «×N» tag rather than a bare number:
-      // "which role is how big" is the first thing a reader of a PD form
-      // wants and it should not need a click, but «Prefill 1» read as an
-      // index — «Prefill ×1» reads as a quantity.
-      /* 🔴 The error marker is a dot we draw, not `Badge dot`.
-         Badge positions its dot against its child's box, and the child stopped
-         being a plain string when the count became a tag — so the dot landed
-         above the tab's centre, floating between the label and the count with
-         nothing under it. An inline dot after the count sits where the eye
-         already is. */
-      label: (
-        <Flex align="center" justify="center" gap="2px 6px" wrap>
-          <span>{label}</span>
-          <span className={styles.count}>{`×${role?.replicas ?? 1}`}</span>
-          {errorRoles.has(name) && <span className={styles.errorDot} />}
-        </Flex>
-      )
+      label: intl.formatMessage({ id: RoleLabelMap[name] }),
+      replicas: role?.replicas ?? 1,
+      hasError: errorRoles.has(name)
     };
   });
   const activeRole = roleNames.includes(active) ? active : firstRole;
 
   return (
     <>
-      {/* Above the role picker, and outside every role card, because their
-          subject is a *pair* rather than a workload. Every other scheduling
-          control here answers "where does THIS go"; these answer "which
-          channel, and how far apart may THESE be", which belongs to no single
-          role — the card below is badged "this role only" and a group-wide
-          control inside it would contradict its own label, besides showing
-          four copies of one model-level value that all move together.
-
-          Kept in this tab rather than back in the PD block so scheduling
-          stays one topic in one place, and read before the per-role panels
-          because that is the order the decisions happen in: how close they
-          must be, then where each one goes.
-
-          🔴 No «组级设置» card around them any more. Both fields draw the
-          standard field frame themselves, so the card was a third border
-          around two already-bordered controls — and its title plus «对所有角色
-          生效» said in two lines what their position above the role tabs
-          already says. The two fields are the group level; nothing else is up
-          here for them to be distinguished from. */}
       {pdBody}
-      {/* 🔴 No wrapper, and no label of its own. It used to have both — a
-          `LabelInfo` reading «拓扑亲和性» above a nested box — which put two
-          labels on one field: the section's, and then the select's own
-          floating one inside the border. The result read as a field inside a
-          field, and sat beside «传输方案» looking like a different kind of
-          control when it is the same kind.
-
-          The select carries «拓扑亲和性» as its own floating label now, so the
-          two group-level fields are structurally identical. */}
       <GatherLocality></GatherLocality>
-      <Segmented
-        block
-        value={activeRole}
-        onChange={setActive}
-        options={options}
-        styles={{
-          label: {
-            alignContent: 'center',
-            height: '100%',
-            lineHeight: 'var(--ant-line-height)',
-            padding: 'var(--ant-padding-xxs)',
-            whiteSpace: 'normal',
-            overflowWrap: 'anywhere'
-          }
-        }}
-        style={{ marginBottom: 12 }}
-      />
+      <RoleSegmented items={items} value={activeRole} onChange={setActive} />
       {/* Every role is rendered; the inactive ones are hidden rather than
           unmounted. The form is `preserve={false}`, so unmounting a role's
           fields deletes their values — switching tabs would quietly discard

@@ -26,6 +26,33 @@ export async function queryRecipeList(params?: {
   });
 }
 
+export interface RecipeHardwareOption {
+  label: string;
+  vendor: string;
+  count: number;
+}
+
+export async function queryRecipeHardware(params?: { vendor?: string }) {
+  return request<{ items: RecipeHardwareOption[] }>(`${RECIPES_API}/hardware`, {
+    method: 'GET',
+    params,
+    skipErrorHandler: true
+  });
+}
+
+export interface RecipeBackendOption {
+  backend_name: string;
+  backend_source?: string;
+  enabled?: boolean;
+}
+
+export async function queryRecipeBackends() {
+  return request<{ items: RecipeBackendOption[] }>('/inference-backends/list', {
+    method: 'GET',
+    skipErrorHandler: true
+  });
+}
+
 export async function queryRecipeVariants(params: {
   page: number;
   perPage?: number;
@@ -33,6 +60,7 @@ export async function queryRecipeVariants(params: {
   source?: RecipeSourceFilter;
   backend?: string;
   vendor?: string;
+  hardware?: string;
   verified?: boolean;
   sort_by?: string;
 }) {

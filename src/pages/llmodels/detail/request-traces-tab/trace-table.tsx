@@ -14,6 +14,7 @@ import styles from './trace-table.module.less';
 const rowHeight = 80;
 const blockSize = 8;
 const windowSize = blockSize * 4;
+const bodyHeight = 'clamp(280px, 60vh, 800px)';
 
 type Props = Pick<
   ComponentProps<typeof SealTable>,
@@ -58,8 +59,8 @@ export default function TraceTable({ rows, ...props }: Props) {
           ...row,
           key: traceRecordKey(row)
         }))}
-        emptyMinHeight="max(240px, calc(100vh - 520px))"
-        scroll={{ x: true, y: 'clamp(280px, 60vh, 800px)' }}
+        emptyMinHeight={`clamp(240px, calc(100vh - 520px), ${bodyHeight})`}
+        scroll={{ x: true, y: bodyHeight }}
       />
     </div>
   );

@@ -436,7 +436,7 @@ export default function RequestTracesTab({
           </ToolbarConfigProvider>
           {(error == null || loading || rows.length > 0 || appendFailed) && (
             <TraceTable
-              key={trace.rows.key}
+              key={trace.searchVersion}
               columns={columns}
               loading={loading && !trace.appending}
               rows={rows}
@@ -460,7 +460,7 @@ export default function RequestTracesTab({
             </Typography.Text>
           )}
           {(rows.length > 0 || trace.rows.data?.next_query) && (
-            <Flex justify="center" align="center" gap={12}>
+            <Flex justify="center" align="center" gap={12} wrap="wrap">
               {appendFailed ? (
                 <Alert
                   type="error"
@@ -475,6 +475,7 @@ export default function RequestTracesTab({
               ) : (
                 trace.rows.data?.next_query && (
                   <Button
+                    size="middle"
                     loading={loading && trace.appending}
                     disabled={loading}
                     onClick={loadMore}
@@ -483,7 +484,7 @@ export default function RequestTracesTab({
                   </Button>
                 )
               )}
-              <Typography.Text type="secondary">
+              <Typography.Text type="secondary" className="tabular-nums">
                 {t('loaded', { count: rows.length })}
               </Typography.Text>
             </Flex>

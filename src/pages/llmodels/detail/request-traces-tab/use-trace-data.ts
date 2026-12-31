@@ -26,7 +26,7 @@ function appendSamples(
 ): TraceSamples {
   // A time boundary can split a busy second. Keep different entries of a retry.
   const byEntry = new Map<string, TraceRecord>();
-  for (const row of [...previous.items, ...batch.items]) {
+  for (const row of [...(previous.items ?? []), ...(batch.items ?? [])]) {
     byEntry.set(traceRecordKey(row), row);
   }
   const items = Array.from(byEntry.values()).sort(
@@ -52,6 +52,7 @@ export function useTraceData(modelId: number, tenant: string) {
   const activeScope = useRef<string | null>(null);
   const pendingRefresh = useRef<RowsQuery | null>(null);
   const [append, setAppend] = useState(false);
+  const [searchVersion, setSearchVersion] = useState(0);
   const isCurrent = () =>
     activeScope.current === scope && tenantKey() === tenant;
 
@@ -66,6 +67,8 @@ export function useTraceData(modelId: number, tenant: string) {
     const snapshot = stores.rows.snapshot;
     const previous = more && snapshot.key === key ? snapshot.data : null;
     if (more && (snapshot.loading || !previous?.next_query)) return;
+    // A fresh search resets the viewport even when the filters are unchanged.
+    if (!more) setSearchVersion((version) => version + 1);
     setAppend(more);
     return stores.rows.load(
       key,
@@ -122,6 +125,7 @@ export function useTraceData(modelId: number, tenant: string) {
   return {
     capabilities,
     rows,
+    searchVersion,
     appending: append && rows.loading,
     appendFailed: append && rows.error != null && !!rows.data?.next_query,
     detail,

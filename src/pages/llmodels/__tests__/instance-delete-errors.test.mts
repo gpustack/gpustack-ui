@@ -159,10 +159,10 @@ moduleMock('../../../utils/index.ts', {
   namedExports: { handleBatchRequest: empty }
 });
 moduleMock('../../../hooks/use-table-fetch.ts', {
-  defaultExport: (options: any) => {
+  defaultExport: function useTableFetch(options: any) {
+    const [models, setModels] = useState<any[]>([]);
     if (options.API === 'models') {
       modelWatchOptions = options;
-      const [models, setModels] = useState<any[]>([]);
       updateModels = setModels;
       return {
         dataSource: { dataList: models },

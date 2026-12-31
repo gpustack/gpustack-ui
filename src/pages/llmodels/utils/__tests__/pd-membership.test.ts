@@ -359,4 +359,25 @@ test('form membership policy follows the selected recipe across routers, topolog
     ),
     sglangMode
   );
+  // Legacy SGLang Router alias matches catalog recipes even when definition is absent
+  // and prefers the default sgl-router recipe over an earlier gateway entry.
+  const gatewayFirstRecipes = [recipes[1], recipes[0]];
+  assert.equal(
+    formMembershipUpdatePolicy({
+      mode: sglangMode,
+      topology: 'pd',
+      roles: [{ name: 'router', backend: 'SGLang Router' }],
+      recipes: gatewayFirstRecipes
+    }),
+    'restart'
+  );
+  assert.equal(
+    formMembershipUpdateNotice({
+      mode: sglangMode,
+      topology: 'pd',
+      roles: [{ name: 'router', backend: 'SGLang Router' }],
+      recipes: gatewayFirstRecipes
+    }),
+    'models.pd.membership.restart'
+  );
 });

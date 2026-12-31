@@ -39,6 +39,7 @@ import type {
   RoleFormItem
 } from '../config/types';
 import { hasIncompleteCustomRuntime } from '../utils/model-evaluation';
+import { routerMatchesRecipe } from '../utils/pd-membership';
 import { getPDResolutionReasons } from '../utils/pd-resolution-reason';
 import {
   commitFromPDPreview,
@@ -1044,10 +1045,7 @@ export default function PDDeploymentPreview({
   const routerMatchedRecipes =
     routerBackend && routerBackend !== 'Custom'
       ? modeTopologyRecipes.filter((recipe) =>
-          routerBackend === 'SGLang Router'
-            ? recipe.router === 'sgl-router' ||
-              recipe.router === 'SGLang Model Gateway'
-            : recipe.router === routerBackend
+          routerMatchesRecipe(routerBackend, recipe.router)
         )
       : [];
   const scopedRecipes =

@@ -29,17 +29,28 @@ const normalizeMembershipPolicy = (
     ? (policy as MembershipUpdatePolicy)
     : undefined;
 
+export const SGLANG_ROUTER_ALIAS_TARGETS = [
+  'sgl-router',
+  'SGLang Model Gateway'
+] as const;
+
 const normalizeTopology = (topology?: PDTopology | null): PDTopology =>
   topology === 'epd' ? 'epd' : 'pd';
 
-const routerMatchesRecipe = (
+export const routerMatchesRecipe = (
   routerBackend: string | null | undefined,
   recipeRouter: string
-): boolean =>
-  !routerBackend ||
-  recipeRouter === routerBackend ||
-  (routerBackend === 'SGLang Router' &&
-    (recipeRouter === 'sgl-router' || recipeRouter === 'SGLang Model Gateway'));
+): boolean => {
+  if (!routerBackend || routerBackend === 'Custom') {
+    return false;
+  }
+  if (routerBackend === 'SGLang Router') {
+    return (SGLANG_ROUTER_ALIAS_TARGETS as readonly string[]).includes(
+      recipeRouter
+    );
+  }
+  return recipeRouter === routerBackend;
+};
 
 const previewMatchesSelection = (
   previewPlan: PDResolvedPlan | null | undefined,
@@ -50,7 +61,9 @@ const previewMatchesSelection = (
   !!previewPlan &&
   (!mode?.name || previewPlan.mode === mode.name) &&
   previewPlan.topology === effectiveTopology &&
-  routerMatchesRecipe(routerBackend, previewPlan.router);
+  (!routerBackend ||
+    routerBackend === previewPlan.router ||
+    routerMatchesRecipe(routerBackend, previewPlan.router));
 
 export const selectRecipeMode = (
   mode?: PDMode,
@@ -73,9 +86,14 @@ export const selectRecipeMode = (
         recipe.mode === mode.name && recipe.topology === effectiveTopology
     );
     if (matching.length) {
+      const routerMatched = routerBackend
+        ? matching.filter((recipe) =>
+            routerMatchesRecipe(routerBackend, recipe.router)
+          )
+        : [];
       const chosen =
-        (routerBackend &&
-          matching.find((recipe) => recipe.router === routerBackend)) ||
+        routerMatched.find((recipe) => recipe.default) ||
+        routerMatched[0] ||
         matching.find((recipe) => recipe.default);
       if (chosen?.mode_spec) {
         return chosen.mode_spec;
@@ -177,12 +195,13 @@ export const formMembershipUpdatePolicy = ({
   );
   const isCatalogRecipeRouter =
     !!routerBackend &&
-    ((previewMatches && previewPlan?.router === routerBackend) ||
+    routerBackend !== 'Custom' &&
+    (previewMatches ||
       !!recipes?.some(
         (recipe) =>
           recipe.mode === mode?.name &&
           recipe.topology === effectiveTopology &&
-          recipe.router === routerBackend
+          routerMatchesRecipe(routerBackend, recipe.router)
       ));
   if (isCatalogRecipeRouter && !router?.run_command?.trim() && !definition) {
     return normalizeMembershipPolicy(selectedMode?.router?.membership_update);

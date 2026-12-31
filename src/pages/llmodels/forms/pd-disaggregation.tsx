@@ -268,7 +268,7 @@ const PDDisaggregation: React.FC<PDDisaggregationProps> = (props) => {
   Form.useWatch('image_name', { form, preserve: true });
   const mode = Form.useWatch(['disaggregation', 'mode'], form);
   const topology =
-    Form.useWatch(['disaggregation', 'topology'], form) ??
+    Form.useWatch(['disaggregation', 'topology'], { form, preserve: true }) ??
     form.getFieldValue(['disaggregation', 'topology']);
   const skipRecipeEligibility =
     Form.useWatch((values) => shouldSkipModelEvaluation(values.env), {

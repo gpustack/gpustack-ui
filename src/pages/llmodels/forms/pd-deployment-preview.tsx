@@ -555,7 +555,7 @@ export default function PDDeploymentPreview({
     result?.selection === selection ? result.resolution.plan : undefined;
   const roleMembershipUpdate =
     result?.selection === selection
-      ? result.resolution.membership_update
+      ? result?.resolution?.membership_update
       : undefined;
   useEffect(
     () => onPlanChange(rolePlan ?? undefined),

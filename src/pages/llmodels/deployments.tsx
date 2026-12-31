@@ -58,10 +58,10 @@ const mergeDeploymentWatchItem = (
     ...incoming,
     pd_revision_status: hasRevisionStatus
       ? incoming.pd_revision_status
-      : previous.pd_revision_status,
+      : previous?.pd_revision_status,
     pd_membership_update: hasMembershipUpdate
       ? incoming.pd_membership_update
-      : previous.pd_membership_update
+      : previous?.pd_membership_update
   };
 };
 

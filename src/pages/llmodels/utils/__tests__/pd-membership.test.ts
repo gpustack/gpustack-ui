@@ -5,7 +5,8 @@ import {
   formMembershipUpdateNotice,
   formMembershipUpdatePolicy,
   membershipUpdateNotice,
-  membershipUpdatePolicy
+  membershipUpdatePolicy,
+  selectRecipeMode
 } from '../pd-membership';
 
 for (const policy of ['dynamic', 'restart', 'manual'] as const) {
@@ -311,5 +312,51 @@ test('form membership policy follows the selected recipe across routers, topolog
       previewMembershipUpdate: 'restart'
     }),
     'restart'
+  );
+  // Switching router backend ignores a stale preview plan from the previous router.
+  assert.equal(
+    formMembershipUpdatePolicy({
+      mode: sglangMode,
+      topology: 'pd',
+      roles: [{ name: 'router', backend: 'SGLang Model Gateway' }],
+      recipes,
+      previewPlan: {
+        schema_version: 1,
+        mode: 'sglang-mooncake',
+        topology: 'pd',
+        router: 'sgl-router',
+        features: [],
+        catalog_digest: 'sha256:test',
+        mode_spec: {
+          ...sglangMode,
+          router: { membership_update: 'restart' as const }
+        },
+        roles: {}
+      },
+      previewMembershipUpdate: 'restart'
+    }),
+    'dynamic'
+  );
+  // Without a matching router or default recipe, selectRecipeMode falls back to mode.
+  const nonDefaultRecipes = [
+    {
+      mode: 'sglang-mooncake',
+      topology: 'pd' as const,
+      router: 'sgl-router',
+      default: false,
+      mode_spec: {
+        ...sglangMode,
+        router: { membership_update: 'restart' as const }
+      }
+    }
+  ];
+  assert.equal(
+    selectRecipeMode(
+      sglangMode,
+      'pd',
+      [{ name: 'router', backend: 'custom-router' }],
+      nonDefaultRecipes
+    ),
+    sglangMode
   );
 });

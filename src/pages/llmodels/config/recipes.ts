@@ -293,9 +293,11 @@ const RecipeSourceLabels: Record<string, string> = {
   gpustack: 'GPUStack',
   vllm: 'vLLM Recipes',
   sglang: 'SGLang Cookbook',
+  hygon: 'Hygon Cookbook',
   'vllm-recipes': 'vLLM Recipes',
   'vllm-omni': 'vLLM-Omni Recipes',
   'sgl-cookbook': 'SGLang Cookbook',
+  'hygon-cookbook': 'Hygon Cookbook',
   'gpustack-recipes': 'GPUStack'
 };
 
@@ -323,6 +325,7 @@ export const RecipeSources = [
   'gpustack',
   'vllm',
   'sglang',
+  'hygon',
   'community',
   CUSTOM_RECIPE_SOURCE
 ] as const;
@@ -335,6 +338,7 @@ const RecipeSourceGroups: Record<string, RecipeSourceFilter> = {
   'vllm-recipes': 'vllm',
   'vllm-omni': 'vllm',
   'sgl-cookbook': 'sglang',
+  'hygon-cookbook': 'hygon',
   [CUSTOM_CATALOG_RECIPE_SOURCE]: CUSTOM_RECIPE_SOURCE
 };
 
@@ -778,6 +782,7 @@ const UPSTREAM_PROJECTS: Record<string, string> = {
   'vllm-recipes': 'vLLM',
   'vllm-omni': 'vLLM-Omni',
   'sgl-cookbook': 'SGLang',
+  'hygon-cookbook': 'Hygon',
   'gpustack-recipes': 'GPUStack'
 };
 

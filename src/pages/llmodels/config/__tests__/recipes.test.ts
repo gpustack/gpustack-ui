@@ -801,6 +801,12 @@ test.describe('a verification mark names who gave it', () => {
       'models.recipe.verification.upstream-supported.by:SGLang'
     ],
     [
+      'the Hygon cookbook as Hygon',
+      'upstream-verified',
+      'hygon-cookbook',
+      'models.recipe.verification.upstream-verified.by:Hygon'
+    ],
+    [
       'an upstream not known by name as upstream',
       'upstream-verified',
       'my-team',

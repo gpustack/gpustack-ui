@@ -176,7 +176,7 @@ const mount = async (
   };
 };
 
-test('the source filter requests the five groups shown in the list', async (t) => {
+test('the source filter requests the six groups shown in the list', async (t) => {
   t.after(await mount());
   assert.deepEqual(
     Object.fromEntries(
@@ -186,6 +186,7 @@ test('the source filter requests the five groups shown in the list', async (t) =
       gpustack: 'GPUStack',
       vllm: 'vLLM Recipes',
       sglang: 'SGLang Cookbook',
+      hygon: 'Hygon Cookbook',
       community: 'models.recipe.manage.community',
       custom: 'models.recipe.manage.source.custom'
     }

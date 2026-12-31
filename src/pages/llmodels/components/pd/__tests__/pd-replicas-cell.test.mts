@@ -214,3 +214,38 @@ test('Cancel button is disabled while saving per-role replicas and re-enabled on
   });
   assert.equal(cancelButton.disabled, false);
 });
+
+test('PDReplicasCell displays the bound recipe membership policy over mode defaults', async (t) => {
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+
+  await act(async () =>
+    root.render(
+      createElement(PDReplicasCell, {
+        record: {
+          ...pdRecord,
+          pd_membership_update: 'restart'
+        },
+        mode: 'sglang-mooncake',
+        markers: [],
+        status: 'success',
+        onSave: async () => {}
+      })
+    )
+  );
+
+  await act(async () => {
+    document
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="models.table.replicas.edit"]'
+      )!
+      .click();
+  });
+
+  assert.ok(
+    document.querySelector('[aria-label="models.pd.membership.restart"]'),
+    'expected restart membership notice icon in replica editor'
+  );
+});

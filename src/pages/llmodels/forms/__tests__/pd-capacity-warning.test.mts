@@ -157,7 +157,7 @@ const { Form } = await import('antd');
 const { default: PDDisaggregation } = await import('../pd-disaggregation.tsx');
 
 const renderPD = async (
-  props: { enabled?: boolean; disabledReason?: string } = {}
+  props: { enabled?: boolean; disabledReason?: string; recipes?: any[] } = {}
 ) => {
   const container = dom.window.document.createElement('div');
   dom.window.document.body.append(container);
@@ -212,7 +212,10 @@ const renderPD = async (
           disabledReason: props.disabledReason
         }),
         props.enabled !== false &&
-          createElement(PDDisaggregation, { variant: 'body' })
+          createElement(PDDisaggregation, {
+            variant: 'body',
+            recipes: props.recipes
+          })
       )
     );
   });
@@ -344,3 +347,32 @@ for (const roles of [undefined, null, []]) {
     assert.equal(rolesFormToPayload(roles, {}), null);
   });
 }
+
+test('transport help uses the selected recipe policy when it differs from the mode default', async () => {
+  mode.router.membership_update = 'dynamic';
+  const rendered = await renderPD({
+    recipes: [
+      {
+        mode: 'vllm-nixl',
+        topology: 'pd',
+        router: 'vLLM Router',
+        default: true,
+        mode_spec: {
+          ...mode,
+          router: { membership_update: 'restart' }
+        }
+      }
+    ]
+  });
+  try {
+    const description = rendered.container
+      .querySelector('select[aria-label="models.form.pd.mode"]')
+      ?.getAttribute('title');
+    assert.equal(
+      description,
+      'models.form.pd.mode.tips models.pd.membership.restart'
+    );
+  } finally {
+    await rendered.cleanup();
+  }
+});

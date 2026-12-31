@@ -1,9 +1,16 @@
 import type { PDMode, RoleSpec } from '../config/types';
-import { membershipUpdatePolicy } from './pd-membership';
+import {
+  membershipUpdatePolicy,
+  type MembershipUpdatePolicy
+} from './pd-membership';
 
 interface RecreationState {
   roles?: readonly Partial<RoleSpec>[] | null;
   stale?: boolean | null;
+  pd_membership_update?: MembershipUpdatePolicy | null;
+  pd_running_plan?: {
+    membership_update?: MembershipUpdatePolicy | null;
+  } | null;
 }
 
 export const configurationChangeMessage = (
@@ -27,7 +34,12 @@ export const instanceDeleteMessages = (
     };
   }
   if (model.roles?.length) {
-    const policy = membershipUpdatePolicy(mode, model.roles);
+    const policy = membershipUpdatePolicy(
+      mode,
+      model.roles,
+      undefined,
+      model.pd_membership_update ?? model.pd_running_plan?.membership_update
+    );
     if (policy === 'restart' || policy === 'manual') {
       return {
         okText: 'common.button.delrecreate',

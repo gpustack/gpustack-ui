@@ -90,6 +90,11 @@ test('startup details reflect recipe connectors and Router metadata when provide
     commandSource: 'backend_version',
     membership: 'dynamic'
   });
+  assert.deepEqual(getStartupDetails(previewPlan, 'restart'), {
+    connectors: 'NixlConnector',
+    commandSource: 'backend_version',
+    membership: 'restart'
+  });
   assert.deepEqual(getStartupDetails({ roles: {} } as PDResolvedPlan), {
     connectors: undefined,
     commandSource: undefined,

@@ -274,6 +274,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     };
   });
   const [previewPlan, setPreviewPlan] = React.useState<PDResolvedPlan>();
+  const [previewMembershipUpdate, setPreviewMembershipUpdate] = React.useState<
+    'dynamic' | 'restart' | 'manual' | null | undefined
+  >();
   const [pdRecipes, setPDRecipes] =
     React.useState<Awaited<ReturnType<typeof queryPDRecipes>>['items']>();
   const pdPlanReviewRef = React.useRef<PDPlanReview>(null);
@@ -1676,6 +1679,10 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                                       pdEffects.schedulingCleared
                                     }
                                     recipes={pdRecipes}
+                                    previewPlan={previewPlan}
+                                    previewMembershipUpdate={
+                                      previewMembershipUpdate
+                                    }
                                     // The transport picker is in here, so the
                                     // choice is made here — but the switch above
                                     // owns `enabled`. Only the choice comes back,
@@ -1705,6 +1712,9 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
                                     }
                                     saveReviewRef={pdPlanReviewRef}
                                     onPlanChange={setPreviewPlan}
+                                    onMembershipUpdateChange={
+                                      setPreviewMembershipUpdate
+                                    }
                                     onRecipesChange={setPDRecipes}
                                     onRouterFamiliesChange={setRouterFamilies}
                                     onTopologyChange={(topology) =>

@@ -198,7 +198,8 @@ test('Deployments shows newly created rows on CREATE, preserves pagination & pd_
   const pdSummary = { revision: 2, ready: 1, total: 1 };
   const m1 = makeModel(1, {
     disaggregation: { mode: 'prefill_decode' },
-    pd_revision_status: pdSummary
+    pd_revision_status: pdSummary,
+    pd_membership_update: 'restart'
   });
   const m2 = makeModel(2);
   const m3 = makeModel(3);
@@ -260,6 +261,10 @@ test('Deployments shows newly created rows on CREATE, preserves pagination & pd_
   assert.deepEqual(
     latestTableListProps.dataSource[1].pd_revision_status,
     pdSummary
+  );
+  assert.equal(
+    latestTableListProps.dataSource[1].pd_membership_update,
+    'restart'
   );
   await advance(1000);
   assert.deepEqual(

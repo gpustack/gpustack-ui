@@ -77,6 +77,7 @@ type PDResolutionStatus = 'satisfied' | 'mismatch' | 'needs_confirmation';
 export interface PDDeploymentResolution {
   status: PDResolutionStatus;
   plan?: PDResolvedPlan | null;
+  membership_update?: 'dynamic' | 'restart' | 'manual' | null;
   candidates: {
     router: string;
     status: PDResolutionStatus;

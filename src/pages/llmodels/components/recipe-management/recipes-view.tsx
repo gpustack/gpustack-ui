@@ -93,6 +93,17 @@ const refOf = (key: React.Key) => {
   const [recipeId, ...name] = String(key).split(KEY_SEPARATOR);
   return { recipe_id: recipeId, name: name.join(KEY_SEPARATOR) };
 };
+const hardwareOptionValue = (vendor: string, label: string) =>
+  `${vendor}${KEY_SEPARATOR}${label}`;
+const parseHardwareValue = (value?: string) => {
+  if (!value) return undefined;
+  const index = value.indexOf(KEY_SEPARATOR);
+  if (index === -1) return { vendor: undefined, label: value };
+  return {
+    vendor: value.slice(0, index) || undefined,
+    label: value.slice(index + KEY_SEPARATOR.length)
+  };
+};
 
 interface DrawerState {
   open: boolean;
@@ -180,14 +191,15 @@ const RecipesView: React.FC<{
     const requestId = ++requestRef.current;
     setLoading(true);
     try {
+      const selectedHardware = parseHardwareValue(nextFilters.hardware);
       const list = await queryRecipeVariants({
         page: nextPage,
         perPage: nextPageSize,
         search: nextFilters.search.trim() || undefined,
         source: nextFilters.source,
         backend: nextFilters.backend,
-        vendor: nextFilters.vendor,
-        hardware: nextFilters.hardware,
+        vendor: nextFilters.vendor || selectedHardware?.vendor,
+        hardware: selectedHardware?.label,
         sort_by: sortBy(nextSort)
       });
       if (requestId !== requestRef.current) {
@@ -267,7 +279,7 @@ const RecipesView: React.FC<{
       ? hardwareOptions.filter((item) => item.vendor === filters.vendor)
       : hardwareOptions;
     return items.map((item) => ({
-      value: item.label,
+      value: hardwareOptionValue(item.vendor, item.label),
       label: filters.vendor
         ? item.label
         : `${RecipeVendorLabels[item.vendor] || item.vendor} · ${item.label}`
@@ -666,14 +678,11 @@ const RecipesView: React.FC<{
                 value={filters.vendor}
                 onChange={(vendor) => {
                   const nextVendor = vendor as string | undefined;
+                  const selectedHardware = parseHardwareValue(filters.hardware);
                   const keepHardware =
-                    !filters.hardware ||
+                    !selectedHardware ||
                     !nextVendor ||
-                    hardwareOptions.some(
-                      (item) =>
-                        item.vendor === nextVendor &&
-                        item.label === filters.hardware
-                    );
+                    selectedHardware.vendor === nextVendor;
                   changeFilters({
                     vendor: nextVendor,
                     hardware: keepHardware ? filters.hardware : undefined

@@ -24,6 +24,16 @@ export const BuiltInBackendOptions = [
   backendOptionsMap.voxBox
 ];
 
+// Built-in backends that support pinning a custom container image instead of
+// a runner catalog version on the deployment form.
+export const ImageOverrideBackends = [
+  backendOptionsMap.vllm,
+  backendOptionsMap.SGLang
+];
+
+export const supportsBackendImageOverride = (backend?: string | null) =>
+  !!backend && ImageOverrideBackends.includes(backend);
+
 export interface BackendParameter {
   label: string;
   value: string;

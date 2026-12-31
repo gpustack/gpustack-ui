@@ -6,12 +6,16 @@ import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 let replicaCss = '';
+let lastActionItems: any[] = [];
 const passChildren = ({ children }: any) =>
   createElement(Fragment, null, children);
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: passChildren,
-    DropdownButtons: passChildren,
+    DropdownButtons: ({ items, children }: any) => {
+      lastActionItems = items || [];
+      return createElement(Fragment, null, children);
+    },
     GrafanaIcon: passChildren,
     IconFont: passChildren,
     icons: {},
@@ -98,6 +102,7 @@ mock.module(new URL('../../config/index.ts', import.meta.url).href, {
     isPDModel: (record: any) => !!record.roles?.length,
     isRestartInFlight: () => false,
     modelCategoriesMap: {},
+    modelSourceMap: { ollama_library_value: 'ollama_library' },
     modelReplicaCounts: (record: any) => ({ ready: 1, total: record.replicas }),
     ModelStateLabelMap: {},
     ModelStateMap: {},
@@ -268,4 +273,53 @@ test('replicas column stays compact without PD models and widens when PD models 
   const pd = captureReplicas(true);
   assert.equal(pd.minWidth, 280);
   assert.equal(pd.span, 4);
+});
+
+test('saveRecipe action is available for Custom backend deployments but hidden for custom PD or ollama', () => {
+  const actionKeysFor = (record: any) => {
+    lastActionItems = [];
+    const Probe = () => {
+      const columns = useModelsColumns({
+        handleSelect() {},
+        clusterList: [],
+        sortOrder: [],
+        targetList: [],
+        canSaveRecipe: true,
+        async onUpdateRoles() {}
+      });
+      const opCol = columns.find((column) => column.key === 'operation')!;
+      return (opCol.render as any)(null, record);
+    };
+    renderToStaticMarkup(createElement(Probe));
+    return lastActionItems.map((item) => item.key);
+  };
+
+  assert.ok(
+    actionKeysFor({
+      id: 1,
+      name: 'custom-model',
+      source: 'huggingface',
+      backend: 'Custom',
+      replicas: 1
+    }).includes('saveRecipe')
+  );
+  assert.ok(
+    !actionKeysFor({
+      id: 2,
+      name: 'custom-pd',
+      source: 'huggingface',
+      backend: 'Custom',
+      disaggregation: { mode: 'custom' },
+      replicas: 1
+    }).includes('saveRecipe')
+  );
+  assert.ok(
+    !actionKeysFor({
+      id: 3,
+      name: 'ollama-model',
+      source: 'ollama_library',
+      backend: 'vLLM',
+      replicas: 1
+    }).includes('saveRecipe')
+  );
 });

@@ -31,7 +31,10 @@ import {
   backendTitle,
   titleHead
 } from '../../config/recipes';
-import { backendOptionsMap } from '../../constants/backend-parameters';
+import {
+  backendOptionsMap,
+  supportsBackendImageOverride
+} from '../../constants/backend-parameters';
 import {
   NEW_MODEL,
   VariantFormValues,
@@ -183,10 +186,12 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
 
   const backend = Form.useWatch('backend', form);
   const isCustomBackend = backend === backendOptionsMap.custom;
+  const supportsCustomImage = supportsBackendImageOverride(backend);
   const hardwareMode = Form.useWatch('hardware_mode', form);
   const vendor = Form.useWatch('vendor', form);
   const versionRule = Form.useWatch('version_rule', form);
-  const isCustomImage = !isCustomBackend && versionRule === 'image';
+  const isCustomImage =
+    !isCustomBackend && supportsCustomImage && versionRule === 'image';
   const pdEnabled = Form.useWatch('pd_enabled', form);
   const anyModel = Form.useWatch('scope', form) === 'any';
   // No hub: its path is what names the checkpoint.
@@ -295,6 +300,15 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       form.setFieldValue('version', undefined);
       setPanels((prev) => prev.filter((key) => key !== 'pd'));
       return;
+    }
+    if (
+      'backend' in changed &&
+      !supportsBackendImageOverride(changed.backend) &&
+      next.version_rule === 'image'
+    ) {
+      form.setFieldValue('version_rule', 'any');
+      form.setFieldValue('image_name', undefined);
+      form.setFieldValue('run_command', undefined);
     }
     if (next.pd_enabled || 'backend' in changed) {
       syncPDFields(form, pdCatalog, changed);
@@ -718,12 +732,16 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                       value: 'exactly'
                     },
                     { label: '>= …, < …', value: 'range' },
-                    {
-                      label: intl.formatMessage({
-                        id: 'models.form.customImage'
-                      }),
-                      value: 'image'
-                    }
+                    ...(supportsCustomImage
+                      ? [
+                          {
+                            label: intl.formatMessage({
+                              id: 'models.form.customImage'
+                            }),
+                            value: 'image'
+                          }
+                        ]
+                      : [])
                   ]}
                 />
               </Form.Item>

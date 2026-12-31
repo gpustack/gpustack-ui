@@ -38,7 +38,9 @@ let search: (event: { target: { value: string } }) => void;
 const requests: any[] = [];
 const hardwareList = [
   { label: 'H200', vendor: 'nvidia', count: 12 },
-  { label: 'BW1100', vendor: 'hygon', count: 8 }
+  { label: 'BW1100', vendor: 'hygon', count: 8 },
+  { label: 'SharedGPU', vendor: 'nvidia', count: 4 },
+  { label: 'SharedGPU', vendor: 'amd', count: 2 }
 ];
 const backendList = [
   { backend_name: 'vLLM', enabled: true },
@@ -222,24 +224,27 @@ test('the source filter requests the six groups shown in the list', async (t) =>
   assert.equal(requests.at(-1).source, undefined);
 });
 
-test('the GPU model filter scopes options by vendor and clears mismatched selections', async (t) => {
+test('the GPU model filter scopes options by vendor, disambiguates duplicate labels and clears mismatched selections', async (t) => {
   t.after(await mount());
   assert.deepEqual(hardwareFilter.options, [
-    { value: 'H200', label: 'NVIDIA · H200' },
-    { value: 'BW1100', label: 'Hygon · BW1100' }
+    { value: 'nvidia::H200', label: 'NVIDIA · H200' },
+    { value: 'hygon::BW1100', label: 'Hygon · BW1100' },
+    { value: 'nvidia::SharedGPU', label: 'NVIDIA · SharedGPU' },
+    { value: 'amd::SharedGPU', label: 'AMD · SharedGPU' }
   ]);
-  await act(async () => hardwareFilter.onChange('H200'));
-  assert.equal(requests.at(-1).hardware, 'H200');
+  await act(async () => hardwareFilter.onChange('amd::SharedGPU'));
+  assert.equal(requests.at(-1).vendor, 'amd');
+  assert.equal(requests.at(-1).hardware, 'SharedGPU');
   assert.equal(requests.at(-1).verified, undefined);
 
   await act(async () => vendorFilter.onChange('hygon'));
   assert.equal(requests.at(-1).vendor, 'hygon');
   assert.equal(requests.at(-1).hardware, undefined);
   assert.deepEqual(hardwareFilter.options, [
-    { value: 'BW1100', label: 'BW1100' }
+    { value: 'hygon::BW1100', label: 'BW1100' }
   ]);
 
-  await act(async () => hardwareFilter.onChange('BW1100'));
+  await act(async () => hardwareFilter.onChange('hygon::BW1100'));
   assert.equal(requests.at(-1).vendor, 'hygon');
   assert.equal(requests.at(-1).hardware, 'BW1100');
 });

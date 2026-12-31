@@ -37,7 +37,6 @@ import {
 } from '../config';
 import { generateSource } from '../config/button-actions';
 import { ListItem, RoleSpec } from '../config/types';
-import { backendOptionsMap } from '../constants/backend-parameters';
 import {
   canPauseDeployment,
   canResumeDeployment,
@@ -255,7 +254,6 @@ const useModelsColumns = ({
       if (action.key === 'saveRecipe') {
         return (
           !!canSaveRecipe &&
-          record.backend !== backendOptionsMap.custom &&
           record.disaggregation?.mode !== 'custom' &&
           record.source !== modelSourceMap.ollama_library_value &&
           canSaveRecipeRoles(record.backend, record.roles)

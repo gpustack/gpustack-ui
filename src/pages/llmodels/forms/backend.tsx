@@ -27,7 +27,10 @@ import {
 } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
-import { backendOptionsMap } from '../constants/backend-parameters';
+import {
+  backendOptionsMap,
+  ImageOverrideBackends
+} from '../constants/backend-parameters';
 import useCompareEnvs from '../hooks/use-compare-envs';
 import { supportsEnginePerformance } from '../utils/backend-engine';
 import { shouldConfirmBackendSwitch } from './backend-switch-confirm';
@@ -45,14 +48,6 @@ const CaretDownWrapper = styled.span`
     }
   }
 `;
-
-// A built-in backend can pin a container image instead of a version from the
-// runner catalog, for a runtime the version list does not carry yet. The
-// backend stays vLLM/SGLang, while the image determines its runtime features.
-const imageOverrideBackends = [
-  backendOptionsMap.vllm,
-  backendOptionsMap.SGLang
-];
 
 const useStyles = createStyles(({ css }) => ({
   customImageEntry: css`
@@ -165,7 +160,7 @@ const BackendFields: React.FC<BackendFieldsProps> = ({
   };
 
   const supportsImageOverride =
-    imageOverrideBackends.includes(backend) ||
+    ImageOverrideBackends.includes(backend) ||
     (canInherit && !!(imageName || runCommand));
   const commandOnly = canInherit && !!runCommand && !imageName;
   // Picking the dropdown entry has to hold the mode while the field is still

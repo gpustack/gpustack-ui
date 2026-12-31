@@ -938,3 +938,55 @@ test('Custom backend and custom image variants round-trip through the drawer and
   assert.equal(backToVersion.backend_version, '>=0.13.0');
   assert.deepEqual(backToVersion.deployment, {});
 });
+
+test('editing a managed version recipe preserves a standalone run_command', () => {
+  const original = variant({
+    name: 'vllm-with-cmd',
+    backend: 'vLLM',
+    backend_version: '>=0.12.0',
+    deployment: { run_command: 'vllm serve {{model_path}} --port {{port}}' }
+  });
+  const form = variantToForm(original);
+  assert.equal(form.version_rule, 'atLeast');
+  const saved = formToVariant({ ...form, name: 'renamed' }, [], original);
+  assert.equal(saved.backend_version, '>=0.12.0');
+  assert.deepEqual(saved.deployment, {
+    run_command: 'vllm serve {{model_path}} --port {{port}}'
+  });
+});
+
+test('editing a PD recipe preserves role-specific image_name and run_command', () => {
+  const original = variant({
+    name: 'pd-role-images',
+    backend: 'vLLM',
+    disaggregation: {
+      mode: 'vllm-nixl',
+      roles: [
+        {
+          name: 'prefill',
+          gpu_count: 4,
+          backend: 'vLLM',
+          image_name: 'registry.example.com/vllm-prefill:custom',
+          run_command: 'vllm serve {{model_path}} --prefill',
+          backend_parameters: ['--tp=4'],
+          env: {}
+        },
+        {
+          name: 'decode',
+          gpu_count: 4,
+          backend_version: '0.12.0',
+          backend_parameters: ['--tp=4'],
+          env: {}
+        }
+      ]
+    }
+  });
+  const form = variantToForm(original);
+  const saved = formToVariant(form, [], original);
+  const prefill = saved.disaggregation!.roles.find((r) => r.name === 'prefill');
+  const decode = saved.disaggregation!.roles.find((r) => r.name === 'decode');
+  assert.equal(prefill?.image_name, 'registry.example.com/vllm-prefill:custom');
+  assert.equal(prefill?.run_command, 'vllm serve {{model_path}} --prefill');
+  assert.equal(prefill?.backend_version, undefined);
+  assert.equal(decode?.backend_version, '0.12.0');
+});

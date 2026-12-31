@@ -18,6 +18,8 @@ type PortableRole = Pick<
   RoleSpec,
   | 'backend'
   | 'backend_version'
+  | 'image_name'
+  | 'run_command'
   | 'resources'
   | 'default_suppressions'
   | 'extended_kv_cache'
@@ -138,9 +140,14 @@ const roleOptions = (value?: PortableRole): PortableRole => {
   });
   const cache = value?.extended_kv_cache;
   const suppressed = value?.default_suppressions;
+  const imageName = value?.image_name?.trim() || undefined;
+  const runCommand = value?.run_command?.trim() || undefined;
   return {
     ...(value?.backend && { backend: value.backend }),
-    ...(value?.backend_version && { backend_version: value.backend_version }),
+    ...(!imageName &&
+      value?.backend_version && { backend_version: value.backend_version }),
+    ...(imageName && { image_name: imageName }),
+    ...(runCommand && { run_command: runCommand }),
     ...(Object.keys(resources).length > 0 && { resources }),
     ...(cache?.enabled &&
       cache.mode !== 'shared' && {
@@ -344,14 +351,18 @@ export const formToVariant = (
     values.vendor === original.vendor;
   const isCustomBackend = values.backend === 'Custom';
   const usesCustomImage = isCustomBackend || values.version_rule === 'image';
+  const baseHadCustomImage =
+    base?.backend === 'Custom' || !!base?.deployment?.image_name?.trim();
   const deployment: Record<string, any> = { ...(base?.deployment || {}) };
   delete deployment.image_name;
-  delete deployment.run_command;
   if (usesCustomImage) {
+    delete deployment.run_command;
     const imageName = values.image_name?.trim();
     const runCommand = values.run_command?.trim();
     if (imageName) deployment.image_name = imageName;
     if (runCommand) deployment.run_command = runCommand;
+  } else if (baseHadCustomImage) {
+    delete deployment.run_command;
   }
   const hasDeployment =
     Object.keys(deployment).length > 0 || base?.deployment != null;
@@ -821,6 +832,8 @@ export const deploymentToForm = (
     // Custom service flags and environment belong to its image and command.
     if (current?.backend === 'Custom') return routerForm();
     const options = roleOptions(current);
+    delete options.image_name;
+    delete options.run_command;
     if (current?.backend === 'SGLang Router') {
       // A family selection lets the deployment resolver pick the concrete router.
       delete options.backend;

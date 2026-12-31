@@ -13,6 +13,8 @@ import type { TraceRecord } from '../requests';
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
 for (const key of [
   'window',
+  'innerWidth',
+  'innerHeight',
   'document',
   'navigator',
   'HTMLElement',
@@ -72,7 +74,8 @@ mock.module('@umijs/max', {
     request,
     useIntl: () => ({
       locale: 'en-US',
-      formatMessage: ({ id }: { id: string }) => id
+      formatMessage: ({ id }: { id: string }, values?: { name?: string }) =>
+        id === 'requestTracing.instanceName' ? values?.name : id
     }),
     FormattedMessage: ({ id }: { id: string }) => id
   }
@@ -93,11 +96,13 @@ for (const file of [
   '../request-http-status.module.less',
   '../trace-details.module.less',
   '../trace-filters.module.less',
-  '../trace-table.module.less',
   '../../../../_components/monitoring/time-range-presets.module.less'
 ]) {
   mock.module(new URL(file, import.meta.url).href, { defaultExport: {} });
 }
+mock.module(new URL('../trace-table.module.less', import.meta.url).href, {
+  defaultExport: { scrollClass: 'seal-table-scroll-y' }
+});
 mock.module('@gpustack/core-ui', {
   namedExports: {
     AutoTooltip: wrap,
@@ -267,6 +272,13 @@ const search = async (q: string) => {
 };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Ant Design defers rendering validation messages until after focus moves.
+const expectValidation = (t: TestContext, key: string) =>
+  t.waitFor(async () => {
+    await act(async () => wait(0));
+    assert.ok(content().includes('requestTracing.' + key));
+  });
+
 test('a search supersedes an in-flight query without button loading, preserves pasted identifier whitespace, and omits refresh', async (t) => {
   const initialQuery = Promise.withResolvers<typeof page>();
   let listCount = 0;
@@ -374,8 +386,32 @@ test('platform filters list only router instances for a split deployment and can
   assert.equal(listQueries().at(-1)?.instance_id, undefined);
 });
 
+test('instance options and row labels follow instance and deployment changes', async (t) => {
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : { items: [row] }
+  );
+  const render = await mount(t);
+  const names = () =>
+    Array.from(selectField('instance')!.options, (option) => option.text);
+  const label = () =>
+    document.querySelector('[data-cell="request_id"]')?.textContent;
+  assert.ok(names().includes('Current instance'));
+  instances = [
+    { id: 1, name: 'Renamed' },
+    { id: 2, name: 'Router', role: 'router' }
+  ];
+  await render(7);
+  assert.ok(names().includes('Renamed'));
+  assert.ok(label()?.includes('Renamed'));
+  roles = ['router', 'prefill', 'decode'].map((name) => ({ name }));
+  await render(7);
+  assert.deepEqual(names().slice(1), ['Router']);
+  assert.ok(label()?.includes('Renamed'));
+  assert.equal(listQueries().length, 1);
+});
+
 test('load more keeps the filters and merges overlapping seconds by entry', async (t) => {
-  const next = { start: 100, end: 120, page_size: 40 };
+  const next = { start: 100, end: 120, original_end: 140, page_size: 40 };
   request.mock.mockImplementation(async (path, options) => {
     if (path.endsWith('/capabilities')) return enabled;
     if (options.params?.page_size)
@@ -418,7 +454,7 @@ for (const action of ['loadMore', 'retry']) {
       if (options.params?.q) return page;
       return {
         items: [row],
-        next_query: { start: 10, end: 30, page_size: 20 }
+        next_query: { start: 10, end: 30, original_end: 60, page_size: 20 }
       };
     });
     await mount(t);
@@ -445,7 +481,10 @@ test('a failed load more retries the same batch and a filter change cancels it',
       if (++attempt === 1) throw { response: { status: 503 } };
       return pending.promise;
     }
-    return { items: [row], next_query: { start: 10, end: 30, page_size: 20 } };
+    return {
+      items: [row],
+      next_query: { start: 10, end: 30, original_end: 60, page_size: 20 }
+    };
   });
   await mount(t);
   await click(button('requestTracing.loadMore'));
@@ -459,9 +498,13 @@ test('a failed load more retries the same batch and a filter change cancels it',
   await typeDuration('-2');
   await click(button('requestTracing.retry'));
   assert.equal(attempt, 1);
+  assert.equal(document.activeElement?.id, 'min_duration_ms');
+  await expectValidation(t, 'invalidDuration');
   await typeDuration('');
   await click(button('requestTracing.retry'));
   assert.equal(attempt, 2);
+  assert.deepEqual(listQueries().at(-1), listQueries()[1]);
+  assert.equal(listQueries().at(-1)?.original_end, 60);
   const signal = request.mock.calls.at(-1)!.arguments[1].signal;
   await select('httpStatus', '5xx');
   assert.ok(signal.aborted);
@@ -499,6 +542,61 @@ test('duration and ID edits coalesce, keep milliseconds, and reset together', as
   });
 });
 
+test('retrying a failed search reveals an invalid edit before querying again', async (t) => {
+  request.mock.mockImplementation(async (path) => {
+    if (path.endsWith('/capabilities')) return enabled;
+    throw { response: { status: 503 } };
+  });
+  await mount(t);
+  await typeIdentifier('x'.repeat(256));
+  await click(button('requestTracing.retry'));
+  assert.equal(document.activeElement?.id, 'q');
+  await expectValidation(t, 'invalidIdentifier');
+  assert.equal(listQueries().length, 1);
+  await typeIdentifier('corrected');
+  await click(button('requestTracing.retry'));
+  await act(async () => wait(420));
+  assert.equal(listQueries().length, 2);
+  assert.equal(listQueries().at(-1)?.q, 'corrected');
+});
+
+test('blocked filter changes and load more focus invalid fields and retain all edits', async (t) => {
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities')
+      ? enabled
+      : {
+          items: [row],
+          next_query: { start: 10, end: 30, original_end: 60, page_size: 20 }
+        }
+  );
+  await mount(t);
+  await typeIdentifier('x'.repeat(256));
+  await select('window', '1h', 'modelMonitoring');
+  assert.equal(document.activeElement?.id, 'q');
+  await expectValidation(t, 'invalidIdentifier');
+  await typeDuration('-1');
+  await typeIdentifier('corrected');
+  await select('instance', '1');
+  assert.equal(document.activeElement?.id, 'min_duration_ms');
+  await select('httpStatus', '5xx');
+  await act(async () => button('requestTracing.loadMore').focus());
+  await click(button('requestTracing.loadMore'));
+  assert.equal(document.activeElement?.id, 'min_duration_ms');
+  await expectValidation(t, 'invalidDuration');
+  assert.equal(listQueries().length, 1);
+  await typeDuration('100');
+  await act(async () => wait(420));
+  assert.deepEqual(listQueries().slice(1), [
+    {
+      window: '1h',
+      instance_id: 1,
+      http_status: '5xx',
+      q: 'corrected',
+      min_duration_ms: 100
+    }
+  ]);
+});
+
 test('invalid millisecond values do not run a broader query', async (t) => {
   request.mock.mockImplementation(async (path) =>
     path.endsWith('/capabilities') ? enabled : page
@@ -507,7 +605,7 @@ test('invalid millisecond values do not run a broader query', async (t) => {
   for (const value of ['0', '-1', '3.5', 'abc', '2147483648']) {
     await typeDuration(value);
     await click(button('requestTracing.search'));
-    assert.ok(content().includes('requestTracing.invalidDuration'));
+    await expectValidation(t, 'invalidDuration');
   }
   await select('httpStatus', '5xx');
   await act(async () => wait(420));
@@ -789,7 +887,7 @@ test('an oversized request ID cannot trigger a search or silently lose character
   await search('a'.repeat(256));
   await act(async () => wait(420));
   assert.equal(listQueries().length, 1);
-  assert.ok(content().includes('requestTracing.invalidIdentifier'));
+  await expectValidation(t, 'invalidIdentifier');
   await search('中'.repeat(255));
   assert.equal(listQueries().length, 2);
   assert.ok(content().includes('requestTracing.identifierTooLong'));
@@ -799,7 +897,10 @@ test('an empty batch with a continuation offers more samples', async (t) => {
   request.mock.mockImplementation(async (path, options) => {
     if (path.endsWith('/capabilities')) return enabled;
     if (options.params?.page_size) return { items: [row] };
-    return { items: [], next_query: { start: 30, end: 60, page_size: 40 } };
+    return {
+      items: [],
+      next_query: { start: 30, end: 60, original_end: 90, page_size: 40 }
+    };
   });
   await mount(t);
   assert.ok(content().includes('requestTracing.emptyBatch'));
@@ -831,7 +932,32 @@ test('large samples keep a bounded number of rows mounted and preserve scroll ac
       table.dispatchEvent(new dom.window.Event('scroll'));
     });
   };
-  await scroll(20000);
+  const viewport = document.querySelector('section')!.parentElement!;
+  const height = parseFloat(
+    viewport.style.getPropertyValue('--trace-row-height')
+  );
+  assert.ok(height > 0);
+  await scroll(height * 24);
+  assert.equal(visible()[0], '16');
+  assert.equal(
+    viewport.style.getPropertyValue('--trace-before'),
+    16 * height + 'px'
+  );
+  assert.equal(
+    viewport.style.getPropertyValue('--trace-after'),
+    (200 - 16 - visible().length) * height + 'px'
+  );
+  await scroll(height * 25);
+  assert.equal(visible()[0], '16');
+  const table = document.querySelector('section')!;
+  await act(async () => {
+    for (const index of [50, 24]) {
+      table.scrollTop = height * index;
+      table.dispatchEvent(new dom.window.Event('scroll'));
+    }
+  });
+  assert.equal(visible()[0], '16');
+  await scroll(height * 195);
   assert.equal(visible().at(-1), '199');
   await scroll(0);
   assert.equal(visible()[0], '0');

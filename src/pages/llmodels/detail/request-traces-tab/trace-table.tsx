@@ -1,5 +1,10 @@
 import { Table as SealTable } from '@gpustack/core-ui';
-import { useState, type ComponentProps, type CSSProperties } from 'react';
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties
+} from 'react';
 import { traceRecordKey } from './presentation';
 import type { TraceRecord } from './requests';
 import styles from './trace-table.module.less';
@@ -19,6 +24,8 @@ type Props = Pick<
 
 export default function TraceTable({ rows, ...props }: Props) {
   const [offset, setOffset] = useState(0);
+  // Scroll can reverse direction before React commits the previous block.
+  const pendingOffset = useRef(0);
   const first = Math.min(offset, Math.max(0, rows.length - windowSize));
   const visible = rows.slice(first, first + windowSize);
   const spacing = {
@@ -34,11 +41,14 @@ export default function TraceTable({ rows, ...props }: Props) {
       onScrollCapture={({ target }) => {
         if (
           !(target instanceof HTMLElement) ||
-          !target.classList.contains('seal-table-scroll-y')
+          !target.classList.contains(styles.scrollClass)
         )
           return;
         const block = Math.floor(target.scrollTop / (blockSize * rowHeight));
-        setOffset(Math.max(0, block - 1) * blockSize);
+        const nextOffset = Math.max(0, block - 1) * blockSize;
+        if (nextOffset === pendingOffset.current) return;
+        pendingOffset.current = nextOffset;
+        setOffset(nextOffset);
       }}
     >
       <SealTable

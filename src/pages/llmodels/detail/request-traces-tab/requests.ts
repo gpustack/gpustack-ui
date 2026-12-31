@@ -62,7 +62,12 @@ export interface TraceRecord {
 }
 export interface TraceSamples {
   items: TraceRecord[];
-  next_query?: { start: number; end: number; page_size: number } | null;
+  next_query?: {
+    start: number;
+    end: number;
+    original_end: number;
+    page_size: number;
+  } | null;
   truncated?: boolean;
 }
 

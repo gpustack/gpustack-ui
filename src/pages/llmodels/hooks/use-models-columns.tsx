@@ -24,13 +24,12 @@ import {
   type TableColumnProps
 } from '@gpustack/core-ui';
 import { Link, useIntl } from '@umijs/max';
-import { useMemoizedFn } from 'ahooks';
 import { Flex, Tooltip } from 'antd';
 import { createStyles } from 'antd-style';
 import dayjs from 'dayjs';
 import { useAtomValue } from 'jotai';
 import _ from 'lodash';
-import { useMemo, type CSSProperties } from 'react';
+import { useCallback, useMemo, type CSSProperties } from 'react';
 import ModelTag from '../../_components/model-tag';
 import { MarkerReasons, markerTexts } from '../components/pd/pd-markers';
 import PDReplicasCell from '../components/pd/pd-replicas-cell';
@@ -210,6 +209,8 @@ interface ModelsColumnsHookProps {
   canSaveRecipe?: boolean;
 }
 
+const useStaticRowActions = () => getDeploymentsPlugin().rowActions;
+
 const useModelsColumns = ({
   handleSelect,
   clusterList,
@@ -224,77 +225,83 @@ const useModelsColumns = ({
   const pluginCols = usePluginListColumns('llmodels');
   const { styles } = useStyles();
 
-  const setModelActionList = useMemoizedFn((record: any) => {
-    const filteredActions = _.filter(ActionList, (action: any) => {
-      if (action.key === 'chat') {
-        // `isModelServable` is the whole servability half of this gate: under
-        // PD a running-instance count no longer implies the model can answer
-        // (a 3P1D with its router down is four RUNNING instances and zero
-        // service), so the counter is not it. A plugin may additionally mark
-        // an unservable deployment as wakeable in the Playground (e.g.
-        // autoscaled idle-zero / idle-sleep / waking). The route-target half
-        // stays — it is a different question, "is there a live route to send
-        // the playground at", and the playground is opened by route name.
-        return (
-          (isModelServable(record) || canOpenDeploymentInPlayground(record)) &&
-          Boolean(selectPrimaryActiveRouteTarget(targetList, record))
-        );
-      }
+  // The plugin is registered once before the deployments page mounts.
+  const useRowActions =
+    getDeploymentsPlugin().useRowActions ?? useStaticRowActions;
+  const rowActions = useRowActions();
+  const setModelActionList = useCallback(
+    (record: any) => {
+      const filteredActions = _.filter(ActionList, (action: any) => {
+        if (action.key === 'chat') {
+          // `isModelServable` is the whole servability half of this gate: under
+          // PD a running-instance count no longer implies the model can answer
+          // (a 3P1D with its router down is four RUNNING instances and zero
+          // service), so the counter is not it. A plugin may additionally mark
+          // an unservable deployment as wakeable in the Playground (e.g.
+          // autoscaled idle-zero / idle-sleep / waking). The route-target half
+          // stays — it is a different question, "is there a live route to send
+          // the playground at", and the playground is opened by route name.
+          return (
+            (isModelServable(record) ||
+              canOpenDeploymentInPlayground(record)) &&
+            Boolean(selectPrimaryActiveRouteTarget(targetList, record))
+          );
+        }
 
-      if (action.key === 'start') {
-        return canResumeDeployment(record);
-      }
+        if (action.key === 'start') {
+          return canResumeDeployment(record);
+        }
 
-      if (action.key === 'stop') {
-        return canPauseDeployment(record);
-      }
-      if (action.key === 'benchmark') {
-        // Same servability gate as the playground, for the same reason: a
-        // group whose router is down has RUNNING members and answers nothing,
-        // and a run pointed at it would measure a connection error. No route
-        // target needed though — the load goes straight at the deployment,
-        // not through the gateway.
-        return (
-          isModelServable(record) &&
-          record.categories?.includes(modelCategoriesMap.llm)
-        );
-      }
-      if (action.key === 'metrics') {
-        return systemConfig?.showMonitoring;
-      }
-      if (action.key === 'saveRecipe') {
-        return (
-          !!canSaveRecipe &&
-          record.backend !== backendOptionsMap.custom &&
-          record.disaggregation?.mode !== 'custom' &&
-          record.source !== modelSourceMap.ollama_library_value &&
-          canSaveRecipeRoles(record.backend, record.roles)
-        );
-      }
+        if (action.key === 'stop') {
+          return canPauseDeployment(record);
+        }
+        if (action.key === 'benchmark') {
+          // Same servability gate as the playground, for the same reason: a
+          // group whose router is down has RUNNING members and answers nothing,
+          // and a run pointed at it would measure a connection error. No route
+          // target needed though — the load goes straight at the deployment,
+          // not through the gateway.
+          return (
+            isModelServable(record) &&
+            record.categories?.includes(modelCategoriesMap.llm)
+          );
+        }
+        if (action.key === 'metrics') {
+          return systemConfig?.showMonitoring;
+        }
+        if (action.key === 'saveRecipe') {
+          return (
+            !!canSaveRecipe &&
+            record.backend !== backendOptionsMap.custom &&
+            record.disaggregation?.mode !== 'custom' &&
+            record.source !== modelSourceMap.ollama_library_value &&
+            canSaveRecipeRoles(record.backend, record.roles)
+          );
+        }
 
-      return true;
-    });
+        return true;
+      });
 
-    const actions = filteredActions.map((action: ActionItem) => {
-      if (
-        action.key === 'start' &&
-        isSchedulePaused(record) &&
-        record.scaling_schedule?.enabled
-      ) {
-        return { ...action, label: 'models.scaling.resume' };
-      }
-      if (action.key === 'stop') {
-        return { ...action, label: getStopLabel([record]) };
-      }
-      return action;
-    });
-    return withPluginActions(
-      actions,
-      (getDeploymentsPlugin().rowActions ?? []).filter(
-        (action) => action.show?.(record) ?? true
-      )
-    );
-  });
+      const actions = filteredActions.map((action: ActionItem) => {
+        if (
+          action.key === 'start' &&
+          isSchedulePaused(record) &&
+          record.scaling_schedule?.enabled
+        ) {
+          return { ...action, label: 'models.scaling.resume' };
+        }
+        if (action.key === 'stop') {
+          return { ...action, label: getStopLabel([record]) };
+        }
+        return action;
+      });
+      return withPluginActions(
+        actions,
+        (rowActions ?? []).filter((action) => action.show?.(record) ?? true)
+      );
+    },
+    [rowActions, canSaveRecipe, targetList, systemConfig?.showMonitoring]
+  );
 
   return useMemo(() => {
     // Two prebuilt span maps for the 24-unit SealTable grid: one for

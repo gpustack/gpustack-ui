@@ -73,8 +73,7 @@ const KVCache: React.FC = () => {
   const navigate = useNavigate();
   const showSourceEntry = useSourceConfigVisible();
   const { providers, getProvider } = useCacheProviders();
-  const { clusterNameMap, workerNameMap, workerIpMap } =
-    useClusterWorkerNames();
+  const { clusterNameMap } = useClusterWorkerNames();
   const {
     openViewLogsModalStatus,
     openViewLogsModal,
@@ -199,7 +198,7 @@ const KVCache: React.FC = () => {
   });
 
   const getInstanceWorkerName = (instance: CacheServiceInstanceItem) =>
-    workerNameMap[instance.worker_id] || `#${instance.worker_id}`;
+    instance.worker_name || `#${instance.worker_id}`;
 
   const handleRecreateInstanceClick = useMemoizedFn(
     (service: ListItem, instance: CacheServiceInstanceItem) => {
@@ -228,8 +227,6 @@ const KVCache: React.FC = () => {
             getProvider(record.provider_name)?.fields,
             record.config?.fields
           )}
-          workerNameMap={workerNameMap}
-          workerIpMap={workerIpMap}
           gridTemplate={options.gridTemplate}
           prefixWidth={options.prefixWidth}
           columns={options.columns}

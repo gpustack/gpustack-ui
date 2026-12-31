@@ -8,7 +8,7 @@ import {
 } from '@/pages/resources/config';
 import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { useAtom } from 'jotai';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { queryGPUList } from '../apis';
 import { ManualGPUModeMap, ScheduleValueMap } from '../config';
@@ -265,128 +265,41 @@ export const useGenerateGPUOptions = () => {
 };
 
 export const useGenerateWorkerOptions = () => {
-  const [workerOptions, setWorkerOptions] = useState<
-    CascaderOption<{ state: string }>[]
-  >([]);
   const [clusterList, setClusterList] = useState<ResolvedClusterOption[]>([]);
-  const [workersList, setWorkersList] = useState<WorkerOption[]>([]);
   const [, setClusterListAtom] = useAtom(clusterListAtom);
-  const workersListRef = useRef<WorkerOption[]>([]);
+  const workerCacheRef = useRef<Map<number, WorkerOption>>(new Map());
   const clusterListRef = useRef<ResolvedClusterOption[]>([]);
-  const workerListVersionRef = useRef(0);
   const clusterVersionRef = useRef(0);
 
-  const buildCascaderWorkerOptions = (
-    workerList: Array<
-      Pick<WorkerListItem, 'id' | 'name' | 'cluster_id' | 'state'>
-    >,
-    clusters: Array<
-      Pick<ClusterOption, 'value' | 'label' | 'owner_principal_id'>
-    >
-  ) => {
-    const readyByCluster = new Map<
-      number,
-      CascaderOption<{ state: string }>[]
-    >();
-    for (const worker of workerList) {
-      if (worker.state !== WorkerStatusMap.ready) {
-        continue;
+  const getClusterList = useCallback(
+    async (options?: { skipErrorHandler?: boolean }) => {
+      const clusterVersion = ++clusterVersionRef.current;
+      try {
+        const clusterRes = await queryClusterList(DEPLOYABLE_CLUSTER_QUERY, {
+          skipErrorHandler: options?.skipErrorHandler
+        });
+        if (clusterVersion !== clusterVersionRef.current) {
+          return clusterListRef.current;
+        }
+        const fetchedClusterOptions = (clusterRes.items || []).map(
+          toClusterOption
+        );
+        clusterListRef.current = fetchedClusterOptions;
+        setClusterList(fetchedClusterOptions);
+        setClusterListAtom(fetchedClusterOptions);
+        return fetchedClusterOptions;
+      } catch (error) {
+        console.error('Error fetching cluster list:', error);
+        return clusterListRef.current;
       }
-      const list = readyByCluster.get(worker.cluster_id) || [];
-      list.push({
-        disabled: false,
-        state: worker.state,
-        label: worker.name,
-        value: worker.id
-      });
-      readyByCluster.set(worker.cluster_id, list);
-    }
-
-    return clusters
-      .map((cluster) => ({
-        label: cluster.label,
-        value: cluster.value,
-        parent: true,
-        // Carried so the download form can scope the worker picker to a
-        // chosen org (admin "All" view). A model file's owner is derived
-        // from the target worker's cluster, so filtering by the cluster's
-        // owner keeps them aligned.
-        owner_principal_id: cluster.owner_principal_id,
-        children: readyByCluster.get(cluster.value) || []
-      }))
-      .filter((cluster) => cluster.children.length > 0); // Filter out clusters with no workers
-  };
-
-  const getDataList = async (): Promise<
-    [WorkerListItem[], ClusterListItem[]]
-  > => {
-    const [workerRes, clusterRes] = await Promise.all([
-      queryWorkersList({
-        page: -1
-      }),
-      queryClusterList(DEPLOYABLE_CLUSTER_QUERY)
-    ]);
-    const workerList = workerRes.items || ([] as WorkerListItem[]);
-    const clusterList = clusterRes.items || ([] as ClusterListItem[]);
-    return [workerList, clusterList];
-  };
-
-  const mergeWorkerOption = (nextWorker: WorkerOption) => {
-    const existingIndex = workersListRef.current.findIndex(
-      (item) => item.value === nextWorker.value
-    );
-    const nextWorkers =
-      existingIndex >= 0
-        ? workersListRef.current.map((item, index) =>
-            index === existingIndex ? nextWorker : item
-          )
-        : [...workersListRef.current, nextWorker];
-    workersListRef.current = nextWorkers;
-    setWorkersList(nextWorkers);
-    return nextWorkers;
-  };
-
-  const getWorkerOptionList = async () => {
-    const workerVersion = ++workerListVersionRef.current;
-    const clusterVersion = ++clusterVersionRef.current;
-    const [workerList, clusterItems] = await getDataList();
-    if (workerVersion !== workerListVersionRef.current) {
-      return;
-    }
-    const fetchedWorkerOptions = workerList.map(toWorkerOption);
-    const fetchedClusterOptions = clusterItems.map(toClusterOption);
-
-    const hasNewerClusterVersion = clusterVersion !== clusterVersionRef.current;
-    const mergedById = new Map<number, WorkerOption>();
-    for (const item of fetchedWorkerOptions) {
-      mergedById.set(item.value, item);
-    }
-    for (const item of workersListRef.current) {
-      if (hasNewerClusterVersion || !mergedById.has(item.value)) {
-        mergedById.set(item.value, item);
-      }
-    }
-    const nextWorkers = Array.from(mergedById.values());
-    workersListRef.current = nextWorkers;
-    setWorkersList(nextWorkers);
-
-    const nextClusters = hasNewerClusterVersion
-      ? clusterListRef.current
-      : fetchedClusterOptions;
-    if (!hasNewerClusterVersion) {
-      clusterListRef.current = fetchedClusterOptions;
-      setClusterList(fetchedClusterOptions);
-      setClusterListAtom(fetchedClusterOptions);
-    }
-    setWorkerOptions(buildCascaderWorkerOptions(nextWorkers, nextClusters));
-  };
+    },
+    [setClusterListAtom]
+  );
 
   const resolveWorkerForDeploy = async (
     workerId: number
   ): Promise<ResolveWorkerForDeployResult> => {
-    const cachedWorker = workersListRef.current.find(
-      (worker) => worker.value === workerId
-    );
+    const cachedWorker = workerCacheRef.current.get(workerId);
     const cachedCluster = cachedWorker
       ? clusterListRef.current.find(
           (cluster) => cluster.value === cachedWorker.cluster_id
@@ -434,14 +347,10 @@ export const useGenerateWorkerOptions = () => {
     }
 
     const workerOption = toWorkerOption(workerResult.value);
-    const nextWorkers = mergeWorkerOption(workerOption);
+    workerCacheRef.current.set(workerOption.value, workerOption);
 
     if (!freshClusters) {
       return { status: 'fetch_failed' };
-    }
-
-    if (version === clusterVersionRef.current) {
-      setWorkerOptions(buildCascaderWorkerOptions(nextWorkers, freshClusters));
     }
 
     const matchedCluster = freshClusters.find(
@@ -460,11 +369,9 @@ export const useGenerateWorkerOptions = () => {
   };
 
   return {
-    getWorkerOptionList,
+    getClusterList,
     resolveWorkerForDeploy,
-    workerOptions,
-    clusterList,
-    workersList
+    clusterList
   };
 };
 

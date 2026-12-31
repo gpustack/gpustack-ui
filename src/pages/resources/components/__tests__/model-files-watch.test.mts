@@ -49,8 +49,6 @@ type Subscription = {
 
 const subscriptions: Subscription[] = [];
 let latestTableProps: any = null;
-let latestColumnsProps: any = null;
-let latestFilterBarProps: any = null;
 
 const queryModelFilesList = mock.fn<(...args: any[]) => Promise<any>>();
 const queryWorkersList = mock.fn<(...args: any[]) => Promise<any>>();
@@ -114,10 +112,7 @@ mock.module('ahooks', {
 mock.module('@gpustack/core-ui', {
   namedExports: {
     DeleteModal: forwardRef(() => null),
-    FilterBar: (props: any) => {
-      latestFilterBarProps = props;
-      return null;
-    },
+    FilterBar: empty,
     IconFont: empty,
     NoResult: empty,
     Table: (props: any) => {
@@ -156,6 +151,15 @@ mock.module('@gpustack/core-ui', {
 });
 mock.module('@/pages/_components/page-box', {
   defaultExport: ({ children }: any) => createElement('div', null, children)
+});
+mock.module('@/pages/_components/worker-select', {
+  defaultExport: empty
+});
+mock.module('@ant-design/icons', {
+  namedExports: {
+    SearchOutlined: empty,
+    SyncOutlined: empty
+  }
 });
 mock.module('@/pages/llmodels/apis', {
   namedExports: {
@@ -225,10 +229,7 @@ mock.module('@/pages/resources/config', {
   }
 });
 mockModule('../../hooks/use-files-columns.tsx', {
-  defaultExport: (props: any) => {
-    latestColumnsProps = props;
-    return [];
-  }
+  defaultExport: () => []
 });
 mock.module('@umijs/max', {
   namedExports: {
@@ -238,6 +239,9 @@ mock.module('@umijs/max', {
 });
 mock.module('antd', {
   namedExports: {
+    Button: empty,
+    Input: empty,
+    Space: ({ children }: any) => createElement('div', null, children),
     message: {
       error: empty,
       success: empty
@@ -246,16 +250,6 @@ mock.module('antd', {
 });
 
 const { default: ModelFiles } = await import('../model-files.tsx');
-
-const createDeferred = <T = any,>() => {
-  let resolve!: (value: T) => void;
-  let reject!: (error: any) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-};
 
 const makeFile = (
   id: number,
@@ -281,14 +275,6 @@ const makeFile = (
   updated_at: `2026-12-28T00:00:${String(id).padStart(2, '0')}Z`,
   is_lora: false,
   ...overrides
-});
-
-const makeWorker = (id: number, name = `worker-${id}`) => ({
-  id,
-  name,
-  cluster_id: 1,
-  state: 'ready',
-  labels: { 'worker-name': name }
 });
 
 const makePage = (
@@ -321,8 +307,6 @@ async function mount(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
   subscriptions.length = 0;
   latestTableProps = null;
-  latestColumnsProps = null;
-  latestFilterBarProps = null;
   queryModelFilesList.mock.resetCalls();
   queryWorkersList.mock.resetCalls();
   queryWorker.mock.resetCalls();
@@ -364,14 +348,6 @@ async function mount(t: TestContext) {
     get total() {
       return latestTableProps?.pagination?.total;
     },
-    get workerMap() {
-      return new Map<number, string>(
-        (latestColumnsProps?.workersList || []).map((w: any) => [
-          w.value,
-          w.label
-        ])
-      );
-    },
     async emit(subscription: Subscription, events: any[]) {
       await act(async () => {
         if (subscription.contentType === 'text') {
@@ -397,9 +373,6 @@ test('CREATE watch event refetches the current page, preserves pagination on rep
   let currentPage = makePage([file2, file1], 3, 1, 2);
 
   queryModelFilesList.mock.mockImplementation(async () => currentPage);
-  queryWorkersList.mock.mockImplementation(async () => ({
-    items: [makeWorker(10, 'worker-1')]
-  }));
 
   const h = await mount(t);
   assert.equal(subscriptions.length, 1);
@@ -444,25 +417,26 @@ test('CREATE watch event refetches the current page, preserves pagination on rep
   assert.equal(queryModelFilesList.mock.callCount(), fetchesBeforeProgress);
 });
 
-test('reloads the worker list when a newly created file belongs to an unknown worker', async (t) => {
-  const file1 = makeFile(1, 10, { state: 'ready', download_progress: 100 });
+test('CREATE watch event for a new worker preserves server-hydrated worker_name without issuing GET /workers?page=-1', async (t) => {
+  const file1 = makeFile(1, 10, {
+    worker_name: 'worker-1',
+    state: 'ready',
+    download_progress: 100
+  });
   const fileOnNewWorker = makeFile(2, 20, {
+    worker_name: 'worker-2',
     state: 'downloading',
     download_progress: 5
   });
   let currentPage = makePage([file1], 1, 1, 2);
-  let workers = [makeWorker(10, 'worker-1')];
 
   queryModelFilesList.mock.mockImplementation(async () => currentPage);
-  queryWorkersList.mock.mockImplementation(async () => ({ items: workers }));
 
   const h = await mount(t);
-  assert.equal(queryWorkersList.mock.callCount(), 1);
-  assert.equal(h.workerMap.get(10), 'worker-1');
-  assert.equal(h.workerMap.has(20), false);
+  assert.equal(queryWorkersList.mock.callCount(), 0);
+  assert.equal(h.rows[0].worker_name, 'worker-1');
 
   // Worker 20 joins and starts downloading file 2.
-  workers = [makeWorker(10, 'worker-1'), makeWorker(20, 'worker-2')];
   currentPage = makePage([fileOnNewWorker, file1], 2, 1, 2);
 
   await h.emit(subscriptions[0], [
@@ -471,101 +445,6 @@ test('reloads the worker list when a newly created file belongs to an unknown wo
   await h.advance(1000);
 
   assert.deepEqual(h.ids, [2, 1]);
-  assert.equal(queryWorkersList.mock.callCount(), 2);
-  assert.equal(h.workerMap.get(20), 'worker-2');
-});
-
-test('does not loop reloading workers when an unknown worker_id remains absent after reload', async (t) => {
-  const file1 = makeFile(1, 10, { state: 'ready', download_progress: 100 });
-  const fileOnDeletedWorker = makeFile(2, 999, {
-    state: 'ready',
-    download_progress: 100
-  });
-  let currentPage = makePage([file1], 1, 1, 2);
-
-  queryModelFilesList.mock.mockImplementation(async () => currentPage);
-  queryWorkersList.mock.mockImplementation(async () => ({
-    items: [makeWorker(10, 'worker-1')]
-  }));
-
-  const h = await mount(t);
-  assert.equal(queryWorkersList.mock.callCount(), 1);
-
-  currentPage = makePage([fileOnDeletedWorker, file1], 2, 1, 2);
-  await h.emit(subscriptions[0], [
-    { type: EventType.CREATE, data: fileOnDeletedWorker }
-  ]);
-  await h.advance(1000);
-
-  // Reloaded once for worker 999, then stopped even though 999 is still missing.
-  assert.equal(queryWorkersList.mock.callCount(), 2);
-  await h.advance(3000);
-  assert.equal(queryWorkersList.mock.callCount(), 2);
-
-  // Manual refresh clears the attempted cache so a later recovery can retry.
-  queryWorkersList.mock.mockImplementation(async () => ({
-    items: [makeWorker(10, 'worker-1'), makeWorker(999, 'worker-999')]
-  }));
-  await act(async () => {
-    latestFilterBarProps.handleSearch();
-  });
-  assert.equal(queryWorkersList.mock.callCount(), 3);
-  assert.equal(h.workerMap.get(999), 'worker-999');
-});
-
-test('avoids duplicate mount worker fetches and follows up when another unknown worker arrives mid-reload', async (t) => {
-  const mountWorkersDeferred = createDeferred<any>();
-  const reloadWorkersDeferred = createDeferred<any>();
-  const file1 = makeFile(1, 10, { state: 'ready', download_progress: 100 });
-  const file2 = makeFile(2, 20, { state: 'downloading', download_progress: 5 });
-  const file3 = makeFile(3, 30, { state: 'downloading', download_progress: 5 });
-  let currentPage = makePage([file1], 1, 1, 2);
-  let workerCall = 0;
-
-  queryModelFilesList.mock.mockImplementation(async () => currentPage);
-  queryWorkersList.mock.mockImplementation(async () => {
-    workerCall += 1;
-    if (workerCall === 1) return mountWorkersDeferred.promise;
-    if (workerCall === 2) return reloadWorkersDeferred.promise;
-    return {
-      items: [
-        makeWorker(10, 'worker-1'),
-        makeWorker(20, 'worker-2'),
-        makeWorker(30, 'worker-3')
-      ]
-    };
-  });
-
-  const h = await mount(t);
-  // Table data already arrived with worker 10 while initial worker fetch is still pending.
-  assert.deepEqual(h.ids, [1]);
-  assert.equal(queryWorkersList.mock.callCount(), 1);
-
-  await act(async () => {
-    mountWorkersDeferred.resolve({ items: [makeWorker(10, 'worker-1')] });
-  });
-  assert.equal(queryWorkersList.mock.callCount(), 1);
-  assert.equal(h.workerMap.get(10), 'worker-1');
-
-  // File on worker 20 triggers reload #2 (kept in flight).
-  currentPage = makePage([file2, file1], 2, 1, 2);
-  await h.emit(subscriptions[0], [{ type: EventType.CREATE, data: file2 }]);
-  await h.advance(1000);
-  assert.equal(queryWorkersList.mock.callCount(), 2);
-
-  // While reload #2 is in flight, file on worker 30 arrives.
-  currentPage = makePage([file3, file2], 3, 1, 2);
-  await h.emit(subscriptions[0], [{ type: EventType.CREATE, data: file3 }]);
-  await h.advance(1000);
-  assert.equal(queryWorkersList.mock.callCount(), 2);
-
-  // Reload #2 finishes with only worker 20; worker 30 triggers follow-up reload #3.
-  await act(async () => {
-    reloadWorkersDeferred.resolve({
-      items: [makeWorker(10, 'worker-1'), makeWorker(20, 'worker-2')]
-    });
-  });
-  assert.equal(queryWorkersList.mock.callCount(), 3);
-  assert.equal(h.workerMap.get(20), 'worker-2');
-  assert.equal(h.workerMap.get(30), 'worker-3');
+  assert.equal(h.rows[0].worker_name, 'worker-2');
+  assert.equal(queryWorkersList.mock.callCount(), 0);
 });

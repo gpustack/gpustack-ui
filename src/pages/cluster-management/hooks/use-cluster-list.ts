@@ -1,6 +1,5 @@
 import { resourceOverviewAtom } from '@/atoms/models';
 import { queryClusterList } from '@/pages/cluster-management/apis';
-import { queryWorkersList } from '@/pages/resources/apis';
 import { useAtom } from 'jotai';
 import { useState } from 'react';
 import { queryDashboardData } from '../../dashboard/apis';
@@ -38,29 +37,6 @@ export default function useClusterList() {
     }
   };
 
-  const fetchWorkerList = async () => {
-    try {
-      const res = await queryWorkersList(
-        { page: -1 },
-        {
-          skipErrorHandler: true
-        }
-      );
-      const list = res?.items?.map((item: any) => ({
-        cluster_id: item.cluster_id,
-        state: item.state,
-        label: item.name,
-        value: item.id,
-        id: item.id,
-        labels: item.labels || {},
-        name: item.name
-      }));
-      return list;
-    } catch (error) {
-      return [];
-    }
-  };
-
   const fetchResource = async () => {
     try {
       const res = await queryDashboardData();
@@ -84,7 +60,6 @@ export default function useClusterList() {
     resourceAtom,
     resourceCount,
     fetchResource,
-    fetchWorkerList,
     fetchClusterList
   };
 }

@@ -66,7 +66,6 @@ interface ServiceOverviewProps {
   data: ListItem | null;
   provider?: CacheProviderItem;
   clusterNameMap: Record<number, string>;
-  workerNameMap: Record<number, string>;
   onViewLogs: (row: ListItem) => void;
 }
 
@@ -74,7 +73,6 @@ const ServiceOverview: React.FC<ServiceOverviewProps> = ({
   data,
   provider,
   clusterNameMap,
-  workerNameMap,
   onViewLogs
 }) => {
   const intl = useIntl();
@@ -94,7 +92,7 @@ const ServiceOverview: React.FC<ServiceOverviewProps> = ({
   // a concrete worker exists only for a pinned replicas service;
   // per_node spans workers, so it renders no Worker row at all
   const workerName = data.worker_id
-    ? workerNameMap[data.worker_id] || '-'
+    ? data.worker_name || `#${data.worker_id}`
     : null;
 
   const items: DescriptionsProps['items'] = [

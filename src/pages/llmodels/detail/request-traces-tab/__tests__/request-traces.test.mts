@@ -692,27 +692,6 @@ test('request filters and scoped detail IDs use separate query contracts', async
   ]);
 });
 
-test('duration cells truncate only the labels and keep both measurements visible', async (t) => {
-  const items = [
-    { ...row, duration_ms: 96123, request_metrics: { ttft_ms: 12345 } }
-  ];
-  request.mock.mockImplementation(async (path) =>
-    path.endsWith('/capabilities') ? enabled : { items }
-  );
-  await mount(t);
-  const cell = document.querySelector('[data-cell="duration_ms"]')!;
-  assert.deepEqual(
-    Array.from(cell.querySelectorAll('[data-auto-tooltip]'), (label) => [
-      label.textContent,
-      label.nextElementSibling?.textContent
-    ]),
-    [
-      ['requestTracing.duration', '96.123 s'],
-      ['requestTracing.ttft', '12.345 s']
-    ]
-  );
-});
-
 test('HTTP cells show a dot and code with response flags available on focus', async (t) => {
   const items = [
     { ...row, response_flags: 'DC, UT' },
@@ -950,6 +929,27 @@ test('an empty batch with a continuation offers more samples', async (t) => {
   assert.ok(!content().includes('requestTracing.noRecords'));
   await click(button('requestTracing.loadMore'));
   assert.ok(content().includes(row.request_id!));
+});
+
+test('duration cells truncate only the labels and keep both measurements visible', async (t) => {
+  const items = [
+    { ...row, duration_ms: 123000, request_metrics: { ttft_ms: 0 } }
+  ];
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : { items }
+  );
+  await mount(t);
+  const cell = document.querySelector('[data-cell="duration_ms"]')!;
+  assert.deepEqual(
+    Array.from(cell.querySelectorAll('[data-auto-tooltip]'), (label) => [
+      label.textContent,
+      label.nextElementSibling?.textContent
+    ]),
+    [
+      ['requestTracing.duration', '123 s'],
+      ['requestTracing.ttft', '0 ms']
+    ]
+  );
 });
 
 test('large samples keep a bounded number of rows mounted and preserve scroll access', async (t) => {

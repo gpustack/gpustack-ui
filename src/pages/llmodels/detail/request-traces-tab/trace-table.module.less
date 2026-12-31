@@ -1,7 +1,16 @@
+// SealTable 1.3.1 has no virtual body API. The scroll container holds a
+// sticky header and a padded body, with one fixed-height box per row.
+// Keep these selectors together and verify them on core-ui upgrades.
+@scrollClass: seal-table-scroll-y;
+
+:export {
+  scrollClass: @scrollClass;
+}
+
 .viewport {
   min-width: 0;
 
-  :global(.seal-table-scroll-y .header-row-wrapper) {
+  :global(.@{scrollClass} .header-row-wrapper) {
     background:
       linear-gradient(
         var(--ant-color-fill-tertiary),

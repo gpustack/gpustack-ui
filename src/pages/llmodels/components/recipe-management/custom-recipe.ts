@@ -481,7 +481,7 @@ const GPU_MODELS: Record<string, string[]> = {
     '950PR',
     '950DT'
   ],
-  hygon: ['K100_AI', 'K100 AI', 'Z100', 'BW1000'],
+  hygon: ['K100_AI', 'K100 AI', 'Z100', 'BW100', 'BW1000', 'BW1100'],
   mthreads: ['MTT S4000', 'MTT S5000'],
   iluvatar: ['BI-V150'],
   cambricon: ['MLU590', 'MLU580', 'MLU370'],

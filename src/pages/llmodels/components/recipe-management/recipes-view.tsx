@@ -20,22 +20,15 @@ import {
 } from '@gpustack/core-ui';
 import { useAccess, useIntl } from '@umijs/max';
 import { useDebounceFn, useSize } from 'ahooks';
-import {
-  Button,
-  Checkbox,
-  Input,
-  Modal,
-  Space,
-  Tag,
-  Tooltip,
-  message
-} from 'antd';
+import { Button, Input, Modal, Space, Tag, Tooltip, message } from 'antd';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  RecipeHardwareOption,
   deleteCustomRecipe,
   exportRecipes,
   queryCustomRecipe,
   queryRecipe,
+  queryRecipeHardware,
   queryRecipeVariants,
   updateCustomRecipe
 } from '../../apis/recipes';
@@ -78,7 +71,7 @@ interface Filters {
   source?: RecipeSourceFilter;
   backend?: string;
   vendor?: string;
-  verified: boolean;
+  hardware?: string;
 }
 
 interface Sort {
@@ -133,9 +126,11 @@ const RecipesView: React.FC<{
     pagination.perPage || DEFAULT_PAGE_SIZE
   );
   const [filters, setFilters] = useState<Filters>({
-    search: '',
-    verified: false
+    search: ''
   });
+  const [hardwareOptions, setHardwareOptions] = useState<
+    RecipeHardwareOption[]
+  >([]);
   const owner = getCurrentOrg()?.id ?? null;
   const [loading, setLoading] = useState(false);
   // Set once the first listing lands, so the table shows no empty state
@@ -189,7 +184,7 @@ const RecipesView: React.FC<{
         source: nextFilters.source,
         backend: nextFilters.backend,
         vendor: nextFilters.vendor,
-        verified: nextFilters.verified || undefined,
+        hardware: nextFilters.hardware,
         sort_by: sortBy(nextSort)
       });
       if (requestId !== requestRef.current) {
@@ -229,13 +224,35 @@ const RecipesView: React.FC<{
     { wait: 300 }
   );
 
+  const loadHardware = async () => {
+    try {
+      const res = await queryRecipeHardware();
+      setHardwareOptions(res?.items || []);
+    } catch {
+      // Keep previous options when hardware metadata fails to load.
+    }
+  };
+
   useEffect(() => {
     load(1);
+    loadHardware();
     return () => {
       drawerRequest.current++;
       requestRef.current += 1;
     };
   }, []);
+
+  const gpuFilterOptions = useMemo(() => {
+    const items = filters.vendor
+      ? hardwareOptions.filter((item) => item.vendor === filters.vendor)
+      : hardwareOptions;
+    return items.map((item) => ({
+      value: item.label,
+      label: filters.vendor
+        ? item.label
+        : `${RecipeVendorLabels[item.vendor] || item.vendor} · ${item.label}`
+    }));
+  }, [hardwareOptions, filters.vendor]);
 
   const changeFilters = (patch: Partial<Filters>) => {
     const next = { ...filters, ...patch };
@@ -287,6 +304,7 @@ const RecipesView: React.FC<{
     // A configuration renamed is no longer the one selected.
     rowSelection.clearSelections();
     await load();
+    loadHardware();
   };
 
   const handleDelete = (record: CustomRecipeRecord, variant: RecipeVariant) => {
@@ -307,6 +325,7 @@ const RecipesView: React.FC<{
         message.success(intl.formatMessage({ id: 'common.message.success' }));
         rowSelection.clearSelections();
         await load();
+        loadHardware();
       }
     });
   };
@@ -615,9 +634,21 @@ const RecipesView: React.FC<{
                 allowClear
                 style={{ width: compact ? 120 : 140 }}
                 value={filters.vendor}
-                onChange={(vendor) =>
-                  changeFilters({ vendor: vendor as string | undefined })
-                }
+                onChange={(vendor) => {
+                  const nextVendor = vendor as string | undefined;
+                  const keepHardware =
+                    !filters.hardware ||
+                    !nextVendor ||
+                    hardwareOptions.some(
+                      (item) =>
+                        item.vendor === nextVendor &&
+                        item.label === filters.hardware
+                    );
+                  changeFilters({
+                    vendor: nextVendor,
+                    hardware: keepHardware ? filters.hardware : undefined
+                  });
+                }}
                 placeholder={intl.formatMessage({
                   id: 'models.recipe.manage.vendor'
                 })}
@@ -625,14 +656,20 @@ const RecipesView: React.FC<{
                   ([value, label]) => ({ label, value })
                 )}
               />
-              <Checkbox
-                checked={filters.verified}
-                onChange={(e) => changeFilters({ verified: e.target.checked })}
-              >
-                {intl.formatMessage({
-                  id: 'models.recipe.manage.verifiedOnly'
+              <BaseSelect
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                style={{ width: compact ? 150 : 180 }}
+                value={filters.hardware}
+                onChange={(hardware) =>
+                  changeFilters({ hardware: hardware as string | undefined })
+                }
+                placeholder={intl.formatMessage({
+                  id: 'models.recipe.manage.gpuModel'
                 })}
-              </Checkbox>
+                options={gpuFilterOptions}
+              />
             </Space>
           }
           right={
@@ -727,6 +764,7 @@ const RecipesView: React.FC<{
         onImported={() => {
           setImporting(false);
           load();
+          loadHardware();
         }}
       />
     </>

@@ -105,7 +105,8 @@ mock.module(new URL('../trace-table.module.less', import.meta.url).href, {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    AutoTooltip: wrap,
+    AutoTooltip: ({ children }: { children: ReactNode }) =>
+      createElement('span', { 'data-auto-tooltip': true }, children),
     CardWrapper: wrap,
     OverlayScroller: wrap,
     SectionTitle: wrap,
@@ -597,6 +598,27 @@ test('blocked filter changes and load more focus invalid fields and retain all e
   ]);
 });
 
+test('editing the other text filter preserves focus, validation and both drafts', async (t) => {
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : page
+  );
+  await mount(t);
+  await typeDuration('-1');
+  const identifier = document.querySelector<HTMLInputElement>('#q')!;
+  await act(async () => identifier.focus());
+  await typeIdentifier('pending-id');
+  await act(async () => wait(420));
+  await expectValidation(t, 'invalidDuration');
+  assert.equal(document.activeElement, identifier);
+  assert.equal(listQueries().length, 1);
+
+  await typeDuration('150');
+  await act(async () => wait(420));
+  assert.equal(listQueries().length, 2);
+  assert.equal(listQueries()[1]?.q, 'pending-id');
+  assert.equal(listQueries()[1]?.min_duration_ms, 150);
+});
+
 test('invalid millisecond values do not run a broader query', async (t) => {
   request.mock.mockImplementation(async (path) =>
     path.endsWith('/capabilities') ? enabled : page
@@ -668,6 +690,27 @@ test('request filters and scoped detail IDs use separate query contracts', async
     ],
     ['/models/4/request-traces/abc', { request_id: 'trace-request' }]
   ]);
+});
+
+test('duration cells truncate only the labels and keep both measurements visible', async (t) => {
+  const items = [
+    { ...row, duration_ms: 96123, request_metrics: { ttft_ms: 12345 } }
+  ];
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : { items }
+  );
+  await mount(t);
+  const cell = document.querySelector('[data-cell="duration_ms"]')!;
+  assert.deepEqual(
+    Array.from(cell.querySelectorAll('[data-auto-tooltip]'), (label) => [
+      label.textContent,
+      label.nextElementSibling?.textContent
+    ]),
+    [
+      ['requestTracing.duration', '96.123 s'],
+      ['requestTracing.ttft', '12.345 s']
+    ]
+  );
 });
 
 test('HTTP cells show a dot and code with response flags available on focus', async (t) => {

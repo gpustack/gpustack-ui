@@ -1,5 +1,16 @@
-import { Flex, Typography } from 'antd';
+import { AutoTooltip } from '@gpustack/core-ui';
+import { Flex } from 'antd';
 import { formatTraceDuration, type TraceMessage } from './presentation';
+
+// Keep each measurement on one line in the fixed-height trace row.
+function durationLine(label: string, ms: number, color: string) {
+  return (
+    <Flex gap={4} style={{ color }}>
+      <AutoTooltip ghost>{label}</AutoTooltip>
+      <span style={{ flexShrink: 0 }}>{formatTraceDuration(ms)}</span>
+    </Flex>
+  );
+}
 
 export default function RequestDurationCell({
   label,
@@ -13,15 +24,14 @@ export default function RequestDurationCell({
   t: TraceMessage;
 }) {
   return (
-    <Flex vertical gap={2}>
-      <Typography.Text>
-        {label} {formatTraceDuration(durationMs)}
-      </Typography.Text>
-      {firstResponseMs != null && (
-        <Typography.Text type="secondary">
-          {t('ttft')} {formatTraceDuration(firstResponseMs)}
-        </Typography.Text>
-      )}
+    <Flex vertical gap={2} style={{ minWidth: 0 }}>
+      {durationLine(label, durationMs, 'var(--ant-color-text)')}
+      {firstResponseMs != null &&
+        durationLine(
+          t('ttft'),
+          firstResponseMs,
+          'var(--ant-color-text-description)'
+        )}
     </Flex>
   );
 }

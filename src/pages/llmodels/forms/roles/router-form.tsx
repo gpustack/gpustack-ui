@@ -569,7 +569,7 @@ const RouterForm: React.FC<RouterFormProps> = ({
         preserve
         extra={
           showCustomImageFields && !isMotorRouter ? (
-            <RouterCommandHelp mode={activeMode} />
+            <RouterCommandHelp mode={activeMode} router={effectiveRouter} />
           ) : undefined
         }
         rules={

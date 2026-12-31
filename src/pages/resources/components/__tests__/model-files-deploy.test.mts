@@ -73,6 +73,15 @@ mock.module('@/hooks/use-table-fetch', {
 mock.module('@/pages/_components/page-box', {
   defaultExport: ({ children }: any) => createElement('div', null, children)
 });
+mock.module('@/pages/_components/worker-select', {
+  defaultExport: empty
+});
+mock.module('@ant-design/icons', {
+  namedExports: {
+    SearchOutlined: empty,
+    SyncOutlined: empty
+  }
+});
 mock.module('@/pages/llmodels/apis', {
   namedExports: {
     createModel: async () => ({ id: 1 }),
@@ -171,6 +180,9 @@ mock.module('ahooks', {
 });
 mock.module('antd', {
   namedExports: {
+    Button: empty,
+    Input: empty,
+    Space: ({ children }: any) => createElement('div', null, children),
     message: {
       error: messageError,
       success: messageSuccess
@@ -237,7 +249,7 @@ const mountModelFiles = async () => {
   };
 };
 
-test('deploying a file on a worker missing from the stale list fetches that worker and refreshes clusters without refetching all workers', async () => {
+test('mount only fetches clusters (no full /workers?page=-1), and deploying resolves worker on demand and caches it', async () => {
   resetMocks();
   const initialCluster = {
     id: 1,
@@ -259,17 +271,6 @@ test('deploying a file on a worker missing from the stale list fetches that work
     ready_workers: 1,
     gpus: 4
   };
-  queryWorkersList.mock.mockImplementation(async () => ({
-    items: [
-      {
-        id: 10,
-        name: 'worker-1',
-        cluster_id: 1,
-        state: 'ready',
-        labels: { 'worker-name': 'worker-1' }
-      }
-    ]
-  }));
   let clusterCall = 0;
   queryClusterList.mock.mockImplementation(async () => {
     clusterCall += 1;
@@ -287,7 +288,8 @@ test('deploying a file on a worker missing from the stale list fetches that work
 
   const mounted = await mountModelFiles();
   try {
-    assert.equal(queryWorkersList.mock.callCount(), 1);
+    // Must never issue fleet-wide GET /workers?page=-1 on mount.
+    assert.equal(queryWorkersList.mock.callCount(), 0);
     assert.equal(queryClusterList.mock.callCount(), 1);
 
     const fileOnNewWorker = makeFile(101, 20);
@@ -295,8 +297,8 @@ test('deploying a file on a worker missing from the stale list fetches that work
       await latestColumnsProps.handleSelect('deploy', fileOnNewWorker);
     });
 
-    // Must not refetch full /workers?page=-1; uses single queryWorker + cluster refresh.
-    assert.equal(queryWorkersList.mock.callCount(), 1);
+    // Uses single queryWorker + cluster refresh, never full /workers?page=-1.
+    assert.equal(queryWorkersList.mock.callCount(), 0);
     assert.equal(queryWorker.mock.callCount(), 1);
     assert.deepEqual(queryWorker.mock.calls[0].arguments, [
       20,
@@ -327,7 +329,7 @@ test('deploying a file on a worker missing from the stale list fetches that work
     );
     assert.equal(messageError.mock.callCount(), 0);
 
-    // Subsequent deploy on the same worker hits the merged cache (no extra requests).
+    // Subsequent deploy on the same worker hits the cache (no extra requests).
     await act(async () => {
       latestDeployModalProps.onCancel();
     });
@@ -555,14 +557,10 @@ test('ignores a stale deploy resolution when another deploy click finishes later
   }
 });
 
-test('a slower mount worker fetch keeps newer cluster and worker data resolved on deploy while preserving other workers', async () => {
+test('a slower mount cluster fetch does not overwrite newer cluster data resolved on deploy', async () => {
   resetMocks();
-  const mountWorkersDeferred = createDeferred<any>();
   const mountClustersDeferred = createDeferred<any>();
 
-  queryWorkersList.mock.mockImplementationOnce(
-    () => mountWorkersDeferred.promise
-  );
   let clusterCalls = 0;
   queryClusterList.mock.mockImplementation(async () => {
     clusterCalls += 1;
@@ -594,33 +592,15 @@ test('a slower mount worker fetch keeps newer cluster and worker data resolved o
 
   const mounted = await mountModelFiles();
   try {
-    // Deploy clicked before initial mount fetch completes.
+    // Deploy clicked before initial mount cluster fetch completes.
     await act(async () => {
       await latestColumnsProps.handleSelect('deploy', makeFile(301, 20));
     });
     assert.equal(latestDeployModalProps.open, true);
     assert.equal(latestDeployModalProps.clusterList[0].workers, 2);
 
-    // Mount fetch resolves late with stale cluster count and stale worker-20 label, plus worker-10.
+    // Mount fetch resolves late with stale zero-worker cluster count.
     await act(async () => {
-      mountWorkersDeferred.resolve({
-        items: [
-          {
-            id: 10,
-            name: 'worker-10',
-            cluster_id: 1,
-            state: 'ready',
-            labels: { 'worker-name': 'worker-10' }
-          },
-          {
-            id: 20,
-            name: 'worker-20-stale',
-            cluster_id: 1,
-            state: 'ready',
-            labels: { 'worker-name': 'worker-20-stale' }
-          }
-        ]
-      });
       mountClustersDeferred.resolve({
         items: [
           {
@@ -637,14 +617,10 @@ test('a slower mount worker fetch keeps newer cluster and worker data resolved o
       });
     });
 
-    // Newer cluster count and newer worker-20 are kept, while worker-10 is still populated.
+    // Newer cluster count is preserved and no full worker list was fetched.
     assert.equal(latestDeployModalProps.clusterList[0].workers, 2);
     assert.equal(getDefaultStore().get(clusterListAtom)[0].workers, 2);
-    const byId = new Map(
-      latestColumnsProps.workersList.map((w: any) => [w.value, w])
-    );
-    assert.equal((byId.get(10) as any)?.label, 'worker-10');
-    assert.equal((byId.get(20) as any)?.label, 'worker-20-fresh');
+    assert.equal(queryWorkersList.mock.callCount(), 0);
   } finally {
     await mounted.unmount();
   }

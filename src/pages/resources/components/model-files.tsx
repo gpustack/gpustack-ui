@@ -3,6 +3,7 @@ import { PageAction } from '@/config';
 import { PaginationKey, TABLE_SORT_DIRECTIONS } from '@/config/settings';
 import useTableFetch from '@/hooks/use-table-fetch';
 import PageBox from '@/pages/_components/page-box';
+import WorkerSelect from '@/pages/_components/worker-select';
 import { createModel } from '@/pages/llmodels/apis';
 import DeployModal from '@/pages/llmodels/components/deployment/deploy-modal';
 import DownloadModal from '@/pages/llmodels/components/download';
@@ -19,6 +20,7 @@ import {
   type WorkerOption
 } from '@/pages/llmodels/hooks/use-form-initial-values';
 import useRecognizeAudio from '@/pages/llmodels/hooks/use-recognize-audio';
+import { SearchOutlined, SyncOutlined } from '@ant-design/icons';
 import {
   DeleteModal,
   FilterBar,
@@ -31,18 +33,17 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl, useNavigate } from '@umijs/max';
 import { useMemoizedFn } from 'ahooks';
-import { message } from 'antd';
+import { Button, Input, message, Space } from 'antd';
 import { useAtom } from 'jotai';
 import _ from 'lodash';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  MODEL_FILES_API,
   deleteModelFile,
   downloadModelFile,
+  MODEL_FILES_API,
   queryModelFilesList,
   retryDownloadModelFile
 } from '../apis';
-import { WorkerStatusMap } from '../config';
 import { ModelFile as ListItem } from '../config/types';
 import useFilesColumns from '../hooks/use-files-columns';
 import {
@@ -62,23 +63,13 @@ const DEPLOY_ERROR_MESSAGE_MAP = {
 const ModelFiles = () => {
   const { identifyModelTask } = useRecognizeAudio();
   const { checkCurrentbackend } = useCheckBackend();
-  const {
-    getWorkerOptionList,
-    resolveWorkerForDeploy,
-    workerOptions,
-    clusterList,
-    workersList
-  } = useGenerateWorkerOptions();
+  const { getClusterList, resolveWorkerForDeploy, clusterList } =
+    useGenerateWorkerOptions();
   const { saveScrollHeight, restoreScrollHeight } = useBodyScroll();
   const [modelsExpandKeys, setModelsExpandKeys] = useAtom(modelsExpandKeysAtom);
   const navigate = useNavigate();
   const modelFilesByIdRef = useRef<Map<string | number, ListItem>>(new Map());
   const deployRequestIdRef = useRef(0);
-  const mountedRef = useRef(true);
-  const isLoadingWorkersRef = useRef(false);
-  const hasLoadedWorkersRef = useRef(false);
-  const attemptedMissingWorkerIdsRef = useRef<Set<number>>(new Set());
-  const [workersFetchCount, setWorkersFetchCount] = useState(0);
   const deleteModelFileSafely = useMemoizedFn(
     async (id: string | number, params: { checked: boolean }) => {
       const record = modelFilesByIdRef.current.get(id);
@@ -149,78 +140,22 @@ const ModelFiles = () => {
     isGGUF: false
   });
 
-  const loadWorkerOptions = useMemoizedFn(async () => {
-    if (isLoadingWorkersRef.current) {
-      return;
-    }
-    isLoadingWorkersRef.current = true;
-    let succeeded = false;
-    try {
-      await getWorkerOptionList();
-      succeeded = true;
-    } catch {
-      // Ignore error; handled by global request handler or retried on next update.
-    } finally {
-      isLoadingWorkersRef.current = false;
-      hasLoadedWorkersRef.current = true;
-      if (succeeded && mountedRef.current) {
-        setWorkersFetchCount((count) => count + 1);
-      }
-    }
-  });
-
   useEffect(() => {
-    mountedRef.current = true;
-    loadWorkerOptions();
+    getClusterList();
     return () => {
-      mountedRef.current = false;
       deployRequestIdRef.current += 1;
     };
   }, []);
-
-  useEffect(() => {
-    if (!hasLoadedWorkersRef.current || isLoadingWorkersRef.current) {
-      return;
-    }
-    const knownWorkerIds = new Set(workersList.map((worker) => worker.value));
-    for (const id of knownWorkerIds) {
-      attemptedMissingWorkerIdsRef.current.delete(id);
-    }
-    const missingWorkerIds = Array.from(
-      new Set(
-        dataSource.dataList
-          .map((item) => item.worker_id)
-          .filter(
-            (workerId): workerId is number =>
-              typeof workerId === 'number' &&
-              !knownWorkerIds.has(workerId) &&
-              !attemptedMissingWorkerIdsRef.current.has(workerId)
-          )
-      )
-    );
-    if (!missingWorkerIds.length) {
-      return;
-    }
-    for (const workerId of missingWorkerIds) {
-      attemptedMissingWorkerIdsRef.current.add(workerId);
-    }
-    loadWorkerOptions();
-  }, [dataSource.dataList, workersList, workersFetchCount]);
 
   const extractFileName = (name: string) => {
     return name.replace(filterPattern, '$1');
   };
 
-  const handleWorkerChange = (value: number) => {
+  const handleWorkerChange = (value?: number) => {
     handleQueryChange({
       page: 1,
       worker_id: value
     });
-  };
-
-  const handleRefresh = () => {
-    attemptedMissingWorkerIdsRef.current.clear();
-    handleSearch();
   };
 
   const checkIsGGUF = (record: ListItem) => {
@@ -254,7 +189,7 @@ const ModelFiles = () => {
   const generateInitialValues = (
     record: ListItem,
     gpuOptions: any[],
-    worker?: WorkerOption
+    worker: WorkerOption
   ) => {
     const isGGUF = checkIsGGUF(record);
     const audioModelTag = identifyModelTask(
@@ -273,12 +208,10 @@ const ModelFiles = () => {
     );
 
     // select the worker current model file is downloaded to.
-    const resolvedWorker =
-      worker ?? _.find(workersList, { value: record.worker_id });
-    const targetWorker = resolvedWorker?.labels?.['worker-name'];
+    const targetWorker = worker?.labels?.['worker-name'];
 
     return {
-      cluster_id: resolvedWorker?.cluster_id,
+      cluster_id: worker?.cluster_id,
       ...getModelInfo(record),
       worker_selector: targetWorker
         ? {
@@ -313,6 +246,14 @@ const ModelFiles = () => {
         await retryDownloadModelFile(record.id);
         showSuccess();
       } else if (val === 'deploy') {
+        if (record.worker_id === undefined || record.worker_id === null) {
+          message.error(
+            intl.formatMessage({
+              id: DEPLOY_ERROR_MESSAGE_MAP.worker_not_found
+            })
+          );
+          return;
+        }
         const requestId = ++deployRequestIdRef.current;
         const resolved = await resolveWorkerForDeploy(record.worker_id);
         if (requestId !== deployRequestIdRef.current) {
@@ -428,38 +369,52 @@ const ModelFiles = () => {
 
   const columns = useFilesColumns({
     handleSelect,
-    sortOrder,
-    workersList
+    sortOrder
   });
-
-  const readyWorkers = useMemo(() => {
-    return workerOptions.map((item) => ({
-      ...item,
-      children: item.children?.filter(
-        (child) => child.state === WorkerStatusMap.ready
-      )
-    }));
-  }, [workerOptions]);
 
   return (
     <>
       <PageBox>
         <FilterBar
           actionType="dropdown"
-          selectHolder={intl.formatMessage({ id: 'resources.filter.worker' })}
-          inputHolder={intl.formatMessage({ id: 'resources.filter.path' })}
           buttonText={intl.formatMessage({
             id: 'resources.modelfiles.download'
           })}
-          handleSelectChange={handleWorkerChange}
           handleDeleteByBatch={handleDeleteByBatch}
           handleClickPrimary={handleClickDropdown}
-          handleSearch={handleRefresh}
-          selectOptions={workersList}
+          handleSearch={handleSearch}
           handleInputChange={handleNameChange}
           rowSelection={rowSelection}
           actionItems={onLineSourceOptions}
-          showSelect={true}
+          left={
+            <Space>
+              <Input
+                prefix={
+                  <SearchOutlined
+                    style={{ color: 'var(--ant-color-text-placeholder)' }}
+                  />
+                }
+                placeholder={intl.formatMessage({
+                  id: 'resources.filter.path'
+                })}
+                style={{ width: 230 }}
+                allowClear
+                onChange={handleNameChange}
+              />
+              <WorkerSelect
+                control="filter"
+                style={{ width: 230 }}
+                onChange={handleWorkerChange}
+              />
+              <Button
+                type="text"
+                aria-label={intl.formatMessage({ id: 'common.button.refresh' })}
+                style={{ color: 'var(--ant-color-text-tertiary)' }}
+                onClick={handleSearch}
+                icon={<SyncOutlined />}
+              />
+            </Space>
+          }
         ></FilterBar>
         <SealTable
           tableName={PaginationKey.ModelFiles}
@@ -493,8 +448,8 @@ const ModelFiles = () => {
           open={downloadModalStatus.show}
           source={downloadModalStatus.source}
           width={downloadModalStatus.width}
-          workerOptions={readyWorkers}
-          workersList={workersList}
+          clusterList={clusterList}
+          onRefreshClusters={getClusterList}
         ></DownloadModal>
         <DeployModal
           deploymentType="modelFiles"

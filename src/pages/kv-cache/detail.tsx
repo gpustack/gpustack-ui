@@ -36,7 +36,7 @@ const CacheServiceDetail: React.FC = () => {
   const [detailData, setDetailData] = useState<ListItem | null>(null);
   const [instances, setInstances] = useState<CacheServiceInstanceItem[]>([]);
   const { getProvider } = useCacheProviders();
-  const { clusterNameMap, workerNameMap } = useClusterWorkerNames();
+  const { clusterNameMap } = useClusterWorkerNames();
   const { openViewLogsModalStatus, openViewLogsModal, closeViewLogsModal } =
     useViewLogs();
   const {
@@ -70,12 +70,11 @@ const CacheServiceDetail: React.FC = () => {
       Array.from(
         new Set(
           instances.map(
-            (instance) =>
-              workerNameMap[instance.worker_id] || `#${instance.worker_id}`
+            (instance) => instance.worker_name || `#${instance.worker_id}`
           )
         )
       ).filter(Boolean),
-    [instances, workerNameMap]
+    [instances]
   );
 
   const fetchDetail = useMemoizedFn(async () => {
@@ -163,7 +162,6 @@ const CacheServiceDetail: React.FC = () => {
           detailData ? getProvider(detailData.provider_name) : undefined
         }
         clusterNameMap={clusterNameMap}
-        workerNameMap={workerNameMap}
         onViewLogs={openViewLogsModal}
       ></ServiceOverview>
       {/* monitoring sits above the instance list: per_node services can

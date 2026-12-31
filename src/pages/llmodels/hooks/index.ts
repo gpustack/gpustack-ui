@@ -3,8 +3,6 @@ import {
   effectiveSchedulerValidation,
   schedulerValidationAtom
 } from '@/atoms/system';
-import { queryModelFilesList } from '@/pages/resources/apis';
-import { ListItem as WorkerListItem } from '@/pages/resources/config/types';
 import { convertFileSize } from '@/utils';
 import { createAxiosToken } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -45,99 +43,9 @@ export type MessageStatus = {
   onRetry?: () => void;
 };
 
-export interface ModelFileOption {
-  label: string;
-  value: number;
-  labels?: Record<string, string>;
-  parent: boolean;
-  repoId?: string;
-  fileName?: string;
-  [key: string]: any;
-  children?: ModelFileOption[];
-}
-
 export type WarningStausOptions = {
   lockAfterUpdate?: boolean;
   override?: boolean;
-};
-
-export const useGenerateWorkersModelFileOptions = () => {
-  const [modelFileOptions, setModelFileOptions] = useState<ModelFileOption[]>(
-    []
-  );
-
-  const getModelFileList = async () => {
-    try {
-      const res = await queryModelFilesList({ page: -1 });
-      const list = res.items || [];
-      return list;
-    } catch (error) {
-      console.error('Error fetching model file list:', error);
-      return [];
-    }
-  };
-
-  const generateWorkersModelFileOptions = (list: any[], workerList: any[]) => {
-    const workerFields = new Set(['name', 'id', 'ip', 'status']);
-    const workersMap = new Map<number, WorkerListItem>();
-
-    for (const item of workerList) {
-      if (!workersMap.has(item.id)) {
-        workersMap.set(item.id, item);
-      }
-    }
-
-    const result = Array.from(workersMap.values()).map((worker) => ({
-      label: worker.name,
-      value: worker.id,
-      labels: worker.labels,
-      parent: true,
-      children: list
-        .filter(
-          (item) =>
-            item.worker_id === worker.id && !!item.resolved_paths?.length
-        )
-        .map((item) => {
-          return {
-            label: item.resolved_paths[0] || '',
-            value: item.resolved_paths[0] || '',
-            parent: false,
-            repoId: item.huggingface_repo_id || item.model_scope_model_id || '',
-            fileName:
-              item.huggingface_filename ||
-              item.model_scope_file_path ||
-              item.local_path ||
-              '',
-            ...item
-          };
-        }),
-      ...Object.fromEntries(
-        Object.entries(worker).filter(([key]) => workerFields.has(key))
-      )
-    }));
-
-    const childrenList = result.reduce((acc: any[], cur) => {
-      if (cur.children) {
-        const list = cur.children.map((child: any) => ({
-          ...child,
-          label: `${cur.label}${child.label}`,
-          value: child.value
-        }));
-        acc.push(...list);
-      }
-      return acc;
-    }, []);
-
-    setModelFileOptions(result);
-
-    return childrenList;
-  };
-
-  return {
-    getModelFileList,
-    modelFileOptions,
-    generateWorkersModelFileOptions
-  };
 };
 
 export const useCheckCompatibility = () => {

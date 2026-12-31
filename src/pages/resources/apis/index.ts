@@ -180,10 +180,15 @@ export async function updateWorkerLabels(
   });
 }
 
-export async function queryModelFilesList(params: Global.SearchParams) {
+export async function queryModelFilesList(
+  params: Global.SearchParams & { worker_id?: number },
+  options?: { signal?: AbortSignal; skipErrorHandler?: boolean }
+) {
   return request<Global.PageResponse<ModelFile>>(MODEL_FILES_API, {
     method: 'GET',
-    params
+    params,
+    signal: options?.signal,
+    skipErrorHandler: options?.skipErrorHandler
   });
 }
 

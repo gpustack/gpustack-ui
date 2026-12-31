@@ -38,8 +38,6 @@ interface InstanceRowsProps extends Pick<
   service: ListItem;
   // one instance's declared RAM claim; 0 hides the bubble row
   capacityGib?: number;
-  workerNameMap: Record<number, string>;
-  workerIpMap: Record<number, string>;
   // bumping forces an immediate refetch (e.g. after an instance recreate)
   refreshKey?: number;
   onRecreate: (service: ListItem, instance: CacheServiceInstanceItem) => void;
@@ -104,8 +102,6 @@ export const InstanceInfoContent: React.FC<{
 const InstanceRows: React.FC<InstanceRowsProps> = ({
   service,
   capacityGib,
-  workerNameMap,
-  workerIpMap,
   gridTemplate,
   prefixWidth,
   columns,
@@ -212,8 +208,8 @@ const InstanceRows: React.FC<InstanceRowsProps> = ({
                 title={
                   <InstanceInfoContent
                     item={item}
-                    workerName={workerNameMap[item.worker_id]}
-                    workerIp={workerIpMap[item.worker_id]}
+                    workerName={item.worker_name || `#${item.worker_id}`}
+                    workerIp={item.worker_ip || undefined}
                     version={formatServiceVersion(
                       service.provider_version,
                       service.config?.image

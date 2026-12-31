@@ -225,6 +225,7 @@ export interface ListItem {
   // replicas topology only; per-instance placement lives in
   // CacheServiceInstanceItem
   worker_id?: number;
+  worker_name?: string | null;
   // per_node topology only; instances run on workers matching
   // ALL label pairs; empty or absent covers every cluster worker
   worker_selector?: Record<string, string> | null;
@@ -247,6 +248,8 @@ export interface CacheServiceInstanceItem {
   name: string;
   cache_service_id: number;
   worker_id: number;
+  worker_name?: string | null;
+  worker_ip?: string | null;
   // Frozen at instance creation; service config may have changed since then.
   computed_resource_claim?: { ram?: number | null; cpu?: number | null } | null;
   deleted_at?: string | null;

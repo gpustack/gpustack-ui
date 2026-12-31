@@ -181,7 +181,9 @@ export interface ModelFile {
   model_scope_file_path: string;
   local_path: string;
   local_dir: string;
-  worker_id: number;
+  worker_id?: number | null;
+  worker_name?: string | null;
+  cluster_id?: number | null;
   owner_principal_id?: number | null;
   size: number;
   download_progress: number;
@@ -203,6 +205,8 @@ export interface ModelFileFormData {
   model_scope_file_path: string;
   local_path: string;
   local_dir: string;
+  cluster_id?: number;
+  worker_id?: number;
   is_lora: boolean;
 }
 

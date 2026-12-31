@@ -256,20 +256,17 @@ const ResolvedPathColumn = (props: { record: ListItem }) => {
   );
 };
 
-const getWorkerName = (
-  id: number,
-  workersList: Global.BaseOption<number>[]
-) => {
-  const worker = workersList.find((item) => item.value === id);
-  return worker?.label || '';
+const formatModelFileWorkerName = (record: ListItem) => {
+  return (
+    record.worker_name || (record.worker_id ? `#${record.worker_id}` : '-')
+  );
 };
 
 const useFilesColumns = (props: {
   handleSelect: (action: string, record: ListItem) => void;
-  workersList: Global.BaseOption<number>[];
   sortOrder: string[];
 }): TableColumnProps[] => {
-  const { workersList, handleSelect } = props;
+  const { handleSelect } = props;
   const intl = useIntl();
   const pluginCols = usePluginListColumns('modelFiles');
 
@@ -314,7 +311,7 @@ const useFilesColumns = (props: {
         render: (text: string, record: ListItem) => {
           return (
             <AutoTooltip ghost>
-              <span>{getWorkerName(record.worker_id, workersList)}</span>
+              <span>{formatModelFileWorkerName(record)}</span>
             </AutoTooltip>
           );
         }
@@ -376,7 +373,7 @@ const useFilesColumns = (props: {
         )
       }
     ];
-  }, [intl, workersList, handleSelect, pluginCols]);
+  }, [intl, handleSelect, pluginCols]);
 };
 
 export default useFilesColumns;

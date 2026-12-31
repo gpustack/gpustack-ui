@@ -1,11 +1,10 @@
-import { ProviderValueMap } from '@/pages/cluster-management/config';
 import { ColumnWrapper, GSDrawer, ModalFooter } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { debounce } from 'lodash';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { modelSourceMap } from '../../config';
-import { FormData } from '../../config/types';
+import { ClusterOption, FormData } from '../../config/types';
 import HFModelFile from '../model-source/hf-model-file';
 import ModelCard from '../model-source/model-card';
 import SearchModel from '../model-source/search-model';
@@ -18,8 +17,8 @@ type AddModalProps = {
   open: boolean;
   source: string;
   width?: string | number;
-  workerOptions: any[];
-  workersList?: any[];
+  clusterList: ClusterOption[];
+  onRefreshClusters?: () => Promise<any>;
   onOk: (values: FormData) => void;
   onCancel: () => void;
 };
@@ -44,8 +43,8 @@ const DownloadModel: React.FC<AddModalProps> = (props) => {
     onCancel,
     source,
     width = 600,
-    workerOptions,
-    workersList
+    clusterList,
+    onRefreshClusters
   } = props || {};
   const SEARCH_SOURCE = [
     modelSourceMap.huggingface_value,
@@ -120,30 +119,11 @@ const DownloadModel: React.FC<AddModalProps> = (props) => {
     onCancel?.();
   }, [onCancel]);
 
-  const initDefaultWorker = () => {
-    if (!workerOptions || workerOptions.length === 0) {
-      form.current?.form?.setFieldValue('worker_id', []);
-      return;
-    }
-    const getWorkerId = (worker: any) => [
-      worker?.value ?? '',
-      worker?.children?.[0]?.value ?? ''
-    ];
-
-    const customWorker = workerOptions.find(
-      (item) => item.provider === ProviderValueMap.Docker
-    );
-
-    const worker_id = getWorkerId(customWorker || workerOptions[0]);
-    form.current?.form?.setFieldValue('worker_id', worker_id);
-  };
-
   useEffect(() => {
     if (!open) {
       setIsGGUF(false);
-    }
-    if (open) {
-      initDefaultWorker();
+    } else {
+      void onRefreshClusters?.();
     }
 
     return () => {
@@ -241,8 +221,7 @@ const DownloadModel: React.FC<AddModalProps> = (props) => {
                 source={source}
                 selectedModel={selectedModel}
                 fileName={fileName}
-                workersList={workersList}
-                workerOptions={workerOptions}
+                clusterList={clusterList}
               ></TargetForm>
             </>
           </ColumnWrapper>

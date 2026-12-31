@@ -1,4 +1,4 @@
-import { sglangModelGatewayBackend } from '../../backends/config/backend-kind';
+import { sglangModelGatewayBackend } from '@/pages/backends/config/backend-kind';
 
 /** Complete commands for the Router template field, rather than shell scripts. */
 export const routerCommandExamples = (mode?: string, router?: string) => {

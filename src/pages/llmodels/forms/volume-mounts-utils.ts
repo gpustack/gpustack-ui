@@ -1,7 +1,7 @@
 import {
   sglangModelGatewayBackend,
   sglRouterBackend
-} from '../../backends/config/backend-kind';
+} from '@/pages/backends/config/backend-kind';
 import type {
   DeploymentVolumeMount,
   DeploymentVolumeMountType

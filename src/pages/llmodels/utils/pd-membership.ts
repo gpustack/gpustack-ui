@@ -1,7 +1,7 @@
 import {
   sglangModelGatewayBackend,
   sglRouterBackend
-} from '../../backends/config/backend-kind';
+} from '@/pages/backends/config/backend-kind';
 import type { PDResolvedPlan } from '../apis/pd-deployments';
 import type { PDMode, PDTopology } from '../config/types';
 import {

@@ -1,9 +1,9 @@
-import yaml from 'js-yaml';
 import {
   mindieMotorBackend,
   sglangModelGatewayBackend,
   sglRouterBackend
-} from '../../backends/config/backend-kind';
+} from '@/pages/backends/config/backend-kind';
+import yaml from 'js-yaml';
 import type {
   PDDeploymentDraft,
   PDDeploymentResolution

@@ -5,7 +5,8 @@ import type { PDResolutionReason } from '../../apis/pd-deployments';
 import {
   formatPDFeatureLabel,
   formatPDReasonSetting,
-  formatPDResolutionReason
+  formatPDResolutionReason,
+  getPDFeatureMessageKey
 } from '../pd-resolution-reason';
 
 const formatMessage = (
@@ -27,6 +28,10 @@ const unavailable: PDResolutionReason = {
 };
 
 test('uses the same display labels for PD features and reason settings', () => {
+  assert.equal(getPDFeatureMessageKey('hybrid_fallback'), 'hybridFallback');
+  assert.equal(getPDFeatureMessageKey('kv_event_routing'), 'kvEvents');
+  assert.equal(getPDFeatureMessageKey('future_feature'), undefined);
+  assert.equal(getPDFeatureMessageKey('toString'), undefined);
   for (const [feature, label] of [
     ['hybrid_fallback', 'Hybrid Fallback'],
     ['kv_event_routing', 'KV Event Routing'],
@@ -35,6 +40,21 @@ test('uses the same display labels for PD features and reason settings', () => {
     assert.equal(formatPDFeatureLabel(feature, formatMessage), label);
     assert.equal(formatPDReasonSetting(feature, formatMessage), label);
   }
+});
+
+test('falls back cleanly when a legacy feature_unavailable message does not match', () => {
+  const reason = formatPDResolutionReason(
+    {
+      ...unavailable,
+      message: 'Unrecognized feature refusal text'
+    },
+    formatMessage
+  );
+  assert.equal(
+    reason.message,
+    en['models.form.pd.preview.reason.featureUnavailableGeneric']
+  );
+  assert.equal(reason.setting, '');
 });
 
 test('localizes the recipe rejection for Hybrid Fallback with or without structured params', () => {

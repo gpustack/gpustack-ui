@@ -294,6 +294,7 @@ test('Hybrid Fallback and all-replica readiness are mutually exclusive in the re
       )
     );
     assert.equal(option('hybrid_fallback').disabled, false);
+    assert.equal(readiness().disabled, false);
     await act(async () =>
       assert.rejects(form.validateFields(), (error: any) =>
         error.errorFields.some(({ errors }: { errors: string[] }) =>
@@ -302,7 +303,20 @@ test('Hybrid Fallback and all-replica readiness are mutually exclusive in the re
       )
     );
 
+    // Unchecking readiness directly resolves the conflict while keeping Hybrid Fallback.
+    await act(async () => readiness().onChange({ target: { checked: false } }));
+    await act(async () => {
+      const values = await form.validateFields();
+      assert.deepEqual(values.pd_options.features, [
+        'kv_event_routing',
+        'hybrid_fallback'
+      ]);
+      assert.equal(values.pd_options.readiness, 'any_per_role');
+    });
+    assert.equal(readiness().disabled, true);
+
     await act(async () => features().onChange(['kv_event_routing']));
+    await act(async () => readiness().onChange({ target: { checked: true } }));
     await act(async () => {
       const values = await form.validateFields();
       assert.deepEqual(values.pd_options.features, ['kv_event_routing']);

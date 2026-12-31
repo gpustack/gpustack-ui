@@ -59,13 +59,18 @@ const featureMessageKeys: Record<string, string> = {
   hybrid_fallback: 'hybridFallback'
 };
 
+export function getPDFeatureMessageKey(feature: string): string | undefined {
+  return Object.hasOwn(featureMessageKeys, feature)
+    ? featureMessageKeys[feature]
+    : undefined;
+}
+
 export function formatPDFeatureLabel(
   feature: string,
   formatMessage: FormatMessage
 ): string {
-  return Object.hasOwn(featureMessageKeys, feature)
-    ? formatMessage({ id: `${previewPrefix}${featureMessageKeys[feature]}` })
-    : feature;
+  const key = getPDFeatureMessageKey(feature);
+  return key ? formatMessage({ id: `${previewPrefix}${key}` }) : feature;
 }
 
 const settingMessageKeys: Record<string, string> = {
@@ -270,7 +275,7 @@ export function formatPDResolutionReason(
               .match(
                 /^Features are unavailable in this recipe: \[(.*)\]\.$/
               )?.[1]
-              .replace(/['"]/g, '')
+              ?.replace(/['"]/g, '')
           : undefined;
       const features = (params.features ?? legacyList ?? '')
         .split(',')

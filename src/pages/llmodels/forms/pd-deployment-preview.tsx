@@ -42,6 +42,7 @@ import { hasIncompleteCustomRuntime } from '../utils/model-evaluation';
 import { routerMatchesRecipe } from '../utils/pd-membership';
 import {
   formatPDFeatureLabel,
+  getPDFeatureMessageKey,
   getPDResolutionReasons
 } from '../utils/pd-resolution-reason';
 import {
@@ -997,9 +998,7 @@ export default function PDDeploymentPreview({
     if (!targetPlan || !proposalPlan) return undefined;
     const beforePlan = currentProposal.before;
     const feature =
-      currentProposal.feature === hybridFallback
-        ? 'hybridFallback'
-        : 'kvEvents';
+      getPDFeatureMessageKey(currentProposal.feature) ?? 'kvEvents';
     const beforeRouterName =
       beforePlan?.router || beforePlan?.roles?.router?.backend;
     const afterRouterName =
@@ -1325,11 +1324,9 @@ export default function PDDeploymentPreview({
         open={open && !!currentProposal}
         onCancel={() => setProposal(undefined)}
         onOk={() => {
-          if (
-            !currentProposal ||
-            !proposalPlan ||
-            getRecipeKey(buildDraft()) !== currentProposal.recipeKey
-          ) {
+          if (!currentProposal || !proposalPlan) return;
+          if (getRecipeKey(buildDraft()) !== currentProposal.recipeKey) {
+            setProposal(undefined);
             return;
           }
           setIntent(currentProposal.intent);

@@ -243,7 +243,7 @@ const RecipeRoles = ({
           })
         ]}
       >
-        <Checkbox disabled={hasHybridFallback}>
+        <Checkbox disabled={hasHybridFallback && !readyAll}>
           {label('models.recipe.manage.readyAll')}
         </Checkbox>
       </Form.Item>

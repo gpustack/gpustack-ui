@@ -447,6 +447,44 @@ test('load more keeps the filters and merges overlapping seconds by entry', asyn
   });
 });
 
+test('missing item lists do not drop retained rows or clear an earlier truncation', async (t) => {
+  const next = { start: 10, end: 30, original_end: 60, page_size: 20 };
+  const batches = [
+    { next_query: next },
+    { items: [row], truncated: true, next_query: { ...next, end: 20 } },
+    { items: null, truncated: false }
+  ];
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : batches.shift()
+  );
+  await mount(t);
+  await click(button('requestTracing.loadMore'));
+  assert.ok(content().includes(row.request_id!));
+  await click(button('requestTracing.loadMore'));
+  assert.ok(content().includes(row.request_id!));
+  assert.ok(content().includes('requestTracing.partialResults'));
+  assert.ok(!content().includes('requestTracing.appendFailed'));
+});
+
+for (const status of [401, 403]) {
+  test(`load more clears retained rows on ${status}`, async (t) => {
+    request.mock.mockImplementation(async (path, { params }) => {
+      if (path.endsWith('/capabilities')) return enabled;
+      if (params?.page_size) throw { response: { status } };
+      return {
+        items: [row],
+        next_query: { start: 10, end: 30, original_end: 60, page_size: 20 }
+      };
+    });
+    await mount(t);
+    assert.ok(content().includes(row.request_id!));
+    await click(button('requestTracing.loadMore'));
+    assert.ok(!content().includes(row.request_id!));
+    assert.ok(!content().includes('requestTracing.appendFailed'));
+    assert.ok(content().includes('requestTracing.queryFailed'));
+  });
+}
+
 for (const action of ['loadMore', 'retry']) {
   test(`${action} applies pending text filters before continuing a batch`, async (t) => {
     request.mock.mockImplementation(async (path, options) => {
@@ -1005,6 +1043,44 @@ test('large samples keep a bounded number of rows mounted and preserve scroll ac
   await scroll(0);
   assert.equal(visible()[0], '0');
   assert.equal(listQueries().length, 1);
+});
+
+test('load more preserves the scroll position and an unchanged search resets it immediately', async (t) => {
+  const items = Array.from({ length: 100 }, (_, i) => ({
+    ...row,
+    entry_span_id: String(i)
+  }));
+  const refresh = Promise.withResolvers<typeof page>();
+  const batches = [
+    {
+      items,
+      next_query: { start: 10, end: 30, original_end: 60, page_size: 20 }
+    },
+    { items: [row] },
+    refresh.promise
+  ];
+  request.mock.mockImplementation(async (path) =>
+    path.endsWith('/capabilities') ? enabled : batches.shift()
+  );
+  await mount(t);
+  const table = () => document.querySelector('section')!;
+  const firstEntry = () =>
+    table().querySelector('[data-entry]')?.getAttribute('data-entry');
+  await act(async () => {
+    table().scrollTop = 3200;
+    table().dispatchEvent(new dom.window.Event('scroll'));
+  });
+  const scrolledEntry = firstEntry();
+  assert.notEqual(scrolledEntry, '0');
+  await click(button('requestTracing.loadMore'));
+  assert.equal(table().scrollTop, 3200);
+  assert.equal(firstEntry(), scrolledEntry);
+  await click(button('requestTracing.search'));
+  assert.deepEqual(listQueries()[2], listQueries()[0]);
+  assert.equal(table().scrollTop, 0);
+  assert.equal(firstEntry(), '0');
+  await act(async () => refresh.resolve(page));
+  assert.ok(content().includes('requestTracing.noRecords'));
 });
 
 test('dropdown filters requery immediately on selection, abort superseded queries, and Search still refreshes explicitly', async (t) => {

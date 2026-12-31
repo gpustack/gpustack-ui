@@ -65,6 +65,7 @@ test('the list groups providers while builder links identify the original source
     ['vllm-recipes', 'vLLM Recipes'],
     ['vllm-omni', 'vLLM Recipes'],
     ['sgl-cookbook', 'SGLang Cookbook'],
+    ['hygon-cookbook', 'Hygon Cookbook'],
     ['custom', 'models.recipe.manage.source.custom'],
     ['custom-catalog', 'models.recipe.manage.source.custom']
   ]) {

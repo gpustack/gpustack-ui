@@ -40,6 +40,19 @@ export async function queryRecipeHardware(params?: { vendor?: string }) {
   });
 }
 
+export interface RecipeBackendOption {
+  backend_name: string;
+  backend_source?: string;
+  enabled?: boolean;
+}
+
+export async function queryRecipeBackends() {
+  return request<{ items: RecipeBackendOption[] }>('/inference-backends/list', {
+    method: 'GET',
+    skipErrorHandler: true
+  });
+}
+
 export async function queryRecipeVariants(params: {
   page: number;
   perPage?: number;

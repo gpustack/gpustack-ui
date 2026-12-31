@@ -12,6 +12,7 @@ import {
   ModalFooter,
   AutoComplete as SealAutoComplete,
   Select as SealSelect,
+  Textarea as SealTextArea,
   useSubmitLock
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -62,7 +63,13 @@ const useStyles = createStyles(({ css, token }) => ({
   `
 }));
 
-const BUILT_IN_BACKENDS = ['vLLM', 'SGLang', 'MindIE', 'VoxBox'];
+const BUILT_IN_BACKENDS = [
+  'vLLM',
+  'SGLang',
+  'MindIE',
+  'VoxBox',
+  backendOptionsMap.custom
+];
 
 interface BackendChoice {
   name: string;
@@ -168,9 +175,11 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   const [panels, setPanels] = useState<string[]>([]);
 
   const backend = Form.useWatch('backend', form);
+  const isCustomBackend = backend === backendOptionsMap.custom;
   const hardwareMode = Form.useWatch('hardware_mode', form);
   const vendor = Form.useWatch('vendor', form);
   const versionRule = Form.useWatch('version_rule', form);
+  const isCustomImage = !isCustomBackend && versionRule === 'image';
   const pdEnabled = Form.useWatch('pd_enabled', form);
   const anyModel = Form.useWatch('scope', form) === 'any';
   // No hub: its path is what names the checkpoint.
@@ -217,12 +226,7 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
       .then((res) => {
         if (!active) return;
         const listed = (res?.items || [])
-          // Custom's image and command are the deployment's own, which a
-          // recipe has no fields for.
-          .filter(
-            (item) =>
-              item.enabled && item.backend_name !== backendOptionsMap.custom
-          )
+          .filter((item) => item.enabled)
           .map((item) => ({
             name: item.backend_name,
             source: item.backend_source || BackendSourceValueMap.CUSTOM
@@ -278,6 +282,13 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     if ('vendor' in changed && vendor && changed.vendor !== vendor) {
       form.setFieldValue('gpu_label', '');
     }
+    if (changed.backend === backendOptionsMap.custom) {
+      form.setFieldValue('pd_enabled', false);
+      form.setFieldValue('version_rule', 'any');
+      form.setFieldValue('version', undefined);
+      setPanels((prev) => prev.filter((key) => key !== 'pd'));
+      return;
+    }
     if (next.pd_enabled || 'backend' in changed) {
       syncPDFields(form, pdCatalog, changed);
     }
@@ -287,7 +298,10 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   // offers them.
   const backendOptions = useMemo(() => {
     const option = (item: BackendChoice) => ({
-      label: backendTitle(item.name),
+      label:
+        item.name === backendOptionsMap.custom
+          ? intl.formatMessage({ id: 'backend.custom' })
+          : backendTitle(item.name),
       value: item.name
     });
     const groups = new Map<string, BackendChoice[]>();
@@ -633,47 +647,140 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
             options={backendOptions}
           />
         </Form.Item>
-        <div style={{ display: 'flex', gap: 16 }}>
-          <Form.Item name="version_rule" style={{ flex: 1 }}>
-            <SealSelect
-              label={intl.formatMessage({ id: 'models.recipe.manage.version' })}
-              options={[
-                {
-                  label: intl.formatMessage({
-                    id: 'models.recipe.manage.version.any'
-                  }),
-                  value: 'any'
-                },
-                {
-                  label: intl.formatMessage({
-                    id: 'models.recipe.manage.version.atLeast'
-                  }),
-                  value: 'atLeast'
-                },
-                {
-                  label: intl.formatMessage({
-                    id: 'models.recipe.manage.version.exactly'
-                  }),
-                  value: 'exactly'
-                },
-                { label: '>= …, < …', value: 'range' }
-              ]}
-            />
-          </Form.Item>
-          {versionRule && versionRule !== 'any' && (
+        {isCustomBackend ? (
+          <>
             <Form.Item
-              name="version"
-              style={{ flex: 1 }}
-              rules={[required('models.form.backendVersion')]}
+              name="image_name"
+              rules={[{ ...required('backend.imageName'), whitespace: true }]}
             >
               <CInput.Input
                 required
-                label={intl.formatMessage({ id: 'models.form.backendVersion' })}
-                placeholder="0.33.0"
+                allowClear
+                label={intl.formatMessage({ id: 'backend.imageName' })}
               />
             </Form.Item>
-          )}
-        </div>
+            <Form.Item
+              name="run_command"
+              rules={[{ ...required('backend.runCommand'), whitespace: true }]}
+            >
+              <SealTextArea
+                allowClear
+                required
+                scaleSize={false}
+                alwaysFocus
+                autoSize={{ minRows: 2, maxRows: 5 }}
+                label={intl.formatMessage({ id: 'backend.runCommand' })}
+                description={intl.formatMessage({
+                  id: 'backend.form.defaultExecuteCommand.tips'
+                })}
+                placeholder={intl.formatMessage(
+                  { id: 'common.help.eg' },
+                  {
+                    content:
+                      '{{model_path}} --port {{port}} --host {{worker_ip}} --served-model-name {{model_name}}'
+                  }
+                )}
+              />
+            </Form.Item>
+          </>
+        ) : (
+          <>
+            <div style={{ display: 'flex', gap: 16 }}>
+              <Form.Item name="version_rule" style={{ flex: 1 }}>
+                <SealSelect
+                  label={intl.formatMessage({
+                    id: 'models.recipe.manage.version'
+                  })}
+                  options={[
+                    {
+                      label: intl.formatMessage({
+                        id: 'models.recipe.manage.version.any'
+                      }),
+                      value: 'any'
+                    },
+                    {
+                      label: intl.formatMessage({
+                        id: 'models.recipe.manage.version.atLeast'
+                      }),
+                      value: 'atLeast'
+                    },
+                    {
+                      label: intl.formatMessage({
+                        id: 'models.recipe.manage.version.exactly'
+                      }),
+                      value: 'exactly'
+                    },
+                    { label: '>= …, < …', value: 'range' },
+                    {
+                      label: intl.formatMessage({
+                        id: 'models.form.customImage'
+                      }),
+                      value: 'image'
+                    }
+                  ]}
+                />
+              </Form.Item>
+              {versionRule &&
+                versionRule !== 'any' &&
+                versionRule !== 'image' && (
+                  <Form.Item
+                    name="version"
+                    style={{ flex: 1 }}
+                    rules={[required('models.form.backendVersion')]}
+                  >
+                    <CInput.Input
+                      required
+                      label={intl.formatMessage({
+                        id: 'models.form.backendVersion'
+                      })}
+                      placeholder="0.33.0"
+                    />
+                  </Form.Item>
+                )}
+            </div>
+            {isCustomImage && (
+              <>
+                <Form.Item
+                  name="image_name"
+                  rules={[
+                    { ...required('models.form.customImage'), whitespace: true }
+                  ]}
+                >
+                  <CInput.Input
+                    required
+                    allowClear
+                    label={intl.formatMessage({
+                      id: 'models.form.customImage'
+                    })}
+                    description={intl.formatMessage(
+                      { id: 'models.form.customImage.tips' },
+                      { backend }
+                    )}
+                  />
+                </Form.Item>
+                <Form.Item name="run_command">
+                  <SealTextArea
+                    allowClear
+                    scaleSize={false}
+                    alwaysFocus
+                    autoSize={{ minRows: 2, maxRows: 5 }}
+                    label={intl.formatMessage({ id: 'backend.runCommand' })}
+                    description={intl.formatMessage({
+                      id: 'backend.form.defaultExecuteCommand.tips'
+                    })}
+                    placeholder={intl.formatMessage(
+                      { id: 'common.help.eg' },
+                      {
+                        content:
+                          '{{model_path}} --port {{port}} --host {{worker_ip}} --served-model-name {{model_name}}'
+                      }
+                    )}
+                  />
+                </Form.Item>
+              </>
+            )}
+          </>
+        )}
         <Form.Item name="backend_parameters">
           <ListInput
             trim={false}
@@ -699,56 +806,60 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
 
         {/* As the deployment form keeps its PD section: folded away until
             wanted, its fields kept registered while it is. */}
-        <CollapsePanel
-          activeKey={panels}
-          accordion={false}
-          onChange={(keys) => setPanels(([] as string[]).concat(keys))}
-          items={[
-            {
-              key: 'pd',
-              label: intl.formatMessage({
-                id: 'models.recipe.manage.disaggregation'
-              }),
-              forceRender: true,
-              children: (
-                <>
-                  <Form.Item
-                    name="pd_enabled"
-                    valuePropName="checked"
-                    label={intl.formatMessage({ id: 'models.form.pd.enable' })}
-                  >
-                    <Switch size="small" />
-                  </Form.Item>
-                  {pdEnabled && pdFailed && (
-                    <Alert
-                      type="error"
-                      title={intl.formatMessage({
-                        id: 'models.recipe.manage.pdFailed'
+        {!isCustomBackend && (
+          <CollapsePanel
+            activeKey={panels}
+            accordion={false}
+            onChange={(keys) => setPanels(([] as string[]).concat(keys))}
+            items={[
+              {
+                key: 'pd',
+                label: intl.formatMessage({
+                  id: 'models.recipe.manage.disaggregation'
+                }),
+                forceRender: true,
+                children: (
+                  <>
+                    <Form.Item
+                      name="pd_enabled"
+                      valuePropName="checked"
+                      label={intl.formatMessage({
+                        id: 'models.form.pd.enable'
                       })}
-                      action={
-                        <Button
-                          size="small"
-                          onClick={() => setPDRetry((n) => n + 1)}
-                        >
-                          {intl.formatMessage({ id: 'common.button.retry' })}
-                        </Button>
-                      }
-                    />
-                  )}
-                  {pdEnabled && (
-                    <RecipeRoles
-                      catalog={pdCatalog}
-                      values={values || {}}
-                      hasDecodeCache={
-                        !!initialValues?.decode?.extended_kv_cache?.enabled
-                      }
-                    />
-                  )}
-                </>
-              )
-            }
-          ]}
-        />
+                    >
+                      <Switch size="small" />
+                    </Form.Item>
+                    {pdEnabled && pdFailed && (
+                      <Alert
+                        type="error"
+                        title={intl.formatMessage({
+                          id: 'models.recipe.manage.pdFailed'
+                        })}
+                        action={
+                          <Button
+                            size="small"
+                            onClick={() => setPDRetry((n) => n + 1)}
+                          >
+                            {intl.formatMessage({ id: 'common.button.retry' })}
+                          </Button>
+                        }
+                      />
+                    )}
+                    {pdEnabled && (
+                      <RecipeRoles
+                        catalog={pdCatalog}
+                        values={values || {}}
+                        hasDecodeCache={
+                          !!initialValues?.decode?.extended_kv_cache?.enabled
+                        }
+                      />
+                    )}
+                  </>
+                )
+              }
+            ]}
+          />
+        )}
       </Form>
     </FormDrawer>
   );

@@ -31,6 +31,7 @@ const error = mock.fn();
 const clearSelections = mock.fn();
 let table: any;
 let sourceFilter: any;
+let backendFilter: any;
 let vendorFilter: any;
 let hardwareFilter: any;
 let search: (event: { target: { value: string } }) => void;
@@ -38,6 +39,11 @@ const requests: any[] = [];
 const hardwareList = [
   { label: 'H200', vendor: 'nvidia', count: 12 },
   { label: 'BW1100', vendor: 'hygon', count: 8 }
+];
+const backendList = [
+  { backend_name: 'vLLM', enabled: true },
+  { backend_name: 'Custom', enabled: true },
+  { backend_name: 'MyEngine', enabled: true }
 ];
 const page = {
   items: [{ recipe_id: 'model', variant: { name: 'a' } }],
@@ -51,6 +57,7 @@ mock.module('@gpustack/core-ui', {
     BaseSelect: (props: any) => {
       if (props.placeholder === 'models.recipe.manage.filter.all')
         sourceFilter = props;
+      if (props.placeholder === 'models.form.backend') backendFilter = props;
       if (props.placeholder === 'models.recipe.manage.vendor')
         vendorFilter = props;
       if (props.placeholder === 'models.recipe.manage.gpuModel')
@@ -125,6 +132,9 @@ mock.module('@umijs/max', {
     request: async (url: string, { params }: any) => {
       if (url.endsWith('/hardware')) {
         return { items: hardwareList };
+      }
+      if (url === '/inference-backends/list') {
+        return { items: backendList };
       }
       requests.push(params);
       return response();
@@ -232,6 +242,27 @@ test('the GPU model filter scopes options by vendor and clears mismatched select
   await act(async () => hardwareFilter.onChange('BW1100'));
   assert.equal(requests.at(-1).vendor, 'hygon');
   assert.equal(requests.at(-1).hardware, 'BW1100');
+});
+
+test('the backend filter includes Custom and user-defined backends and version shows custom images', async (t) => {
+  t.after(await mount());
+  assert.deepEqual(
+    backendFilter.options.map((o: any) => o.value),
+    ['vLLM', 'SGLang', 'MindIE', 'VoxBox', 'Custom', 'MyEngine']
+  );
+  const versionCol = table.columns.find(
+    (column: any) => column.key === 'backend_version'
+  );
+  const html = renderToStaticMarkup(
+    versionCol.render(null, {
+      variant: {
+        backend: 'Custom',
+        backend_version: null,
+        deployment: { image_name: 'registry.example.com/custom:v1' }
+      }
+    })
+  );
+  assert.equal(html, 'registry.example.com/custom:v1');
 });
 
 test('the name opens the exact list entry, including configurations for any model', async (t) => {

@@ -12,7 +12,7 @@ import {
 } from '../../config/recipes';
 import type { DisaggregationSpec, RoleSpec } from '../../config/types';
 
-export type VersionRule = 'any' | 'atLeast' | 'exactly' | 'range';
+export type VersionRule = 'any' | 'atLeast' | 'exactly' | 'range' | 'image';
 
 type PortableRole = Pick<
   RoleSpec,
@@ -49,6 +49,8 @@ export interface VariantFormValues {
   backend: string;
   version_rule: VersionRule;
   version?: string;
+  image_name?: string;
+  run_command?: string;
   // Any hardware, or one card in a count, over a number of workers.
   hardware_mode: 'any' | 'card';
   vendor?: string;
@@ -84,7 +86,7 @@ const emptyRole = (): RoleFormValues => ({
 
 export const versionSpec = (rule: VersionRule, version?: string) => {
   const value = version?.trim();
-  if (rule === 'any' || !value) {
+  if (rule === 'any' || rule === 'image' || !value) {
     return null;
   }
   if (rule === 'range') return value;
@@ -195,6 +197,14 @@ export const usesConductor = (values: Partial<VariantFormValues>) =>
 export const variantToForm = (variant: RecipeVariant): VariantFormValues => {
   const roles = variant.disaggregation?.roles || [];
   const local = variant.source === LOCAL_PATH;
+  const imageName = variant.deployment?.image_name?.trim() || undefined;
+  const runCommand = variant.deployment?.run_command?.trim() || undefined;
+  const isCustomBackend = variant.backend === 'Custom';
+  const versionFields = isCustomBackend
+    ? { version_rule: 'any' as VersionRule, version: undefined }
+    : imageName
+      ? { version_rule: 'image' as VersionRule, version: undefined }
+      : parseVersionSpec(variant.backend_version);
   return {
     scope: 'model',
     repo_id: local ? '' : variant.repo_id,
@@ -202,7 +212,9 @@ export const variantToForm = (variant: RecipeVariant): VariantFormValues => {
     local_path: local ? variant.repo_id : undefined,
     name: variant.name,
     backend: variant.backend,
-    ...parseVersionSpec(variant.backend_version),
+    ...versionFields,
+    image_name: imageName,
+    run_command: runCommand,
     hardware_mode: variant.hardware ? 'card' : 'any',
     vendor: variant.hardware?.vendor,
     gpu_label: variant.hardware?.label,
@@ -330,6 +342,19 @@ export const formToVariant = (
     card &&
     values.gpu_label === original.label &&
     values.vendor === original.vendor;
+  const isCustomBackend = values.backend === 'Custom';
+  const usesCustomImage = isCustomBackend || values.version_rule === 'image';
+  const deployment: Record<string, any> = { ...(base?.deployment || {}) };
+  delete deployment.image_name;
+  delete deployment.run_command;
+  if (usesCustomImage) {
+    const imageName = values.image_name?.trim();
+    const runCommand = values.run_command?.trim();
+    if (imageName) deployment.image_name = imageName;
+    if (runCommand) deployment.run_command = runCommand;
+  }
+  const hasDeployment =
+    Object.keys(deployment).length > 0 || base?.deployment != null;
   return withFeatures(
     {
       ...Object.fromEntries(
@@ -338,6 +363,7 @@ export const formToVariant = (
           base?.[key]
         ])
       ),
+      ...(hasDeployment ? { deployment } : {}),
       name: (values.name || '').trim(),
       // Its name is what it is shown by.
       label: '',
@@ -347,7 +373,9 @@ export const formToVariant = (
           ([name]) => !generic && features.includes(name)
         )
       ),
-      backend_version: versionSpec(values.version_rule, values.version),
+      backend_version: usesCustomImage
+        ? null
+        : versionSpec(values.version_rule, values.version),
       repo_id: generic ? '' : repo,
       source: values.source,
       ...(base?.gpu_filters && (sameCard || (!original && !card))
@@ -363,7 +391,7 @@ export const formToVariant = (
       backend_parameters: (values.backend_parameters || []).filter(Boolean),
       env: values.env || {},
       disaggregation:
-        values.pd_enabled && values.pd_mode
+        !isCustomBackend && values.pd_enabled && values.pd_mode
           ? {
               mode: values.pd_mode,
               ...pdOptions(values.pd_options),
@@ -611,6 +639,8 @@ export interface DeploymentShape {
   name: string;
   backend: string;
   backend_version?: string | null;
+  image_name?: string | null;
+  run_command?: string | null;
   backend_parameters?: string[] | null;
   env?: Record<string, string> | null;
   speculative_config?: SpeculativeShape | null;
@@ -720,7 +750,11 @@ export const deploymentToForm = (
   const roles = Object.fromEntries((model.roles || []).map((r) => [r.name, r]));
   const prefill = roles.prefill;
   const decode = roles.decode;
-  const pd = !!(model.disaggregation?.mode && prefill && decode);
+  const isCustomBackend = model.backend === 'Custom';
+  const imageName = model.image_name?.trim() || undefined;
+  const runCommand = model.run_command?.trim() || undefined;
+  const pd =
+    !isCustomBackend && !!(model.disaggregation?.mode && prefill && decode);
   const epd = pd && model.disaggregation?.topology === 'epd';
   const roleParams = (role: typeof prefill) =>
     role?.backend_parameters ?? model.backend_parameters ?? [];
@@ -809,8 +843,19 @@ export const deploymentToForm = (
     local_path: path || undefined,
     name: model.name,
     backend: model.backend,
-    version_rule: model.backend_version ? 'exactly' : 'any',
-    version: model.backend_version || undefined,
+    version_rule: isCustomBackend
+      ? 'any'
+      : imageName
+        ? 'image'
+        : model.backend_version
+          ? 'exactly'
+          : 'any',
+    version:
+      isCustomBackend || imageName
+        ? undefined
+        : model.backend_version || undefined,
+    image_name: imageName,
+    run_command: runCommand,
     hardware_mode: placement ? 'card' : 'any',
     vendor: placement?.vendor,
     gpu_label: placement?.model,

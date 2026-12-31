@@ -28,6 +28,7 @@ import {
   exportRecipes,
   queryCustomRecipe,
   queryRecipe,
+  queryRecipeBackends,
   queryRecipeHardware,
   queryRecipeVariants,
   updateCustomRecipe
@@ -42,6 +43,7 @@ import {
   RecipeVariantRow,
   RecipeVendorLabels,
   TITLE_SEPARATOR,
+  backendTitle,
   recipeSourceLabel,
   titleTail,
   variantTitle,
@@ -61,7 +63,7 @@ import RecipeVariantDrawer, { emptyVariantForm } from './recipe-variant-drawer';
 import { saveCustomVariant } from './save-variant';
 
 const VERIFIED = ['upstream-verified', 'gpustack-verified'];
-const BACKENDS = ['vLLM', 'SGLang', 'MindIE', 'VoxBox'];
+const BACKENDS = ['vLLM', 'SGLang', 'MindIE', 'VoxBox', 'Custom'];
 const DEFAULT_PAGE_SIZE = 20;
 // Reserve space for long recipe and model names beside the other columns.
 const MIN_WIDTH_WITH_VERSION = 1400;
@@ -131,6 +133,7 @@ const RecipesView: React.FC<{
   const [hardwareOptions, setHardwareOptions] = useState<
     RecipeHardwareOption[]
   >([]);
+  const [backendNames, setBackendNames] = useState<string[]>(BACKENDS);
   const owner = getCurrentOrg()?.id ?? null;
   const [loading, setLoading] = useState(false);
   // Set once the first listing lands, so the table shows no empty state
@@ -233,9 +236,26 @@ const RecipesView: React.FC<{
     }
   };
 
+  const loadBackends = async () => {
+    try {
+      const res = await queryRecipeBackends();
+      const listed = (res?.items || [])
+        .filter((item) => item.enabled)
+        .map((item) => item.backend_name);
+      const merged = [
+        ...BACKENDS,
+        ...listed.filter((name) => !BACKENDS.includes(name))
+      ];
+      setBackendNames(merged);
+    } catch {
+      // Fall back to built-in backends when backend list is unavailable.
+    }
+  };
+
   useEffect(() => {
     load(1);
     loadHardware();
+    loadBackends();
     return () => {
       drawerRequest.current++;
       requestRef.current += 1;
@@ -552,7 +572,11 @@ const RecipesView: React.FC<{
       sorter: true,
       sortOrder: sort.field === 'backend_version' ? sort.order : null,
       render: (_: unknown, row: RecipeVariantRow) => (
-        <AutoTooltip ghost>{row.variant.backend_version || '-'}</AutoTooltip>
+        <AutoTooltip ghost>
+          {row.variant.backend_version ||
+            row.variant.deployment?.image_name ||
+            '-'}
+        </AutoTooltip>
       )
     },
     {
@@ -628,7 +652,13 @@ const RecipesView: React.FC<{
                   changeFilters({ backend: backend as string | undefined })
                 }
                 placeholder={intl.formatMessage({ id: 'models.form.backend' })}
-                options={BACKENDS.map((b) => ({ label: b, value: b }))}
+                options={backendNames.map((b) => ({
+                  label:
+                    b === 'Custom'
+                      ? intl.formatMessage({ id: 'backend.custom' })
+                      : backendTitle(b),
+                  value: b
+                }))}
               />
               <BaseSelect
                 allowClear

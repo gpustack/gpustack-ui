@@ -981,6 +981,8 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
       ...role.args
     ];
     const pd = selected.disaggregation;
+    const imageName = selected.deployment?.image_name?.trim();
+    const runCommand = selected.deployment?.run_command?.trim();
     const lines = pd
       ? [
           `# ${[
@@ -1010,11 +1012,18 @@ const RecipePicker: React.FC<RecipePickerProps> = (props) => {
             ];
           })
         ]
-      : [...env, ...params];
+      : [
+          ...(imageName ? [`# ${imageName}`] : []),
+          ...(runCommand ? [runCommand] : []),
+          ...env,
+          ...params
+        ];
     const facts = variantFacts(selected);
-    const version = browse
-      ? selected.backend_version
-      : selectedFit?.backend_version;
+    const version = imageName
+      ? imageName
+      : browse
+        ? selected.backend_version
+        : selectedFit?.backend_version;
     // Why the selection does not fit, in the user's language where known.
     const notices =
       selectedFit?.fit === 'incompatible'

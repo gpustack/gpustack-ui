@@ -81,6 +81,8 @@ export interface RecipeRole extends Pick<
   RoleSpec,
   | 'backend'
   | 'backend_version'
+  | 'image_name'
+  | 'run_command'
   | 'resources'
   | 'default_suppressions'
   | 'extended_kv_cache'

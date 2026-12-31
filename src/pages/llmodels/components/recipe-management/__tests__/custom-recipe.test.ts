@@ -878,3 +878,63 @@ test('a managed router does not inherit a custom image launch configuration', ()
     ['prefill', 'decode']
   );
 });
+
+test('Custom backend and custom image variants round-trip through the drawer and deployment save', () => {
+  const customDeployment = {
+    source: 'huggingface',
+    huggingface_repo_id: 'org/Model',
+    name: 'custom-run',
+    backend: 'Custom',
+    image_name: 'registry.example.com/custom:v1',
+    run_command: 'serve {{model_path}} --port {{port}}',
+    backend_parameters: ['--max-len=4096']
+  };
+  const customForm = deploymentToForm(customDeployment, {});
+  assert.equal(customForm.backend, 'Custom');
+  assert.equal(customForm.image_name, 'registry.example.com/custom:v1');
+  assert.equal(customForm.run_command, 'serve {{model_path}} --port {{port}}');
+  const savedCustom = formToVariant(customForm, []);
+  assert.equal(savedCustom.backend, 'Custom');
+  assert.equal(savedCustom.backend_version, null);
+  assert.deepEqual(savedCustom.deployment, {
+    image_name: 'registry.example.com/custom:v1',
+    run_command: 'serve {{model_path}} --port {{port}}'
+  });
+  const editCustom = variantToForm(variant(savedCustom));
+  assert.equal(editCustom.backend, 'Custom');
+  assert.equal(editCustom.image_name, 'registry.example.com/custom:v1');
+  assert.equal(editCustom.run_command, 'serve {{model_path}} --port {{port}}');
+
+  const imageDeployment = {
+    source: 'huggingface',
+    huggingface_repo_id: 'org/Model',
+    name: 'vllm-nightly',
+    backend: 'vLLM',
+    backend_version: '0.12.0',
+    image_name: 'vllm/vllm-openai:nightly',
+    run_command: 'vllm serve {{model_path}}'
+  };
+  const imageForm = deploymentToForm(imageDeployment, {});
+  assert.equal(imageForm.version_rule, 'image');
+  assert.equal(imageForm.version, undefined);
+  assert.equal(imageForm.image_name, 'vllm/vllm-openai:nightly');
+  const savedImage = formToVariant(imageForm, []);
+  assert.equal(savedImage.backend_version, null);
+  assert.deepEqual(savedImage.deployment, {
+    image_name: 'vllm/vllm-openai:nightly',
+    run_command: 'vllm serve {{model_path}}'
+  });
+  const editImage = variantToForm(variant(savedImage));
+  assert.equal(editImage.version_rule, 'image');
+  assert.equal(editImage.image_name, 'vllm/vllm-openai:nightly');
+  assert.equal(editImage.run_command, 'vllm serve {{model_path}}');
+
+  // Switching back from custom image to a version requirement clears deployment image fields.
+  const backToVersion = formToVariant(
+    { ...editImage, version_rule: 'atLeast', version: '0.13.0' },
+    [],
+    variant(savedImage)
+  );
+  assert.equal(backToVersion.backend_version, '>=0.13.0');
+  assert.deepEqual(backToVersion.deployment, {});
+});

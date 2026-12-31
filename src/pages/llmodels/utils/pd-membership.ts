@@ -29,6 +29,29 @@ const normalizeMembershipPolicy = (
     ? (policy as MembershipUpdatePolicy)
     : undefined;
 
+const normalizeTopology = (topology?: PDTopology | null): PDTopology =>
+  topology === 'epd' ? 'epd' : 'pd';
+
+const routerMatchesRecipe = (
+  routerBackend: string | null | undefined,
+  recipeRouter: string
+): boolean =>
+  !routerBackend ||
+  recipeRouter === routerBackend ||
+  (routerBackend === 'SGLang Router' &&
+    (recipeRouter === 'sgl-router' || recipeRouter === 'SGLang Model Gateway'));
+
+const previewMatchesSelection = (
+  previewPlan: PDResolvedPlan | null | undefined,
+  mode: PDMode | undefined,
+  effectiveTopology: PDTopology,
+  routerBackend?: string | null
+): boolean =>
+  !!previewPlan &&
+  (!mode?.name || previewPlan.mode === mode.name) &&
+  previewPlan.topology === effectiveTopology &&
+  routerMatchesRecipe(routerBackend, previewPlan.router);
+
 export const selectRecipeMode = (
   mode?: PDMode,
   topology?: PDTopology | null,
@@ -36,11 +59,11 @@ export const selectRecipeMode = (
   recipes?: readonly PDRecipeMembershipCandidate[] | null,
   previewPlan?: PDResolvedPlan | null
 ): PDMode | undefined => {
-  const effectiveTopology: PDTopology = topology === 'epd' ? 'epd' : 'pd';
+  const effectiveTopology = normalizeTopology(topology);
+  const routerBackend = roles?.find((role) => role.name === 'router')?.backend;
   if (
     previewPlan?.mode_spec &&
-    (!mode?.name || previewPlan.mode === mode.name) &&
-    previewPlan.topology === effectiveTopology
+    previewMatchesSelection(previewPlan, mode, effectiveTopology, routerBackend)
   ) {
     return previewPlan.mode_spec;
   }
@@ -50,14 +73,10 @@ export const selectRecipeMode = (
         recipe.mode === mode.name && recipe.topology === effectiveTopology
     );
     if (matching.length) {
-      const routerBackend = roles?.find(
-        (role) => role.name === 'router'
-      )?.backend;
       const chosen =
         (routerBackend &&
           matching.find((recipe) => recipe.router === routerBackend)) ||
-        matching.find((recipe) => recipe.default) ||
-        matching[0];
+        matching.find((recipe) => recipe.default);
       if (chosen?.mode_spec) {
         return chosen.mode_spec;
       }
@@ -136,11 +155,15 @@ export const formMembershipUpdatePolicy = ({
   previewPlan,
   previewMembershipUpdate
 }: FormMembershipOptions): MembershipUpdatePolicy | undefined => {
-  const effectiveTopology: PDTopology = topology === 'epd' ? 'epd' : 'pd';
-  const previewMatches =
-    !!previewPlan &&
-    (!mode?.name || previewPlan.mode === mode.name) &&
-    previewPlan.topology === effectiveTopology;
+  const effectiveTopology = normalizeTopology(topology);
+  const router = roles?.find((role) => role.name === 'router');
+  const routerBackend = router?.backend;
+  const previewMatches = previewMatchesSelection(
+    previewPlan,
+    mode,
+    effectiveTopology,
+    routerBackend
+  );
   const normalizedPreview = normalizeMembershipPolicy(previewMembershipUpdate);
   if (previewMatches && normalizedPreview) {
     return normalizedPreview;
@@ -152,8 +175,6 @@ export const formMembershipUpdatePolicy = ({
     recipes,
     previewPlan
   );
-  const router = roles?.find((role) => role.name === 'router');
-  const routerBackend = router?.backend;
   const isCatalogRecipeRouter =
     !!routerBackend &&
     ((previewMatches && previewPlan?.router === routerBackend) ||

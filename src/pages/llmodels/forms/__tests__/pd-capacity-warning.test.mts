@@ -376,3 +376,53 @@ test('transport help uses the selected recipe policy when it differs from the mo
     await rendered.cleanup();
   }
 });
+
+test('transport help updates when disaggregation.topology changes without mutating roles', async () => {
+  mode.router.membership_update = 'dynamic';
+  const rendered = await renderPD({
+    recipes: [
+      {
+        mode: 'vllm-nixl',
+        topology: 'pd',
+        router: 'vLLM Router',
+        default: true,
+        mode_spec: {
+          ...mode,
+          router: { membership_update: 'dynamic' }
+        }
+      },
+      {
+        mode: 'vllm-nixl',
+        topology: 'epd',
+        router: 'vLLM Router',
+        default: true,
+        mode_spec: {
+          ...mode,
+          router: { membership_update: 'restart' }
+        }
+      }
+    ]
+  });
+  try {
+    const readDescription = () =>
+      rendered.container
+        .querySelector('select[aria-label="models.form.pd.mode"]')
+        ?.getAttribute('title');
+    assert.equal(
+      readDescription(),
+      'models.form.pd.mode.tips models.pd.membership.dynamic'
+    );
+    await act(async () => {
+      rendered.form.setFieldValue('disaggregation', {
+        mode: 'vllm-nixl',
+        topology: 'epd'
+      });
+    });
+    assert.equal(
+      readDescription(),
+      'models.form.pd.mode.tips models.pd.membership.restart'
+    );
+  } finally {
+    await rendered.cleanup();
+  }
+});

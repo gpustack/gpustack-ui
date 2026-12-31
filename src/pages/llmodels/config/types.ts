@@ -209,7 +209,7 @@ export interface RoleFormItem extends RoleSpec {
   // The stored role had no `env_mode` (written before roles had one), so the
   // form's mode was derived from `env`. Lets an untouched role go back without
   // one instead of gaining a mode nobody chose.
-  legacyEnvMode?: boolean;
+  legacyEnvMode?: 'merge' | 'replace';
   // The parameters as stored, which the form shows as one line per flag, and
   // the place among the stored roles. Both let an untouched role go back as is.
   savedBackendParameters?: string[];

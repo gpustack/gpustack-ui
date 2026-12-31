@@ -13,7 +13,7 @@ Object.defineProperties(globalThis, {
 after(() => dom.window.close());
 
 let modelData: any;
-let savedPlan: any = null;
+const savedPlan: any = null;
 let plugin: any;
 
 const passthrough = ({ children }: any) =>
@@ -63,11 +63,18 @@ const Typography = Object.assign(passthrough, {
   Title: ({ children }: any) => createElement('h3', null, children)
 });
 
+mock.module('antd-style', {
+  namedExports: {
+    createStyles: () => () => ({ styles: { pluginColumn: 'plugin-column' } })
+  }
+});
+
 mock.module('antd', {
   namedExports: {
     Flex: ({ children, 'aria-label': ariaLabel }: any) =>
       createElement('div', { 'aria-label': ariaLabel }, children),
-    Col: passthrough,
+    Col: ({ children, xs, className }: any) =>
+      createElement('div', { 'data-xs': xs, className }, children),
     Popover: ({ children, content }: any) =>
       createElement(Fragment, null, children, content),
     Row: passthrough,
@@ -202,6 +209,7 @@ test('renders all standard deployment fields, masks sensitive env with reveal to
       root.render(
         createElement(ConfigurationTab, {
           deploymentMetadata: {
+            routes: [],
             clusterName: 'Prod Cluster',
             target: null,
             cacheServices: {},
@@ -364,6 +372,7 @@ test('renders vGPU allocation display name and full PD per-role overrides withou
       root.render(
         createElement(ConfigurationTab, {
           deploymentMetadata: {
+            routes: [],
             clusterName: 'PD Cluster',
             target: null,
             cacheServices: {
@@ -496,6 +505,7 @@ test('a plugin can add a section and word the GPU allocation, which stays as it 
     const plain = container.innerHTML;
     const automatic = allocation();
     assert.ok(automatic);
+    assert.equal(container.querySelector('.plugin-column'), null);
 
     // A plugin that knows neither place changes nothing.
     await render({});
@@ -512,7 +522,11 @@ test('a plugin can add a section and word the GPU allocation, which stays as it 
           fallback
         )
     });
-    assert.ok(container.textContent?.startsWith('section of slots'));
+    assert.equal(
+      container.querySelector('.plugin-column[data-xs="24"] > section')
+        ?.textContent,
+      'section of slots'
+    );
     assert.equal(allocation(), `allocation of slots, ${automatic}`);
   } finally {
     plugin = undefined;

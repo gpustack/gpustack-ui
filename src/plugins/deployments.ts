@@ -22,14 +22,17 @@ export interface PluginDeploymentAction<T = any> extends PluginAction {
       /** Opens the detail page on a tab, and on a section of it. */
       openDetail: (tab: string, section?: string) => void;
     }
-  ) => void;
+  ) => void | Promise<void>;
 }
 
 export interface PluginDeploymentBatchAction<T = any> extends Omit<
   PluginAction,
   'placement'
 > {
-  onClick: (records: T[], host: { refresh: () => void }) => void;
+  onClick: (
+    records: T[],
+    host: { refresh: () => void }
+  ) => void | Promise<void>;
 }
 
 /**
@@ -158,9 +161,10 @@ export const withPluginActions = <T extends MenuEntry>(
   });
   const afterEdit = added.filter((item) => item.placement === 'after-edit');
   const others = added.filter((item) => item.placement !== 'after-edit');
-  return actions.flatMap<T | MenuEntry>((action) => {
-    if (action.key === 'edit') return [action, ...afterEdit.map(toItem)];
-    if (action.key === 'delete') return [...others.map(toItem), action];
-    return [action];
-  });
+  const result: (T | MenuEntry)[] = [...actions];
+  const edit = result.findIndex(({ key }) => key === 'edit');
+  result.splice(edit + 1, 0, ...afterEdit.map(toItem));
+  const danger = result.findIndex(({ key }) => key === 'delete');
+  result.splice(danger < 0 ? result.length : danger, 0, ...others.map(toItem));
+  return result;
 };

@@ -125,3 +125,14 @@ test('a plugin entry with the key of the page replaces what it does, not the ent
   );
   assert.equal(entries[1], actions[1]);
 });
+
+test('plugin entries survive menus without edit or delete', () => {
+  const keys = withPluginActions(
+    [{ key: 'copy' }],
+    [
+      { key: 'late', labelId: 'late' },
+      { key: 'early', labelId: 'early', placement: 'after-edit' }
+    ]
+  ).map((item) => item.key);
+  assert.deepEqual(keys, ['early', 'copy', 'late']);
+});

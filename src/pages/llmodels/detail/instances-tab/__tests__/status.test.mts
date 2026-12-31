@@ -149,7 +149,7 @@ test('detail instances reuse shared status names and colors without inventing lo
       ['Starting', 'transitioning'],
       ['Unreachable', 'error'],
       ['Unknown', 'inactive'],
-      ['Unknown', 'inactive']
+      ['future_state', 'inactive']
     ]
   );
   assert.ok(!calls.some((key) => key.startsWith('models.table.state.')));

@@ -12,11 +12,7 @@ import { Button, Flex, Typography } from 'antd';
 import useGrafanaLink from '../../../resources/hooks/use-grafana-link';
 import EngineValidationWarning from '../../components/instance-cells/engine-validation-warning';
 import ViewLogsModal from '../../components/view-logs-modal';
-import {
-  InstanceStatusMap,
-  InstanceStatusMapValue,
-  status as instanceStatus
-} from '../../config';
+import { InstanceStatusMap, status as instanceStatus } from '../../config';
 import type { ModelInstanceListItem } from '../../config/types';
 import useDownloadInstanceLogs from '../../hooks/use-download-instance-logs';
 import useViewInstanceLogs from '../../hooks/use-view-instance-logs';
@@ -86,9 +82,7 @@ const InstancesTab = () => {
                     instanceStatus[
                       downloadCompleted ? InstanceStatusMap.Running : value
                     ] || instanceStatus[InstanceStatusMap.Unknown],
-                  text:
-                    getInstanceStatusText(value) ||
-                    InstanceStatusMapValue[InstanceStatusMap.Unknown],
+                  text: getInstanceStatusText(value) || value,
                   message: getInstanceStatusMessage(instance, intl)
                 }}
               />

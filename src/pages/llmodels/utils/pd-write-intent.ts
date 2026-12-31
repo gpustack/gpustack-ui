@@ -1,4 +1,5 @@
 import yaml from 'js-yaml';
+import isPlainObject from 'lodash/isPlainObject';
 import { mindieMotorBackend } from '../../backends/config/backend-kind';
 import type {
   PDDeploymentDraft,
@@ -56,15 +57,18 @@ const canonical = (value: unknown) =>
       : entry
   );
 
-// A role without mounts of its own (`[]`) differs from one that takes those of
-// the deployment (`null`).
-const tellMountsApart = (roles: unknown) =>
+// Empty role overrides explicitly opt out of deployment mounts or variables.
+// Preserve this distinction before normalizing the other empty fields.
+const preserveRoleOverrides = (roles: unknown) =>
   Array.isArray(roles)
-    ? roles.map((role) =>
-        role?.volume_mounts?.length === 0
-          ? { ...role, volume_mounts: 'none' }
-          : role
-      )
+    ? roles.map((role) => ({
+        ...role,
+        ...(role?.volume_mounts?.length === 0 && { volume_mounts: 'none' }),
+        ...(isPlainObject(role?.env) &&
+          !Object.keys(role.env).length && {
+            env: 'none'
+          })
+      }))
     : roles;
 
 /**
@@ -77,7 +81,9 @@ export function writesNothingNew(
   saved: Record<string, any>
 ) {
   const valueOf = (values: Record<string, any>, key: string) =>
-    canonical(key === 'roles' ? tellMountsApart(values.roles) : values[key]);
+    canonical(
+      key === 'roles' ? preserveRoleOverrides(values.roles) : values[key]
+    );
   return Object.keys(payload).every(
     (key) =>
       key === 'pd_plan_commit' || valueOf(payload, key) === valueOf(saved, key)

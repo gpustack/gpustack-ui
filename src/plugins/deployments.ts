@@ -147,7 +147,7 @@ type MenuEntry = {
   icon?: ReactNode;
 };
 
-/** Adds plugin entries to a menu, keeping its last, destructive one last. */
+/** Places entries beside their anchor, appending when the anchor is absent. */
 export const withPluginActions = <T extends MenuEntry>(
   actions: T[],
   entries: PluginAction[]
@@ -165,7 +165,11 @@ export const withPluginActions = <T extends MenuEntry>(
   const others = added.filter((item) => item.placement !== 'after-edit');
   const result: (T | MenuEntry)[] = [...actions];
   const edit = result.findIndex(({ key }) => key === 'edit');
-  result.splice(edit + 1, 0, ...afterEdit.map(toItem));
+  result.splice(
+    edit < 0 ? result.length : edit + 1,
+    0,
+    ...afterEdit.map(toItem)
+  );
   const danger = result.findIndex(({ key }) => key === 'delete');
   result.splice(danger < 0 ? result.length : danger, 0, ...others.map(toItem));
   return result;

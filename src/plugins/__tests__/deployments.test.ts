@@ -134,5 +134,13 @@ test('plugin entries survive menus without edit or delete', () => {
       { key: 'early', labelId: 'early', placement: 'after-edit' }
     ]
   ).map((item) => item.key);
-  assert.deepEqual(keys, ['early', 'copy', 'late']);
+  assert.deepEqual(keys, ['copy', 'early', 'late']);
+});
+
+test('after-edit entries append when edit alone is missing', () => {
+  const keys = withPluginActions(
+    [{ key: 'copy' }, { key: 'delete' }],
+    [{ key: 'extension', labelId: 'extension', placement: 'after-edit' }]
+  ).map(({ key }) => key);
+  assert.deepEqual(keys, ['copy', 'delete', 'extension']);
 });

@@ -52,7 +52,13 @@ const useStyles = createStyles(({ css }) => ({
 }));
 
 /** Clickable reference with selectable, copyable examples outside the tooltip. */
-const RouterCommandHelp = ({ mode }: { mode?: string }) => {
+const RouterCommandHelp = ({
+  mode,
+  router
+}: {
+  mode?: string;
+  router?: string;
+}) => {
   const intl = useIntl();
   const { config } = useCoreUIContext();
   const { styles } = useStyles();
@@ -93,7 +99,7 @@ const RouterCommandHelp = ({ mode }: { mode?: string }) => {
               label: text('examples'),
               children: (
                 <Flex vertical gap="large">
-                  {routerCommandExamples(mode).map((example) => (
+                  {routerCommandExamples(mode, router).map((example) => (
                     <Flex key={example.key} vertical gap="small">
                       <Flex align="center" justify="space-between" gap="small">
                         <Typography.Text strong>

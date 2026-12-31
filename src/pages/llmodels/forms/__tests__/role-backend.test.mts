@@ -710,10 +710,14 @@ test('Router help separates copyable mode examples from the variable reference',
     const blocks = Array.from(dialog.querySelectorAll('pre'));
     assert.equal(blocks.length, 2);
     const example = blocks[0].textContent!;
-    assert.ok(example.startsWith('python3 -m sglang_router.launch_router'));
+    assert.ok(example.startsWith('sgl-router'));
+    assert.ok(example.includes('--model-id {{model_name}}'));
+    assert.ok(example.includes('--no-tokenizer'));
+    assert.ok(example.includes('--worker-urls'));
     assert.ok(example.includes('{% for p in prefill %}'));
-    assert.ok(example.includes('--prefill {{p.url}} {{p.ports.bootstrap}}'));
-    assert.ok(example.includes('--decode {{d.url}}'));
+    assert.ok(example.includes('{{p.url}}'));
+    assert.ok(example.includes('{{d.url}}'));
+    assert.ok(!example.includes('--prometheus-port'));
     assert.ok(!example.includes('router_args'));
     const buttons = Array.from(dialog.querySelectorAll('button')).filter(
       (button) =>
@@ -745,6 +749,29 @@ test('Router help separates copyable mode examples from the variable reference',
       "{{prefill_urls | join(',')}}"
     ])
       assert.ok(reference.textContent?.includes(value));
+
+    await act(async () =>
+      root.render(
+        createElement(RouterCommandHelp, {
+          mode: 'sglang-nixl',
+          router: 'SGLang Model Gateway'
+        })
+      )
+    );
+    const examplesTab = Array.from(
+      dialog.querySelectorAll<HTMLElement>('[role="tab"]')
+    ).find((tab) =>
+      tab.textContent?.includes('models.form.roles.router.command.examples')
+    )!;
+    await act(async () => examplesTab.click());
+    const gatewayExample = dialog.querySelectorAll('pre')[0].textContent!;
+    assert.ok(
+      gatewayExample.startsWith('python3 -m sglang_router.launch_router')
+    );
+    assert.ok(
+      gatewayExample.includes('--prefill {{p.url}} {{p.ports.bootstrap}}')
+    );
+    assert.ok(gatewayExample.includes('--decode {{d.url}}'));
   } finally {
     await act(async () => root.unmount());
   }

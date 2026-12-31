@@ -1,3 +1,7 @@
+import {
+  sglangModelGatewayBackend,
+  sglRouterBackend
+} from '@/pages/backends/config/backend-kind';
 import type {
   DeploymentVolumeMount,
   DeploymentVolumeMountType
@@ -14,9 +18,9 @@ export const FORBIDDEN_CONTAINER_MOUNT_PATHS = [
 ] as const;
 
 const ISOLATED_CATALOG_ROUTER_BACKENDS = new Set([
-  'sgl-router',
+  sglRouterBackend,
   'vLLM Router',
-  'SGLang Model Gateway',
+  sglangModelGatewayBackend,
   'SGLang Router'
 ]);
 

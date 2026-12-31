@@ -106,6 +106,7 @@ const AdvanceConfig = ({
         }}
       >
         <CategorySelect
+          allowCombined
           allowNull
           label={intl.formatMessage({
             id: 'models.form.categories'

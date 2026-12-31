@@ -326,7 +326,7 @@ const useModelsColumns = ({
                 {text}
               </Link>
             </AutoTooltip>
-            <ModelTag categoryKey={record.categories?.[0] || ''} />
+            <ModelTag categories={record.categories} />
             {/* 🔴 The «xPyD» tag lived here, with the transport mode on its
                 tooltip. Both moved into the replica cell: the shape is now
                 printed beside the ready count it is the shape *of* («2P2D ·

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { queryGPUList } from '../apis';
 import { ManualGPUModeMap, ScheduleValueMap } from '../config';
+import { normalizeModelCategories } from '../config/categories';
 import { ClusterOption, GPUListItem, ListItem } from '../config/types';
 import { rolesSpecToForm } from '../forms/roles/transform';
 import { getGPULabelSelector } from '../utils';
@@ -536,7 +537,7 @@ export default function useFormInitialValues() {
       gpu_selector: hasGPUIds
         ? data.gpu_selector
         : getGPULabelSelector(data.gpu_selector),
-      categories: data?.categories?.length ? data.categories[0] : null,
+      categories: normalizeModelCategories(data?.categories),
       scheduleType:
         isVGPU || hasGPUIds ? ScheduleValueMap.Manual : ScheduleValueMap.Auto,
       manualGpuMode: isVGPU ? ManualGPUModeMap.VGPU : ManualGPUModeMap.FullGPU,

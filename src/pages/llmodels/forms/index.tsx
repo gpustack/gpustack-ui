@@ -42,6 +42,7 @@ import {
   RoleValueMap,
   ScheduleValueMap
 } from '../config';
+import { normalizeModelCategories } from '../config/categories';
 import { FormContext } from '../config/form-context';
 import {
   BackendOption,
@@ -791,7 +792,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
     }
     // Catalog metadata is stored without a visible Form.Item.
     data.meta = form.getFieldValue('meta');
-    data.categories = data.categories ? [data.categories] : [];
+    data.categories = normalizeModelCategories(data.categories);
     const gpuSelector = generateGPUIds(data);
     const allValues = {
       // `pdMode` joins the UI-only pair: it says which Segmented state is
@@ -1545,7 +1546,7 @@ const DataForm: React.FC<DataFormProps> = forwardRef((props, ref) => {
             placement_strategy: 'spread',
             scheduleType: ScheduleValueMap.Auto,
             manualGpuMode: ManualGPUModeMap.FullGPU,
-            categories: null,
+            categories: [],
             native_anthropic_api: false,
             restart_on_error: true,
             distributed_inference_across_workers: true,

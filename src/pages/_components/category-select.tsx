@@ -1,11 +1,16 @@
 import { QuestionCircleOutlined, ScanOutlined } from '@ant-design/icons';
-import { BaseSelect, Select as SealSelect } from '@gpustack/core-ui';
+import { BaseSelect, IconFont, Select as SealSelect } from '@gpustack/core-ui';
 import { Space } from 'antd';
 import type { ComponentProps, ReactNode } from 'react';
 import {
+  categoriesToSelectValue,
   categoryOptions,
   categoryOptionsWithOther,
-  modelCategories
+  LLM_DECISION_CATEGORY_VALUE,
+  modelCategories,
+  modelCategoriesMap,
+  normalizeModelCategories,
+  selectValueToCategories
 } from '../llmodels/config/categories';
 import styles from './category-select.module.less';
 import { categoryConfig } from './model-tag';
@@ -15,10 +20,42 @@ type CategoryOption = {
   label?: ReactNode;
 };
 
+const LLM_DECISION_OPTION = {
+  label: 'LLM + Decision',
+  value: LLM_DECISION_CATEGORY_VALUE
+};
+
+const insertLlmDecisionOption = <T extends { value: string | null }>(
+  options: T[]
+): Array<T | typeof LLM_DECISION_OPTION> => {
+  const llmIndex = options.findIndex(
+    (option) => option.value === modelCategoriesMap.llm
+  );
+  if (llmIndex === -1) {
+    return options;
+  }
+  return [
+    ...options.slice(0, llmIndex + 1),
+    LLM_DECISION_OPTION,
+    ...options.slice(llmIndex + 1)
+  ];
+};
+
 const renderCategoryOption = (
   option: CategoryOption,
   emptyOption?: 'auto' | 'other'
 ) => {
+  if (option.value === LLM_DECISION_CATEGORY_VALUE) {
+    return (
+      <Space size="small">
+        <span aria-hidden="true" className={styles.icon}>
+          <IconFont type="icon-quickreply_outlined" />
+        </span>
+        <span>{option.label || LLM_DECISION_OPTION.label}</span>
+      </Space>
+    );
+  }
+
   const config = categoryConfig[option.value ?? ''];
 
   return (
@@ -52,36 +89,80 @@ type CategorySelectProps = Omit<
   control?: 'form' | 'filter';
   emptyOption?: 'auto' | 'other';
   categoryValues?: string[];
+  allowCombined?: boolean;
 };
 
 const CategorySelect = ({
   control = 'form',
   emptyOption,
   categoryValues,
+  allowCombined = false,
+  value,
+  onChange,
   ...props
 }: CategorySelectProps) => {
-  const options =
+  const baseOptions =
     emptyOption === 'auto'
       ? modelCategories
       : emptyOption === 'other'
         ? categoryOptionsWithOther
         : categoryOptions;
+  const filteredOptions = categoryValues
+    ? baseOptions.filter(
+        (option) =>
+          option.value != null && categoryValues.includes(option.value)
+      )
+    : baseOptions;
   const Select = control === 'filter' ? BaseSelect : SealSelect;
   const renderOption = (option: CategoryOption) =>
     renderCategoryOption(option, emptyOption);
 
+  if (!allowCombined) {
+    return (
+      <Select
+        options={filteredOptions}
+        optionRender={renderOption}
+        labelRender={renderOption}
+        value={value}
+        onChange={onChange}
+        {...props}
+      />
+    );
+  }
+
+  const combinedOptions = insertLlmDecisionOption(filteredOptions);
+  const currentCategories = normalizeModelCategories(value);
+  const selectValue = categoriesToSelectValue(currentCategories);
+
+  const renderCombinedLabel = (option: CategoryOption) => {
+    if (
+      typeof option.value === 'string' &&
+      option.value !== LLM_DECISION_CATEGORY_VALUE &&
+      currentCategories.length > 1 &&
+      option.value === selectValue
+    ) {
+      const labelText = currentCategories
+        .map((key) => categoryConfig[key]?.label || key)
+        .join(' + ');
+      return renderCategoryOption(
+        { value: option.value, label: labelText },
+        emptyOption
+      );
+    }
+    return renderCategoryOption(option, emptyOption);
+  };
+
+  const handleCombinedChange = (nextValue: string | null, option: any) => {
+    onChange?.(selectValueToCategories(nextValue), option);
+  };
+
   return (
     <Select
-      options={
-        categoryValues
-          ? options.filter(
-              (option) =>
-                option.value != null && categoryValues.includes(option.value)
-            )
-          : options
-      }
+      options={combinedOptions}
       optionRender={renderOption}
-      labelRender={renderOption}
+      labelRender={renderCombinedLabel}
+      value={selectValue}
+      onChange={handleCombinedChange}
       {...props}
     />
   );

@@ -6,6 +6,13 @@
   "description": "",
   "glyphs": [
     {
+      "icon_id": "49168531",
+      "name": "quickreply_24dp_1F1F1F_FILL0_wght300_GRAD0_opsz24",
+      "font_class": "quickreply_outlined",
+      "unicode": "e74e",
+      "unicode_decimal": 59214
+    },
+    {
       "icon_id": "49101400",
       "name": "chat_spark_filled_iconfont",
       "font_class": "chat_spark_filled",

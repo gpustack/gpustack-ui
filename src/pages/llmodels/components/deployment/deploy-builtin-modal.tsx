@@ -12,6 +12,7 @@ import {
   mergeBackendParameters,
   sourceOptions
 } from '../../config';
+import { normalizeModelCategories } from '../../config/categories';
 import {
   CatalogFormContext,
   CatalogRecipeConfig
@@ -263,7 +264,7 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       backend: undefined,
       backend_parameters: [],
       env: {},
-      categories: current?.categories?.[0],
+      categories: normalizeModelCategories(current?.categories),
       distributed_inference_across_workers: true
     });
     form.current?.applyRuntimeChoice(resolveRuntimeChoice());
@@ -312,8 +313,9 @@ const AddModal: React.FC<AddModalProps> = (props) => {
       env: rendered.env,
       distributed_inference_across_workers:
         rendered.distributed_inference_across_workers ?? true,
-      categories:
-        rendered.categories?.[0] || _.get(current, 'categories.0', null),
+      categories: normalizeModelCategories(
+        rendered.categories?.length ? rendered.categories : current?.categories
+      ),
       cluster_id: clusterId
     });
     form.current?.applyRuntimeChoice(

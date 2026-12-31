@@ -19,6 +19,7 @@ import {
   mergeBackendParameters,
   modelSourceMap
 } from '../../config';
+import { normalizeModelCategories } from '../../config/categories';
 import { ClusterOption, FormData, SourceType } from '../../config/types';
 import { backendOptionsMap } from '../../constants/backend-parameters';
 import DataForm from '../../forms';
@@ -299,11 +300,9 @@ const AddModal: FC<AddModalProps> = (props) => {
   };
 
   const getCategory = (item: any) => {
-    const categories = item.evaluateResult?.default_spec?.categories || [];
-    if (Array.isArray(categories)) {
-      return categories?.[0] || null;
-    }
-    return categories || null;
+    return normalizeModelCategories(
+      item.evaluateResult?.default_spec?.categories
+    );
   };
 
   const getEvaluationValues = () =>

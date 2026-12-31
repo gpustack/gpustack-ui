@@ -38,6 +38,7 @@ export interface ListItem {
   scheduler_validation?: SchedulerValidation | null;
   pd_revision_status?: PDRevisionStatus | null;
   pd_running_plan?: PDPlanSummary | null;
+  pd_membership_update?: 'dynamic' | 'restart' | 'manual' | null;
   revision_history_limit?: number;
   source: string;
   backend: string;
@@ -213,6 +214,7 @@ export interface PDPlanSummary {
   mode: string;
   topology: PDTopology;
   router: string;
+  membership_update?: 'dynamic' | 'restart' | 'manual' | null;
   features?: string[] | null;
   roles: Record<
     string,

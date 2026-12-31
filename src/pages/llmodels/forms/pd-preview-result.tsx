@@ -46,10 +46,13 @@ const commandSources = new Set([
   'image_entrypoint'
 ]);
 
-export function getStartupDetails(plan: PDResolvedPlan) {
+export function getStartupDetails(
+  plan: PDResolvedPlan,
+  effectiveMembership?: 'dynamic' | 'restart' | 'manual' | null
+) {
   const mode = plan.mode_spec;
   const source = plan.roles.router?.command_source;
-  const membership = mode?.router?.membership_update;
+  const membership = effectiveMembership ?? mode?.router?.membership_update;
   const connectors = Object.values(mode?.roles ?? {}).flatMap(
     ({ connector }) =>
       typeof connector?.kv_connector === 'string'
@@ -496,7 +499,7 @@ export default function PDPreviewResult({
   const reasons = getPDResolutionReasons(resolution);
   const checks = displayChecks(reasons);
   const runtimes = roleRuntimes(plan?.roles ?? {});
-  const startup = plan && getStartupDetails(plan);
+  const startup = plan && getStartupDetails(plan, resolution.membership_update);
   const unknown = intl.formatMessage({ id: 'common.action.none' });
 
   return (

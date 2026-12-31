@@ -46,12 +46,22 @@ const mergeDeploymentWatchItem = (
 ): ListItem => {
   // The watch sends runtime rows without calculated PD summaries.
   // Keep those summaries from the last paged read until the next read.
-  if (!incoming.disaggregation || incoming.pd_revision_status != null) {
+  if (!incoming.disaggregation) {
+    return incoming;
+  }
+  const hasRevisionStatus = incoming.pd_revision_status != null;
+  const hasMembershipUpdate = incoming.pd_membership_update != null;
+  if (hasRevisionStatus && hasMembershipUpdate) {
     return incoming;
   }
   return {
     ...incoming,
-    pd_revision_status: previous.pd_revision_status
+    pd_revision_status: hasRevisionStatus
+      ? incoming.pd_revision_status
+      : previous.pd_revision_status,
+    pd_membership_update: hasMembershipUpdate
+      ? incoming.pd_membership_update
+      : previous.pd_membership_update
   };
 };
 

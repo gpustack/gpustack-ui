@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { instanceDeleteMessages } from '../instance-recreation';
 import {
+  formMembershipUpdateNotice,
+  formMembershipUpdatePolicy,
   membershipUpdateNotice,
   membershipUpdatePolicy
 } from '../pd-membership';
@@ -173,3 +175,141 @@ for (const modeName of ['custom', 'vllm-nixl']) {
     );
   });
 }
+
+test('bound deployment policy overrides mode-level policy in replica editor and delete prompt', () => {
+  const mode = {
+    name: 'sglang-mooncake',
+    display_name: 'SGLang + Mooncake',
+    backends: ['SGLang'],
+    router: { membership_update: 'dynamic' as const }
+  };
+  const roles = [{ name: 'prefill' }, { name: 'decode' }, { name: 'router' }];
+
+  assert.equal(
+    membershipUpdatePolicy(mode, roles, undefined, 'restart'),
+    'restart'
+  );
+  assert.equal(
+    membershipUpdateNotice(mode, roles, undefined, 'restart'),
+    'models.pd.membership.restart'
+  );
+  assert.equal(
+    instanceDeleteMessages({ roles, pd_membership_update: 'restart' }, mode)
+      .tip,
+    'models.pd.instance.delete.restart'
+  );
+  assert.equal(
+    instanceDeleteMessages(
+      { roles, pd_running_plan: { membership_update: 'restart' } },
+      mode
+    ).tip,
+    'models.pd.instance.delete.restart'
+  );
+  // Legacy deployment without a bound policy still falls back to mode-level dynamic.
+  assert.equal(instanceDeleteMessages({ roles }, mode).tip, undefined);
+});
+
+test('form membership policy follows the selected recipe across routers, topologies, and preview', () => {
+  const sglangMode = {
+    name: 'sglang-mooncake',
+    display_name: 'SGLang + Mooncake',
+    backends: ['SGLang'],
+    router: { membership_update: 'dynamic' as const }
+  };
+  const vllmMode = {
+    name: 'vllm-nixl',
+    display_name: 'vLLM + NIXL',
+    backends: ['vLLM'],
+    router: { membership_update: 'dynamic' as const }
+  };
+  const recipes = [
+    {
+      mode: 'sglang-mooncake',
+      topology: 'pd' as const,
+      router: 'sgl-router',
+      default: true,
+      mode_spec: {
+        ...sglangMode,
+        router: { membership_update: 'restart' as const }
+      }
+    },
+    {
+      mode: 'sglang-mooncake',
+      topology: 'pd' as const,
+      router: 'SGLang Model Gateway',
+      default: false,
+      mode_spec: {
+        ...sglangMode,
+        router: { membership_update: 'dynamic' as const }
+      }
+    },
+    {
+      mode: 'vllm-nixl',
+      topology: 'pd' as const,
+      router: 'vLLM Router',
+      default: true,
+      mode_spec: {
+        ...vllmMode,
+        router: { membership_update: 'dynamic' as const }
+      }
+    },
+    {
+      mode: 'vllm-nixl',
+      topology: 'epd' as const,
+      router: 'vLLM Router',
+      default: true,
+      mode_spec: {
+        ...vllmMode,
+        router: { membership_update: 'restart' as const }
+      }
+    }
+  ];
+
+  assert.equal(
+    formMembershipUpdatePolicy({
+      mode: sglangMode,
+      topology: 'pd',
+      roles: [{ name: 'router' }],
+      recipes
+    }),
+    'restart'
+  );
+  assert.equal(
+    formMembershipUpdateNotice({
+      mode: sglangMode,
+      topology: 'pd',
+      roles: [{ name: 'router', backend: 'SGLang Model Gateway' }],
+      recipes
+    }),
+    'models.pd.membership.dynamic'
+  );
+  assert.equal(
+    formMembershipUpdatePolicy({
+      mode: vllmMode,
+      topology: 'epd',
+      roles: [{ name: 'router' }],
+      recipes
+    }),
+    'restart'
+  );
+  assert.equal(
+    formMembershipUpdatePolicy({
+      mode: vllmMode,
+      topology: 'pd',
+      roles: [{ name: 'router' }],
+      recipes,
+      previewPlan: {
+        schema_version: 1,
+        mode: 'vllm-nixl',
+        topology: 'pd',
+        router: 'vLLM Router',
+        features: [],
+        catalog_digest: 'sha256:test',
+        mode_spec: vllmMode,
+        roles: {}
+      },
+      previewMembershipUpdate: 'restart'
+    }),
+    'restart'
+  );
+});

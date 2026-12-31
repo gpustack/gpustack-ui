@@ -10,7 +10,8 @@ const { Form } = createRequire(import.meta.url)('antd');
 const controls = new Map<string, any>();
 let segmented: any;
 const control = (props: any) => {
-  controls.set(props.label || props.id, props);
+  if (props.label) controls.set(props.label, props);
+  if (props.id) controls.set(props.id, props);
   return null;
 };
 const group = ({ children }: any) => children;
@@ -30,6 +31,8 @@ mock.module('antd-style', {
 });
 mock.module('antd', {
   namedExports: {
+    Button: ({ children, onClick }: any) =>
+      createElement('button', { type: 'button', onClick }, children),
     Form,
     Flex: group,
     Checkbox: Object.assign(control, { Group: control }),
@@ -294,4 +297,59 @@ test('role tabs switch roles via Segmented without losing hidden role values', (
       ['prefill', 'decode', 'router']
     );
     assert.equal(segmented.value, 'prefill');
+  }));
+
+test('switching backend clears role images/commands and role image mode switches back to version cleanly', () =>
+  withRoles(async (form) => {
+    await act(async () =>
+      form.setFieldsValue({
+        pd_enabled: true,
+        backend: 'vLLM',
+        pd_mode: 'vllm-nixl',
+        prefill: {
+          image_name: 'registry.example.com/vllm-prefill:custom',
+          run_command: 'vllm serve {{model_path}}'
+        },
+        decode: { backend_version: '0.12.0' },
+        router: { image_name: 'registry.example.com/router:v1' }
+      })
+    );
+    // Role with custom image shows the custom image input with a switch-to-version action.
+    const imageControl = controls.get('prefill_image_name');
+    assert.equal(
+      imageControl.value,
+      'registry.example.com/vllm-prefill:custom'
+    );
+    await act(async () => imageControl.labelExtra.props.onClick());
+    assert.equal(form.getFieldValue(['prefill', 'image_name']), undefined);
+    assert.equal(form.getFieldValue(['prefill', 'run_command']), undefined);
+    await act(async () =>
+      form.setFieldValue(['prefill', 'backend_version'], '0.13.0')
+    );
+    assert.equal(form.getFieldValue(['prefill', 'backend_version']), '0.13.0');
+
+    // Switching backend clears both engine and router custom images and commands.
+    await act(async () =>
+      form.setFieldsValue({
+        prefill: {
+          image_name: 'registry.example.com/vllm-prefill:custom',
+          run_command: 'vllm serve {{model_path}}'
+        },
+        router: {
+          image_name: 'registry.example.com/router:v1',
+          run_command: 'router --port 8000'
+        }
+      })
+    );
+    await act(async () => {
+      form.setFieldsValue({ backend: 'SGLang', pd_mode: 'sglang-nixl' });
+      syncPDFields(form, catalog, {
+        backend: 'SGLang',
+        pd_mode: 'sglang-nixl'
+      });
+    });
+    assert.equal(form.getFieldValue(['prefill', 'image_name']), undefined);
+    assert.equal(form.getFieldValue(['prefill', 'run_command']), undefined);
+    assert.equal(form.getFieldValue(['router', 'image_name']), undefined);
+    assert.equal(form.getFieldValue(['router', 'run_command']), undefined);
   }));

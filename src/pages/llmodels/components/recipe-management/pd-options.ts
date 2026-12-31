@@ -76,6 +76,8 @@ export const syncPDFields = (
       for (const field of [
         'backend',
         'backend_version',
+        'image_name',
+        'run_command',
         'default_suppressions'
       ] as const) {
         form.setFieldValue([name, field], undefined);
@@ -90,6 +92,8 @@ export const syncPDFields = (
     form.getFieldValue(['pd_options', 'topology']) === 'epd';
   if (routingChanged || fallbackToPD) {
     form.setFieldValue(['router', 'backend_version'], undefined);
+    form.setFieldValue(['router', 'image_name'], undefined);
+    form.setFieldValue(['router', 'run_command'], undefined);
     form.setFieldValue(['router', 'default_suppressions'], undefined);
     form.setFieldValue('kv-conductor', undefined);
   }

@@ -363,6 +363,8 @@ export const formToVariant = (
     if (runCommand) deployment.run_command = runCommand;
   } else if (baseHadCustomImage) {
     delete deployment.run_command;
+  } else if (values.run_command?.trim()) {
+    deployment.run_command = values.run_command.trim();
   }
   const hasDeployment =
     Object.keys(deployment).length > 0 || base?.deployment != null;
@@ -676,19 +678,19 @@ export interface DeploymentShape {
 }
 
 export const hasOmittedRoleSettings = (model: DeploymentShape) =>
-  model.roles?.some((role) =>
-    Boolean(
+  model.roles?.some((role) => {
+    const isService = role.name === ROUTER_ROLE || role.name === CONDUCTOR_ROLE;
+    return Boolean(
       role.backend === 'Custom' ||
       (role.extended_kv_cache?.enabled &&
         role.extended_kv_cache.mode === 'shared') ||
-      role.image_name?.trim() ||
-      role.run_command?.trim() ||
+      (isService && (role.image_name?.trim() || role.run_command?.trim())) ||
       role.volume_mounts?.length ||
       [role.gpu_selector, role.gpu_type_selector, role.worker_selector].some(
         (selector) => Object.keys(selector || {}).length > 0
       )
-    )
-  ) ?? false;
+    );
+  }) ?? false;
 
 const sensitive =
   /(?:^|[_-])(?:token|api[_-]?key|secret|password|passwd|private[_-]?key|credentials?|authorization|access[_-]?key)(?:$|[_-])/i;

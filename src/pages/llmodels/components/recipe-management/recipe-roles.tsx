@@ -5,10 +5,11 @@ import {
   Select as SealSelect
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Checkbox, Flex, Form, Typography } from 'antd';
+import { Button, Checkbox, Flex, Form, Typography } from 'antd';
 import React from 'react';
 import { RoleLabelMap } from '../../config';
 import { CONDUCTOR_ROLE, ROUTER_ROLE } from '../../config/recipes';
+import { supportsBackendImageOverride } from '../../constants/backend-parameters';
 import RoleSegmented from '../../forms/roles/role-segmented';
 import { VariantFormValues, usesConductor } from './custom-recipe';
 import { PDCatalog, pdChoices } from './pd-options';
@@ -17,9 +18,11 @@ const GIB = 1024 ** 3;
 
 const RecipeRoleFields = ({
   name,
+  backend,
   localCache
 }: {
   name: string;
+  backend?: string;
   localCache?: boolean;
 }) => {
   const form = Form.useFormInstance();
@@ -27,9 +30,40 @@ const RecipeRoleFields = ({
     [name, 'extended_kv_cache', 'enabled'],
     form
   );
+  const roleImage = Form.useWatch([name, 'image_name'], {
+    form,
+    preserve: true
+  });
+  const [imageModePicked, setImageModePicked] = React.useState(false);
   const intl = useIntl();
   const label = (id: string) => intl.formatMessage({ id });
   const service = name === ROUTER_ROLE || name === CONDUCTOR_ROLE;
+  const canUseRoleImage =
+    name !== CONDUCTOR_ROLE &&
+    (supportsBackendImageOverride(backend) || !!roleImage);
+  const isImageMode =
+    name !== CONDUCTOR_ROLE && (imageModePicked || !!roleImage);
+
+  const prevBackendRef = React.useRef(backend);
+  React.useEffect(() => {
+    if (prevBackendRef.current !== backend) {
+      prevBackendRef.current = backend;
+      setImageModePicked(false);
+    } else if (!supportsBackendImageOverride(backend) && !roleImage) {
+      setImageModePicked(false);
+    }
+  }, [backend, roleImage]);
+
+  const switchToImage = () => {
+    form.setFieldValue([name, 'backend_version'], undefined);
+    setImageModePicked(true);
+  };
+
+  const switchToVersion = () => {
+    setImageModePicked(false);
+    form.setFieldValue([name, 'image_name'], undefined);
+    form.setFieldValue([name, 'run_command'], undefined);
+  };
   return (
     <Flex vertical gap={8}>
       {service ? (
@@ -83,14 +117,60 @@ const RecipeRoleFields = ({
           ))}
         </Flex>
       )}
-      {name !== CONDUCTOR_ROLE && (
-        <Form.Item name={[name, 'backend_version']}>
-          <CInput.Input
-            label={label('models.form.backendVersion')}
-            placeholder={label('common.options.auto')}
-          />
-        </Form.Item>
-      )}
+      {name !== CONDUCTOR_ROLE &&
+        (isImageMode ? (
+          <>
+            <Form.Item
+              name={[name, 'image_name']}
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: intl.formatMessage(
+                    { id: 'common.form.rule.input' },
+                    { name: label('models.form.customImage') }
+                  )
+                }
+              ]}
+            >
+              <CInput.Input
+                required
+                allowClear
+                label={label('models.form.customImage')}
+                labelExtra={
+                  <Button
+                    type="link"
+                    style={{ padding: 0, height: 'auto', fontSize: 12 }}
+                    onClick={switchToVersion}
+                  >
+                    {label('models.form.customImage.backToVersion')}
+                  </Button>
+                }
+              />
+            </Form.Item>
+            <Form.Item name={[name, 'run_command']}>
+              <CInput.Input allowClear label={label('backend.runCommand')} />
+            </Form.Item>
+          </>
+        ) : (
+          <Form.Item name={[name, 'backend_version']}>
+            <CInput.Input
+              label={label('models.form.backendVersion')}
+              placeholder={label('common.options.auto')}
+              labelExtra={
+                canUseRoleImage && !service ? (
+                  <Button
+                    type="link"
+                    style={{ padding: 0, height: 'auto', fontSize: 12 }}
+                    onClick={switchToImage}
+                  >
+                    {label('models.form.customImage')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          </Form.Item>
+        ))}
       {localCache && (
         <Form.Item
           name={[name, 'extended_kv_cache', 'enabled']}
@@ -274,6 +354,7 @@ const RecipeRoles = ({
           >
             <RecipeRoleFields
               name={name}
+              backend={values.backend}
               localCache={
                 name === 'prefill'
                   ? choices.localCache

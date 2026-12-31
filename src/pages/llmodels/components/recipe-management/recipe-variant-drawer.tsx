@@ -186,7 +186,10 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
 
   const backend = Form.useWatch('backend', form);
   const isCustomBackend = backend === backendOptionsMap.custom;
-  const supportsCustomImage = supportsBackendImageOverride(backend);
+  const hasExistingImage =
+    !!base?.deployment?.image_name?.trim() && backend === base.backend;
+  const supportsCustomImage =
+    supportsBackendImageOverride(backend) || hasExistingImage;
   const hardwareMode = Form.useWatch('hardware_mode', form);
   const vendor = Form.useWatch('vendor', form);
   const versionRule = Form.useWatch('version_rule', form);
@@ -294,21 +297,31 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
     if ('vendor' in changed && vendor && changed.vendor !== vendor) {
       form.setFieldValue('gpu_label', '');
     }
-    if (changed.backend === backendOptionsMap.custom) {
-      form.setFieldValue('pd_enabled', false);
-      form.setFieldValue('version_rule', 'any');
-      form.setFieldValue('version', undefined);
-      setPanels((prev) => prev.filter((key) => key !== 'pd'));
-      return;
-    }
-    if (
-      'backend' in changed &&
-      !supportsBackendImageOverride(changed.backend) &&
-      next.version_rule === 'image'
-    ) {
-      form.setFieldValue('version_rule', 'any');
+    if ('backend' in changed) {
       form.setFieldValue('image_name', undefined);
       form.setFieldValue('run_command', undefined);
+      if (changed.backend === backendOptionsMap.custom) {
+        form.setFieldValue('pd_enabled', false);
+        form.setFieldValue('version_rule', 'any');
+        form.setFieldValue('version', undefined);
+        setPanels((prev) => prev.filter((key) => key !== 'pd'));
+        return;
+      }
+      if (
+        !supportsBackendImageOverride(changed.backend) &&
+        next.version_rule === 'image'
+      ) {
+        form.setFieldValue('version_rule', 'any');
+      }
+    }
+    if ('version_rule' in changed && changed.version_rule !== 'image') {
+      const hadImage =
+        !!form.getFieldValue('image_name')?.trim() ||
+        !!base?.deployment?.image_name?.trim();
+      form.setFieldValue('image_name', undefined);
+      if (hadImage) {
+        form.setFieldValue('run_command', undefined);
+      }
     }
     if (next.pd_enabled || 'backend' in changed) {
       syncPDFields(form, pdCatalog, changed);
@@ -396,21 +409,25 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
   };
 
   const handleFinish = async (values: VariantFormValues) => {
-    // The role defaults suppressed by the deployment have no editable fields.
+    // The role defaults suppressed by the deployment and any standalone
+    // run_command on a version-based deployment have no mounted fields.
     const stored = form.getFieldsValue(true);
-    await run(() =>
-      onOk(
-        values.pd_enabled
-          ? {
-              ...values,
-              ...Object.fromEntries(
-                envRoles.map((name) => [name, stored[name]])
-              ),
-              pd_options: stored.pd_options
-            }
-          : values
-      )
-    );
+    const merged: VariantFormValues = {
+      ...values,
+      ...(!isCustomBackend &&
+      !isCustomImage &&
+      stored.run_command &&
+      values.run_command === undefined
+        ? { run_command: stored.run_command }
+        : {}),
+      ...(values.pd_enabled
+        ? {
+            ...Object.fromEntries(envRoles.map((name) => [name, stored[name]])),
+            pd_options: stored.pd_options
+          }
+        : {})
+    };
+    await run(() => onOk(merged));
   };
 
   return (

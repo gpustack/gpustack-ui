@@ -990,3 +990,56 @@ test('editing a PD recipe preserves role-specific image_name and run_command', (
   assert.equal(prefill?.backend_version, undefined);
   assert.equal(decode?.backend_version, '0.12.0');
 });
+
+test('saving a deployment without base preserves standalone run_command and matches omitted role warnings', () => {
+  const versionWithCmd = {
+    source: 'huggingface',
+    huggingface_repo_id: 'org/Model',
+    name: 'vllm-cmd',
+    backend: 'vLLM',
+    backend_version: '0.12.0',
+    run_command: 'vllm serve {{model_path}} --port {{port}}'
+  };
+  const form = deploymentToForm(versionWithCmd, {});
+  assert.equal(form.version_rule, 'exactly');
+  assert.equal(form.run_command, 'vllm serve {{model_path}} --port {{port}}');
+  const saved = formToVariant(form, []);
+  assert.equal(saved.backend_version, '==0.12.0');
+  assert.deepEqual(saved.deployment, {
+    run_command: 'vllm serve {{model_path}} --port {{port}}'
+  });
+
+  // Engine role images/commands are saved, so they do not trigger the omitted warning;
+  // CPU service roles (router / kv-conductor) still omit them and trigger the warning.
+  assert.equal(
+    hasOmittedRoleSettings({
+      source: 'huggingface',
+      name: 'pd-engine-img',
+      backend: 'vLLM',
+      disaggregation: { mode: 'vllm-nixl' },
+      roles: [
+        {
+          name: 'prefill',
+          image_name: 'registry.example.com/vllm:p1',
+          run_command: 'vllm serve {{model_path}}'
+        },
+        { name: 'decode' }
+      ]
+    }),
+    false
+  );
+  assert.equal(
+    hasOmittedRoleSettings({
+      source: 'huggingface',
+      name: 'pd-conductor-img',
+      backend: 'vLLM',
+      disaggregation: { mode: 'vllm-ascend-mooncake' },
+      roles: [
+        { name: 'prefill' },
+        { name: 'decode' },
+        { name: 'kv-conductor', image_name: 'registry.example.com/cond:v1' }
+      ]
+    }),
+    true
+  );
+});

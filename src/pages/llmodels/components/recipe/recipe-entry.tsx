@@ -8,6 +8,7 @@ import {
   mergeBackendParameters,
   modelSourceMap
 } from '../../config';
+import { normalizeModelCategories } from '../../config/categories';
 import { useFormContext } from '../../config/form-context';
 import {
   GENERIC_RECIPE_ID,
@@ -370,8 +371,8 @@ const RecipeEntry: React.FC<{
       run_command: nextRunCommand,
       backend_parameters: nextBackendParameters,
       distributed_inference_across_workers: nextDistributed,
-      ...(rendered.categories?.[0]
-        ? { categories: rendered.categories[0] }
+      ...(rendered.categories?.length
+        ? { categories: normalizeModelCategories(rendered.categories) }
         : {})
     });
     // Replaced, not merged: setFieldsValue deep-merges maps.
@@ -391,8 +392,8 @@ const RecipeEntry: React.FC<{
       env: _.cloneDeep(rendered.env),
       speculative_config: _.cloneDeep(nextSpeculative)
     };
-    if (rendered.categories?.[0]) {
-      written.categories = rendered.categories[0];
+    if (rendered.categories?.length) {
+      written.categories = normalizeModelCategories(rendered.categories);
     }
     appliedSnapshot.current = {
       written,

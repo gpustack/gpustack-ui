@@ -120,7 +120,7 @@ const DetailHeader = ({
           >
             {model.name}
           </Typography.Title>
-          <ModelTag categoryKey={model.categories?.[0] || ''} />
+          <ModelTag categories={model.categories} />
           <StatusTag statusValue={deploymentStatus} />
         </Flex>
         <ToolbarConfigProvider>

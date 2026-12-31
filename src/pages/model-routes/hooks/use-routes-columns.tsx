@@ -215,7 +215,7 @@ const useAccessColumns = ({
             <AutoTooltip ghost title={text}>
               <span className="m-r-5 text-primary">{text}</span>
             </AutoTooltip>
-            <ModelTag categoryKey={record.categories?.[0]}></ModelTag>
+            <ModelTag categories={record.categories} />
           </span>
         )
       },

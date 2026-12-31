@@ -13,6 +13,7 @@ import _ from 'lodash';
 import { useEffect, useRef, useState } from 'react';
 import { evaluationsModelSpec } from '../apis';
 import { modelSourceMap, modelTaskMap, RoleLabelMap } from '../config';
+import { normalizeModelCategories } from '../config/categories';
 import {
   EvaluateResult,
   FormData,
@@ -329,11 +330,7 @@ export const useCheckCompatibility = () => {
                     )
                   }
                 : {}),
-              categories: Array.isArray(data.categories)
-                ? data.categories
-                : data.categories
-                  ? [data.categories]
-                  : []
+              categories: normalizeModelCategories(data.categories)
             }
           ]
         },

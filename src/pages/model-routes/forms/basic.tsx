@@ -2,6 +2,7 @@ import PluginExtraFields from '@/components/plugin-extra-fields';
 import CategorySelect from '@/pages/_components/category-select';
 import DocLink from '@/pages/_components/doc-link';
 import { modelCategoriesMap } from '@/pages/llmodels/config';
+import { normalizeModelCategories } from '@/pages/llmodels/config/categories';
 import { CheckboxField, Input as CInput, useAppUtils } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Col, Form, Row } from 'antd';
@@ -49,10 +50,7 @@ const Basic = () => {
         <Col xs={24} md={12}>
           <Form.Item
             name="categories"
-            normalize={(value) => (value ? [value] : [])}
-            getValueProps={(value) => ({
-              value: Array.isArray(value) ? value[0] || null : value
-            })}
+            normalize={(value) => normalizeModelCategories(value)}
             rules={[
               {
                 required: false,
@@ -61,6 +59,7 @@ const Basic = () => {
             ]}
           >
             <CategorySelect
+              allowCombined
               allowNull
               emptyOption="other"
               disabled={isDecisionRegister}

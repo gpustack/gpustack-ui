@@ -247,9 +247,9 @@ const TargetsForm = forwardRef((props, ref) => {
   // provider's "models" are decision engines — never inference backends — and
   // an ordinary LLM route must not be saved with one as its target.
   const routeCategories = Form.useWatch('categories', form);
-  const isDecisionRoute = !!routeCategories?.includes?.(
-    modelCategoriesMap.decision
-  );
+  const isDecisionRoute =
+    !!routeCategories?.includes?.(modelCategoriesMap.decision) &&
+    !routeCategories?.includes?.(modelCategoriesMap.llm);
   const selectableSourceModels = useMemo(
     () =>
       isDecisionRoute

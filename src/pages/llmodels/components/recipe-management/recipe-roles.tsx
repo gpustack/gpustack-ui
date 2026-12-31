@@ -6,8 +6,10 @@ import {
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Checkbox, Flex, Form, Typography } from 'antd';
+import React from 'react';
 import { RoleLabelMap } from '../../config';
 import { CONDUCTOR_ROLE, ROUTER_ROLE } from '../../config/recipes';
+import RoleSegmented from '../../forms/roles/role-segmented';
 import { VariantFormValues, usesConductor } from './custom-recipe';
 import { PDCatalog, pdChoices } from './pd-options';
 
@@ -30,9 +32,6 @@ const RecipeRoleFields = ({
   const service = name === ROUTER_ROLE || name === CONDUCTOR_ROLE;
   return (
     <Flex vertical gap={8}>
-      <Typography.Text strong>
-        {RoleLabelMap[name] ? label(RoleLabelMap[name]) : name}
-      </Typography.Text>
       {service ? (
         <Flex gap={12}>
           <Form.Item name={[name, 'resources', 'cpu']} style={{ flex: 1 }}>
@@ -150,10 +149,41 @@ const RecipeRoles = ({
   values: Partial<VariantFormValues>;
 }) => {
   const intl = useIntl();
+  const form = Form.useFormInstance();
   const label = (id: string) => intl.formatMessage({ id });
   const choices = pdChoices(catalog, values);
   const epd = values.pd_options?.topology === 'epd';
-  const modeLabel = label('models.recipe.manage.pdMode');
+  const conductor = usesConductor(values);
+  const modeLabel = label('models.form.pd.mode');
+
+  const roleNames = [
+    ...(epd ? ['encoder'] : []),
+    'prefill',
+    'decode',
+    ROUTER_ROLE,
+    ...(conductor ? [CONDUCTOR_ROLE] : [])
+  ];
+  const [active, setActive] = React.useState(roleNames[0]);
+  const activeRole = roleNames.includes(active) ? active : roleNames[0];
+
+  const errorRoles = new Set(
+    form
+      .getFieldsError()
+      .filter((item) => item.errors.length && item.name.length > 0)
+      .map((item) => String(item.name[0]))
+  );
+
+  const roleItems = roleNames.map((name) => {
+    const roleValues = (values as Record<string, any>)[name];
+    const isService = name === ROUTER_ROLE || name === CONDUCTOR_ROLE;
+    return {
+      value: name,
+      label: RoleLabelMap[name] ? label(RoleLabelMap[name]) : name,
+      replicas: isService ? 1 : (roleValues?.replicas ?? 1),
+      hasError: errorRoles.has(name)
+    };
+  });
+
   return (
     <Flex vertical gap={12}>
       <Flex gap={12}>
@@ -231,15 +261,30 @@ const RecipeRoles = ({
       <Typography.Text type="secondary">
         {label('models.recipe.manage.pdTips')}
       </Typography.Text>
-      {epd && <RecipeRoleFields name="encoder" />}
-      <RecipeRoleFields name="prefill" localCache={choices.localCache} />
-      {/* An existing Decode cache can be removed and restored in this draft. */}
-      <RecipeRoleFields
-        name="decode"
-        localCache={choices.localCache && hasDecodeCache}
-      />
-      <RecipeRoleFields name={ROUTER_ROLE} />
-      {usesConductor(values) && <RecipeRoleFields name={CONDUCTOR_ROLE} />}
+      <div>
+        <RoleSegmented
+          items={roleItems}
+          value={activeRole}
+          onChange={setActive}
+        />
+        {roleNames.map((name) => (
+          <div
+            key={name}
+            style={{ display: name === activeRole ? undefined : 'none' }}
+          >
+            <RecipeRoleFields
+              name={name}
+              localCache={
+                name === 'prefill'
+                  ? choices.localCache
+                  : name === 'decode'
+                    ? choices.localCache && hasDecodeCache
+                    : false
+              }
+            />
+          </div>
+        ))}
+      </div>
     </Flex>
   );
 };

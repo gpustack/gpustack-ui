@@ -7,6 +7,7 @@ import {
   Input as CInput,
   CollapsePanel,
   FormDrawer,
+  LabelInfo,
   LabelSelector,
   ListInput,
   ModalFooter,
@@ -16,7 +17,7 @@ import {
   useSubmitLock
 } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Alert, Button, Checkbox, Form, Radio, Switch } from 'antd';
+import { Alert, Button, Checkbox, Flex, Form, Radio, Switch } from 'antd';
 import { createStyles } from 'antd-style';
 import React, { useEffect, useMemo, useState } from 'react';
 import { queryBackendList } from '../../apis';
@@ -60,6 +61,12 @@ const useStyles = createStyles(({ css, token }) => ({
   `,
   pending: css`
     color: ${token.colorTextQuaternary};
+  `,
+  toggleRow: css`
+    border: 1px solid var(--ant-color-border);
+    border-radius: var(--ant-border-radius-lg, 8px);
+    padding: 12px 16px;
+    min-height: 54px;
   `
 }));
 
@@ -820,14 +827,29 @@ const RecipeVariantDrawer: React.FC<RecipeVariantDrawerProps> = ({
                 forceRender: true,
                 children: (
                   <>
-                    <Form.Item
-                      name="pd_enabled"
-                      valuePropName="checked"
-                      label={intl.formatMessage({
-                        id: 'models.form.pd.enable'
-                      })}
-                    >
-                      <Switch size="small" />
+                    <Form.Item style={{ marginBottom: 12 }}>
+                      <Flex
+                        align="center"
+                        justify="space-between"
+                        gap={8}
+                        className={styles.toggleRow}
+                      >
+                        <LabelInfo
+                          label={intl.formatMessage({
+                            id: 'models.form.pd.enable'
+                          })}
+                          description={intl.formatMessage({
+                            id: 'models.form.pd.enable.tips'
+                          })}
+                        />
+                        <Form.Item
+                          name="pd_enabled"
+                          valuePropName="checked"
+                          noStyle
+                        >
+                          <Switch size="small" />
+                        </Form.Item>
+                      </Flex>
                     </Form.Item>
                     {pdEnabled && pdFailed && (
                       <Alert

@@ -8,6 +8,7 @@ import type { PDCatalog } from '../pd-options';
 
 const { Form } = createRequire(import.meta.url)('antd');
 const controls = new Map<string, any>();
+let segmented: any;
 const control = (props: any) => {
   controls.set(props.label || props.id, props);
   return null;
@@ -24,11 +25,18 @@ mock.module('@gpustack/core-ui', {
 mock.module('@umijs/max', {
   namedExports: { useIntl: () => ({ formatMessage: ({ id }: any) => id }) }
 });
+mock.module('antd-style', {
+  namedExports: { createStyles: () => () => ({ styles: {} }) }
+});
 mock.module('antd', {
   namedExports: {
     Form,
     Flex: group,
     Checkbox: Object.assign(control, { Group: control }),
+    Segmented: (props: any) => {
+      segmented = props;
+      return null;
+    },
     Typography: { Text: group }
   }
 });
@@ -249,4 +257,41 @@ test('changing transport, router, vendor or backend clears only incompatible set
       assert.equal(form.getFieldValue([name, 'backend_version']), undefined);
     }
     assert.equal(form.getFieldValue(['prefill', 'replicas']), 3);
+  }));
+
+test('role tabs switch roles via Segmented without losing hidden role values', () =>
+  withRoles(async (form) => {
+    await act(async () =>
+      form.setFieldsValue({
+        pd_enabled: true,
+        backend: 'vLLM',
+        pd_mode: 'vllm-nixl',
+        pd_options: { topology: 'epd' },
+        encoder: { replicas: 2 },
+        prefill: { replicas: 3 },
+        decode: { replicas: 4 },
+        router: { resources: { cpu: 2 } }
+      })
+    );
+    assert.deepEqual(
+      segmented.options.map((o: any) => o.value),
+      ['encoder', 'prefill', 'decode', 'router']
+    );
+    assert.equal(segmented.value, 'encoder');
+    await act(async () => segmented.onChange('decode'));
+    assert.equal(segmented.value, 'decode');
+    assert.equal(form.getFieldValue(['encoder', 'replicas']), 2);
+    assert.equal(form.getFieldValue(['prefill', 'replicas']), 3);
+    assert.equal(form.getFieldValue(['decode', 'replicas']), 4);
+
+    // Switching back to P/D drops the encoder tab and falls back cleanly.
+    await act(async () => segmented.onChange('encoder'));
+    await act(async () =>
+      controls.get('models.form.pd.preview.topology').onChange('pd')
+    );
+    assert.deepEqual(
+      segmented.options.map((o: any) => o.value),
+      ['prefill', 'decode', 'router']
+    );
+    assert.equal(segmented.value, 'prefill');
   }));

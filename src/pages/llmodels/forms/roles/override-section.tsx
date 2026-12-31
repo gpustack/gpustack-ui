@@ -158,8 +158,11 @@ export const RoleSection: React.FC<RoleSectionProps> = ({
         data-collapsed={(collapsible && !expanded) || undefined}
         align="center"
         justify="space-between"
+        gap={8}
+        wrap
+        style={{ minWidth: 0 }}
       >
-        <div id={labelId}>
+        <div id={labelId} style={{ minWidth: 0 }}>
           <LabelInfo label={label} description={description}></LabelInfo>
         </div>
         {collapsible ? (
@@ -171,7 +174,7 @@ export const RoleSection: React.FC<RoleSectionProps> = ({
             aria-controls={contentId}
             icon={expanded ? <UpOutlined /> : <DownOutlined />}
             onClick={() => {
-              setOwnExpanded(!expanded);
+              if (controlledExpanded === undefined) setOwnExpanded(!expanded);
               onExpandedChange?.(!expanded);
             }}
           />

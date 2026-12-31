@@ -246,6 +246,7 @@ export const rolesSpecToForm = (
         : role.gpu_selector
       : normalizedRole.gpu_selector;
 
+    const envMode = role.env_mode ?? (role.env == null ? 'merge' : 'replace');
     return {
       ...(role.name === RoleValueMap.KVConductor
         ? _.omit(role, 'scheduler_validation')
@@ -259,8 +260,8 @@ export const rolesSpecToForm = (
         backend_parameters: flagLines(role.backend_parameters),
         savedBackendParameters: role.backend_parameters
       }),
-      env_mode: role.env_mode ?? (role.env == null ? 'merge' : 'replace'),
-      ...(role.env_mode == null && { legacyEnvMode: true }),
+      env_mode: envMode,
+      ...(role.env_mode == null && { legacyEnvMode: envMode }),
       ...(role.volume_mounts != null
         ? {
             volume_mounts: role.volume_mounts,
@@ -305,7 +306,7 @@ export const rolesSpecToForm = (
  * and the role's whole map otherwise, which is `merge` over nothing and
  * `replace` respectively. Adding the mode an edit did not choose rewrites the
  * stored spec, and a PD deployment whose spec changed is stale until restarted.
- * Only a `merge` that now carries role variables needs the mode.
+ * Keep explicit changes and any merge that now carries role variables.
  */
 const keepsLegacyEnvMode = (payload: Record<string, any>) =>
   payload.env_mode === 'replace' || payload.env == null;
@@ -439,7 +440,7 @@ const roleFormToPayload = (
     if (role.env_mode === 'replace') {
       payload.env = role.env ?? {};
     }
-    if (role.legacyEnvMode && keepsLegacyEnvMode(payload)) {
+    if (role.legacyEnvMode === role.env_mode && keepsLegacyEnvMode(payload)) {
       delete payload.env_mode;
     }
   }

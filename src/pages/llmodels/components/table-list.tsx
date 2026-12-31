@@ -100,7 +100,6 @@ interface ModelsProps {
   handleCategoryChange: (val: any) => void;
   onViewLogs: () => void;
   onCancelViewLogs: () => void;
-  handleOnToggleExpandAll: () => void;
   onExpandedRowsChange?: (hasExpanded: boolean) => void;
   onStop?: (ids: number[]) => void;
   onStart?: () => void;
@@ -169,7 +168,6 @@ const Models: React.FC<ModelsProps> = ({
   onViewLogs,
   onCancelViewLogs,
   handleCategoryChange,
-  handleOnToggleExpandAll,
   onExpandedRowsChange,
   handleClusterChange,
   onStop,
@@ -239,7 +237,14 @@ const Models: React.FC<ModelsProps> = ({
   const [editConflictId, setEditConflictId] = useState<number | null>(null);
   const { exportDeployments } = useExportDeployments();
   const modalRef = useRef<any>(null);
-  const editingRowIdRef = useRef<number | null>(null);
+  const editSession = useRef(0);
+  const editRequest = useRef<{ id: number; controller: AbortController }>();
+  const invalidateEdit = useCallback(() => {
+    editSession.current += 1;
+    editRequest.current?.controller.abort();
+    editRequest.current = undefined;
+  }, []);
+  useEffect(() => invalidateEdit, [invalidateEdit]);
   // The selection holds the rows as they were when they were selected.
   const dataSourceById = useMemo(
     () => new Map(dataSource.map((row) => [row.id, row])),
@@ -402,11 +407,13 @@ const Models: React.FC<ModelsProps> = ({
   const restartAfterSave = async (id: number) => {
     try {
       await restartModel(id);
+      return true;
     } catch (error: any) {
       message.warning(
         error?.response?.data?.message ||
           intl.formatMessage({ id: 'models.form.pd.planRestart.failed' })
       );
+      return false;
     }
   };
 
@@ -415,6 +422,7 @@ const Models: React.FC<ModelsProps> = ({
     options?: { restart?: boolean }
   ) => {
     const currentData = openEditModalStatus.currentData;
+    let showSuccess = true;
     try {
       if (currentData.realAction === PageAction.COPY) {
         const modelData = await createDeployment(data);
@@ -454,7 +462,7 @@ const Models: React.FC<ModelsProps> = ({
           }
         }
         if (options?.restart) {
-          await restartAfterSave(currentData.row.id);
+          showSuccess = await restartAfterSave(currentData.row.id);
         }
 
         if (data.replicas > currentData.row.replicas) {
@@ -462,8 +470,10 @@ const Models: React.FC<ModelsProps> = ({
         }
       }
       setEditConflictId(null);
+      invalidateEdit();
       closeEditModal();
-      message.success(intl.formatMessage({ id: 'common.message.success' }));
+      if (showSuccess)
+        message.success(intl.formatMessage({ id: 'common.message.success' }));
       setTimeout(() => {
         handleSearch();
       }, 150);
@@ -473,16 +483,32 @@ const Models: React.FC<ModelsProps> = ({
     }
   };
 
-  // Replaces what the open form holds by the deployment as it is now.
-  const handleReloadEdit = async () => {
-    const latest = await queryModelDetail(
-      openEditModalStatus.currentData.row.id
-    );
-    setEditConflictId(null);
-    openEditModal(generateFormValues(latest, []), latest);
+  // Aborting frees the request. The session also covers a response that
+  // settled just before cancellation, or a transport that ignored the signal.
+  const loadEdit = async (id: number) => {
+    invalidateEdit();
+    const session = editSession.current;
+    const controller = new AbortController();
+    editRequest.current = { id, controller };
+    try {
+      const latest = await queryModelDetail(id, { signal: controller.signal });
+      if (session !== editSession.current) return;
+      const initialValues = generateFormValues(latest, []);
+      setEditConflictId(null);
+      openEditModal(initialValues, latest);
+      if (!openEditModalStatus.open) saveScrollHeight();
+    } catch (error) {
+      if (session === editSession.current) throw error;
+    } finally {
+      if (session === editSession.current) editRequest.current = undefined;
+    }
   };
 
+  const handleReloadEdit = () =>
+    loadEdit(openEditModalStatus.currentData.row.id);
+
   const handleModalCancel = useCallback(() => {
+    invalidateEdit();
     setEditConflictId(null);
     closeEditModal();
     restoreScrollHeight();
@@ -658,31 +684,13 @@ const Models: React.FC<ModelsProps> = ({
 
   const handleEdit = async (row: ListItem, realAction: PageActionType) => {
     if (realAction === PageAction.EDIT) {
-      if (editingRowIdRef.current === row.id) return;
-      editingRowIdRef.current = row.id;
-    }
-    try {
-      // Always fetch the latest detail on edit so we record its current
-      // `updated_at` (for optimistic-lock saving), PD revision binding, and
-      // stored settings for plugin comparisons.
-      const current =
-        realAction === PageAction.EDIT ? await queryModelDetail(row.id) : row;
-      const initialValues = generateFormValues(current, []);
-      if (realAction === PageAction.EDIT) {
-        setEditConflictId(null);
-        openEditModal(initialValues, current);
-      } else if (realAction === PageAction.COPY) {
-        setEditConflictId(null);
-        openDuplicateModal(initialValues, row);
-      }
-      saveScrollHeight();
-    } finally {
-      if (
-        realAction === PageAction.EDIT &&
-        editingRowIdRef.current === row.id
-      ) {
-        editingRowIdRef.current = null;
-      }
+      if (editRequest.current?.id === row.id) return;
+      await loadEdit(row.id);
+    } else if (realAction === PageAction.COPY) {
+      invalidateEdit();
+      setEditConflictId(null);
+      openDuplicateModal(generateFormValues(row, []), row);
+      if (!openEditModalStatus.open) saveScrollHeight();
     }
   };
 
@@ -691,11 +699,11 @@ const Models: React.FC<ModelsProps> = ({
   const handleSelect = useMemoizedFn(async (val: any, row: ListItem) => {
     if (row.deleted_at) return;
     const pluginAction = getDeploymentsPlugin().rowActions?.find(
-      ({ key }) => key === val
+      (action) => action.key === val && (action.show?.(row) ?? true)
     );
     try {
       if (pluginAction) {
-        pluginAction.onClick(row, {
+        await pluginAction.onClick(row, {
           edit: () => handleSelect('edit', row),
           openDetail: (tab, section) =>
             navigate(
@@ -882,17 +890,26 @@ const Models: React.FC<ModelsProps> = ({
     });
   };
 
-  const handleActionSelect = (val: any) => {
+  const handleActionSelect = async (val: any) => {
     const pluginAction = getDeploymentsPlugin().batchActions?.find(
       ({ key }) => key === val
     );
     if (pluginAction) {
-      pluginAction.onClick(
-        rowSelection.selectedRows
-          .filter((row: ListItem) => !deletingIds.has(row.id))
-          .map((row: ListItem) => dataSourceById.get(row.id) ?? row),
-        { refresh: () => onStart?.() }
-      );
+      try {
+        await pluginAction.onClick(
+          rowSelection.selectedRows
+            .filter((row: ListItem) => !deletingIds.has(row.id))
+            .map((row: ListItem) => dataSourceById.get(row.id) ?? row),
+          { refresh: () => onStart?.() }
+        );
+      } catch (error: any) {
+        if (!error?.response?.status) {
+          message.error(
+            getEditErrorMessage(error) ||
+              intl.formatMessage({ id: 'common.message.fail' })
+          );
+        }
+      }
       return;
     }
     if (val === 'delete') {
@@ -955,9 +972,6 @@ const Models: React.FC<ModelsProps> = ({
   const handleToggleExpandAll = useMemoizedFn((expanded: boolean) => {
     const keys = dataSource.map((item) => item.id);
     handleExpandAll(expanded, keys);
-    if (expanded) {
-      handleOnToggleExpandAll();
-    }
   });
 
   const { noResourceResult } = useNoResourceResult({

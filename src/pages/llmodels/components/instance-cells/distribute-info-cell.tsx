@@ -11,6 +11,7 @@ import { createStyles } from 'antd-style';
 import _ from 'lodash';
 import React from 'react';
 import styled from 'styled-components';
+import { InstanceStatusMap } from '../../config';
 import {
   DistributedServerItem,
   DistributedServers,
@@ -100,14 +101,10 @@ const distributeCols: ColumnProps[] = [
     locale: true,
     key: 'vram',
     render: ({ rowIndex, row, dataList }) => {
-      return convertFileSize(row.vram, 1);
+      return row.vram == null ? '-' : convertFileSize(row.vram, 1);
     }
   }
 ];
-
-const calcTotalVram = (vram: Record<string, number>) => {
-  return _.sum(_.values(vram));
-};
 
 const DistributedServerList: React.FC<DistributeInfoCellProps> = ({
   record,
@@ -146,6 +143,8 @@ const DistributedServerList: React.FC<DistributeInfoCellProps> = ({
     return [...distributeCols.slice(0, 3), vgpuCol, ...distributeCols.slice(3)];
   }, [vgpuAllocation]);
 
+  const calcTotalVram = (vram: Record<string, number>) =>
+    record.state === InstanceStatusMap.Sleeping ? null : _.sum(_.values(vram));
   const workers = useInstanceWorkers(record);
   const main = workerIdentity(record, workers);
   const list = _.map(serverList, (item: DistributedServerItem) => {

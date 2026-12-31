@@ -87,10 +87,9 @@ const GPUsPerReplicaTips = [
 ];
 
 /** Names a chosen GPU with its number, as far as the GPU is known. */
-const renderChosenGPU = (
-  [worker, name]: string[],
-  chosen?: Record<string, any>[]
-) => {
+const renderChosenGPU = (labels: string[], chosen?: Record<string, any>[]) => {
+  if (labels.length < 2) return labels.join(' / ');
+  const [worker, name] = labels;
   const index = chosen?.[1]?.index;
   return `${worker} / ${index == null ? name : `GPU ${index} · ${name}`}`;
 };
@@ -254,6 +253,26 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
   const handleDeleteGpuLabelSelector = () => {
     onSelectorChange(path('gpu_selector', 'label_selector'));
   };
+
+  const renderGPUCountPopup = (originNode: React.ReactNode) => (
+    <div>
+      {originNode}
+      <InputWrapper>
+        <InputNumber
+          min={1}
+          max={64}
+          step={1}
+          style={{ width: '100%' }}
+          defaultValue={GPUsPerReplicas === -1 ? null : GPUsPerReplicas}
+          placeholder={intl.formatMessage({
+            id: 'models.form.gpuPerReplica.tips'
+          })}
+          value={GPUsPerReplicas === -1 ? null : GPUsPerReplicas}
+          onChange={handleGpusPerReplicasChange}
+        />
+      </InputWrapper>
+    </div>
+  );
 
   const renderGPUPicker = (options: typeof gpuOptions) => (
     <Form.Item
@@ -428,29 +447,7 @@ const ScheduleTypeForm: React.FC<ScheduleTypeFormProps> = ({ namePrefix }) => {
                     description={
                       <TooltipList list={GPUsPerReplicaTips}></TooltipList>
                     }
-                    popupRender={(originNode) => (
-                      <div>
-                        {originNode}
-                        <InputWrapper>
-                          <InputNumber
-                            min={1}
-                            max={64}
-                            step={1}
-                            style={{ width: '100%' }}
-                            defaultValue={
-                              GPUsPerReplicas === -1 ? null : GPUsPerReplicas
-                            }
-                            placeholder={intl.formatMessage({
-                              id: 'models.form.gpuPerReplica.tips'
-                            })}
-                            value={
-                              GPUsPerReplicas === -1 ? null : GPUsPerReplicas
-                            }
-                            onChange={handleGpusPerReplicasChange}
-                          />
-                        </InputWrapper>
-                      </div>
-                    )}
+                    popupRender={renderGPUCountPopup}
                   />
                 </Form.Item>
               </>

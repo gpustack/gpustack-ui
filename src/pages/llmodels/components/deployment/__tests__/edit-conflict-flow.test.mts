@@ -7,7 +7,13 @@ import { createRoot } from 'react-dom/client';
 const empty = () => null;
 const errorToast = mock.fn((_msg?: any) => undefined);
 const successToast = mock.fn((_msg?: any) => undefined);
-const queryDetail = mock.fn(async (_id: number): Promise<any> => ({}));
+const saveScrollHeight = mock.fn();
+const restoreScrollHeight = mock.fn();
+const warningToast = mock.fn();
+const restartModel = mock.fn(async () => {});
+const queryDetail = mock.fn(
+  async (_id: number, _options?: { signal?: AbortSignal }): Promise<any> => ({})
+);
 const requestSpy = mock.fn(
   async (_url: string, _options?: any): Promise<any> => ({})
 );
@@ -51,7 +57,7 @@ mock.module('antd', {
       error: errorToast,
       success: successToast,
       info: empty,
-      warning: empty
+      warning: warningToast
     }
   }
 });
@@ -80,8 +86,8 @@ mock.module('@gpustack/core-ui', {
       return null;
     },
     useBodyScroll: () => ({
-      saveScrollHeight: empty,
-      restoreScrollHeight: empty
+      saveScrollHeight,
+      restoreScrollHeight
     }),
     useExpandedRowKeys: () => ({
       expandedRowKeys: [],
@@ -195,9 +201,9 @@ moduleMock('../../../apis/index.ts', {
     createModel: empty,
     deleteModel: empty,
     deleteModelInstance: empty,
-    queryModelDetail: (id: number) => queryDetail(id),
+    queryModelDetail: queryDetail,
     queryModelInstancesList: async () => ({ items: [] }),
-    restartModel: empty,
+    restartModel,
     updateModelLifecycle: lifecycle,
     updateModel: async (
       params: { id: number; data: any },
@@ -262,6 +268,9 @@ beforeEach(() => {
   latestModalProps = undefined;
   rowAction = undefined;
   confirmation = undefined;
+  saveScrollHeight.mock.resetCalls();
+  restoreScrollHeight.mock.resetCalls();
+  warningToast.mock.resetCalls();
   lifecycle.mock.resetCalls();
   errorToast.mock.resetCalls();
   successToast.mock.resetCalls();
@@ -293,7 +302,6 @@ const mountTable = () => {
         handleCategoryChange: empty,
         onViewLogs: empty,
         onCancelViewLogs: empty,
-        handleOnToggleExpandAll: empty,
         onStatusChange: empty,
         onFilterChange: empty
       } as any)
@@ -724,4 +732,87 @@ test('starting and stopping show the last error once', async () => {
     assert.deepEqual(toasts(), [text, text]);
   }
   assert.equal(successToast.mock.callCount(), 0);
+});
+
+test('hidden plugin actions defer to the host, and async failures are shown', async () => {
+  const onClick = mock.fn(async () => {
+    throw new Error('plugin failed');
+  });
+  activePlugin = {
+    llmodels: {
+      rowActions: [
+        { key: 'edit', show: (row: any) => row.id !== shown.id, onClick }
+      ]
+    }
+  };
+  queryDetail.mock.mockImplementation(async () => shown);
+  await editing(async () => {
+    await rowAction?.('edit', shown);
+    assert.equal(onClick.mock.callCount(), 0);
+    assert.equal(queryDetail.mock.callCount(), 1);
+    await rowAction?.('edit', { id: 10 });
+    assert.deepEqual(toasts(), ['plugin failed']);
+  });
+});
+
+test('superseded edits and cancelled reloads cannot change the drawer or relock scrolling', async () => {
+  const { unmount } = mountTable();
+  try {
+    const first = Promise.withResolvers<any>();
+    queryDetail.mock.mockImplementationOnce(() => first.promise);
+    const pending = rowAction?.('edit', shown);
+    const other = { ...shown, id: 8 };
+    queryDetail.mock.mockImplementation(async () => other);
+    await act(async () => {
+      await rowAction?.('edit', other);
+    });
+    assert.equal(queryDetail.mock.calls[0].arguments[1]?.signal?.aborted, true);
+    await act(async () => {
+      first.resolve(shown);
+      await pending;
+    });
+    assert.equal(latestModalProps.currentData.row.id, 8);
+    await act(async () => {
+      await latestModalProps.onReload();
+    });
+    assert.equal(saveScrollHeight.mock.callCount(), 1);
+    const reload = Promise.withResolvers<any>();
+    queryDetail.mock.mockImplementationOnce(() => reload.promise);
+    const reloading = latestModalProps.onReload();
+    act(() => latestModalProps.onCancel());
+    assert.equal(
+      queryDetail.mock.calls.at(-1)?.arguments[1]?.signal?.aborted,
+      true
+    );
+    await act(async () => {
+      reload.resolve(other);
+      await reloading;
+    });
+    assert.equal(latestModalProps.open, false);
+    assert.equal(saveScrollHeight.mock.callCount(), 1);
+    assert.equal(restoreScrollHeight.mock.callCount(), 1);
+  } finally {
+    unmount();
+  }
+});
+
+test('a failed restart after a successful save shows only the warning', async () => {
+  const { unmount } = mountTable();
+  try {
+    queryDetail.mock.mockImplementation(async () => shown);
+    restartModel.mock.mockImplementationOnce(async () => {
+      throw new Error('restart failed');
+    });
+    await act(async () => {
+      await rowAction?.('edit', shown);
+    });
+    await act(async () => {
+      await latestModalProps.onOk(shown, { restart: true });
+    });
+    assert.equal(warningToast.mock.callCount(), 1);
+    assert.equal(successToast.mock.callCount(), 0);
+    assert.equal(latestModalProps.open, false);
+  } finally {
+    unmount();
+  }
 });

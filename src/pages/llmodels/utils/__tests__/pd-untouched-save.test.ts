@@ -129,3 +129,24 @@ test('a role that gives up the mounts of the deployment is a change', () => {
   assert.equal(writesNothingNew(without, saved), false);
   assert.equal(writesNothingNew(without, without), true);
 });
+
+for (const [before, mode, after] of [
+  [null, 'replace', {}],
+  [{}, 'merge', null]
+] as const) {
+  test(`changing an empty legacy role to ${mode} survives save`, () => {
+    const saved = { roles: [{ ...storedRoles[0], env: before }] };
+    const [role] = rolesSpecToForm(saved.roles as any);
+    const unchanged = rolesFormToPayload([role], {})!;
+    assert.equal(writesNothingNew({ roles: unchanged }, saved), true);
+    const roles = rolesFormToPayload([{ ...role, env_mode: mode }], {})!;
+    assert.equal(roles[0].env_mode, mode);
+    assert.deepEqual(roles[0].env, after);
+    assert.equal(writesNothingNew({ roles }, saved), false);
+    assert.equal(
+      writesNothingNew({ roles: [{ ...saved.roles[0], env: after }] }, saved),
+      false,
+      'an empty environment and inheritance also differ without a mode'
+    );
+  });
+}

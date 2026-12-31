@@ -48,6 +48,7 @@ type Subscription = {
 
 const subscriptions: Subscription[] = [];
 let latestTableListProps: any = null;
+let childrenSnapshot: any[] = [];
 const queryModelsList = mock.fn<(...args: any[]) => Promise<any>>();
 const queryModelsInstances = mock.fn<(...args: any[]) => Promise<any>>();
 const queryRouteTargets = mock.fn<(...args: any[]) => Promise<any>>(
@@ -98,7 +99,10 @@ mock.module('ahooks', {
 });
 mock.module('@gpustack/core-ui', {
   namedExports: {
-    TableProvider: ({ children }: any) => createElement('div', null, children),
+    TableProvider: ({ children, value }: any) => {
+      childrenSnapshot = value.allChildren;
+      return createElement('div', null, children);
+    },
     useChunkRequest: () => {
       const current = useRef<any>(null);
       return {
@@ -436,4 +440,87 @@ test('Deployments restores watch streams on Retry after a transient filter or re
     [3, 2]
   );
   assert.equal(latestTableListProps.total, 3);
+});
+
+test('late instance snapshots cannot replace a newer generation or restart a hidden watch', async (t) => {
+  subscriptions.length = 0;
+  const pageRef = createRef<any>();
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+  queryModelsList.mock.mockImplementation(async () => makePage([makeModel(1)]));
+  const stale = Promise.withResolvers<any>();
+  const hidden = Promise.withResolvers<any>();
+  const fresh = [{ id: 2, model_id: 1 }];
+  queryModelsInstances.mock.resetCalls();
+  queryModelsInstances.mock.mockImplementationOnce(() => stale.promise, 0);
+  queryModelsInstances.mock.mockImplementationOnce(
+    async () => ({ items: fresh }),
+    1
+  );
+  queryModelsInstances.mock.mockImplementationOnce(() => hidden.promise, 2);
+  await act(async () =>
+    root.render(createElement(Deployments, { ref: pageRef }))
+  );
+  const toggle = latestTableListProps.onExpandedRowsChange;
+  await act(async () => {
+    toggle(true);
+    toggle(false);
+    toggle(true);
+  });
+  const watches = () =>
+    subscriptions.filter(({ url }) => url === '/model-instances');
+  assert.deepEqual(childrenSnapshot, fresh);
+  assert.equal(watches().length, 1);
+  await act(async () => {
+    stale.resolve({ items: [] });
+  });
+  assert.deepEqual(childrenSnapshot, fresh);
+  assert.equal(watches().length, 1);
+  await act(async () => {
+    toggle(false);
+    toggle(true);
+    pageRef.current.cancelRequestsOnPageInactive();
+    hidden.resolve({ items: [] });
+  });
+  assert.deepEqual(childrenSnapshot, fresh);
+  assert.equal(watches().length, 1);
+});
+
+test('watch filters follow partial host and plugin edits and individual clears', async (t) => {
+  subscriptions.length = 0;
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+  queryModelsList.mock.mockImplementation(async () => makePage([]));
+  await act(async () => root.render(createElement(Deployments)));
+  await act(async () => {
+    latestTableListProps.onFilterChange({ scaling_mode: 'autoscaling' });
+    latestTableListProps.onFilterChange({ run_mode: 'pool' });
+    await latestTableListProps.handleClusterChange(7);
+    await latestTableListProps.onStatusChange('running');
+  });
+  const filters = () =>
+    Object.fromEntries(
+      new URL(findModelWatch().url, 'https://example.org').searchParams
+    );
+  const host = { cluster_id: '7', state: 'running' };
+  assert.deepEqual(filters(), {
+    ...host,
+    scaling_mode: 'autoscaling',
+    run_mode: 'pool'
+  });
+  await act(async () => {
+    latestTableListProps.onFilterChange({ scaling_mode: undefined });
+  });
+  assert.deepEqual(filters(), { ...host, run_mode: 'pool' });
+  await act(async () => {
+    await latestTableListProps.onStatusChange(undefined);
+  });
+  assert.deepEqual(filters(), { cluster_id: '7', run_mode: 'pool' });
+  const params = queryModelsList.mock.calls.at(-1)!.arguments[0];
+  assert.equal(params.run_mode, 'pool');
+  assert.equal(params.scaling_mode, undefined);
 });

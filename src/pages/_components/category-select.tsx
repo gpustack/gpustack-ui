@@ -134,25 +134,40 @@ const CategorySelect = ({
   const currentCategories = normalizeModelCategories(value);
   const selectValue = categoriesToSelectValue(currentCategories);
 
-  const renderCombinedLabel = (option: CategoryOption) => {
+  const renderCombinedLabel = (option?: CategoryOption) => {
+    const formatStoredLabel = () =>
+      currentCategories
+        .map((key) => categoryConfig[key]?.label || key)
+        .join(' + ');
+
+    if (!option) {
+      return currentCategories.length > 0
+        ? renderCategoryOption(
+            { value: null, label: formatStoredLabel() },
+            emptyOption
+          )
+        : null;
+    }
+
     if (
       typeof option.value === 'string' &&
       option.value !== LLM_DECISION_CATEGORY_VALUE &&
       currentCategories.length > 1 &&
       option.value === selectValue
     ) {
-      const labelText = currentCategories
-        .map((key) => categoryConfig[key]?.label || key)
-        .join(' + ');
       return renderCategoryOption(
-        { value: option.value, label: labelText },
+        { value: option.value, label: formatStoredLabel() },
         emptyOption
       );
     }
+
     return renderCategoryOption(option, emptyOption);
   };
 
-  const handleCombinedChange = (nextValue: string | null, option: any) => {
+  const handleCombinedChange = (
+    nextValue: string | null,
+    option: Parameters<NonNullable<CategorySelectProps['onChange']>>[1]
+  ) => {
     onChange?.(selectValueToCategories(nextValue), option);
   };
 

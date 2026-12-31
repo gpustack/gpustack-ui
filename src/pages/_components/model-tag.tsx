@@ -33,7 +33,6 @@ export const categoryConfig = Object.fromEntries(
 );
 
 interface ModelTagProps {
-  categoryKey?: string;
   categories?: string[] | null;
   size?: number;
 }
@@ -66,14 +65,10 @@ const SingleModelTag: React.FC<{
   );
 };
 
-const ModelTag: React.FC<ModelTagProps> = ({
-  categoryKey,
-  categories,
-  size
-}) => {
-  const keys = normalizeModelCategories(
-    categories !== undefined ? categories : categoryKey || []
-  ).filter((key) => Boolean(categoryConfig[key]));
+const ModelTag: React.FC<ModelTagProps> = ({ categories, size }) => {
+  const keys = normalizeModelCategories(categories || []).filter((key) =>
+    Boolean(categoryConfig[key])
+  );
 
   if (keys.length === 0) return null;
 
@@ -82,7 +77,7 @@ const ModelTag: React.FC<ModelTagProps> = ({
   }
 
   return (
-    <Flex align="center" gap={0} style={{ flexShrink: 0 }}>
+    <Flex align="center" gap={4} style={{ flexShrink: 0 }}>
       {keys.map((key) => (
         <SingleModelTag key={key} categoryKey={key} size={size} />
       ))}

@@ -394,3 +394,66 @@ test('does not auto-seed a non-Ready cluster and follows duplicate-check paginat
     await act(async () => root.unmount());
   }
 });
+
+test('waits for clustersReady before seeding so stale cached clusters are not seeded before refresh settles', async () => {
+  resetState();
+  queryWorkersList.mock.mockImplementation(async (params: any) => ({
+    items: [
+      {
+        id: 88,
+        name: `worker-for-${params.cluster_id}`,
+        cluster_id: params.cluster_id,
+        state: 'ready'
+      }
+    ]
+  }));
+  queryModelFilesList.mock.mockImplementation(async () => ({ items: [] }));
+
+  const root = createRoot(document.getElementById('root')!);
+  const staleClusters = [
+    { label: 'deleted-default', value: 1, state: 'ready', is_default: true },
+    { label: 'fresh-cluster', value: 2, state: 'ready', is_default: false }
+  ] as any;
+  const freshClusters = [
+    { label: 'fresh-cluster', value: 2, state: 'ready', is_default: true }
+  ] as any;
+
+  // Mount while on-open cluster refresh is still in flight: must not seed stale cluster 1.
+  await act(async () => {
+    root.render(
+      createElement(TargetForm, {
+        source: 'huggingface',
+        clusterList: staleClusters,
+        clustersReady: false,
+        selectedModel: { name: 'Qwen/Qwen2.5' },
+        onOk: () => {}
+      })
+    );
+  });
+
+  try {
+    assert.equal(formValues.cluster_id, undefined);
+    assert.equal(formValues.worker_id, undefined);
+    assert.equal(queryWorkersList.mock.callCount(), 0);
+
+    // Once refresh settles with the fresh list, seeds cluster 2 and queries only cluster 2's worker.
+    await act(async () => {
+      root.render(
+        createElement(TargetForm, {
+          source: 'huggingface',
+          clusterList: freshClusters,
+          clustersReady: true,
+          selectedModel: { name: 'Qwen/Qwen2.5' },
+          onOk: () => {}
+        })
+      );
+    });
+
+    assert.equal(formValues.cluster_id, 2);
+    assert.equal(formValues.worker_id, 88);
+    assert.equal(queryWorkersList.mock.callCount(), 1);
+    assert.equal(queryWorkersList.mock.calls[0].arguments[0].cluster_id, 2);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

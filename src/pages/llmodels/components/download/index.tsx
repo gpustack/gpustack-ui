@@ -59,6 +59,10 @@ const DownloadModel: React.FC<AddModalProps> = (props) => {
   const [fileName, setFileName] = useState<string>('');
   const modelFileRef = useRef<any>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [clustersReady, setClustersReady] =
+    useState<boolean>(!onRefreshClusters);
+  const onRefreshClustersRef = useRef(onRefreshClusters);
+  onRefreshClustersRef.current = onRefreshClusters;
 
   const generateModelInfo = () => {
     if (source === modelSourceMap.huggingface_value) {
@@ -120,13 +124,25 @@ const DownloadModel: React.FC<AddModalProps> = (props) => {
   }, [onCancel]);
 
   useEffect(() => {
+    let active = true;
     if (!open) {
       setIsGGUF(false);
+      setClustersReady(!onRefreshClustersRef.current);
+    } else if (onRefreshClustersRef.current) {
+      setClustersReady(false);
+      Promise.resolve(onRefreshClustersRef.current())
+        .catch(() => {})
+        .finally(() => {
+          if (active) {
+            setClustersReady(true);
+          }
+        });
     } else {
-      void onRefreshClusters?.();
+      setClustersReady(true);
     }
 
     return () => {
+      active = false;
       setSelectedModel({});
     };
   }, [open, source]);
@@ -222,6 +238,7 @@ const DownloadModel: React.FC<AddModalProps> = (props) => {
                 selectedModel={selectedModel}
                 fileName={fileName}
                 clusterList={clusterList}
+                clustersReady={clustersReady}
               ></TargetForm>
             </>
           </ColumnWrapper>

@@ -102,6 +102,9 @@ test('CategorySelect with allowCombined displays an unexpected stored combinatio
     selectProps.labelRender({ value: 'llm+embedding', label: 'llm+embedding' })
   );
   assert.ok(html.includes('LLM + Embedding'));
+
+  const fallbackHtml = renderToStaticMarkup(selectProps.labelRender(undefined));
+  assert.ok(fallbackHtml.includes('LLM + Embedding'));
 });
 
 test('CategorySelect without allowCombined omits the combined option', () => {

@@ -65,7 +65,9 @@ export const selectValueToCategories = (value?: string | null): string[] => {
   if (value === LLM_DECISION_CATEGORY_VALUE) {
     return [...COMBINABLE_MODEL_CATEGORIES];
   }
-  return [value];
+  return value.includes('+')
+    ? normalizeModelCategories(value.split('+'))
+    : [value];
 };
 
 export const categoryOptions = [

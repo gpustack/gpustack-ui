@@ -115,8 +115,14 @@ mock.module('@gpustack/core-ui', {
 mock.module(
   new URL('../../../../_components/model-tag.tsx', import.meta.url).href,
   {
-    defaultExport: ({ categoryKey }: any) =>
-      createElement('span', { 'data-category': categoryKey }, categoryKey)
+    defaultExport: ({ categories }: any) =>
+      createElement(
+        'span',
+        null,
+        ...(Array.isArray(categories) ? categories : []).map((cat: string) =>
+          createElement('span', { key: cat, 'data-category': cat }, cat)
+        )
+      )
   }
 );
 mock.module(

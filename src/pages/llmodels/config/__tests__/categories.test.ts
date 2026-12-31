@@ -53,4 +53,8 @@ test('categoriesToSelectValue and selectValueToCategories round-trip single, emp
     'llm',
     'decision'
   ]);
+  assert.deepEqual(selectValueToCategories('llm+embedding'), [
+    'llm',
+    'embedding'
+  ]);
 });

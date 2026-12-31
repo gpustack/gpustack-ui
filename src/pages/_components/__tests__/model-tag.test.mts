@@ -31,7 +31,7 @@ const { default: ModelTag } = await import('../model-tag.tsx');
 
 test('ModelTag renders single and multiple valid categories without duplicates', () => {
   const singleHtml = renderToStaticMarkup(
-    createElement(ModelTag, { categoryKey: 'llm' })
+    createElement(ModelTag, { categories: ['llm'] })
   );
   assert.ok(singleHtml.includes('LLM'));
   assert.ok(!singleHtml.includes('data-tag-group'));

@@ -25,6 +25,20 @@ export default {
     'Введите базовый HTTPS URL без учетных данных, параметров запроса и фрагмента.',
   'settings.invalidRegistry':
     'Укажите домен, IP, localhost или имя хоста с портом. Можно добавить путь проекта. Не указывайте протокол и учетные данные.',
+  'settings.provider_test_egress_allowlist.section':
+    'Список разрешённых адресов провайдеров',
+  'settings.provider_test_egress_allowlist':
+    'Разрешённые CIDR, IP или имена хостов',
+  'settings.provider_test_egress_allowlist.description':
+    'Частные, loopback и внутренние адреса по умолчанию блокируются для серверных проверок провайдеров и подключений Assistant. Добавьте внутренние CIDR, IP или домены (Enter или через запятую). Адреса метаданных облака всегда запрещены.',
+  'settings.provider_test_egress_allowlist.strict': 'Строгий режим списка',
+  'settings.provider_test_egress_allowlist.strict.description':
+    'Если включено, разрешены только указанные цели и встроенные официальные адреса; неуказанные пользовательские публичные адреса также блокируются.',
+  'settings.provider_test_egress_allowlist.strictSummary': 'Строгий',
+  'settings.provider_test_egress_allowlist.strictWarning':
+    'Строгий режим блокирует неуказанные пользовательские публичные адреса (например, Azure OpenAI или AWS Bedrock). Добавьте их домены, если они используются.',
+  'settings.invalidEgressAllowlist':
+    'Введите корректные IP, CIDR или имена хостов (не более 256). Без протокола, порта, пути, подстановок, диапазонов метаданных и 0.0.0.0/0.',
   'settings.partialSave':
     'Часть настроек сохранена. Проверьте оставшиеся изменения и повторите попытку.',
   'settings.generalReview':

@@ -26,6 +26,20 @@ export default {
     '認証情報、クエリ、フラグメントを含まない HTTPS ベース URL を入力してください。',
   'settings.invalidRegistry':
     'ドメイン、IP、localhost、またはポート付きホスト名を入力してください。プロジェクトパスは指定できますが、スキームと認証情報は含めないでください。',
+  'settings.provider_test_egress_allowlist.section':
+    'プロバイダー送信先許可リスト',
+  'settings.provider_test_egress_allowlist':
+    '許可する CIDR、IP、またはホスト名',
+  'settings.provider_test_egress_allowlist.description':
+    'サーバー側のモデルプロバイダーテストおよび Assistant 接続では、デフォルトでプライベート・ループバック・内部ネットワークアドレスが拒否されます。許可する内部 CIDR、IP、ホスト名を追加してください（Enter またはカンマ区切り）。クラウドメタデータアドレスは常に拒否されます。',
+  'settings.provider_test_egress_allowlist.strict': '厳格な許可リストモード',
+  'settings.provider_test_egress_allowlist.strict.description':
+    '有効にすると、リストされた対象と組み込みの公式デフォルトエンドポイントのみ許可され、未登録のカスタムパブリックエンドポイントも拒否されます。',
+  'settings.provider_test_egress_allowlist.strictSummary': '厳格',
+  'settings.provider_test_egress_allowlist.strictWarning':
+    '厳格モードでは Azure OpenAI や AWS Bedrock など未登録のカスタムパブリックエンドポイントも拒否されます。使用するドメインも追加してください。',
+  'settings.invalidEgressAllowlist':
+    '有効な IP、CIDR、またはホスト名を入力してください（最大 256 件）。スキーム、ポート、パス、ワイルドカード、クラウドメタデータ範囲、0.0.0.0/0 は指定できません。',
   'settings.partialSave':
     '一部の設定を保存しました。未保存の項目を確認して、もう一度お試しください。',
   'settings.generalReview':

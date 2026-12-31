@@ -8,12 +8,14 @@ import {
   Divider,
   Flex,
   Row,
+  Select,
   Spin,
   Switch,
   Typography
 } from 'antd';
 import { useSetAtom } from 'jotai';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { readOnlyTitle, useDiscard } from '../components/editor';
 import {
   EditorFooter,
@@ -56,8 +58,9 @@ const noticeTypes = {
 function Control(props: FormProps) {
   const { styles } = useEditorStyles();
   const t = useSettingText();
-  const { input, select } = useFields(props);
-  const { fields, draft, disabled, change } = props;
+  const id = useId();
+  const { input, select, toggle } = useFields(props);
+  const { fields, draft, disabled, errors, change } = props;
   if (fields.includes('log_level'))
     return (
       <Flex vertical gap="middle">
@@ -81,6 +84,69 @@ function Control(props: FormProps) {
         {select('log_level', logLevels, true)}
       </Flex>
     );
+  if (props.base.key === 'provider_test_egress_allowlist') {
+    const entries = Array.isArray(draft.provider_test_egress_allowlist)
+      ? draft.provider_test_egress_allowlist
+      : [];
+    const issue = errors.provider_test_egress_allowlist;
+    return (
+      <Flex vertical gap="middle">
+        <Flex
+          vertical
+          gap="small"
+          data-setting="provider_test_egress_allowlist"
+        >
+          <label htmlFor={id + 'provider_test_egress_allowlist'}>
+            {t('provider_test_egress_allowlist')}
+          </label>
+          <Select
+            id={id + 'provider_test_egress_allowlist'}
+            mode="tags"
+            open={false}
+            suffixIcon={null}
+            tokenSeparators={[',', '\n', ' ']}
+            aria-label={t('provider_test_egress_allowlist')}
+            aria-invalid={!!issue}
+            status={issue ? 'error' : undefined}
+            disabled={disabled}
+            value={entries}
+            placeholder="10.0.1.0/24, 192.168.10.20, vllm.internal.corp"
+            onChange={(values) => {
+              const cleaned = Array.from(
+                new Set(values.map((v) => v.trim()).filter(Boolean))
+              );
+              change('provider_test_egress_allowlist', cleaned);
+            }}
+          />
+          {issue && (
+            <Typography.Text type="danger" role="alert">
+              {t(issue)}
+            </Typography.Text>
+          )}
+          <Typography.Text type="secondary">
+            {t('provider_test_egress_allowlist.description')}
+          </Typography.Text>
+        </Flex>
+        {fields.includes('strict') && (
+          <>
+            <Divider className={styles.logDivider} />
+            {toggle(
+              'strict',
+              'provider_test_egress_allowlist.strict.description',
+              'provider_test_egress_allowlist.strict'
+            )}
+            {!!draft.strict && (
+              <Alert
+                type="warning"
+                showIcon
+                title={t('provider_test_egress_allowlist.strictWarning')}
+              />
+            )}
+          </>
+        )}
+      </Flex>
+    );
+  }
   return (
     <Flex vertical gap="small">
       {input(fields[0], {
@@ -107,10 +173,23 @@ type ItemState = {
 export default function General({ groups }: { groups: Capability[] }) {
   const { styles } = useEditorStyles();
   const t = useSettingText();
+  const location = useLocation();
   const setSystemConfig = useSetAtom(systemConfigAtom);
-  const basic = groups.filter(({ key }) => key !== 'server_logging');
+  const basic = groups.filter(
+    ({ key }) =>
+      key !== 'server_logging' && key !== 'provider_test_egress_allowlist'
+  );
+  const egress = groups.find(
+    ({ key }) => key === 'provider_test_egress_allowlist'
+  );
   const logging = groups.find(({ key }) => key === 'server_logging');
-  const [open, setOpen] = useState(['basic', 'logging', 'archive', 'updates']);
+  const [open, setOpen] = useState([
+    'basic',
+    'egress',
+    'logging',
+    'archive',
+    'updates'
+  ]);
   const navigation = useRef<PanelNavigation>(null);
   const sequence = useRef<Partial<Record<GroupKey, symbol>>>({});
   const [items, setItems] = useState<Partial<Record<GroupKey, ItemState>>>({});
@@ -158,9 +237,16 @@ export default function General({ groups }: { groups: Capability[] }) {
     };
   }, [groups]);
 
+  useEffect(() => {
+    if (location.hash === '#egress' && egress) {
+      reveal('provider_test_egress_allowlist');
+    }
+  }, [location.hash, egress]);
+
   function reveal(key: GroupKey | 'archive') {
     let panel = 'basic';
     if (key === 'archive') panel = 'archive';
+    if (key === 'provider_test_egress_allowlist') panel = 'egress';
     if (key === 'server_logging') panel = 'logging';
     setOpen((current) =>
       current.includes(panel) ? current : [...current, panel]
@@ -354,6 +440,25 @@ export default function General({ groups }: { groups: Capability[] }) {
           ))}
         </Row>
       )
+    });
+  }
+  if (egress) {
+    const state = items[egress.key];
+    const currentEntries =
+      state?.edits?.provider_test_egress_allowlist ??
+      state?.base?.value.provider_test_egress_allowlist;
+    const isStrict = !!(state?.edits?.strict ?? state?.base?.value.strict);
+    const count = Array.isArray(currentEntries) ? currentEntries.length : 0;
+    panels.push({
+      key: 'egress',
+      icon: 'icon-shield',
+      label: t('provider_test_egress_allowlist.section'),
+      summary: isStrict
+        ? `${t('provider_test_egress_allowlist.strictSummary')} (${count})`
+        : count > 0
+          ? `${count}`
+          : undefined,
+      children: <div data-group={egress.key}>{renderItem(egress)}</div>
     });
   }
   if (logging) {

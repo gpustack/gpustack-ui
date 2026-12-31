@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { supportedSettings, validateDraft } from '../config/draft';
+import { buildUpdate, supportedSettings, validateDraft } from '../config/draft';
 import type { Setting } from '../config/types';
 
 test('only advertised general fields are usable, without an enable or test action', () => {
@@ -88,6 +88,76 @@ test('registry accepts a host with an optional port and project, or an explicit 
     assert.equal(
       validateDraft(base, [key], { [key]: value })[key],
       'invalidRegistry'
+    );
+  }
+});
+
+test('provider egress allowlist validates entries and tracks array and strict diffs', () => {
+  const key = 'provider_test_egress_allowlist';
+  const fields = [key, 'strict'];
+  const base: Setting = {
+    key,
+    value: { [key]: ['10.0.1.0/24'], strict: false },
+    revision: 2,
+    source: 'settings',
+    editable: true,
+    secrets_set: []
+  };
+
+  assert.deepEqual(
+    supportedSettings([{ key, fields: [key, 'strict'], supports_test: true }]),
+    [{ key, fields, supports_test: false }]
+  );
+
+  // Unchanged array (different reference) produces no diff.
+  assert.deepEqual(
+    buildUpdate(base, fields, { [key]: ['10.0.1.0/24'], strict: false }),
+    { expected_revision: 2, changes: {} }
+  );
+
+  // Adding an entry or flipping strict produces minimal diff.
+  assert.deepEqual(
+    buildUpdate(base, fields, {
+      [key]: ['10.0.1.0/24', 'vllm.internal.corp'],
+      strict: true
+    }),
+    {
+      expected_revision: 2,
+      changes: {
+        [key]: ['10.0.1.0/24', 'vllm.internal.corp'],
+        strict: true
+      }
+    }
+  );
+
+  for (const valid of [
+    [],
+    [
+      '10.0.1.0/24',
+      '192.168.10.20',
+      '127.0.0.1',
+      'vllm.internal.corp',
+      'fc00::/7'
+    ]
+  ]) {
+    assert.deepEqual(validateDraft(base, fields, { [key]: valid }), {});
+  }
+
+  for (const invalid of [
+    '0.0.0.0/0',
+    '::/0',
+    '169.254.169.254',
+    '169.254.0.0/16',
+    'fe80::1',
+    'fd00:ec2::254',
+    '100.100.100.200',
+    'https://api.openai.com',
+    'api.openai.com:443',
+    '*.example.com'
+  ]) {
+    assert.equal(
+      validateDraft(base, fields, { [key]: [invalid] })[key],
+      'invalidEgressAllowlist'
     );
   }
 });

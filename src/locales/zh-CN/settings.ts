@@ -24,6 +24,18 @@ export default {
     '请输入 HTTPS 基址，不要包含凭据、查询参数或片段。',
   'settings.invalidRegistry':
     '请输入域名、IP、localhost 或带端口的主机名，可附加项目路径。不要包含协议或凭据。',
+  'settings.provider_test_egress_allowlist.section': '模型提供商出口白名单',
+  'settings.provider_test_egress_allowlist': '允许的 CIDR、IP 或主机名',
+  'settings.provider_test_egress_allowlist.description':
+    '服务端测试模型提供商和 AI 助手直连时，默认拒绝访问私有网络、回环及内网地址。可在此添加需要放行的内网 CIDR、IP 或域名（回车或逗号分隔）。云元数据地址始终被拒绝。',
+  'settings.provider_test_egress_allowlist.strict': '严格白名单模式',
+  'settings.provider_test_egress_allowlist.strict.description':
+    '开启后仅允许访问白名单中的目标和内置官方默认地址，未列入的自定义公网端点也会被拒绝。',
+  'settings.provider_test_egress_allowlist.strictSummary': '严格模式',
+  'settings.provider_test_egress_allowlist.strictWarning':
+    '严格模式会阻止未列入白名单的自定义公网端点（例如 Azure OpenAI、AWS Bedrock 等），如需使用请一并加入白名单。',
+  'settings.invalidEgressAllowlist':
+    '请输入合法的 IP、CIDR 或纯主机名（最多 256 项），不要包含协议、端口、路径、通配符、云元数据网段或 0.0.0.0/0。',
   'settings.partialSave': '部分设置已保存。请检查未保存的项目后重试。',
   'settings.generalReview':
     '部署已解除接管。请核对并保存，原配置才会重新启用。',

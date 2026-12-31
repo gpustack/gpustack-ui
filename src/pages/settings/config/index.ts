@@ -47,7 +47,8 @@ export const providers = Object.keys(providerFields) as Provider[];
 export const generalFields = {
   server_external_url: ['server_external_url'],
   system_default_container_registry: ['system_default_container_registry'],
-  server_logging: ['log_level']
+  server_logging: ['log_level'],
+  provider_test_egress_allowlist: ['provider_test_egress_allowlist', 'strict']
 };
 export function isGeneralKey(key: GroupKey): key is GeneralKey {
   return key in generalFields;

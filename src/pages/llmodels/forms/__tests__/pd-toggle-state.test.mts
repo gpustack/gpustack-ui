@@ -208,7 +208,7 @@ const { createDefaultRoles, rolesForTopology, rolesSpecToForm } =
   await import('../roles/transform.ts');
 let formContext: any;
 mock.module(new URL('../basic.tsx', import.meta.url).href, {
-  defaultExport: () => {
+  defaultExport: function Basic() {
     formContext = useContext(FormContext);
     return [
       'backend',

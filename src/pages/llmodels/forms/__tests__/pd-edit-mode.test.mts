@@ -323,7 +323,7 @@ const { createDefaultRoles, rolesSpecToForm } =
 let context: any;
 let basicProps: any;
 mock.module(new URL('../basic.tsx', import.meta.url).href, {
-  defaultExport: (props: any) => {
+  defaultExport: function Basic(props: any) {
     context = useContext(FormContext);
     basicProps = props;
     return [

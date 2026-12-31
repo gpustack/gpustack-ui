@@ -2,7 +2,8 @@ import { atom } from 'jotai';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
-import { createElement, Fragment } from 'react';
+import { act, createElement, Fragment, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 let replicaCss = '';
@@ -27,9 +28,11 @@ mock.module('@gpustack/core-ui', {
       createElement('span', null, statusValue.text)
   }
 });
+const intl = { formatMessage: ({ id }: any) => id };
+const pluginColumns: never[] = [];
 mock.module('@umijs/max', {
   namedExports: {
-    useIntl: () => ({ formatMessage: ({ id }: any) => id }),
+    useIntl: () => intl,
     Link: ({ to, children, ...props }: any) =>
       createElement('a', { href: to, ...props }, children)
   }
@@ -72,7 +75,7 @@ mock.module(new URL('../../../../config/settings.ts', import.meta.url).href, {
 mock.module(
   new URL('../../../../plugins/list-extra-columns.ts', import.meta.url).href,
   {
-    namedExports: { usePluginListColumns: () => [] }
+    namedExports: { usePluginListColumns: () => pluginColumns }
   }
 );
 mock.module(
@@ -243,9 +246,10 @@ const NameCell = ({ record }: any) => {
     targetList: [],
     async onUpdateRoles() {}
   });
-  return columns
-    .find((column) => column.dataIndex === 'name')!
-    .render(record.name, record);
+  return columns.find((column) => column.dataIndex === 'name')!.render!(
+    record.name,
+    record
+  );
 };
 test('deployment name opens the native detail without replacing the expand control', () => {
   const markup = renderToStaticMarkup(
@@ -384,4 +388,50 @@ test('replicas column stays compact without PD models and widens when PD models 
   const pd = captureReplicas(true);
   assert.equal(pd.minWidth, 280);
   assert.equal(pd.span, 4);
+});
+
+test('a plugin subscription updates the menu without any row or host change', () => {
+  const action = { key: 'move', labelId: 'move', onClick() {} };
+  const row = { id: 10, replicas: 1 };
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: { rowActions: [action] }
+  });
+  assert.ok(renderActionKeys(row, []).includes('move'));
+
+  let toggle!: (allowed: boolean) => void;
+  GPUStackPluginManager.register('enterprise', {
+    llmodels: {
+      rowActions: [action],
+      useRowActions() {
+        const [allowed, setAllowed] = useState(false);
+        toggle = setAllowed;
+        return allowed ? [action] : [];
+      }
+    }
+  });
+  const props = {
+    handleSelect() {},
+    clusterList: [],
+    sortOrder: [],
+    targetList: [],
+    async onUpdateRoles() {}
+  };
+  const Menu = () => {
+    const columns = useModelsColumns(props);
+    const operation = columns.find(({ key }) => key === 'operation')!;
+    return (operation.render as any)(null, row);
+  };
+  const root = createRoot(dom.window.document.createElement('div'));
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    act(() => root.render(createElement(Menu)));
+    assert.ok(!lastActionKeys.includes('move'));
+    act(() => toggle(true));
+    assert.ok(lastActionKeys.includes('move'));
+    act(() => toggle(false));
+    assert.ok(!lastActionKeys.includes('move'));
+  } finally {
+    act(() => root.unmount());
+    delete (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
+  }
 });

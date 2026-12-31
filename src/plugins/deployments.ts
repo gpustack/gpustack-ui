@@ -45,6 +45,8 @@ export interface PluginDeploymentBatchAction<T = any> extends Omit<
  */
 export interface DeploymentsPlugin {
   rowActions?: PluginDeploymentAction[];
+  /** Subscribe the menu to visibility changes. Dispatch still checks rowActions. */
+  useRowActions?: () => PluginDeploymentAction[];
   batchActions?: PluginDeploymentBatchAction[];
   /** Whether the replica count of a row is not the user's to type. */
   isReplicaCountManaged?: (record: any) => boolean;

@@ -43,6 +43,7 @@ const baseRoutes = [
         title: 'embedding',
         path: '/playground/embedding',
         key: 'embedding',
+        hideInMenu: true,
         icon: 'icon-embedding',
         selectedIcon: 'icon-embedding-filled',
         defaultIcon: 'icon-embedding',
@@ -53,6 +54,7 @@ const baseRoutes = [
         title: 'Rerank',
         path: '/playground/rerank',
         key: 'rerank',
+        hideInMenu: true,
         icon: 'icon-reranker',
         selectedIcon: 'icon-reranker-filled',
         defaultIcon: 'icon-reranker',
@@ -63,6 +65,7 @@ const baseRoutes = [
         title: 'Decision',
         path: '/playground/decision',
         key: 'decision',
+        hideInMenu: true,
         icon: 'icon-alt-route',
         selectedIcon: 'icon-alt-route',
         defaultIcon: 'icon-alt-route',
@@ -73,6 +76,7 @@ const baseRoutes = [
         title: 'Text2Images',
         path: keepAliveRoutes.text2images,
         key: 'text2images',
+        hideInMenu: true,
         icon: 'icon-image1',
         selectedIcon: 'icon-image-filled',
         defaultIcon: 'icon-image1',
@@ -83,6 +87,7 @@ const baseRoutes = [
         title: 'Speech',
         path: keepAliveRoutes.speech,
         key: 'speech',
+        hideInMenu: true,
         icon: 'icon-audio1',
         selectedIcon: 'icon-audio-filled',
         defaultIcon: 'icon-audio1',
@@ -102,6 +107,57 @@ const baseRoutes = [
     ]
   },
   {
+    name: 'gateway',
+    path: '/gateway',
+    key: 'gateway',
+    routes: [
+      {
+        path: '/gateway',
+        redirect: '/gateway/routes'
+      },
+      {
+        name: 'routes',
+        path: '/gateway/routes',
+        key: 'routes',
+        icon: 'icon-captive_portal',
+        selectedIcon: 'icon-captive_portal',
+        defaultIcon: 'icon-captive_portal',
+        access: 'canSeeOrgAdmin',
+        component: './model-routes/index'
+      },
+      {
+        name: 'usage',
+        path: '/gateway/overview',
+        key: 'usage',
+        icon: 'icon-usage-outlined',
+        selectedIcon: 'icon-usage-filled',
+        defaultIcon: 'icon-usage-outlined',
+        component: './usage/index'
+      }
+    ]
+  },
+  {
+    name: 'publicModelService',
+    path: '/public-model-service',
+    key: 'publicModelService',
+    routes: [
+      {
+        path: '/public-model-service',
+        redirect: '/public-model-service/providers'
+      },
+      {
+        name: 'providers',
+        path: '/public-model-service/providers',
+        key: 'modelProviders',
+        icon: 'icon-extension-outline',
+        selectedIcon: 'icon-extension-filled',
+        defaultIcon: 'icon-extension-outline',
+        access: 'canSeeOrgAdmin',
+        component: './maas-provider/index'
+      }
+    ]
+  },
+  {
     name: 'models',
     path: '/models',
     key: 'models',
@@ -117,6 +173,7 @@ const baseRoutes = [
         icon: 'icon-models',
         selectedIcon: 'icon-models-filled',
         defaultIcon: 'icon-models',
+	hideInMenu: true,
         component: './llmodels/user-models'
       },
       {
@@ -139,6 +196,7 @@ const baseRoutes = [
         access: 'canSeeOrgAdmin',
         component: './llmodels/index'
       },
+      /*
       {
         name: 'routes',
         path: '/models/routes',
@@ -149,6 +207,8 @@ const baseRoutes = [
         access: 'canSeeOrgAdmin',
         component: './model-routes/index'
       },
+      */
+      /*
       {
         name: 'providers',
         path: '/models/providers',
@@ -159,6 +219,7 @@ const baseRoutes = [
         access: 'canSeeOrgAdmin',
         component: './maas-provider/index'
       },
+      */
       {
         name: 'benchmark',
         path: '/models/benchmark',
@@ -187,6 +248,7 @@ const baseRoutes = [
         icon: 'icon-backend',
         selectedIcon: 'icon-backend-filled',
         defaultIcon: 'icon-backend',
+	hideInMenu: true,
         access: 'canSeeOrgAdmin',
         component: './backends/index'
       },
@@ -207,6 +269,7 @@ const baseRoutes = [
         icon: 'icon-storage-outlined',
         selectedIcon: 'icon-storage-filled',
         defaultIcon: 'icon-storage-outlined',
+	hideInMenu: true,
         access: 'canSeeOrgAdmin',
         hideInMenu: true,
         component: './kv-cache/detail'
@@ -228,6 +291,7 @@ const baseRoutes = [
     path: '/gpu-service',
     key: 'gpuService',
     access: 'canSeeGpuService',
+    hideInMenu: true,
     routes: [
       {
         path: '/gpu-service',
@@ -313,8 +377,17 @@ const baseRoutes = [
         icon: 'icon-cluster2-outline',
         selectedIcon: 'icon-cluster2-filled',
         defaultIcon: 'icon-cluster2-outline',
-        component: './cluster-management/clusters',
+        component: './cluster-management/local-clusters',
         subMenu: ['/resources/clusters/create']
+      },
+      {
+        name: 'cloudClusters',
+        path: '/resources/cloud-clusters/list',
+        key: 'cloudClusters',
+        icon: 'icon-cluster2-outline',
+        selectedIcon: 'icon-cluster2-filled',
+        defaultIcon: 'icon-cluster2-outline',
+        component: './cluster-management/cloud-clusters'
       },
       {
         name: 'workers',
@@ -341,10 +414,12 @@ const baseRoutes = [
         icon: 'icon-credential-outline',
         selectedIcon: 'icon-credential-filled',
         defaultIcon: 'icon-credential-outline',
+	hideInMenu: true,
         component: './cluster-management/credentials'
       }
     ]
   },
+  /*
   {
     // Cross-resource consumption (tokens + GPU/CPU instances + storage).
     // A folder so it matches the other top-level groups; more usage views can
@@ -376,7 +451,8 @@ const baseRoutes = [
         icon: 'icon-billing-outlined',
         selectedIcon: 'icon-billing-filled',
         defaultIcon: 'icon-billing-outlined',
-        hideInMenu: process.env.ENABLE_ENTERPRISE === 'true',
+        // hideInMenu: process.env.ENABLE_ENTERPRISE === 'true',
+        hideInMenu: true,
         // OSS exposes the menu as a teaser for the enterprise billing
         // module. The page itself just renders an upsell notice — the real
         // billing UI lives in the enterprise plugin and shadows this route
@@ -385,6 +461,7 @@ const baseRoutes = [
       }
     ]
   },
+  */
   {
     name: 'accessControl',
     path: '/access-control',
@@ -401,6 +478,7 @@ const baseRoutes = [
         icon: 'icon-org-outlined',
         selectedIcon: 'icon-org-filled',
         defaultIcon: 'icon-org-outlined',
+        hideInMenu: true,
         // OSS exposes the menu to platform admins as a teaser for the
         // enterprise multi-tenancy module. The page itself just renders
         // an upsell notice — the real CRUD UI lives in the enterprise

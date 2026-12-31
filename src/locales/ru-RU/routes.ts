@@ -30,6 +30,17 @@ export default {
   'routes.lb.routeBy': 'Способ маршрутизации',
   'routes.table.lbMode': 'Способ маршрутизации',
   'routes.lb.mode.weighted': 'Вес цели',
+  'routes.lb.mode.contextLength': 'Длина контекста',
+  'routes.lb.form.mode.contextLength': 'Длина контекста',
+  'routes.lb.form.mode.contextLength.tips':
+    'Шлюз выбирает модель по оценке числа входных токенов. Для обеих моделей можно указать одну резервную цель.',
+  'routes.lb.contextLength.threshold': 'Порог входных токенов',
+  'routes.lb.contextLength.invalidThreshold':
+    'Введите положительное целое число',
+  'routes.lb.contextLength.short': 'Короткий контекст (токенов < порога)',
+  'routes.lb.contextLength.long': 'Длинный контекст (токенов ≥ порога)',
+  'routes.lb.contextLength.duplicate':
+    'Выберите другого провайдера или другую модель',
   'routes.lb.mode.policy': 'Политика',
   'routes.lb.form.mode.weighted': 'Вес цели',
   'routes.lb.form.mode.policy': 'Политика',

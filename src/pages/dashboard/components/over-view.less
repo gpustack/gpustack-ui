@@ -1,13 +1,44 @@
 :local(.card-body) {
-  box-shadow: none !important;
+  position: relative;
+  height: 100%;
+  box-shadow: var(--glass-shadow-soft) !important;
+  background: var(--glass-surface-strong) !important;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: rgba(109, 141, 255, 0.44) !important;
+    box-shadow: 0 16px 32px rgba(78, 112, 178, 0.18) !important;
+  }
 
   :global(.ant-card-body) {
-    height: 96px;
+    position: relative;
+    height: 112px;
     display: flex;
     justify-content: space-around;
-    border-radius: var(--ant-border-radius-lg);
-    border: 1px solid var(--ant-color-border);
-    padding: 16px 24px;
+    border-radius: 16px;
+    border: 1px solid var(--glass-border);
+    padding: 20px 22px;
+    overflow: hidden;
+
+    &::after {
+      position: absolute;
+      top: -38px;
+      right: -30px;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(109, 141, 255, 0.2),
+        transparent 70%
+      );
+      content: '';
+      pointer-events: none;
+    }
   }
 }
 
@@ -40,15 +71,19 @@
   // second, unrelated change, and 12px is tight for the CJK locales this ships
   // in.
   .label {
-    font-size: var(--font-size-base);
+    color: var(--glass-ink-muted);
+    font-size: 12px;
+    letter-spacing: 0.06em;
     font-weight: var(--font-weight-normal);
+    text-transform: uppercase;
   }
 
   .value {
-    font-size: var(--font-size-display);
-    font-weight: var(--font-weight-medium);
+    color: var(--glass-ink);
+    font-family: 'Fira Code', var(--ant-font-family-code, monospace);
+    font-size: 30px;
+    font-weight: 600;
     line-height: 1.1;
-    color: var(--ant-color-text);
     // Digits share one advance width, so the numbers line up across tiles and
     // don't jitter as values tick.
     font-variant-numeric: tabular-nums;

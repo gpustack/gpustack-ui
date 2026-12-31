@@ -1168,3 +1168,178 @@ body {
 .ant-select-multiple .ant-select-content {
   height: 100%;
 }
+
+// ---------------------------------------------------------------------------
+// Liquid Glass surface system
+// ---------------------------------------------------------------------------
+// The console is intentionally built from a small set of translucent layers.
+// Keeping the values here makes the treatment available to pages that still
+// use antd components without requiring a page-by-page rewrite.
+html {
+  --glass-page: #eaf1ff;
+  --glass-page-deep: #dce8ff;
+  --glass-surface: rgba(255, 255, 255, 0.62);
+  --glass-surface-strong: rgba(255, 255, 255, 0.78);
+  --glass-surface-soft: rgba(255, 255, 255, 0.42);
+  --glass-border: rgba(103, 130, 181, 0.22);
+  --glass-border-bright: rgba(255, 255, 255, 0.82);
+  --glass-shadow: 0 20px 60px rgba(70, 101, 158, 0.14);
+  --glass-shadow-soft: 0 8px 30px rgba(70, 101, 158, 0.1);
+  --glass-ink: #16233b;
+  --glass-ink-muted: #5d6d89;
+  --glass-accent: #6d8dff;
+  --glass-mint: #38cfa1;
+}
+
+html[data-theme='realDark'] {
+  --glass-page: #081326;
+  --glass-page-deep: #0e1d37;
+  --glass-surface: rgba(17, 35, 65, 0.58);
+  --glass-surface-strong: rgba(22, 43, 78, 0.78);
+  --glass-surface-soft: rgba(30, 57, 98, 0.36);
+  --glass-border: rgba(163, 195, 255, 0.2);
+  --glass-border-bright: rgba(211, 229, 255, 0.34);
+  --glass-shadow: 0 24px 70px rgba(0, 0, 0, 0.3);
+  --glass-shadow-soft: 0 10px 34px rgba(0, 0, 0, 0.2);
+  --glass-ink: #f3f7ff;
+  --glass-ink-muted: #9baecc;
+  --glass-accent: #9aaeff;
+  --glass-mint: #5ee5bb;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  background: var(--glass-page);
+}
+
+body {
+  position: relative;
+  overflow-x: hidden;
+  color: var(--glass-ink);
+  background:
+    radial-gradient(
+      circle at 8% 0%,
+      rgba(115, 168, 255, 0.24),
+      transparent 32%
+    ),
+    radial-gradient(
+      circle at 92% 4%,
+      rgba(126, 96, 255, 0.18),
+      transparent 30%
+    ),
+    linear-gradient(145deg, var(--glass-page) 0%, var(--glass-page-deep) 100%);
+  font-family: 'Fira Sans', var(--ant-font-family, system-ui), sans-serif;
+}
+
+html[data-theme='realDark'] body {
+  background:
+    radial-gradient(circle at 8% 0%, rgba(65, 130, 255, 0.22), transparent 34%),
+    radial-gradient(circle at 92% 4%, rgba(121, 73, 255, 0.2), transparent 30%),
+    linear-gradient(145deg, var(--glass-page) 0%, var(--glass-page-deep) 100%);
+}
+
+body::before,
+body::after {
+  position: fixed;
+  z-index: 0;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  pointer-events: none;
+  content: '';
+  filter: blur(6px);
+  opacity: 0.42;
+}
+
+body::before {
+  top: 18%;
+  left: -220px;
+  background: radial-gradient(circle, rgba(56, 207, 161, 0.2), transparent 68%);
+}
+
+body::after {
+  right: -210px;
+  bottom: 8%;
+  background: radial-gradient(
+    circle,
+    rgba(109, 141, 255, 0.24),
+    transparent 68%
+  );
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+// Shared glass defaults for antd surfaces. Component-specific styles below
+// still own their spacing and interaction states.
+.ant-card,
+.ant-table-container,
+.ant-collapse,
+.ant-picker-dropdown,
+.ant-select-dropdown,
+.ant-dropdown,
+.ant-popover {
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 16px !important;
+  background: var(--glass-surface) !important;
+  box-shadow: var(--glass-shadow-soft) !important;
+  backdrop-filter: blur(18px) saturate(135%);
+}
+
+.ant-card {
+  overflow: hidden;
+}
+
+.ant-input-outlined,
+.ant-input-number,
+.ant-select-outlined,
+.ant-picker-outlined,
+.ant-btn-default {
+  border-color: var(--glass-border) !important;
+  background: var(--glass-surface-soft) !important;
+  box-shadow: inset 0 1px 0 var(--glass-border-bright);
+}
+
+.ant-btn-primary {
+  border-color: transparent !important;
+  background: linear-gradient(135deg, var(--glass-accent), #8d79f6) !important;
+  box-shadow: 0 8px 20px rgba(109, 141, 255, 0.28) !important;
+}
+
+.ant-btn,
+.ant-input-outlined,
+.ant-input-number,
+.ant-select-selector,
+.ant-picker {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.ant-btn:hover,
+.ant-input-outlined:focus,
+.ant-input-outlined:focus-within,
+.ant-input-number:focus,
+.ant-input-number:focus-within,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused {
+  border-color: var(--glass-accent) !important;
+  box-shadow: 0 0 0 3px rgba(109, 141, 255, 0.16) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ant-btn,
+  .ant-input-outlined,
+  .ant-input-number,
+  .ant-select-selector,
+  .ant-picker {
+    transition: none;
+  }
+}

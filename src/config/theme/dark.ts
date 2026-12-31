@@ -57,15 +57,15 @@ export default {
       iconMarginInlineEnd: 12,
       itemBorderRadius: 4,
       itemHeight: 32,
-      itemSelectedColor: COLOR_PRIMARY,
+      itemSelectedColor: '#F3F7FF',
       darkItemSelectedBg: '#141414',
       darkItemHoverBg: 'rgba(255, 255, 255, 0.03)',
-      groupTitleColor: 'rgba(0,0,0,1)',
-      itemHoverColor: 'rgba(0,0,0,1)',
-      itemColor: 'rgba(0,0,0,1)',
-      itemHoverBg: 'rgb(24 25 27)',
-      itemActiveBg: 'rgb(24 25 27)',
-      menuItemSelectedBg: '#292929'
+      groupTitleColor: '#9BAECC',
+      itemHoverColor: '#F3F7FF',
+      itemColor: '#9BAECC',
+      itemHoverBg: 'rgba(255,255,255,0.08)',
+      itemActiveBg: 'rgba(154,174,255,0.18)',
+      menuItemSelectedBg: 'rgba(154,174,255,0.2)'
     },
     Progress: {
       lineBorderRadius: 4
@@ -107,14 +107,14 @@ export default {
   token: {
     darkMode: true,
     fontFamily: FONT_FAMILY,
-    colorText: '#ccc',
+    colorText: '#F3F7FF',
     colorPrimary: COLOR_PRIMARY,
     colorSuccess: '#48A77E',
-    colorBorder: '#3a3a3a',
-    borderRadiusOuter: 6,
-    borderRadiusLG: 6,
-    borderRadius: 4,
-    borderRadiusSM: 3,
+    colorBorder: 'rgba(170, 196, 255, 0.18)',
+    borderRadiusOuter: 16,
+    borderRadiusLG: 16,
+    borderRadius: 12,
+    borderRadiusSM: 8,
     fontSize: 14,
     motion: true,
     // `colorFill: '#0A0A0A'` was here alongside `colorBgBase` and is gone.
@@ -124,9 +124,9 @@ export default {
     // both invisible in the dark theme. antd's own dark derivation is
     // `rgba(255,255,255,0.18)`, i.e. a LIGHT overlay, which is what a fill on a
     // dark canvas has to be.
-    colorBgBase: '#0A0A0A',
+    colorBgBase: '#081326',
     // Matches `--color-bg-page` in the dark block of `global.less`.
-    colorBgLayout: '#141414',
+    colorBgLayout: '#0b1830',
     menuItemSelectedBg: '#292929'
   }
 };

@@ -53,6 +53,7 @@ import SiderMenu from './sider-menu';
 const CHECK_RESOURCE_PATH = [
   '/resources/workers',
   '/resources/clusters/list',
+  '/resources/cloud-clusters/list',
   '/resources/credentials',
   '/resources/clusters/create'
 ];

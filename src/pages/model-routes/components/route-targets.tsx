@@ -24,7 +24,7 @@ const FilesTag = styled(Tag)`
   border-radius: 12px;
 `;
 
-type SharedGrid = Pick<
+type SharedGrid = { fixedTargets?: boolean } & Pick<
   ChildGridOptions,
   'gridTemplate' | 'prefixWidth' | 'columns'
 >;
@@ -64,6 +64,7 @@ export const childActionList = [
 
 const RouteItem: React.FC<TargetItemProps> = ({
   onSelect,
+  fixedTargets,
   data,
   sourceModels,
   modelList,
@@ -178,10 +179,12 @@ const RouteItem: React.FC<TargetItemProps> = ({
         </AutoTooltip>
       </ExpandedRowGrid.Cell>
       <ExpandedRowGrid.Cell span={1} style={{ height: '100%' }}>
-        <DropdownButtons
-          items={childActionList}
-          onSelect={(val) => onSelect(val, data)}
-        ></DropdownButtons>
+        {!fixedTargets && (
+          <DropdownButtons
+            items={childActionList}
+            onSelect={(val) => onSelect(val, data)}
+          ></DropdownButtons>
+        )}
       </ExpandedRowGrid.Cell>
     </ExpandedRowGrid>
   );
@@ -189,6 +192,7 @@ const RouteItem: React.FC<TargetItemProps> = ({
 
 const RouteTargets: React.FC<ProviderModelProps> = ({
   dataList,
+  fixedTargets,
   onSelect,
   modelList,
   sourceModels,
@@ -201,6 +205,7 @@ const RouteTargets: React.FC<ProviderModelProps> = ({
       {dataList.map((item, index) => (
         <RouteItem
           data={item}
+          fixedTargets={fixedTargets}
           key={index}
           onSelect={onSelect}
           sourceModels={sourceModels}

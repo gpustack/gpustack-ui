@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import { SESSION_KEY_SOURCE } from '../config';
 import {
+  ContextLengthConfig,
   DecisionServicePluginConfig,
   RoutePlugins,
   SessionAffinityPluginConfig,
@@ -128,9 +129,18 @@ const buildSessionAffinity = (
 // The `lb` plugin has no form UI — its config is never touched here.
 export const buildPluginsPayload = (
   formPlugins: Record<string, any> | undefined,
-  originalPlugins: RoutePlugins | undefined
+  originalPlugins: RoutePlugins | undefined,
+  contextLength?: ContextLengthConfig
 ): RoutePlugins | undefined => {
   const payload: RoutePlugins = {};
+
+  if (contextLength) {
+    if (!_.isEqual(contextLength, originalPlugins?.['context-length'])) {
+      payload['context-length'] = contextLength;
+    }
+  } else if (originalPlugins?.['context-length']) {
+    payload['context-length'] = null;
+  }
 
   // session-affinity. Enabled but with no session keys yet (e.g. the user
   // toggled back to weighted mode mid-edit) is treated as not configured —

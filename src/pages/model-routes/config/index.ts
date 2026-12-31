@@ -51,10 +51,12 @@ export const rowActionList = [
 
 export const genericReferLink = `user-guide/model-deployment-management/#enable-generic-proxy`;
 
-// Form-level LB mode: "weighted" = every target carries weight>0 (traffic
+// The form displays these modes in declaration order.
+// "weighted" = every target carries weight>0 (traffic
 // splitting); "policy" = all weights 0, targets picked by the capability
 // plugins — or round-robin, the gateway's own default, when none is enabled.
 export const LB_FORM_MODE = {
+  contextLength: 'context_length',
   weighted: 'weighted',
   policy: 'policy'
 } as const;
@@ -99,5 +101,6 @@ export const LbModeStatusMap: Record<string, { textId: string }> = {
   // The list badge says "Policy" to mirror the form's "Policy Routing"
   // choice — scoring is what that intent lands on when plugins are enabled.
   scoring: { textId: 'routes.lb.mode.policy' },
+  context_length: { textId: 'routes.lb.mode.contextLength' },
   invalid: { textId: 'routes.lb.mode.invalid' }
 };

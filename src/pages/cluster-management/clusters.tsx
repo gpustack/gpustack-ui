@@ -24,7 +24,6 @@ import { useEffect, useState } from 'react';
 import PageBox from '../_components/page-box';
 import useGranfanaLink from '../resources/hooks/use-grafana-link';
 import {
-  CLUSTERS_API,
   createWorkerPool,
   deleteCluster,
   queryClusterItem,
@@ -45,7 +44,16 @@ import {
 import PoolRows from './components/pool-rows';
 import RightActions from './components/right-actions';
 import TopologyDrawer from './components/topology';
-import { isCloudProvider, ProviderType, ProviderValueMap } from './config';
+import {
+  addClusterScopeMarker,
+  ClusterScope,
+  ClusterScopeProviderMap,
+  getClusterScope,
+  isCloudProvider,
+  ProviderType,
+  ProviderValueMap,
+  removeClusterScopeMarker
+} from './config';
 import {
   ClusterListItem,
   CredentialListItem,
@@ -57,7 +65,43 @@ import useAddWorker from './hooks/use-add-worker';
 import useClusterColumns from './hooks/use-cluster-columns';
 import useCreateCluster from './hooks/use-create-cluster';
 
-const Clusters: React.FC = () => {
+interface ClustersProps {
+  scope?: ClusterScope;
+}
+
+const Clusters: React.FC<ClustersProps> = ({ scope = 'local' }) => {
+  const scopeProviders = ClusterScopeProviderMap[scope];
+  const fetchScopedClusters = async (params: any, options?: any) => {
+    // The cluster API has no provider filter. Fetch the visible set first,
+    // then partition it before applying the table page. Both resource entries
+    // intentionally use the same Docker/Kubernetes provider set.
+    const requestedPage = Math.max(Number(params.page) || 1, 1);
+    const requestedPerPage = Math.max(Number(params.perPage) || 10, 1);
+    const response = await queryClusterList(
+      { ...params, page: -1, perPage: -1 },
+      options
+    );
+    const items = (response.items || [])
+      .filter(
+        (item) =>
+          getClusterScope(item.description) === scope &&
+          scopeProviders.includes(item.provider as string)
+      )
+      .map((item) => ({
+        ...item,
+        description: removeClusterScopeMarker(item.description)
+      }));
+    const start = (requestedPage - 1) * requestedPerPage;
+    return {
+      items: items.slice(start, start + requestedPerPage),
+      pagination: {
+        page: requestedPage,
+        perPage: requestedPerPage,
+        total: items.length,
+        totalPage: Math.ceil(items.length / requestedPerPage)
+      }
+    };
+  };
   const {
     dataSource,
     rowSelection,
@@ -72,10 +116,8 @@ const Clusters: React.FC = () => {
     handleNameChange
   } = useTableFetch<ListItem>({
     key: PaginationKey.Clusters,
-    fetchAPI: queryClusterList,
+    fetchAPI: fetchScopedClusters,
     deleteAPI: deleteCluster,
-    watch: true,
-    API: CLUSTERS_API,
     contentForDelete: 'menu.resources.clusters',
     defaultQueryParams: {
       // Management view: drop cross-Org cluster_access grants. Org
@@ -171,7 +213,10 @@ const Clusters: React.FC = () => {
     // that caused it. The global handler still toasts the message.
     if (openAddModal.action === PageAction.EDIT) {
       await updateCluster({
-        data: params,
+        data: {
+          ...params,
+          description: addClusterScopeMarker(params.description, scope)
+        },
         id: openAddModal.currentData!.id
       });
     }
@@ -523,6 +568,7 @@ const Clusters: React.FC = () => {
         })}
         open={clusterModalStatus.open}
         pendingProviderHint={pendingProviderHint}
+        scope={scope}
         onClose={handleClusterModalClose}
       ></ClusterModal>
       <TopologyDrawer

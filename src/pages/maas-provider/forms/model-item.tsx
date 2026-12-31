@@ -5,9 +5,9 @@ import {
   LoadingOutlined,
   WarningFilled
 } from '@ant-design/icons';
-import { AutoComplete, Select as SealSelect } from '@gpustack/core-ui';
+import { Select as SealSelect } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Form, Tooltip } from 'antd';
+import { AutoComplete, Button, Checkbox, Form, Tooltip } from 'antd';
 import React, { useMemo } from 'react';
 import styled from 'styled-components';
 import { useFormContext } from '../config/form-context';
@@ -44,6 +44,10 @@ interface ModelItemProps {
   selectedModelList: ProviderModel[];
   item: ProviderModel;
   loading?: boolean;
+  showAddAllModels?: boolean;
+  addAllModelsChecked?: boolean;
+  addAllModelsDisabled?: boolean;
+  onAddAllModels?: (checked: boolean) => void;
 }
 
 const ModelItem: React.FC<ModelItemProps> = ({
@@ -52,7 +56,11 @@ const ModelItem: React.FC<ModelItemProps> = ({
   loading,
   providerModelList,
   selectedModelList,
-  item
+  item,
+  showAddAllModels = false,
+  addAllModelsChecked = false,
+  addAllModelsDisabled = false,
+  onAddAllModels
 }) => {
   const intl = useIntl();
   const form = Form.useFormInstance<FormData>();
@@ -143,9 +151,10 @@ const ModelItem: React.FC<ModelItemProps> = ({
   };
 
   const handleOnChange = (value: string, option: any) => {
+    const normalizedValue = value?.trim?.() || '';
     onChange({
       ...option,
-      name: value,
+      name: normalizedValue,
       // Decision engines always carry the fixed "decision" category.
       category: isSystemone ? 'decision' : option?.category
     });
@@ -159,7 +168,7 @@ const ModelItem: React.FC<ModelItemProps> = ({
   };
 
   const handleOnBlur = (e: any) => {
-    const value = e.target.value;
+    const value = e.target.value?.trim?.() || '';
 
     const isDuplicate = selectedModelList.some(
       (model) => model.name === value && model !== item
@@ -206,6 +215,33 @@ const ModelItem: React.FC<ModelItemProps> = ({
     });
   }, [providerModelList, item.name, selectedModelSet]);
 
+  const renderPopup = (originNode: React.ReactElement): React.ReactElement => {
+    if (!showAddAllModels) {
+      return originNode;
+    }
+
+    return (
+      <>
+        {originNode}
+        <div
+          style={{
+            borderTop: '1px solid var(--ant-color-border-secondary)',
+            padding: '8px 12px'
+          }}
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <Checkbox
+            checked={addAllModelsChecked}
+            disabled={addAllModelsDisabled}
+            onChange={(event) => onAddAllModels?.(event.target.checked)}
+          >
+            {intl.formatMessage({ id: 'providers.form.addAll' })}
+          </Checkbox>
+        </div>
+      </>
+    );
+  };
+
   React.useEffect(() => {
     if (openTip) {
       const timerId = setTimeout(() => setOpenTip(false), 2000);
@@ -222,7 +258,7 @@ const ModelItem: React.FC<ModelItemProps> = ({
       >
         <span>
           <AutoComplete
-            loading={loading}
+            style={{ width: '100%' }}
             allowClear
             showSearch={{
               filterOption: (inputValue, option: any) => {
@@ -238,11 +274,12 @@ const ModelItem: React.FC<ModelItemProps> = ({
               }
             }}
             onOpenChange={onOpenChange}
-            suffixIcon={renderSuffixIcon()}
+            suffixIcon={loading ? <LoadingOutlined /> : renderSuffixIcon()}
             value={item.name}
             onChange={handleOnChange}
             onBlur={handleOnBlur}
             options={filteredOptions}
+            popupRender={renderPopup}
             placeholder={intl.formatMessage({ id: 'providers.table.models' })}
           />
         </span>

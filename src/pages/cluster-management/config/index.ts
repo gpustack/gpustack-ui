@@ -124,6 +124,44 @@ export const CloudProviderList = [
   ProviderValueMap.Shuihua
 ];
 
+/** Providers that are installed and registered by the user on local hosts. */
+export const LocalProviderList = [
+  ProviderValueMap.Docker,
+  ProviderValueMap.Kubernetes
+];
+
+export type ClusterScope = 'local' | 'cloud';
+
+const CLUSTER_SCOPE_MARKER = /\n?\[gpustack-ui:cluster-scope=(local|cloud)\]$/;
+
+export const getClusterScope = (
+  description: string | null | undefined
+): ClusterScope => {
+  const match = description?.match(CLUSTER_SCOPE_MARKER);
+  return (match?.[1] as ClusterScope) || 'local';
+};
+
+export const removeClusterScopeMarker = (
+  description: string | null | undefined
+) => description?.replace(CLUSTER_SCOPE_MARKER, '') || '';
+
+export const addClusterScopeMarker = (
+  description: string | null | undefined,
+  scope: ClusterScope
+) =>
+  `${removeClusterScopeMarker(description)}\n[gpustack-ui:cluster-scope=${scope}]`;
+
+export const ClusterScopeProviderMap: Record<ClusterScope, readonly string[]> =
+  {
+    local: LocalProviderList,
+    cloud: LocalProviderList
+  };
+
+export const isProviderInClusterScope = (
+  provider: ProviderType | string | null,
+  scope: ClusterScope
+) => ClusterScopeProviderMap[scope].includes(provider || '');
+
 export const isCloudProvider = (provider?: ProviderType | string | null) =>
   !!provider && CloudProviderList.includes(provider as string);
 

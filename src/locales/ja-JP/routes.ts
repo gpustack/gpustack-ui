@@ -30,6 +30,18 @@ export default {
   'routes.lb.routeBy': 'ルーティング方式',
   'routes.table.lbMode': 'ルーティング方式',
   'routes.lb.mode.weighted': 'ターゲット重み',
+  'routes.lb.mode.contextLength': 'コンテキスト長',
+  'routes.lb.form.mode.contextLength': 'コンテキスト長',
+  'routes.lb.form.mode.contextLength.tips':
+    'ゲートウェイは推定入力トークン数でモデルを選択します。両モデルに共通のフォールバック先を 1 つ設定できます。',
+  'routes.lb.contextLength.threshold': '入力トークン数のしきい値',
+  'routes.lb.contextLength.invalidThreshold': '正の整数を入力してください',
+  'routes.lb.contextLength.short':
+    '短いコンテキスト（入力トークン数 < しきい値）',
+  'routes.lb.contextLength.long':
+    '長いコンテキスト（入力トークン数 ≥ しきい値）',
+  'routes.lb.contextLength.duplicate':
+    '別のプロバイダーまたはモデルを選択してください',
   'routes.lb.mode.policy': 'ポリシー',
   'routes.lb.form.mode.weighted': 'ターゲット重み',
   'routes.lb.form.mode.policy': 'ポリシー',

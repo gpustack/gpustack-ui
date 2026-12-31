@@ -21,7 +21,14 @@ import {
 import ClusterSteps from './components/cluster-steps';
 import FooterButtons from './components/footer-buttons';
 import ProviderCatalog from './components/provider-catalog';
-import { isCloudProvider, ProviderType, ProviderValueMap } from './config';
+import {
+  addClusterScopeMarker,
+  ClusterScope,
+  isCloudProvider,
+  isProviderInClusterScope,
+  ProviderType,
+  ProviderValueMap
+} from './config';
 import providerList from './config/providers';
 import { StepsContext } from './config/steps-context';
 import { ClusterFormData } from './config/types';
@@ -61,6 +68,7 @@ const ClusterCreate: React.FC<{
   // is heading for (e.g. GPU Service's "Add a Kubernetes Cluster").
   providerHint?: string;
   presetClusterType?: 'model' | 'gpu';
+  scope?: ClusterScope;
   setCurrentTitle?: (title: string) => void;
   onClose?: () => void;
 }> = ({
@@ -68,6 +76,7 @@ const ClusterCreate: React.FC<{
   action,
   providerHint,
   presetClusterType,
+  scope = 'local',
   setCurrentTitle
 }) => {
   const stepList = useStepList();
@@ -76,9 +85,15 @@ const ClusterCreate: React.FC<{
   const [credentialList, setCredentialList] = useState<
     Global.BaseOption<number, { provider: ProviderType }>[]
   >([]);
+  const scopedProviderHint =
+    providerHint && isProviderInClusterScope(providerHint, scope)
+      ? providerHint
+      : undefined;
   // When the caller already picked a provider for us, start one step
   // in — provider catalog is step 0; configure is step 1.
-  const [currentStep, setCurrentStep] = useState<number>(providerHint ? 1 : 0);
+  const [currentStep, setCurrentStep] = useState<number>(
+    scopedProviderHint ? 1 : 0
+  );
   const [registrationInfo, setRegistrationInfo] = useState<{
     token: string;
     image: string;
@@ -91,8 +106,10 @@ const ClusterCreate: React.FC<{
     server_url: '',
     cluster_id: 0
   });
+  const defaultProvider =
+    (scopedProviderHint as ProviderType) ?? ProviderValueMap.Docker;
   const [extraData, setExtraData] = useState<ClusterFormData>({
-    provider: (providerHint as ProviderType) ?? ProviderValueMap.Docker
+    provider: defaultProvider
   } as ClusterFormData);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
   const [submitLoading, setSubmitLoading] = useState<boolean>(false);
@@ -109,6 +126,12 @@ const ClusterCreate: React.FC<{
   const availableCredentials = useMemo(
     () => credentialList.filter((item) => item.provider === extraData.provider),
     [credentialList, extraData.provider]
+  );
+
+  const scopedProviderList = useMemo(
+    () =>
+      providerList.filter((item) => isProviderInClusterScope(item.key, scope)),
+    [scope]
   );
 
   const steps = useMemo(() => {
@@ -314,7 +337,8 @@ const ClusterCreate: React.FC<{
   const submit = async (values: ClusterFormData) => {
     const data = {
       ...extraData,
-      ...(typeof values === 'object' ? values : {})
+      ...(typeof values === 'object' ? values : {}),
+      description: addClusterScopeMarker(values?.description, scope)
     };
     setSubmitLoading(true);
     let res;
@@ -395,7 +419,7 @@ const ClusterCreate: React.FC<{
             // Cluster".
             <ProviderCatalog
               cols={2}
-              dataList={providerList}
+              dataList={scopedProviderList}
               height={70}
               onSelect={handleSelectProvider}
               clickable={true}

@@ -66,14 +66,14 @@ export default {
       iconSize: 16,
       iconMarginInlineEnd: 12,
       itemBorderRadius: 4,
-      itemSelectedColor: COLOR_PRIMARY,
+      itemSelectedColor: '#16233B',
       itemHeight: 32,
-      groupTitleColor: 'rgba(0,0,0,1)',
-      itemHoverColor: 'rgba(0,0,0,1)',
-      itemColor: 'rgba(0,0,0,1)',
-      itemHoverBg: 'rgba(0,0,0,0.04)',
-      itemActiveBg: 'rgba(0,0,0,0.04)',
-      menuItemSelectedBg: '#e8eaed'
+      groupTitleColor: '#5D6D89',
+      itemHoverColor: '#16233B',
+      itemColor: '#5D6D89',
+      itemHoverBg: 'rgba(255,255,255,0.34)',
+      itemActiveBg: 'rgba(109,141,255,0.16)',
+      menuItemSelectedBg: 'rgba(109,141,255,0.18)'
     },
     Progress: {
       lineBorderRadius: 3
@@ -122,7 +122,7 @@ export default {
     // those locales fell to the browser default — often a serif on Windows,
     // rendering in a different family from the Latin text beside it.
     fontFamily: FONT_FAMILY,
-    colorText: '#1F1F1F',
+    colorText: '#16233B',
     // colorTextSecondary: '#484848',
     // colorTextTertiary: '#757576',
     // colorTextQuaternary: '#A6A6A7',
@@ -140,17 +140,17 @@ export default {
     // couple of levels of the literals they replace.
     colorPrimary: COLOR_PRIMARY,
     colorSuccess: '#54cc98',
-    colorBorder: '#d3d8de',
-    borderRadiusOuter: 6,
-    borderRadiusLG: 6,
-    borderRadius: 4,
-    borderRadiusSM: 3,
-    colorBgContainer: '#fdfdfd',
+    colorBorder: 'rgba(112, 137, 183, 0.24)',
+    borderRadiusOuter: 16,
+    borderRadiusLG: 16,
+    borderRadius: 12,
+    borderRadiusSM: 8,
+    colorBgContainer: 'rgba(255, 255, 255, 0.68)',
     // antd's B1 layer. It had no value at all before, so nothing in the product
     // used `colorBgLayout` — the page canvas was painted straight onto `<html>`
     // and duplicated by two further tokens that had no consumers. Kept in sync
     // with `--color-bg-page` in `global.less`, which paints that same backdrop.
-    colorBgLayout: '#f4f5f6',
+    colorBgLayout: '#eaf1ff',
     fontSize: 14,
     motion: true
   }

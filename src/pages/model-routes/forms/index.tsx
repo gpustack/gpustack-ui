@@ -23,26 +23,12 @@ import {
   RouteTargetFormItem
 } from '../config/types';
 import useEditTargets from '../hooks/use-edit-targets';
+import { contextLengthTargets, resolveFormMode } from '../utils/context-length';
 import { buildPluginsPayload, toFormPlugins } from '../utils/lb-plugins';
+import { isSameTarget, targetPath } from '../utils/target';
 import Basic from './basic';
 import LbPolicySection from './lb-policy';
 import Targets from './targets';
-
-const isSameTarget = (
-  left?: RouteTargetFormItem | null,
-  right?: RouteTargetFormItem | null
-) => {
-  if (!left || !right) {
-    return false;
-  }
-  if (left.model_id && left.model_id === right.model_id) {
-    return left.overridden_model_name === right.overridden_model_name;
-  }
-  if (left.provider_id && left.provider_id === right.provider_id) {
-    return left.overridden_model_name === right.overridden_model_name;
-  }
-  return false;
-};
 
 const normalizeTarget = (
   target: RouteTargetFormItem | null | undefined
@@ -90,7 +76,7 @@ const requiredFields = {
   },
   [TABKeysMap.TARGETS]: {
     sort: 3,
-    fields: ['targets']
+    fields: ['targets', 'context_length']
   }
 };
 
@@ -143,7 +129,14 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   ];
 
   const formatTargets = (values: FormData) => {
-    let targetList = [...(values.targets || [])];
+    let targetList =
+      values.lb_policy_mode === LB_FORM_MODE.contextLength &&
+      values.context_length
+        ? contextLengthTargets(
+            values.context_length,
+            form.getFieldValue('targets') || []
+          )
+        : [...(values.targets || [])];
     const fallbackTarget = values.fallback_target;
 
     if (fallbackTarget) {
@@ -175,14 +168,14 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
   };
 
   const handleOnFinish = (values: FormData) => {
-    // Round-robin and policy both hand every target to the gateway's
-    // picker: all weights 0.
-    const isSmartMode = values.lb_policy_mode !== LB_FORM_MODE.weighted;
-    let targets = formatTargets(values);
-    // Smart mode hands every target to scoring/round-robin: all weights 0.
-    if (isSmartMode) {
-      targets = targets.map((target) => ({ ...target, weight: 0 }));
-    }
+    const isPolicy = values.lb_policy_mode === LB_FORM_MODE.policy;
+    const contextLength =
+      values.lb_policy_mode === LB_FORM_MODE.contextLength
+        ? values.context_length
+        : undefined;
+    const targets = formatTargets(values).map((target) =>
+      isPolicy ? { ...target, weight: 0 } : target
+    );
     const plugins = buildPluginsPayload(
       // Read the store, not `values.plugins`: getFieldsValue() only clones
       // currently-registered field paths (rc-field-form's
@@ -190,10 +183,9 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       // a collapsed Advanced section, and enableOnPathSuffix (no Form.Item at
       // all), would silently drop out of `values` — PUT replaces the plugin
       // section wholesale, losing the stored keys. The store has them.
-      // In weighted mode this is undefined on purpose: no plugin config is
-      // expected, and buildPluginsPayload then nulls the stored one.
-      isSmartMode ? (form.getFieldValue('plugins') as any) : undefined,
-      originalPluginsRef.current
+      isPolicy ? form.getFieldValue('plugins') : undefined,
+      originalPluginsRef.current,
+      contextLength
     );
     // `meta` never enters the payload: this drawer mounts no meta Form.Item,
     // so `values.meta` is always undefined, and the backend's
@@ -204,7 +196,8 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
         'targets',
         'fallback_target',
         'plugins',
-        'lb_policy_mode'
+        'lb_policy_mode',
+        'context_length'
       ]),
       targets: targets,
       ...(plugins ? { plugins } : {})
@@ -230,14 +223,7 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       targetsRef.current?.initDataList(
         targets?.map((ep) => ({
           weight: ep.weight,
-          value: ep.model_id
-            ? [
-                'deployments',
-                ep.overridden_model_name
-                  ? `${ep.model_id}_lora_${ep.overridden_model_name}`
-                  : ep.model_id
-              ]
-            : [ep.provider_id, ep.overridden_model_name]
+          value: targetPath(ep)
         })) || []
       );
     };
@@ -257,28 +243,16 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       const plugins = detail?.plugins;
       originalPluginsRef.current = plugins;
 
-      // init form values
-      // Prefer the server-derived `lb_mode` (persisted to meta at reconcile
-      // time, never derived client-side per the API contract). Weight
-      // derivation is only the fallback for a failed detail fetch / null
-      // mode (no usable target). The detail response carries the key inside
-      // `meta`; the top-level field is kept as a defensive fallback.
-      const lbMode = (detail?.meta?.lb_mode ?? detail?.lb_mode) as
-        | LbMode
-        | null
-        | undefined;
+      const lbMode: LbMode | null | undefined = detail
+        ? (detail.meta?.lb_mode ?? detail.lb_mode)
+        : (currentData?.lb_mode ?? currentData?.meta?.lb_mode);
+      const contextLength = plugins?.['context-length'];
       form.setFieldsValue({
         ...currentData,
-        targets: targets,
+        targets,
         fallback_target: fallbackTarget,
-        lb_policy_mode:
-          lbMode != null
-            ? lbMode === 'weighted'
-              ? LB_FORM_MODE.weighted
-              : LB_FORM_MODE.policy
-            : targets.some((target) => (target.weight ?? 0) > 0)
-              ? LB_FORM_MODE.weighted
-              : LB_FORM_MODE.policy,
+        lb_policy_mode: resolveFormMode(lbMode, targets, contextLength),
+        context_length: contextLength ?? undefined,
         plugins: toFormPlugins(plugins) as any
       });
 
@@ -287,14 +261,7 @@ const AccessForm: React.FC<ProviderFormProps> = forwardRef((props, ref) => {
       // init fallback value
       if (fallbackTarget) {
         targetsRef.current?.initFallbackValues({
-          value: fallbackTarget.model_id
-            ? [
-                'deployments',
-                fallbackTarget.overridden_model_name
-                  ? `${fallbackTarget.model_id}_lora_${fallbackTarget.overridden_model_name}`
-                  : fallbackTarget.model_id
-              ]
-            : [fallbackTarget.provider_id, fallbackTarget.overridden_model_name]
+          value: targetPath(fallbackTarget)
         });
       }
     };

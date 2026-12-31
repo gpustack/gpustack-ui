@@ -1,11 +1,12 @@
 import { PageAction } from '@/config';
+import { modelCategoriesMap } from '@/pages/llmodels/config';
 import { MetadataList } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Form } from 'antd';
 import _ from 'lodash';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useFormContext } from '../config/form-context';
-import { isDecisionServiceType } from '../config/providers';
+import { isDecisionServiceType, ProviderEnum } from '../config/providers';
 import { FormData, ProviderModel } from '../config/types';
 import { useQueryProviderModels } from '../hooks/use-query-provider-models';
 import ModelItem from './model-item';
@@ -21,7 +22,10 @@ const SupportedModels = () => {
   const form = Form.useFormInstance<FormData>();
   const modelList = Form.useWatch('models', form) || [];
   const configType = Form.useWatch(['config', 'type'], form);
+  const openaiCustomUrl = Form.useWatch(['config', 'openaiCustomUrl'], form);
+  const apiKey = Form.useWatch('api_key', form);
   const isSystemone = isDecisionServiceType(configType);
+  const [addAllModelsChecked, setAddAllModelsChecked] = useState(false);
   const prevConfigRef = useRef<{
     type: string;
     api_key: string;
@@ -62,7 +66,11 @@ const SupportedModels = () => {
 
   const handleOpenChange = async (open: boolean) => {
     try {
-      await form.validateFields(['api_key', ['config', 'type']]);
+      await form.validateFields([
+        'api_key',
+        ['config', 'type'],
+        ['config', 'openaiCustomUrl']
+      ]);
 
       const proxyConfigEnabled = form.getFieldValue('proxy_enabled');
       const currentAPIKey = form.getFieldValue('api_key') || '';
@@ -82,6 +90,7 @@ const SupportedModels = () => {
         };
 
         // the options on screen still belong to the previous config
+        setAddAllModelsChecked(false);
         resetProviderModels();
         fetchProviderModels({
           id: generateID(),
@@ -138,6 +147,30 @@ const SupportedModels = () => {
     updateModelList(newList);
   };
 
+  const handleAddAllModels = (checked: boolean) => {
+    setAddAllModelsChecked(checked);
+    if (!checked) {
+      return;
+    }
+
+    const allModels = _.uniqBy(
+      providerModelList
+        .filter((model) => model.value)
+        .map((model) => ({
+          name: model.value,
+          category: modelCategoriesMap.llm,
+          accessible: model.accessible ?? null
+        })),
+      'name'
+    );
+    updateModelList(allModels);
+  };
+
+  const canAddAllModels =
+    configType === ProviderEnum.OPENAI && Boolean(openaiCustomUrl?.trim());
+  const addAllModelsDisabled =
+    loading || !apiKey?.trim() || providerModelList.length === 0;
+
   return (
     <>
       <Form.Item
@@ -193,6 +226,10 @@ const SupportedModels = () => {
               loading={loading}
               providerModelList={providerModelList}
               item={item}
+              showAddAllModels={canAddAllModels}
+              addAllModelsChecked={addAllModelsChecked}
+              addAllModelsDisabled={addAllModelsDisabled}
+              onAddAllModels={handleAddAllModels}
             ></ModelItem>
           )}
         </MetadataList>

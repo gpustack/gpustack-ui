@@ -68,38 +68,20 @@ const LbPolicySection = ({
           aria-label={intl.formatMessage({ id: 'routes.lb.routeBy' })}
           value={mode}
           onChange={onModeChange}
-          options={[
-            {
-              value: LB_FORM_MODE.weighted,
-              label: (
-                <Tooltip
-                  title={intl.formatMessage({
-                    id: 'routes.lb.form.mode.weighted.tips'
-                  })}
-                >
-                  <span>
-                    {intl.formatMessage({
-                      id: 'routes.lb.form.mode.weighted'
-                    })}
-                  </span>
-                </Tooltip>
-              )
-            },
-            {
-              value: LB_FORM_MODE.policy,
-              label: (
-                <Tooltip
-                  title={intl.formatMessage({
-                    id: 'routes.lb.form.mode.policy.tips'
-                  })}
-                >
-                  <span>
-                    {intl.formatMessage({ id: 'routes.lb.form.mode.policy' })}
-                  </span>
-                </Tooltip>
-              )
-            }
-          ]}
+          options={Object.entries(LB_FORM_MODE).map(([key, value]) => ({
+            value,
+            label: (
+              <Tooltip
+                title={intl.formatMessage({
+                  id: `routes.lb.form.mode.${key}.tips`
+                })}
+              >
+                <span>
+                  {intl.formatMessage({ id: `routes.lb.form.mode.${key}` })}
+                </span>
+              </Tooltip>
+            )
+          }))}
         />
         {mode === LB_FORM_MODE.policy && (
           <div className={styles.sectionBody}>

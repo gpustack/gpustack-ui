@@ -55,7 +55,7 @@ export const useInitLLmMeta = (
 
     return {
       max_tokens: max_tokens || 16 * 1024,
-      defaultFormValue: max_tokens ? _.floor(_.divide(max_tokens, 2)) : 1024
+      defaultFormValue: max_tokens ? _.floor(_.divide(max_tokens, 2)) : 16 * 1024
     };
   };
 

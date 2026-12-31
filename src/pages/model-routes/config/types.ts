@@ -9,9 +9,24 @@ export interface RouteTargetFormItem {
   max_running_requests?: number | null;
 }
 
-// Server-derived lb_mode has three named states. Null means pure round-robin
+// Null lb_mode means pure round-robin
 // (shown as Policy) or no candidate targets (no routing mode to show).
-export type LbMode = 'weighted' | 'scoring' | 'invalid';
+export type LbMode = 'weighted' | 'scoring' | 'context_length' | 'invalid';
+
+export interface ProviderTarget {
+  provider_id: number;
+  model_name: string;
+}
+
+export type ContextLengthTarget =
+  | ProviderTarget
+  | { model_id: number; overridden_model_name?: string };
+
+export interface ContextLengthConfig {
+  prompt_tokens_threshold: number;
+  short_target: ContextLengthTarget;
+  long_target: ContextLengthTarget;
+}
 
 export interface LbHealthConfig {
   fail_open?: boolean;
@@ -88,6 +103,7 @@ export interface DecisionServicePluginConfig {
 // plugin's config" on PUT; absent means "leave untouched".
 export interface RoutePlugins {
   lb?: LbPluginConfig | null;
+  'context-length'?: ContextLengthConfig | null;
   'session-affinity'?: SessionAffinityPluginConfig | null;
   'least-load'?: LeastLoadPluginConfig | null;
   'decision-service'?: DecisionServicePluginConfig | null;
@@ -102,7 +118,8 @@ export interface FormData {
   fallback_target: RouteTargetFormItem | null;
   targets: RouteTargetFormItem[];
   plugins?: RoutePlugins;
-  // Form-only field, stripped before submit.
+  // Form-only fields, stripped before submit.
+  context_length?: ContextLengthConfig;
   lb_policy_mode?: string;
 }
 
@@ -122,7 +139,7 @@ export interface RouteItem {
   // Org principal that owns this route. Drives the ``{org}/{name}`` model-id
   // prefix when opening the route in the Playground.
   owner_principal_id?: number;
-  // Derived by the server from the targets' weights and enabled plugins.
+  // Derived by the server from targets and routing configuration.
   lb_mode?: LbMode | null;
   // Only present on the detail endpoint (GET /model-routes/{id}).
   plugins?: RoutePlugins;

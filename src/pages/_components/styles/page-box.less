@@ -42,12 +42,14 @@
       height: auto;
       display: flex;
       flex-direction: column;
-      border: 1px solid var(--color-border-container);
+      border: 1px solid var(--glass-border);
       // Was a bare `8px`: the app's outermost content container carried the one
       // radius value that had no token at all.
-      border-radius: var(--border-radius-container);
+      border-radius: 22px;
       overflow: hidden;
-      background-color: var(--ant-color-bg-container);
+      background: var(--glass-surface);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(20px) saturate(135%);
       padding: 0;
     }
   }
@@ -66,13 +68,15 @@
     width: 100%;
     padding-inline: var(--layout-content-inlinepadding);
     font-size: var(--font-size-large);
-    color: var(--ant-color-text);
+    color: var(--glass-ink);
     // 600 was heavier than this aesthetic wants for a page title; the size and
     // the primary ink already separate it from everything around it.
     font-weight: var(--font-weight-medium);
     padding-block: 9px 8px;
-    height: 56px;
-    border-bottom: 1px solid var(--ant-color-split);
+    height: 64px;
+    border-bottom: 1px solid var(--glass-border);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent);
+    backdrop-filter: blur(12px);
 
     // `.left` claims all the space between the title's left edge and `.right`.
     // Because the container width is fixed regardless of inner content, the

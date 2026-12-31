@@ -59,3 +59,122 @@
 .umi-plugin-layout-name.umi-plugin-layout-hide-avatar-img {
   margin-left: 0;
 }
+
+/* Liquid Glass application frame */
+.ant-pro-layout {
+  min-height: 100vh !important;
+  background: transparent !important;
+}
+
+.ant-pro-layout .ant-layout {
+  background: transparent !important;
+}
+
+.ant-pro-layout .ant-pro-sider {
+  z-index: 10;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 24px;
+  background: var(--glass-surface) !important;
+  box-shadow: var(--glass-shadow) !important;
+  backdrop-filter: blur(24px) saturate(145%);
+  overflow: hidden;
+}
+
+.ant-pro-layout .ant-pro-sider .ant-layout-sider-children {
+  background: transparent !important;
+}
+
+.ant-pro-layout .ant-pro-sider-logo {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 72px;
+  margin: 0;
+  border-bottom: 1px solid var(--glass-border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent);
+}
+
+.ant-pro-layout .ant-pro-sider-logo img {
+  max-width: 148px;
+  max-height: 38px;
+  object-fit: contain;
+}
+
+.ant-pro-layout .ant-pro-sider-logo img.sider-brand-logo-padded {
+  padding: 4px 8px;
+  transform: scale(1.5);
+  transform-origin: left center;
+}
+
+.ant-pro-layout .ant-pro-sider .ant-pro-sider-footer {
+  border-top: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ant-pro-layout .ant-pro-layout-content {
+  min-width: 0;
+  background: transparent !important;
+}
+
+.ant-pro-layout .ant-pro-page-container {
+  background: transparent;
+}
+
+.ant-pro-layout .ant-pro-layout-bg-list {
+  display: none;
+}
+
+.ant-pro-layout .sider-menu {
+  padding: 4px 8px 8px;
+}
+
+.ant-pro-layout .sider-menu .menu-item-content {
+  margin: 2px 0;
+}
+
+.ant-pro-layout .sider-menu .menu-item {
+  min-height: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--glass-ink-muted);
+  font-size: 12px;
+  line-height: 32px;
+}
+
+.ant-pro-layout .sider-menu .menu-item:hover {
+  border-color: var(--glass-border);
+  background: var(--glass-surface-soft);
+  color: var(--glass-ink);
+  box-shadow: inset 0 1px 0 var(--glass-border-bright);
+}
+
+.ant-pro-layout .sider-menu .menu-item.menu-item-selected {
+  border-color: rgba(109, 141, 255, 0.3);
+  background: linear-gradient(
+    135deg,
+    rgba(109, 141, 255, 0.22),
+    rgba(141, 121, 246, 0.14)
+  );
+  color: var(--glass-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 22px rgba(109, 141, 255, 0.1);
+}
+
+.ant-pro-layout .sider-menu .group-title-text {
+  color: var(--glass-ink-muted) !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ant-pro-layout .sider-menu .anticon {
+  color: currentColor;
+}
+
+@media (max-width: 760px) {
+  .ant-pro-layout .ant-pro-sider {
+    border-radius: 0 20px 20px 0;
+  }
+}

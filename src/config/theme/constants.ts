@@ -1,4 +1,7 @@
-export const COLOR_PRIMARY = '#007BFF';
+// Liquid Glass uses a cool indigo as its interaction color. It stays bright
+// enough on translucent surfaces while leaving the green status palette free
+// to communicate health and capacity.
+export const COLOR_PRIMARY = '#6D8DFF';
 
 /**
  * One font stack, shared by both themes.

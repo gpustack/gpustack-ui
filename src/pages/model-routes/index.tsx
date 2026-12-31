@@ -38,6 +38,7 @@ import {
 } from './apis';
 import AddRouteModal from './components/add-route-modal';
 import RouteTargets from './components/route-targets';
+import { LB_FORM_MODE } from './config';
 import { FormData, RouteItem as ListItem } from './config/types';
 import useAccessControl from './hooks/use-access-control';
 import useCreateRoute from './hooks/use-create-route';
@@ -287,6 +288,10 @@ const ModelRoutes: React.FC = () => {
   ) => {
     return (
       <RouteTargets
+        fixedTargets={
+          (options.parent?.lb_mode ?? options.parent?.meta?.lb_mode) ===
+          LB_FORM_MODE.contextLength
+        }
         modelList={modelList}
         dataList={list}
         onSelect={onChildSelect}

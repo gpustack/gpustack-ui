@@ -2,6 +2,7 @@ import { PageAction } from '@/config';
 import { GSDrawer } from '@gpustack/core-ui';
 import React from 'react';
 import ClusterCreate from './cluster-create';
+import { ClusterScope } from './config';
 
 interface ClusterModalProps {
   open: boolean;
@@ -11,13 +12,15 @@ interface ClusterModalProps {
     presetClusterType?: 'model' | 'gpu';
   };
   onClose: () => void;
+  scope?: ClusterScope;
 }
 
 const ClusterModal: React.FC<ClusterModalProps> = ({
   open,
   onClose,
   title,
-  pendingProviderHint
+  pendingProviderHint,
+  scope = 'local'
 }) => {
   const [currentTitle, setCurrentTitle] = React.useState<string>(title);
   const handleCancel = () => {
@@ -48,6 +51,7 @@ const ClusterModal: React.FC<ClusterModalProps> = ({
         action={PageAction.CREATE}
         providerHint={pendingProviderHint?.providerHint}
         presetClusterType={pendingProviderHint?.presetClusterType}
+        scope={scope}
         setCurrentTitle={setCurrentTitle}
       ></ClusterCreate>
     </GSDrawer>

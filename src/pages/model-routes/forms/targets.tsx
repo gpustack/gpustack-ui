@@ -25,6 +25,9 @@ import { LB_FORM_MODE } from '../config';
 import { useFormContext } from '../config/form-context';
 import { FormData } from '../config/types';
 import useTargetSourceModels from '../hooks/use-target-source-models';
+import { targetPath } from '../utils/target';
+import ContextLengthTargets from './context-length-targets';
+
 const OptionWrapper = styled.span`
   display: flex;
   align-items: center;
@@ -92,6 +95,8 @@ const TargetsForm = forwardRef((props, ref) => {
   const form = Form.useFormInstance<FormData>();
   const targets = Form.useWatch('targets', form) || [];
   const lbPolicyMode = Form.useWatch('lb_policy_mode', form);
+  const contextLength = Form.useWatch('context_length', form);
+  const isContextLength = lbPolicyMode === LB_FORM_MODE.contextLength;
   // `=== policy`, not `!== weighted`: Form.useWatch returns undefined on the
   // first frame (it initializes in an effect), and undefined should fall to
   // weighted — the create-flow default — instead of flashing the weight
@@ -129,6 +134,12 @@ const TargetsForm = forwardRef((props, ref) => {
   };
 
   const handleLbModeChange = (mode: string) => {
+    if (mode === LB_FORM_MODE.contextLength) {
+      // Keep the weight/policy draft in the form store while the two fixed
+      // branches are edited. Only the mounted fields participate in validation.
+      form.setFieldValue('lb_policy_mode', mode);
+      return;
+    }
     const shouldValidate =
       validTriggered || form.getFieldError('targets').length > 0;
     const targetList: FormData['targets'] = form.getFieldValue('targets') || [];
@@ -294,17 +305,14 @@ const TargetsForm = forwardRef((props, ref) => {
   const handleFallbackChange = (value: any[], options?: any[]) => {
     if (!value || value.length === 0) {
       form.setFieldValue('fallback_target', null);
-      setFallbackValues({
-        value: []
-      });
+      setFallbackValues({ value: [] });
+      if (action === PageAction.EDIT) {
+        onFallbackChange?.(fallbackCacheRef.current.value.length > 0);
+      }
       return;
     }
-    const selectedOption =
-      options?.find?.((opt) => opt.value === value[1]) || {};
-
-    form.setFieldValue('fallback_target', {
-      ...selectedOption?.data
-    });
+    const selectedOption = options?.[1];
+    form.setFieldValue('fallback_target', selectedOption?.data ?? null);
     setFallbackValues({
       value: value
     });
@@ -351,7 +359,14 @@ const TargetsForm = forwardRef((props, ref) => {
   const filterOptions = (currentValue: any[]) => {
     const currKey = buildKey(currentValue);
 
-    const selectedDataList = [...dataList, { value: fallbackValues.value }];
+    const primaryTargets = isContextLength
+      ? [contextLength?.short_target, contextLength?.long_target].map(
+          (target) => ({
+            value: targetPath(target)
+          })
+        )
+      : dataList;
+    const selectedDataList = [...primaryTargets, fallbackValues];
 
     const selectedKeys = new Set(
       selectedDataList
@@ -441,6 +456,62 @@ const TargetsForm = forwardRef((props, ref) => {
       handleOnAdd();
     }
   }, [action]);
+
+  const fallbackField = (
+    <Form.Item name="fallback_target">
+      <div>
+        <SealCascader
+          showSearch
+          expandTrigger="hover"
+          multiple={false}
+          alwaysFocus={true}
+          classNames={{
+            popup: {
+              root: 'cascader-popup-wrapper gpu-selector'
+            }
+          }}
+          styles={{
+            popup: {
+              listItem: {
+                padding: '5px 10px',
+                width: '100%',
+                maxWidth: 'none',
+                boxSizing: 'border-box'
+              }
+            }
+          }}
+          label={intl.formatMessage({
+            id: 'routes.form.target.fallback'
+          })}
+          placeholder={intl.formatMessage({
+            id: 'providers.form.target.placeholder'
+          })}
+          maxTagCount={1}
+          value={fallbackValues.value}
+          options={filterOptions(fallbackValues.value)}
+          onChange={(value, options) => handleFallbackChange(value, options)}
+          showCheckedStrategy="SHOW_CHILD"
+          displayRender={displayRender}
+          optionNode={optionRender}
+          getPopupContainer={(triggerNode) => triggerNode.parentElement!}
+        ></SealCascader>
+      </div>
+    </Form.Item>
+  );
+
+  if (isContextLength) {
+    return (
+      <>
+        <ContextLengthTargets
+          fallbackValue={fallbackValues.value}
+          options={sourceModels}
+          displayRender={displayRender}
+          optionNode={optionRender}
+        />
+        {fallbackField}
+      </>
+    );
+  }
 
   return (
     <>
@@ -709,45 +780,7 @@ const TargetsForm = forwardRef((props, ref) => {
           </div>
         </ListContainer>
       </Form.Item>
-      <Form.Item name="fallback_target">
-        <div>
-          <SealCascader
-            showSearch
-            expandTrigger="hover"
-            multiple={false}
-            alwaysFocus={true}
-            classNames={{
-              popup: {
-                root: 'cascader-popup-wrapper gpu-selector'
-              }
-            }}
-            styles={{
-              popup: {
-                listItem: {
-                  padding: '5px 10px',
-                  width: '100%',
-                  maxWidth: 'none',
-                  boxSizing: 'border-box'
-                }
-              }
-            }}
-            label={intl.formatMessage({
-              id: 'routes.form.target.fallback'
-            })}
-            placeholder={intl.formatMessage({
-              id: 'providers.form.target.placeholder'
-            })}
-            maxTagCount={1}
-            value={fallbackValues.value}
-            options={filterOptions(fallbackValues.value)}
-            onChange={(value, options) => handleFallbackChange(value, options)}
-            showCheckedStrategy="SHOW_CHILD"
-            displayRender={displayRender}
-            optionNode={optionRender}
-            getPopupContainer={(triggerNode) => triggerNode.parentElement!}
-          ></SealCascader>
-        </div>
-      </Form.Item>
+      {fallbackField}
     </>
   );
 });

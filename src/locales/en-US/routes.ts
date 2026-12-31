@@ -30,6 +30,15 @@ export default {
   'routes.lb.routeBy': 'Route By',
   'routes.table.lbMode': 'Route By',
   'routes.lb.mode.weighted': 'Target Weight',
+  'routes.lb.mode.contextLength': 'Context Length',
+  'routes.lb.form.mode.contextLength': 'Context Length',
+  'routes.lb.form.mode.contextLength.tips':
+    'The gateway estimates prompt tokens to choose the short or long context model. Both models share one optional fallback target.',
+  'routes.lb.contextLength.threshold': 'Prompt token threshold',
+  'routes.lb.contextLength.invalidThreshold': 'Enter a positive integer',
+  'routes.lb.contextLength.short': 'Short context (prompt tokens < threshold)',
+  'routes.lb.contextLength.long': 'Long context (prompt tokens ≥ threshold)',
+  'routes.lb.contextLength.duplicate': 'Select a different provider or model',
   'routes.lb.mode.policy': 'Policy',
   // Form-mode labels live apart from the list badges: the form asks for the
   // user's intent (routing method), the list shows the server-derived result

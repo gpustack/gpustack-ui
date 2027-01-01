@@ -75,6 +75,35 @@ const requestProviderProxy = async (
   const arrayKey = Object.keys(res || {}).find((key) =>
     Array.isArray(res[key])
   );
+  // Fluence pages its offers as `{ items, pagination }`, with no next link:
+  // more pages remain while `currentPage < totalPages`.
+  const totalPages = Number(res?.pagination?.totalPages) || 0;
+  const currentPage = Number(res?.pagination?.currentPage) || 1;
+  if (arrayKey && totalPages > currentPage) {
+    const merged = [...res[arrayKey]];
+    let last = res;
+    let page = currentPage + 1;
+    while (totalPages >= page) {
+      if (page > PROVIDER_PROXY_MAX_PAGES) {
+        throw new Error(
+          `Provider proxy list ${endpoint.path} exceeded ${PROVIDER_PROXY_MAX_PAGES} pages`
+        );
+      }
+      const next = await requestPage({ ...endpoint.params, page });
+      if (!next || !Array.isArray(next[arrayKey]) || !next.pagination) {
+        // As in the next-link walk below, keep what has loaded rather than
+        // fail the whole form, and say that the list is incomplete.
+        console.warn(
+          `Provider proxy list ${endpoint.path} returned an invalid page ${page}; the list is incomplete`
+        );
+        break;
+      }
+      merged.push(...next[arrayKey]);
+      last = next;
+      page++;
+    }
+    return { ...last, [arrayKey]: merged };
+  }
   if (!arrayKey || !res?.links?.pages?.next) {
     return res;
   }

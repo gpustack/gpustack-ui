@@ -220,13 +220,16 @@ const PoolForm: React.FC<AddModalProps> = forwardRef((props, ref) => {
 
   // Which images the picked instance type can boot is the cloud provider's
   // rule, so it lives in its adapter (`config/cloud-providers.ts`).
-  const updateImageList = useMemoizedFn((instanceSpec: Record<string, any>) =>
-    adapter.matchOSImages(osImageList, instanceSpec)
+  const updateImageList = useMemoizedFn(
+    (instanceSpec: Record<string, any>, instanceType?: string) =>
+      adapter.matchOSImages(osImageList, instanceSpec, instanceType)
   );
 
+  const instanceType = Form.useWatch('instance_type', form);
+
   const imageList = useMemo(() => {
-    return updateImageList(instanceSpec);
-  }, [osImageList, instanceSpec, updateImageList]);
+    return updateImageList(instanceSpec, instanceType);
+  }, [osImageList, instanceSpec, instanceType, updateImageList]);
 
   const instanceLabelRender = (data: {
     label: React.ReactNode;
@@ -266,7 +269,7 @@ const PoolForm: React.FC<AddModalProps> = forwardRef((props, ref) => {
     };
     setInstanceSpec({ ...newInstanceSpec });
 
-    const newImageList = updateImageList({ ...newInstanceSpec });
+    const newImageList = updateImageList({ ...newInstanceSpec }, value);
 
     form.setFieldsValue({
       os_image: newImageList[0]?.os_image,

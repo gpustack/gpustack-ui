@@ -61,7 +61,8 @@ export async function queryProviderModels(
     {
       method: 'post',
       data: params.data,
-      cancelToken: options?.token
+      cancelToken: options?.token,
+      skipErrorHandler: true
     }
   );
 }
@@ -84,7 +85,8 @@ export async function queryProviderModelsInEditing(
     {
       method: 'POST',
       data: params.data,
-      cancelToken: options?.token
+      cancelToken: options?.token,
+      skipErrorHandler: true
     }
   );
 }
@@ -105,7 +107,8 @@ export async function testProviderModel(
   return request<any>(`${MAAS_PROVIDERS_API}${TEST_PROVIDER_MODEL_API}`, {
     method: 'post',
     data: params.data,
-    cancelToken: options?.token
+    cancelToken: options?.token,
+    skipErrorHandler: true
   });
 }
 
@@ -128,7 +131,8 @@ export async function testProviderModelInEditing(
     {
       method: 'post',
       data: params.data,
-      cancelToken: options?.token
+      cancelToken: options?.token,
+      skipErrorHandler: true
     }
   );
 }
@@ -152,7 +156,8 @@ export async function testDecisionModel(
   return request<any>(`${MAAS_PROVIDERS_API}${TEST_DECISION_MODEL_API}`, {
     method: 'post',
     data: params.data,
-    cancelToken: options?.token
+    cancelToken: options?.token,
+    skipErrorHandler: true
   });
 }
 
@@ -175,7 +180,8 @@ export async function testDecisionModelInEditing(
     {
       method: 'post',
       data: params.data,
-      cancelToken: options?.token
+      cancelToken: options?.token,
+      skipErrorHandler: true
     }
   );
 }

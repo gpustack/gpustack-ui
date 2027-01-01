@@ -25,6 +25,19 @@ export default {
     'Enter an HTTPS base URL without credentials, a query string or a fragment.',
   'settings.invalidRegistry':
     'Enter a domain, IP, localhost or host with a port. An optional project path is allowed. Omit the scheme and credentials.',
+  'settings.provider_test_egress_allowlist.section':
+    'Provider egress allowlist',
+  'settings.provider_test_egress_allowlist': 'Allowed CIDRs, IPs, or hostnames',
+  'settings.provider_test_egress_allowlist.description':
+    'Private, loopback, and internal network addresses are blocked by default for server-side model provider tests and Assistant connections. Add internal CIDRs, IPs, or hostnames here to allow them (press Enter or separate with commas). Cloud metadata addresses are always blocked.',
+  'settings.provider_test_egress_allowlist.strict': 'Strict allowlist mode',
+  'settings.provider_test_egress_allowlist.strict.description':
+    'When enabled, only listed targets and built-in hosted provider defaults are allowed; unlisted custom public endpoints are also blocked.',
+  'settings.provider_test_egress_allowlist.strictSummary': 'Strict',
+  'settings.provider_test_egress_allowlist.strictWarning':
+    'Strict mode blocks custom public endpoints that are not listed above, such as Azure OpenAI or AWS Bedrock endpoints. Add their domains if you use them.',
+  'settings.invalidEgressAllowlist':
+    'Enter valid IPs, CIDRs, or bare hostnames (max 256). Omit schemes, ports, paths, wildcards, and cloud metadata or 0.0.0.0/0 ranges.',
   'settings.partialSave':
     'Some settings were saved. Review the remaining changes and try again.',
   'settings.generalReview':

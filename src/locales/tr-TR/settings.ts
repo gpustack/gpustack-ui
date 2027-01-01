@@ -25,6 +25,20 @@ export default {
     'Kimlik bilgileri, sorgu veya parça içermeyen bir HTTPS temel URL’si girin.',
   'settings.invalidRegistry':
     'Bir alan adı, IP, localhost veya bağlantı noktalı ana makine adı girin. Proje yolu ekleyebilirsiniz. Protokol ve kimlik bilgisi eklemeyin.',
+  'settings.provider_test_egress_allowlist.section':
+    'Sağlayıcı çıkış izin listesi',
+  'settings.provider_test_egress_allowlist':
+    'İzin verilen CIDR, IP veya ana makine adları',
+  'settings.provider_test_egress_allowlist.description':
+    'Sunucu tarafı model sağlayıcı testleri ve Assistant bağlantıları için özel, loopback ve iç ağ adresleri varsayılan olarak engellenir. İzin vermek istediğiniz iç CIDR, IP veya alan adlarını ekleyin (Enter veya virgül ile ayırın). Bulut meta veri adresleri her zaman engellenir.',
+  'settings.provider_test_egress_allowlist.strict': 'Katı izin listesi modu',
+  'settings.provider_test_egress_allowlist.strict.description':
+    'Etkinleştirildiğinde yalnızca listelenen hedeflere ve yerleşik varsayılanlara izin verilir; listede olmayan özel genel uç noktalar da engellenir.',
+  'settings.provider_test_egress_allowlist.strictSummary': 'Katı',
+  'settings.provider_test_egress_allowlist.strictWarning':
+    'Katı mod, yukarıda listelenmeyen Azure OpenAI veya AWS Bedrock gibi özel genel uç noktaları da engeller. Kullanıyorsanız alan adlarını ekleyin.',
+  'settings.invalidEgressAllowlist':
+    'Geçerli IP, CIDR veya yalın ana makine adları girin (en fazla 256). Protokol, bağlantı noktası, yol, joker karakter, bulut meta veri aralığı ve 0.0.0.0/0 kullanılamaz.',
   'settings.partialSave':
     'Bazı ayarlar kaydedildi. Kalan değişiklikleri kontrol edip yeniden deneyin.',
   'settings.generalReview':

@@ -1,7 +1,8 @@
 export type GeneralKey =
   | 'server_external_url'
   | 'system_default_container_registry'
-  | 'server_logging';
+  | 'server_logging'
+  | 'provider_test_egress_allowlist';
 export type GroupKey =
   | GeneralKey
   | 'authentication'
@@ -14,7 +15,10 @@ export type Capability = {
   fields: string[];
   supports_test: boolean;
 };
-export type Values = Record<string, string | boolean | null | undefined> & {
+export type Values = Record<
+  string,
+  string | string[] | boolean | null | undefined
+> & {
   enabled?: boolean;
   provider?: Provider | null;
 };

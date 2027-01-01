@@ -243,6 +243,16 @@ export function hasProviderEdits(
   );
 }
 
+function valuesEqual(previous: Values[string], next: Values[string]) {
+  if (Array.isArray(previous) && Array.isArray(next)) {
+    return (
+      previous.length === next.length &&
+      previous.every((item, index) => item === next[index])
+    );
+  }
+  return (previous ?? null) === (next ?? null);
+}
+
 export function buildUpdate(
   base: Setting,
   fields: string[],
@@ -259,16 +269,19 @@ export function buildUpdate(
       if (typeof value === 'string' && value.trim()) changes[name] = value;
       else if (value === null && secretSet(base, draft, name))
         changes[name] = null;
-    } else if (switching || (value ?? null) !== (base.value[name] ?? null)) {
+    } else if (switching || !valuesEqual(base.value[name], value)) {
       changes[name] =
         value ??
-        ([
-          'external_auth_default_inactive',
-          'oidc_pkce',
-          'oidc_skip_userinfo'
-        ].includes(name)
-          ? false
-          : null);
+        (name === 'provider_test_egress_allowlist'
+          ? []
+          : [
+                'external_auth_default_inactive',
+                'oidc_pkce',
+                'oidc_skip_userinfo',
+                'strict'
+              ].includes(name)
+            ? false
+            : null);
     }
   }
   return { expected_revision: base.revision, changes };
@@ -301,6 +314,81 @@ function validExternalUrl(value: string) {
   );
 }
 
+function validEgressAllowlistEntry(raw: string) {
+  const entry = raw.trim();
+  if (!entry || entry.length > 253) return false;
+  if (
+    /[\s%*]/.test(entry) ||
+    [...entry].some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)
+  )
+    return false;
+  if (/:\/\/|[?#@\\;]/.test(entry)) return false;
+
+  // IPv4 literal or CIDR
+  const ipv4Match =
+    /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/.exec(entry);
+  if (ipv4Match) {
+    const octets = ipv4Match.slice(1, 5).map(Number);
+    if (octets.some((n) => n > 255)) return false;
+    const prefix = ipv4Match[5] !== undefined ? Number(ipv4Match[5]) : 32;
+    if (prefix <= 0 || prefix > 32) return false;
+    const [a, b, c, d] = octets;
+    // Block unspecified 0.0.0.0/8, link-local 169.254.0.0/16, multicast 224.0.0.0/4,
+    // and single-host cloud metadata endpoints.
+    if (a === 0 || (a === 169 && b === 254) || a >= 224) return false;
+    if (a === 169 && prefix <= 8) return false;
+    if (
+      prefix === 32 &&
+      ((a === 100 && b === 100 && c === 100 && d === 200) ||
+        (a === 192 && b === 0 && c === 0 && d === 192))
+    )
+      return false;
+    return true;
+  }
+
+  // IPv6 literal or CIDR (must contain colon and valid hex/dot/slash chars)
+  if (entry.includes(':')) {
+    const parts = entry.split('/');
+    if (parts.length > 2) return false;
+    const [addr, prefixRaw] = parts;
+    if (!/^[0-9a-fA-F:.]+$/.test(addr) || !addr.includes(':')) return false;
+    const prefix = prefixRaw !== undefined ? Number(prefixRaw) : 128;
+    if (
+      prefixRaw !== undefined &&
+      (!/^\d{1,3}$/.test(prefixRaw) || prefix <= 0 || prefix > 128)
+    )
+      return false;
+    const lower = addr.toLowerCase();
+    if (
+      lower === '::' ||
+      lower.startsWith('fe80:') ||
+      lower.startsWith('fe9') ||
+      lower.startsWith('fea') ||
+      lower.startsWith('feb') ||
+      lower.startsWith('ff') ||
+      lower === 'fd00:ec2::254' ||
+      lower.startsWith('::ffff:169.254.') ||
+      lower.startsWith('64:ff9b::169.254.') ||
+      lower.startsWith('2002:a9fe:')
+    )
+      return false;
+    return true;
+  }
+
+  // Bare DNS hostname (no port, no path)
+  if (entry.includes('/')) return false;
+  const host = entry.replace(/\.$/, '').toLowerCase();
+  if (!host || host.length > 253) return false;
+  const labels = host.split('.');
+  if (labels.some((label) => !label || label.length > 63)) return false;
+  if (/^\d+$/.test(labels[labels.length - 1])) return false;
+  if (
+    labels.every((label) => /^0x[0-9a-f]+$/i.test(label) || /^\d+$/.test(label))
+  )
+    return false;
+  return true;
+}
+
 export function validateDraft(
   base: Setting,
   fields: string[],
@@ -326,6 +414,16 @@ export function validateDraft(
       !isHttpUrl('https://' + registry)
     )
       errors.system_default_container_registry = 'invalidRegistry';
+  }
+  if (base.key === 'provider_test_egress_allowlist') {
+    const entries = Array.isArray(draft.provider_test_egress_allowlist)
+      ? draft.provider_test_egress_allowlist
+      : [];
+    if (
+      entries.length > 256 ||
+      entries.some((entry) => !validEgressAllowlistEntry(String(entry)))
+    )
+      errors.provider_test_egress_allowlist = 'invalidEgressAllowlist';
   }
   if (!draft.enabled) return errors;
   function required(name: string) {

@@ -5,6 +5,7 @@ export default {
   'providers.row.renderError': '该条目无法渲染。',
   'providers.form.tokens.savedTokenlessWarning':
     '该提供商尚未保存 API Key。拉取与测试模型目前需要 Key，你可以手动添加模型。',
+  'providers.form.egress.configureInSettings': '前往系统设置配置',
   'providers.table.providerName': '提供商',
   'providers.table.models': '模型',
   'providers.table.proxy': '代理',

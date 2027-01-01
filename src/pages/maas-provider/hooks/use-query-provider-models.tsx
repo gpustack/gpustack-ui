@@ -1,8 +1,9 @@
 import { createAxiosToken, ErrorMessage } from '@gpustack/core-ui';
+import { history, useIntl, useModel } from '@umijs/max';
 import { useRequest } from 'ahooks';
-import { message } from 'antd';
-import { CancelTokenSource } from 'axios';
-import { useEffect, useRef, useState } from 'react';
+import { Button, Flex, message } from 'antd';
+import axios, { CancelTokenSource } from 'axios';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   queryProviderModels,
   queryProviderModelsInEditing,
@@ -12,6 +13,60 @@ import {
   testProviderModelInEditing
 } from '../apis';
 
+function useProviderProbeError() {
+  const intl = useIntl();
+  const { initialState } = useModel('@@initialState');
+  const isAdmin = !!initialState?.currentUser?.is_admin;
+
+  return useCallback(
+    (error: any, fallback: string) => {
+      if (axios.isCancel(error)) {
+        return;
+      }
+      const responseData = error?.response?.data;
+      const errMsg =
+        responseData?.message ||
+        responseData?.error?.message ||
+        error?.message ||
+        fallback;
+      const isEgressBlocked =
+        responseData?.details?.code === 'provider_egress_blocked';
+
+      if (isEgressBlocked && isAdmin) {
+        const key = 'provider-egress-blocked';
+        message.error({
+          key,
+          duration: 8,
+          content: (
+            <Flex align="center" gap="small" wrap>
+              <ErrorMessage errMsg={errMsg} />
+              <Button
+                type="link"
+                size="small"
+                style={{ paddingInline: 0 }}
+                onClick={() => {
+                  message.destroy(key);
+                  history.push('/settings?active_tab=general#egress');
+                }}
+              >
+                {intl.formatMessage({
+                  id: 'providers.form.egress.configureInSettings'
+                })}
+              </Button>
+            </Flex>
+          )
+        });
+        return;
+      }
+
+      message.error({
+        content: <ErrorMessage errMsg={errMsg} />
+      });
+    },
+    [intl, isAdmin]
+  );
+}
+
 /**
  *
  * @returns loading, fetch, dataList
@@ -19,6 +74,7 @@ import {
 export const useQueryProviderModels = () => {
   const axiosTokenRef = useRef<CancelTokenSource | null>(null);
   const [providerModelList, setProviderModelList] = useState<any[]>([]);
+  const showProbeError = useProviderProbeError();
 
   const {
     run: fetchProviderModels,
@@ -56,8 +112,9 @@ export const useQueryProviderModels = () => {
           })) || []
         );
       },
-      onError: () => {
+      onError: (error) => {
         setProviderModelList([]);
+        showProbeError(error, 'Failed to fetch models');
       }
     }
   );
@@ -87,6 +144,7 @@ export const useQueryProviderModels = () => {
 
 export const useTestProviderModel = () => {
   const axiosTokenRef = useRef<CancelTokenSource | null>(null);
+  const showProbeError = useProviderProbeError();
 
   const {
     runAsync: runTestModel,
@@ -130,13 +188,7 @@ export const useTestProviderModel = () => {
         }
       },
       onError: (error) => {
-        message.error({
-          content: (
-            <ErrorMessage
-              errMsg={error?.message || 'Test model failed'}
-            ></ErrorMessage>
-          )
-        });
+        showProbeError(error, 'Test model failed');
       }
     }
   );
@@ -159,6 +211,7 @@ export const useTestProviderModel = () => {
 // default the token (first api_tokens entry) and reuse the stored config.
 export const useTestDecisionModel = () => {
   const axiosTokenRef = useRef<CancelTokenSource | null>(null);
+  const showProbeError = useProviderProbeError();
 
   const {
     runAsync: runTestDecisionModel,
@@ -204,13 +257,7 @@ export const useTestDecisionModel = () => {
         }
       },
       onError: (error) => {
-        message.error({
-          content: (
-            <ErrorMessage
-              errMsg={error?.message || 'Test failed'}
-            ></ErrorMessage>
-          )
-        });
+        showProbeError(error, 'Test failed');
       }
     }
   );

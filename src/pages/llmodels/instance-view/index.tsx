@@ -104,7 +104,7 @@ const InstanceView = forwardRef<unknown, { active?: boolean }>(
       // and the table sits a row short of the API until the next full fetch.
       // Spelled out here rather than fixed in the default, which every other
       // list page shares.
-      events: ['CREATE', 'UPDATE', 'DELETE', 'INSERT'],
+      events: ['CREATE', 'UPDATE', 'DELETE'],
       contentForDelete: 'menu.models.instances',
       // the models page routes pause/resume by which view tab is active
       pauseOnHidden: false
